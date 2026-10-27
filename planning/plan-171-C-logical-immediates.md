@@ -257,35 +257,87 @@ Commit: 5d3d70b1f
 Acceptance: all round trips pass; no emitted byte changes.
   Check: `cargo test --bin mfb bitmask aarch64::decode x86_64::encode riscv64::encode opt2::` → pass (est. 5 min);
   `bash scripts/artifact-gate.sh target/release/mfb bits` → `0 diff(s)` (est. 1 min).
-  Result (2026-10-26): `cargo test --bin mfb -- aarch64::decode aarch64::encode
+  Result (2026-10-26, `72bac4fad`): `cargo test --bin mfb -- aarch64::decode aarch64::encode
   x86_64::encode riscv64::encode riscv64::decode` → 285 passed, 0 failed;
   `-- opt2::` → 245 passed; `artifact-gate.sh target/release/mfb bits` (and
   `collections`, `strings`) → `7 golden(s) checked, 0 diff(s)`.
-Commit: —
+Commit: 72bac4fad
 
 ### Phase 3 — MIR combining row
 
-- [ ] `src/optimizer/opt2/logimm.rs` (§4.2) + catalog row "Logical-immediate
+- [x] `src/optimizer/opt2/logimm.rs` (§4.2) + catalog row "Logical-immediate
       combining" (level 1, stage MIR) + stats counter; wire into `optimize_mir`.
-- [ ] Extend sub-plan B's bit-test matcher (`opt2/cbranch.rs`) to accept
+      (Stage "MIR + machine": `combine` runs in `optimize_mir` after DSE and in
+      `finalize_vreg_body_with_locals` for the vreg-built runtime helpers;
+      `combine_final` in `machine::finish_selected` for the hand-written physical
+      bodies — Correction 6. `combine` follows register copies to the `mov_imm`
+      and deletes what it strands itself, DCE being Level 2 — Corrections 7, 8.
+      `optimize_mir` now takes the `Backend`. Counter `stats::LOGICAL_IMMEDIATES`;
+      14 unit tests in `logimm/tests/mod.rs`, backend-query tests in the three
+      `backend.rs`.)
+- [x] Extend sub-plan B's bit-test matcher (`opt2/cbranch.rs`) to accept
       `and_imm t, r, #2^k` (all three backends), with unit tests.
-- [ ] Fixtures: `tests/rt-behavior/bits/logical-immediates` (valid) — `band`/
+      (`cbranch/tests/mod.rs:a_single_bit_and_immediate_test_becomes_tbz_on_every_target`.)
+- [x] Fixtures: `tests/rt-behavior/bits/logical-immediates` (valid) — `band`/
       `bor`/`bxor` with encodable masks on each target's boundaries (0xff,
       0x5555555555555555, 0x7fffffff, 2047, -2048, 0xf0f0…), with non-encodable
       ones (0x123456789, 0), and with a variable operand; prints results.
       `tests/syntax/bits/logical-immediates-invalid` is not applicable — no new
       user surface; recorded here as the reason.
-- [ ] `rt_codegen_forms`: `and_imm`/`orr_imm`/`eor_imm` in all three targets' dumps
+      (Also 2048, 0xffffffff, -1, -2^31 — each on one target's edge; six inputs
+      read from a list so nothing folds. Its output equals the base compiler's
+      and Python's 64-bit two's-complement `&`/`|`/`^` of the same operands.)
+- [x] `rt_codegen_forms`: `and_imm`/`orr_imm`/`eor_imm` in all three targets' dumps
       for the encodable cases, `mov_imm`+`and` for the rest.
-- [ ] `rt_regalloc_levels_agree`: add the fixture.
-- [ ] Golden re-baseline (all targets; procedure as plan-171-A Phase 3).
+      (4 tests: the exact inline/loaded constant sets of `andMasks` per target —
+      both AArch64 targets, SysV and Win64 — `xor -1` inline on x86-64/riscv64 and
+      not on AArch64, and no `*_imm` anywhere at `-O0`. Red on the base compiler:
+      `MFB_TEST_EXE=<13f50cb2a mfb> cargo test --release --test rt_codegen_forms`
+      → 3 failed.)
+- [x] `rt_regalloc_levels_agree`: add the fixture.
+      (`logical_immediates_agree_at_every_level`, -O0..-O3.)
+- [x] Golden re-baseline (all targets; procedure as plan-171-A Phase 3).
+      Result: `artifact-gate.sh <row mfb> all` → `2403 golden(s) checked, 176
+      diff(s)`, every one a native golden on every target, as predicted:
+      linux-aarch64 31 + 3 `.app`, linux-riscv64 31, linux-x86_64 31 + 3 `.app`,
+      windows-x86_64 29 + 5 `.app`, macos-aarch64 36 `.ncode`/`.ncodesum` + 5
+      `.app` + 2 `.mir` (the new fixture's five sums among them); no `.ast`/`.ir`/
+      `.nir`/`.nplan`/`.nobj` moved. Every one rebuilt by a `/tmp` probe compiler
+      (this commit plus three environment switches: row off, final-stream half
+      off, dump the pre-allocation stream) and checked by `/tmp/171c-tools/
+      logcheck.py`: (1) both halves off is byte-identical to the base compiler;
+      (2) the pre-allocation streams with the MIR half on are those with it off
+      plus only combines whose constant every reaching definition of the mask
+      sets (through copies, on the old stream's own CFG) and deletions of
+      `mov_imm`/copies that reach no surviving read; (3) the final dump with
+      both halves is the MIR-half-only dump plus only `mov_imm` deletions and
+      in-place combines with that `mov_imm`'s value; (4) the probe with no switch
+      is byte-identical to the row compiler. 176/176 pass (1)(3)(4); 175/176 pass
+      (2) — the 176th is `byte-identity/audio` on windows-x86_64, whose
+      `audio::read`/`readTimeout` helpers carry each `rfill_f2s_*` label twice,
+      so the checker's CFG is wrong there: a pre-existing bug that makes those
+      functions unencodable (Correction 9), fixed and re-checked in the next
+      commit. Full `test-accept.sh` first: 1760 ran, 9 mismatches = the raw
+      `.ncode`/`.mir` among the 176, every run output matched.
+      `regen-native-goldens.sh` → 241 rewritten, `git status` exactly the 176;
+      gate re-run → `2403 golden(s) checked, 0 diff(s)`.
 - [ ] Runtime: macOS acceptance; `linux-runtime-proof.sh` on 2223, 2227, 2229;
       fixture on Windows box 206 (192.168.1.206).
 
 Acceptance: encodable masks are one instruction on each target; outputs unchanged.
   Check: `cargo test --release --test rt_codegen_forms logical` → pass (est. 3 min);
   the three `linux-runtime-proof.sh` runs → 0 mismatches (est. 25–60 min each).
-Commit: —
+  Census (`ncode-census.sh <row mfb> <target>`, `census.py --diff` against the
+  `13f50cb2a` baselines): macos-aarch64 25,955,015 → 25,854,238 instructions
+  (−100,777, −0.39 %), adjacent `mov_imm`→logic pairs 95,803 → 621 (467 still
+  encodable, every one in a hand-written physical body — Phase 4), `and_imm`
+  96,430 / `orr_imm` 5,410 / `eor_imm` 65, `mov_imm` −98,689; linux-aarch64
+  −100,481; linux-x86_64 30,495,781 → 30,354,138 (−141,643, −0.46 %), pairs
+  76,818 → 4,728 (335 encodable); linux-riscv64 4,501,112 → 4,477,875 (−23,237,
+  −0.52 %), pairs 20,118 → 1,353 (43 encodable). `cbz` −50 / `tbz` +50 on
+  AArch64: a single-bit `and_imm` whose result stays live now leaves no mask
+  register for the bit test to wait on. x86-64 `tbz` −62 (Correction 10).
+Commit: 452c08931, 7be0e5ec0, 656f38ed7 (row); goldens below
 
 ### Phase 4 — code-review sweep (this form)
 
@@ -374,6 +426,50 @@ Commit: —
    check elision — an `and_imm` must keep it, or a bounds check the register
    form let the optimizer drop would return), and `peephole.rs`'s store-to-load
    forwarding effects (`DefDst`: the forms define exactly `dst` on every target).
+6. **The row runs in three places, not one.** §4.2's MIR row sees only the
+   builder functions: the vreg-built runtime helpers (`finalize_vreg_body*`:
+   the arena, the string and collection helpers) never pass `optimize_mir`, and
+   the hand-written physical bodies (program entry, the macOS/GTK app backends)
+   reach no allocator. After the first cut those held 9,937 of the remaining
+   macos-aarch64 pairs. So `combine` also runs in
+   `finalize_vreg_body_with_locals` (same SSA proof), and `combine_final` runs
+   on the final stream in `machine::finish_selected`, after `cbranch` — plan-171-B
+   Correction 5's hook, for the same reason: only there are x86-64/riscv64
+   hand-written registers final — with `plans::reglive`'s conservative liveness
+   (a `mov_imm` in the same block, no read between, the mask dead after or
+   overwritten). This is what §4.2's "builder sweep" was for; see Phase 4.
+7. **The mask arrives through copies at `-O1`.** Leaf-function inlining (Level
+   1) passes `bits::band`'s arguments through `mov`s and copy propagation is
+   Level 2, so `compress`'s masks were `and d, x, %vcopy`. `combine` follows up to
+   eight vreg copies on the SSA overlay to the `mov_imm`.
+8. **DCE is Level 2, so the row deletes what it strands.** §4.2 left the `mov_imm`
+   to DCE, which `-O1` does not run; a dead `mov_imm` would still be colored and
+   emitted. The row deletes each `mov_imm`/copy it stranded, iterating (a deleted
+   copy strands its source). Its first cut kept any value an SSA join merged, and
+   the overlay places joins for registers nobody reads after them: following
+   copies then left whole chains behind and grew `compress`'s `inflateCore` by
+   27 instructions (`byte-identity/compress`: 117,958 → 118,011). Reads are now
+   keyed by register *and* value (the overlay may give a copy its source's
+   value) and a join counts only when it is itself read, transitively: 117,901,
+   no function larger (`656f38ed7`).
+9. **A pre-existing bug: no Windows program calling `audio::read` could be
+   built.** `gen_windows_read.rs:emit_read_fill` names its labels per expansion
+   (`rfill_direct_<n>`) but passed the fixed tag `rfill` to `emit_f32_to_s16`, and
+   bug-416's carry-over drain expands the fill twice — so `audio::read` and
+   `audio::readTimeout` carried each `rfill_f2s_*` label twice, and the shared
+   encoder refuses that: `mfb build -target windows-x86_64
+   tests/byte-identity/audio` → `x86_64: duplicate label 'rfill_f2s_shl' in
+   function 'runtime.audio.read'` with the `13f50cb2a` compiler. The artifact gate
+   never encodes, and no Windows runtime fixture reads audio, so nothing saw it;
+   the classification probe's CFG did. Fixed (the tag is `rfill_<n>`) with
+   `gen_windows_tests.rs:read_labels_are_unique`, red before the fix.
+10. **x86-64 forms 62 fewer `tbz`.** Freeing mask registers before allocation
+   moves other values between registers; where a bit test's masked value now
+   lands in a register a hand-written helper call later reads (`_mfb_arena_span_free`'s
+   `bl _mfb_arena_decommit`, 56 of the 62), `plans::reglive` must count it live
+   (such a helper may read any register — plan-171-B Correction 11 (b)) and the
+   test stays `and_imm; test; jcc`. The function is still shorter overall
+   (x86-64 corpus −141,643).
 
 ## Summary
 
