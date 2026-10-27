@@ -87,6 +87,56 @@ impl Encoder {
         self.emit_rrr(0xca00_0000, rd, rn, rm)
     }
 
+    /// plan-171-C: `and`/`orr`/`eor Xd, Xn, #bitmask` — `sf opc 100100 N immr
+    /// imms Rn Rd` with `base` the 64-bit opcode of one of the three. In this
+    /// form `Rd` = 31 is SP and `Rn` = 31 is XZR, so the destination may be
+    /// spelled `sp` but never the zero register (that would write SP), and the
+    /// source never `sp` (that would read zero). An immediate that is not a
+    /// bitmask is refused: the producer asks
+    /// `Backend::logical_immediate_encodable` first, and the encoder never
+    /// materializes a constant into a scratch register.
+    pub(super) fn emit_logical_immediate(
+        &mut self,
+        base: u32,
+        instruction: &CodeInstruction,
+    ) -> Result<(), String> {
+        let mnemonic = instruction.op.mnemonic();
+        let dst = field(instruction, "dst")?;
+        let src = field(instruction, "src")?;
+        if dst.starts_with('d') || src.starts_with('d') {
+            return Err(format!(
+                "AArch64 {mnemonic} needs general-purpose registers, not '{dst}', '{src}'"
+            ));
+        }
+        let rd = if is_stack_pointer(&dst) {
+            31
+        } else {
+            match reg(&dst)? {
+                31 => {
+                    return Err(format!(
+                        "AArch64 {mnemonic} cannot write '{dst}': register 31 is SP as the \
+                         destination of a logical immediate"
+                    ))
+                }
+                rd => rd,
+            }
+        };
+        let rn = shifted_reg(&src)?;
+        let value = immediate(field(instruction, "imm")?)?;
+        let (n, immr, imms) = crate::arch::aarch64::encode::bitmask::encode_logical_immediate(
+            value,
+        )
+        .ok_or_else(|| {
+            format!(
+                "AArch64 {mnemonic} immediate {value:#x} is not a bitmask immediate; its \
+                     producer must ask Backend::logical_immediate_encodable first"
+            )
+        })?;
+        self.emit_word(
+            base | (n << 22) | (immr << 16) | (imms << 10) | ((rn as u32) << 5) | rd as u32,
+        )
+    }
+
     pub(super) fn emit_mvn(&mut self, rd: u8, rm: u8) -> Result<(), String> {
         self.emit_word(0xaa20_03e0 | ((rm as u32) << 16) | rd as u32)
     }

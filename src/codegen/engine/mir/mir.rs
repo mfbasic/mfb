@@ -149,6 +149,9 @@ mir_ops!(
     mirror {
         Label, Mov, MovImm, Add, Adds, Sub, Subs, And, Orr, Eor, Mvn, Mul, Lslv, Lsrv, Asrv, Clz,
         Rbit, Sxtw, SDiv, UDiv, MSub, LslImm, LsrImm, AsrImm, AddImm, SubImm, SubSp, AddSp, CmpImm, Cmp,
+        // plan-171-C: the logical immediates — produced only with a value the
+        // active backend encodes (`Backend::logical_immediate_encodable`).
+        AndImm, OrrImm, EorImm,
         BranchEq, BranchNe, BranchGe, BranchLt, BranchGt, BranchLe, BranchVc, BranchVs, BranchHi,
         BranchLo, BranchMi, BranchLs, Branch, BranchSelf, Ret,
         // x86-only float-compare branches, synthesized by `select_x86` *after*

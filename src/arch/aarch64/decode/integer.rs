@@ -103,8 +103,9 @@ fn min_max_immediate(word: u32, wide: bool) -> Option<Instruction> {
 }
 
 /// The value a logical immediate's `N:immr:imms` encodes, replicated across
-/// a 32- or 64-bit register; `None` for a reserved encoding.
-fn bitmask(n: u32, imms: u32, immr: u32, wide: bool) -> Option<u64> {
+/// a 32- or 64-bit register; `None` for a reserved encoding. The ARM
+/// `DecodeBitMasks`, and the oracle the encoder's bitmask tests run against.
+pub(super) fn bitmask(n: u32, imms: u32, immr: u32, wide: bool) -> Option<u64> {
     let combined = (n << 6) | (!imms & 0x3f);
     if combined == 0 || (!wide && n == 1) {
         return None;

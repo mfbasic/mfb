@@ -10,6 +10,7 @@ use super::{decode, Flow};
 use crate::arch::aarch64::encode::encode_instruction;
 use crate::codegen::engine::types::CodeInstruction;
 
+mod bitmask;
 mod refused;
 mod spellings;
 mod swept;
@@ -85,6 +86,38 @@ fn table() -> Vec<Case> {
         ("orr", three("x0", "x1", "x2"), vec!["orr    x0, x1, x2"]),
         ("eor", three("x0", "x1", "x2"), vec!["eor    x0, x1, x2"]),
         ("mvn", two("x0", "x1"), vec!["mvn    x0, x1"]),
+        (
+            "and_imm",
+            vec![("dst", "x0"), ("src", "x1"), ("imm", "255")],
+            vec!["and    x0, x1, #0xff"],
+        ),
+        (
+            "and_imm",
+            vec![
+                ("dst", "sp"),
+                ("src", "x9"),
+                ("imm", "18446744073709551600"),
+            ],
+            vec!["and    sp, x9, #0xfffffffffffffff0"],
+        ),
+        (
+            "orr_imm",
+            vec![
+                ("dst", "x9"),
+                ("src", "x10"),
+                ("imm", "6148914691236517205"),
+            ],
+            vec!["orr    x9, x10, #0x5555555555555555"],
+        ),
+        (
+            "eor_imm",
+            vec![
+                ("dst", "x3"),
+                ("src", "x4"),
+                ("imm", "18446744069414584320"),
+            ],
+            vec!["eor    x3, x4, #0xffffffff00000000"],
+        ),
         ("mul", three("x0", "x1", "x2"), vec!["mul    x0, x1, x2"]),
         ("smulh", three("x0", "x1", "x2"), vec!["smulh  x0, x1, x2"]),
         ("umulh", three("x0", "x1", "x2"), vec!["umulh  x0, x1, x2"]),

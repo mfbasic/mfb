@@ -7,7 +7,7 @@
 //!   `and` with a mask that clears everything, a shift that shifts a known
 //!   value out entirely), and an operation that provably cannot change its
 //!   input becomes a plain copy (`x AND mask` where `x` already fits inside
-//!   `mask`, `x ORR 0`, `x EOR 0`).
+//!   `mask`, `x ORR 0`, `x EOR 0` — register or immediate form alike).
 //! - **Narrowing / bit-width reduction** — a mask whose bits the value
 //!   already satisfies is redundant, so the `and` is dropped in favour of its
 //!   source: the value was already narrow.
@@ -122,6 +122,29 @@ pub(crate) fn simplify(instructions: &mut [CodeInstruction], model: &dyn Registe
                         extensions += 1;
                     } else {
                         narrowed += 1;
+                    }
+                }
+            }
+            CodeOp::AndImm => {
+                // The immediate form (plan-171-C): its mask is the literal.
+                let (value, mask) = (use_known(i, "src"), use_known(i, "imm"));
+                if mask.ones | mask.zeros == u64::MAX && value.fits_in(mask.ones) {
+                    if let Some(source) = instructions[i].operand("src").cloned() {
+                        planned.push((i, Rewrite::Copy(dst, source)));
+                        if is_width_mask(&mask) {
+                            extensions += 1;
+                        } else {
+                            narrowed += 1;
+                        }
+                    }
+                }
+            }
+            CodeOp::OrrImm | CodeOp::EorImm => {
+                // `x ORR #0` / `x EOR #0` are copies of x.
+                if use_known(i, "imm").zeros == u64::MAX {
+                    if let Some(source) = instructions[i].operand("src").cloned() {
+                        planned.push((i, Rewrite::Copy(dst, source)));
+                        simplified += 1;
                     }
                 }
             }
@@ -257,6 +280,34 @@ mod tests {
         ];
         run(&mut stream, 2);
         assert_eq!(stream[1].op, CodeOp::And, "%v9's bits are unknown");
+    }
+
+    /// plan-171-C: an `and_imm` whose source already fits its mask, and an
+    /// `orr_imm`/`eor_imm` of zero, are copies of their source.
+    #[test]
+    fn redundant_logical_immediates_become_copies() {
+        let mut stream = vec![
+            ci(
+                "lsr_imm",
+                &[("dst", "%v2"), ("src", "%v9"), ("shift", "56")],
+            ),
+            ci("and_imm", &[("dst", "%v3"), ("src", "%v2"), ("imm", "255")]),
+            ci("orr_imm", &[("dst", "%v4"), ("src", "%v3"), ("imm", "0")]),
+            ci("and_imm", &[("dst", "%v5"), ("src", "%v9"), ("imm", "255")]),
+            ci(
+                "str_u64",
+                &[("src", "%v4"), ("base", "sp"), ("offset", "8")],
+            ),
+            ci(
+                "str_u64",
+                &[("src", "%v5"), ("base", "sp"), ("offset", "16")],
+            ),
+            ci("ret", &[]),
+        ];
+        run(&mut stream, 2);
+        assert_eq!(stream[1].op, CodeOp::Mov, "a >>56 value fits in a byte");
+        assert_eq!(stream[2].op, CodeOp::Mov, "x | 0 is x");
+        assert_eq!(stream[3].op, CodeOp::AndImm, "%v9's bits are unknown");
     }
 
     /// Checked arithmetic is never a candidate (it is not in the whitelist).

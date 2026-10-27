@@ -121,6 +121,9 @@ pub(super) fn fold_one(
         CodeOp::Eor => binary(reg("lhs"), reg("rhs"), |a, b| a ^ b),
         CodeOp::AddImm => binary(reg("src"), imm("imm"), u64::wrapping_add),
         CodeOp::SubImm => binary(reg("src"), imm("imm"), u64::wrapping_sub),
+        CodeOp::AndImm => binary(reg("src"), imm("imm"), |a, b| a & b),
+        CodeOp::OrrImm => binary(reg("src"), imm("imm"), |a, b| a | b),
+        CodeOp::EorImm => binary(reg("src"), imm("imm"), |a, b| a ^ b),
         // Immediate shifts: the constructors emit 0..=63, but guard anyway —
         // a 64-bit shift amount is ISA-divergent, so it must never fold.
         CodeOp::LslImm => shift(reg("src"), imm("shift"), |a, s| a << s),
@@ -210,6 +213,34 @@ mod tests {
         assert_eq!(render(&stream)[4], "MovImm dst=%5 type=Integer value=15");
         assert_eq!(render(&stream)[5], "MovImm dst=%6 type=Integer value=60");
         assert_eq!(render(&stream)[6], "MovImm dst=%7 type=Integer value=180");
+    }
+
+    /// plan-171-C: a logical immediate of a known register folds like its
+    /// register form.
+    #[test]
+    fn folds_logical_immediates() {
+        let mut stream = vec![
+            mov_imm("%1", "60"),
+            ci("and_imm", &[("dst", "%2"), ("src", "%1"), ("imm", "15")]),
+            ci("orr_imm", &[("dst", "%3"), ("src", "%1"), ("imm", "3")]),
+            ci(
+                "eor_imm",
+                &[
+                    ("dst", "%4"),
+                    ("src", "%1"),
+                    ("imm", "18446744073709551615"),
+                ],
+            ),
+            ci("and_imm", &[("dst", "%5"), ("src", "%9"), ("imm", "15")]),
+        ];
+        with_opt_level(OptLevel(1), || fold_constants(&mut stream));
+        assert_eq!(render(&stream)[1], "MovImm dst=%2 type=Integer value=12");
+        assert_eq!(render(&stream)[2], "MovImm dst=%3 type=Integer value=63");
+        assert_eq!(
+            render(&stream)[3],
+            format!("MovImm dst=%4 type=Integer value={}", !60u64)
+        );
+        assert_eq!(stream[4].op, CodeOp::AndImm, "%9 is unknown");
     }
 
     /// A label is a join point — another path may leave different values in

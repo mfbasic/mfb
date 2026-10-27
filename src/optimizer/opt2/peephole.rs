@@ -198,6 +198,9 @@ fn classify(instruction: &CodeInstruction, is_x86: bool) -> Effect {
         | CodeOp::AsrImm
         | CodeOp::AddImm
         | CodeOp::SubImm
+        | CodeOp::AndImm
+        | CodeOp::OrrImm
+        | CodeOp::EorImm
         | CodeOp::Adrp
         | CodeOp::AddPageOff
         | CodeOp::LdrU32

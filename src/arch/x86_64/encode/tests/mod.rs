@@ -23,6 +23,7 @@ mod image_and_coverage;
 mod integer;
 mod integer_edges;
 mod lanes_plans_and_aliasing;
+mod logical_immediates;
 
 fn fresh_encoder() -> Encoder {
     // Delegates to the one shared constructor (bug-341-C2); the struct literal

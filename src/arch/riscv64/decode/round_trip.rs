@@ -123,6 +123,15 @@ fn cases() -> Vec<(String, CodeInstruction)> {
     for name in ["mvn", "sxtw", "clz", "rbit", "rev_x", "rev_w"] {
         add(name.into(), dst_src(name, "a0", "a1"));
     }
+    // plan-171-C: andi/ori/xori at both ends of the 12-bit signed field.
+    for imm in ["2047", "18446744073709549568"] {
+        for name in ["and_imm", "orr_imm", "eor_imm"] {
+            add(
+                format!("{name} {imm}"),
+                op(name, &[("dst", "a0"), ("src", "a1"), ("imm", imm)]),
+            );
+        }
+    }
     for name in ["lsl_imm", "lsr_imm", "asr_imm"] {
         add(
             name.into(),

@@ -9,6 +9,7 @@ use crate::target::NativeBuildMode;
 mod bit_branches;
 mod emitter_and_rvv;
 mod encoder;
+mod logical_immediates;
 mod relax_edges;
 
 /// Encode a single function's instructions and return its text bytes.

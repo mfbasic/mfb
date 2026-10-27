@@ -509,10 +509,14 @@ fn apply(instruction: &CodeInstruction, operand: &dyn Fn(&str) -> Range) -> Rang
         CodeOp::AddImm => range_add(operand("src"), operand("imm")),
         CodeOp::SubImm => range_sub(operand("src"), operand("imm")),
         CodeOp::Mul => range_mul(operand("lhs"), operand("rhs")),
-        CodeOp::And => {
+        CodeOp::And | CodeOp::AndImm => {
             // A non-negative mask clears the sign bit, so the result is in
-            // `[0, mask]` whatever the other side holds.
-            let (lhs, rhs) = (operand("lhs"), operand("rhs"));
+            // `[0, mask]` whatever the other side holds. `and_imm`'s mask is
+            // its literal right-hand side (plan-171-C).
+            let (lhs, rhs) = match instruction.op {
+                CodeOp::AndImm => (operand("src"), operand("imm")),
+                _ => (operand("lhs"), operand("rhs")),
+            };
             if let Some(mask) = rhs.singleton().filter(|mask| *mask >= 0) {
                 Range { lo: 0, hi: mask }
             } else if let Some(mask) = lhs.singleton().filter(|mask| *mask >= 0) {
@@ -525,8 +529,11 @@ fn apply(instruction: &CodeInstruction, operand: &dyn Fn(&str) -> Range) -> Rang
                 Range::FULL
             }
         }
-        CodeOp::Orr | CodeOp::Eor => {
-            let (lhs, rhs) = (operand("lhs"), operand("rhs"));
+        CodeOp::Orr | CodeOp::Eor | CodeOp::OrrImm | CodeOp::EorImm => {
+            let (lhs, rhs) = match instruction.op {
+                CodeOp::OrrImm | CodeOp::EorImm => (operand("src"), operand("imm")),
+                _ => (operand("lhs"), operand("rhs")),
+            };
             if lhs.non_negative() && rhs.non_negative() {
                 // Both sign bits are clear, so the result's is too.
                 Range {
@@ -1061,6 +1068,18 @@ mod tests {
         let (ranges, _, overlay) = facts_for(&stream);
         let value = overlay.value_defined_at(1, (false, 2)).expect("defined");
         assert_eq!(ranges.at(0, value), Range::exact(15));
+    }
+
+    /// plan-171-C: a non-negative `and_imm` mask bounds its result.
+    #[test]
+    fn a_logical_immediate_mask_bounds_the_result() {
+        let stream = vec![
+            ci("and_imm", &[("dst", "%v2"), ("src", "%v1"), ("imm", "255")]),
+            ci("ret", &[]),
+        ];
+        let (ranges, _, overlay) = facts_for(&stream);
+        let value = overlay.value_defined_at(0, (false, 2)).expect("defined");
+        assert_eq!(ranges.at(0, value), Range { lo: 0, hi: 255 });
     }
 
     /// A checked add whose inputs cannot sum past the 64-bit range gets the

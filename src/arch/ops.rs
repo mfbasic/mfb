@@ -51,6 +51,16 @@ pub(crate) enum CodeOp {
     AsrImm,
     AddImm,
     SubImm,
+    /// plan-171-C: `and_imm dst, src, #imm` — `dst = src & imm`, the logical
+    /// immediate forms (AArch64 `and #bitmask`, x86-64 `and r/m64, imm32`,
+    /// riscv64 `andi`). Only an immediate the active backend's
+    /// `Backend::logical_immediate_encodable` accepts may be produced; an
+    /// encoder handed any other value refuses it (a producer bug).
+    AndImm,
+    /// plan-171-C: `orr_imm dst, src, #imm` — `dst = src | imm` (see [`Self::AndImm`]).
+    OrrImm,
+    /// plan-171-C: `eor_imm dst, src, #imm` — `dst = src ^ imm` (see [`Self::AndImm`]).
+    EorImm,
     SubSp,
     AddSp,
     CmpImm,
@@ -331,6 +341,9 @@ impl CodeOp {
             CodeOp::AsrImm => "asr_imm",
             CodeOp::AddImm => "add_imm",
             CodeOp::SubImm => "sub_imm",
+            CodeOp::AndImm => "and_imm",
+            CodeOp::OrrImm => "orr_imm",
+            CodeOp::EorImm => "eor_imm",
             CodeOp::SubSp => "sub_sp",
             CodeOp::AddSp => "add_sp",
             CodeOp::CmpImm => "cmp_imm",
@@ -504,6 +517,9 @@ impl CodeOp {
             "asr_imm" => Ok(CodeOp::AsrImm),
             "add_imm" => Ok(CodeOp::AddImm),
             "sub_imm" => Ok(CodeOp::SubImm),
+            "and_imm" => Ok(CodeOp::AndImm),
+            "orr_imm" => Ok(CodeOp::OrrImm),
+            "eor_imm" => Ok(CodeOp::EorImm),
             "sub_sp" => Ok(CodeOp::SubSp),
             "add_sp" => Ok(CodeOp::AddSp),
             "cmp_imm" => Ok(CodeOp::CmpImm),
@@ -690,6 +706,9 @@ mod tests {
             CodeOp::AsrImm,
             CodeOp::AddImm,
             CodeOp::SubImm,
+            CodeOp::AndImm,
+            CodeOp::OrrImm,
+            CodeOp::EorImm,
             CodeOp::SubSp,
             CodeOp::AddSp,
             CodeOp::CmpImm,

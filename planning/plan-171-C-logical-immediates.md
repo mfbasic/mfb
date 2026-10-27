@@ -216,30 +216,51 @@ Acceptance: §2 has no UNMEASURED.
   Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-C-*.md | grep -c UNMEASURED` → 0
   (Correction 1: the whole-file grep matches the check line itself) (est. 15 min).
   Result (2026-10-26): `0`.
-Commit: —
+Commit: 5d3d70b1f
 
 ### Phase 2 — ops, encoders, decoder, optimizer tables (byte-identical)
 
-- [ ] `src/arch/ops.rs` (`AndImm`, `OrrImm`, `EorImm`), `mir.rs` mirror group,
+- [x] `src/arch/ops.rs` (`AndImm`, `OrrImm`, `EorImm`), `mir.rs` mirror group,
       `mir.rs:Backend::logical_immediate_encodable` + the three impls
-      (`src/arch/*/backend.rs`).
-- [ ] AArch64: `bitmask.rs` (§4.1); encoder arms; sizing.
-- [ ] Decoder round-trip table rows for each new encoder mnemonic (the class and
-      the `mov` bitmask alias already decode, `f62f27418`).
-- [ ] x86: `mov dst, src; and|or|xor dst, imm32` (`81 /4|/1|/6`, imm8 `83` form
-      deferred to K); encode error on non-`i32`.
-- [ ] riscv64: `andi`/`ori`/`xori` (I-type funct3 7/6/4); encode error outside 12-bit.
-- [ ] `opt2/plans/mark.rs` (`removable_op`, `flag_preserving`: AArch64 preserves,
+      (`src/arch/*/backend.rs`). (Plus `code_impl.rs:CodeInstruction::validate`'s
+      required fields. The backend query lands with Phase 3, its first caller —
+      Correction 3.)
+- [x] AArch64: `bitmask.rs` (§4.1); encoder arms; sizing.
+      (`encode/bitmask.rs:encode_logical_immediate`; `emitter/scalar.rs:
+      emit_logical_immediate` — `Rd` 31 is SP in this form, so `xzr` is refused
+      as the destination and `sp` as the source; sizing derives from the emitter.)
+- [x] Decoder round-trip table rows for each new encoder mnemonic (the class and
+      the `mov` bitmask alias already decode, `f62f27418`). (Four rows, `and sp`
+      included; riscv64's `decodes_every_form_the_encoder_emits` gained the three
+      at both 12-bit ends.)
+- [x] x86: `mov dst, src; and|or|xor dst, imm32` (`81 /4|/1|/6`, imm8 `83` form
+      deferred to K); encode error on non-`i32`. (`integer.rs:logical_immediate`;
+      the zero token is refused too.)
+- [x] riscv64: `andi`/`ori`/`xori` (I-type funct3 7/6/4); encode error outside 12-bit.
+      (`emitter.rs:emit_logical_immediate`.)
+- [x] `opt2/plans/mark.rs` (`removable_op`, `flag_preserving`: AArch64 preserves,
       x86 does not), `lvn::numberable_op`, `constant_folding::fold_one`
       (`and_imm` of a known constant folds), `knownbits` (an `and_imm` mask is a
       known-zero fact, exactly like `and` with a `mov_imm`-fed mask).
-- [ ] Tests: the 5334-immediate property test (encode∘decode identity and
+      (`removable_op` — and through it `numberable_op`; `flag_preserving` needs no
+      arm, Correction 4. Also `plans/bits.rs:transfer`, `plans/ranges.rs:transfer`
+      and `peephole.rs`'s `DefDst` list, Correction 5.)
+- [x] Tests: the 5334-immediate property test (encode∘decode identity and
       `decode::integer::bitmask(encode(v)) == v`, plus 0/all-ones/`0x1234…` rejected);
       x86/rv64 boundary tests; folder/knownbits unit tests for the new ops.
+      (`decode/tests/bitmask.rs`: all 8192 `N:immr:imms` the decoder accepts
+      re-encode to the same value, and the 5334 rotated runs built independently
+      all encode, a 100,000-value sweep agreeing; `encode/tests/logical_immediates.rs`
+      on all three targets, words/bytes from clang 17 and GNU as; one unit test
+      each in `constant_folding`, `knownbits`, `plans::bits`, `plans::ranges`.)
 
 Acceptance: all round trips pass; no emitted byte changes.
   Check: `cargo test --bin mfb bitmask aarch64::decode x86_64::encode riscv64::encode opt2::` → pass (est. 5 min);
   `bash scripts/artifact-gate.sh target/release/mfb bits` → `0 diff(s)` (est. 1 min).
+  Result (2026-10-26): `cargo test --bin mfb -- aarch64::decode aarch64::encode
+  x86_64::encode riscv64::encode riscv64::decode` → 285 passed, 0 failed;
+  `-- opt2::` → 245 passed; `artifact-gate.sh target/release/mfb bits` (and
+  `collections`, `strings`) → `7 golden(s) checked, 0 diff(s)`.
 Commit: —
 
 ### Phase 3 — MIR combining row
@@ -340,6 +361,19 @@ Commit: —
    raw goldens carry 73–219 pairs each, not 8–168 (§2.1). Call-graph DCE,
    plans 171-A/B/175/182/183 regenerated everything since 2026-10-04; the design
    does not depend on either number.
+3. **`Backend::logical_immediate_encodable` lands with Phase 3, and takes the
+   value only.** Phase 2 has no producer, so the query would have no reader
+   there (the tree keeps no dead code; plan-171-A Correction 4). Each ISA has one
+   immediate rule for all three operations, so the `op` parameter of §1 would be
+   unread; the query is `logical_immediate_encodable(value)`.
+4. **`flag_preserving` needs no arm.** It answers "writes no flags on *any*
+   backend", and the x86-64 encoding writes EFLAGS, so the three ops are not
+   flag-preserving — which its fall-through already answers.
+5. **Three more tables learn the ops.** `plans::bits` (the known-bits lattice
+   `knownbits` reads), `plans::ranges` (whose `[0, mask]` fact for `and` feeds
+   check elision — an `and_imm` must keep it, or a bounds check the register
+   form let the optimizer drop would return), and `peephole.rs`'s store-to-load
+   forwarding effects (`DefDst`: the forms define exactly `dst` on every target).
 
 ## Summary
 

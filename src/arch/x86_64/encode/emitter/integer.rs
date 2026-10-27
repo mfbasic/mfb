@@ -70,6 +70,41 @@ pub(super) fn alu3(instruction: &CodeInstruction, opcode: u8) -> Result<Encoded,
     Ok(Encoded::plain(bytes))
 }
 
+/// plan-171-C: `and_imm`/`orr_imm`/`eor_imm dst, src, #imm` — `mov dst, src`
+/// (unless they are one register), then `and`/`or`/`xor r/m64, imm32`
+/// (`81 /digit`), whose immediate the CPU sign-extends to 64 bits. A value that
+/// is not a sign-extended `i32` is refused: the producer asks
+/// `Backend::logical_immediate_encodable` first, and the encoder takes no
+/// scratch register to materialize one (x86-64 has none free). The zero token
+/// names no x86 register, so it is refused as the source too.
+pub(super) fn logical_immediate(
+    instruction: &CodeInstruction,
+    digit: u8,
+) -> Result<Encoded, String> {
+    let mnemonic = instruction.op.mnemonic();
+    let dst = reg(field(instruction, "dst")?)?;
+    let src = reg(field(instruction, "src")?)?;
+    if is_zero_token(dst) || is_zero_token(src) {
+        return Err(format!(
+            "x86-64 {mnemonic} names the zero token; x86-64 has no zero register"
+        ));
+    }
+    let value = immediate(field(instruction, "imm")?)?;
+    let imm = i32::try_from(value as i64).map_err(|_| {
+        format!(
+            "x86-64 {mnemonic} immediate {value:#x} is not a sign-extended imm32; its \
+             producer must ask Backend::logical_immediate_encodable first"
+        )
+    })?;
+    let mut bytes = if dst == src {
+        Vec::new()
+    } else {
+        enc_mov(dst, src)
+    };
+    bytes.extend_from_slice(&enc_alu_imm32(digit, dst, imm));
+    Ok(Encoded::plain(bytes))
+}
+
 /// `neg r/m64` — REX.W + 0xF7 /3, two's-complement negate in place. `/3` names
 /// the NEG operation in the F7 group, so the ModRM reg field is the constant 3
 /// (not a register) and only REX.B can extend the `rm` target.

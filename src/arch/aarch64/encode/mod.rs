@@ -4,6 +4,7 @@ use crate::arch::ops::CodeOp;
 use crate::codegen::engine::types::CodeInstruction;
 use crate::codegen::engine::types::NativeCodePlan;
 
+pub(crate) mod bitmask;
 mod emitter;
 mod operand;
 mod relax;

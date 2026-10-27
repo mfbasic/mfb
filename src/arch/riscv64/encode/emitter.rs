@@ -264,6 +264,12 @@ impl Encoder {
             "rev_w" => self.emit_rev_w(r("dst")?, r("src")?),
             "add_imm" => self.emit_add_imm(r("dst")?, r("src")?, imm("imm")?),
             "sub_imm" => self.emit_sub_imm(r("dst")?, r("src")?, imm("imm")?),
+            // plan-171-C: andi/ori/xori (I-type, funct3 7/6/4). The producer asked
+            // `Backend::logical_immediate_encodable` (12-bit signed); anything
+            // else is refused, never built in `t0` (bug-749's spill hazard).
+            "and_imm" => self.emit_logical_immediate(0b111, instruction),
+            "orr_imm" => self.emit_logical_immediate(0b110, instruction),
+            "eor_imm" => self.emit_logical_immediate(0b100, instruction),
             "sub_sp" => self.emit_sub_imm(2, 2, imm("imm")?),
             "add_sp" => self.emit_add_imm(2, 2, imm("imm")?),
             "ldr_u64" => self.emit_load(0b011, r("dst")?, r("base")?, imm("offset")?),
@@ -558,6 +564,29 @@ impl Encoder {
         }
         self.emit_li(T0, value)?;
         self.emit_r(OP, 0b000, 0, rd, rs, T0)
+    }
+
+    /// `andi`/`ori`/`xori rd, rs, imm` (`funct3`), refusing an immediate outside
+    /// the 12-bit signed field the CPU sign-extends to 64 bits.
+    fn emit_logical_immediate(
+        &mut self,
+        funct3: u32,
+        instruction: &CodeInstruction,
+    ) -> Result<(), String> {
+        let (rd, rs) = (
+            reg(field(instruction, "dst")?)?,
+            reg(field(instruction, "src")?)?,
+        );
+        let value = immediate(field(instruction, "imm")?)?;
+        let signed = value as i64;
+        if !(-2048..=2047).contains(&signed) {
+            return Err(format!(
+                "rv64 {} immediate {value:#x} does not fit the 12-bit signed field; its \
+                 producer must ask Backend::logical_immediate_encodable first",
+                instruction.op.mnemonic()
+            ));
+        }
+        self.emit_word(i_type(signed as i32, rs as u32, funct3, rd as u32, OP_IMM))
     }
 
     fn emit_sub_imm(&mut self, rd: u8, rs: u8, value: u64) -> Result<(), String> {

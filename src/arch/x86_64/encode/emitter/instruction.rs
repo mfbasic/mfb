@@ -392,6 +392,9 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             bytes.extend_from_slice(&enc_alu_imm32(0, dst, imm)); // /0 = ADD
             Ok(Encoded::plain(bytes))
         }
+        "and_imm" => logical_immediate(instruction, 4), // 81 /4 = AND
+        "orr_imm" => logical_immediate(instruction, 1), // 81 /1 = OR
+        "eor_imm" => logical_immediate(instruction, 6), // 81 /6 = XOR
         "sub_imm" => {
             let dst = reg(field(instruction, "dst")?)?;
             let src = reg(field(instruction, "src")?)?;

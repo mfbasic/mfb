@@ -16,9 +16,10 @@
 //!
 //! - `mov_imm` (Integer): every bit is known.
 //! - `mov`: the source's bits.
-//! - `and`/`orr`/`eor`: the classic per-bit rules (`and` knows a zero when
-//!   *either* side does; `orr` knows a one when either does; `eor` knows a
-//!   bit only when both sides know it).
+//! - `and`/`orr`/`eor` and their immediate forms `and_imm`/`orr_imm`/
+//!   `eor_imm` (plan-171-C): the classic per-bit rules (`and` knows a zero
+//!   when *either* side does; `orr` knows a one when either does; `eor` knows
+//!   a bit only when both sides know it).
 //! - `lsl_imm`/`lsr_imm`: shift the masks, and the vacated bits are provably
 //!   zero — the fact the narrowing and extension rows are built on.
 //! - `add`/`add_imm`: only the low run of bits both operands know, and only
@@ -160,6 +161,12 @@ pub(crate) fn analyze(
 
 /// One instruction's known-bits transfer (the module docs' table).
 fn transfer(instruction: &CodeInstruction, operand: impl Fn(&str) -> Known) -> Known {
+    // A logical immediate (plan-171-C) is the register form with its
+    // right-hand side spelled as a literal.
+    let (lhs, rhs) = match instruction.op {
+        CodeOp::AndImm | CodeOp::OrrImm | CodeOp::EorImm => ("src", "imm"),
+        _ => ("lhs", "rhs"),
+    };
     match instruction.op {
         CodeOp::MovImm => {
             if instruction.get("type").as_deref()
@@ -176,23 +183,23 @@ fn transfer(instruction: &CodeInstruction, operand: impl Fn(&str) -> Known) -> K
             }
         }
         CodeOp::Mov => operand("src"),
-        CodeOp::And => {
-            let (a, b) = (operand("lhs"), operand("rhs"));
+        CodeOp::And | CodeOp::AndImm => {
+            let (a, b) = (operand(lhs), operand(rhs));
             Known {
                 ones: a.ones & b.ones,
                 // A zero on either side forces a zero.
                 zeros: a.zeros | b.zeros,
             }
         }
-        CodeOp::Orr => {
-            let (a, b) = (operand("lhs"), operand("rhs"));
+        CodeOp::Orr | CodeOp::OrrImm => {
+            let (a, b) = (operand(lhs), operand(rhs));
             Known {
                 ones: a.ones | b.ones,
                 zeros: a.zeros & b.zeros,
             }
         }
-        CodeOp::Eor => {
-            let (a, b) = (operand("lhs"), operand("rhs"));
+        CodeOp::Eor | CodeOp::EorImm => {
+            let (a, b) = (operand(lhs), operand(rhs));
             // Only bits both sides know at all are known after xor.
             let both = (a.ones | a.zeros) & (b.ones | b.zeros);
             let value = a.ones ^ b.ones;
@@ -322,5 +329,27 @@ mod tests {
             },
         );
         assert!(masked.fits_in(0xff), "AND with 0xff fits in a byte");
+    }
+
+    /// plan-171-C: the immediate forms read their literal right-hand side.
+    #[test]
+    fn logical_immediates_transfer_like_their_register_forms() {
+        let form = |op: &str, imm: &str| {
+            CodeInstruction::new(op)
+                .physical_field("src", "%v1")
+                .field("imm", imm)
+        };
+        let operand = |field: &str| match field {
+            "imm" => Known::exact(0xf0),
+            _ => Known::exact(0x3c),
+        };
+        assert!(transfer(&form("and_imm", "240"), operand) == Known::exact(0x30));
+        assert!(transfer(&form("orr_imm", "240"), operand) == Known::exact(0xfc));
+        assert!(transfer(&form("eor_imm", "240"), operand) == Known::exact(0xcc));
+        let unknown_source = transfer(&form("and_imm", "255"), |field| match field {
+            "imm" => Known::exact(0xff),
+            _ => Known::UNKNOWN,
+        });
+        assert!(unknown_source.fits_in(0xff), "and_imm #0xff fits in a byte");
     }
 }

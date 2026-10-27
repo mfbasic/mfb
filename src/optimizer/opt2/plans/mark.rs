@@ -63,6 +63,9 @@ pub(crate) fn removable_op(op: CodeOp) -> bool {
             | CodeOp::And
             | CodeOp::Orr
             | CodeOp::Eor
+            | CodeOp::AndImm
+            | CodeOp::OrrImm
+            | CodeOp::EorImm
             | CodeOp::Mvn
             | CodeOp::LslImm
             | CodeOp::LsrImm

@@ -203,6 +203,9 @@ impl Encoder {
                 reg(field(instruction, "src")?)?,
                 immediate(field(instruction, "imm")?)?,
             ),
+            "and_imm" => self.emit_logical_immediate(0x9200_0000, instruction),
+            "orr_imm" => self.emit_logical_immediate(0xb200_0000, instruction),
+            "eor_imm" => self.emit_logical_immediate(0xd200_0000, instruction),
             "sub_sp" => self.emit_sub_sp(immediate(field(instruction, "imm")?)?),
             "add_sp" => self.emit_add_sp(immediate(field(instruction, "imm")?)?),
             "cmp_imm" => {
