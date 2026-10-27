@@ -481,7 +481,8 @@ impl<'a> Machine<'a> {
                     };
                     self.set_reg(field(instruction, "dst"), value);
                 }
-                "add_imm" | "sub_imm" | "lsl_imm" | "lsr_imm" | "and_imm" => {
+                "add_imm" | "sub_imm" | "lsl_imm" | "lsr_imm" | "and_imm" | "orr_imm"
+                | "eor_imm" => {
                     let src = self.reg(field(instruction, "src"));
                     // Shifts name their amount `shift`; the rest `imm`.
                     let amount = if op.ends_with("sl_imm") || op.ends_with("sr_imm") {
@@ -495,6 +496,9 @@ impl<'a> Machine<'a> {
                         "sub_imm" => src.wrapping_sub(imm),
                         "lsl_imm" => src.wrapping_shl(imm as u32),
                         "lsr_imm" => src.wrapping_shr(imm as u32),
+                        // plan-171-C's logical immediates.
+                        "orr_imm" => src | imm,
+                        "eor_imm" => src ^ imm,
                         _ => src & imm,
                     };
                     self.set_reg(field(instruction, "dst"), value);
