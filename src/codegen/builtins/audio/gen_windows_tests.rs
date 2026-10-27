@@ -299,3 +299,29 @@ fn windows_audio_failures_report_their_os_status() {
         )
     );
 }
+
+/// `audio::read` and `audio::readTimeout` expand the frame fill twice (bug-416's
+/// carry-over drain), and every expansion's labels must be its own: the float
+/// conversion inside it once reused one fixed set of names, so both functions
+/// carried each `rfill_f2s_*` label twice and the encoder refused them — no
+/// Windows program that called `audio::read` could be built.
+#[test]
+fn read_labels_are_unique() {
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    for timeout in [false, true] {
+        let (ins, _rel, _slots) =
+            lower_read("t_read", timeout, &imports, &TestPlatform).expect("lower audio::read");
+        let mut seen = std::collections::HashSet::new();
+        for name in ins
+            .iter()
+            .filter(|i| i.op == CodeOp::Label)
+            .filter_map(|i| i.get("name"))
+        {
+            assert!(
+                seen.insert(name.clone()),
+                "timeout={timeout}: label {name} twice"
+            );
+        }
+    }
+}

@@ -52,7 +52,7 @@ fn emit_read_fill(got_off: usize, cf_off: usize, ins: &mut Vec<CodeInstruction>,
         abi::add_registers(&v13, &v13, &v14),
         abi::load_u32(&v9, &v13, 0),
     ]);
-    emit_f32_to_s16(&v9, &v10, "rfill", ins, vregs);
+    emit_f32_to_s16(&v9, &v10, &format!("rfill_{n}"), ins, vregs);
     ins.extend([
         // *(s16*)(userDst + (got+f)*userBpf + c*2) = s16
         abi::load_u64(&v13, abi::stack_pointer(), got_off),
