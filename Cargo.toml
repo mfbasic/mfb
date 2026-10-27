@@ -805,6 +805,10 @@ name = "rt_global_self_update"
 path = "tests/runtime/rt_global_self_update.rs"
 
 [[test]]
+name = "rt_global_list_of_res_reassigned"
+path = "tests/runtime/rt_global_list_of_res_reassigned.rs"
+
+[[test]]
 name = "rt_owned_argument"
 path = "tests/runtime/rt_owned_argument.rs"
 
@@ -1327,6 +1331,14 @@ path = "tests/runtime/rt_term_on_reentry.rs"
 [[test]]
 name = "rt_term_draw_glyph_scalar"
 path = "tests/runtime/rt_term_draw_glyph_scalar.rs"
+
+[[test]]
+name = "rt_term_draw_control_skip"
+path = "tests/runtime/rt_term_draw_control_skip.rs"
+
+[[test]]
+name = "rt_folded_branch_runtime_helper"
+path = "tests/runtime/rt_folded_branch_runtime_helper.rs"
 
 [[test]]
 name = "rt_term_draw_text_attr_grapheme"
