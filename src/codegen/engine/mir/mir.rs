@@ -742,6 +742,13 @@ pub(crate) trait Backend: Sync {
     /// backend states its own, so a new one cannot inherit another ISA's
     /// flags model by omission (the bug-350 lesson).
     fn compare_branch_forms(&self) -> CompareBranchForms;
+    /// Whether this ISA's `and_imm`/`orr_imm`/`eor_imm` can carry the 64-bit
+    /// constant `value` in the instruction (plan-171-C): AArch64 a bitmask
+    /// immediate (never 0 or all ones), x86-64 a sign-extended imm32,
+    /// riscv64 a 12-bit signed immediate. Every producer of the three ops asks
+    /// first — their encoders refuse anything else rather than materialize it.
+    /// No default, for the same reason as `compare_branch_forms`.
+    fn logical_immediate_encodable(&self, value: u64) -> bool;
 }
 
 /// The compare-and-branch shapes a backend's final stream carries and the forms

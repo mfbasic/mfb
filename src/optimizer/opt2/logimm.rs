@@ -1,0 +1,359 @@
+//! Logical-immediate combining (plan-171-C §4.2) — the Level-1 row
+//! `optimizations.md` "Logical-immediate combining".
+//!
+//! Every code generator applies a constant mask the same way: `mov_imm m, K`
+//! then a register `and`/`orr`/`eor` reading `m`. When the target can carry
+//! `K` in the logical instruction itself (`Backend::logical_immediate_encodable`:
+//! an AArch64 bitmask immediate, an x86-64 sign-extended imm32, a riscv64
+//! 12-bit signed immediate), the pair becomes one `and_imm`/`orr_imm`/`eor_imm`
+//! and the `mov_imm` goes once nothing else reads it:
+//!
+//! ```text
+//!   mov_imm m, #0xff ; and d, a, m      and_imm d, a, #0xff
+//! ```
+//!
+//! **Why it is exact.** `and_imm d, a, #K` computes `a & K` bit for bit as
+//! `and d, a, m` does when `m` holds `K` (the x86-64 and riscv64 immediates
+//! sign-extend to the 64-bit `K` the predicate checked; the AArch64 bitmask
+//! *is* the 64-bit `K`). Flags are untouched by the change: AArch64 `and`
+//! and `and #imm` both leave NZCV, x86-64 `and r, r` and `and r, imm32` set
+//! EFLAGS identically, riscv64 has none. So only the register `m` can differ,
+//! and the row removes its `mov_imm` only where it proves nothing reads it.
+//!
+//! It runs in three places, which together see every function:
+//!
+//! * [`combine`], before the allocator, on the SSA overlay — in
+//!   `opt2::optimize_mir` for the builder functions and in
+//!   `util::finalize_vreg_body_with_locals` for the vreg-built runtime helpers
+//!   (`_mfb_arena_*` and the rest): a use whose only reaching definition is a
+//!   `mov_imm` is rewritten wherever it is (a mask `LICM` hoisted out of a loop
+//!   included), and the `mov_imm` is deleted when no use of its value is left
+//!   (`DCE` is Level 2, so at `-O1` the row cleans up after itself). Freeing
+//!   `m` before allocation is the larger gain on x86-64's four-register pool.
+//! * [`combine_final`], in `machine::finish_selected` on the final stream —
+//!   the hand-written bodies over physical registers (platform entry points,
+//!   the macOS app backend) that never reach an allocator: `mov_imm m, K` earlier in the same block (nothing
+//!   between writes `m`, calls or ends the block), no read of `m` between, and
+//!   `m` dead after the logical operation (`plans::reglive`) or overwritten by
+//!   it.
+
+use crate::arch::ops::CodeOp;
+use crate::codegen::engine::operand::Operand;
+use crate::codegen::engine::regalloc;
+use crate::codegen::engine::regalloc::analysis::{
+    build_cfg, classify_ref, effect, is_block_terminator, PhysMask, RegRef,
+};
+use crate::codegen::engine::types::CodeInstruction;
+use crate::target::shared::regmodel::RegisterModel;
+
+use super::plans::reglive;
+use super::plans::ssa::{self, ValueDef};
+
+/// How far back [`combine_final`] looks for the `mov_imm` of a mask: the
+/// hand-written emitters put it on the line before the logical operation.
+const CONSTANT_REACH: usize = 16;
+
+/// The immediate form of a register logical operation.
+fn immediate_form(op: CodeOp) -> Option<CodeOp> {
+    match op {
+        CodeOp::And => Some(CodeOp::AndImm),
+        CodeOp::Orr => Some(CodeOp::OrrImm),
+        CodeOp::Eor => Some(CodeOp::EorImm),
+        _ => None,
+    }
+}
+
+/// The 64-bit value a `mov_imm` carrying exactly `dst`/`type`/`value` sets,
+/// in the encoders' immediate grammar (a decimal of either sign, `true`/`false`).
+fn constant_of(instruction: &CodeInstruction) -> Option<u64> {
+    if instruction.op != CodeOp::MovImm || !has_only(instruction, &["dst", "type", "value"]) {
+        return None;
+    }
+    match instruction.get("value")?.as_str() {
+        "false" => Some(0),
+        "true" => Some(1),
+        text => text
+            .parse::<u64>()
+            .ok()
+            .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64)),
+    }
+}
+
+/// Whether `instruction` carries only fields in `allowed`, so a rewrite drops
+/// nothing.
+fn has_only(instruction: &CodeInstruction, allowed: &[&str]) -> bool {
+    instruction
+        .fields
+        .iter()
+        .all(|(name, _)| allowed.contains(name))
+}
+
+/// The zero register names no source register the immediate forms can read.
+fn is_zero_spelling(value: &Operand) -> bool {
+    matches!(value.rendered().as_ref(), "xzr" | "zero")
+}
+
+/// `op dst, src, #value`, keeping the original instruction's source location.
+fn rewritten(original: &CodeInstruction, op: CodeOp, src: Operand, value: u64) -> CodeInstruction {
+    let dst = original
+        .operand("dst")
+        .cloned()
+        .expect("a logical operation defines dst");
+    let mut instruction = super::rebuilt(
+        op,
+        vec![
+            ("dst", dst),
+            ("src", src),
+            ("imm", Operand::from(value.to_string().as_str())),
+        ],
+    );
+    instruction.source = original.source;
+    instruction
+}
+
+/// Run the row over one function's selected, still-virtual stream (the
+/// `optimize_mir` seam), in place. Returns how many operations it combined.
+pub(crate) fn combine(
+    instructions: &mut Vec<CodeInstruction>,
+    model: &dyn RegisterModel,
+    encodable: &dyn Fn(u64) -> bool,
+) -> u64 {
+    if !crate::optimizer::level_enabled(1)
+        || !instructions
+            .iter()
+            .any(|instruction| immediate_form(instruction.op).is_some())
+    {
+        return 0;
+    }
+    let models = regalloc::class_models(model);
+    let blocks = build_cfg(instructions);
+    if blocks.is_empty() {
+        return 0;
+    }
+    let overlay = ssa::build(instructions, &blocks, &models);
+    let int = &models.0;
+
+    // The `mov_imm` that defines an SSA value, and the value it sets.
+    let constant = |value: usize| -> Option<(usize, u64)> {
+        match overlay.values.get(value)? {
+            ValueDef::Inst(definition) => {
+                constant_of(&instructions[*definition]).map(|k| (*definition, k))
+            }
+            _ => None,
+        }
+    };
+
+    // (operation, its immediate form, the other operand, K, K's SSA value,
+    // K's `mov_imm`).
+    let mut planned: Vec<(usize, CodeOp, Operand, u64, usize, usize)> = Vec::new();
+    for (at, instruction) in instructions.iter().enumerate() {
+        let Some(op) = immediate_form(instruction.op) else {
+            continue;
+        };
+        if !has_only(instruction, &["dst", "lhs", "rhs"]) {
+            continue;
+        }
+        for (mask_field, other_field) in [("rhs", "lhs"), ("lhs", "rhs")] {
+            let (Some(mask), Some(other)) = (
+                instruction.operand(mask_field),
+                instruction.operand(other_field),
+            ) else {
+                break;
+            };
+            let Some(RegRef::VReg(id)) = classify_ref(mask, int) else {
+                continue;
+            };
+            // The other operand must be a register of its own: not the zero
+            // register and not the mask (`m & m` is the constant folder's).
+            match classify_ref(other, int) {
+                Some(RegRef::VReg(other_id)) if other_id == id => continue,
+                Some(_) if !is_zero_spelling(other) => {}
+                _ => continue,
+            }
+            let Some(value) = overlay.value_of_use(at, (false, id)) else {
+                continue;
+            };
+            let Some((definition, k)) = constant(value) else {
+                continue;
+            };
+            if !encodable(k) {
+                continue;
+            }
+            planned.push((at, op, other.clone(), k, value, definition));
+            break;
+        }
+    }
+    if planned.is_empty() {
+        return 0;
+    }
+    let combined = planned.len() as u64;
+    let mut converted = Vec::new();
+    for (at, op, other, k, value, definition) in planned {
+        instructions[at] = rewritten(&instructions[at], op, other, k);
+        converted.push((value, definition));
+    }
+
+    // Delete a combined `mov_imm` once no read of its value is left: no
+    // instruction reads its register with this value — or with a value the
+    // overlay cannot name — and no join merges it.
+    let mut still_read = vec![false; overlay.values.len()];
+    for definition in &overlay.values {
+        if let ValueDef::Phi { args, .. } = definition {
+            for &(_, value) in args {
+                still_read[value] = true;
+            }
+        }
+    }
+    let mut unresolved: Vec<u32> = Vec::new();
+    for (at, instruction) in instructions.iter().enumerate() {
+        for used in effect(instruction, int).uses {
+            if let RegRef::VReg(id) = used {
+                match overlay.value_of_use(at, (false, id)) {
+                    Some(value) => still_read[value] = true,
+                    None => unresolved.push(id),
+                }
+            }
+        }
+    }
+    let mut dead = vec![false; instructions.len()];
+    for (value, definition) in converted {
+        let Some(RegRef::VReg(id)) = instructions[definition]
+            .operand("dst")
+            .and_then(|dst| classify_ref(dst, int))
+        else {
+            continue;
+        };
+        if !still_read[value] && !unresolved.contains(&id) {
+            dead[definition] = true;
+        }
+    }
+    let mut index = 0;
+    instructions.retain(|_| {
+        let keep = !dead[index];
+        index += 1;
+        keep
+    });
+    combined
+}
+
+/// Run the row over one final, selected stream (`machine::finish_selected`),
+/// in place. `compiled` is `reglive::analyze`'s: the function is a compiled
+/// MFBASIC function. Returns how many operations it combined.
+pub(crate) fn combine_final(
+    instructions: &mut Vec<CodeInstruction>,
+    model: &dyn RegisterModel,
+    compiled: bool,
+    encodable: &dyn Fn(u64) -> bool,
+) -> u64 {
+    if !crate::optimizer::level_enabled(1)
+        || !instructions
+            .iter()
+            .any(|instruction| immediate_form(instruction.op).is_some())
+    {
+        return 0;
+    }
+    let liveness = reglive::analyze(instructions, model, compiled);
+    let mut removed = vec![false; instructions.len()];
+    let mut combined = 0;
+    for at in 0..instructions.len() {
+        let Some(op) = immediate_form(instructions[at].op) else {
+            continue;
+        };
+        if !has_only(&instructions[at], &["dst", "lhs", "rhs"]) {
+            continue;
+        }
+        for (mask_field, other_field) in [("rhs", "lhs"), ("lhs", "rhs")] {
+            let instruction = &instructions[at];
+            let (Some(mask), Some(other)) = (
+                instruction.operand(mask_field),
+                instruction.operand(other_field),
+            ) else {
+                break;
+            };
+            let (Some(mask_bit), Some(other_bit)) = (bit_of(mask), bit_of(other)) else {
+                continue;
+            };
+            if mask_bit == other_bit {
+                continue;
+            }
+            let Some((definition, k)) =
+                constant_before(instructions, &liveness, &removed, at, mask_bit)
+            else {
+                continue;
+            };
+            // `m` must be read by nothing between its `mov_imm` and here, and by
+            // nothing after — unless this operation overwrites it.
+            let read_between = (definition + 1..at)
+                .any(|index| !removed[index] && liveness.uses[index] & mask_bit != 0);
+            let overwritten = liveness.defs[at] & mask_bit != 0;
+            if read_between
+                || (!overwritten && liveness.live_out[at] & mask_bit != 0)
+                || !encodable(k)
+            {
+                continue;
+            }
+            let other = other.clone();
+            instructions[at] = rewritten(&instructions[at], op, other, k);
+            removed[definition] = true;
+            combined += 1;
+            break;
+        }
+    }
+    let mut index = 0;
+    instructions.retain(|_| {
+        let keep = !removed[index];
+        index += 1;
+        keep
+    });
+    combined
+}
+
+/// The liveness bit of a concrete integer register the final-stream analysis
+/// tracks — not the stack pointer, not the zero register.
+fn bit_of(value: &Operand) -> Option<PhysMask> {
+    let spelling = value.rendered();
+    if matches!(
+        spelling.as_ref(),
+        "sp" | "rsp" | "raw_sp" | "xzr" | "zero" | "x31"
+    ) {
+        return None;
+    }
+    reglive::index_of(&spelling).map(|index| 1 << index)
+}
+
+/// The `mov_imm` that gave the register `bit` its value at `at`, and that
+/// value: in the same block within [`CONSTANT_REACH`] instructions, with
+/// nothing between that writes the register, calls, or names a register the
+/// analysis cannot identify.
+fn constant_before(
+    instructions: &[CodeInstruction],
+    liveness: &reglive::FinalLiveness,
+    removed: &[bool],
+    at: usize,
+    bit: PhysMask,
+) -> Option<(usize, u64)> {
+    for index in (at.saturating_sub(CONSTANT_REACH)..at).rev() {
+        if removed[index] {
+            continue;
+        }
+        let instruction = &instructions[index];
+        if liveness.opaque[index]
+            || instruction.op == CodeOp::Label
+            || is_block_terminator(instruction.op)
+            || matches!(
+                instruction.op,
+                CodeOp::BranchLink | CodeOp::BranchLinkRegister | CodeOp::Svc
+            )
+        {
+            return None;
+        }
+        if liveness.defs[index] & bit == 0 {
+            continue;
+        }
+        return constant_of(instruction).map(|k| (index, k));
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests;

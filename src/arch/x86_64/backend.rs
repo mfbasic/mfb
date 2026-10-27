@@ -59,6 +59,10 @@ impl Backend for X86_64Backend {
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
     }
+
+    fn logical_immediate_encodable(&self, value: u64) -> bool {
+        imm32_sign_extends_to(value)
+    }
 }
 
 /// The Win64 x86-64 backend singleton (plan-47-B): the same ISA selection as
@@ -103,6 +107,17 @@ impl Backend for Win64Backend {
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
     }
+
+    fn logical_immediate_encodable(&self, value: u64) -> bool {
+        imm32_sign_extends_to(value)
+    }
+}
+
+/// plan-171-C: `and`/`or`/`xor r/m64, imm32` sign-extend their immediate, so
+/// a 64-bit constant fits exactly when it is a sign-extended `i32` — the same
+/// rule for SysV and Win64 (one ISA).
+fn imm32_sign_extends_to(value: u64) -> bool {
+    i32::try_from(value as i64).is_ok()
 }
 
 #[cfg(test)]
@@ -127,6 +142,25 @@ mod tests {
         assert_eq!(backend.outgoing_args_base_offset(), 0);
         // x86-64 has no two-register store (plan-171-A §2.4).
         assert!(!backend.supports_pair_access());
+        // plan-171-C: a sign-extended imm32, on both conventions.
+        for (value, fits) in [
+            (0x7fff_ffff, true),
+            (0x8000_0000, false),
+            (0xffff_ffff_8000_0000, true),
+            (u64::MAX, true),
+            (0xffff_ffff, false),
+        ] {
+            assert_eq!(
+                backend.logical_immediate_encodable(value),
+                fits,
+                "{value:#x}"
+            );
+            assert_eq!(
+                Win64Backend.logical_immediate_encodable(value),
+                fits,
+                "{value:#x}"
+            );
+        }
     }
 
     #[test]

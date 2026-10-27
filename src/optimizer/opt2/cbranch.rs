@@ -10,6 +10,7 @@
 //!             cmp x9, #0; b.lt L                 tbnz x9, #63, L
 //!             mov x10, #2^k; and x11, x9, x10;   tbnz x9, #k, L
 //!               cmp x11, #0; b.ne L
+//!             (or `and x11, x9, #2^k`, plan-171-C's immediate form)
 //!   x86-64    the same bit test                  test r, 1<<k / bt r, k; jcc
 //!   riscv64   li t5, 2^k; and t6, t4, t5;        andi/slli t6, t4, …; bne/blt …
 //!               rv.br ne t6, zero, L               (tbnz t4, #k, scratch t6)
@@ -238,7 +239,7 @@ impl Row<'_> {
         let Some(and) = self.previous(compare) else {
             return false;
         };
-        let Some((register, bit, mask_definition, mask)) = self.masked(and, tested, at) else {
+        let Some((register, bit, mask)) = self.masked(and, tested, at) else {
             return false;
         };
         let op = if self.instructions[at].op == CodeOp::BranchEq {
@@ -249,7 +250,9 @@ impl Row<'_> {
         self.removed[and] = true;
         self.removed[compare] = true;
         self.replace_branch(at, op, register, Some(bit), None);
-        self.drop_if_dead(mask_definition, at, &mask);
+        if let Some((definition, mask)) = mask {
+            self.drop_if_dead(definition, at, &mask);
+        }
         self.formed.bit_tests += 1;
         true
     }
@@ -300,7 +303,7 @@ impl Row<'_> {
         let Some(and) = self.previous(at) else {
             return;
         };
-        let Some((register, bit, mask_definition, mask)) = self.masked(and, &tested, at) else {
+        let Some((register, bit, mask)) = self.masked(and, &tested, at) else {
             return;
         };
         let op = if condition == "eq" {
@@ -310,19 +313,35 @@ impl Row<'_> {
         };
         self.removed[and] = true;
         self.replace_branch(at, op, register, Some(bit), Some(tested));
-        self.drop_if_dead(mask_definition, at, &mask);
+        if let Some((definition, mask)) = mask {
+            self.drop_if_dead(definition, at, &mask);
+        }
         self.formed.bit_tests += 1;
     }
 
     /// For `and t, r, m` at `and` with `t` = `tested`, `m` known to hold 2^k
-    /// and `t` dead after the branch at `at`: `(r, k, m's mov_imm, m)`.
+    /// and `t` dead after the branch at `at`: `(r, k, Some((m's mov_imm, m)))`;
+    /// for `and_imm t, r, #2^k` (plan-171-C): `(r, k, None)`.
     fn masked(
         &self,
         and: usize,
         tested: &Operand,
         at: usize,
-    ) -> Option<(Operand, u32, usize, Operand)> {
+    ) -> Option<(Operand, u32, Option<(usize, Operand)>)> {
         let instruction = &self.instructions[and];
+        if instruction.op == CodeOp::AndImm {
+            if !has_only(instruction, &["dst", "src", "imm"]) {
+                return None;
+            }
+            let (dst, register) = (instruction.operand("dst")?, instruction.operand("src")?);
+            if !same_register(dst, tested) || self.live_after(at, tested) || !is_tracked(register) {
+                return None;
+            }
+            let value = instruction.get("imm")?.parse::<u64>().ok()?;
+            return value
+                .is_power_of_two()
+                .then(|| (register.clone(), value.trailing_zeros(), None));
+        }
         if instruction.op != CodeOp::And || !has_only(instruction, &["dst", "lhs", "rhs"]) {
             return None;
         }
@@ -340,8 +359,7 @@ impl Row<'_> {
                     return Some((
                         register.clone(),
                         value.trailing_zeros(),
-                        definition,
-                        mask.clone(),
+                        Some((definition, mask.clone())),
                     ));
                 }
             }

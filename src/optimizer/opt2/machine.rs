@@ -14,9 +14,11 @@
 //! function — hand-written bodies included. The stream is final there: nothing
 //! re-selects, re-allocates or re-frames it, and every register is the
 //! target's own. The rows that rewrite terminators run from here, so the
-//! register allocator never meets what they form.
+//! register allocator never meets what they form; so does the final-stream
+//! half of logical-immediate combining (plan-171-C), which needs every
+//! function's registers final, hand-written bodies included.
 
-use super::{cbranch, pairing};
+use super::{cbranch, logimm, pairing};
 use crate::codegen::engine::types::CodeInstruction;
 
 /// Run the post-frame machine rows over one finalized function, in place.
@@ -35,13 +37,21 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
         return;
     }
     let backend = crate::codegen::engine::mir::active_backend();
+    let compiled = symbol.starts_with("_mfb_fn_") || symbol.starts_with("_mfb_ifn_");
     let formed = cbranch::form(
         instructions,
         backend.compare_branch_forms(),
         backend.register_model(),
-        symbol.starts_with("_mfb_fn_") || symbol.starts_with("_mfb_ifn_"),
+        compiled,
     );
     crate::optimizer::stats::count_compare_branches(
         formed.zero_branches + formed.bit_tests + formed.zero_compares,
     );
+    // plan-171-C: the masks the hand-written bodies apply (the builder
+    // functions' were combined before allocation, `opt2::logimm::combine`).
+    let combined =
+        logimm::combine_final(instructions, backend.register_model(), compiled, &|value| {
+            backend.logical_immediate_encodable(value)
+        });
+    crate::optimizer::stats::count_logical_immediates(combined);
 }

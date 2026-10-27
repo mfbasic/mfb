@@ -201,6 +201,10 @@ pub(super) static LOAD_STORE_PAIRS: AtomicU64 = AtomicU64::new(0);
 /// compare-and-branch pairs folded into `cbz`/`cbnz`/`tbz`/`tbnz` and compares
 /// against a register known to hold zero rewritten, by `opt2::cbranch::form`.
 pub(super) static COMPARE_BRANCHES: AtomicU64 = AtomicU64::new(0);
+/// "Logical-immediate combining" (MIR + final-stream row): `mov_imm` + register
+/// `and`/`orr`/`eor` pairs turned into one `and_imm`/`orr_imm`/`eor_imm`, by
+/// `opt2::logimm::combine` and `combine_final`.
+pub(super) static LOGICAL_IMMEDIATES: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -388,6 +392,10 @@ pub(crate) fn count_load_store_pairs(fired: u64) {
 
 pub(crate) fn count_compare_branches(fired: u64) {
     add(&COMPARE_BRANCHES, fired);
+}
+
+pub(crate) fn count_logical_immediates(fired: u64) {
+    add(&LOGICAL_IMMEDIATES, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

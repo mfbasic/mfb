@@ -400,12 +400,17 @@ pub(crate) fn finalize_vreg_body_with_locals(
              invariant (plan-34-D): {offense}"
         );
     }
-    let outcome = regalloc::allocate(
-        instructions,
-        crate::codegen::engine::mir::active_backend().register_model(),
-        local_size,
-        reserved,
-    );
+    // plan-171-C: the Level-1 logical-immediate row, on the helper's vreg
+    // stream — the same seam `opt2::optimize_mir` gives the builder functions
+    // (a helper's other rows are its author's), so its masks combine on the
+    // SSA overlay instead of the final stream's conservative liveness.
+    let backend = crate::codegen::engine::mir::active_backend();
+    let combined =
+        crate::optimizer::opt2::logimm::combine(instructions, backend.register_model(), &|value| {
+            backend.logical_immediate_encodable(value)
+        });
+    crate::optimizer::stats::count_logical_immediates(combined);
+    let outcome = regalloc::allocate(instructions, backend.register_model(), local_size, reserved);
     let mut stack_slots: Vec<CodeStackSlot> = outcome
         .spill_slots
         .iter()

@@ -536,6 +536,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::EXTENSIONS_REMOVED,
         },
         Row {
+            name: "Logical-immediate combining",
+            level: 1,
+            stage: "MIR + machine",
+            summary: "Turns a constant loaded into a register and then used by \
+                      `and`, `or` or `xor` into one instruction that carries the \
+                      constant, when the target can encode it there: AArch64 \
+                      bitmask immediates, x86-64 32-bit immediates, riscv64 \
+                      12-bit immediates (`andi`/`ori`/`xori`). The constant's own \
+                      load goes when nothing else reads it.",
+            counter: &stats::LOGICAL_IMMEDIATES,
+        },
+        Row {
             name: "Dead global elimination",
             level: 2,
             stage: "NIR",

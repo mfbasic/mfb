@@ -207,6 +207,49 @@ fn a_single_bit_test_becomes_tbz_on_every_target() {
     assert_eq!((counts.bit_tests, counts.zero_compares), (1, 1));
 }
 
+/// plan-171-C: the bit test reads the immediate form the logical-immediate
+/// row leaves, on every target.
+#[test]
+fn a_single_bit_and_immediate_test_becomes_tbz_on_every_target() {
+    let and_imm = |dst: &str, src: &str, imm: &str| {
+        CodeInstruction::new("and_imm")
+            .physical_field("dst", dst)
+            .physical_field("src", src)
+            .field("imm", imm)
+    };
+    let mut stream = vec![
+        and_imm("x11", "x9", "1024"),
+        cmp0("x11"),
+        branch("b.ne", "l"),
+    ];
+    stream.extend(tail(&["x11"]));
+    let (out, counts) = run(stream, CompareBranchForms::Aarch64, &Aarch64RegisterModel);
+    assert_eq!(spelled(&out)[0], "tbnz register=x9 bit=10 target=l");
+    assert_eq!(counts.bit_tests, 1);
+    let mut stream = vec![
+        and_imm("r14", "r11", "1073741824"),
+        cmp0("r14"),
+        branch("b.eq", "l"),
+    ];
+    stream.extend(tail(&["r14"]));
+    let (out, _) = run(stream, CompareBranchForms::X86, &X86_64RegisterModel);
+    assert_eq!(spelled(&out)[0], "tbz register=r11 bit=30 target=l");
+    let mut stream = vec![and_imm("t6", "t4", "1024"), rv_br("t6", "zero", "eq", "l")];
+    stream.extend(tail(&["t6"]));
+    let (out, counts) = run(stream, CompareBranchForms::Riscv64, &Riscv64RegisterModel);
+    assert_eq!(
+        spelled(&out)[0],
+        "tbz register=t4 bit=10 scratch=t6 target=l"
+    );
+    assert_eq!(counts.bit_tests, 1);
+    // A multi-bit mask is no bit test.
+    let mut stream = vec![and_imm("x11", "x9", "3"), cmp0("x11"), branch("b.ne", "l")];
+    stream.extend(tail(&["x11"]));
+    let (out, counts) = run(stream, CompareBranchForms::Aarch64, &Aarch64RegisterModel);
+    assert_eq!(counts.bit_tests, 0);
+    assert_eq!(out[0].op, CodeOp::AndImm);
+}
+
 #[test]
 fn a_live_masked_value_keeps_the_and() {
     let stream = vec![

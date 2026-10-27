@@ -242,6 +242,13 @@ function as reading every register. A compare against a register holding a known
 zero becomes a compare with the immediate (riscv64: the `zero` register).
 [[src/optimizer/opt2/machine.rs:finish_selected]] [[src/optimizer/opt2/cbranch.rs:form]]
 [[src/optimizer/opt2/plans/flagslive.rs:dead_after]] [[src/optimizer/opt2/plans/reglive.rs:analyze]]
+After it, the final-stream half of logical-immediate combining turns
+`mov_imm m, K` and a register `and`/`orr`/`eor` reading `m` into one
+`and_imm`/`orr_imm`/`eor_imm` when the target encodes `K` and the same liveness
+proves nothing else reads `m` — the hand-written bodies' masks; the builder
+functions' and the vreg-built helpers' were combined before allocation, on the
+SSA overlay.
+[[src/optimizer/opt2/logimm.rs:combine_final]]
 
 Every virtual-register id comes from one source per compilation: `allocate_register`,
 the standalone helpers' `Vregs::next` and the optimizer's GVN all draw from

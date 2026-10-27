@@ -10,6 +10,11 @@
 //! `cbnz` (and a sign test `tbz`/`tbnz #63`) on AArch64, a single-bit test
 //! `tbz`/`tbnz` on every target; x86-64 and riscv64 never receive `cbz`. At
 //! `-O0` the row forms nothing.
+//!
+//! plan-171-C — logical immediates. An `and`/`or`/`xor` with a constant the
+//! target can encode is one `and_imm`/`orr_imm`/`eor_imm` (AArch64 bitmask
+//! immediates, x86-64 sign-extended imm32, riscv64 12-bit signed); any other
+//! constant stays a `mov_imm` and the register form. At `-O0` nothing combines.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -216,6 +221,157 @@ fn at_o0_no_compare_and_branch_form_is_formed() {
         for f in functions(&ncode) {
             assert!(
                 ops(f).all(|op| !matches!(op, "cbz" | "cbnz" | "tbz" | "tbnz")),
+                "{target}: {} at -O0",
+                f["name"]
+            );
+        }
+    }
+}
+
+/// The `tests/rt-behavior/bits/logical-immediates` program.
+const LOGICAL_IMMEDIATES: &str =
+    include_str!("../rt-behavior/bits/logical-immediates/src/main.mfb");
+
+fn logical_dump(target: &str, level: &str) -> Value {
+    let project = temp_project("logical_immediates", LOGICAL_IMMEDIATES);
+    let ncode = build_ncode_opt(&project, target, "logical_immediates", level);
+    let _ = std::fs::remove_dir_all(&project);
+    ncode
+}
+
+/// The constants `function` applies with `op_imm` (`and_imm`, …), and those it
+/// applies by loading them (`mov_imm m` then `op` reading `m`), each sorted.
+fn applied_constants(function: &Value, op: &str) -> (Vec<u64>, Vec<u64>) {
+    let instructions = function["instructions"].as_array().expect("instructions");
+    let immediate = format!("{op}_imm");
+    let (mut inline, mut loaded) = (Vec::new(), Vec::new());
+    for (at, i) in instructions.iter().enumerate() {
+        if field(i, "op") == Some(immediate.as_str()) {
+            inline.push(field(i, "imm").and_then(|v| v.parse().ok()).expect("imm"));
+        } else if field(i, "op") == Some(op) {
+            let operands = [field(i, "lhs"), field(i, "rhs")];
+            let load =
+                instructions[..at].iter().rev().take(8).find(|m| {
+                    field(m, "op") == Some("mov_imm") && operands.contains(&field(m, "dst"))
+                });
+            if let Some(load) = load {
+                loaded.push(
+                    field(load, "value")
+                        .and_then(|v| v.parse().ok())
+                        .expect("value"),
+                );
+            }
+        }
+    }
+    inline.sort_unstable();
+    loaded.sort_unstable();
+    (inline, loaded)
+}
+
+/// `andMasks`' constants, as the 64-bit patterns the dump spells.
+const AND_255: u64 = 255;
+const AND_2047: u64 = 2047;
+const AND_2048: u64 = 2048;
+const AND_MINUS_2048: u64 = (-2048i64) as u64;
+const AND_I32_MAX: u64 = 0x7fff_ffff;
+const AND_U32_MAX: u64 = 0xffff_ffff;
+const AND_FIVES: u64 = 0x5555_5555_5555_5555;
+const AND_F0: u64 = 0xf0f0_f0f0_f0f0_f0f0;
+const AND_IRREGULAR: u64 = 0x1_2345_6789;
+
+fn sorted(mut values: Vec<u64>) -> Vec<u64> {
+    values.sort_unstable();
+    values
+}
+
+#[test]
+fn aarch64_applies_every_bitmask_immediate_inline() {
+    for target in ["macos-aarch64", "linux-aarch64"] {
+        let ncode = logical_dump(target, "1");
+        let masks = function(&ncode, "andMasks", target);
+        assert_eq!(
+            applied_constants(masks, "and"),
+            (
+                sorted(vec![
+                    AND_255,
+                    AND_2047,
+                    AND_2048,
+                    AND_MINUS_2048,
+                    AND_I32_MAX,
+                    AND_U32_MAX,
+                    AND_FIVES,
+                    AND_F0
+                ]),
+                sorted(vec![0, AND_IRREGULAR])
+            ),
+            "{target}"
+        );
+        // `x XOR -1` has no bitmask encoding (all ones).
+        let xor = function(&ncode, "xorMasks", target);
+        assert!(
+            applied_constants(xor, "eor").1.contains(&u64::MAX),
+            "{target}"
+        );
+    }
+}
+
+#[test]
+fn x86_64_applies_every_sign_extended_imm32_inline() {
+    for target in ["linux-x86_64", "windows-x86_64"] {
+        let ncode = logical_dump(target, "1");
+        let masks = function(&ncode, "andMasks", target);
+        assert_eq!(
+            applied_constants(masks, "and"),
+            (
+                sorted(vec![
+                    0,
+                    AND_255,
+                    AND_2047,
+                    AND_2048,
+                    AND_MINUS_2048,
+                    AND_I32_MAX
+                ]),
+                sorted(vec![AND_U32_MAX, AND_FIVES, AND_F0, AND_IRREGULAR])
+            ),
+            "{target}"
+        );
+        let xor = function(&ncode, "xorMasks", target);
+        assert!(
+            applied_constants(xor, "eor").0.contains(&u64::MAX),
+            "{target}"
+        );
+    }
+}
+
+#[test]
+fn riscv64_applies_every_twelve_bit_immediate_inline() {
+    let ncode = logical_dump("linux-riscv64", "1");
+    let masks = function(&ncode, "andMasks", "linux-riscv64");
+    assert_eq!(
+        applied_constants(masks, "and"),
+        (
+            sorted(vec![0, AND_255, AND_2047, AND_MINUS_2048]),
+            sorted(vec![
+                AND_2048,
+                AND_I32_MAX,
+                AND_U32_MAX,
+                AND_FIVES,
+                AND_F0,
+                AND_IRREGULAR
+            ])
+        )
+    );
+    let xor = function(&ncode, "xorMasks", "linux-riscv64");
+    assert!(applied_constants(xor, "eor").0.contains(&u64::MAX));
+}
+
+#[test]
+fn at_o0_no_logical_immediate_is_formed() {
+    for target in ["macos-aarch64", "linux-x86_64", "linux-riscv64"] {
+        let ncode = logical_dump(target, "0");
+        for f in functions(&ncode) {
+            assert!(
+                ops(f).all(|op| !matches!(op, "and_imm" | "orr_imm" | "eor_imm")),
                 "{target}: {} at -O0",
                 f["name"]
             );

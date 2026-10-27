@@ -80,6 +80,9 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `AsrImm` | `asr_imm` | `dst`,`src`,`shift` | `0x93400000` | `sbfm`; `immr=s`, `imms=63` |
 | `AddImm` | `add_imm` | `dst`,`src`,`imm` | `0x91000000` | `imm12=bits[21:10]`, `sh=bit22`; multi-word |
 | `SubImm` | `sub_imm` | `dst`,`src`,`imm` | `0xD1000000` | as `add_imm`; multi-word |
+| `AndImm` | `and_imm` | `dst`,`src`,`imm` | `0x92000000` | `and #bitmask`: `N=bit22`, `immr=bits[21:16]`, `imms=bits[15:10]`; see *Worked encodings* (plan-171-C) |
+| `OrrImm` | `orr_imm` | `dst`,`src`,`imm` | `0xB2000000` | `orr #bitmask` |
+| `EorImm` | `eor_imm` | `dst`,`src`,`imm` | `0xD2000000` | `eor #bitmask` |
 | `SubSp` | `sub_sp` | `imm` | `0xD1000000` | `sub_imm(sp,sp,imm)` |
 | `AddSp` | `add_sp` | `imm` | `0x91000000` | `add_imm(sp,sp,imm)` |
 | `CmpImm` | `cmp_imm` | `lhs`,`rhs` | `0xF100001F` | `subs xzr,Rn,#imm`; falls back to `mov_imm`+`cmp` |
@@ -239,6 +242,35 @@ new op's exact word is pinned by an encoder test that
 asserts against the system assembler (`as -arch arm64`) output.[[src/arch/aarch64/encode/tests/forms.rs:encodes_neon_vector_ops]]
 
 ## Worked encodings
+
+### `and_imm`/`orr_imm`/`eor_imm` — bitmask immediates
+
+A logical immediate is `sf opc 100100 N immr imms Rn Rd`. Its 13-bit
+`N:immr:imms` names a *bitmask*: an element of `e` bits (`e` = 2, 4, …, 64)
+holding a run of `imms<low> + 1` ones rotated right by `immr`, repeated across
+the register. `imms`'s high bits spell `e` (`0` for 32, `10` for 16, … `11110`
+for 2; `N` = 1 for 64), so exactly 5334 64-bit values are encodable — never 0
+and never all ones. `encode_logical_immediate` finds the smallest element whose
+repetition is the value, then the run and its rotation; any other value is
+refused. [[src/arch/aarch64/encode/bitmask.rs:encode_logical_immediate]]
+
+```text
+and_imm x7, x8, #0x0f0f_0f0f_0f0f_0f0f   ; element 0x0f, e = 8
+
+  run of 4 ones, no rotation: N=0, immr=0, imms=0b110_011 (e=8, 4-1)
+  0x92000000 | (0 << 22) | (0 << 16) | (0x33 << 10) | (8 << 5) | 7 = 0x9200CD07
+```
+
+In this form `Rd` = 31 is `sp` and `Rn` = 31 is `xzr`, so the destination may be
+spelled `sp` but never the zero register, and the source never `sp`. The
+operations read and write no flags. The encoder never materializes a constant:
+every producer asks `Backend::logical_immediate_encodable` first (here: "is a
+bitmask immediate"). [[src/arch/aarch64/encode/emitter/scalar.rs:emit_logical_immediate]]
+[[src/codegen/engine/mir/mir.rs:logical_immediate_encodable]]
+Every encodable value and every `N:immr:imms` the decoder's `DecodeBitMasks`
+accepts round-trip through the encoder, and the words are pinned against Apple
+clang's assembler. [[src/arch/aarch64/decode/tests/bitmask.rs:every_decodable_pattern_round_trips_through_the_encoder]]
+[[src/arch/aarch64/encode/tests/logical_immediates.rs:encodes_logical_immediates_as_clang_does]]
 
 ### `mov_imm` — `movz`/`movk` chain
 

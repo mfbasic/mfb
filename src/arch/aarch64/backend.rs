@@ -42,6 +42,10 @@ impl Backend for Aarch64Backend {
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::Aarch64
     }
+
+    fn logical_immediate_encodable(&self, value: u64) -> bool {
+        crate::arch::aarch64::encode::bitmask::encode_logical_immediate(value).is_some()
+    }
 }
 
 #[cfg(test)]
@@ -52,6 +56,28 @@ mod tests {
     #[test]
     fn backend_identifies_as_aarch64() {
         assert!(AARCH64_BACKEND.is_aarch64());
+    }
+
+    #[test]
+    fn logical_immediates_are_the_bitmask_immediates() {
+        for value in [
+            0xff,
+            0x7ff0,
+            0x5555_5555_5555_5555,
+            0xffff_ffff_0000_0000,
+            1 << 63,
+        ] {
+            assert!(
+                AARCH64_BACKEND.logical_immediate_encodable(value),
+                "{value:#x}"
+            );
+        }
+        for value in [0, u64::MAX, 0x1_2345_6789, 0x7ff1] {
+            assert!(
+                !AARCH64_BACKEND.logical_immediate_encodable(value),
+                "{value:#x}"
+            );
+        }
     }
 
     #[test]

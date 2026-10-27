@@ -151,7 +151,7 @@ instruction selection. [[src/codegen/engine/operand/operand.rs:Operand]] [[src/c
   The hand-written runtime helpers are shown over physical registers instead.
   `arena_base` is the one named pinned operand (the arena-state base pointer).
 - **Immediates.** A decimal integer literal as a string, carried in `value`
-  (`mov_imm`), `imm` (`add_imm`/`sub_imm`/`sub_sp`/`add_sp`), `shift` (shift-by-
+  (`mov_imm`), `imm` (`add_imm`/`sub_imm`/`and_imm`/`orr_imm`/`eor_imm`/`sub_sp`/`add_sp`), `shift` (shift-by-
   immediate), `offset` (load/store displacement), or `index` (lane index).
 - **Labels.** A `label` op's `name` field *defines* a zero-width branch target;
   a branch's `target` field *references* one.
@@ -179,6 +179,7 @@ carry the same fields as the shape they rename.
 | `msub` | `dst`, `lhs`, `rhs`, `minuend` | `dst = minuend − lhs*rhs` |
 | `lsl_imm` `lsr_imm` `asr_imm` | `dst`, `src`, `shift` | shift by immediate |
 | `add_imm` `sub_imm` | `dst`, `src`, `imm` | add/sub immediate |
+| `and_imm` `orr_imm` `eor_imm` | `dst`, `src`, `imm` | `src` AND / OR / XOR the 64-bit constant `imm` — only a constant the backend encodes in the instruction (plan-171-C) |
 | `add_sp` `sub_sp` | `imm` | adjust the stack pointer |
 | `cmp` `cmp_imm` | `lhs`, `rhs` | compare (usually fused — see below) |
 | `b` | `target` | unconditional branch |
@@ -214,6 +215,19 @@ end of `route_function_through_mir`, where the stream is final; they name a regi
 at a terminator, so `regalloc::allocate` refuses them (an eviction restore around one
 would have to land on both edges). [[src/codegen/engine/mir/mir.rs:route_function_through_mir]]
 [[src/codegen/engine/regalloc/mod.rs:allocate]]
+
+`and_imm`/`orr_imm`/`eor_imm` are mirror ops whose `imm` is a constant the active
+backend can carry in the instruction — `Backend::logical_immediate_encodable`: an
+AArch64 bitmask immediate, an x86-64 sign-extended imm32, a riscv64 12-bit signed
+immediate. Every producer asks first; each encoder refuses any other value rather
+than materialize it into a scratch register. The Level-1 row "Logical-immediate
+combining" forms them from `mov_imm m, K` and a register `and`/`orr`/`eor` reading
+`m`: before allocation, on the SSA overlay (`opt2::logimm::combine` — in
+`optimize_mir` for the builder functions and in `finalize_vreg_body_with_locals` for
+the vreg-built runtime helpers, so they appear in the allocator's input and after),
+and on the final stream for the hand-written physical bodies (`combine_final`). [[src/codegen/engine/mir/mir.rs:logical_immediate_encodable]]
+[[src/optimizer/opt2/logimm.rs:combine]] [[src/optimizer/opt2/logimm.rs:combine_final]]
+[[src/codegen/engine/util/vreg_frame.rs:finalize_vreg_body_with_locals]]
 
 The carry/borrow family (`addc`/`subc`) carries carry or borrow as explicit
 `carry_in`/`carry_out` or `borrow_in`/`borrow_out` operand **values** (0/1), never through a flags register;

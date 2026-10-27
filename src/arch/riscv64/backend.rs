@@ -39,6 +39,11 @@ impl Backend for Riscv64Backend {
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::Riscv64
     }
+
+    /// `andi`/`ori`/`xori` sign-extend a 12-bit immediate.
+    fn logical_immediate_encodable(&self, value: u64) -> bool {
+        (-2048..=2047).contains(&(value as i64))
+    }
 }
 
 #[cfg(test)]
@@ -57,5 +62,10 @@ mod tests {
         assert_eq!(backend.frame_call_padding(), 0);
         // RV64GC has no pair load/store (plan-171-A §2.4).
         assert!(!backend.supports_pair_access());
+        // plan-171-C: the 12-bit signed field, sign-extended.
+        for (value, fits) in [(2047, true), (2048, false), ((-2048i64) as u64, true)] {
+            assert_eq!(backend.logical_immediate_encodable(value), fits, "{value}");
+        }
+        assert!(!backend.logical_immediate_encodable((-2049i64) as u64));
     }
 }

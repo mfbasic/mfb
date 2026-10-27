@@ -47,6 +47,7 @@ pub(crate) mod gvn;
 pub(crate) mod indvars;
 pub(crate) mod knownbits;
 pub(crate) mod licm;
+pub(crate) mod logimm;
 pub(crate) mod lvn;
 pub(crate) mod machine;
 pub(crate) mod merge;
@@ -65,10 +66,10 @@ pub(crate) mod threading;
 pub(crate) mod uce;
 
 use crate::arch::ops::CodeOp;
+use crate::codegen::engine::mir::Backend;
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::types::CodeInstruction;
 use crate::optimizer::OptLevel;
-use crate::target::shared::regmodel::RegisterModel;
 
 /// An instruction a pass rebuilds from operands the stream already carries
 /// (bug-721). These rows move registers between instructions; they never choose
@@ -137,10 +138,11 @@ pub(crate) fn constant_into_dst(instruction: &CodeInstruction, value: u64) -> Co
 /// row self-guards on its own catalog level rather than on the seam.
 pub(crate) fn optimize_mir(
     instructions: &mut Vec<CodeInstruction>,
-    model: &dyn RegisterModel,
+    backend: &dyn Backend,
     level: OptLevel,
 ) {
     let _ = level;
+    let model = backend.register_model();
     // Pipeline order, each row self-guarded on its own catalog level. Folding
     // (L1) strands dead feeders; constant propagation (L2) folds the
     // cross-block constants the block-local folder cannot see; SCCP (L3)
@@ -224,6 +226,12 @@ pub(crate) fn optimize_mir(
     timed("jump threading", || threading::thread_jumps(instructions));
     timed("dead-store elimination", || {
         dse::eliminate(instructions, model)
+    });
+    timed("logical-immediate combining", || {
+        let combined = logimm::combine(instructions, model, &|value| {
+            backend.logical_immediate_encodable(value)
+        });
+        crate::optimizer::stats::count_logical_immediates(combined);
     });
     timed("DCE (MIR)", || dce::eliminate(instructions, model));
     timed("ADCE", || adce::eliminate(instructions, model));
@@ -352,7 +360,7 @@ mod tests {
             let mut stream = plain();
             optimize_mir(
                 &mut stream,
-                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+                &crate::arch::aarch64::backend::AARCH64_BACKEND,
                 OptLevel(level),
             );
             assert_eq!(shape(&stream), shape(&plain()), "level {level}");
@@ -381,7 +389,7 @@ mod tests {
         with_opt_level(OptLevel(0), || {
             optimize_mir(
                 &mut off,
-                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+                &crate::arch::aarch64::backend::AARCH64_BACKEND,
                 OptLevel(0),
             )
         });
@@ -391,7 +399,7 @@ mod tests {
         with_opt_level(OptLevel(1), || {
             optimize_mir(
                 &mut on,
-                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+                &crate::arch::aarch64::backend::AARCH64_BACKEND,
                 OptLevel(1),
             )
         });

@@ -189,6 +189,17 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   `t` dead. The bytes are pinned against clang's assembler.
   [[src/arch/x86_64/encode/emitter/integer.rs:bit_test_branch]]
   [[src/arch/x86_64/encode/tests/bit_branches.rs:encodes_the_bit_tests_at_their_boundaries]]
+- **Logical immediates** (`and_imm`/`orr_imm`/`eor_imm dst, src, #imm`,
+  plan-171-C): `mov dst, src` unless they are one register, then
+  `and`/`or`/`xor r/m64, imm32` (REX.W 81 /4, /1, /6). The CPU sign-extends the
+  imm32, so `Backend::logical_immediate_encodable` holds exactly for a 64-bit
+  value that is a sign-extended `i32` (`0x7fffffff` yes, `0x80000000` and
+  `0xffffffff` no, `-1` yes); the encoder refuses any other value and the zero
+  token, and never materializes a constant in a scratch (there is none free).
+  Flags are those of `and r, r` — the row that forms them changes no flag a
+  reader sees. The short `83 ib` form is not used (plan-171-K).
+  [[src/arch/x86_64/encode/emitter/integer.rs:logical_immediate]]
+  [[src/arch/x86_64/encode/tests/logical_immediates.rs:encodes_the_three_forms_with_a_sign_extended_imm32]]
 - **Three-operand → two-operand.** The neutral `CodeOp` set is three-operand
   (`dst,lhs,rhs`); x86 ALU is two-operand (`dst OP= src`). `alu3` synthesizes the
   three-operand form with `dst==lhs` in place, `dst==rhs` by commutative swap (or,
