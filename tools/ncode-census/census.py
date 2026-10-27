@@ -31,10 +31,15 @@ BRANCH_OPS = {
 
 def load(path):
     """The dump's functions as (name, [instruction dict]) pairs."""
+    return load_with_arch(path)[1]
+
+
+def load_with_arch(path):
+    """The dump's `arch` (`aarch64`, `x86_64`, `riscv64`) and its functions."""
     with open(path, encoding="utf-8") as handle:
         plan = json.load(handle)
-    return [(f.get("symbol") or f.get("name"), f.get("instructions", []))
-            for f in plan.get("functions", [])]
+    return plan.get("arch"), [(f.get("symbol") or f.get("name"), f.get("instructions", []))
+                              for f in plan.get("functions", [])]
 
 
 def numeric(value):
@@ -84,6 +89,72 @@ def is_one(value):
 def power_of_two(value):
     number = numeric(value)
     return number is not None and number > 0 and number & (number - 1) == 0
+
+
+MASK64 = (1 << 64) - 1
+
+
+def bits64(value):
+    """A `mov_imm`/`*_imm` value's 64-bit pattern (`true`/`false` are 1/0, a
+    negative decimal is its two's complement), or None."""
+    if value == "true":
+        return 1
+    if value == "false":
+        return 0
+    number = numeric(value)
+    return None if number is None else number & MASK64
+
+
+def signed64(value):
+    return value - (1 << 64) if value >> 63 else value
+
+
+def aarch64_bitmask(value):
+    """Whether a 64-bit `and`/`orr`/`eor` immediate (`N:immr:imms`) encodes
+    `value`: some element size e in 2..64 repeats to it, and that element is a
+    rotated run of ones (never all zeros or all ones)."""
+    if value in (0, MASK64):
+        return False
+    size = 64
+    while size > 2:
+        half = size // 2
+        mask = (1 << half) - 1
+        if (value & mask) != ((value >> half) & mask):
+            break
+        size = half
+    mask = (1 << size) - 1
+    element = value & mask
+    # A rotated run of ones has exactly one 0 -> 1 transition going upwards,
+    # counted cyclically over the element.
+    rotated = ((element << 1) | (element >> (size - 1))) & mask
+    return bin(element & ~rotated & mask).count("1") == 1
+
+
+def logical_immediate_encodable(arch, value):
+    """plan-171-C's `Backend::logical_immediate_encodable`, per dump `arch`."""
+    if arch == "aarch64":
+        return aarch64_bitmask(value)
+    if arch == "x86_64":
+        return -(1 << 31) <= signed64(value) < (1 << 31)
+    if arch == "riscv64":
+        return -2048 <= signed64(value) <= 2047
+    return False
+
+
+def movz_words(value):
+    """AArch64 `mov_imm` before plan-171-C: `movz` of halfword 0, then a `movk`
+    for every other non-zero halfword."""
+    return 1 + sum(1 for shift in (16, 32, 48) if (value >> shift) & 0xFFFF)
+
+
+def mov_imm_words(value):
+    """AArch64 `mov_imm` under plan-171-C: the shortest of a `movz` chain (one
+    word per non-zero halfword), a `movn` chain (one per halfword that is not
+    0xffff) and a single `orr xd, xzr, #bitmask`."""
+    halves = [(value >> shift) & 0xFFFF for shift in (0, 16, 32, 48)]
+    movz = max(1, sum(1 for half in halves if half))
+    movn = max(1, sum(1 for half in halves if half != 0xFFFF))
+    return min(movz, movn, 1 if aarch64_bitmask(value) else 4)
 
 
 FLAG_SETTERS = {"cmp", "cmp_imm", "adds", "subs", "fcmp_d", "fcmp_zero_d"}
@@ -161,8 +232,9 @@ def flags_dead_after(instructions):
     return dead
 
 
-def census_function(instructions):
-    """Pattern counts for one function's instruction stream."""
+def census_function(instructions, arch=None):
+    """Pattern counts for one function's instruction stream (`arch` from the
+    dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
     counts = Counter()
     counts["instructions"] = len(instructions)
     ops = [i.get("op") for i in instructions]
@@ -192,6 +264,48 @@ def census_function(instructions):
         if (a["op"] == "mov_imm" and b["op"] in ("and", "orr", "eor")
                 and a.get("dst") in (b.get("lhs"), b.get("rhs"))):
             counts["movimm_feeds_logical"] += 1
+            value = bits64(a.get("value"))
+            if value is not None and logical_immediate_encodable(arch, value):
+                counts["movimm_feeds_logical_encodable"] += 1
+            else:
+                counts["movimm_feeds_logical_unencodable"] += 1
+    if arch == "aarch64":
+        for ins in instructions:
+            if ins["op"] != "mov_imm":
+                continue
+            value = bits64(ins.get("value"))
+            if value is None:
+                continue
+            old, new = movz_words(value), mov_imm_words(value)
+            counts["movimm_words_movz_chain:%d" % old] += 1
+            counts["movimm_words_shortest:%d" % new] += 1
+            counts["movimm_words_movz_chain"] += old
+            counts["movimm_words_shortest"] += new
+            if value == MASK64:
+                counts["movimm_minus_one_words"] += new
+    for k in range(n - 1):
+        # A multi-bit mask test (Open Decision 1's `tst #imm` shape): a logical
+        # AND with a constant that is not a single bit, whose result only feeds
+        # a zero test. `mov_imm m, K; and t, x, m` or `and_imm t, x, #K`, then
+        # `cmp_imm t, 0; b.eq/ne`, `cbz/cbnz t`, or riscv64 `rv.br eq/ne t, zero`.
+        a, b = instructions[k], instructions[k + 1]
+        mask = None
+        if a["op"] == "and_imm":
+            mask = bits64(a.get("imm"))
+        elif (a["op"] == "and" and k > 0 and instructions[k - 1]["op"] == "mov_imm"
+              and instructions[k - 1].get("dst") in (a.get("lhs"), a.get("rhs"))):
+            mask = bits64(instructions[k - 1].get("value"))
+        if mask is None or mask & (mask - 1) == 0:
+            continue
+        t = a.get("dst")
+        if b["op"] in ("cbz", "cbnz") and b.get("register", b.get("src")) == t:
+            counts["multi_bit_test"] += 1
+        elif (b["op"] == "cmp_imm" and b.get("lhs") == t and is_zero(b.get("rhs"))
+              and k + 2 < n and instructions[k + 2]["op"] in ("b.eq", "b.ne")):
+            counts["multi_bit_test"] += 1
+        elif (b["op"] == "rv.br" and b.get("cond") in ("eq", "ne")
+              and t in (b.get("lhs"), b.get("rhs")) and "zero" in (b.get("lhs"), b.get("rhs"))):
+            counts["multi_bit_test"] += 1
     for k in range(n - 2):
         z, c, br = instructions[k:k + 3]
         if (z["op"] == "mov_imm" and is_zero(z.get("value"))
@@ -268,8 +382,9 @@ def census(paths, labels):
     rows, total = [], Counter()
     for path, label in zip(paths, labels):
         project = Counter()
-        for _, instructions in load(path):
-            project += census_function(instructions)
+        arch, functions = load_with_arch(path)
+        for _, instructions in functions:
+            project += census_function(instructions, arch)
             project["functions"] += 1
         total += project
         rows.extend((label, "*", metric, project[metric]) for metric in sorted(project))
@@ -297,8 +412,9 @@ def pairs_table(paths):
 def top(metric, limit, paths):
     scored = []
     for path in paths:
-        for name, instructions in load(path):
-            value = census_function(instructions)[metric]
+        arch, functions = load_with_arch(path)
+        for name, instructions in functions:
+            value = census_function(instructions, arch)[metric]
             if value:
                 scored.append((value, path, name))
     scored.sort(key=lambda row: (-row[0], row[1], row[2]))

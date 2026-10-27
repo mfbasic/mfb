@@ -1,6 +1,6 @@
 # plan-171-C: Logical immediates and shorter AArch64 constant materialization
 
-Last updated: 2026-10-04
+Last updated: 2026-10-26
 Effort: large (3h–1d)
 Depends on: plan-171-B
 
@@ -35,8 +35,15 @@ References: plan-171-A's list, plus
 
 ## Prerequisites
 
-See plan-171-A §Prerequisites. In addition: plan-171-B complete
-(`ls planning/plan-171-B-* 2>/dev/null` → no match).
+See plan-171-A §Prerequisites (stated once for the family). In addition:
+
+| Must be true | Command | Status |
+|---|---|---|
+| plan-171-B complete | `ls planning/plan-171-B-* 2>/dev/null` → no match (archived to `planning/completed/`) | MET in substance (2026-10-26, `13f50cb2a`): the file is still in `planning/` — it is archived when its branch is merged — but `grep -c -- '- \[ \]'` → 0 unticked boxes, `grep -c '^Commit: —'` → 0, and its Summary records every phase landed |
+| (plan-171-A family row) the decoder has no uncommitted work | `git -C <tree> status --short src/arch/aarch64/decode` → no output | MET (2026-10-26, `/tmp/171c-base` detached at `13f50cb2a`: no output) |
+| (plan-171-A family row) `src/docs/**` has no uncommitted work | `git -C <tree> status --short src/docs` → no output | MET (2026-10-26, same tree: no output) |
+| (plan-171-A family row) the bin unit tests pass at the starting commit | `cargo test --bin mfb > /tmp/171c-pre.log 2>&1; echo EXIT=$?` | MET (2026-10-26, `/tmp/171c-base` at `13f50cb2a`: `EXIT=0`, 6242 passed, 0 failed, 5 ignored) |
+| (plan-171-A family row) the artifact gate is clean at the starting commit | `bash scripts/artifact-gate.sh <release mfb of 13f50cb2a> all` from `/tmp/171c-base` | MET (2026-10-26: `1724 tests, 1909 build(s), 2396 golden(s) checked, 0 diff(s)`) |
 
 ## 1. Goal
 
@@ -87,7 +94,49 @@ See plan-171-A §Prerequisites. In addition: plan-171-B complete
 - *Every x86 logical with an `imm32` sign-extends to 64 bits* — architectural;
   Phase 2's encoder test covers `0x7fffffff`, `-1`, `0x80000000` (rejected).
 - *How many emitted `mov_imm`+logic pairs have an encodable constant, per target*
-  — UNMEASURED; Phase 1.
+  — measured (Phase 1, §2.1).
+
+### 2.1 Census (Phase 1)
+
+`tools/ncode-census/ncode-census.sh <release mfb of 13f50cb2a> <target> …` over the
+56-project corpus (riscv64: 43 — twelve app-mode projects and bug-1112's
+`benchmark/language/mfb` panic, both pre-existing), taken as the new
+`tools/ncode-census/baseline-<target>.tsv`. Every count is of *adjacent*
+`mov_imm R` → `and`/`orr`/`eor` reading `R` (`movimm_feeds_logical`), split by
+the target's logical-immediate rule:
+
+| target | instructions | adjacent pairs | encodable | not encodable | `multi_bit_test` |
+|---|---|---|---|---|---|
+| macos-aarch64 | 25,955,015 | 95,803 | 95,649 (99.8 %) | 154 | 3,177 |
+| linux-aarch64 | 25,923,444 | 95,489 | 95,347 | 142 | 3,191 |
+| linux-x86_64 | 30,495,781 | 76,818 | 72,465 (94.3 %) | 4,353 | 3,091 |
+| linux-riscv64 | 4,501,112 | 20,118 | 18,801 (93.5 %) | 1,317 | 297 |
+
+The seven raw `.ncode` goldens (all macos-aarch64) carry 73–219 such pairs each,
+every one encodable but two in `macos_app_mode_io`.
+
+AArch64 `mov_imm` words (`movimm_words_*`, every `mov_imm` in the dump, with
+its value): today's `movz` + non-zero `movk` chain vs. the shortest of `movz`
+chain, `movn` chain and `orr xd, xzr, #bitmask` (§4.3):
+
+| words | today (macos-aarch64) | shortest |
+|---|---|---|
+| 1 | 2,427,016 | 2,539,955 |
+| 2 | 375,517 | 325,702 |
+| 3 | 2,782 | 372 |
+| 4 | 67,285 | 6,571 |
+| total words | 3,455,536 | 3,218,759 (−236,777) |
+
+`-1` alone is 6,684 `mov_imm`s (4 words today, 1 under §4.3); linux-aarch64:
+3,458,263 → 3,221,612 words.
+
+Open Decision 1's shape — a multi-bit mask whose result only feeds a zero test
+(`multi_bit_test`) — is 3,177 sites on macos-aarch64 in 268 distinct
+functions; the most are float-classification masks in
+`_mfb_ifn_canvas_5FdrawGeometry` (44) and the `vector` test bodies (37). On
+AArch64 a `tst` form saves no instruction once the mask is an immediate
+(`and t, x, #K; cbz t` and `tst x, #K; b.eq` are both two), only the register
+`t`; so the decision stays **deferred**.
 
 ## 3. Design Overview
 
@@ -153,14 +202,20 @@ bitmask-encodable; emit the shortest, ties to `movz` (fewest golden diffs).
 
 ### Phase 1 — measure
 
-- [ ] Extend `census.py` with: `mov_imm`+logic pairs split by encodable/not per
+- [x] Extend `census.py` with: `mov_imm`+logic pairs split by encodable/not per
       target (it knows the three rules); `mov_imm` instruction-count histogram on
       aarch64 (how many need 3–4 words; how many would be 1 with `movn`/`orr`).
-- [ ] Record both into §2; count multi-bit `and t, r, m; cmp t, 0; b.eq/ne` tests
-      for Open Decision 1.
+      (`movimm_feeds_logical_encodable`/`_unencodable` by the dump's `arch`,
+      `movimm_words_movz_chain[:n]`, `movimm_words_shortest[:n]`,
+      `movimm_minus_one_words`; baselines re-taken at `13f50cb2a`.)
+- [x] Record both into §2; count multi-bit `and t, r, m; cmp t, 0; b.eq/ne` tests
+      for Open Decision 1. (§2.1; metric `multi_bit_test`, which also reads the
+      post-171-B `cbz t` and riscv64 `rv.br t, zero` spellings.)
 
 Acceptance: §2 has no UNMEASURED.
-  Check: `grep -c UNMEASURED planning/plan-171-C-*.md` → 0 (est. 15 min).
+  Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-C-*.md | grep -c UNMEASURED` → 0
+  (Correction 1: the whole-file grep matches the check line itself) (est. 15 min).
+  Result (2026-10-26): `0`.
 Commit: —
 
 ### Phase 2 — ops, encoders, decoder, optimizer tables (byte-identical)
@@ -274,7 +329,17 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Phase 1's check matched its own spelling** (as plan-171-B Correction 3): the
+   whole-file `grep -c UNMEASURED` counts the check line, so the check reads §2
+   only.
+2. **The numbers in the header were stale.** The source now has 320 adjacent
+   `move_immediate` → `*_registers` sites, not 274 (the same `rg -U -P` command:
+   88 in `src/codegen/builtins`, 16 in `src/codegen/runtime`, 68 in `src/target`,
+   148 elsewhere under `src/codegen` — `string` 54, `memory` 27, `engine` 19,
+   `term` 17, `link` 13, `io` 8, `collection` 6, `resource` 3, `os` 1), and the
+   raw goldens carry 73–219 pairs each, not 8–168 (§2.1). Call-graph DCE,
+   plans 171-A/B/175/182/183 regenerated everything since 2026-10-04; the design
+   does not depend on either number.
 
 ## Summary
 

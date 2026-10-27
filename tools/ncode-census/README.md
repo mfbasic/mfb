@@ -58,6 +58,11 @@ function's stream (a label is an instruction, so nothing adjacent spans a label)
 | `cmpz_eq_branch` | `mov_imm z, 0`, then `cmp` naming `z`, then `b.eq`/`b.ne` (a compare with zero through a register) |
 | `rv_zero_reg_branch` | riscv64: `mov_imm z, 0` then `rv.br eq/ne` naming `z` (`rv.br` could name `zero`) |
 | `movimm_feeds_logical` | `mov_imm R` then `and`/`orr`/`eor` reading `R` (logical-immediate shape, plan-171-C) |
+| `movimm_feeds_logical_encodable`, `…_unencodable` | those whose constant the dump's `arch` encodes as a logical immediate (`Backend::logical_immediate_encodable`: AArch64 a bitmask immediate, x86-64 a sign-extended imm32, riscv64 a 12-bit signed immediate) and those it does not |
+| `movimm_words_movz_chain`, `movimm_words_movz_chain:<n>` | AArch64 only: words every `mov_imm` takes as `movz` of halfword 0 plus a `movk` per other non-zero halfword (the encoding before plan-171-C), total and per-instruction histogram |
+| `movimm_words_shortest`, `movimm_words_shortest:<n>` | AArch64 only: the same under plan-171-C's encoding, the shortest of a `movz` chain, a `movn` chain and `orr xd, xzr, #bitmask` |
+| `movimm_minus_one_words` | AArch64 only: words the `mov_imm` of `-1` take under plan-171-C's encoding (one each) |
+| `multi_bit_test` | `mov_imm R, K; and D, X, R` or `and_imm D, X, #K` with `K` not a single bit, then a zero test of `D` (`cmp_imm D, 0; b.eq/b.ne`, `cbz/cbnz D`, riscv64 `rv.br eq/ne D, zero`): the `tst #imm` shape (plan-171-C Open Decision 1) |
 | `single_bit_test` | `mov_imm R, 2^k; and D, X, R; cmp_imm D, 0; b.eq/b.ne` (`tbz`/`tbnz` shape) |
 | `single_bit_test_reg` | the same with the zero in a register: `…; and D, X, R; mov_imm Z, 0; cmp D, Z; b.eq/b.ne` |
 | `rv_single_bit_test` | riscv64: `mov_imm R, 2^k; and D, X, R; [mov_imm Z, 0;] rv.br eq/ne D, zero/Z` |
@@ -70,9 +75,9 @@ no metric can split candidates by it.
 
 ## Baselines
 
-`baseline-<target>.tsv`, produced at `ba1964e81` (plan-171-B's starting commit: main
-after plan-171-A and plans 175/182/183) by the release `mfb` of that commit (plan-171-A's
-`89a4dce2c` baselines are in git history):
+`baseline-<target>.tsv`, produced at `13f50cb2a` (plan-171-C's starting commit: plan-171-B
+landed) by the release `mfb` of that commit (plan-171-A's `89a4dce2c` and plan-171-B's
+`ba1964e81` baselines are in git history):
 
 ```
 tools/ncode-census/ncode-census.sh target/release/mfb <target> tools/ncode-census/baseline-<target>.tsv
