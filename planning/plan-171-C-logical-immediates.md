@@ -321,8 +321,21 @@ Commit: 72bac4fad
       `.ncode`/`.mir` among the 176, every run output matched.
       `regen-native-goldens.sh` → 241 rewritten, `git status` exactly the 176;
       gate re-run → `2403 golden(s) checked, 0 diff(s)`.
-- [ ] Runtime: macOS acceptance; `linux-runtime-proof.sh` on 2223, 2227, 2229;
+- [x] Runtime: macOS acceptance; `linux-runtime-proof.sh` on 2223, 2227, 2229;
       fixture on Windows box 206 (192.168.1.206).
+      Run once with the final compiler (Phases 3 + 5 + the audio fix, `8854ac8d8`'s
+      release `mfb`) against the `13f50cb2a` compiler on the same box, both from
+      one frozen copy of the tree (Correction 14). macOS: `test-accept.sh` 1760
+      ran, all passed. **2226** (2223 refuses ssh) linux-aarch64 glibc: 913
+      verdicts, identical to the base compiler's (`diff` of the `VERDICTS=` lists
+      empty; 13 non-pass in both — libsnd, ping, thread/fs timing). **2227**
+      linux-x86_64 musl: 913, identical (8 non-pass in both). **2229**
+      linux-riscv64 musl: 913, identical (10 non-pass in both). The new fixture
+      passes on all three. Windows (box 206): a `/tmp` probe (plan-171-B's
+      `winproof.sh`) built 263 rt-behavior fixtures for windows-x86_64 with both
+      compilers and ran each: 261 compared, 261 identical to the base compiler,
+      0 differ (252 also byte-equal to the golden run section; the rest differ
+      from it identically for both — stdout/stderr capture order).
 
 Acceptance: encodable masks are one instruction on each target; outputs unchanged.
   Check: `cargo test --release --test rt_codegen_forms logical` → pass (est. 3 min);
@@ -337,7 +350,7 @@ Acceptance: encodable masks are one instruction on each target; outputs unchange
   −0.52 %), pairs 20,118 → 1,353 (43 encodable). `cbz` −50 / `tbz` +50 on
   AArch64: a single-bit `and_imm` whose result stays live now leaves no mask
   register for the bit test to wait on. x86-64 `tbz` −62 (Correction 10).
-Commit: 452c08931, 7be0e5ec0, 656f38ed7 (row); goldens below
+Commit: 452c08931, 7be0e5ec0, 656f38ed7 (row), 51405fae8 (goldens), 5d66733a3 (Correction 9's audio fix), 6692c5057 (test interpreter)
 
 ### Phase 4 — code-review sweep (this form)
 
@@ -382,12 +395,28 @@ Commit: — (nothing to commit; the record is Corrections 11–12)
       Golden re-baseline: none needed — `artifact-gate.sh <phase-5 mfb> all` →
       `2403 golden(s) checked, 0 diff(s)`: the dumps the gate reads are taken
       before encoding, and no golden holds encoded bytes. Runtime: below.
-- [ ] Benchmark on macOS host (`run.sh 10`, `rank.py`; `bits`, `crypto`,
+- [x] Benchmark on macOS host (`run.sh 10`, `rank.py`; `bits`, `crypto`,
       `compress` rows).
+      The `-O1` benchmark binary built (as `run.sh` does, in a `/tmp` copy) by the
+      `13f50cb2a` and the final compiler (`8854ac8d8`), `--run 10`, run
+      alternately three times each on a quiet host (load ≈ 2), min per row
+      (`/tmp/171c-tools/bench.sh`, `benchcmp.py`): geomean new/base **0.9894** over
+      449 rows (−1.06 %). `bits` band/bor/bxor 0.342 → 0.285 ms (−17 %), `crypto`
+      sha512 1.565 → 1.382 (−12 %), `list (Record-Dynamic) window` 14.58 → 12.28;
+      `recurse` fib 44.08 → 44.47, `tree` binarytrees 23.85 → 23.36, `dispatch`
+      union 14.50 → 14.54. Six rows are > 10 % slower — `bits sl` +17 %,
+      `list (Record-Fixed) get` +19 %, `findLastIndex` (three Fixed variants)
+      +16 %, `elem rec_set` +12 % — each consistent across the three runs and
+      root-caused as placement, not code (Correction 15).
 
 Acceptance: every aarch64 `mov_imm` is ≤ the old instruction count and `-1` is one instruction.
   Check: `cargo test --bin mfb aarch64::encode::tests::mov_imm` → pass (est. 2 min); census `mov_imm` histogram has no 4-word `-1`.
-Commit: —
+  Result (2026-10-27): 3 passed (the sweep asserts ≤ the old count for every
+  value it draws); census `movimm_minus_one_words` = the `-1` count (6,684 on
+  macos-aarch64, one word each, §2.1), `movimm_words_shortest:4` 6,571 (none
+  of them `-1`). Runtime: macOS `test-accept.sh` 1760 passed; 2226 identical
+  to base (Phase 3's runtime box).
+Commit: 8854ac8d8
 
 ### Phase 6 — spec and docs
 
@@ -402,7 +431,8 @@ Commit: —
 
 Acceptance: specs render cleanly.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min).
-Commit: —
+  Result (2026-10-27): `cargo test --bin mfb spec` → 72 passed; `mfb spec architecture --all | grep -c '\[\['` → 0; `mfb man optimizations` lists the row (its table wraps the name: "Logical-immediate │ … combining").
+Commit: 452c08931 (logical immediates, MIR, native, cli-reference, `.ai`), 8854ac8d8 (`mov_imm`)
 
 ## Validation Plan
 
@@ -539,9 +569,44 @@ Commit: —
    (clang's `d2f00006` for the same value). Each protects size == emit or
    decode == encode, which still hold; only the word counts the old algorithm
    produced were wrong for the new one.
+14. **The runtime proofs ran once, at the end.** Phase 3's and Phase 5's remote
+   runs (25–60 min each, x86-64 emulated) were taken together with the final
+   compiler, whose code holds both phases, against the base compiler — the
+   same move as plan-171-A Correction 10 for the full suite. Box 2223 refused
+   ssh (as for 171-A/B); 2226 stood in for linux-aarch64.
+15. **Benchmark: −1.06 % overall; the > 10 % rows are placement.** The timed
+   code of every slower row is byte-identical between the two binaries: the
+   `findLastIndex` rows spend their time in `_mfb_ifn_collections_5FfindLastIndex_24Integer`,
+   whose `-ncode` is identical and carries no `mov_imm` whose encoding Phase 5
+   changes (scan of both dumps); `bits sl`'s inner loop (`rorv`, `lsl_imm`,
+   `eor`, the `adds` counter — only one-word constants) is identical and sits
+   before the function's first changed instruction, so only the function's
+   address moved. Meanwhile `band`/`bor`/`bxor`, whose loops share that shape,
+   got faster by the same margin. The whole binary shrank, so code moved;
+   recorded as a measured layout effect for the owner, like plan-171-A
+   Correction 13 and plan-171-B Correction 14.
 
 ## Summary
 
 The bitmask encoder is the one place a bug silently changes a value; it is
 covered exhaustively. Producers, not encoders, decide encodability, so no
 scratch register is introduced on any target.
+
+**Landed (2026-10-27):** census metrics and baselines (`5d3d70b1f`), the three ops
+at every layer (`72bac4fad`), the Level-1 row "Logical-immediate combining" in
+three places — before allocation for builder functions and vreg helpers,
+following copies and cleaning up after itself, and on the final stream for the
+hand-written bodies (`452c08931`, `7be0e5ec0`, `656f38ed7`), goldens
+(`51405fae8`), AArch64 `mov_imm` as the shortest of `movz`/`movn`/`orr`
+(`8854ac8d8`). Census: macos-aarch64 −100,777 instructions (−0.39 %, adjacent
+mask pairs 95,803 → 621), linux-aarch64 −100,481, x86-64 −141,643 (−0.46 %),
+riscv64 −23,237 (−0.52 %); AArch64 `mov_imm` words 3,455,536 → 3,218,759
+(−236,777, computed from the corpus values). Benchmark −1.06 %, six rows slower
+by placement (Correction 15). Runtime identical to the base compiler on
+macOS, 2226, 2227, 2229 and Windows box 206. Found and fixed on the way: no
+Windows program calling `audio::read` could be built (Correction 9). Open: the
+hand-written bodies' 467/335/43 encodable masks (Correction 11 (b)) and the
+non-encodable remainder's shorter spellings for plan-171-G/K (Correction 12).
+plan-188-A §2.4's premise holds: its four named constants (`0x7fffffff`,
+`0xffffffff`, `0xffffffff00000000`, `0x8080…80`) are all bitmask immediates,
+so each is one instruction on AArch64 now, as a mask and as a `mov_imm`.
