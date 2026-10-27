@@ -57,7 +57,7 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 |----|----------|--------|-----------|-------|
 | `Label` | `label` | `name` | — | zero-width; records a branch target |
 | `Mov` | `mov` | `dst`,`src` | `0xAA0003E0` | `orr Xd,xzr,Xm` |
-| `MovImm` | `mov_imm` | `dst`,`value` | `0xD2800000` | `movz`+`movk` chain; multi-word |
+| `MovImm` | `mov_imm` | `dst`,`value` | `0xD2800000` | shortest of a `movz` chain, a `movn` chain (`0x92800000`) and `orr xd, xzr, #bitmask` (`0xB20003E0`); multi-word |
 | `Add` | `add` | `dst`,`lhs`,`rhs` | `0x8B000000` | reg add |
 | `Adds` | `adds` | `dst`,`lhs`,`rhs` | `0xAB000000` | flag-setting add |
 | `Sub` | `sub` | `dst`,`lhs`,`rhs` | `0xCB000000` | reg sub |
@@ -272,25 +272,37 @@ accepts round-trip through the encoder, and the words are pinned against Apple
 clang's assembler. [[src/arch/aarch64/decode/tests/bitmask.rs:every_decodable_pattern_round_trips_through_the_encoder]]
 [[src/arch/aarch64/encode/tests/logical_immediates.rs:encodes_logical_immediates_as_clang_does]]
 
-### `mov_imm` — `movz`/`movk` chain
+### `mov_imm` — the shortest of `movz`, `movn` and `orr`
 
-`emit_mov_imm` always emits a `movz` for the low 16 bits (`0xD2800000`), then a
-`movk` (`0xF2800000`) for each of the three higher 16-bit lanes that is nonzero;
-a value of `0` emits the single `movz`. The lane index `hw` (0..3) goes in
-`bits[22:21]` of the `movk`, the 16-bit chunk in `bits[20:5]`, `Rd` in
-`bits[4:0]`. [[src/arch/aarch64/encode/emitter/scalar.rs:emit_mov_imm]]
+`emit_mov_imm` picks the fewest words among three encodings (plan-171-C §4.3):
+a **`movz` chain** — `movz` (`0xD2800000`) of the first non-zero 16-bit lane,
+then a `movk` (`0xF2800000`) for each later non-zero lane (`0` is `movz xd, #0`);
+a **`movn` chain** — `movn` (`0x92800000`) of the bitwise-NOT of the first lane
+that is not `0xFFFF`, which sets every other lane to `0xFFFF`, then a `movk` for
+each later lane that is not (`-1` is `movn xd, #0`); and a single **`orr xd, xzr,
+#bitmask`** (`0xB20003E0`) when the value is a bitmask immediate (see above) and
+`xd` is not register 31 (`Rd` 31 is `sp` there). Ties go to `movz`, then `movn`.
+The lane index `hw` (0..3) goes in `bits[22:21]`, the 16-bit chunk in
+`bits[20:5]`, `Rd` in `bits[4:0]`. [[src/arch/aarch64/encode/emitter/scalar.rs:emit_mov_imm]]
 
 ```text
-mov_imm x0, #0x1234_0000_5678          ; value = 0x0000_1234_0000_5678
+mov_imm x0, #0x1234_0000_5678          ; movz: 2 words, movn: 4, not a bitmask
 
   lane 0 = 0x5678  -> movz x0,#0x5678
     0xD2800000 | (0x5678 << 5) | 0      = 0xD28ACF00
-  lane 1 = 0x0000  -> skipped
   lane 2 = 0x1234  -> movk x0,#0x1234,lsl#32
     0xF2800000 | (2 << 21) | (0x1234 << 5) | 0 = 0xF2C24680
+
+mov_imm x10, #0xffff_ffff_1234_ffff    ; movn: 1 word
+  lane 1 = 0x1234 -> movn x10,#0xedcb,lsl#16
+    0x92800000 | (1 << 21) | (0xEDCB << 5) | 10 = 0x92BDB96A
 ```
 
-`instruction_size` measures this length (1 + nonzero high lanes) by encoding the
+Every form is pinned against Apple clang's assembler, and a sweep re-reads each
+encoding's value through the decoder and checks it is never longer than the old
+`movz`-of-lane-0 chain. [[src/arch/aarch64/encode/tests/mov_imm.rs:mov_imm_picks_the_shortest_form_as_clang_spells_it]]
+
+`instruction_size` measures this length by encoding the
 op into a throwaway probe encoder, so the op's byte size is known before
 emission. [[src/arch/aarch64/encode/sizing.rs:instruction_size]]
 
@@ -396,7 +408,7 @@ exact. [[src/arch/aarch64/encode/sizing.rs:instruction_size]]
   width (else an encode error) and, when scaled, ≤ 4095. A larger offset is
   materialized by `add_imm` into a scratch base register, then the access uses
   that base at offset 0. [[src/arch/aarch64/encode/emitter/memory.rs:emit_ldr_u64]]
-- **`mov_imm`.** The `movz`/`movk` chain above.
+- **`mov_imm`.** The shortest of the `movz`/`movn` chains and `orr` above.
 
 ## Labels, branches, and relocations
 

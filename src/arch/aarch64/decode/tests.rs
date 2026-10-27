@@ -75,7 +75,22 @@ fn table() -> Vec<Case> {
         (
             "mov_imm",
             vec![("dst", "x8"), ("value", "9223372036854775808")],
-            vec!["mov    x8, #0x0", "movk   x8, #0x8000, lsl #48"],
+            vec!["mov    x8, #-0x8000000000000000"],
+        ),
+        (
+            "mov_imm",
+            vec![("dst", "x1"), ("value", "18446744073709551615")],
+            vec!["mov    x1, #-0x1"],
+        ),
+        (
+            "mov_imm",
+            vec![("dst", "x9"), ("value", "18446557676423867851")],
+            vec!["mov    x9, #-0x1235", "movk   x9, #0x5678, lsl #32"],
+        ),
+        (
+            "mov_imm",
+            vec![("dst", "x4"), ("value", "6148914691236517205")],
+            vec!["mov    x4, #0x5555555555555555"],
         ),
         ("add", three("x0", "x1", "x2"), vec!["add    x0, x1, x2"]),
         ("adds", three("x0", "x1", "x2"), vec!["adds   x0, x1, x2"]),

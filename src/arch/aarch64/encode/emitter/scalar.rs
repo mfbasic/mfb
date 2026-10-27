@@ -25,18 +25,55 @@ impl Encoder {
         self.emit_word(0xaa00_03e0 | ((rn as u32) << 16) | rd as u32)
     }
 
+    /// plan-171-C §4.3: the shortest of three ways to set a 64-bit constant —
+    /// a `movz` chain (`movz` of the first non-zero halfword, a `movk` for each
+    /// other non-zero one), a `movn` chain (`movn` of the first halfword that is
+    /// not `0xffff`, which sets every other halfword to `0xffff`, then a `movk`
+    /// for each other one that is not), or one `orr xd, xzr, #bitmask`. Ties go
+    /// to `movz`, then `movn`. `0` is `movz xd, #0`, `-1` is `movn xd, #0`. The
+    /// `orr` form is never used for `xzr`: its `Rd` 31 is `sp`.
     pub(super) fn emit_mov_imm(&mut self, rd: u8, value: u64) -> Result<(), String> {
-        // Index 0 always emits a `movz` for the low halfword (including the
-        // `value == 0` case, which emits `movz rd, #0`), so the base is always
-        // laid down; higher halfwords add `movk` only when nonzero.
-        for (index, shift) in [0, 16, 32, 48].into_iter().enumerate() {
-            let part = ((value >> shift) & 0xffff) as u32;
-            if index == 0 {
-                self.emit_word(0xd280_0000 | (part << 5) | rd as u32)?;
-            } else if part != 0 {
-                self.emit_word(
-                    0xf280_0000 | (((shift / 16) as u32) << 21) | (part << 5) | rd as u32,
-                )?;
+        let halves = [0u32, 1, 2, 3].map(|hw| ((value >> (hw * 16)) & 0xffff) as u32);
+        let count = |skip: u32| halves.iter().filter(|half| **half != skip).count().max(1);
+        let (movz, movn) = (count(0), count(0xffff));
+        let bitmask = if rd == 31 {
+            None
+        } else {
+            crate::arch::aarch64::encode::bitmask::encode_logical_immediate(value)
+        };
+        let orr = if bitmask.is_some() { 1 } else { usize::MAX };
+        if movz <= movn && movz <= orr {
+            return self.emit_move_wide_chain(rd, &halves, 0, 0xd280_0000);
+        }
+        if let Some((n, immr, imms)) = bitmask.filter(|_| orr < movn) {
+            return self
+                .emit_word(0xb200_03e0 | (n << 22) | (immr << 16) | (imms << 10) | rd as u32);
+        }
+        self.emit_move_wide_chain(rd, &halves, 0xffff, 0x9280_0000)
+    }
+
+    /// `movz` (`fill` 0, `0xD2800000`) or `movn` (`fill` 0xffff, `0x92800000`)
+    /// of the first halfword that differs from `fill` — the rest of the
+    /// register becomes `fill` — then a `movk` (`0xF2800000`) for each later one
+    /// that differs. All halfwords equal to `fill` is the first instruction alone,
+    /// on halfword 0.
+    fn emit_move_wide_chain(
+        &mut self,
+        rd: u8,
+        halves: &[u32; 4],
+        fill: u32,
+        first_opcode: u32,
+    ) -> Result<(), String> {
+        let first = (0..4).find(|&hw| halves[hw] != fill).unwrap_or(0);
+        let lead = if fill == 0 {
+            halves[first]
+        } else {
+            !halves[first] & 0xffff
+        };
+        self.emit_word(first_opcode | ((first as u32) << 21) | (lead << 5) | rd as u32)?;
+        for hw in first + 1..4 {
+            if halves[hw] != fill {
+                self.emit_word(0xf280_0000 | ((hw as u32) << 21) | (halves[hw] << 5) | rd as u32)?;
             }
         }
         Ok(())

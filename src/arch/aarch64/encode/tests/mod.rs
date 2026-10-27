@@ -6,6 +6,7 @@ use crate::codegen::engine::types::CodeInstruction;
 mod branches_image_operands;
 mod forms;
 mod logical_immediates;
+mod mov_imm;
 mod pairs;
 mod vector_and_relax_edges;
 mod zero_bit_branches;

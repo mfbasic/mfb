@@ -73,6 +73,7 @@ fn add_carry_and_sub_borrow_sizes() {
 fn cmp_imm_size_matches_emit_for_out_of_range_immediates() {
     // `emit_words` asserts instruction_size == emitted bytes. Out of imm12 range
     // `emit_cmp_imm` is `mov_imm` (1–4 words) + `cmp`, not the add/sub chunking.
+    // 2^32 and -1 are one-word `mov_imm`s (`movz #1, lsl #32`, `movn #0`; plan-171-C).
     assert_eq!(
         emit_words("cmp_imm", &[("lhs", "x0"), ("rhs", "4095")]).len(),
         1
@@ -83,11 +84,11 @@ fn cmp_imm_size_matches_emit_for_out_of_range_immediates() {
     );
     assert_eq!(
         emit_words("cmp_imm", &[("lhs", "x0"), ("rhs", "4294967296")]).len(),
-        3
+        2
     );
     assert_eq!(
         emit_words("cmp_imm", &[("lhs", "x0"), ("rhs", "18446744073709551615")]).len(),
-        5
+        2
     );
 }
 
@@ -429,16 +430,18 @@ fn sizing_covers_immediate_and_memory_paths() {
         instruction_size(&crate::arch::aarch64::abi::label("L")).unwrap(),
         0
     );
-    // mov_imm word count grows with non-zero 16-bit chunks.
+    // mov_imm word count grows with the 16-bit chunks its shortest form needs
+    // (plan-171-C: a movz/movn chain or one orr).
     let mk = |v: &str| {
         CodeInstruction::new("mov_imm")
             .physical_field("dst", "x0")
             .field("value", v)
     };
     assert_eq!(instruction_size(&mk("0")).unwrap(), 4);
-    assert_eq!(instruction_size(&mk("65536")).unwrap(), 8); // bits in the 2nd chunk
-    assert_eq!(instruction_size(&mk("18446744073709551615")).unwrap(), 16); // u64::MAX
-                                                                            // add/sub immediate sizing: small (1 word), large multi-chunk.
+    assert_eq!(instruction_size(&mk("65536")).unwrap(), 4); // movz #1, lsl #16
+    assert_eq!(instruction_size(&mk("74565")).unwrap(), 8); // 0x12345: two chunks
+    assert_eq!(instruction_size(&mk("18446744073709551615")).unwrap(), 4); // u64::MAX: movn
+                                                                           // add/sub immediate sizing: small (1 word), large multi-chunk.
     let addi = |v: &str| {
         CodeInstruction::new("add_imm")
             .physical_field("dst", "x0")
