@@ -26,16 +26,17 @@
 //!   `opt2::optimize_mir` for the builder functions and in
 //!   `util::finalize_vreg_body_with_locals` for the vreg-built runtime helpers
 //!   (`_mfb_arena_*` and the rest): a use whose only reaching definition is a
-//!   `mov_imm` is rewritten wherever it is (a mask `LICM` hoisted out of a loop
-//!   included), and the `mov_imm` is deleted when no use of its value is left
-//!   (`DCE` is Level 2, so at `-O1` the row cleans up after itself). Freeing
-//!   `m` before allocation is the larger gain on x86-64's four-register pool.
+//!   `mov_imm` — directly or through register copies — is rewritten wherever
+//!   it is (a mask `LICM` hoisted out of a loop included), and the `mov_imm`
+//!   and copies are deleted once no use of their values is left (`DCE` is
+//!   Level 2, so at `-O1` the row cleans up after itself). Freeing `m` before
+//!   allocation is the larger gain on x86-64's four-register pool.
 //! * [`combine_final`], in `machine::finish_selected` on the final stream —
 //!   the hand-written bodies over physical registers (platform entry points,
-//!   the macOS app backend) that never reach an allocator: `mov_imm m, K` earlier in the same block (nothing
-//!   between writes `m`, calls or ends the block), no read of `m` between, and
-//!   `m` dead after the logical operation (`plans::reglive`) or overwritten by
-//!   it.
+//!   the macOS app backend) that never reach an allocator: `mov_imm m, K`
+//!   earlier in the same block (nothing between writes `m`, calls or ends the
+//!   block), no read of `m` between, and `m` dead after the logical operation
+//!   (`plans::reglive`) or overwritten by it.
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
@@ -52,6 +53,10 @@ use super::plans::ssa::{self, ValueDef};
 /// How far back [`combine_final`] looks for the `mov_imm` of a mask: the
 /// hand-written emitters put it on the line before the logical operation.
 const CONSTANT_REACH: usize = 16;
+
+/// How many register copies [`combine`] follows back from a mask to its
+/// `mov_imm`.
+const COPY_REACH: usize = 8;
 
 /// The immediate form of a register logical operation.
 fn immediate_form(op: CodeOp) -> Option<CodeOp> {
@@ -133,19 +138,34 @@ pub(crate) fn combine(
     let overlay = ssa::build(instructions, &blocks, &models);
     let int = &models.0;
 
-    // The `mov_imm` that defines an SSA value, and the value it sets.
-    let constant = |value: usize| -> Option<(usize, u64)> {
-        match overlay.values.get(value)? {
-            ValueDef::Inst(definition) => {
-                constant_of(&instructions[*definition]).map(|k| (*definition, k))
+    // The constant an SSA value holds, and the instructions that set it: a
+    // `mov_imm`, reached through any chain of register copies (at `-O1` copy
+    // propagation is off, so an inlined argument still arrives as a `mov`).
+    let constant = |mut value: usize| -> Option<(Vec<usize>, u64)> {
+        let mut chain = Vec::new();
+        for _ in 0..COPY_REACH {
+            let ValueDef::Inst(definition) = overlay.values.get(value)? else {
+                return None;
+            };
+            let instruction = &instructions[*definition];
+            chain.push(*definition);
+            if let Some(k) = constant_of(instruction) {
+                return Some((chain, k));
             }
-            _ => None,
+            if instruction.op != CodeOp::Mov || !has_only(instruction, &["dst", "src"]) {
+                return None;
+            }
+            let Some(RegRef::VReg(source)) = classify_ref(instruction.operand("src")?, int) else {
+                return None;
+            };
+            value = overlay.value_of_use(*definition, (false, source))?;
         }
+        None
     };
 
-    // (operation, its immediate form, the other operand, K, K's SSA value,
-    // K's `mov_imm`).
-    let mut planned: Vec<(usize, CodeOp, Operand, u64, usize, usize)> = Vec::new();
+    // (operation, its immediate form, the other operand, K, the copies and
+    // `mov_imm` that set K).
+    let mut planned: Vec<(usize, CodeOp, Operand, u64, Vec<usize>)> = Vec::new();
     for (at, instruction) in instructions.iter().enumerate() {
         let Some(op) = immediate_form(instruction.op) else {
             continue;
@@ -173,13 +193,13 @@ pub(crate) fn combine(
             let Some(value) = overlay.value_of_use(at, (false, id)) else {
                 continue;
             };
-            let Some((definition, k)) = constant(value) else {
+            let Some((chain, k)) = constant(value) else {
                 continue;
             };
             if !encodable(k) {
                 continue;
             }
-            planned.push((at, op, other.clone(), k, value, definition));
+            planned.push((at, op, other.clone(), k, chain));
             break;
         }
     }
@@ -187,44 +207,64 @@ pub(crate) fn combine(
         return 0;
     }
     let combined = planned.len() as u64;
-    let mut converted = Vec::new();
-    for (at, op, other, k, value, definition) in planned {
+    let mut candidates = Vec::new();
+    for (at, op, other, k, chain) in planned {
         instructions[at] = rewritten(&instructions[at], op, other, k);
-        converted.push((value, definition));
+        candidates.extend(chain);
     }
+    candidates.sort_unstable();
+    candidates.dedup();
 
-    // Delete a combined `mov_imm` once no read of its value is left: no
-    // instruction reads its register with this value — or with a value the
-    // overlay cannot name — and no join merges it.
-    let mut still_read = vec![false; overlay.values.len()];
+    // Delete a `mov_imm` (or copy of one) the combines stranded: no
+    // instruction still reads its value — or reads its register with a value
+    // the overlay cannot name — and no join merges it. Deleting a copy can
+    // strand the definition it read, so repeat until nothing changes.
+    let mut merged = vec![false; overlay.values.len()];
     for definition in &overlay.values {
         if let ValueDef::Phi { args, .. } = definition {
             for &(_, value) in args {
-                still_read[value] = true;
-            }
-        }
-    }
-    let mut unresolved: Vec<u32> = Vec::new();
-    for (at, instruction) in instructions.iter().enumerate() {
-        for used in effect(instruction, int).uses {
-            if let RegRef::VReg(id) = used {
-                match overlay.value_of_use(at, (false, id)) {
-                    Some(value) => still_read[value] = true,
-                    None => unresolved.push(id),
-                }
+                merged[value] = true;
             }
         }
     }
     let mut dead = vec![false; instructions.len()];
-    for (value, definition) in converted {
-        let Some(RegRef::VReg(id)) = instructions[definition]
-            .operand("dst")
-            .and_then(|dst| classify_ref(dst, int))
-        else {
-            continue;
-        };
-        if !still_read[value] && !unresolved.contains(&id) {
-            dead[definition] = true;
+    loop {
+        let mut still_read = merged.clone();
+        let mut unresolved: Vec<u32> = Vec::new();
+        for (at, instruction) in instructions.iter().enumerate() {
+            if dead[at] {
+                continue;
+            }
+            for used in effect(instruction, int).uses {
+                if let RegRef::VReg(id) = used {
+                    match overlay.value_of_use(at, (false, id)) {
+                        Some(value) => still_read[value] = true,
+                        None => unresolved.push(id),
+                    }
+                }
+            }
+        }
+        let mut changed = false;
+        for &definition in &candidates {
+            if dead[definition] {
+                continue;
+            }
+            let Some(RegRef::VReg(id)) = instructions[definition]
+                .operand("dst")
+                .and_then(|dst| classify_ref(dst, int))
+            else {
+                continue;
+            };
+            let Some(value) = overlay.value_defined_at(definition, (false, id)) else {
+                continue;
+            };
+            if !still_read[value] && !unresolved.contains(&id) {
+                dead[definition] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
         }
     }
     let mut index = 0;

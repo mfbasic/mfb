@@ -340,3 +340,48 @@ fn the_final_stream_asks_each_target() {
     assert_eq!(combined, 1, "{:?}", shape(&rv));
     assert_eq!(shape(&rv)[0], "eor_imm dst=t6 src=t4 imm=2047");
 }
+
+/// At `-O1` copy propagation is off, so an inlined argument reaches the
+/// operation through `mov`s; the constant is followed through them and the
+/// stranded copies go with the `mov_imm`.
+#[test]
+fn a_mask_reached_through_copies_combines_and_the_copies_go() {
+    let (stream, combined) = before_allocation(
+        vec![
+            mov_imm("%v1", "15"),
+            ci("mov", &[("dst", "%v2"), ("src", "%v1")]),
+            ci("mov", &[("dst", "%v3"), ("src", "%v2")]),
+            logic("and", "%v4", "%v9", "%v3"),
+            store("%v4", "8"),
+            ret(),
+        ],
+        &AARCH64_BACKEND,
+        1,
+    );
+    assert_eq!(combined, 1);
+    assert_eq!(
+        shape(&stream),
+        [
+            "and_imm dst=%v4 src=%v9 imm=15",
+            "str_u64 src=%v4 base=sp offset=8",
+            "ret "
+        ]
+    );
+    // A copy someone else reads stays, and so does what it copies.
+    let (stream, combined) = before_allocation(
+        vec![
+            mov_imm("%v1", "15"),
+            ci("mov", &[("dst", "%v2"), ("src", "%v1")]),
+            logic("and", "%v4", "%v9", "%v2"),
+            store("%v4", "8"),
+            store("%v2", "16"),
+            ret(),
+        ],
+        &AARCH64_BACKEND,
+        1,
+    );
+    assert_eq!(combined, 1);
+    assert_eq!(stream[0].op, CodeOp::MovImm);
+    assert_eq!(stream[1].op, CodeOp::Mov);
+    assert_eq!(stream[2].op, CodeOp::AndImm);
+}
