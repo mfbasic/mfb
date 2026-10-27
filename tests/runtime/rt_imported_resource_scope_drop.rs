@@ -236,8 +236,9 @@ fn explicitly_closed_imported_resource_still_drops_and_is_guarded() {
         .find(|symbol| symbol.ends_with("sqliteLink_close"))
         .expect("plan should contain the imported close thunk");
     let thunk = function_body(&plan, &thunk_symbol);
+    // plan-171-C: with the immediate in the instruction it is one `orr_imm`.
     assert!(
-        thunk.contains("\"op\": \"orr\""),
+        thunk.contains("\"op\": \"orr\"") || thunk.contains("\"op\": \"orr_imm\""),
         "the imported close thunk should set RESOURCE_CLOSED_BIT; without it the \
          drop-path close is a double free.\n{thunk}"
     );

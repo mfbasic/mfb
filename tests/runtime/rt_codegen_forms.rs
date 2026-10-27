@@ -173,7 +173,13 @@ fn compare_with_zero_and_bit_tests_use_the_aarch64_forms() {
         assert!(ops(zero).any(|op| op == "cbnz"), "{target}: IF x <> 0");
         assert_eq!(tested_bits(zero), vec![63], "{target}: the sign tests");
         let bits = function(&ncode, "bitTests", target);
-        assert_eq!(tested_bits(bits), vec![0, 10, 11, 30, 31, 62], "{target}");
+        // plan-171-C: bit 63's mask is a bitmask immediate, so `and_imm`
+        // leaves no mask register live and the sign-bit test forms too.
+        assert_eq!(
+            tested_bits(bits),
+            vec![0, 10, 11, 30, 31, 62, 63],
+            "{target}"
+        );
         assert_eq!(
             tested_bits(function(&ncode, "far", target)),
             vec![11],
