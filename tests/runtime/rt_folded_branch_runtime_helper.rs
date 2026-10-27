@@ -19,6 +19,9 @@ fn a_helper_only_a_folded_branch_called_is_not_declared() {
         let status = std::process::Command::new(&exe)
             .status()
             .expect("run the built program");
-        assert!(status.success(), "-O{level}: the program must run and exit 0");
+        assert!(
+            status.success(),
+            "-O{level}: the program must run and exit 0"
+        );
     }
 }

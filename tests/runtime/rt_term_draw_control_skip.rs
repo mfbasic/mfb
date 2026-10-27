@@ -46,7 +46,10 @@ fn del_and_c1_controls_reach_the_terminal_as_nothing() {
         text.contains("a b c d"),
         "drawText must leave one blank column per skipped control: {text:?}"
     );
-    assert!(text.contains('A'), "the valid glyph U+0041 must still be drawn");
+    assert!(
+        text.contains('A'),
+        "the valid glyph U+0041 must still be drawn"
+    );
     assert!(
         text.contains('\u{a0}'),
         "U+00A0 is not a control and must still be drawn"

@@ -9,7 +9,8 @@ use crate::codegen::registry::{
 };
 use crate::types::ParameterType;
 
-const INTRO: &str = r#"Decode a `List OF Byte` as text in a legacy single-byte codepage or as UTF-8."#;
+const INTRO: &str =
+    r#"Decode a `List OF Byte` as text in a legacy single-byte codepage or as UTF-8."#;
 const DESC: &str = r#"`encoding::codepageDecode` reads `bytes` as text in `codepage` and returns the
 `String` they spell. It is the decoder for content that is not UTF-8 — a
 `windows-1252` page body, a `KOI8-R` mail part, an `IBM866` DOS file — where

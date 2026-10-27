@@ -296,8 +296,11 @@ const TERM_GETTERS_TRAP_IN_CANVAS_SOURCE: &str = "IMPORT app\n\
 #[cfg(target_os = "macos")]
 #[test]
 fn macos_term_getters_trap_wrong_mode_in_canvas() {
-    let (project, ok, log) =
-        build_app("app_canvas_term_getters", TERM_GETTERS_TRAP_IN_CANVAS_SOURCE, &[]);
+    let (project, ok, log) = build_app(
+        "app_canvas_term_getters",
+        TERM_GETTERS_TRAP_IN_CANVAS_SOURCE,
+        &[],
+    );
     assert!(ok, "build should succeed:\n{log}");
     let exe =
         project.join("build/app_canvas_term_getters.app/Contents/MacOS/app_canvas_term_getters");
