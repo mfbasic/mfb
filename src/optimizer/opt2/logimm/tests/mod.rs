@@ -385,3 +385,70 @@ fn a_mask_reached_through_copies_combines_and_the_copies_go() {
     assert_eq!(stream[1].op, CodeOp::Mov);
     assert_eq!(stream[2].op, CodeOp::AndImm);
 }
+
+/// The shape an inlined `bits::band(x, 3)` takes at `-O1`: both arguments
+/// arrive through two copies each, and the whole constant chain strands.
+#[test]
+fn an_inlined_mask_strands_its_whole_copy_chain() {
+    let mov = |dst: &str, src: &str| ci("mov", &[("dst", dst), ("src", src)]);
+    let (stream, combined) = before_allocation(
+        vec![
+            ci(
+                "ldr_u64",
+                &[("dst", "%v1"), ("base", "sp"), ("offset", "8")],
+            ),
+            mov("%v2", "%v1"),
+            mov("%v3", "%v2"),
+            mov_imm("%v4", "3"),
+            mov("%v5", "%v4"),
+            mov("%v6", "%v3"),
+            mov("%v7", "%v5"),
+            logic("and", "%v8", "%v6", "%v7"),
+            mov("%v9", "%v8"),
+            store("%v9", "16"),
+            ret(),
+        ],
+        &AARCH64_BACKEND,
+        1,
+    );
+    assert_eq!(combined, 1);
+    assert!(
+        stream.iter().all(|i| i.op != CodeOp::MovImm),
+        "{:?}",
+        shape(&stream)
+    );
+    assert_eq!(stream.len(), 8, "{:?}", shape(&stream));
+}
+
+/// A join the overlay places for a register nobody reads afterwards does not
+/// keep the stranded `mov_imm` alive; a join that is read does.
+#[test]
+fn only_a_join_that_is_read_keeps_the_mask_load() {
+    let program = |read_after_join: bool| {
+        let mut stream = vec![
+            mov_imm("%v1", "7"),
+            ci("cmp_imm", &[("lhs", "%v9"), ("rhs", "0")]),
+            ci("b.eq", &[("target", "join")]),
+            logic("and", "%v2", "%v9", "%v1"),
+            store("%v2", "8"),
+            mov_imm("%v1", "1"),
+            label("join"),
+        ];
+        if read_after_join {
+            stream.push(store("%v1", "16"));
+        }
+        stream.push(ret());
+        stream
+    };
+    let (stream, combined) = before_allocation(program(false), &AARCH64_BACKEND, 1);
+    assert_eq!(combined, 1);
+    assert_eq!(stream[0].op, CodeOp::CmpImm, "{:?}", shape(&stream));
+    let (stream, combined) = before_allocation(program(true), &AARCH64_BACKEND, 1);
+    assert_eq!(combined, 1);
+    assert_eq!(
+        stream[0].op,
+        CodeOp::MovImm,
+        "the join is read: {:?}",
+        shape(&stream)
+    );
+}

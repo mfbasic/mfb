@@ -46,6 +46,7 @@ use crate::codegen::engine::regalloc::analysis::{
 };
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
+use std::collections::HashSet;
 
 use super::plans::reglive;
 use super::plans::ssa::{self, ValueDef};
@@ -216,21 +217,26 @@ pub(crate) fn combine(
     candidates.dedup();
 
     // Delete a `mov_imm` (or copy of one) the combines stranded: no
-    // instruction still reads its value — or reads its register with a value
-    // the overlay cannot name — and no join merges it. Deleting a copy can
-    // strand the definition it read, so repeat until nothing changes.
-    let mut merged = vec![false; overlay.values.len()];
-    for definition in &overlay.values {
-        if let ValueDef::Phi { args, .. } = definition {
-            for &(_, value) in args {
-                merged[value] = true;
-            }
-        }
-    }
+    // instruction still reads its register with its value — or with a value
+    // the overlay cannot name — and no join that is itself read merges the
+    // value. A read is keyed by register and value, because the overlay may
+    // give a copy's destination its source's value, and a copy reading its own
+    // value must not keep itself alive. Deleting a copy can strand the
+    // definition it read, so repeat until nothing changes.
+    let phi_args: Vec<(usize, &[(usize, usize)])> = overlay
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(value, definition)| match definition {
+            ValueDef::Phi { args, .. } => Some((value, args.as_slice())),
+            _ => None,
+        })
+        .collect();
     let mut dead = vec![false; instructions.len()];
     loop {
-        let mut still_read = merged.clone();
-        let mut unresolved: Vec<u32> = Vec::new();
+        let mut still_read: HashSet<(u32, usize)> = HashSet::new();
+        let mut read_values: HashSet<usize> = HashSet::new();
+        let mut unresolved: HashSet<u32> = HashSet::new();
         for (at, instruction) in instructions.iter().enumerate() {
             if dead[at] {
                 continue;
@@ -238,8 +244,26 @@ pub(crate) fn combine(
             for used in effect(instruction, int).uses {
                 if let RegRef::VReg(id) = used {
                     match overlay.value_of_use(at, (false, id)) {
-                        Some(value) => still_read[value] = true,
-                        None => unresolved.push(id),
+                        Some(value) => {
+                            still_read.insert((id, value));
+                            read_values.insert(value);
+                        }
+                        None => {
+                            unresolved.insert(id);
+                        }
+                    }
+                }
+            }
+        }
+        // A join's arguments are read when the join is.
+        let mut merged: HashSet<usize> = HashSet::new();
+        let mut grew = true;
+        while grew {
+            grew = false;
+            for &(phi, args) in &phi_args {
+                if read_values.contains(&phi) || merged.contains(&phi) {
+                    for &(_, value) in args {
+                        grew |= merged.insert(value);
                     }
                 }
             }
@@ -258,7 +282,10 @@ pub(crate) fn combine(
             let Some(value) = overlay.value_defined_at(definition, (false, id)) else {
                 continue;
             };
-            if !still_read[value] && !unresolved.contains(&id) {
+            if !merged.contains(&value)
+                && !still_read.contains(&(id, value))
+                && !unresolved.contains(&id)
+            {
                 dead[definition] = true;
                 changed = true;
             }
