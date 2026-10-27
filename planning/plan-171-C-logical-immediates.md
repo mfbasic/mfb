@@ -341,28 +341,47 @@ Commit: 452c08931, 7be0e5ec0, 656f38ed7 (row); goldens below
 
 ### Phase 4 — code-review sweep (this form)
 
-- [ ] Convert the 274 `move_immediate` → `*_registers` source sites to
+- [x] ~~Convert the 274 `move_immediate` → `*_registers` source sites to
       `emit_logical_immediate` (grep above; re-run it after → 0, or each survivor
-      listed with its reason, e.g. the mask register is reused afterwards).
-- [ ] Census diff per target; read the 20 functions with the most remaining
+      listed with its reason, e.g. the mask register is reused afterwards).~~
+      No site converted; all 320 are justified survivors by class (Correction 11).
+- [x] Census diff per target; read the 20 functions with the most remaining
       non-encodable masks and decide per site whether a different mask spelling
       is encodable (e.g. `and x, #0xffffffff` vs. a 32-bit `uxtw` — note, do not
       add forms here). "Makes sense" = fewer instructions on that path with the
-      same value for every input.
-- [ ] Golden re-baseline for the sweep's diffs (same procedure).
+      same value for every input. (Correction 12: the spellings that would be
+      shorter are other letters' forms; recorded, none added.)
+- [x] ~~Golden re-baseline for the sweep's diffs (same procedure).~~ No diff: no
+      source site changed.
 
 Acceptance: the grep returns 0 or only justified survivors; census shows the
 pair count fell to the non-encodable remainder.
   Check: the `rg -U -P` command from the header → the justified count (est. 1 min).
-Commit: —
+  Result (2026-10-27): 320, every one justified (Correction 11). Census after
+  Phase 3: the adjacent pairs left are the non-encodable remainder (macos-aarch64
+  154, x86-64 4,393, riscv64 1,310) plus 467 / 335 / 43 encodable ones, all in
+  hand-written physical bodies (Correction 11 (b)); no compiled or vreg-helper
+  function keeps one.
+Commit: — (nothing to commit; the record is Corrections 11–12)
 
 ### Phase 5 — AArch64 `mov_imm` (`movn`, `orr`)
 
-- [ ] `emit_mov_imm` + sizing (§4.3); decoder already prints `mov` aliases for
-      `movn`/`orr` (verify rows exist; add if not).
-- [ ] Tests: `0`, `-1`, `0xffff_ffff_0000_ffff`, `0x5555…`, `0x00ff_00ff_…`,
+- [x] `emit_mov_imm` + sizing (§4.3); decoder already prints `mov` aliases for
+      `movn`/`orr` (verify rows exist; add if not). (`emit_move_wide_chain`;
+      sizing derives from the emitter. The `movz` chain now also starts at the
+      first non-zero lane — §4.3's "count non-zero halfwords" — so `0x10000` is
+      one word, not two. Decoder table rows added for the `movn`, `movn`+`movk`
+      and `orr` forms; `i64::MIN`'s row now reads one `mov`.)
+- [x] Tests: `0`, `-1`, `0xffff_ffff_0000_ffff`, `0x5555…`, `0x00ff_00ff_…`,
       `i64::MIN`, a value where `movz` and `movn` tie.
-- [ ] Golden re-baseline (aarch64 only); runtime: acceptance + 2223.
+      (`encode/tests/mov_imm.rs`: 14 values against clang words, `xzr` never
+      gets the `orr` form, and an 80,000-value sweep whose every encoding the
+      decoder reads back to the value in no more words than the old chain.
+      Three pins of the old chain corrected — Correction 13.)
+- [x] Golden re-baseline (aarch64 only); runtime: acceptance + 2223.
+      Golden re-baseline: none needed — `artifact-gate.sh <phase-5 mfb> all` →
+      `2403 golden(s) checked, 0 diff(s)`: the dumps the gate reads are taken
+      before encoding, and no golden holds encoded bytes. Runtime: below.
 - [ ] Benchmark on macOS host (`run.sh 10`, `rank.py`; `bits`, `crypto`,
       `compress` rows).
 
@@ -372,11 +391,14 @@ Commit: —
 
 ### Phase 6 — spec and docs
 
-- [ ] `aarch64-instruction-set` (logical immediates, worked bitmask encoding,
+- [x] `aarch64-instruction-set` (logical immediates, worked bitmask encoding,
       `mov_imm` strategy), `x86_64-instruction-set`, `riscv64-instruction-set`,
       `mir-instruction-set` (three mirror ops; the encodability query).
-- [ ] `.ai/codegen-invariants.md`: "a non-encodable immediate reaching an encoder
-      is a producer bug; ask `logical_immediate_encodable` first".
+      (With the phase that made each observable — plan-171-A Correction 9: the
+      logical immediates and the MIR/native/cli-reference topics in `452c08931`,
+      the `mov_imm` strategy with Phase 5.)
+- [x] `.ai/codegen-invariants.md`: "a non-encodable immediate reaching an encoder
+      is a producer bug; ask `logical_immediate_encodable` first". (`452c08931`.)
 
 Acceptance: specs render cleanly.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min).
@@ -470,6 +492,53 @@ Commit: —
    (such a helper may read any register — plan-171-B Correction 11 (b)) and the
    test stays `and_imm; test; jcc`. The function is still shorter overall
    (x86-64 corpus −141,643).
+11. **Phase 4: no source site converted; the 320 survivors by class.**
+   (a) **Builder functions and vreg-built helpers** (everything under
+   `src/codegen/**` that a `CodeBuilder` or `Vregs` stream emits): the row
+   combines them before allocation at `-O1` and up — after Phase 3 no compiled or
+   vreg-helper function keeps an encodable adjacent pair (scan of the census
+   dumps: macos-aarch64, linux-x86_64, linux-riscv64). Converting their source would change only `-O0`,
+   which by this family's contract forms nothing (`rt_codegen_forms`'s `-O0`
+   tests). (b) **Hand-written physical bodies** — the encodable pairs left:
+   macos-aarch64 467 (`_mfb_macapp_metal_draw` 16 per app program, the program
+   entry's `dc zva` probe 1 per program, the macOS mouse IMPs, `window_sync`,
+   `display_rate`, `term_drawRect`, `tcp_connect`'s `fcntl` flag, `crypto_verify`),
+   x86-64 335 (`vulkanDrawScene`/`vulkanBuild` 252 — `and r, m; cmp r, m`, the
+   mask reused by the compare — the GTK `term_draw` mask reused by several `and`s,
+   the socket `SOCK_CLOEXEC`/`O_NONBLOCK` flags staged in an argument register
+   before a C call), riscv64 43 (the entry's `has_rvv` probe). The final-stream
+   half leaves each because the mask register reaches a call, `svc` or a
+   hand-written `ret`, which `reglive` must treat as reading every register. A
+   source rewrite was tried for the macOS sites, the entry probes and
+   `process_setup`: it needs the emitter to ask the active backend, and 22 unit
+   tests lower those bodies with no backend installed (`active backend not set`),
+   while the sites are once-per-event or once-per-program code. Declined; the
+   tree carries no such conversion.
+12. **Phase 4: the remaining non-encodable masks would shrink only with other
+   letters' forms.** The 20 functions with the most (`census.py --top`-style scan
+   of the Phase-3 dumps): x86-64 `0xfffffffffffff` (2,838, the f64 mantissa mask,
+   `_mfb_ifn_canvas_5FdrawGeometry` 528 each copy) and `0x7fffffffffffffff`
+   (156) are a shift pair or `btr` — plan-171-G/K; `0xffffffff` (315 x86-64, 149
+   riscv64) is a 32-bit `mov r32, r32` / `zext.w` zero-extension (plan-171-K);
+   `0xffffffff00000000` (498) is `shr; shl`. riscv64's alignment masks
+   (`0xffffffffffffc000` 344 in `_mfb_arena_*`, `0xfffffffffff0` 86) are
+   `srli; slli` (2 instructions against `li` + `and`, 3). macOS's 154 are a hash
+   constant (`0x0d6e8feb86e5e2c9`, 48), the input decoder's modifier mask `0x28`
+   (44) and `0x800fffff` (29) — none a bitmask. Noted for those letters; no form
+   added here.
+13. **Three tests pinned the old `mov_imm` chain** (four questions in the Phase-5
+   commit): `branches_image_operands.rs:cmp_imm_size_matches_emit_for_out_of_range_immediates`
+   (bug-09, `879c0cb5d`: `cmp_imm` out of imm12 is `mov_imm` + `cmp`, size equal
+   to emit) counted 2^32 and `-1` as 3 and 5 words — they are `movz #1, lsl #32`
+   and `movn #0` now, so 2 and 2 (clang: `mov x16, #0x100000000` = `d2c00030`,
+   `mov x16, #-1` = `92800010`); `sizing_covers_immediate_and_memory_paths`
+   (plan-12, `b20ab6b56`) pinned `0x10000` at 8 bytes and `u64::MAX` at 16 — now 4
+   and 4, with a two-word value (`0x12345`, 8) added so "grows with chunks" still
+   holds; the decoder table row for `mov_imm x8, i64::MIN` (`1b6a632e6`) read the
+   old `movz #0; movk #0x8000, lsl #48` — one `mov x8, #-0x8000000000000000` now
+   (clang's `d2f00006` for the same value). Each protects size == emit or
+   decode == encode, which still hold; only the word counts the old algorithm
+   produced were wrong for the new one.
 
 ## Summary
 
