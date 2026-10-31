@@ -79,13 +79,7 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
                     (Some(holds), Some(dst)) => {
                         let replacement = if instruction.op == CodeOp::Cset {
                             known.insert(dst, u64::from(holds));
-                            CodeInstruction::new("mov_imm")
-                                .physical_field(
-                                    "dst",
-                                    instruction.operand("dst").cloned().expect("dst"),
-                                )
-                                .field("type", crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER)
-                                .field("value", if holds { "1" } else { "0" })
+                            super::constant_into_dst(instruction, u64::from(holds))
                         } else {
                             let chosen = if holds { "lhs" } else { "rhs" };
                             match instruction
@@ -99,15 +93,10 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
                                     known.remove(&dst);
                                 }
                             }
-                            CodeInstruction::new("mov")
-                                .physical_field(
-                                    "dst",
-                                    instruction.operand("dst").cloned().expect("dst"),
-                                )
-                                .physical_field(
-                                    "src",
-                                    instruction.operand(chosen).cloned().expect("csel value"),
-                                )
+                            super::lvn::copy_of(
+                                instruction.operand("dst").cloned().expect("dst"),
+                                instruction.operand(chosen).cloned().expect("csel value"),
+                            )
                         };
                         selects.push((i, replacement));
                     }

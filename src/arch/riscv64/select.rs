@@ -402,8 +402,8 @@ fn expand_fused(
 /// `sltu d, zero, x` (`x != 0`). Every instruction reads `a`/`b` before the
 /// first write of `dst`, so `dst` may alias either.
 fn set_sequence(dst: &Operand, cc: CondCode, a: &Operand, b: &Operand) -> Vec<CodeInstruction> {
-    let three = |op: &str, d: &Operand, l: &Operand, r: &Operand| {
-        CodeInstruction::new(op)
+    let three = |op: CodeOp, d: &Operand, l: &Operand, r: &Operand| {
+        CodeInstruction::new(op.mnemonic())
             .physical_field("dst", d)
             .physical_field("lhs", l)
             .physical_field("rhs", r)
@@ -416,18 +416,21 @@ fn set_sequence(dst: &Operand, cc: CondCode, a: &Operand, b: &Operand) -> Vec<Co
     };
     let zero = Operand::from(ZERO);
     match cc {
-        CondCode::Lt => vec![three("rv.slt", dst, a, b)],
-        CondCode::Gt => vec![three("rv.slt", dst, b, a)],
-        CondCode::Ge => vec![three("rv.slt", dst, a, b), flip()],
-        CondCode::Le => vec![three("rv.slt", dst, b, a), flip()],
-        CondCode::Lo => vec![three("rv.sltu", dst, a, b)],
-        CondCode::Hi => vec![three("rv.sltu", dst, b, a)],
-        CondCode::Hs => vec![three("rv.sltu", dst, a, b), flip()],
-        CondCode::Ls => vec![three("rv.sltu", dst, b, a), flip()],
-        CondCode::Ne => vec![three("eor", dst, a, b), three("rv.sltu", dst, &zero, dst)],
+        CondCode::Lt => vec![three(CodeOp::Slt, dst, a, b)],
+        CondCode::Gt => vec![three(CodeOp::Slt, dst, b, a)],
+        CondCode::Ge => vec![three(CodeOp::Slt, dst, a, b), flip()],
+        CondCode::Le => vec![three(CodeOp::Slt, dst, b, a), flip()],
+        CondCode::Lo => vec![three(CodeOp::Sltu, dst, a, b)],
+        CondCode::Hi => vec![three(CodeOp::Sltu, dst, b, a)],
+        CondCode::Hs => vec![three(CodeOp::Sltu, dst, a, b), flip()],
+        CondCode::Ls => vec![three(CodeOp::Sltu, dst, b, a), flip()],
+        CondCode::Ne => vec![
+            three(CodeOp::Eor, dst, a, b),
+            three(CodeOp::Sltu, dst, &zero, dst),
+        ],
         CondCode::Eq => vec![
-            three("eor", dst, a, b),
-            three("rv.sltu", dst, &zero, dst),
+            three(CodeOp::Eor, dst, a, b),
+            three(CodeOp::Sltu, dst, &zero, dst),
             flip(),
         ],
     }
