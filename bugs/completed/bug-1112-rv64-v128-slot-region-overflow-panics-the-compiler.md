@@ -1,14 +1,15 @@
 # bug-1112: a riscv64 build of the language benchmark panics: a function needs more `v128` slots than the per-thread region holds
 
-Last updated: 2026-10-25
+Last updated: 2026-10-31
 Effort: large (3h–1d)
 Severity: HIGH (compiler panic, no executable; a valid program cannot be built for linux-riscv64)
 Class: Codegen (riscv64 `v128` scalarization)
 
-Status: Open
-Regression Test: a `tests/rt-behavior/vector/` fixture whose one function keeps more than 126
-`v128` values live at once, with a `linux-riscv64` `.ncodesum` golden (so the gate builds it) and
-its run output proven on box 2229/2232.
+Status: Fixed (bug-staging-25)
+Regression Test: `tests/rt-behavior/vector/v128-loop-slot-pressure` (one loop body inlining eleven
+transcendental kernels; the pre-fix compiler panics with "154 concurrent vector slots"), with a
+`linux-riscv64` `.ncodesum` golden and its run output proven on box 2229; plus the unit tests in
+`src/arch/riscv64/v128/tests/live_in.rs`.
 
 ## Cause (coordinator, bug-staging-25)
 
@@ -51,9 +52,55 @@ of the benchmark has 172 values live at once, so the assertion in `select_riscv6
 instead of a fallback. Which function was not isolated (the panic names none); the vector/math
 benchmark files are the candidates.
 
-## Fix direction
+## Fix direction (superseded)
 
-When a function's peak exceeds the region, give it an overflow area it owns — e.g. a frame-local
-slot area addressed from `sp` (selection would have to request the bytes so `finalize_frame`
-reserves and shifts them), or a second per-thread region addressed through a materialized base.
-Either way the panic must become a working lowering, not a diagnostic.
+The old direction here — give an over-peak function a frame-local or second overflow slot area —
+is **not built**. It treated a mis-measured peak: the 172 was the loop extension stretching every
+value that touched a loop body over the whole loop (peak = distinct), not 172 values live at once.
+The region size and the `peak_slots <= SLOT_COUNT` assertion stay as they are.
+
+## Fix
+
+`v128_live_ranges` (`src/arch/riscv64/v128/mod.rs`) now extends a value's `[first, last]` range over
+a loop `[header, back-branch]` only when the value is **live into the header and a definition of it
+reaches the header** — a backward liveness and a forward reaching-definition dataflow over the
+function's basic blocks (labels and the instruction after a branch/return start a block; every
+branch, fused or not, names its local label in `target`). Each v128 op's defs/uses come from the
+register allocator's field roles (`regalloc::analysis::{is_def_field, is_use_field}`), and the
+read-modify-write ops (`fmla`/`fmls`/`bsl`/`bit`) read their `dst` through the new shared
+`regalloc::analysis::reads_destination`, which `effect` now calls too — one table, not two.
+
+Why reaching definitions too: a first cut with liveness alone made math's slot peak *grow* (its
+largest riscv64 slot-lane offset off `t2` went 520 → 872 in `byte-identity/math`). Localized with
+temporary instrumentation: the entry-live values were kernel temporaries zeroed by
+`v128.xor %fN, %fN, %fN` — a read by field role whose result does not depend on it, so the value
+looked live from the function entry across every earlier loop. No definition reaches those reads,
+so there are no lanes to keep; with the reaching-definition filter the offset is back to 520.
+
+Soundness: any point where a value is live (and defined) but outside its mention range lies on a
+path that crosses a back-edge with the value live and defined into the edge's target, so extending
+exactly those ranges over their loops keeps every such point inside the range, and linear-scan
+reuse of disjoint ranges cannot clobber it.
+
+Measured (worktree compiler, this change):
+- doc repro: `mfb build -q -ncode -target linux-riscv64 /tmp/b` and the full
+  `mfb build -q -target linux-riscv64 /tmp/b` both succeed (was: the 172-slot panic).
+- `tests/rt-behavior/vector/v128-loop-slot-pressure`: pre-fix panics ("154 concurrent vector
+  slots"); post-fix the musl binary run on 2229 prints exactly the macOS host's output
+  (`sin=14604313887` … `pow=24058502501`, exit 0).
+
+### Goldens expected to move (the coordinator regenerates)
+
+Only `linux-riscv64` `.ncodesum` goldens, and only where a function holds `v128` values in a loop:
+their slots (and RVV register assignment, which shares `v128_live_ranges` via `build_vreg_map`)
+are renumbered because body-local values now recycle slots inside the loop.
+- `tests/byte-identity/math/golden/math_codegen_cover_rt.linux-riscv64.ncodesum` — measured
+  (`scripts/test-fast.sh --artifact math`): slot offsets renumbered, peak offset unchanged (520),
+  same instruction count (71839 lines of `.ncode`).
+- `tests/byte-identity/audio/golden/audio_codegen_cover_rt.linux-riscv64.ncodesum` — measured
+  (`--artifact audio`), same reason; its peak slot-lane offset off `t2` drops 472 → 248 (same
+  instruction count, 64803 lines of `.ncode`, before and after).
+- `tests/byte-identity/vector` — measured unchanged (`--artifact vector`).
+- Every other target is untouched (the code is riscv64-only). Other `linux-riscv64` sums: guess
+  unchanged — no other fixture with a riscv64 sum imports `math`/`vector`/`audio`
+  (grep of their `src/`), but that is not proof no v128 op reaches them.
