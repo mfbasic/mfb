@@ -11,8 +11,13 @@ changes below.
 "version": { "major": 1, "minor": 2, "patch": 3, "build": 4 }
 ```
 
-* All four fields are required, and each is a whole number ≥ 0. Anything else,
-  including the old string form, is a project.json error.
+* All four fields are required, and each is a whole number from 0 to 65535 (the
+  Windows limit for one version part). Anything else, including the old string
+  form, is a project.json error.
+* `major.minor.patch` is the version users see. `build` is a counter that only
+  ever goes up: it is never reset, not even when `patch`, `minor` or `major` goes
+  up. Every upload to any store raises it. The compiler can't check this (it has
+  no record of earlier uploads); the man page states it.
 * Applies to every project, not just app mode. Every `project.json` in the tree
   moves to the object form: 1,917 files at the time of writing, counted with
   `grep -rlE '"version": *"[0-9]+\.[0-9]+\.[0-9]+"' --include=project.json . | wc -l`.
@@ -21,16 +26,25 @@ changes below.
   package metadata, `mfb info`, signing, publish/verify, audit) reads the object.
   Where a single string is still needed (the `.mfp` header, package resolution in
   `compare_versions`), it is `major.minor.patch.build`.
+    - Already-published `.mfp` packages carry three-part versions.
+      `compare_versions` pads a missing part with `0`, so `1.2.3` and `1.2.3.0`
+      are equal and old and new packages order correctly. A test pins this.
+    - The `-prerelease` suffix `compare_versions` accepts has no place in the
+      object form. No project uses one
+      (`grep -rhoE '"version": *"[0-9.]+-' --include=project.json .` is empty);
+      the object form drops it.
 * A dependency entry's `version` (what this project requires of a package, edited
   by `json_edit.rs`) is a separate field and stays as it is.
 * How each target uses the four numbers:
 
 | Target | Field | Value |
 | --- | --- | --- |
-| macOS | `CFBundleShortVersionString` | `major.minor.(patch + build)` |
-| macOS | `CFBundleVersion` | `patch + build` (digits only, no dot) |
-| Windows | `Identity/@Version` | `major.minor.(patch + build).0` (see `planning/app-win.md`) |
+| macOS | `CFBundleShortVersionString` | `major.minor.patch` |
+| macOS | `CFBundleVersion` | `build` (digits only, no dot) |
+| Windows | `Identity/@Version` | `major.minor.patch.0` (see `planning/app-win.md`) |
 | Windows | `.exe` `VS_VERSIONINFO` | `major.minor.patch.build` |
+
+Every number shown is the number written in project.json; there is no formula.
 
 ### Target-specific keys go under a `<target>` object
 
@@ -73,8 +87,10 @@ Top level (shared):
 
 `windows` object: see `planning/app-win.md`.
 
-* Unknown keys inside a `<target>` object are a project.json error.
-* A `<target>` object is read only when building for that target.
+* Every `<target>` object is validated on every build, whatever the target, so a
+  typo in `windows` is caught on a macOS build. Unknown keys and wrong types are
+  project.json errors.
+* Only the object for the target being built is used.
 
 ### `bundleId`
 
@@ -82,18 +98,35 @@ Top level (shared):
   Bundle IDs may only contain `A-Z a-z 0-9 - .`; replace anything else with `-`.
   Today the name is copied in unsanitized (bug-1132), so `my_app` ships
   `dev.mfbasic.my_app`.
-* Present: the bundle ID is `<bundleId>`.
+* Present: the bundle ID is `<bundleId>`. It is validated, not sanitized: only
+  `A-Z a-z 0-9 - .`, at least two dot-separated parts, no empty part. Anything
+  else is a project.json error.
+* The project `name` already matches `[A-Za-z][A-Za-z0-9_.-]*` (`is_valid_name`
+  in `src/manifest/config.rs`), so it is safe to put in the generated shell and
+  batch scripts without escaping.
 * Linux keeps its own GTK app ID rule (`gtk_app_id`, `[A-Za-z0-9_]`). Not changed here.
 
 ### Team ID (no `teamId` key)
 
 * The team ID comes from `macos.provisioningProfile`. The profile is a CMS-signed
-  plist; its `TeamIdentifier` array holds the team ID. Read the embedded
-  `<?xml … </plist>` and take `TeamIdentifier[0]`.
-* No profile, or no team ID in it: use a `TEAM_ID` placeholder and show a
-  post-compile message. This breaks store signing, and that is intended.
-* If the profile's `application-identifier` is not `<teamId>.<bundleId>`, show a
-  post-compile message (the profile was made for a different App ID).
+  plist; its `TeamIdentifier` array holds the team ID. Take the bytes from the
+  first `<?xml` to the first `</plist>` after it, parse them with the plist
+  parser, and read `TeamIdentifier[0]`. (`security cms -D` isn't used: the
+  compiler may run on a machine without it.)
+* The compiler extracts data from the profile; it does **not** verify the CMS
+  signature or that Apple will accept the profile. `codesign` and App Store
+  Connect do that.
+* Each of these falls back to the `TEAM_ID` placeholder with a post-compile
+  message naming the cause, which breaks store signing on purpose:
+    - the profile file is missing or unreadable (`<path>: <errno text>`)
+    - no `<?xml … </plist>` in it, or the plist doesn't parse
+    - no `TeamIdentifier`, or it is empty
+* `ExpirationDate` in the past: post-compile message (signing still runs; the
+  upload will fail).
+* `Entitlements/application-identifier` doesn't match `<teamId>.<bundleId>`:
+  post-compile message (the profile was made for a different App ID). A wildcard
+  profile matches by prefix: `TEAM.*` matches any bundle ID,
+  `TEAM.com.example.*` matches `com.example.weather`.
 * Only the store entitlements file uses the team ID.
 
 ### `macos.provisioningProfile`
@@ -110,13 +143,12 @@ Top level (shared):
     - Also raise the Mach-O `LC_BUILD_VERSION` `minos` to 12.0 to match. Today
       `build_version` in `src/os/macos/link/commands.rs` writes 11.0. Anything
       below 12 would need x86 fat apps.
-* `CFBundleShortVersionString` is `major.minor.(patch + build)`.
-* `CFBundleVersion` is `patch + build`: digits only, **no `.`, ever.**
+* `CFBundleShortVersionString` is `major.minor.patch`.
+* `CFBundleVersion` is `build`: digits only, **no `.`, ever.**
 * Example: `{ "major": 1, "minor": 2, "patch": 3, "build": 40 }` →
-  `CFBundleShortVersionString` `1.2.43`, `CFBundleVersion` `43`.
-* This is the same number Windows puts in its third part, so the version and the
-  build number match on every platform. The developer raises `build` for each
-  upload.
+  `CFBundleShortVersionString` `1.2.3`, `CFBundleVersion` `40`.
+* macOS requires `CFBundleVersion` to go up on every upload across all versions;
+  `build` never resetting gives that.
 * Crypto
     - Default `ITSAppUsesNonExemptEncryption` to `NO`.
     - If `macos.encryptionExportComplianceCode` is present:
@@ -152,6 +184,16 @@ after monomorphization, packages included (e.g. `packages/jwt` calling
 know which calls are made (the comment on `app_info_plist` says so), so this set
 has to be built from the IR and passed to the bundle writer.
 
+* Built from the monomorphized IR, walking the call graph from the entry point,
+  **before** any optimization pass, so inlining or rewriting can't hide a call.
+* A built-in counts when it is called or referenced as a function value, directly
+  or through a wrapper, a generic instance or a package function.
+* When in doubt, count it. Counting too much only declares more (macOS, Windows)
+  or allows more (Linux); counting too little breaks the app at run time.
+* Tests: an unused `IMPORT` adds nothing; a call reached only through a package
+  function counts; a call inside a wrapper counts; a built-in passed as a value
+  counts; a call in an unreachable function does not.
+
 ## os::userDocumentsPath → os::appDocumentsPath
 
 macOS gives a sandboxed app no way to reach the user's real Documents folder. The
@@ -167,7 +209,7 @@ accept those. So rename the function to say what it returns:
 | --- | --- |
 | macOS, store-signed (sandboxed) | the app container's Documents, `~/Library/Containers/<bundleId>/Data/Documents`, because the sandbox sets `$HOME` to the container |
 | macOS, non-store-signed or console | `~/Documents` |
-| Linux | the desktop's Documents folder from `user-dirs.dirs` (no Linux app sandbox, so always the user's) |
+| Linux | the desktop's Documents folder from `user-dirs.dirs` (always the user's; the Linux sandbox grants it, see `planning/app-linux.md`) |
 | Windows | the user's Documents known folder, following OneDrive (no per-package Documents; see `planning/app-win.md`) |
 
 * The same binary gives either macOS answer: the sandbox comes from the
@@ -231,8 +273,8 @@ directories. It is set by the developer; the compiler does not infer it.
 
 * Windows: each grant becomes an MSIX library capability (`planning/app-win.md`).
   For a full-trust app those are declarations, not a sandbox.
-* Linux has no app sandbox today. The grants are accepted and have no effect
-  there; they will apply to any future sandboxed target.
+* Linux: each grant becomes a `whitelist` line in the generated
+  `profile.sandbox`, enforced at startup with Landlock (`planning/app-linux.md`).
 * `user-selected.*` is left out on purpose: MFB has no open/save panel, so it
   could never take effect.
 * With no `grants`, a store build can still read and write
@@ -265,6 +307,10 @@ After building a macOS `app` mode (`--app`):
 * create `sign-nonstore.sh` in the build folder along with the entitlements and .app
 * both scripts resolve paths relative to their own location, so they can be run
   from anywhere
+* each script signs its own copy of the app (`store/<name>.app`,
+  `nonstore/<name>.app`) and never touches `build/<name>.app`, so they can run in
+  either order, any number of times: no store profile ends up in the Developer ID
+  app, and no staple ticket ends up in the store app
 * macOS target only; Windows has `sign.bat` (`planning/app-win.md`).
 * Each `ENTITLEMENTS` line names its own file from the split above.
 
@@ -280,8 +326,9 @@ if [ $# -ne 2 ]; then
 fi
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-APP="$DIR/<name>.app"
-PKG="$DIR/<name>.pkg"
+OUT="$DIR/store"
+APP="$OUT/<name>.app"
+PKG="$OUT/<name>.pkg"
 IDENTITY="$1"
 INSTALLER="$2"
 ENTITLEMENTS="$DIR/entitlements-store.plist"
@@ -292,6 +339,11 @@ if [ ! -f "$PROFILE" ]; then
   echo "missing $PROFILE (set macos.provisioningProfile in project.json)" >&2
   exit 1
 fi
+
+# Sign a fresh copy, never the compiler's output.
+rm -rf "$OUT"
+mkdir -p "$OUT"
+ditto "$DIR/<name>.app" "$APP"
 cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
 
 # Sign nested Mach-O files first. -depth lists children before parents.
@@ -323,11 +375,17 @@ if [ $# -ne 2 ]; then
 fi
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-APP="$DIR/<name>.app"
-ZIP="$DIR/<name>.zip"
+OUT="$DIR/nonstore"
+APP="$OUT/<name>.app"
+ZIP="$OUT/<name>.zip"
 IDENTITY="$1"
 NOTARY_PROFILE="$2"
 ENTITLEMENTS="$DIR/entitlements-nonstore.plist"
+
+# Sign a fresh copy, never the compiler's output.
+rm -rf "$OUT"
+mkdir -p "$OUT"
+ditto "$DIR/<name>.app" "$APP"
 
 find "$APP/Contents" -depth -type f -print0 | while IFS= read -r -d '' f; do
   [ "$f" = "$APP/Contents/MacOS/<name>" ] && continue
@@ -344,7 +402,11 @@ codesign --verify --strict --deep --verbose=2 "$APP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
 xcrun stapler staple "$APP"
+
+# Re-zip the stapled app: this ZIP is what gets distributed.
 rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+echo "wrote $ZIP"
 ```
 
 * Note: if the .app ever embeds `.framework` bundles, they must be signed as
@@ -369,9 +431,8 @@ rm -f "$ZIP"
       developer.apple.com → Certificates)
     - `sign-store.sh` vs `sign-nonstore.sh`, and the sandbox difference between them
       (including what `os::appDocumentsPath` returns in each)
-    - version numbers: the shown version is `major.minor.(patch + build)` and the
-      build number is `patch + build`, the same as on Windows; raise `build` for
-      every upload
+    - version numbers: the shown version is `major.minor.patch`, the build number
+      is `build`; `build` goes up on every upload and is never reset
     - export compliance: when `ITSAppUsesNonExemptEncryption` is `YES`, and
       `macos.encryptionExportComplianceCode`
     - how to upload the `.pkg` (Transporter app or `xcrun altool` / App Store Connect)
@@ -386,3 +447,20 @@ rm -f "$ZIP"
 * `src/docs/spec/app/02_linux-runtime.md`: the "macOS interpolates the name
   verbatim" paragraph (bug-1132).
 * `src/docs/spec/stdlib/14_os.md`: the `appDocumentsPath` rename and its per-target table.
+
+## Acceptance tests
+
+* Version: the old string form is an error; each field's 0 and 65535 pass and
+  65536 fails; a three-part `.mfp` version and its `.0` form compare equal in
+  `compare_versions`; every target writes the numbers in the table above.
+* Target objects: an unknown key in `windows` fails a macOS build, and the reverse.
+* `bundleId`: an invalid explicit value is an error; the default is sanitized.
+* Provisioning profile: missing, unreadable, no plist, no `TeamIdentifier`,
+  expired, wrong App ID, and wildcard App ID each give their message (or none,
+  for a matching wildcard).
+* Reachability: the cases listed under "Detecting what the program uses".
+* Signing, on a real Mac: `sign-store.sh` then `sign-nonstore.sh`, and the
+  reverse order, each pass `codesign --verify --strict --deep`; the Developer ID
+  app has no `embedded.provisionprofile`; `nonstore/<name>.zip` holds a stapled
+  app (`xcrun stapler validate`); the `.pkg` passes App Store Connect validation;
+  microphone input works in both builds when declared.
