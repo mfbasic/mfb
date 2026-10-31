@@ -311,15 +311,13 @@ pub(crate) fn lower_font_registered(
 
     let found = builder.temporary_vreg();
     emit_lookup_font(builder, &handle, CANVAS_FONT_SLOT_BLOCK, &found);
-    let no = builder.label("canvas_font_registered_no");
-    let done = builder.label("canvas_font_registered_done");
-    builder.emit(abi::compare_immediate(&found, "0"));
-    builder.emit(abi::branch_eq(&no));
-    builder.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"));
-    builder.emit(abi::branch(&done));
-    builder.emit(abi::label(&no));
-    builder.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"));
-    builder.emit(abi::label(&done));
+    // plan-171-D: `cmp found, #0; cset ne`.
+    builder.emit_pair(abi::compare_immediate_and_set(
+        RESULT_VALUE_REGISTER,
+        &found,
+        "0",
+        crate::arch::ops::CondCode::Ne,
+    ));
     builder.emit(abi::move_immediate(
         RESULT_TAG_REGISTER,
         "Integer",

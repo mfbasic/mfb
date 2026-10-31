@@ -411,20 +411,14 @@ pub(super) fn emit_poll_mouse(
         (40, MOUSE_MOD_CTRL),
         (48, MOUSE_MOD_ALT),
     ] {
-        let set = format!("{symbol}_mod_set_{mask}");
-        let store = format!("{symbol}_mod_store_{mask}");
         ctx.instructions.extend([
             abi::move_immediate(&bit, "Integer", &mask.to_string()),
             abi::and_registers(&value, &mods, &bit),
-            abi::compare_immediate(&value, "0"),
-            abi::branch_ne(&set),
-            abi::move_immediate(&value, "Boolean", "0"),
-            abi::branch(&store),
-            abi::label(&set),
-            abi::move_immediate(&value, "Boolean", "1"),
-            abi::label(&store),
-            abi::store_u64(&value, &rec, offset),
         ]);
+        // plan-171-D: `cmp bit, #0; cset ne`.
+        ctx.instructions
+            .extend(abi::compare_immediate_and_set(&value, &value, "0", crate::arch::ops::CondCode::Ne));
+        ctx.instructions.push(abi::store_u64(&value, &rec, offset));
     }
 
     ctx.instructions.extend([

@@ -237,7 +237,6 @@ fn emit_closed_tail(
 
 /// `fs::isBuffered(file)` (plan-14-B §4.5): report whether this handle is buffered.
 pub(crate) fn lower_fs_is_buffered_helper(symbol: &str) -> Result<FsBodyParts, String> {
-    let yes = format!("{symbol}_yes");
     let closed = format!("{symbol}_closed");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
@@ -246,15 +245,19 @@ pub(crate) fn lower_fs_is_buffered_helper(symbol: &str) -> Result<FsBodyParts, S
     let mut instructions = Vec::new();
     let mut relocations = Vec::new();
     emit_closed_guard(&mut instructions, &flag, &closed);
+    instructions.push(abi::load_u64(
+        &enabled,
+        abi::return_register(),
+        FILE_OFFSET_BUF_ENABLED,
+    ));
+    // plan-171-D: `cmp enabled, #0; cset ne`.
+    instructions.extend(abi::compare_immediate_and_set(
+        RESULT_VALUE_REGISTER,
+        &enabled,
+        "0",
+        crate::arch::ops::CondCode::Ne,
+    ));
     instructions.extend([
-        abi::load_u64(&enabled, abi::return_register(), FILE_OFFSET_BUF_ENABLED),
-        abi::compare_immediate(&enabled, "0"),
-        abi::branch_ne(&yes),
-        abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"),
-        abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-        abi::branch(&done),
-        abi::label(&yes),
-        abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(&done),
     ]);

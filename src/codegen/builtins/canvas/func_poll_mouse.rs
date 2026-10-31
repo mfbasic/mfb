@@ -339,17 +339,10 @@ pub(crate) fn lower_poll_mouse(
         (32, MOUSE_MOD_CTRL),
         (40, MOUSE_MOD_ALT),
     ] {
-        let set = builder.label("canvas_poll_mod_set");
-        let store = builder.label("canvas_poll_mod_store");
         builder.emit(abi::move_immediate(&bit, "Integer", &mask.to_string()));
         builder.emit(abi::and_registers(&value, &mods, &bit));
-        builder.emit(abi::compare_immediate(&value, "0"));
-        builder.emit(abi::branch_ne(&set));
-        builder.emit(abi::move_immediate(&value, "Boolean", "0"));
-        builder.emit(abi::branch(&store));
-        builder.emit(abi::label(&set));
-        builder.emit(abi::move_immediate(&value, "Boolean", "1"));
-        builder.emit(abi::label(&store));
+        // plan-171-D: `cmp bit, #0; cset ne`.
+        builder.emit_pair(abi::compare_immediate_and_set(&value, &value, "0", crate::arch::ops::CondCode::Ne));
         builder.emit(abi::store_u64(&value, &event, offset));
     }
 

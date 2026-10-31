@@ -22,8 +22,6 @@ pub(crate) fn lower_has_env(
     ctx: &AbiCtx,
 ) -> Result<ValueResult, String> {
     let symbol = builder.current_symbol.clone();
-    let present = format!("{symbol}_present");
-    let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let name = vregs.next();
     let cname = vregs.next();
@@ -62,21 +60,24 @@ pub(crate) fn lower_has_env(
             &mut relocations,
         )?;
     }
-    instructions.extend([
-        // plan-85: getenv's char* return is a C result (`rax`, `%retC`).
-        match &value {
-            Some(value) => abi::compare_immediate(value, "0"),
-            None => abi::compare_immediate(abi::c_return(0), "0"),
-        },
-        abi::branch_ne(&present),
-        abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"),
-        abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-        abi::branch(&done),
-        abi::label(&present),
-        abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
-        abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-    ]);
-    instructions.push(abi::label(&done));
+    // plan-85: getenv's char* return is a C result (`rax`, `%retC`).
+    // plan-171-D: `cmp p, #0; cset ne`.
+    instructions.extend(match &value {
+        Some(value) => {
+            abi::compare_immediate_and_set(RESULT_VALUE_REGISTER, value, "0", crate::arch::ops::CondCode::Ne)
+        }
+        None => abi::compare_immediate_and_set(
+            RESULT_VALUE_REGISTER,
+            abi::c_return(0),
+            "0",
+            crate::arch::ops::CondCode::Ne,
+        ),
+    });
+    instructions.push(abi::move_immediate(
+        RESULT_TAG_REGISTER,
+        "Integer",
+        RESULT_OK_TAG,
+    ));
     if let Some(value) = &value {
         emit_release_marshalled_result(
             &mut EmitCtx {

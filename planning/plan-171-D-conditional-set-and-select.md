@@ -320,11 +320,11 @@ Commit: afe5160cd
 Acceptance: those builtins and comparison values contain no branch on AArch64/x86;
 all outputs and the `abs` trap unchanged on five targets.
   Check: `cargo test --release --test rt_codegen_forms select` → pass (est. 3 min); runtime proofs → 0 mismatches (est. 25–60 min each).
-Commit: —
+Commit: 077a295f3
 
 ### Phase 4 — code-review sweep (this form)
 
-- [ ] Census diff; list every remaining 0/1 diamond and two-move diamond by
+- [x] Census diff; list every remaining 0/1 diamond and two-move diamond by
       emitting function; read the 20 largest producers in `src/codegen/builtins/**`,
       `src/codegen/runtime/**`, `src/codegen/string/**`, `src/codegen/collection/**`
       and convert where the arms are pure values already computed (no trap, no
@@ -332,7 +332,38 @@ Commit: —
       values are available before the compare without extra work; an arm that
       computes something expensive or trapping stays a branch (E's row does the
       same test automatically for user code).
-- [ ] Golden re-baseline for the sweep's diffs.
+      Done on the Phase 3 compiler's macos-aarch64 census (`KEEP=… ncode-census.sh
+      /tmp/171d-mfb-p3 macos-aarch64 …`; `bool_diamond` 19,238 → 5,051), grouping
+      every remaining 0/1 and two-`mov` diamond by its producer (the true arm's
+      label, which each emitter names) — the list below is every producer with a
+      diamond in the corpus, largest first, so it holds the top 20:
+
+      | diamonds | producer (label / emitter) | verdict |
+      |---|---|---|
+      | 5,032 | `cmp_true` after `fcmp_d` (`b.gt` 1751, `b.eq` 1081, `b.mi` 927, `b.ls` 657, `b.ge` 345, `b.ne` 271) — the Float comparison value | stays: Open Decision 1 (no `mi`/`ls`/parity in `CondCode`) |
+      | 1,564 | `bool_not_true` — `NOT b` (`lower_inner.rs`) | converted: `cmp b, #0; cset eq` |
+      | 278 | `result_is_ok_true` — `resultIsOk` (`lower_inner.rs`, `unboxed_trap.rs`) | converted: `cmp tag, #OK; cset eq` |
+      | 12 | `take_avail` — `_mfb_rt_stdin_next_byte` `min(avail, cap)` (two-`mov`) | converted: `csel lo` |
+      | 12 | `_mfb_macapp_should_terminate_user_closed` (`bootstrap.rs`) | converted: `cset eq` |
+      | 12 | `canvas_font_registered_no` (`gen_font_table.rs`) | converted: `cset ne` |
+      | 12 | `_mfb_rt_canvas_canvas_metalReady_mtl_built` (`metal.rs`) | converted: `cset eq` |
+      | 12 | `canvas_poll_mod_set` (`func_poll_mouse.rs`) | converted: `cset ne` |
+      | 3 | `term_pollMouse_mod_set` (`term/core/term/mouse.rs`) | converted: `cset ne` |
+      | 13 | `isEmpty`/`isNotEmpty`/`isPositive`/`isNegative`/`isZero`/`isEven`/`isOdd` (`builder_conversions`) | converted (Integer/Fixed/length); the Float `isPositive`/`isNegative` stay (an `fcmp`) |
+      | 1 | `is_numeric_false` (`isNumeric`) | stays: the false arm is reached from every failing branch of the decimal parser — not a diamond of two values |
+
+      Also converted, being the same shape though no corpus program reaches them:
+      `io::isTerminal`, `io::isBuffered`, `os::hasEnv`, `fs::isBuffered`. Left as
+      they are: the LINK thunks' C-`bool` normalizations (`link_thunk/`), whose
+      label markers `link_value_widths`/`link_out_widths` pin; no corpus program
+      reaches them.
+- [x] Golden re-baseline for the sweep's diffs. Gate (`/tmp/171d-mfb-p4`, against
+      the Phase 3 goldens): `68 diff(s)` over 14 fixtures, classified by op counts
+      against the Phase 3 compiler: diamonds → `cset`, plus `IF NOT x`'s branch
+      flipping to the inverse (`b.eq`/`cbz` → `b.ne`/`cbnz`, now fused through
+      `emit_branch_unless`) and `and_imm` where `isEven`'s / the mouse mods' mask
+      no longer feeds a `tbz` (C's row combines it). `regen-native-goldens.sh` →
+      68 rewritten; gate re-run → `2419 golden(s) checked, 0 diff(s)`.
 
 Acceptance: every remaining diamond in the top-20 list has a recorded reason.
   Check: census `--diff` pasted in Corrections (est. 20 min).

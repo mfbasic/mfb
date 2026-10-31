@@ -2614,8 +2614,6 @@ pub(super) fn emit_should_terminate_helper(can_hide_window: bool) -> CodeFunctio
     let mut asm = Asm::new(SHOULD_TERMINATE_SYMBOL);
     asm.push(abi::label("entry"));
     if can_hide_window {
-        let visible = format!("{SHOULD_TERMINATE_SYMBOL}_user_closed");
-        let done = format!("{SHOULD_TERMINATE_SYMBOL}_done");
         asm.push(abi::subtract_stack(16));
         asm.push(abi::store_u64(
             abi::link_register(),
@@ -2626,13 +2624,15 @@ pub(super) fn emit_should_terminate_helper(can_hide_window: bool) -> CodeFunctio
         asm.push(abi::move_register(abi::c_arg(0), abi::c_arg(2)));
         asm.local_address(abi::c_arg(1), PROGRAM_HIDDEN_KEY);
         asm.call_external("_objc_getAssociatedObject", LIB_OBJC);
-        asm.push(abi::compare_immediate(abi::c_return(0), "0"));
-        asm.push(abi::branch_eq(&visible));
-        asm.push(abi::move_immediate(abi::c_return(0), "Integer", "0")); // NO
-        asm.push(abi::branch(&done));
-        asm.push(abi::label(&visible));
-        asm.push(abi::move_immediate(abi::c_return(0), "Integer", "1")); // YES
-        asm.push(abi::label(&done));
+        // plan-171-D: YES (1) when nothing hid the program, else NO (0).
+        for instruction in abi::compare_immediate_and_set(
+            abi::c_return(0),
+            abi::c_return(0),
+            "0",
+            crate::arch::ops::CondCode::Eq,
+        ) {
+            asm.push(instruction);
+        }
         asm.push(abi::load_u64(abi::link_register(), abi::stack_pointer(), 0));
         asm.push(abi::add_stack(16));
     } else {

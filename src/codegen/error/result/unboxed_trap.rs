@@ -282,16 +282,14 @@ impl CodeBuilder<'_> {
         let unboxed = self.unboxed_trap_local(value)?;
         let tag = self.temporary_vreg();
         let register = self.allocate_register();
-        let ok_label = self.label("result_is_ok_true");
-        let end_label = self.label("result_is_ok_end");
         self.emit(abi::load_u64(&tag, abi::stack_pointer(), unboxed.tag_slot));
-        self.emit(abi::compare_immediate(&tag, RESULT_OK_TAG));
-        self.emit(abi::branch_eq(&ok_label));
-        self.emit(abi::move_immediate(&register, "Boolean", "0"));
-        self.emit(abi::branch(&end_label));
-        self.emit(abi::label(&ok_label));
-        self.emit(abi::move_immediate(&register, "Boolean", "1"));
-        self.emit(abi::label(&end_label));
+        // plan-171-D: `cmp tag, #OK; cset eq`.
+        self.emit_pair(abi::compare_immediate_and_set(
+            &register,
+            &tag,
+            RESULT_OK_TAG,
+            crate::arch::ops::CondCode::Eq,
+        ));
         Some(Ok(ValueResult {
             origin: None,
             type_: ParameterType::Boolean,

@@ -431,17 +431,15 @@ impl CodeBuilder<'_> {
                     return result;
                 }
                 let result = self.lower_value(value)?;
+                // plan-171-D: `cmp tag, #OK; cset eq`.
                 let register = self.allocate_register();
-                let ok_label = self.label("result_is_ok_true");
-                let end_label = self.label("result_is_ok_end");
                 self.emit(abi::load_u64(scratch9, &result.location, 0));
-                self.emit(abi::compare_immediate(scratch9, RESULT_OK_TAG));
-                self.emit(abi::branch_eq(&ok_label));
-                self.emit(abi::move_immediate(&register, "Boolean", "0"));
-                self.emit(abi::branch(&end_label));
-                self.emit(abi::label(&ok_label));
-                self.emit(abi::move_immediate(&register, "Boolean", "1"));
-                self.emit(abi::label(&end_label));
+                self.emit_pair(abi::compare_immediate_and_set(
+                    &register,
+                    scratch9,
+                    RESULT_OK_TAG,
+                    crate::arch::ops::CondCode::Eq,
+                ));
                 Ok(ValueResult {
                     origin: None,
                     type_: ParameterType::Boolean,
@@ -581,16 +579,14 @@ impl CodeBuilder<'_> {
             NirValue::Unary { op, operand, .. } => {
                 let operand = self.lower_value(operand)?;
                 if *op == UnaryOp::Not && operand.type_ == ParameterType::Boolean {
+                    // plan-171-D: `NOT b` is `cmp b, #0; cset eq`.
                     let register = self.allocate_register();
-                    let true_label = self.label("bool_not_true");
-                    let done_label = self.label("bool_not_done");
-                    self.emit(abi::compare_immediate(&operand.location, "0"));
-                    self.emit(abi::branch_eq(&true_label));
-                    self.emit(abi::move_immediate(&register, "Boolean", "false"));
-                    self.emit(abi::branch(&done_label));
-                    self.emit(abi::label(&true_label));
-                    self.emit(abi::move_immediate(&register, "Boolean", "true"));
-                    self.emit(abi::label(&done_label));
+                    self.emit_pair(abi::compare_immediate_and_set(
+                        &register,
+                        &operand.location,
+                        "0",
+                        crate::arch::ops::CondCode::Eq,
+                    ));
                     return Ok(ValueResult {
                         origin: None,
                         type_: ParameterType::Boolean,

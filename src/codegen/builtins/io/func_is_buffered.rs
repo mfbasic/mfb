@@ -22,9 +22,6 @@ pub(crate) fn lower_is_buffered(
     ctx: &AbiCtx,
 ) -> Result<ValueResult, String> {
     const FRAME_SIZE: usize = 16;
-    let symbol = builder.current_symbol.clone();
-    let yes = format!("{symbol}_yes");
-    let done = format!("{symbol}_done");
     if ctx.build_mode.is_app() {
         builder
             .instructions
@@ -32,20 +29,23 @@ pub(crate) fn lower_is_buffered(
     } else {
         let mut vregs = Vregs::new();
         let v0 = vregs.next();
-        builder.instructions.extend([
-            abi::load_u64(&v0, ARENA_STATE_REGISTER, ARENA_OUT_ENABLED_OFFSET),
-            abi::compare_immediate(&v0, "0"),
-            abi::branch_ne(&yes),
-            abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"),
-            abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-            abi::branch(&done),
-            abi::label(&yes),
-            abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
-        ]);
+        builder.instructions.push(abi::load_u64(
+            &v0,
+            ARENA_STATE_REGISTER,
+            ARENA_OUT_ENABLED_OFFSET,
+        ));
+        // plan-171-D: `cmp enabled, #0; cset ne`.
+        builder
+            .instructions
+            .extend(abi::compare_immediate_and_set(
+                RESULT_VALUE_REGISTER,
+                &v0,
+                "0",
+                crate::arch::ops::CondCode::Ne,
+            ));
     }
     builder.instructions.extend([
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-        abi::label(&done),
         abi::return_(),
     ]);
     builder.stack_size = FRAME_SIZE;

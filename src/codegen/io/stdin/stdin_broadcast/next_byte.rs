@@ -462,14 +462,9 @@ pub(crate) fn lower_stdin_next_byte(
     instructions.extend([
         abi::subtract_registers(&v54, &v70, &v64),
         abi::move_immediate(&v63, "Integer", &STDIN_LOCAL_BUFFER_CAPACITY.to_string()),
-        abi::compare_registers(&v54, &v63),
-        abi::branch_lo(&l("take_avail")),
-        abi::move_register(&v91, &v63),
-        abi::branch(&l("have_take")),
-        abi::label(&l("take_avail")),
-        abi::move_register(&v91, &v54),
-        abi::label(&l("have_take")),
     ]);
+    // plan-171-D: take = min(avail, cap) unsigned — `cmp; csel lo`.
+    instructions.extend(abi::compare_and_select(&v91, &v54, &v63, &v54, &v63, crate::arch::ops::CondCode::Lo));
     // Ensure the local buffer is allocated.
     field_addr(
         &v52,

@@ -127,8 +127,6 @@ pub(crate) fn emit_metal_is_ready(
         instructions.push(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"));
         return;
     }
-    let built = format!("{symbol}_mtl_built");
-    let done = format!("{symbol}_mtl_answered");
     super::state_base(symbol, state, instructions, relocations);
     instructions.push(abi::add_immediate(
         value,
@@ -136,11 +134,11 @@ pub(crate) fn emit_metal_is_ready(
         super::GRAPHICS_OFFSET_MTL_READY,
     ));
     instructions.push(abi::load_acquire_u64(value, value));
-    instructions.push(abi::compare_immediate(value, METAL_BUILT));
-    instructions.push(abi::branch_eq(&built));
-    instructions.push(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"));
-    instructions.push(abi::branch(&done));
-    instructions.push(abi::label(&built));
-    instructions.push(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"));
-    instructions.push(abi::label(&done));
+    // plan-171-D: `cmp state, #BUILT; cset eq`.
+    instructions.extend(abi::compare_immediate_and_set(
+        RESULT_VALUE_REGISTER,
+        value,
+        METAL_BUILT,
+        crate::arch::ops::CondCode::Eq,
+    ));
 }
