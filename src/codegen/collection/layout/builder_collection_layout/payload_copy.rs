@@ -659,29 +659,29 @@ impl CodeBuilder<'_> {
         let block = self.temporary_vreg();
         let used = self.temporary_vreg();
         let reserved = self.temporary_vreg();
-        self.emit(abi::load_u64(&block, abi::stack_pointer(), slot));
-        self.emit(abi::load_u64(&used, &block, COLLECTION_OFFSET_COUNT));
-        self.emit(abi::load_u64(&reserved, &block, COLLECTION_OFFSET_CAPACITY));
-        self.emit(abi::compare_registers(&used, &reserved));
+        self.emit(abi::load_u64(block, abi::stack_pointer(), slot));
+        self.emit(abi::load_u64(used, block, COLLECTION_OFFSET_COUNT));
+        self.emit(abi::load_u64(reserved, block, COLLECTION_OFFSET_CAPACITY));
+        self.emit(abi::compare_registers(used, reserved));
         self.emit(abi::branch_ne(&shrink));
-        self.emit(abi::load_u64(&used, &block, COLLECTION_OFFSET_DATA_LENGTH));
+        self.emit(abi::load_u64(used, block, COLLECTION_OFFSET_DATA_LENGTH));
         self.emit(abi::load_u64(
-            &reserved,
-            &block,
+            reserved,
+            block,
             COLLECTION_OFFSET_DATA_CAPACITY,
         ));
-        self.emit(abi::compare_registers(&used, &reserved));
+        self.emit(abi::compare_registers(used, reserved));
         self.emit(abi::branch_eq(&full));
         self.emit(abi::label(&shrink));
         let source = self.temporary_vreg();
-        self.emit(abi::load_u64(&source, abi::stack_pointer(), slot));
-        let tight = self.copy_collection_tight(type_, &source)?;
+        self.emit(abi::load_u64(source, abi::stack_pointer(), slot));
+        let tight = self.copy_collection_tight(type_, source)?;
         let tight_slot = self.allocate_stack_object("shrink_fit_result", 8);
-        self.emit(abi::store_u64(&tight, abi::stack_pointer(), tight_slot));
+        self.emit(abi::store_u64(tight, abi::stack_pointer(), tight_slot));
         self.emit_shallow_block_free(type_, slot)?;
         let tight = self.temporary_vreg();
-        self.emit(abi::load_u64(&tight, abi::stack_pointer(), tight_slot));
-        self.emit(abi::store_u64(&tight, abi::stack_pointer(), slot));
+        self.emit(abi::load_u64(tight, abi::stack_pointer(), tight_slot));
+        self.emit(abi::store_u64(tight, abi::stack_pointer(), slot));
         self.emit(abi::label(&full));
         Ok(())
     }
