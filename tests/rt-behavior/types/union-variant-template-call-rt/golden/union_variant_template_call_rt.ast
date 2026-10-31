@@ -1,0 +1,205 @@
+{
+  "project": "union_variant_template_call_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Square",
+      "line": 9,
+      "fields": [
+      { "visibility": null, "name": "side", "type": "Float", "line": 10 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Circle",
+      "line": 13,
+      "fields": [
+      { "visibility": null, "name": "r", "type": "Float", "line": 14 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Shape",
+      "line": 17,
+      "includes": [],
+      "variants": [
+      { "name": "Square", "line": 18 },
+      { "name": "Circle", "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "describe",
+      "line": 22,
+      "params": [
+      { "name": "s", "type": "Shape", "default": null, "line": 22 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 23 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "s" },
+        "line": 24,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Square", "binding": "q" },
+          "guard": null,
+          "line": 25,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "square " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "side" }] } }, "line": 26 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Circle", "binding": "c" },
+          "guard": null,
+          "line": 27,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "circle " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "r" }] } }, "line": 28 }
+          ]
+        }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 30 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 33,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 33 },
+      { "name": "xs", "type": "List OF Shape", "default": null, "line": 33 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "line", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": ":" } }, "line": 34 },
+      {
+        "kind": "forEach",
+        "name": "s",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 35,
+        "body": [
+        { "kind": "assignment", "name": "line", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "line" }, "right": { "kind": "string", "value": " [" } }, "right": { "kind": "call", "callee": "describe", "arguments": [{ "kind": "identifier", "value": "s" }] } }, "right": { "kind": "string", "value": "]" } }, "line": 36 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "identifier", "value": "line" }] }, "line": 38 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pick",
+      "templateParams": ["T"],
+      "line": 42,
+      "params": [
+      { "name": "x", "type": "T", "default": null, "line": 42 },
+      { "name": "xs", "type": "List OF T", "default": null, "line": 42 }
+      ],
+      "returnType": "List OF T",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "x" }] }, "line": 43 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "both",
+      "templateParams": ["T"],
+      "line": 47,
+      "params": [
+      { "name": "a", "type": "List OF T", "default": null, "line": 47 },
+      { "name": "b", "type": "List OF T", "default": null, "line": 47 }
+      ],
+      "returnType": "List OF T",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "identifier", "value": "b" }] }, "line": 48 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "addAll",
+      "templateParams": ["T"],
+      "line": 52,
+      "params": [
+      { "name": "a", "type": "List OF T", "default": null, "line": 52 },
+      { "name": "b", "type": "List OF T", "default": null, "line": 52 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "a" }] }, "right": { "kind": "number", "value": "10" } }, "right": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "b" }] } }, "line": 53 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "grow",
+      "line": 58,
+      "params": [
+      { "name": "acc", "type": "List OF Integer", "default": null, "line": 58 },
+      { "name": "x", "type": "Integer", "default": null, "line": 58 }
+      ],
+      "returnType": "List OF Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "acc" }, { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2" } }] }, "line": 59 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 62,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "aSquare", "type": null, "value": { "kind": "constructor", "type": "Square", "arguments": [{ "kind": "named", "name": "side", "value": { "kind": "number", "value": "2.0" } }] }, "line": 63 },
+      { "kind": "binding", "mutable": false, "name": "shapes", "type": "List OF Shape", "value": { "kind": "list", "values": [{ "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "named", "name": "r", "value": { "kind": "number", "value": "1.0" } }] }] }, "line": 64 },
+      { "kind": "binding", "mutable": false, "name": "squares", "type": null, "value": { "kind": "list", "values": [{ "kind": "constructor", "type": "Square", "arguments": [{ "kind": "named", "name": "side", "value": { "kind": "number", "value": "3.0" } }] }, { "kind": "constructor", "type": "Square", "arguments": [{ "kind": "named", "name": "side", "value": { "kind": "number", "value": "4.0" } }] }] }, "line": 65 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "pick" }, { "kind": "call", "callee": "pick", "arguments": [{ "kind": "identifier", "value": "aSquare" }, { "kind": "identifier", "value": "shapes" }] }] }, "line": 66 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "both" }, { "kind": "call", "callee": "both", "arguments": [{ "kind": "identifier", "value": "shapes" }, { "kind": "identifier", "value": "squares" }] }] }, "line": 67 },
+      { "kind": "binding", "mutable": false, "name": "shapeMap", "type": "Map OF String TO Shape", "value": { "kind": "map", "keyType": "String", "valueType": "Shape", "entries": [{ "key": { "kind": "string", "value": "a" }, "value": { "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "named", "name": "r", "value": { "kind": "number", "value": "5.0" } }] } }, { "key": { "kind": "string", "value": "b" }, "value": { "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "named", "name": "r", "value": { "kind": "number", "value": "6.0" } }] } }] }, "line": 68 },
+      { "kind": "binding", "mutable": false, "name": "squareMap", "type": null, "value": { "kind": "map", "keyType": "String", "valueType": "Square", "entries": [{ "key": { "kind": "string", "value": "b" }, "value": { "kind": "constructor", "type": "Square", "arguments": [{ "kind": "named", "name": "side", "value": { "kind": "number", "value": "7.0" } }] } }, { "key": { "kind": "string", "value": "c" }, "value": { "kind": "constructor", "type": "Square", "arguments": [{ "kind": "named", "name": "side", "value": { "kind": "number", "value": "8.0" } }] } }] }, "line": 69 },
+      { "kind": "binding", "mutable": false, "name": "merged", "type": null, "value": { "kind": "call", "callee": "collections.merge", "arguments": [{ "kind": "identifier", "value": "shapeMap" }, { "kind": "identifier", "value": "squareMap" }, { "kind": "boolean", "value": true }] }, "line": 70 },
+      {
+        "kind": "forEach",
+        "name": "key",
+        "iterable": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "call", "callee": "collections.keys", "arguments": [{ "kind": "identifier", "value": "merged" }] }] },
+        "line": 71,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "merge " }, "right": { "kind": "identifier", "value": "key" } }, "right": { "kind": "string", "value": ": " } }, "right": { "kind": "call", "callee": "describe", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "merged" }, { "kind": "identifier", "value": "key" }] }] } }] }, "line": 72 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "addAll " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "addAll", "arguments": [{ "kind": "list", "values": [] }, { "kind": "identifier", "value": "shapes" }] }] } }] }, "line": 74 },
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 75 },
+      { "kind": "binding", "mutable": false, "name": "folded", "type": null, "value": { "kind": "call", "callee": "collections.reduce", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "list", "values": [] }, { "kind": "identifier", "value": "grow" }] }, "line": 76 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "reduce " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "folded" }] }] } }, "right": { "kind": "string", "value": " last " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "folded" }, { "kind": "number", "value": "2" }] }] } }] }, "line": 77 },
+      { "kind": "binding", "mutable": false, "name": "foldedRight", "type": null, "value": { "kind": "call", "callee": "collections.reduceRight", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "list", "values": [] }, { "kind": "identifier", "value": "grow" }] }, "line": 78 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "reduceRight " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "foldedRight" }] }] } }, "right": { "kind": "string", "value": " first " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "foldedRight" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 79 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 80 }
+      ]
+    }
+    ]
+  }
+  ]
+}

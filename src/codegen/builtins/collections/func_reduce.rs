@@ -107,7 +107,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "initial",
-                    desc: "The starting accumulator, and the result when the list is empty. Its type decides the result type.",
+                    desc: "The starting accumulator, and the result when the list is empty. The result has the accumulator type `f` declares; an empty `[]` here takes that type.",
                     aliases: &["seed"],
                     ty: ParameterType::var("U"),
                     default: DefaultValue::None,

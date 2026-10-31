@@ -147,14 +147,14 @@ fn a_c_abi_spelled_template_parameter_substitutes() {
         t("List OF Integer")
     );
 
-    let params = std::collections::HashSet::from([crate::intern::Symbol::intern("CPtr")]);
     let mut bound = HashMap::new();
-    assert!(crate::monomorph::helpers::unify_type(
-        &ParameterType::list_of(c_param),
-        &t("List OF String"),
-        &params,
+    assert!(crate::monomorph::helpers::bind_template_arguments(
+        &["CPtr".to_string()],
+        &[(&ParameterType::list_of(c_param), &t("List OF String"))],
+        &crate::codegen::builtins::NoTypeKinds,
         &mut bound,
-    ));
+    )
+    .is_ok());
     assert_eq!(
         bound.get(&crate::intern::Symbol::intern("CPtr")),
         Some(&ParameterType::String)
