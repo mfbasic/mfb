@@ -10,6 +10,14 @@ Regression Test: a `tests/rt-behavior/vector/` fixture whose one function keeps 
 `v128` values live at once, with a `linux-riscv64` `.ncodesum` golden (so the gate builds it) and
 its run output proven on box 2229/2232.
 
+## Cause (coordinator, bug-staging-25)
+
+- Rule: a `v128` slot is held only while its value is live (plan-99 §6, `build_slot_map`'s own contract: "slots are recycled across non-overlapping live ranges"). A value needs its slot across a loop's back-edge only when it is live at the loop header (read in the loop before this iteration writes it, or defined before the loop and read in it).
+- Where: `src/arch/riscv64/v128/mod.rs:v128_live_ranges`, the loop-extension fixpoint, stretches EVERY value whose range touches a loop body to the whole loop, so values born and dead inside one iteration all overlap.
+- Measured (scratch worktree from main 51325db61, the doc's repro): with the extension, the failing function has peak 172 = distinct 172 (every value "live" at once); with the extension disabled, no function in the program exceeds 60 slots. The region size is not the problem; the 126 cap and the assertion stay.
+- Fix: extend a range over a loop only for a value live-in at that loop's header, using a def/use reading of each v128 op that already exists for the MIR (ops that read their destination, e.g. `FMlaV`/`FMlsV`/`BslV`/`BitV`, count as a read). `build_vreg_map` shares the analysis, so the RVV arm becomes available to more functions (riscv64 goldens move; predicted, not a regression). Deletes nothing else. A frame-local overflow area (the doc's old fix direction) is NOT built: it treated a mis-measured peak.
+- Regression: a `tests/rt-behavior/vector/` fixture whose loop body uses more than 126 distinct `v128` values (panics today), with a `linux-riscv64` `.ncodesum`; run output on one riscv64 box.
+
 Found by plan-171-A's census (`tools/ncode-census/ncode-census.sh … linux-riscv64`, its
 Correction 3). Pre-existing: reproduced with the release `mfb` of `89a4dce2c`, before any
 plan-171 change; unrelated to load/store pairing (riscv64 never pairs).

@@ -20,6 +20,12 @@ refusal then comes from that synthesized binding.
 constructor leaves out field `f` of `Held`, whose type `RES fs::File` has no default, so
 the field must be named; no message mentions `LET`, `MUT` or a binding.
 
+## Cause (coordinator, bug-staging-25)
+
+- Rule: a by-field constructor may leave out only a field whose type has a default; the refusal belongs to the CONSTRUCTOR and names the field (`mfb spec language types` §4 by-field constructor: "refused by the same rule as an uninitialized `MUT` of that type (`TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE`), and the message names the field"). Keep that code; the message speaks of the constructor and the field, never of `LET`/`MUT`/a binding.
+- Where it lives today: nowhere at the constructor. `src/ir/lower/construct.rs:omitted_field_default` synthesizes `MUT <field> AS T` for EVERY omitted field, and the verifier's `IrOp::Bind` arm (`src/ir/verify/ops.rs`, the RES-binding and uninitialized-`MUT` checks) refuses that compiler-made binding twice.
+- Fix: the verifier's constructor check asks the one predicate (`TypeEnv::is_defaultable`) about each omitted field and reports once, at the constructor; the synthesized default binding is the compiler's own (it must never reach the user-binding rules), so neither `TYPE_RESOURCE_REQUIRES_RES` nor the binding-worded `TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE` fires on it. The IR must say which fields were omitted (lowering knows); recognizing the synthesized function by its name is enumeration and is rejected.
+
 ## Reproduction (bug-staging-24 with bug-1021)
 
 ```

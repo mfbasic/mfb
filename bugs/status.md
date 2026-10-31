@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-24)
+## Phases (bug-staging-25)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -33,8 +33,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   864: owner ruled 2026-10-18 (Ed25519 refused everywhere, ErrInvalidArgument; EC everywhere) -> phase 6.
 * Phase 5 (MED): 876, 886, 891, 874, 1021, 945, 833, 913, 914 - on main.
   1022: owner ruled 2026-10-18 (templates follow the builtin rules; the final destination is the bucket) -> phase 6.
-* **Phase 6 (next):** 864 first, then 1108 (bug-1021's diagnostic regression), then 1009 + 1010 + 1011 (one fix; owner 2026-10-18: reserve then shrink),
-  then 847's run-time half, then 1022, then the next MED rows in table order.
+* **Phase 6 (bug-staging-25, list fixed 2026-10-31):** 1112 (HIGH), 864, 1108, 1009 + 1010 + 1011 (one fix; owner 2026-10-18:
+  reserve then shrink), 847's run-time half, 1022. Nothing else joins it.
+* Phase 7 (next): the next MED rows in table order (1131, 1114, 1119, 1107, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
