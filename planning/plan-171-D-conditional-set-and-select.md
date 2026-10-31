@@ -32,8 +32,19 @@ References: plan-171-A's list, plus
 
 ## Prerequisites
 
-See plan-171-A §Prerequisites. In addition: plan-171-C complete
-(`ls planning/plan-171-C-* 2>/dev/null` → no match).
+See plan-171-A §Prerequisites (the family table, shared by B–K). In addition:
+plan-171-C complete and archived (`ls planning/completed/plan-171-C-*` → match).
+
+Re-run at the starting commit `f5eb4b557` (worktree `opts`, base binary from the
+detached `/tmp/171d-base`), 2026-10-31:
+
+| Must be true | Command | Status |
+|---|---|---|
+| (A row 1) the decoder has no uncommitted work | `git -C <tree> status --short src/arch/aarch64/decode` → no output | MET (no output) |
+| (A row 2) `src/docs/**` has no uncommitted work | `git -C <tree> status --short src/docs` → no output | MET (no output) |
+| (A row 3) the bin unit tests pass at the starting commit | `cargo test --bin mfb > /tmp/171d-pre.log 2>&1; echo EXIT=$?` in `/tmp/171d-base` | MET (`EXIT=0`, 6278 passed, 0 failed, 5 ignored) |
+| (A row 4) the artifact gate is clean at the starting commit | `bash scripts/artifact-gate.sh /tmp/171d-base/target/release/mfb all` in `/tmp/171d-base` | MET (`1725 tests, 1915 build(s), 2403 golden(s) checked, 0 diff(s)`) |
+| plan-171-C complete and archived | `ls planning/completed/plan-171-C-*` → match | MET (`planning/completed/plan-171-C-logical-immediates.md`; 0 unticked boxes, every `Commit:` filled) |
 
 ## 1. Goal
 

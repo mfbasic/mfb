@@ -277,7 +277,7 @@ no `cbz`/`cbnz` for x86, and the x86 encoder refuses them like `stp`/`ldp`.
       (§2.2: no constraint; §4.5 takes the encoder branch.)
 
 Acceptance: §2 carries measured counts and §4.5 names its branch with evidence.
-  Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-B-*.md | grep -c -e UNMEASURED -e UNVERIFIED`
+  Check: `sed -n '/^## 2/,/^## 3/p' planning/completed/plan-171-B-*.md | grep -c -e UNMEASURED -e UNVERIFIED`
   → 0 (Correction 3: the original whole-file grep matched its own spelling) (est. 10 min of census runs).
   Result (2026-10-26): `0`.
 Commit: ea1206a5c
