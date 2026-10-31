@@ -684,6 +684,7 @@ fn rejects_attributed_string_constructor() {
         name: "a".to_string(),
         type_: ParameterType::parse("AttributedString"),
         value: Some(IrValue::Constructor {
+            omitted: Vec::new(),
             type_: ParameterType::parse("AttributedString"),
             args: vec![IrValue::Const {
                 type_: ParameterType::String,

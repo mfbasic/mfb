@@ -86,6 +86,7 @@ fn unresolved_cases() -> Vec<(&'static str, IrFunction, Vec<IrType>)> {
             run_with(
                 vec![],
                 eval(IrValue::Constructor {
+                    omitted: Vec::new(),
                     type_: ParameterType::parse("Ghost"),
                     args: vec![],
                 }),
@@ -97,6 +98,7 @@ fn unresolved_cases() -> Vec<(&'static str, IrFunction, Vec<IrType>)> {
             run_with(
                 vec![],
                 eval(IrValue::Constructor {
+                    omitted: Vec::new(),
                     type_: ParameterType::parse("Point"),
                     args: vec![ghost()],
                 }),

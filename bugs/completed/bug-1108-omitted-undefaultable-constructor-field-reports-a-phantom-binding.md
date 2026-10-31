@@ -1,12 +1,12 @@
 # bug-1108: a by-field constructor that leaves out a field with no default reports errors about a `LET`/`MUT` binding the user never wrote
 
-Last updated: 2026-10-18
+Last updated: 2026-10-31
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Other (diagnostics quality; regression from bug-1021)
 
-Status: Open
-Regression Test: `tests/runtime/rt_record_constructor_partial_fields.rs:undefaultable_unknown_and_positional_short_lists_are_still_refused` (its first assertion pins today's wording and must change with the fix)
+Status: Fixed (bs25-agent-d)
+Regression Test: `tests/runtime/rt_record_constructor_partial_fields.rs:undefaultable_unknown_and_positional_short_lists_are_still_refused` (first assertion now pins the constructor wording) and `tests/runtime/rt_record_constructor_partial_fields.rs:an_omitted_field_with_no_default_is_refused_once_at_the_constructor` (a RES, a union, a FUNC and a record-holding-a-resource field: one diagnostic each, at the constructor)
 
 Found by the bug-staging-24 coordinator reviewing bug-1021, and placed in the next phase.
 
@@ -57,3 +57,30 @@ The decision "this omitted field has no default" is made only by the verifier's
 `src/ir/verify/resources.rs:is_defaultable` on the synthesized binding. A fix asks the same
 predicate about the constructor's omitted field and reports it there, against the
 constructor, before (or instead of) checking the synthesized function.
+
+## Fix (bs25-agent-d, bug-staging-25)
+
+- `IrValue::Constructor` carries `omitted`: the indices into `args` of the fields a by-field
+  constructor leaves out. `src/ir/lower/construct.rs:lower_constructor_args` fills it (lowering
+  knows); the binary codec encodes it under its own tag (24) only when non-empty, so every
+  other constructor's bytes are unchanged; the IR JSON prints `"omitted"` only when non-empty.
+- `src/ir/verify/compat.rs:check_constructor` asks `TypeEnv::is_defaultable` about each omitted
+  field and reports `TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE` once, at the constructor:
+  "constructor `Held[...]` leaves out field `f`, whose type `RES fs.File` has no default; name it".
+- `TypeEnv::field_default_functions` (collected with the closure counts, through the shared
+  op-tree walker `visit_ops_values`) maps each function an omitted slot calls to its
+  (constructor type, field index). `TypeEnv::is_field_default_binding` holds for a value-less
+  binding in such a function only when every slot calling it is a field of exactly the binding's
+  type — so the user-binding rules in the `IrOp::Bind` arm skip the compiler's own default
+  binding, and a crafted package cannot use the marker to exempt any other binding (the
+  constructor has already answered for that type). No function name is consulted.
+
+Open for the owner: the rule code's registry headline is still "uninitialized mutable binding
+requires a defaultable type" (it is the kept code's title, shared with the `MUT` rule); only the
+detail line speaks of the constructor. Changing the headline is a registry change for every
+`MUT` diagnostic too, so it was left as is.
+
+Goldens expected to move: none. A scan of every committed `golden/*.ir` for a synthesized default
+function (a parameterless function whose body is a value-less bind and a return) finds 0, and the
+only build logs carrying `cannot omit its initializer` (`tests/syntax/types/mut-default-eligibility-invalid`,
+`tests/syntax/types/types-declaration-shapes-invalid`) report user `MUT` bindings, which are unchanged.

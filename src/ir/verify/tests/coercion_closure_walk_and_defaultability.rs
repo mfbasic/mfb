@@ -59,6 +59,7 @@ fn accepts_negated_literal_into_fixed_binding() {
 fn accepts_union_variant_return() {
     // Returning a variant record value where the union type is expected.
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Circle"),
         args: vec![],
     })];
@@ -433,6 +434,7 @@ fn closure_body_captures_walked_over_all_shapes() {
             "a",
             "Point",
             Some(IrValue::Constructor {
+                omitted: Vec::new(),
                 type_: crate::types::ParameterType::parse("Point"),
                 args: vec![cap(), int_const("1")],
             }),

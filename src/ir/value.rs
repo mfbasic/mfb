@@ -102,6 +102,13 @@ pub(crate) enum IrValue {
     Constructor {
         type_: ParameterType,
         args: Vec<IrValue>,
+        /// The indices into `args` of the fields a by-field constructor leaves out
+        /// (bug-1021): lowering fills each such slot with a call to a synthesized
+        /// function returning the field type's default. The verifier asks the
+        /// defaultability rule about each of these fields at the constructor, and
+        /// keeps the compiler's own default binding out of the user-binding rules
+        /// (bug-1108). Empty for every other constructor.
+        omitted: Vec<u32>,
     },
     UnionWrap {
         union_type: ParameterType,

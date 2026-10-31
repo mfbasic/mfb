@@ -171,6 +171,7 @@ fn skips_arity_for_unknown_call_targets() {
 fn rejects_constructor_with_extra_arguments() {
     let body = vec![IrOp::Return {
         value: Some(IrValue::Constructor {
+            omitted: Vec::new(),
             type_: crate::types::ParameterType::parse("Point"),
             args: vec![int_const("1"), int_const("2"), int_const("3")],
         }),

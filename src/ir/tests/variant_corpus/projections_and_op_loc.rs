@@ -200,6 +200,7 @@ fn annotated_type_reports_every_annotated_variant() {
     );
     assert_eq!(
         IrValue::Constructor {
+            omitted: Vec::new(),
             type_: crate::types::ParameterType::parse("Point"),
             args: vec![]
         }

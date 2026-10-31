@@ -162,10 +162,14 @@ END FUNC
 #[test]
 fn undefaultable_unknown_and_positional_short_lists_are_still_refused() {
     let out = diagnostics("ctor_partial_reject", REJECT);
+    // bug-1108: the refusal belongs to the constructor, names the field, and is
+    // reported once at the constructor's line, never as a binding the user never wrote.
     assert!(
-        out.contains("TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE")
-            && out.contains("Mutable binding `f` cannot omit its initializer"),
-        "omitted field with no default must be refused, naming it:\n{out}"
+        out.contains("/src/main.mfb:15 error[2-203-0060 TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE]")
+            && out.contains(
+                "constructor `Held[...]` leaves out field `f`, whose type `RES fs.File` has no default; name it"
+            ),
+        "omitted field with no default must be refused at the constructor, naming it:\n{out}"
     );
     assert!(
         out.contains("Constructor `Ck` has 1 argument(s), expected 2.\n")
@@ -179,4 +183,98 @@ fn undefaultable_unknown_and_positional_short_lists_are_still_refused() {
         out.contains("Constructor `Ck` has 0 argument(s), expected 2."),
         "`Ck[]` names no field: it is positional and keeps the arity error:\n{out}"
     );
+}
+
+const REJECT_KINDS: &str = "IMPORT fs
+
+TYPE Sq
+  side AS Integer
+END TYPE
+
+TYPE Ci
+  r AS Integer
+END TYPE
+
+UNION Shape
+  Sq
+  Ci
+END UNION
+
+TYPE Box
+  f AS RES fs::File
+END TYPE
+
+TYPE WithRes
+  label AS String
+  f AS RES fs::File
+END TYPE
+
+TYPE WithUnion
+  label AS String
+  s AS Shape
+END TYPE
+
+TYPE WithFunc
+  label AS String
+  g AS FUNC(Integer) AS Integer
+END TYPE
+
+TYPE WithBox
+  label AS String
+  b AS Box
+END TYPE
+
+FUNC main AS Integer
+  LET a = WithRes[label := \"a\"]
+  LET b = WithUnion[label := \"b\"]
+  LET c = WithFunc[label := \"c\"]
+  LET d = WithBox[label := \"d\"]
+  RETURN 0
+END FUNC
+";
+
+/// bug-1108: every kind of field with no default (a resource, a union, a function, a
+/// record holding a resource) is refused once, at the constructor, naming the field;
+/// the compiler's own default binding never reaches the user-binding rules.
+#[test]
+fn an_omitted_field_with_no_default_is_refused_once_at_the_constructor() {
+    let out = diagnostics("ctor_partial_reject_kinds", REJECT_KINDS);
+    let expected = [
+        (41, "WithRes", "f", "RES fs.File"),
+        (42, "WithUnion", "s", "Shape"),
+        (43, "WithFunc", "g", "FUNC(Integer) AS Integer"),
+        (44, "WithBox", "b", "Box"),
+    ];
+    for (line, record, field, type_) in expected {
+        let headline =
+            format!("/src/main.mfb:{line} error[2-203-0060 TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE]");
+        let detail = format!(
+            "constructor `{record}[...]` leaves out field `{field}`, whose type `{type_}` has no default; name it"
+        );
+        assert_eq!(out.matches(&headline).count(), 1, "{headline}:\n{out}");
+        assert_eq!(out.matches(&detail).count(), 1, "{detail}:\n{out}");
+    }
+    assert_eq!(
+        out.matches(" error[").count(),
+        4,
+        "exactly one per constructor:\n{out}"
+    );
+    // Each diagnostic's detail line (the line under its headline) speaks of the
+    // constructor and the field. The headline carries the kept rule code, and the
+    // source excerpt quotes the user's own `LET`, so neither is checked here.
+    let lines = out.lines().collect::<Vec<_>>();
+    let details = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.contains(" error["))
+        .filter_map(|(index, _)| lines.get(index + 1).copied())
+        .collect::<Vec<_>>();
+    assert_eq!(details.len(), 4, "{out}");
+    let messages = details.join("\n");
+    for word in ["binding `", "LET", "MUT"] {
+        assert!(
+            !messages.contains(word),
+            "no message speaks of `{word}`:\n{messages}"
+        );
+    }
 }

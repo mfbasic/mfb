@@ -150,7 +150,11 @@ impl TypeEnv {
                     // A declared map type's key must be comparable; the
                     // inferred case is covered at its MapLiteral (checking it
                     // here too would double-report).
-                    if *explicit_type {
+                    // bug-1108: the default lowering synthesizes for a field a
+                    // by-field constructor leaves out is the compiler's binding, not
+                    // the user's; the constructor answers for it, naming the field.
+                    let compiler_default = value.is_none() && self.is_field_default_binding(type_);
+                    if *explicit_type && !compiler_default {
                         // A set/map literal of exactly the declared type checked its
                         // own comparability (bug-832); repeat only the ownership half.
                         if matches!(
@@ -227,7 +231,7 @@ impl TypeEnv {
                     let base_type = resource_base_type(type_);
                     let base = base_type.name();
                     let is_resource = self.is_resource_or_resource_union(&base_type);
-                    if !synthesized_bind && !name.starts_with('$') {
+                    if !synthesized_bind && !compiler_default && !name.starts_with('$') {
                         let is_res_declared = self.current_owners.borrow().contains(name.as_str());
                         if is_resource && !is_res_declared {
                             self.emit(
@@ -266,7 +270,7 @@ impl TypeEnv {
                     // `explicit_type` gate they have always had. A STATE clause
                     // can only be *written*, so an inferred binding has nothing
                     // new for them to check.
-                    if *explicit_type && !name.starts_with('$') {
+                    if *explicit_type && !compiler_default && !name.starts_with('$') {
                         self.check_state_clauses(type_, &format!("binding `{name}`"));
                         if is_resource {
                             self.check_binding_state_agreement(name, type_, value, locals);
@@ -282,7 +286,7 @@ impl TypeEnv {
                     // ones must have a value, and MUT needs a defaultable type
                     // (the former source checker's check_binding_shape None-value arms).
                     // Synthesized `$` temps are the compiler's own.
-                    if value.is_none() && !name.starts_with('$') {
+                    if value.is_none() && !compiler_default && !name.starts_with('$') {
                         if !*explicit_type {
                             self.emit(
                                 "TYPE_BINDING_REQUIRES_TYPE_OR_VALUE",

@@ -70,11 +70,15 @@ impl TypeEnv {
                 self.check_thread_boundary_sendability(target, args, value, locals);
                 self.check_call_result_type(target, value, args, locals);
             }
-            IrValue::Constructor { type_, args } => {
+            IrValue::Constructor {
+                type_,
+                args,
+                omitted,
+            } => {
                 for arg in args {
                     self.check_value_depth(arg, locals, depth + 1);
                 }
-                self.check_constructor(type_, args, locals);
+                self.check_constructor(type_, args, omitted, locals);
             }
             IrValue::UnionWrap {
                 union_type,

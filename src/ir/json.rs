@@ -763,16 +763,34 @@ impl ToJson for IrValue {
                 if *observe { "" } else { "\"observe\": false, " },
                 value.to_json(0)
             ),
-            IrValue::Constructor { type_, args } => {
+            IrValue::Constructor {
+                type_,
+                args,
+                omitted,
+            } => {
                 let args = args
                     .iter()
                     .map(|arg| arg.to_json(0))
                     .collect::<Vec<_>>()
                     .join(", ");
+                // bug-1108: the left-out field indices, only when there are some.
+                let omitted = if omitted.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        ", \"omitted\": [{}]",
+                        omitted
+                            .iter()
+                            .map(u32::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                };
                 format!(
-                    "{{ \"kind\": \"constructor\", \"type\": {}, \"args\": [{}] }}",
+                    "{{ \"kind\": \"constructor\", \"type\": {}, \"args\": [{}]{} }}",
                     json_string(&type_.name()),
-                    args
+                    args,
+                    omitted
                 )
             }
             IrValue::UnionWrap {

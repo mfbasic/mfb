@@ -89,10 +89,19 @@ pub(super) fn encode_value(out: &mut Vec<u8>, v: &IrValue) {
             put_str(out, &type_.name());
             encode_value(out, value);
         }
-        IrValue::Constructor { type_, args } => {
-            put_u8(out, 8);
+        IrValue::Constructor {
+            type_,
+            args,
+            omitted,
+        } => {
+            // bug-1108: a constructor that leaves fields out carries their indices
+            // under its own tag, so every other constructor encodes as before.
+            put_u8(out, if omitted.is_empty() { 8 } else { 24 });
             put_str(out, &type_.name());
             put_vec(out, args, encode_value);
+            if !omitted.is_empty() {
+                put_vec(out, omitted, |out, index| put_u32(out, *index));
+            }
         }
         IrValue::UnionWrap {
             union_type,
@@ -250,9 +259,14 @@ fn decode_value_body(r: &mut IrReader) -> Result<IrValue, String> {
             value: Box::new(decode_value(r)?),
             observe: tag == 22,
         },
-        8 => IrValue::Constructor {
+        tag @ (8 | 24) => IrValue::Constructor {
             type_: crate::types::ParameterType::parse(&r.string()?),
             args: decode_vec(r, decode_value)?,
+            omitted: if tag == 24 {
+                decode_vec(r, |r| r.u32())?
+            } else {
+                Vec::new()
+            },
         },
         9 => IrValue::UnionWrap {
             union_type: crate::types::ParameterType::parse(&r.string()?),
