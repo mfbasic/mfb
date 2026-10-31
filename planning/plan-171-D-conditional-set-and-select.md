@@ -312,8 +312,26 @@ Commit: afe5160cd
       (encoding's `sleb128Decode`, the diamond's join gone) — each localized in
       one function. `regen-native-goldens.sh` → 112 rewritten; gate re-run →
       `1728 tests, 1928 build(s), 2419 golden(s) checked, 0 diff(s)`.
-- [ ] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206 fixtures.
-      Run once with the final compiler (Correction 7).
+- [x] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206 fixtures.
+      Run once with the final compiler (Correction 7), each against the
+      `f5eb4b557` compiler on the same box from one frozen tree
+      (`git archive` of `scripts tests`). macOS: `test-accept.sh
+      target/release/mfb /tmp/171d-accept` at `4e6bee924` → `acceptance tests
+      passed (1763 test(s) ran)`. **2226** (2223 refuses ssh) linux-aarch64 glibc:
+      904 passed / 11 failed / 1 not run, verdict lists identical. **2227**
+      linux-x86_64 musl: 908/7/1 new vs 907/8/1 base — the one difference is
+      `bug691-res-thread-param`, a race in the fixture both compilers lose
+      (bug-1133, fixed in `e205a0737`: 5 of 5 pass on 2227). **2229**
+      linux-riscv64 musl: 906/9/1 vs 907/8/1 — the difference,
+      `native-resource-scope-drop-rt` (a hot loop), passes alone 3 of 3 with the
+      new compiler and 2 of 2 with the base: load. **2232** linux-riscv64 glibc
+      (owner's addition): 907/8/1 vs 908/7/1 — the difference,
+      `native-resource-transfer-fail-usable-rt`, is a pre-existing shutdown race
+      both compilers lose at the same rate under load (bug-1134). Windows box
+      206: 726 rt-behavior fixtures build for windows-x86_64 with both compilers;
+      368 executables are byte-identical, the 358 others ran on the box with
+      both — stdout, stderr and exit code identical for all 358 (two after
+      masking the printed thread-handle address).
 - [ ] Benchmark (macOS host): `run.sh 10`; compare `math`, `float`/`record`,
       `list (Fixed)` sort rows with `rank.py`.
 
@@ -403,6 +421,13 @@ Commit: —
 - Runtime proof: Phase 3's five targets.
 - Doc sync: Phase 5.
 - Final gate (once): full `cargo test --no-fail-fast` to a log; `EXIT=0`, 0 failures (est. 60–90 min).
+  Final full-suite gate: run by the parent on the 171-D merge commit before merging to main (owner directive).
+  The letter's own gates at `4e6bee924`: `bash scripts/test-fast.sh` → ok;
+  `cargo test --bin mfb` → 6297 passed, 0 failed; `cargo test --release --test
+  rt_codegen_forms --test rt_regalloc_levels_agree` → 13 + 5 passed;
+  `cargo test --test file_size_budget` → no banner; `artifact-gate.sh
+  target/release/mfb all` → `2419 golden(s) checked, 0 diff(s)`;
+  `test-accept.sh` → 1763 ran, all passed.
 
 ## Open Decisions
 
@@ -429,9 +454,65 @@ Commit: —
 3. **Phase 1's check matched its own spelling** (plan-171-B Correction 3 again):
    `grep -c UNMEASURED` over the whole file counts the check line itself; it
    now greps §2.
+4. **"`lower_to_mir` asserts an unfused reader" cannot hold.** `lower_to_mir`
+   also re-lowers every allocated stream (`route_function_through_mir`), and
+   after allocation a reload, a rematerialized `mov_imm` or an eviction restore
+   can sit between `cmp` and `csel` (a `csel` names registers, unlike every
+   earlier flag reader). Those are flag-free on AArch64 and x86-64, so the pair
+   stays correct there, and an unfused `cset`/`csel` is a mirror MIR op. The
+   builder contract is asserted where it holds, at the pre-allocation seam
+   (`mir::assert_flag_readers_fused` in `CodeBuilder`'s selection). Hand-written
+   helper bodies are allocated before they are selected
+   (`finalize_vreg_body_with_locals`), so on riscv64 their pair can arrive split;
+   `select_riscv64` then reads the bare compare's snapshot (`gp` + the
+   per-thread rhs word, the bug-381 path, correct by value) instead of
+   panicking. Builder functions never take it (`set_select.rs` pins both paths).
+5. **A compare with the literal 0 lost its immediate form.** The first Phase 3
+   build made `x >= 0` into `mov z, #0; cmp x, z; cset ge`: the cbranch row
+   rewrites `cmp x, z` to `cmp x, #0` only behind a branch, and a `cset` is not
+   one (audio's `render`: `mov_imm` −70 instead of −90 over 45 diamonds, `cmp`
+   +20). `lower_comparison_binary` now emits `compare_immediate_and_set(.., "0",
+   ..)` for an Integer/Byte against the literal `0`, which also skips the right
+   operand's slot (hence the frame fallout in the Phase 3 golden record).
+6. **"No `b.` in `math::min`'s function" cannot hold literally**: a non-leaf
+   function opens with the stack check (`add_imm; cmp; b.lt`). The test checks
+   that nothing after the select branches.
+7. **The runtime proofs and the benchmark ran once, at the end** (as plan-171-C
+   Correction 14): the final compiler holds Phases 3 and 4. riscv64 was also
+   proved on 2232 (Debian glibc) at the owner's request.
+8. **The catalog gets a row after all.** Phase 5 first left `catalog.rs`
+   unchanged (the producers are base lowering, not a dial pass); A, B and C each
+   added the row for their form, so D does too (`446a67b43`), at Level 0 — it
+   prints under `-v` at every level, which `opt_stats`' doc now says.
+9. **Census at the end** (`ncode-census.sh <final mfb> <target>`,
+   `census.py --diff` against the `f5eb4b557` baselines): macos-aarch64
+   25,959,859 → 25,835,010 instructions (−124,849, −0.48 %), `bool_diamond`
+   19,238 → 5,036, `move_diamond` 12 → 0, `cset` 20,460, `csel` 221;
+   linux-aarch64 25,928,765 → 25,804,024 (−124,741), `bool_diamond` 19,244 →
+   5,054; linux-x86_64 30,483,677 → 30,352,698 (−130,979), `bool_diamond` 21,563
+   → 13 (its Float branches are `x86.j*`, which the census does not count);
+   linux-riscv64 4,586,942 → 4,572,599 (−14,343), `bool_diamond` 3,206 → 116,
+   `rv.slt` 28 → 2,237, `rv.sltu` 184 → 947. Dead compares (§4.4: a `cmp` whose
+   flags no reader sees before the next setter or block end,
+   `/tmp/171d-tools/deadcmp.py` over the macos-aarch64 dumps): 34,474 → 34,482.
+10. **The landing tier found two guard violations** (`architecture_guards`: the
+    branch fold built its rewrites with `physical_field`; `no_operator_strings`:
+    an `op: &str` closure parameter), fixed in `065527cc9`, and the file-size
+    budget an inline-test overflow in `opt2/branches.rs`, moved out in
+    `4e6bee924`. The runtime proofs found two pre-existing races: bug-1133
+    (fixture, fixed) and bug-1134 (exit with a worker blocked in `receive`,
+    filed, MED).
 
 ## Summary
 
 The real risk is an optimizer pass separating a compare from a non-branch reader,
 which no pass has had to consider before; Phase 2 audits each one explicitly.
 riscv64 gets real wins for set (`slt`) and a correct, label-free select.
+
+**Landed** (`e7e5fff90`..): `cset`/`csel` at every layer; integer comparison
+values, Integer/Fixed/Money `min`/`max`/`abs`/`clamp`, `NOT`, `resultIsOk`,
+the filter predicates and the runtime's 0/1 diamonds compile without a branch on
+AArch64 and x86-64 and to `slt` + a mask select on riscv64. −0.48 % instructions
+on macos-aarch64; 14,202 of 19,238 0/1 diamonds gone, the rest Float compares
+(Open Decision 1) and user code (plan-171-E). Outputs unchanged on macOS,
+2226, 2227, 2229, 2232 and Windows 206.
