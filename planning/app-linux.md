@@ -1,4 +1,4 @@
-# Linux app sandbox: profile.firejail, Landlock and seccomp
+# Linux app sandbox: profile.sandbox, Landlock and seccomp
 
 The Linux counterpart of `planning/app.md` (macOS) and `planning/app-win.md`
 (Windows). Same project.json keys where the concept is shared.
@@ -15,29 +15,48 @@ Nothing is sandboxed. An AppImage has no permission manifest.
 
 ## What it adds
 
-1. The compiler writes a `profile.firejail` into the build's resources, so it
-   ships in every AppImage at `usr/share/<name>/profile.firejail`.
+1. The compiler writes a `profile.sandbox` into the build's resources, so it
+   ships in every AppImage at `usr/share/<name>/profile.sandbox`.
 2. The program applies that profile to itself at startup with Landlock (file
    system and TCP) and seccomp (system calls and socket families), before any
    other startup code runs. Firejail itself is not needed or used.
 
-The file uses Firejail's profile syntax, so the same file also works with
-`firejail --profile=profile.firejail ./<name>.AppImage`. The runtime reads only
-the subset listed below.
+The file uses Firejail's profile syntax, but the meaning is MFB's: the runtime
+reads the subset listed below and gives each line the meaning in "Directives the
+runtime reads". It is **not** a Firejail profile and isn't promised to behave the
+same under Firejail (`${APPDIR}` and `${APPTMP}` aren't Firejail macros, and
+Firejail's `whitelist` hides the rest of a directory where Landlock doesn't).
 
-## profile.firejail is a forced resource
+### What the sandbox does and doesn't stop
+
+It is best-effort confinement of a program that may be buggy or exploited, with
+these limits, all stated in `mfb man store linux`:
+
+* Landlock can only grant. Rules add up: a path gets every right of every rule
+  on it or above it. A `read` grant nested inside a read-write folder is
+  read-write.
+* Connecting to a Unix socket by path is not a file access Landlock controls, and
+  `unix` is always allowed. So D-Bus, PipeWire/PulseAudio, Wayland, X11,
+  ssh-agent and gpg-agent sockets stay reachable. `nosound` therefore withholds
+  `/dev/snd` only; audio and the microphone through PipeWire still work.
+* `protocol` limits which sockets the program can create. A descriptor it
+  inherited is not affected.
+* Dropping `execve` stops starting programs; it doesn't stop code already running
+  in the process.
+
+## profile.sandbox is a forced resource
 
 * Always written on a Linux `--app` build, generated from what the program uses
   (same reachability rule as `planning/app.md`: whole program, packages included).
-* Placed at the resource root, so it lands where `os::appResourcePath("profile.firejail")`
-  resolves: `usr/share/<name>/profile.firejail` in the AppDir and AppImage.
-* If the project's own `resources` already put a `profile.firejail` at the
+* Placed at the resource root, so it lands where `os::appResourcePath("profile.sandbox")`
+  resolves: `usr/share/<name>/profile.sandbox` in the AppDir and AppImage.
+* If the project's own `resources` already put a `profile.sandbox` at the
   resource root, that file is used instead of the generated one, and a
   post-compile message says so.
 
 ## Generated profile
 
-The generated file has four parts. Every path line is valid Firejail syntax.
+The generated file has four parts.
 
 ### 1. Always (the runtime, GTK, display, fonts, GPU)
 
@@ -46,7 +65,7 @@ A starting list. It must be confirmed by tracing the GTK and Canvas examples
 and anything missing added here.
 
 ```
-# mfb: generated for <name> <major>.<minor>.<patch>.<build>
+# mfb: generated for <name> <major>.<minor>.<patch>.<build>, based on firejail
 nonewprivs
 seccomp
 
@@ -61,9 +80,9 @@ read-only ${APPDIR}
 
 whitelist /dev/dri
 whitelist /dev/shm
-whitelist /tmp
-whitelist ${RUNUSER}
-whitelist /tmp/.X11-unix
+whitelist ${APPTMP}
+whitelist ${RUNUSER}/dconf
+read-only /tmp/.X11-unix
 read-only ${HOME}/.Xauthority
 read-only ${HOME}/.config/gtk-4.0
 read-only ${HOME}/.config/fontconfig
@@ -76,11 +95,20 @@ whitelist ${HOME}/.cache/fontconfig
   RPATH after startup, and the resources live there.
 * `/dev/null` is needed because `emit_reserve_standard_fds` opens it right after
   the sandbox is applied.
+* `${APPTMP}` is the app's own temp directory, replacing all of `/tmp` (which
+  holds other programs' files). The runtime uses `${RUNUSER}/<name>`, created
+  mode 0700 if missing and refused unless it is a real directory owned by this
+  user (`O_NOFOLLOW` + `fstat`); with no `${RUNUSER}`, a fresh
+  `mkdtemp("/tmp/<name>-XXXXXX")`. It sets `TMPDIR` to it before anything else
+  runs, so `fs::tempDirectory` (which reads `TMPDIR`) and child processes use it.
+* `${RUNUSER}` itself is not granted, only `dconf` (GTK settings). The sockets
+  in it are reachable anyway (above); the trace confirms whether anything else
+  in it is opened as a file.
 * The app's own directories, `os::appDataPath` and `os::appCachePath`, are
   always granted read-write by the runtime itself, not by profile lines. The
   runtime works them out with the same code as those functions, so the
-  `XDG_DATA_HOME` / `XDG_CACHE_HOME` overrides are handled. For Firejail users
-  the profile also lists the default spelling:
+  `XDG_DATA_HOME` / `XDG_CACHE_HOME` overrides are handled. So a reader can see
+  the grant, the profile also lists the default spelling:
 
 ```
 whitelist ${HOME}/.local/share/<name>
@@ -99,7 +127,7 @@ whitelist ${DOCUMENTS}
 
 ### 3. grants
 
-Same `grants` object as macOS and Windows. Firejail has a macro for each folder:
+Same `grants` object as macOS and Windows, one macro per folder:
 
 | Grant | `read` | `readWrite` |
 | --- | --- | --- |
@@ -111,6 +139,14 @@ Same `grants` object as macOS and Windows. Firejail has a macro for each folder:
 The runtime resolves the macros from `user-dirs.dirs`, using the parser that
 already finds Documents (`src/codegen/builtins/os/gen_user_dirs.rs`), extended
 to the other four keys.
+
+**A folder that resolves to `${HOME}` or above is not granted.** `xdg-user-dirs`
+sets a folder to `$HOME/` when it doesn't exist, so `whitelist ${DOWNLOADS}`
+could otherwise grant the whole home folder. After resolving (`realpath`), a
+`${DOCUMENTS}` `${DOWNLOADS}` `${PICTURES}` `${MUSIC}` or `${VIDEOS}` path equal
+to `${HOME}` or an ancestor of it is skipped, and named in the startup notice
+(not the loud warning). The same check applies to every `whitelist` line, so a
+custom profile can't grant `${HOME}` or `/` read-write either.
 
 ### 4. Network, audio, processes
 
@@ -142,19 +178,32 @@ it, and that can't be avoided.
    `strip "bin/<name>", append "share/<name>"` derivation `os::appResourcePath`
    uses (`resource_base_offset` in `src/codegen/builtins/os/gen_paths.rs`).
    Inside an AppImage, `/proc/self/exe` is the binary inside the mount, so this
-   finds `${APPDIR}/usr/share/<name>/profile.firejail` with no special case.
+   finds `${APPDIR}/usr/share/<name>/profile.sandbox` with no special case.
    The same holds when the AppDir is run directly.
 2. **Read and parse it.** Resolve the macros: `${HOME}` the way
    `os::userHomePath` does; `${DOCUMENTS}` `${DOWNLOADS}` `${PICTURES}`
    `${MUSIC}` `${VIDEOS}` from `user-dirs.dirs`; `${RUNUSER}` from
    `XDG_RUNTIME_DIR`, else `/run/user/<uid>`; `${APPDIR}` from `APPDIR`, else the
-   directory two levels above the executable.
-3. **`prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)`.** Landlock's `restrict_self`
-   and an unprivileged seccomp filter both require it.
-4. **Landlock** (below).
-5. **seccomp** (below), installed after Landlock so the filter doesn't need to
+   directory two levels above the executable; `${APPTMP}` as in part 1 (created
+   here, and `TMPDIR` set to it).
+3. **Prepare everything, apply nothing.** Probe the Landlock ABI, open every
+   path, build the ruleset and the BPF program in memory. Any failure here is a
+   loud warning with nothing applied.
+4. **Check for one thread** (`Threads:` in `/proc/self/status`). Landlock has no
+   way to restrict threads that already exist, so with more than one the
+   sandbox is not applied (loud warning, reason names the thread count).
+5. **`prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)`.** Landlock's `restrict_self`
+   and an unprivileged seccomp filter both require it. It can't be undone, and
+   it also means a program started by `process::*` can't gain privileges
+   (`sudo`, `pkexec` and other setuid programs don't work).
+6. **Landlock** (below).
+7. **seccomp** (below), installed after Landlock so the filter doesn't need to
    allow the Landlock calls.
-6. Continue with the normal startup.
+8. **Report** what was applied (below), then continue with the normal startup.
+
+The runtime records each of steps 5–7 as applied or not. Nothing applied can be
+undone, so a later failure doesn't roll back an earlier step; the report says
+exactly which parts are in force.
 
 ### Landlock
 
@@ -166,9 +215,11 @@ There are no libc wrappers, so the calls go through libc `syscall(2)`:
   returns the kernel's Landlock ABI version.
     - `ENOSYS`: the kernel has no Landlock.
     - `EOPNOTSUPP`: Landlock is built in but disabled at boot.
-    - Both print the **loud warning** below and continue without a sandbox.
-      seccomp is still installed: the app runs without file-system restriction,
-      and the warning says so.
+    - ABI 1 (5.13–5.18): Landlock is not used. Without `REFER`, Landlock
+      refuses every rename or link between directories, which breaks
+      `fs::rename` across folders.
+    - All three print the **loud warning** below and continue without file
+      restriction. seccomp is still installed, and the warning says so.
 * **Best effort by ABI version.** Handle only the access rights this kernel
   knows, masking out newer ones. As I remember them (check against the kernel's
   `landlock.h` when implementing):
@@ -185,11 +236,15 @@ There are no libc wrappers, so the calls go through libc `syscall(2)`:
 * **Path rules.** Open each path with `O_PATH | O_CLOEXEC` and add a
   `LANDLOCK_RULE_PATH_BENEATH` rule. A path that doesn't exist is skipped
   quietly (no `~/.asoundrc` is normal).
-    - `read-only P`: read file, read directory, execute.
+    - `read-only P`: read file, read directory, and execute, except that
+      execute is left out when `P` is under `${HOME}`, `${RUNUSER}`, `/tmp`,
+      `/dev`, `/proc`, `/sys` or `/etc`, or under any `whitelist` path. So
+      execute goes to `/usr`, `/lib`, `/lib64` and `${APPDIR}` (a read-only
+      squashfs mount), and never to a path the app can write.
     - `whitelist P` (not also `read-only`): every file-system right except
-      execute. Execute comes only from `read-only` lines, so nothing the app can
-      write to (`/tmp`, `${HOME}` folders) can be run. Landlock combines rules, so
-      `${APPDIR}` under `/tmp` keeps execute from its own `read-only` line.
+      execute.
+    - Rules add up (Landlock only grants), so the checks above are made on the
+      resolved paths (`realpath`) of the whole profile before any rule is added.
     - Everything not listed is denied, the opposite of Firejail, where system
       directories are readable by default. That's why part 1 lists `/usr`,
       `/etc` and the rest explicitly.
@@ -199,6 +254,8 @@ There are no libc wrappers, so the calls go through libc `syscall(2)`:
       listening doesn't.
     - Server: don't handle either.
     - Landlock doesn't cover UDP. That is left to the seccomp `socket()` filter.
+    - Below ABI 4, `net none` still holds (seccomp allows only `unix` sockets),
+      but a client-only program can also listen. The startup notice says so.
 * **`landlock_restrict_self(ruleset, 0)`**, then close the ruleset fd.
 
 ### seccomp
@@ -217,7 +274,12 @@ Install a BPF filter with `seccomp(SECCOMP_SET_MODE_FILTER, 0, &prog)` via
   `userfaultfd`, `keyctl`, `add_key`, `request_key`, `reboot`, `swapon`,
   `swapoff`, `syslog`, `acct`, `settimeofday`, `clock_settime`, `adjtimex`,
   `clock_adjtime`, `quotactl`, `setns`, `name_to_handle_at`,
-  `open_by_handle_at`, `vhangup`, plus `iopl` and `ioperm` on x86_64.
+  `open_by_handle_at`, `vhangup`, `io_uring_setup`, `io_uring_enter`,
+  `io_uring_register`, plus `iopl` and `ioperm` on x86_64. io_uring is refused
+  because `IORING_OP_SOCKET` creates sockets without `socket()`, which would get
+  past the `protocol` filter.
+* Refused calls return `EPERM` rather than killing the process, so a library
+  that tries `execve` or another refused call gets an error it can handle.
 * **`seccomp.drop <list>`** adds those syscalls to the `EPERM` list.
 * **`protocol <list>`**: `socket()` and `socketpair()` with a family not on the
   list return `EAFNOSUPPORT` (`unix` → `AF_UNIX`, `inet` → `AF_INET`,
@@ -230,7 +292,7 @@ Install a BPF filter with `seccomp(SECCOMP_SET_MODE_FILTER, 0, &prog)` via
 | Directive | Effect |
 | --- | --- |
 | `# …`, blank line | ignored |
-| `read-only <path>` | Landlock read + execute |
+| `read-only <path>` | Landlock read, plus execute outside writable areas (above) |
 | `whitelist <path>` | Landlock read-write, no execute (read-only if also `read-only`) |
 | `nonewprivs` | always applied anyway; accepted |
 | `seccomp` | default syscall list |
@@ -239,35 +301,52 @@ Install a BPF filter with `seccomp(SECCOMP_SET_MODE_FILTER, 0, &prog)` via
 | `net none` | no TCP (Landlock) and no `inet`/`inet6` |
 | `nosound` | `/dev/snd` is not granted (it isn't unless whitelisted); accepted |
 
+Macros are `${HOME}` `${DOCUMENTS}` `${DOWNLOADS}` `${PICTURES}` `${MUSIC}`
+`${VIDEOS}` `${RUNUSER}` `${APPDIR}` `${APPTMP}`. An unknown macro is a parse
+error.
+
 Any other Firejail directive (`include`, `blacklist`, `private-*`, `caps.*`, …)
-is accepted, ignored, and listed in one warning at startup, not the loud one.
+is accepted, ignored, and listed in the startup notice.
 `blacklist` in particular can't be expressed in Landlock, which only grants.
+
+## Startup notice
+
+One line to stderr, only when something is weaker than the profile asks and the
+sandbox is otherwise in place: ignored directives, skipped grants (folder
+resolves to `${HOME}`), no TCP bind restriction below ABI 4, rights this kernel's
+ABI doesn't know.
 
 ## The loud warning
 
 Printed to stderr, at startup, before anything else the program prints. This
-fails open: the app keeps running, unsandboxed, exactly as requested.
+fails open: the app keeps running with whatever was applied, exactly as
+requested.
 
 ```
 ########################################################################
 ##  WARNING: <name> IS NOT SANDBOXED                                  ##
 ##  <reason>                                                          ##
-##  The app is running with full access to your files and network.    ##
+##  <what is in force>                                                ##
 ########################################################################
 ```
 
+`<what is in force>` is built from the record in startup step 8:
+
+* nothing applied: `The app has full access to your files and network.`
+* seccomp only: `File access is not restricted. System-call and socket limits are active.`
+* Landlock only (banner says `IS ONLY PARTLY SANDBOXED`): `File limits are active. System-call and socket limits are not.`
+
 `<reason>` is one of:
 
-* `profile.firejail could not be loaded: <path>: <errno text>`, when the file is
+* `profile.sandbox could not be loaded: <path>: <errno text>`, when the file is
   missing or unreadable.
-* `profile.firejail line <n> could not be parsed: <line>`, when it's malformed.
+* `profile.sandbox line <n> could not be parsed: <line>`, when it's malformed.
   Nothing from the file is applied.
 * `this kernel has no Landlock (ENOSYS)`.
 * `Landlock is disabled on this system (EOPNOTSUPP); enable it with the lsm= boot parameter`.
-* `<call> failed: <errno text>` for any other failure while applying the profile.
-
-If Landlock was applied but seccomp then fails, or the other way round, the
-banner says `IS ONLY PARTLY SANDBOXED` and names the part that's missing.
+* `Landlock ABI 1 (Linux 5.13–5.18) can't rename between folders; Linux 5.19 or later is needed`.
+* `<n> threads were already running; the sandbox needs one`.
+* `<call> failed: <errno text>` for any other failure while preparing or applying the profile.
 
 A GUI app launched from the desktop has no terminal, so stderr goes to the
 session journal. The warning is printed before GTK starts, so it can't be shown
@@ -278,7 +357,7 @@ in the window.
 Same queue and the same rules as `planning/app.md`: display text only, no codes,
 printed last, never stops the build.
 
-* The project supplies its own `profile.firejail`, so the generated one wasn't written.
+* The project supplies its own `profile.sandbox`, so the generated one wasn't written.
 
 ## project.json
 
@@ -288,15 +367,17 @@ Linux-only keys.
 
 ## Man pages
 
-* `mfb man store`: add Linux. Explain the AppImage, `profile.firejail`, what
+* `mfb man store`: add Linux. Explain the AppImage, `profile.sandbox`, what
   `grants` does on Linux, and the not-sandboxed warning.
 * `mfb man store linux`:
     - what the generated profile allows and why
-    - supplying your own `profile.firejail` through `resources`
+    - supplying your own `profile.sandbox` through `resources`
     - the directives the runtime reads, and that other Firejail directives are ignored
-    - checking a kernel: Landlock needs Linux 5.13 or later and must be enabled
+    - that the file uses Firejail syntax with MFB meaning, and is not a Firejail profile
+    - what the sandbox doesn't stop ("What the sandbox does and doesn't stop")
+    - checking a kernel: Landlock needs Linux 5.19 or later and must be enabled
       (`cat /sys/kernel/security/lsm` should list `landlock`)
-    - running the same profile under Firejail itself
+    - the startup notice and the loud warning
 
 ## Spec topics to update (same change, Hard Completion Gate)
 
@@ -308,3 +389,25 @@ Linux-only keys.
   Linux; the reserved `linux` object.
 * `src/docs/spec/stdlib/14_os.md`: in a sandboxed Linux app, `appDocumentsPath`,
   `appDataPath` and `appCachePath` are granted; other paths need `grants`.
+  `fs::tempDirectory` returns `${APPTMP}`.
+
+## Acceptance tests
+
+Each runs the built AppImage on a real kernel and checks the effect, not just
+the generated lines.
+
+* Trace (part 1): the GTK and Canvas examples, glibc and musl, x86_64 and
+  aarch64, open nothing outside the profile; GTK, Canvas, DNS, a TLS client and
+  audio playback and recording work.
+* Effective rights: writing to `/usr`, executing from `${APPTMP}`,
+  `${DOCUMENTS}` and `${HOME}`, and reading `/tmp` outside `${APPTMP}` all fail.
+* `user-dirs.dirs` with `XDG_DOWNLOAD_DIR="$HOME/"` and a `downloads` grant:
+  the grant is skipped, the notice names it, and `${HOME}` is not writable.
+* A `read` grant nested in a read-write folder: read-write, as documented.
+* `net none`: `tcp::connect` and `udp::send` fail; an io_uring socket attempt
+  fails. Client-only: listening fails on ABI 4+, and the notice shows below it.
+* No `process::*`: `execve` returns `EPERM`; the app keeps running.
+* Missing, unreadable and malformed profile; an unknown macro; a custom
+  profile through `resources`.
+* Kernel without Landlock, Landlock disabled, ABI 1, and a forced failure at
+  each of steps 3–7: the banner text matches what is actually in force.
