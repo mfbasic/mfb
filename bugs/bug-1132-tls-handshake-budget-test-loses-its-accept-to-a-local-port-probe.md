@@ -20,6 +20,12 @@ right: ["FAILED", "77050008"]
 and passed 3/3 alone (`cargo test --test rt_tls_accept_handshake_budget
 tls_accept_bounds_the_whole_handshake`).
 
+Its sibling `tls_accept_gives_a_late_connection_a_full_handshake_budget` fails the
+same way (server `FAILED 77070008`, the python client then times out): on `main`
+(`4809f5572`'s code) `cargo test --test rt_tls_accept_handshake_budget` ran
+0/2, 1/2, 1/2 passed in three runs; on worktree-opts `54e94819c` 2/2 three times
+after one 1/2 — the same flake, not a codegen change.
+
 **Correct behavior once fixed:** the test's verdict depends only on the trickling
 client it starts, whatever else connects to the port.
 
