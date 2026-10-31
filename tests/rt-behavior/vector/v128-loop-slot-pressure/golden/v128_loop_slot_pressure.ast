@@ -1,0 +1,71 @@
+{
+  "project": "v128_loop_slot_pressure",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "math", "line": 1 },
+    { "module": "io", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 10,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "sSin", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 11 },
+      { "kind": "binding", "mutable": true, "name": "sCos", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 12 },
+      { "kind": "binding", "mutable": true, "name": "sExp", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 13 },
+      { "kind": "binding", "mutable": true, "name": "sLog", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 14 },
+      { "kind": "binding", "mutable": true, "name": "sTan", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 15 },
+      { "kind": "binding", "mutable": true, "name": "sAtan", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 16 },
+      { "kind": "binding", "mutable": true, "name": "sAsin", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 17 },
+      { "kind": "binding", "mutable": true, "name": "sAcos", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 18 },
+      { "kind": "binding", "mutable": true, "name": "sLog10", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 19 },
+      { "kind": "binding", "mutable": true, "name": "sAtan2", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 20 },
+      { "kind": "binding", "mutable": true, "name": "sPow", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 21 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "number", "value": "20" },
+        "step": null,
+        "line": 22,
+        "body": [
+        { "kind": "binding", "mutable": false, "name": "x", "type": "Float", "value": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "toFloat", "arguments": [{ "kind": "identifier", "value": "i" }] }, "right": { "kind": "number", "value": "0.1" } }, "line": 23 },
+        { "kind": "assignment", "name": "sSin", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sSin" }, "right": { "kind": "call", "callee": "math.sin", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "line": 24 },
+        { "kind": "assignment", "name": "sCos", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sCos" }, "right": { "kind": "call", "callee": "math.cos", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "line": 25 },
+        { "kind": "assignment", "name": "sExp", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sExp" }, "right": { "kind": "call", "callee": "math.exp", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "line": 26 },
+        { "kind": "assignment", "name": "sLog", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sLog" }, "right": { "kind": "call", "callee": "math.log", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1.0" } }] } }, "line": 27 },
+        { "kind": "assignment", "name": "sTan", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sTan" }, "right": { "kind": "call", "callee": "math.tan", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "line": 28 },
+        { "kind": "assignment", "name": "sAtan", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sAtan" }, "right": { "kind": "call", "callee": "math.atan", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "line": 29 },
+        { "kind": "assignment", "name": "sAsin", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sAsin" }, "right": { "kind": "call", "callee": "math.asin", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0.04" } }] } }, "line": 30 },
+        { "kind": "assignment", "name": "sAcos", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sAcos" }, "right": { "kind": "call", "callee": "math.acos", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0.04" } }] } }, "line": 31 },
+        { "kind": "assignment", "name": "sLog10", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sLog10" }, "right": { "kind": "call", "callee": "math.log10", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1.0" } }] } }, "line": 32 },
+        { "kind": "assignment", "name": "sAtan2", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sAtan2" }, "right": { "kind": "call", "callee": "math.atan2", "arguments": [{ "kind": "identifier", "value": "x" }, { "kind": "number", "value": "2.0" }] } }, "line": 33 },
+        { "kind": "assignment", "name": "sPow", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sPow" }, "right": { "kind": "call", "callee": "math.pow", "arguments": [{ "kind": "identifier", "value": "x" }, { "kind": "number", "value": "1.5" }] } }, "line": 34 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sin=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sSin" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "cos=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sCos" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "exp=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sExp" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "log=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sLog" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tan=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sTan" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "atan=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sAtan" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "asin=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sAsin" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "acos=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sAcos" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "log10=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sLog10" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "atan2=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sAtan2" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "pow=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sPow" }, "right": { "kind": "number", "value": "1000000000.0" } }] }] } }] }, "line": 46 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 47 }
+      ]
+    }
+    ]
+  }
+  ]
+}

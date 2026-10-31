@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/rt-behavior/vector/v128-loop-slot-pressure
+Wrote AST to tests/rt-behavior/vector/v128-loop-slot-pressure/v128_loop_slot_pressure.ast
+Wrote IR to tests/rt-behavior/vector/v128-loop-slot-pressure/v128_loop_slot_pressure.ir
+[exit 0]
+$ mfb build tests/rt-behavior/vector/v128-loop-slot-pressure
+Wrote executable to tests/rt-behavior/vector/v128-loop-slot-pressure/build/v128_loop_slot_pressure.out
+[exit 0]
+$ tests/rt-behavior/vector/v128-loop-slot-pressure/build/v128_loop_slot_pressure.out
+sin=14604313887
+cos=8377322108
+exp=67138322301
+log=13502121915
+tan=-16334110183
+atan=14642689455
+asin=840471350
+acos=30575455185
+log10=5863897042
+atan2=9167106776
+pow=24058502501
+[exit 0]
