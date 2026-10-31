@@ -1,12 +1,12 @@
 # bug-847: a `Map OF K TO V { … }` literal with a repeated key builds a map holding that key twice
 
-Last updated: 2026-10-05
+Last updated: 2026-10-31
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/syntax/collections/map-literal-duplicate-constant-key-invalid (constant-key half); the run-time half has none yet
+Status: Fixed (bug-staging-25)
+Regression Test: tests/syntax/collections/map-literal-duplicate-constant-key-invalid (constant keys); tests/rt-behavior/collections/map-literal-runtime-duplicate-key-rt and tests/runtime/rt_map_literal_collision_frees.rs (run time)
 
 ## Cause (coordinator, bug-staging-24)
 
@@ -162,3 +162,73 @@ reports, one per literal, none for the distinct ones. Ran `bash scripts/test-fas
 
 Goldens expected to change: none existing (a repeated constant key never compiled in a passing
 fixture except by mistake; the new fixture's own `golden/build.log` only).
+
+## Fix — run-time half (bug-staging-25)
+
+Owner ruling 2026-10-18: non-constant keys that turn out equal raise `ErrInvalidArgument`
+(77050002) at the literal and no map is built.
+
+- **One predicate.** `src/ir/map_keys.rs` is the single definition of a constant map key
+  (`constant_map_key`, the identity the verifier already used, moved out of
+  `ir/verify/values.rs`) and of a literal whose keys can collide at run time
+  (`map_literal_keys_can_collide`: two or more keys, not all of them distinct constants). Each
+  tree projects its key nodes onto `MapKeyForm` (`IrValue::map_key_form`,
+  `NirValue::map_key_form`, `fallible.rs:hir_map_key_form`) and asks it; nobody keeps a second
+  notion of "constant".
+- **Codegen.** `lower_map_literal` keeps its packed one-allocation layout when the keys cannot
+  collide — byte-identical for every constant-key, single-key and empty literal. Otherwise
+  `lower_checked_map_literal` (`builder_collection_layout/map_literal.rs`) evaluates every key
+  and value in source order, inserts the entries in order through `lower_map_set_in_place`
+  (the `Set` literal's insert), and records a collision when an insert leaves `count` unchanged.
+  It inserts every entry even after a collision, so each value is owned by the map exactly as on
+  success, then drops the map and raises `ErrInvalidArgument`; on success it ends with the
+  shared `emit_shrink_collection_to_fit` (bug-1009/1010/1011), so the literal stays exact. A
+  module-level literal goes through the same `lower_map_literal` (`data_objects` only collects its
+  strings), so it needs nothing separate.
+- **Fallibility is taught everywhere a raising operator is.** The HIR census
+  (`fallible.rs:expression_escapes`, so an enclosing function is fallible), the inline-`TRAP`
+  desugar (`trap_hoist_kind`, the lift in `rewrite_trap_call`, the checked-root tests in
+  `hoist_trap_calls` and `lower_inline_trap` — the literal is wrapped in `Checked` like a raising
+  operator), the dead-handler check (`flow.rs:checked_value_can_raise`; the
+  `TYPE_INLINE_TRAP_DEAD_HANDLER` warning no longer fires on such a literal) and the
+  function-TRAP definite-initialization census (`trap_init.rs:value_may_fail`). This follows from
+  the ruling plus the existing error model (§8.6 rule 11: a `TRAP` covers every raise site in its
+  expression); no new contract was needed. `mfb audit`'s census follows only calls, so like
+  raising operators the literal is not an audit raise site.
+- **Spec.** `language collections` (the bullet now states the run-time rule), `language
+  error-model` (the literal is a raise site in §8.6 rule 11's list and in the "can fail" census),
+  `memory collections` (*Capacity Headroom and Growth*: how the checked literal is built and that
+  it stays exact).
+
+Tests:
+
+- `tests/rt-behavior/collections/map-literal-runtime-duplicate-key-rt`: String, Integer (also
+  colliding with a constant key, raised inside a helper and caught by the caller's `TRAP`) and
+  Float (`+0.0`/`-0.0` do NOT collide, `1.5`/`1.5` do, caught by a function-level `TRAP`)
+  collisions print `77050002`; distinct non-constant keys build normally, in order. RED on the
+  pre-fix compiler: every collision built a 3-entry map (`String collide len=3`, `Integer collide
+  len=3`, `Float 1.5/1.5 len=2`) and the String case drew `TYPE_INLINE_TRAP_DEAD_HANDLER`. GREEN
+  after; goldens seeded for this new fixture only (`sync-goldens.sh … map-literal-runtime-duplicate-key-rt`
+  over placeholder files), then `test-accept.sh … 'map-literal-*'` → 2 passed.
+- `tests/runtime/rt_map_literal_collision_frees.rs`: 2,000 raises with fresh `String` keys and
+  values under an inline `TRAP`, and 1,000 raises with recursive-record values (one collision
+  then a pending entry); both end with `alloc_calls == free_calls` and `live_bytes 0`. The
+  first draft dropped the not-yet-inserted graph values itself and double-freed their top block
+  (21,001 frees for 20,001 allocs, `double_free_skips 1000`), which is why every entry is now
+  inserted before the raise.
+- `src/ir/map_keys.rs` unit tests (3).
+
+Goldens expected to move (the coordinator regenerates): none measured. A non-constant-key
+literal with two or more keys changes its `.ncode` (checked path) and, under an inline `TRAP`,
+its `.ir` (the `Checked` wrap). Scanned with `rg` over `tests/`: only
+`rt-behavior/types/types-behavior`, `rt-behavior/arena/flat-record-string` and
+`rt-error/types/types-map-key-comparable-valid` have such literals, none under a `TRAP`, and
+they carry no native-code golden; `test-accept.sh` on the three → passed. `artifact-gate` on
+`general` and `process` (constant-key literals) → 0 diffs; `http` → 5 `.ncode` diffs, localized
+to the bug-1011 shrink step in the http package's `collections::transform` (5 `shrink_fit`
+labels, 0 `map_lit` labels in its `.ncode`).
+
+Found while fixing, filed: bug-1134 (an inline `TRAP` over a collection literal of recursive
+values leaks, pre-existing — the list-literal path does not touch this change) and bug-1135 (the
+collision's `ErrorLoc` is `0:0`: a map literal carries no source location; fixing it changes the
+IR encoding).

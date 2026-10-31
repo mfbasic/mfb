@@ -85,7 +85,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [*]  | 847    | MED      | a `Map OF K TO V { … }` literal with a repeated key builds a map holding that key twice: a repeated constant key is now `TYPE_DUPLICATE_MAP_KEY`; a run-time collision (`{ k := 1, "a" := 2 }` with `k = "a"`) still builds a two-entry map (owner: raise `ErrInvalidArgument`) |
 | [ ]  | 1002   | LOW      | `TYPE_COLLECTION_OWNERSHIP_VIOLATION` is reported twice for one collection declaration that holds a thread worker |
 | [ ]  | 1111   | LOW      | `collections::sort` of a `List OF Byte` is slower than of a `List OF Integer` with the same values (1M elements: 81–86 ms vs 66–69 ms): Byte and Scalar take the generic `<` compare, with a multiply, a stack round-trip and a Boolean per comparison |
 
