@@ -128,6 +128,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 864    | MED      | `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS |
 | [ ]  | 1107   | MED      | a program that calls `crypto::seal` and `crypto::open` ends with 4,592 bytes live (13 blocks: 378 allocs / 365 frees at main `9494e20a3`) |
 | [ ]  | 871    | LOW      | `crypto::hmac(crypto::Hash.SHA1, key, "text")` reports CRYPTO_SHA1_INSECURE — the String-data overload misses the sound-use exemption |
+| [ ]  | 1133   | LOW      | Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks (256 KiB + LocalAlloc per listen) |
 
 ## Networking and HTTP
 
