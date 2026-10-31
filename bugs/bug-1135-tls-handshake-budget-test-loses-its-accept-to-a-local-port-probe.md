@@ -1,4 +1,4 @@
-# bug-1132: `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process's port probe
+# bug-1135: `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process's port probe
 
 Last updated: 2026-10-31
 Effort: small (< 1h)
