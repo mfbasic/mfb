@@ -901,9 +901,8 @@ impl TypeEnv {
     /// field a by-field constructor leaves out, bug-1021), each argument
     /// must be compatible with its positional field
     /// (`TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH`), and a field left out (`omitted`)
-    /// must have a type with a default (`TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE`,
-    /// the uninitialized-`MUT` rule, reported here at the constructor and naming
-    /// the field — bug-1108). Lowering reorders named arguments into field order,
+    /// must have a type with a default (`TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD`,
+    /// reported here at the constructor and naming the field — bug-1108). Lowering reorders named arguments into field order,
     /// so positional checking covers both forms.
     pub(super) fn check_constructor(
         &self,
@@ -1007,7 +1006,7 @@ impl TypeEnv {
             };
             if !self.is_defaultable(field_type, &mut HashSet::new()) {
                 self.emit(
-                    "TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE",
+                    "TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD",
                     format!(
                         "constructor `{type_name}[...]` leaves out field `{field_name}`, whose type `{field_type}` has no default; name it"
                     ),
