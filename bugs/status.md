@@ -86,7 +86,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [*]  | 847    | MED      | a `Map OF K TO V { … }` literal with a repeated key builds a map holding that key twice: a repeated constant key is now `TYPE_DUPLICATE_MAP_KEY`; a run-time collision (`{ k := 1, "a" := 2 }` with `k = "a"`) still builds a two-entry map (owner: raise `ErrInvalidArgument`) |
-| [ ]  | 1009   | MED      | fixed-width `collections::toSet` reserves by input length even when nearly every element is a duplicate |
 | [ ]  | 1010   | MED      | native `collections::merge` reserves for every input entry even when all keys overlap |
 | [ ]  | 1011   | MED      | reserved collection results retain source-sized capacity when outputs are smaller |
 | [ ]  | 1002   | LOW      | `TYPE_COLLECTION_OWNERSHIP_VIOLATION` is reported twice for one collection declaration that holds a thread worker |

@@ -1,12 +1,12 @@
 # bug-1009: fixed-width `collections::toSet` reserves by input length even when nearly every element is a duplicate
 
-Last updated: 2026-10-07
+Last updated: 2026-10-31
 Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness (memory use / performance)
 
-Status: Open
-Regression Test: `tests/runtime/rt_to_set_duplicate_memory.rs` (proposed)
+Status: Fixed (bug-staging-25)
+Regression Test: `tests/runtime/rt_reserved_result_shrinks.rs`
 
 ## Cause (coordinator, bug-staging-24)
 
@@ -101,3 +101,44 @@ Commit: —
 ## Summary
 
 The issue is isolated to the fixed-width `toSet` accelerator's up-front reservation. The generic body provides a behavior-equivalent contrast and a straightforward memory bound; implementation risk is retaining the accelerator's unique-heavy performance without keeping the duplicate-heavy allocation spike.
+
+## Fix (bug-staging-25)
+
+Reserve then shrink, per the owner ruling in the Cause note (it supersedes the Fix Design and
+Open Decisions above: no incremental growth, no exact presizing). One shared step,
+`CodeBuilder::emit_shrink_collection_to_fit`
+(`src/codegen/collection/layout/builder_collection_layout/payload_copy.rs`), runs at the
+return of every builder whose input only bounds its result: `lower_filter`, both returns of
+`lower_transform` (so `groupBy`'s projections and the String `sortBy` key list inherit it),
+`lower_collection_to_set_call` and `lower_collection_merge_call`. It compares `count` with
+`capacity` and `dataLength` with `dataCapacity`; when either differs it replaces the result with
+`copy_collection_tight` (the tightening `copy_flat_block` already applies to every value copy,
+which also gives a Map/Set a count-sized bucket region, marked not ready) and frees the reserved
+block with `emit_shallow_block_free` (the copy moved every byte, so only the block is freed). A
+result that already fills its reservation pays two compares and no copy. The reservation's peak
+during the call stays, as the ruling allows.
+
+Spec: `mfb spec memory collections`, *Capacity Headroom and Growth* — the "allocates once at that
+bound ... leaves `count < capacity`" bullet is now the reserve-then-shrink rule, naming the four
+builders, and the section's lead no longer says bounded-output builders retain headroom.
+
+Regression test: `tests/runtime/rt_reserved_result_shrinks.rs` (shared by bug-1009/1010/1011).
+Each case stores the builder's result in a module-level `MUT` (live at the `--debug` report)
+while the input is a `main` local (freed by then), so `arena.0.live_bytes` is exactly what the
+result retains; each is paired with a control whose input bound is already exact, holding the
+same elements, and the two must retain the same bytes. RED on the pre-fix compiler
+(`cargo test --release --test rt_reserved_result_shrinks`, 4 failed / 3 passed):
+toSet duplicates 7,200,048 vs 112 bytes; merge overlap 1,440,048 vs 720,048; filter rejecting
+all 2,050,048 vs 48; transform shrinking payloads 4,136,048 vs 40,048. GREEN after: 7 passed.
+The three contents/order tests (all-distinct `toSet`, disjoint `merge`, all-kept/sparse `filter`
+with same-size and growing `transform`) pass before and after.
+
+Goldens expected to move (the coordinator regenerates): every native `.ncode`/`.ncodesum`
+golden whose program (or a package body it compiles) calls `collections::filter`,
+`collections::transform`, `collections::groupBy`, the String-key `collections::sortBy` path, the
+fixed-width native `collections::toSet`, or the native `collections::merge` fast path (String
+key, constant `preferB = TRUE`) — each gains the shrink step at the builder's return. No `.ast`
+or `.ir` golden moves (codegen only). Measured: `bash scripts/test-fast.sh --test
+rt_reserved_result_shrinks --artifact collections` → `byte-identity/collections` 5 diffs, the
+five `.ncode` targets of `collections_codegen_cover_rt` (it calls filter, groupBy, merge, sortBy
+and transform); its `.ast`/`.ir` unchanged.
