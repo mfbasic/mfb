@@ -380,9 +380,12 @@ Commit: 72a7bb3f2
 - [x] `planning/optimizations.md`: update "If-conversion" and "Select/cmov
       formation" rows (primitive landed; formation is sub-plan E). Both `~` with
       the census; the count sentence 8 → 10 `~` (its awk: `78 10 4 193`).
-      `src/optimizer/catalog.rs` gains no row: the producers are base lowering at
-      every level, not a dial row, and the two rows are not landed (E);
-      `mfb man optimizations` renders.
+      `src/optimizer/catalog.rs`: the Level-0 row "Conditional set/select
+      (cset/csel) formation" (stage `codegen`, counted per pair the `abi`
+      constructors build; `mfb build -O0 -v` → `… formation: 21` on the min/max
+      fixture), and an "Always-on rewrites" bullet in `mfb man optimizations`
+      (Correction 8). `cargo test --bin mfb -- catalog man` → 413 passed;
+      `scripts/man-census.sh --scope` → 4 internals hits, as at `f5eb4b557`.
 - [x] `.ai/codegen-invariants.md`: "`cset`/`csel` exist only fused with their
       compare; a pass that moves a `cmp` must check for a non-terminator reader".
 

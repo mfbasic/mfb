@@ -1256,6 +1256,7 @@ pub(crate) fn compare_and_set(
     rhs: impl Into<Reg>,
     cc: crate::arch::ops::CondCode,
 ) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
     [compare_registers(lhs, rhs), conditional_set(dst, cc)]
 }
 
@@ -1268,6 +1269,7 @@ pub(crate) fn compare_immediate_and_set(
     rhs: &str,
     cc: crate::arch::ops::CondCode,
 ) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
     [compare_immediate(lhs, rhs), conditional_set(dst, cc)]
 }
 
@@ -1284,6 +1286,7 @@ pub(crate) fn compare_and_select(
     if_false: impl Into<Reg>,
     cc: crate::arch::ops::CondCode,
 ) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
     [
         compare_registers(lhs, rhs),
         conditional_select(dst, if_true, if_false, cc),
@@ -1300,6 +1303,7 @@ pub(crate) fn compare_immediate_and_select(
     if_false: impl Into<Reg>,
     cc: crate::arch::ops::CondCode,
 ) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
     [
         compare_immediate(lhs, rhs),
         conditional_select(dst, if_true, if_false, cc),

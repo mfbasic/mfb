@@ -548,6 +548,21 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::LOGICAL_IMMEDIATES,
         },
         Row {
+            name: "Conditional set/select (cset/csel) formation",
+            level: 0,
+            stage: "codegen",
+            summary: "Computes an integer comparison used as a value, and \
+                      `math::min`, `max`, `abs` and `clamp` on `Integer`, `Fixed` \
+                      and `Money`, without a branch: AArch64 `cset`/`csel`, x86-64 \
+                      `setcc` + `movzx` / `cmovcc`, riscv64 `slt`/`sltu` and a \
+                      branch-free mask select. `NOT`, `isEmpty`, `isZero` and \
+                      similar Boolean results take the same form. A `Float` \
+                      comparison stays a branch, and so do `AND`/`OR`, whose \
+                      right side runs only when it decides the result. Runs at \
+                      every level, `-O0` included.",
+            counter: &stats::CONDITIONAL_SETS,
+        },
+        Row {
             name: "Dead global elimination",
             level: 2,
             stage: "NIR",
