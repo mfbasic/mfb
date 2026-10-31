@@ -200,6 +200,19 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   reader sees. The short `83 ib` form is not used (plan-171-K).
   [[src/arch/x86_64/encode/emitter/integer.rs:logical_immediate]]
   [[src/arch/x86_64/encode/tests/logical_immediates.rs:encodes_the_three_forms_with_a_sign_extended_imm32]]
+- **Conditional set and select** (`cset dst, cc` / `csel dst, lhs, rhs, cc`,
+  plan-171-D): `cset` is `setcc dst8` (0F 9x, an empty REX for `sil`/`dil`/`spl`/
+  `bpl`) then `movzx dst, dst8` (REX.W 0F B6). `csel` (`lhs` when `cc` holds, else
+  `rhs`) is one `cmovcc` (REX.W 0F 4x /r) when `dst` is `rhs` (`cmovcc dst, lhs`)
+  or `lhs` (`cmov!cc dst, rhs`), otherwise `mov dst, rhs; cmovcc dst, lhs`; one
+  register on both sides is a `mov`. The condition nibble is the `jcc` mapping
+  (`lt`→`l`, `lo`→`b`, `hs`→`ae`, `hi`→`a`, `ls`→`be`, …). None of these writes
+  EFLAGS, so the reader may follow its compare at any distance the allocator's
+  (flag-free) spill code puts between them. The zero token is refused in every
+  field: x86-64 has no zero register, and zeroing one would write the flags.
+  The bytes are pinned against clang's assembler.
+  [[src/arch/x86_64/encode/emitter/integer.rs:enc_conditional_set_select]]
+  [[src/arch/x86_64/encode/tests/conditional.rs:cset_is_setcc_then_movzx_for_every_condition]]
 - **Three-operand → two-operand.** The neutral `CodeOp` set is three-operand
   (`dst,lhs,rhs`); x86 ALU is two-operand (`dst OP= src`). `alu3` synthesizes the
   three-operand form with `dst==lhs` in place, `dst==rhs` by commutative swap (or,

@@ -281,6 +281,20 @@ RISC-V has no condition flags, so every compare-and-branch is self-contained.
   result is held in `t2` and the detection word in `t1`; `t0` carries only the
   intermediate consumed by the next register-free instruction.
   [[src/arch/riscv64/select.rs:expand_fused]]
+- **Compare-and-set** (`set_cc`/`set_cc_imm`, plan-171-D) has no flags to read:
+  `dst = a <cc> b` is `slt dst, a, b` for `lt` (`slt dst, b, a` for `gt`; `sltu`
+  for `lo`/`hi`), the non-strict conditions the strict one then `xori dst, dst, 1`,
+  `ne` `xor dst, a, b; sltu dst, zero, dst`, and `eq` that plus `xori 1`. Every
+  instruction reads `a`/`b` before the first write of `dst`, so `dst` may alias
+  either. An immediate rhs is `zero` for 0 and otherwise materialized into `t1`.
+  [[src/arch/riscv64/select.rs:set_sequence]]
+- **Compare-and-select** (`sel_cc`/`sel_cc_imm`) computes the condition into `t1`
+  with the set sequence, then selects branch-free: `sub t1, zero, t1` (all ones or
+  zero), `xor t2, t, f`, `and t2, t2, t1`, `xor dst, f, t2`. The mask and the
+  difference live in `t1`/`t2`, which spill code never touches — the allocator may
+  reload `t`/`f` between these instructions — and never in `t0` (bug-749). Nothing
+  here needs a label, which selection cannot mint.
+  [[src/arch/riscv64/select.rs:mask_select]] [[src/arch/riscv64/select.rs:expand_set_select]]
 - A bare (non-fused) integer compare whose flag-reading branch is not adjacent
   (fusion missed it) is handled specially: the compare snapshots its left operand
   **value** into `gp` — a register the codegen never otherwise uses — and a register
@@ -294,6 +308,11 @@ RISC-V has no condition flags, so every compare-and-branch is self-contained.
   operand; rendering it to text left the literal token for the encoder to reject.
   [[src/arch/riscv64/select.rs:select_riscv64]] [[src/arch/riscv64/select.rs:snapshot_lhs]]
   [[src/arch/riscv64/select.rs:store_flag_rhs]] [[src/arch/riscv64/select.rs:load_flag_rhs]]
+  A `cset`/`csel` reached unfused — only in a hand-written helper body, which is
+  allocated before it is selected, so its spill code can split the pair — reads
+  the same snapshot: the rhs is reloaded into `t1` (or is `zero`/an immediate in
+  `t1`) and the set/select sequence above runs on `gp` and it. Builder functions
+  never take this path: their pair is fused before allocation.
 - **Single-bit tests** (`tbz`/`tbnz register, #bit, scratch`, plan-171-B) are formed
   after selection, on the final stream, by the Level-1 row "Compare-with-zero branch
   (cbz/cbnz) formation" from `li m, 2^k; and t, r, m; rv.br eq/ne t, zero` when `t`

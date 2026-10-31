@@ -367,19 +367,28 @@ Commit: 077a295f3
 
 Acceptance: every remaining diamond in the top-20 list has a recorded reason.
   Check: census `--diff` pasted in Corrections (est. 20 min).
-Commit: —
+Commit: 72a7bb3f2
 
 ### Phase 5 — spec and docs
 
-- [ ] `mir-instruction-set` (four fused ops, `cond` values `cset`/`csel`),
+- [x] `mir-instruction-set` (four fused ops, `cond` values `cset`/`csel`),
       `aarch64-instruction-set`, `x86_64-instruction-set`, `riscv64-instruction-set`
-      (the set and mask-select expansions, scratch choice).
-- [ ] `planning/optimizations.md`: update "If-conversion" and "Select/cmov
-      formation" rows (primitive landed; formation is sub-plan E).
-- [ ] `.ai/codegen-invariants.md`: "`cset`/`csel` exist only fused with their
+      (the set and mask-select expansions, scratch choice). Also the unfused
+      (post-allocation) reader and the pre-allocation check (mir), the worked
+      words (aarch64), the aliasing cases and the zero-token refusal (x86-64), the
+      snapshot path for a split helper pair (riscv64).
+- [x] `planning/optimizations.md`: update "If-conversion" and "Select/cmov
+      formation" rows (primitive landed; formation is sub-plan E). Both `~` with
+      the census; the count sentence 8 → 10 `~` (its awk: `78 10 4 193`).
+      `src/optimizer/catalog.rs` gains no row: the producers are base lowering at
+      every level, not a dial row, and the two rows are not landed (E);
+      `mfb man optimizations` renders.
+- [x] `.ai/codegen-invariants.md`: "`cset`/`csel` exist only fused with their
       compare; a pass that moves a `cmp` must check for a non-terminator reader".
 
 Acceptance: specs render cleanly. Check: `cargo test --bin mfb spec` → pass (est. 2 min).
+  Result (2026-10-31): 72 passed; `mfb spec architecture <topic>` for the four
+  topics: 0 `[[` in each.
 Commit: —
 
 ## Validation Plan
