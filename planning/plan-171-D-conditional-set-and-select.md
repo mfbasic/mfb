@@ -71,9 +71,24 @@ detached `/tmp/171d-base`), 2026-10-31:
 
 ## 2. Current State
 
-- Boolean results from comparisons: diamond (above). Measured diamond count over
-  the corpus: UNMEASURED (census pattern "0/1 branch diamond", plan-171-A §4.1;
-  Phase 1).
+- Boolean results from comparisons: diamond (above). Measured over the corpus
+  (census `bool_diamond`, the 0/1 diamond; `move_diamond`, the same diamond with a
+  `mov` in each arm — the `csel` shape; both counted by
+  `tools/ncode-census/ncode-census.sh /tmp/171d-base/target/release/mfb <target> …`
+  at `f5eb4b557`, now `tools/ncode-census/baseline-<target>.tsv`; 57 projects, 44 on
+  riscv64):
+
+  | target | `bool_diamond` | `move_diamond` |
+  |---|---|---|
+  | macos-aarch64 | 19238 | 12 |
+  | linux-aarch64 | 19244 | 12 |
+  | linux-x86_64 | 21563 | 0 |
+  | linux-riscv64 | 3206 (44 projects; the `rv.br` diamond) | 12 |
+
+  `math::min`/`max`/`abs`/`clamp` call sites in the corpus at `f5eb4b557`:
+  `rg -c 'math::(min|max|abs|clamp)\(' examples benchmark tests --glob '*.mfb'` →
+  483 lines in 83 files; `rg -o …` → 544 calls (min 137, max 160, abs 141,
+  clamp 106).
 - MIR fusion: `lower_to_mir_owned` pairs a flag-setter with following flag-reading
   *branches* (`is_flag_reading_branch`); a second reader carries `share`.
   Selection splits at `cond` and re-emits setter + branch
@@ -176,12 +191,15 @@ vreg-naming instruction between its scratch writes and reads.
 
 ### Phase 1 — measure
 
-- [ ] Census on the corpus (three targets): 0/1 diamonds; `min`/`max`/`abs`/`clamp`
+- [x] Census on the corpus (three targets): 0/1 diamonds; `min`/`max`/`abs`/`clamp`
       call sites (`rg -c 'math::(min|max|abs|clamp)\(' examples benchmark tests --glob '*.mfb'`);
-      record in §2.
+      record in §2. Done on all four targets (§2 table); the census learned the
+      riscv64 `rv.br` diamond and the `move_diamond` shape (Correction 2); the
+      baselines were re-taken at `f5eb4b557`.
 
 Acceptance: §2 has no UNMEASURED.
-  Check: `grep -c UNMEASURED planning/plan-171-D-*.md` → 0 (est. 15 min).
+  Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-D-*.md | grep -c UNMEASURED` → 0
+  (Correction 3) (est. 15 min). Result (2026-10-31): `0`.
 Commit: —
 
 ### Phase 2 — ops, fusion, selection, encoders (no producer; byte-identical)
@@ -284,7 +302,18 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Prerequisite check (C archived).** The extra prerequisite read
+   `ls planning/plan-171-C-* → no match`, which only held once B and C were moved
+   to `planning/completed/`; both were done but never archived. They were moved in
+   `e7e5fff90` and the check restated as `ls planning/completed/plan-171-C-* → match`.
+2. **The census could not see riscv64's diamonds or the select shape.**
+   `bool_diamond` matched only the AArch64 `b.<cond>` branches, so riscv64 (whose
+   conditional branch is `rv.br`) read 0; nor was the two-`mov` diamond (`csel`'s
+   shape) counted. `census.py` now takes `rv.br` as the conditional branch and
+   counts `move_diamond`; the baselines were re-taken at `f5eb4b557`.
+3. **Phase 1's check matched its own spelling** (plan-171-B Correction 3 again):
+   `grep -c UNMEASURED` over the whole file counts the check line itself; it
+   now greps §2.
 
 ## Summary
 

@@ -348,13 +348,18 @@ def census_function(instructions, arch=None):
             counts["single_bit_test"] += 1
     for k in range(n - 5):
         bc, m0, b, l1, m1, l2 = instructions[k:k + 6]
-        if (bc["op"] in BRANCH_OPS and m0["op"] == "mov_imm" and b["op"] == "b"
+        # riscv64's conditional branch is the flagless `rv.br` (plan-171-D).
+        if not ((bc["op"] in BRANCH_OPS or bc["op"] == "rv.br") and b["op"] == "b"
                 and l1["op"] == "label" and l1.get("name") == bc.get("target")
-                and m1["op"] == "mov_imm" and m1.get("dst") == m0.get("dst")
                 and l2["op"] == "label" and l2.get("name") == b.get("target")
+                and m0["op"] == m1["op"] and m1.get("dst") == m0.get("dst")):
+            continue
+        if (m0["op"] == "mov_imm"
                 and ((is_zero(m0.get("value")) and is_one(m1.get("value")))
                      or (is_one(m0.get("value")) and is_zero(m1.get("value"))))):
             counts["bool_diamond"] += 1
+        elif m0["op"] == "mov":
+            counts["move_diamond"] += 1
     k = 0
     while k < n - 1:
         run, register = 0, None
