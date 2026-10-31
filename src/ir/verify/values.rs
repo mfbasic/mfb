@@ -276,9 +276,10 @@ impl TypeEnv {
                 self.check_map_key_comparable(type_);
                 // A map never holds two entries with equal keys: a literal that
                 // names the same constant key twice is refused (bug-847, owner
-                // decision 2026-10-05). Keys that are not constants are not judged
+                // decision 2026-10-05) — the same VALUE, however it is spelled
+                // (`1.0` and `1.00`). Keys that are not constants are not judged
                 // here.
-                let mut seen: HashSet<(bool, ParameterType, String)> = HashSet::new();
+                let mut seen: HashSet<crate::ir::map_keys::MapKeyIdentity> = HashSet::new();
                 for (k, _) in entries {
                     if let Some(key) = constant_key(k) {
                         if !seen.insert(key) {
@@ -1295,8 +1296,8 @@ impl TypeEnv {
 }
 
 /// The identity of a map-literal key that is a compile-time constant, `None` for
-/// any other key — the one definition in `ir::map_keys` (`Float` keys compare
-/// bitwise; negating a non-`Float` zero is zero).
+/// any other key — the one definition in `ir::map_keys`: the key's value under
+/// the map's key equality (`Float` bitwise), not its spelling.
 fn constant_key(key: &IrValue) -> Option<crate::ir::map_keys::MapKeyIdentity> {
     crate::ir::map_keys::constant_map_key(key.map_key_form())
 }
