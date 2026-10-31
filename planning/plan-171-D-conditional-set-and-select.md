@@ -332,8 +332,23 @@ Commit: afe5160cd
       368 executables are byte-identical, the 358 others ran on the box with
       both — stdout, stderr and exit code identical for all 358 (two after
       masking the printed thread-handle address).
-- [ ] Benchmark (macOS host): `run.sh 10`; compare `math`, `float`/`record`,
+- [~] Benchmark (macOS host): `run.sh 10`; compare `math`, `float`/`record`,
       `list (Fixed)` sort rows with `rank.py`.
+      Run 1 (quiet host: load 2.69 → 4.52 across both sides, no `rustc`;
+      `/tmp/171d-tools/bench.sh`, base `f5eb4b557` then this letter's `4e6bee924`
+      binary, back to back): geomean new/base over 515 rows −O1 **0.9631**, −O2
+      0.9699, −O3 0.9820 (`/tmp/171d-tools/benchcmp.py`); `bits` rows 0.56–0.66.
+      Slower −O1 rows: `list (Dynamic)` `replace` 1.65 (0.985 → 1.627 ms, tight
+      min/max) and `drop` 1.23, `crypto` `sha256` 1.08 — their timed code is
+      identical apart from stack offsets (frames 96 bytes smaller) and the FOR
+      entry's step-sign diamonds, which run once per loop (diff of
+      `test_ld_replace`/`test_ld_drop` with offsets masked: only those; the sha256
+      compression helper is unchanged), so placement; `list (State-Fixed)` `find`
+      1.22, whose loop condition is now `cmp #0; cset; cbnz` instead of a diamond
+      and `cbnz` (fewer instructions); the rest are rows ≤ 0.01 ms (one
+      quantization step). Remaining: a second run to confirm `replace`/`find` on a
+      quiet host — run 2 was discarded (another session's build took the load to
+      19.6 then 41.4 during it).
 
 Acceptance: those builtins and comparison values contain no branch on AArch64/x86;
 all outputs and the `abs` trap unchanged on five targets.
