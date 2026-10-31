@@ -232,3 +232,33 @@ Found while fixing, filed: bug-1134 (an inline `TRAP` over a collection literal 
 values leaks, pre-existing — the list-literal path does not touch this change) and bug-1135 (the
 collision's `ErrorLoc` is `0:0`: a map literal carries no source location; fixing it changes the
 IR encoding).
+
+## Follow-up (bug-staging-25 review): constant keys compared by value, not spelling
+
+Coordinator finding on staging: `Map OF Float TO Integer { 1.0 := 1, 1.00 := 2 }` built a
+two-entry map — `constant_map_key` keyed a constant on its TEXT, and a Float/Fixed/Money
+literal's text is not canonical (Integer text is, so `16`/`0x10` was caught). Neither
+`TYPE_DUPLICATE_MAP_KEY` nor the run-time check ran.
+
+Fix: `MapKeyIdentity` is now `(type, MapKeyValue)`, the value under the map's key equality,
+parsed by the parsers the constant lowers through: `numeric::expand_scientific_notation` +
+binary64 bits for `Float`, `fixed_raw_from_decimal` / `money_raw_from_decimal` for
+`Fixed`/`Money`, `i64` for `Integer`/`Byte`, the (lexer-decoded) text for every other type
+(a `String`'s escapes are already resolved: `"A"` and `"\u{41}"` were already one key).
+Negation applies to the value — arithmetic for integers and carriers, the sign bit for a
+`Float` — so the old zero special case is gone. A spelling a parser refuses keeps its text
+(the verifier's range check reports it). Both the diagnostic and the run-time path read this
+one identity. Spec: `language collections` states keys compare by value.
+
+Tests: `map_keys` unit test `keys_are_compared_by_value_not_spelling`; the syntax fixture gains
+`f` (Float `1.0`/`1.00`), `g` (Fixed `1.50`/`1.5`), `h` (Money `2.10`/`2.1`) — each now
+`TYPE_DUPLICATE_MAP_KEY` — and `ok5` (Float `1.0`/`1.5`/`-1.0`) which builds; `ok3`
+(`0.0`/`-0.0`) still builds. RED: the main-branch compiler (`/tmp/main-dbg-target`) on the
+extended fixture reports only the five old literals (lines 11–15), none of 16–18. GREEN: eight
+reports (`grep -c TYPE_DUPLICATE_MAP_KEY` on the actual build.log), none for `ok1`–`ok5`.
+
+Golden changed: this fixture's own `golden/build.log` only — every old report moves down one
+line (the header comment gained a line) and the three new reports are added; no other golden
+is expected to move (a literal whose constants were distinct by text and value is unchanged;
+only literals with two equal-valued, differently spelled constants change, and those no longer
+compile).

@@ -34,19 +34,67 @@ pub(crate) enum MapKeyForm<'a> {
     Computed,
 }
 
-/// The identity of a constant key: `(negated, type, canonical text)`.
-pub(crate) type MapKeyIdentity = (bool, ParameterType, String);
+/// A constant key's VALUE under the map's key equality: the identity two equal
+/// keys share however they are spelled (`1.0` and `1.00`, `1.50` and `1.5`).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum MapKeyValue {
+    /// `Integer`, `Byte`: the integer.
+    Integer(i64),
+    /// `Float`: the binary64 bit pattern — map keys compare bitwise, so `0.0` and
+    /// `-0.0` are two keys.
+    FloatBits(u64),
+    /// `Fixed`, `Money`: the scaled carrier the constant lowers to.
+    Raw(i64),
+    /// Every other constant (`String`, `Boolean`, `Scalar`, …): its text, which
+    /// the lexer has already decoded (a `String`'s escapes are resolved).
+    Text(String),
+}
+
+/// The identity of a constant key: its type and its value.
+pub(crate) type MapKeyIdentity = (ParameterType, MapKeyValue);
+
+/// The value a literal of `type_` spelled `text` denotes, through the parsers
+/// that lower the constant (`numeric::expand_scientific_notation` + binary64
+/// for `Float`, `fixed_raw_from_decimal`, `money_raw_from_decimal`). A spelling
+/// a parser refuses keeps its text: the verifier's range checks report it.
+fn literal_value(type_: &ParameterType, text: &str) -> MapKeyValue {
+    let parsed = match type_ {
+        ParameterType::Integer | ParameterType::Byte => {
+            text.parse::<i64>().ok().map(MapKeyValue::Integer)
+        }
+        ParameterType::Float => crate::numeric::expand_scientific_notation(text)
+            .parse::<f64>()
+            .ok()
+            .map(|value| MapKeyValue::FloatBits(value.to_bits())),
+        ParameterType::Fixed => crate::numeric::fixed_raw_from_decimal(text)
+            .ok()
+            .map(MapKeyValue::Raw),
+        ParameterType::Money => crate::numeric::money_raw_from_decimal(text)
+            .ok()
+            .map(MapKeyValue::Raw),
+        _ => None,
+    };
+    parsed.unwrap_or_else(|| MapKeyValue::Text(text.to_string()))
+}
+
+/// The value's negation: arithmetic for an integer or a carrier (negating zero
+/// is zero), the sign bit for a `Float` (so `-0.0` is not `0.0`).
+fn negated(value: MapKeyValue) -> MapKeyValue {
+    match value {
+        MapKeyValue::Integer(value) => MapKeyValue::Integer(value.wrapping_neg()),
+        MapKeyValue::FloatBits(bits) => MapKeyValue::FloatBits(bits ^ (1 << 63)),
+        MapKeyValue::Raw(raw) => MapKeyValue::Raw(raw.wrapping_neg()),
+        MapKeyValue::Text(text) => MapKeyValue::Text(format!("-{text}")),
+    }
+}
 
 /// The identity of a key that is a compile-time constant, `None` for a computed
-/// one. `Float` keys compare bitwise, so `-0.0` stays distinct from `0.0`; for
-/// every other numeric type negating zero is zero.
+/// one: the key's value under the map's key equality, however it is spelled.
 pub(crate) fn constant_map_key(form: MapKeyForm<'_>) -> Option<MapKeyIdentity> {
     match form {
-        MapKeyForm::Literal { type_, text } => Some((false, type_.clone(), text.into_owned())),
+        MapKeyForm::Literal { type_, text } => Some((type_.clone(), literal_value(type_, &text))),
         MapKeyForm::NegatedLiteral { type_, text } => {
-            let zero = text.chars().all(|c| matches!(c, '0' | '.'));
-            let negated = !(zero && *type_ != ParameterType::Float);
-            Some((negated, type_.clone(), text.into_owned()))
+            Some((type_.clone(), negated(literal_value(type_, &text))))
         }
         MapKeyForm::Computed => None,
     }
@@ -100,6 +148,50 @@ mod tests {
             lit(&s, "a")
         ]));
         assert!(map_literal_keys_can_collide([lit(&s, "a"), lit(&s, "a")]));
+    }
+
+    #[test]
+    fn keys_are_compared_by_value_not_spelling() {
+        let f = ParameterType::Float;
+        let x = ParameterType::Fixed;
+        let m = ParameterType::Money;
+        assert!(map_literal_keys_can_collide([
+            lit(&f, "1.0"),
+            lit(&f, "1.00")
+        ]));
+        assert!(map_literal_keys_can_collide([
+            lit(&f, "1.0"),
+            lit(&f, "1e0")
+        ]));
+        assert!(map_literal_keys_can_collide([
+            lit(&x, "1.50"),
+            lit(&x, "1.5")
+        ]));
+        assert!(map_literal_keys_can_collide([
+            lit(&m, "2.10"),
+            lit(&m, "2.1")
+        ]));
+        assert!(!map_literal_keys_can_collide([
+            lit(&f, "1.0"),
+            lit(&f, "1.5")
+        ]));
+        assert!(map_literal_keys_can_collide([
+            MapKeyForm::NegatedLiteral {
+                type_: &x,
+                text: "0.0".into()
+            },
+            lit(&x, "0")
+        ]));
+        assert!(map_literal_keys_can_collide([
+            MapKeyForm::NegatedLiteral {
+                type_: &f,
+                text: "2.50".into()
+            },
+            MapKeyForm::NegatedLiteral {
+                type_: &f,
+                text: "2.5".into()
+            }
+        ]));
     }
 
     #[test]
