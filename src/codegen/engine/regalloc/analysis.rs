@@ -478,6 +478,18 @@ pub(crate) fn is_use_field(name: &str) -> bool {
     USE_FIELDS.contains(&name)
 }
 
+/// Whether `op` reads its `dst` as well as writing it: the read-modify-write
+/// vector ops accumulate into (`fmla`/`fmls`) or select through (`bsl`/`bit`)
+/// their destination. [`effect`] counts that `dst` as a use, and the riscv64
+/// `v128` slot liveness (`arch::riscv64::v128`) reads the same answer, so the
+/// two def/use views cannot drift.
+pub(crate) fn reads_destination(op: CodeOp) -> bool {
+    matches!(
+        op,
+        CodeOp::FMlaV | CodeOp::FMlsV | CodeOp::BslV | CodeOp::BitV
+    )
+}
+
 pub(crate) fn effect(instruction: &CodeInstruction, model: &ClassModel) -> Effect {
     let classify = |value: &Operand| -> Option<RegRef> { classify_ref(value, model) };
     let mut defs = Vec::new();
@@ -502,10 +514,7 @@ pub(crate) fn effect(instruction: &CodeInstruction, model: &ClassModel) -> Effec
     // (Symptom: log/log10's `k*ln2` double-double lost its low word — cancelling
     // the high word to 0.0 — whenever a prior kernel like `exp` raised FP pressure
     // in the same function.)
-    if matches!(
-        instruction.op,
-        CodeOp::FMlaV | CodeOp::FMlsV | CodeOp::BslV | CodeOp::BitV
-    ) {
+    if reads_destination(instruction.op) {
         if let Some((_, dst)) = instruction.fields.iter().find(|(name, _)| *name == "dst") {
             if let Some(reg) = classify(dst) {
                 uses.push(reg);

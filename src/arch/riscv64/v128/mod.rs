@@ -31,6 +31,9 @@ use std::collections::{BinaryHeap, HashMap};
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::mir::MirInstruction;
 use crate::codegen::engine::operand::Operand;
+use crate::codegen::engine::regalloc::analysis::{
+    is_def_field, is_unconditional_terminator, is_use_field, reads_destination,
+};
 use crate::codegen::engine::types::CodeInstruction;
 
 mod rvv;
@@ -246,17 +249,28 @@ pub(crate) fn build_vreg_map(instructions: &[MirInstruction]) -> Option<HashMap<
 
 /// The live-range core shared by [`build_slot_map`] and [`build_vreg_map`]: each
 /// distinct `v128` value's `[first, last]` mention range (instruction indices),
-/// extended so any range overlapping a loop body spans the whole loop (so a
-/// loop-carried value never shares storage with another across the back-edge),
-/// with the values returned in ascending-start order for the linear scan.
+/// extended over every loop at whose header the value is **live** and reached by a
+/// definition (bug-1112), with the values returned in ascending-start order for the
+/// linear scan.
+///
+/// A value needs its storage across a loop's back-edge only when it is live at the
+/// loop header — read in the loop before the iteration writes it, or defined before
+/// the loop and read in it. Any point where a value is live but outside its
+/// mention range lies on a path that crosses a back-edge with the value live, i.e.
+/// live into that edge's target, so extending exactly those ranges over their
+/// loops keeps every live point inside the range. A value born and dead inside one
+/// iteration is not live at the header and recycles storage like straight-line
+/// code; stretching it over the loop (the pre-bug-1112 rule) made every value of a
+/// kernel-heavy loop body overlap and overflow the slot region.
 fn v128_live_ranges(
     instructions: &[MirInstruction],
 ) -> (Vec<String>, HashMap<String, usize>, HashMap<String, usize>) {
     // Live range [first, last] (instruction index) for each vector value, in
-    // first-appearance order.
+    // first-appearance order, and each v128 op's vector defs and uses.
     let mut first: HashMap<String, usize> = HashMap::new();
     let mut last: HashMap<String, usize> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
+    let mut effects: Vec<(usize, Vec<String>, Vec<String>)> = Vec::new();
     for (idx, instruction) in instructions.iter().enumerate() {
         let Some(op) = instruction.op.to_code() else {
             continue;
@@ -264,60 +278,44 @@ fn v128_live_ranges(
         if !is_v128(op) {
             continue;
         }
-        for (_, value) in &instruction.fields {
-            if is_vector_operand(&value.render()) {
-                let value = value.render();
-                first.entry(value.clone()).or_insert_with(|| {
-                    order.push(value.clone());
-                    idx
-                });
-                last.insert(value, idx);
+        let (mut defs, mut uses) = (Vec::new(), Vec::new());
+        for (name, value) in &instruction.fields {
+            let value = value.render();
+            if !is_vector_operand(&value) {
+                continue;
+            }
+            first.entry(value.clone()).or_insert_with(|| {
+                order.push(value.clone());
+                idx
+            });
+            last.insert(value.clone(), idx);
+            // The allocator's field roles: a DEF field writes, a USE field reads,
+            // and a read-modify-write op also reads its destination.
+            if is_def_field(name) {
+                if reads_destination(op) {
+                    uses.push(value.clone());
+                }
+                defs.push(value);
+            } else if is_use_field(name) {
+                uses.push(value);
             }
         }
+        effects.push((idx, defs, uses));
     }
-    // Loop bodies `[target, branch]` from every backward branch. A value whose
-    // range touches a loop body may be live across the back-edge (defined late,
-    // read early next iteration), which a linear index range cannot express — so
-    // extend any overlapping range to span the whole loop. Iterate to a fixpoint
-    // for nested/overlapping loops. Without this, a slot freed inside a loop is
-    // reused while a loop-carried value still needs it (silent corruption).
-    let mut label_idx: HashMap<String, usize> = HashMap::new();
-    for (idx, instruction) in instructions.iter().enumerate() {
-        if instruction.op.to_code() == Some(CodeOp::Label) {
-            if let Some((_, name)) = instruction.fields.iter().find(|(k, _)| *k == "name") {
-                label_idx.insert(name.render(), idx);
-            }
-        }
-    }
-    let mut loops: Vec<(usize, usize)> = Vec::new();
-    for (idx, instruction) in instructions.iter().enumerate() {
-        if let Some((_, target)) = instruction.fields.iter().find(|(k, _)| *k == "target") {
-            if let Some(&t) = label_idx.get(&target.render()) {
-                if t < idx {
-                    loops.push((t, idx));
+
+    let loops = backward_branches(instructions);
+    if !loops.is_empty() {
+        let live_at = live_in_at(instructions, &order, &effects, &loops);
+        for (slot, value) in order.iter().enumerate() {
+            let (mut nf, mut nl) = (first[value], last[value]);
+            for (&(header, branch), live) in loops.iter().zip(&live_at) {
+                if live[slot / 64] & (1u64 << (slot % 64)) != 0 {
+                    nf = nf.min(header);
+                    nl = nl.max(branch);
                 }
             }
-        }
-    }
-    loop {
-        let mut changed = false;
-        for value in &order {
-            let (f, l) = (first[value], last[value]);
-            let (mut nf, mut nl) = (f, l);
-            for &(t, b) in &loops {
-                if nf <= b && t <= nl {
-                    nf = nf.min(t);
-                    nl = nl.max(b);
-                }
-            }
-            if nf != f || nl != l {
-                first.insert(value.clone(), nf);
-                last.insert(value.clone(), nl);
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
+            first.insert(value.clone(), nf);
+            last.insert(value.clone(), nl);
         }
     }
 
@@ -326,6 +324,181 @@ fn v128_live_ranges(
     order.sort_by_key(|value| first[value]);
 
     (order, first, last)
+}
+
+/// Each label's instruction index, keyed by its name.
+fn label_indices(instructions: &[MirInstruction]) -> HashMap<String, usize> {
+    let mut label_idx: HashMap<String, usize> = HashMap::new();
+    for (idx, instruction) in instructions.iter().enumerate() {
+        if instruction.op.to_code() == Some(CodeOp::Label) {
+            if let Some((_, name)) = instruction.fields.iter().find(|(k, _)| *k == "name") {
+                label_idx.insert(name.render(), idx);
+            }
+        }
+    }
+    label_idx
+}
+
+/// The local label an instruction may jump to, if any (every branch, fused or
+/// not, names it in a `target` field; a call's target is not a local label).
+fn branch_target(
+    instruction: &MirInstruction,
+    label_idx: &HashMap<String, usize>,
+) -> Option<usize> {
+    instruction
+        .fields
+        .iter()
+        .find(|(k, _)| *k == "target")
+        .and_then(|(_, target)| label_idx.get(&target.render()).copied())
+}
+
+/// Every back-edge as `(header, branch)`: a branch at `branch` to a label at
+/// `header <= branch`.
+fn backward_branches(instructions: &[MirInstruction]) -> Vec<(usize, usize)> {
+    let label_idx = label_indices(instructions);
+    instructions
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, instruction)| {
+            branch_target(instruction, &label_idx)
+                .filter(|&t| t < idx)
+                .map(|t| (t, idx))
+        })
+        .collect()
+}
+
+/// For each loop of `loops`, the set (bit `i` = `order[i]`) of `v128` values live
+/// into its header and reached there by a definition: a backward liveness and a
+/// forward reaching-definition dataflow over the function's basic blocks, using
+/// each v128 op's vector `(defs, uses)` from `effects`.
+fn live_in_at(
+    instructions: &[MirInstruction],
+    order: &[String],
+    effects: &[(usize, Vec<String>, Vec<String>)],
+    loops: &[(usize, usize)],
+) -> Vec<Vec<u64>> {
+    let n = instructions.len();
+    let words = order.len().div_ceil(64);
+    let bit: HashMap<&str, usize> = order
+        .iter()
+        .enumerate()
+        .map(|(i, v)| (v.as_str(), i))
+        .collect();
+    let label_idx = label_indices(instructions);
+    let ends_block = |instruction: &MirInstruction| {
+        instruction
+            .op
+            .to_code()
+            .is_some_and(is_unconditional_terminator)
+            || branch_target(instruction, &label_idx).is_some()
+    };
+
+    // Blocks: a label or the instruction after a branch/return starts one.
+    let mut is_leader = vec![false; n];
+    for (idx, instruction) in instructions.iter().enumerate() {
+        if idx == 0 || instruction.op.to_code() == Some(CodeOp::Label) {
+            is_leader[idx] = true;
+        }
+        if ends_block(instruction) && idx + 1 < n {
+            is_leader[idx + 1] = true;
+        }
+    }
+    let starts: Vec<usize> = (0..n).filter(|&i| is_leader[i]).collect();
+    let mut block_of = vec![0usize; n];
+    for (b, &start) in starts.iter().enumerate() {
+        let end = starts.get(b + 1).copied().unwrap_or(n);
+        block_of[start..end].fill(b);
+    }
+    let succ: Vec<Vec<usize>> = starts
+        .iter()
+        .enumerate()
+        .map(|(b, _)| {
+            let end = starts.get(b + 1).copied().unwrap_or(n);
+            let tail = &instructions[end - 1];
+            let mut out = Vec::new();
+            if let Some(t) = branch_target(tail, &label_idx) {
+                out.push(block_of[t]);
+            }
+            let falls_through = !tail.op.to_code().is_some_and(is_unconditional_terminator);
+            if falls_through && b + 1 < starts.len() {
+                out.push(b + 1);
+            }
+            out
+        })
+        .collect();
+
+    // Per block: `gen` = read before any write in the block, `kill` = written.
+    let mut gen = vec![vec![0u64; words]; starts.len()];
+    let mut kill = vec![vec![0u64; words]; starts.len()];
+    for (idx, defs, uses) in effects {
+        let b = block_of[*idx];
+        for value in uses {
+            let i = bit[value.as_str()];
+            if kill[b][i / 64] & (1u64 << (i % 64)) == 0 {
+                gen[b][i / 64] |= 1u64 << (i % 64);
+            }
+        }
+        for value in defs {
+            let i = bit[value.as_str()];
+            kill[b][i / 64] |= 1u64 << (i % 64);
+        }
+    }
+
+    // live_in(b) = gen(b) | (live_out(b) & !kill(b)); live_out = ∪ live_in(succ).
+    let mut live_in = gen.clone();
+    loop {
+        let mut changed = false;
+        for b in (0..starts.len()).rev() {
+            for w in 0..words {
+                let out = succ[b].iter().fold(0u64, |acc, &s| acc | live_in[s][w]);
+                let value = gen[b][w] | (out & !kill[b][w]);
+                if value != live_in[b][w] {
+                    live_in[b][w] = value;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    // A value no definition reaches is undefined there: whatever its read sees,
+    // no written lanes can be clobbered, so it holds no storage. Without this, a
+    // value written on only one path of a kernel and read after the join (the
+    // other path never reads it) looks live from the function entry and is
+    // stretched over every earlier loop. defined_in(b) = ∪ defined_out(pred),
+    // defined_out(b) = defined_in(b) | kill(b), the forward twin of the above.
+    let mut defined_out = kill.clone();
+    let mut defined_in = vec![vec![0u64; words]; starts.len()];
+    loop {
+        let mut changed = false;
+        for b in 0..starts.len() {
+            for &s in &succ[b] {
+                for w in 0..words {
+                    let reach = defined_out[b][w] & !defined_in[s][w];
+                    if reach != 0 {
+                        defined_in[s][w] |= reach;
+                        defined_out[s][w] |= reach;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    loops
+        .iter()
+        .map(|&(header, _)| {
+            let b = block_of[header];
+            (0..words)
+                .map(|w| live_in[b][w] & defined_in[b][w])
+                .collect()
+        })
+        .collect()
 }
 
 fn f(fields: &[(&'static str, Operand)], name: &str) -> String {

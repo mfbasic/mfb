@@ -341,8 +341,24 @@ per-thread arena state: every distinct vector value in a function is assigned a
 16-byte slot (via linear-scan reuse, so the region size is the peak concurrent
 count, not the value count), and each op materializes the slot base into `t2`,
 loads its operands' two `f64`/`i64` lanes into the reserved scratch, computes the
-two scalar results, and stores them back. The region is bounded to 128 slots so
-the largest lane offset stays within the 12-bit load/store immediate. The slots
+two scalar results, and stores them back. The region is bounded to 126 slots so
+the largest lane offset stays within the 12-bit load/store immediate; a function
+whose peak exceeds it is a compiler fault (an assertion in `select_riscv64`), not a
+fallback.
+
+A value holds its slot only while it is **live**: its range is its first to last
+mention, and it is stretched over a loop only when the value is live into that
+loop's header *and* a definition of it reaches the header — read in the loop
+before the iteration writes it, or defined before the loop and read in it. A value
+born and dead inside one iteration recycles slots as in straight-line code; a
+loop-carried one keeps its slot across the back-edge. Liveness is a dataflow over
+the function's blocks with each op's defs and uses taken from the register
+allocator's field roles, where `fmla`/`fmls`/`bsl`/`bit` also read their
+destination. The vector-register assignment of the RVV arm below uses the same
+ranges. [[src/arch/riscv64/v128/mod.rs:v128_live_ranges]]
+[[src/codegen/engine/regalloc/analysis.rs:reads_destination]]
+
+The slots
 are **per-thread** (addressed off the pinned `s11`), so concurrent threads running
 vector kernels have separate scratch regions; they are non-reentrant within a
 thread, which holds because the kernels are inlined straight-line leaf code.
