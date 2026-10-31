@@ -36,7 +36,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 6 (bug-staging-25, list fixed 2026-10-31):** 1112 (HIGH), 864, 1108, 1009 + 1010 + 1011 (one fix; owner 2026-10-18:
   reserve then shrink), 847's run-time half, 1022. Nothing else joins it.
   864 left the phase (2026-10-31): its fix (branch `bs25-agent-b`, unmerged) is ~1,500 non-test lines
-  and refuses P-521/Ed448/X25519/DSA/RSA-PSS too (Linux serves P-521 today); waits for the owner.
+  and refused P-521 etc. Owner ruled 2026-10-31 (doc): MFBASIC helper, supported set = what every target
+  serves (measured). Redo in phase 7; Windows proof needs a console logon on box 206.
 * Phase 7 (next): the next MED rows in table order (1131, 1114, 1119, 1107, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 

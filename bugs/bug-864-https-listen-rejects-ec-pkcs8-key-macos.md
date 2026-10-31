@@ -17,6 +17,20 @@ Regression Test: tests/rt-behavior/tls/tls-listen-ec-key-rt (to add, macOS)
 - Where: `src/codegen/builtins/tls/gen_macos/server.rs:emit_import_pem_item` calls `SecItemImport` with a NULL format (rejects EC/Ed25519 PKCS#8, measured); Windows imports `PKCS_RSA_PRIVATE_KEY` into `PROV_RSA_AES` only.
 - Fix: one PKCS#8 key-loading step per platform before import: decode `PrivateKeyInfo`, read the algorithm OID, and hand the platform the key in the form it imports (macOS: SEC1 `ECPrivateKey` for id-ecPublicKey, Ed25519 as the platform requires; Windows: the CNG/NCrypt key blob for EC); RSA unchanged.
 
+## Owner rulings (2026-10-31) - for the phase-7 redo
+
+- Implementation: the key classification and re-encoding may be written as an MFBASIC (source-bodied)
+  helper; maintainability and quality decide, speed is not a concern here. Prefer it over ~1,000 lines
+  of hand-emitted machine IR.
+- Parity (restated): any key type that is supported must work the same on every target. The supported
+  set is whatever all three targets can serve, MEASURED on each; only a key type some target cannot
+  serve is refused, with `ErrInvalidArgument`, on all of them. So P-521 is supported if macOS, Linux and
+  Windows all serve it; bs25-agent-b's blanket refusal of P-521 is not the rule. Ed25519 stays refused
+  (macOS and Windows cannot serve it).
+- Windows proof: run on box 206 inside the console session (`schtasks /it`). On 2026-10-31 the box had
+  no console logon (`query session`: "No session exists"), so the staged run (/tmp/bs25b-win) could not
+  start; someone must log in as `test` at the console first.
+
 ## Coordinator (bug-staging-25, 2026-10-31): out of phase 6, waits for the owner
 
 bs25-agent-b's fix is on branch `bs25-agent-b` (commits 1e1645ad8, 02922a79b, 09529efc1; not merged).
