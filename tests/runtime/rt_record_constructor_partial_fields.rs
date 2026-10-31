@@ -165,7 +165,7 @@ fn undefaultable_unknown_and_positional_short_lists_are_still_refused() {
     // bug-1108: the refusal belongs to the constructor, names the field, and is
     // reported once at the constructor's line, never as a binding the user never wrote.
     assert!(
-        out.contains("/src/main.mfb:15 error[2-203-0060 TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE]")
+        out.contains("/src/main.mfb:15 error[2-203-0150 TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD]")
             && out.contains(
                 "constructor `Held[...]` leaves out field `f`, whose type `RES fs.File` has no default; name it"
             ),
@@ -246,8 +246,9 @@ fn an_omitted_field_with_no_default_is_refused_once_at_the_constructor() {
         (44, "WithBox", "b", "Box"),
     ];
     for (line, record, field, type_) in expected {
-        let headline =
-            format!("/src/main.mfb:{line} error[2-203-0060 TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE]");
+        let headline = format!(
+            "/src/main.mfb:{line} error[2-203-0150 TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD]"
+        );
         let detail = format!(
             "constructor `{record}[...]` leaves out field `{field}`, whose type `{type_}` has no default; name it"
         );

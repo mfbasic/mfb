@@ -84,3 +84,15 @@ Goldens expected to move: none. A scan of every committed `golden/*.ir` for a sy
 function (a parameterless function whose body is a value-less bind and a return) finds 0, and the
 only build logs carrying `cannot omit its initializer` (`tests/syntax/types/mut-default-eligibility-invalid`,
 `tests/syntax/types/types-declaration-shapes-invalid`) report user `MUT` bindings, which are unchanged.
+
+## Round 2 (owner 2026-10-31)
+
+Ruling: "If the current code isn't the correct error, make a new one." The refusal no longer reuses
+`TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE` (2-203-0060), whose headline speaks of an uninitialized
+mutable binding. It has its own rule, `TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD` (2-203-0150,
+registered in `src/rules/table/type_check.rs`, listed in `mfb spec diagnostics rule-codes`), headline
+"a constructor leaves out a field whose type has no default", emitted from `check_constructor`
+with the unchanged detail line. 2-203-0060 again means only the uninitialized-`MUT` rule. The
+assertions in `tests/runtime/rt_record_constructor_partial_fields.rs` that pinned 2-203-0060 now
+pin 2-203-0150; spec `language/04_types.md` names the new code. Goldens expected to move: none
+(`grep -rl "leaves out field" tests` finds only the runtime test source, no golden build.log).
