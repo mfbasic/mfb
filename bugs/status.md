@@ -171,7 +171,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1136   | MED      | a generic record's by-field constructor infers its type arguments by position: `Duo[second := "x", first := 7]` infers `Duo OF (String, Integer)` and fails |
-| [ ]  | 1022   | MED      | a template call (`collections::merge`, any user `FUNC f OF T`) rejects a union variant where its `T` is the union, though the builtin collection members now accept it |
 | [ ]  | 1038   | MED      | an imported return-type overload set cannot be selected by the expected type (`TYPE_OVERLOAD_AMBIGUOUS`) |
 | [ ]  | 1039   | MED      | a template call whose argument is a direct imported-package call infers `T` as `Unknown` |
 | [ ]  | 1060   | MED      | a direct call of an overloaded FUNC whose matching overload takes a `STATE` parameter fails with `SYMBOL_UNKNOWN_IDENTIFIER: Callable `p` is not a top-level function` |

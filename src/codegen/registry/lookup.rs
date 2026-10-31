@@ -786,13 +786,21 @@ fn resolved_parameter_type_seeded(
                 }
             }
         }
-        if !implementation
+        let pairs: Vec<(&ParameterType, &ParameterType)> = implementation
             .params
             .iter()
             .zip(arg_types.iter())
-            .all(|(param, arg)| {
-                unify_with_kinds(&param.ty, arg, &mut bindings, false, kinds, &pinned)
-            })
+            .map(|(param, arg)| (&param.ty, arg))
+            .collect();
+        if bind_arguments(
+            &pairs,
+            &mut bindings,
+            false,
+            kinds,
+            &pinned,
+            Generic::Builtin,
+        )
+        .is_err()
         {
             continue;
         }
@@ -813,25 +821,6 @@ fn resolved_parameter_type_seeded(
         }
     }
     agreed
-}
-
-/// Whether `type_` still has an unresolved (`Unknown`) part anywhere.
-fn contains_unknown(type_: &ParameterType) -> bool {
-    match type_ {
-        ParameterType::Unknown => true,
-        ParameterType::ListOf(inner)
-        | ParameterType::SetOf(inner)
-        | ParameterType::ResultOf(inner)
-        | ParameterType::Res(inner) => contains_unknown(inner),
-        ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
-            contains_unknown(key) || contains_unknown(value)
-        }
-        ParameterType::UserOf(_, args) => args.iter().any(contains_unknown),
-        ParameterType::Func(params, ret, _) => {
-            params.iter().any(contains_unknown) || contains_unknown(ret)
-        }
-        _ => false,
-    }
 }
 
 pub(crate) fn expected_arguments(qualified: &str) -> Option<&'static str> {

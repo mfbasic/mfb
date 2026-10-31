@@ -95,94 +95,6 @@ fn leaf_param_symbol(type_: &ParameterType) -> Option<crate::intern::Symbol> {
     }
 }
 
-/// Whether `specific` is `general` with some [`Unknown`](ParameterType::Unknown)
-/// leaves replaced by concrete types — i.e. the two describe the SAME shape and
-/// `general` simply carries less information about it.
-///
-/// This is what makes a provisional template binding refinable (bug-442). An empty
-/// `[]` literal types as `List OF Unknown`, so a parameter bound from it holds an
-/// `Unknown` *nested inside a container*; a later argument spelling the same shape
-/// concretely (`List OF Integer`) must win rather than conflict.
-///
-/// Reflexive: `refines(t, t)` is true for every `t` (zero replacements), so the
-/// equal-bindings case falls out and re-inserting the identical type is a no-op.
-fn refines(general: &ParameterType, specific: &ParameterType) -> bool {
-    if matches!(general, ParameterType::Unknown) {
-        return true;
-    }
-    match (general, specific) {
-        (ParameterType::ListOf(a), ParameterType::ListOf(b))
-        | (ParameterType::SetOf(a), ParameterType::SetOf(b))
-        | (ParameterType::ResultOf(a), ParameterType::ResultOf(b))
-        | (ParameterType::Res(a), ParameterType::Res(b)) => refines(a, b),
-        (ParameterType::MapOf(ak, av), ParameterType::MapOf(bk, bv))
-        | (ParameterType::MapEntryOf(ak, av), ParameterType::MapEntryOf(bk, bv)) => {
-            refines(ak, bk) && refines(av, bv)
-        }
-        (ParameterType::UserOf(a_name, a_args), ParameterType::UserOf(b_name, b_args)) => {
-            a_name == b_name
-                && a_args.len() == b_args.len()
-                && a_args.iter().zip(b_args.iter()).all(|(a, b)| refines(a, b))
-        }
-        (
-            ParameterType::Func(a_params, a_ret, a_isolated),
-            ParameterType::Func(b_params, b_ret, b_isolated),
-        ) => {
-            a_isolated == b_isolated
-                && a_params.len() == b_params.len()
-                && a_params
-                    .iter()
-                    .zip(b_params.iter())
-                    .all(|(a, b)| refines(a, b))
-                && refines(a_ret, b_ret)
-        }
-        (
-            ParameterType::ThreadHandle {
-                worker: a_worker,
-                msg: a_msg,
-                res: a_res,
-                out: a_out,
-            },
-            ParameterType::ThreadHandle {
-                worker: b_worker,
-                msg: b_msg,
-                res: b_res,
-                out: b_out,
-            },
-        ) => {
-            a_worker == b_worker
-                && refines(a_msg, b_msg)
-                && refines(a_res, b_res)
-                && refines(a_out, b_out)
-        }
-        // Different shapes, or two leaves: only equality refines.
-        _ => general == specific,
-    }
-}
-
-/// Structurally unify a template `pattern` type against a concrete `actual` type,
-/// binding each template parameter (a [`Var`](ParameterType::Var), or a
-/// [`Named`](ParameterType::Named) whose symbol is in `params`) in `substitutions`.
-///
-/// This is the native-`ParameterType` successor of the historical string
-/// algorithm; it mirrors every arm of that algorithm exactly so the *result*
-/// (which type-args a call infers) is byte-identical:
-///
-/// * A leaf param binds on first sight and must agree on re-occurrence.
-/// * The six built-in container shapes (`List`/`Set`/`Result`/`Map`/`MapEntry`/
-///   thread handle) require the *actual* to be the same container — a mismatch is a
-///   hard `false`, **not** the trailing `Unknown` wildcard (the string arms
-///   `return false` before reaching it).
-/// * A *user generic* is a [`UserOf`](ParameterType::UserOf): same template name,
-///   same arity, then each type argument recursively — the same shape as the
-///   built-in container arms (plan-105-B replaced the string fallback that used to
-///   serve this case).
-/// * A `FUNC(...)` pattern unifies only against a `FUNC(...)` actual (isolation is
-///   ignored, exactly as the string `func_type_parts` erased the `ISOLATED`
-///   marker); a non-func actual falls through to the wildcard tail.
-/// * The tail is `pattern == actual || actual is Unknown` — structural equality is
-///   byte-identical to the old string equality because `parse`/`name` is a
-///   bijection over this vocabulary, and the concrete side is never a `Var`.
 /// bug-752: `type_` without a top-level `RES` ownership marker.
 pub(super) fn strip_res(type_: &ParameterType) -> &ParameterType {
     match type_ {
@@ -191,175 +103,50 @@ pub(super) fn strip_res(type_: &ParameterType) -> &ParameterType {
     }
 }
 
-pub(super) fn unify_type(
-    pattern: &ParameterType,
-    actual: &ParameterType,
-    params: &HashSet<crate::intern::Symbol>,
+/// Bind a template's type parameters from `(declared parameter type, argument type)`
+/// pairs, by the ONE generic binding rule builtin generic calls use (owner ruling
+/// 2026-10-18, bug-1022): [`bind_arguments`](crate::codegen::registry::bind_arguments)
+/// under [`Generic::Template`](crate::codegen::registry::Generic). A collection
+/// argument fixes `T` in any position, a member of a union `T` fits it (a bare value
+/// is wrapped, a collection of members converted, by lowering at the instantiated
+/// parameter's type), a union never fits a member `T`, and an empty `[]` fixes nothing.
+///
+/// A declared type spells a template parameter as a `Named` leaf until it is
+/// classified, so each pattern is reclassified with
+/// [`with_vars`](ParameterType::with_vars) first. `kinds` answers which union takes
+/// which member. A binding already in `substitutions` is an earlier occurrence the
+/// pairs must agree with (and may refine); on success every binding is written back,
+/// and `Err(index)` names the first pair that does not fit, leaving `substitutions`
+/// untouched.
+pub(super) fn bind_template_arguments(
+    template_params: &[String],
+    pairs: &[(&ParameterType, &ParameterType)],
+    kinds: &dyn crate::codegen::builtins::TypeKinds,
     substitutions: &mut HashMap<crate::intern::Symbol, ParameterType>,
-) -> bool {
-    // A bare template parameter binds/checks. Mirrors the string rule
-    // `params.iter().any(|p| p == pattern)` over the whole pattern name.
-    if let Some(sym) = leaf_param_symbol(pattern) {
-        if params.contains(&sym) {
-            match substitutions.get(&sym) {
-                // First occurrence: record it, even an `Unknown` (a no-information
-                // actual such as an empty `[]` literal, which types as `List OF
-                // Unknown`). Keeping it as a *provisional* binding preserves the
-                // degenerate `T := Unknown` instantiation that width-agnostic native
-                // ops (e.g. `collections::flatten`) rely on when no argument ever
-                // supplies a concrete element type.
-                None => {
-                    substitutions.insert(sym, actual.clone());
-                }
-                // A provisional binding is refined by any later, more concrete actual,
-                // so inference no longer depends on field/argument order (bug-442): a
-                // field carrying the concrete type (e.g. `FUNC(T) AS Boolean`) wins
-                // over an earlier empty-collection field (`List OF T` := `[]`),
-                // regardless of which is declared first.
-                //
-                // "More concrete" is [`refines`] — `Unknown` replaced by a real type
-                // ANYWHERE in the shape, not only at the whole-binding root. The root-
-                // only rule this replaced could not see an `Unknown` nested inside a
-                // container, so `pick([], rows)` against
-                // `pick OF T(fallback AS T, xs AS List OF T)` bound `T := List OF
-                // Unknown` from the empty literal and then REJECTED the concrete
-                // `List OF Integer` that followed, reporting
-                // `TYPE_CALL_ARGUMENT_MISMATCH: cannot infer template arguments`
-                // on a call whose second argument determines `T` completely.
-                Some(existing) if refines(existing, actual) => {
-                    substitutions.insert(sym, actual.clone());
-                }
-                // The existing binding is already at least as concrete (the actual is
-                // `Unknown`, or an `Unknown`-bearing shape of the same form). It
-                // agrees — mirroring the `actual is Unknown` terminal rule below — so
-                // it neither overwrites nor conflicts.
-                Some(existing) if refines(actual, existing) => {}
-                // Two concrete actuals for the same param must agree. bug-752: the
-                // `RES` ownership marker is not part of the type — a `List OF RES
-                // File` binds `T := RES File` while a callback over its elements
-                // declares `FUNC(File)` — so the two agree modulo the marker, and
-                // the marked binding (the element's) is kept.
-                Some(existing) => {
-                    if strip_res(existing) != strip_res(actual) {
-                        return false;
-                    }
-                    if matches!(actual, ParameterType::Res(_)) {
-                        substitutions.insert(sym, actual.clone());
-                    }
-                }
-            }
-            return true;
-        }
-    }
-
-    // The built-in container shapes: the actual must be the same container, else a
-    // hard `false` (the string arms `return false` on a strip mismatch, never
-    // reaching the `Unknown` wildcard).
-    match pattern {
-        ParameterType::ListOf(pattern_element) => {
-            let ParameterType::ListOf(actual_element) = actual else {
-                return false;
-            };
-            return unify_type(pattern_element, actual_element, params, substitutions);
-        }
-        ParameterType::SetOf(pattern_element) => {
-            let ParameterType::SetOf(actual_element) = actual else {
-                return false;
-            };
-            return unify_type(pattern_element, actual_element, params, substitutions);
-        }
-        ParameterType::ResultOf(pattern_success) => {
-            let ParameterType::ResultOf(actual_success) = actual else {
-                return false;
-            };
-            return unify_type(pattern_success, actual_success, params, substitutions);
-        }
-        ParameterType::MapOf(pattern_key, pattern_value) => {
-            let ParameterType::MapOf(actual_key, actual_value) = actual else {
-                return false;
-            };
-            return unify_type(pattern_key, actual_key, params, substitutions)
-                && unify_type(pattern_value, actual_value, params, substitutions);
-        }
-        ParameterType::MapEntryOf(pattern_key, pattern_value) => {
-            let ParameterType::MapEntryOf(actual_key, actual_value) = actual else {
-                return false;
-            };
-            return unify_type(pattern_key, actual_key, params, substitutions)
-                && unify_type(pattern_value, actual_value, params, substitutions);
-        }
-        ParameterType::ThreadHandle {
-            worker: pattern_worker,
-            msg: pattern_message,
-            res: pattern_resource,
-            out: pattern_output,
-        } => {
-            let ParameterType::ThreadHandle {
-                worker: actual_worker,
-                msg: actual_message,
-                res: actual_resource,
-                out: actual_output,
-            } = actual
-            else {
-                return false;
-            };
-            // The resource plane defaults to `Nothing` when the handle carries no
-            // `RES` clause; the string algorithm saw that as `None`, so an absent
-            // plane on one side only fails to unify.
-            let resource_unifies = match (
-                matches!(pattern_resource.as_ref(), ParameterType::Nothing),
-                matches!(actual_resource.as_ref(), ParameterType::Nothing),
-            ) {
-                (true, true) => true,
-                (false, false) => {
-                    unify_type(pattern_resource, actual_resource, params, substitutions)
-                }
-                _ => false,
-            };
-            return pattern_worker == actual_worker
-                && unify_type(pattern_message, actual_message, params, substitutions)
-                && resource_unifies
-                && unify_type(pattern_output, actual_output, params, substitutions);
-        }
-        _ => {}
-    }
-
-    // A user generic (`Name OF a, b`) unifies structurally on its own variant
-    // (plan-105-B). This replaces the string fallback that rendered both sides with
-    // `.name()`, re-split them with the private `user_template_parts`, and re-parsed
-    // each argument — the last copy of the type grammar inside monomorph. Only fires
-    // when BOTH sides are user generics, exactly as that arm did; otherwise fall
-    // through to the container/FUNC arms below.
-    if let (
-        ParameterType::UserOf(pattern_base, pattern_args),
-        ParameterType::UserOf(actual_base, actual_args),
-    ) = (pattern, actual)
-    {
-        return pattern_base == actual_base
-            && pattern_args.len() == actual_args.len()
-            && pattern_args
-                .iter()
-                .zip(actual_args.iter())
-                .all(|(p, a)| unify_type(p, a, params, substitutions));
-    }
-
-    // A `FUNC(...)` pattern unifies only against a `FUNC(...)` actual (isolation
-    // ignored, as `func_type_parts` erased the `ISOLATED` marker); a non-func actual
-    // falls through to the wildcard tail.
-    if let (
-        ParameterType::Func(pattern_params, pattern_ret, _),
-        ParameterType::Func(actual_params, actual_ret, _),
-    ) = (pattern, actual)
-    {
-        return pattern_params.len() == actual_params.len()
-            && pattern_params
-                .iter()
-                .zip(actual_params.iter())
-                .all(|(p, a)| unify_type(p, a, params, substitutions))
-            && unify_type(pattern_ret, actual_ret, params, substitutions);
-    }
-
-    pattern == actual || matches!(actual, ParameterType::Unknown)
+) -> Result<(), usize> {
+    let patterns: Vec<ParameterType> = pairs
+        .iter()
+        .map(|(pattern, _)| pattern.with_vars(template_params))
+        .collect();
+    let classified: Vec<(&ParameterType, &ParameterType)> = patterns
+        .iter()
+        .zip(pairs.iter())
+        .map(|(pattern, (_, actual))| (pattern, *actual))
+        .collect();
+    let mut bindings: std::collections::BTreeMap<_, _> = substitutions
+        .iter()
+        .map(|(param, bound)| (*param, bound.clone()))
+        .collect();
+    crate::codegen::registry::bind_arguments(
+        &classified,
+        &mut bindings,
+        false,
+        kinds,
+        &std::cell::RefCell::new(std::collections::BTreeSet::new()),
+        crate::codegen::registry::Generic::Template,
+    )?;
+    substitutions.extend(bindings);
+    Ok(())
 }
 
 /// Rebuild `type_` with each bound template parameter replaced by its

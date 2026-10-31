@@ -97,9 +97,9 @@ first `$`. [[src/monomorph/helpers.rs:collect_imported_overloads]]
 
 `sanitize_type_name` flattens a RENDERED type into a symbol-safe token; the
 grammar it renders from is canonical in
-`./mfb spec architecture type-name-encoding`. `unify_type` does not parse — it
-matches `ParameterType` variants, so a new type shape reaches it as a
-new variant rather than a new prefix test.
+`./mfb spec architecture type-name-encoding`. Template binding does not parse —
+it matches `ParameterType` variants, so a new type shape reaches it as a new
+variant rather than a new prefix test.
 
 ## Template instantiation
 
@@ -134,11 +134,13 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
 2. For each template, **bind** it (`bind_template`): more arguments than
    parameters do not bind (`TYPE_CALL_ARITY_MISMATCH` for a lone template; fewer is
    allowed — trailing defaults — but when the name has several candidates a
-   template whose unsupplied parameter has no default does not bind). **Unify**
-   each declared parameter type against the actual argument type (mapped through
-   `template_view_type`, which re-expands an already-mangled concrete type back to
-   its `name OF args` view), binding template parameters in `substitutions`; a
-   failure reports `TYPE_CALL_ARGUMENT_MISMATCH` for a lone template. Every
+   template whose unsupplied parameter has no default does not bind). **Bind**
+   the declared parameter types against the actual argument types (each mapped
+   through `template_view_type`, which re-expands an already-mangled concrete type
+   back to its `name OF args` view) by the generic binding rule below, binding
+   template parameters in `substitutions`; the first argument that does not fit
+   reports `TYPE_CALL_ARGUMENT_MISMATCH` (`cannot infer template arguments from
+   <its type>`) for a lone template. Every
    template parameter must be bound (a parameter not reachable from any argument
    cannot be inferred). Named arguments are reordered into each template's own
    parameter order first (bug-196).
@@ -205,48 +207,41 @@ The mangled symbol of an instantiation and a package's export table do not
 depend on where the instantiation is emitted.
 [[src/monomorph/lower/mod.rs:into_project]] [[src/hir/nodes.rs:HirFile]]
 
-## `unify_type`: structural matching with an `Unknown` wildcard
+## Template binding: the builtin generic rule
 
-`unify_type(pattern, actual, params, substitutions)` is the structural matcher
-driving both function-argument and constructor-field inference.
-[[src/monomorph/helpers.rs:unify_type]]
+A template call binds its type parameters by the SAME rule a builtin generic call
+does (owner ruling 2026-10-18, bug-1022): `bind_template_arguments` reclassifies
+each declared parameter type's template-parameter leaves as type variables
+(`with_vars`) and calls the registry's `bind_arguments` under
+`Generic::Template`. Constructor-field inference (a generic record built with no
+expected type) and template specificity (`most_specific`) bind through it too.
+[[src/monomorph/helpers.rs:bind_template_arguments]] [[src/codegen/registry/unify.rs:bind_arguments]]
 
-```text
-unify(pattern, actual):
-  pattern is a template param  -> bind on first use (an Unknown binding is
-                                  provisional: a later concrete refines it, and an
-                                  Unknown actual never overwrites a concrete);
-                                  two concrete actuals must agree
-  List OF E                    -> recurse on element
-  #Result OF S                 -> recurse on success type
-  Map OF K TO V                -> recurse on K and V
-  MapEntry OF K TO V           -> recurse on K and V
-  Thread/ThreadWorker(...)     -> kind must match; recurse message/resource/output
-  user-template (N OF A...)    -> names equal, arity equal, recurse each arg
-  FUNC(P...) AS R              -> arity equal, recurse each param and the return
-  otherwise                    -> pattern == actual  OR  actual == "Unknown"
-```
+The rule, specified in full in `./mfb spec architecture type-inference` (rule 3):
+the final destination is the bucket. A collection argument fixes `T` in any
+position and between two collections the first fixes it; a member of a union `T`
+fits it (a bare value is wrapped, a collection of members converted — lowering
+does both at the instantiated parameter type, `UnionWrap` and
+`union_conversion`); a union never fits a member `T`, and `T` is never widened to
+make a call fit. An empty `[]` fixes nothing: `T` comes from the other
+arguments, and binds `Unknown` only when no argument supplies it (the degenerate
+`flatten$Unknown` instantiation width-agnostic native ops rely on). So
+`pick(aSquare, shapes)`, `both(shapes, squares)`,
+`collections::merge(shapeMap, squareMap, TRUE)` and `addAll([], shapes)` bind
+`T = Shape`, while `pick(aShape, squares)`, `both(squares, shapes)` and
+`merge(squareMap, shapeMap, TRUE)` are `TYPE_CALL_ARGUMENT_MISMATCH`.
 
-A template parameter binds to whatever it first meets and must be **equal** on
-every later occurrence between two concretes (so `box<T>` called with mismatched
-`T` positions fails). `Unknown` is the wildcard: an empty `[]` literal types as
-`List OF Unknown`, and the terminal rule `actual == "Unknown"` lets it unify
-against any concrete pattern. An `Unknown` bound to a param is **provisional** — a
-later concrete actual refines it (`Unknown → Integer`) and an `Unknown` actual
-never overwrites a concrete binding. That makes inference independent of
-field/argument order: a no-information field (an empty collection) does not
-block a later field that supplies the concrete type. Recording the
-provisional `Unknown` rather than dropping it preserves the degenerate
-`T := Unknown` instantiation that width-agnostic native ops (e.g.
-`collections::flatten` over lists whose first inner is empty) rely on when no
-argument supplies a concrete element type. "Equal" ignores a top-level `RES`
-ownership marker, which is not part of a type: a `List OF RES fs.File` argument
-binds `T := RES fs.File`, a callback over its elements declares `FUNC(fs.File)`,
-and the two agree, keeping the marked binding whichever came first (the
-verifier's `compatible` likewise compares a callable's parameters modulo the
-marker). [[src/ir/verify/compat.rs:compatible]] The resource slot of a `Thread` type is optional — both-present unify
-recursively, both-absent succeed, mismatched presence fails. See
-`./mfb spec language templates` for the source-level template semantics this
+What differs from a registry signature is only how a leaf matches and what a
+variable records (`Generic`): a template's leaves are declared types and match
+by identity; a variable keeps an argument's `RES` ownership marker, because the
+instantiation is built from it — a `List OF RES fs.File` argument binds
+`T := RES fs.File`, a callback over its elements declares `FUNC(fs.File)`, and
+the two agree modulo the marker, keeping the marked binding (the verifier's
+`compatible` likewise compares a callable's parameters modulo the marker); and an
+argument of unknown type fits none of the built-in container shapes. A
+template parameter met only in a callback's result binds `Nothing` like any
+other type. [[src/codegen/registry/unify.rs:Generic]] [[src/ir/verify/compat.rs:compatible]]
+See `./mfb spec language templates` for the source-level template semantics this
 implements.
 
 ## `expression_type`: the local inference engine

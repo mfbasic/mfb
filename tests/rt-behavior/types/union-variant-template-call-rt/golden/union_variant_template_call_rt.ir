@@ -1,0 +1,462 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "union_variant_template_call_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 9,
+    "visibility": "public",
+    "name": "Square",
+    "fields": [
+    { "visibility": null, "line": 10, "name": "side", "type": "Float" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 13,
+    "visibility": "public",
+    "name": "Circle",
+    "fields": [
+    { "visibility": null, "line": 14, "name": "r", "type": "Float" }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 17,
+    "visibility": "public",
+    "name": "Shape",
+    "includes": [],
+    "variants": [
+    {
+      "name": "Square",
+      "line": 18,
+      "fields": [
+      { "visibility": null, "line": 10, "name": "side", "type": "Float" }
+      ]
+    },
+    {
+      "name": "Circle",
+      "line": 19,
+      "fields": [
+      { "visibility": null, "line": 14, "name": "r", "type": "Float" }
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "describe",
+    "line": 22,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "s", "line": 22, "type": "Shape", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 23, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 24, "mutable": false, "name": "$match0", "type": "Shape", "value": { "kind": "local", "name": "s" } },
+    {
+      "op": "match",
+      "line": 24,
+      "value": { "kind": "local", "name": "$match0" },
+      "cases": [
+      {
+        "line": 25,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Square" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 25, "mutable": false, "name": "q", "type": "Square", "value": { "kind": "unionExtract", "type": "Square", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "assign", "line": 26, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "square " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "q" }, "member": "side" }] } } }
+        ]
+      },
+      {
+        "line": 27,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Circle" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 27, "mutable": false, "name": "c", "type": "Circle", "value": { "kind": "unionExtract", "type": "Circle", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "assign", "line": 28, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "circle " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "c" }, "member": "r" }] } } }
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 30, "value": { "kind": "local", "name": "out" } }
+    ]
+  },
+  {
+    "name": "show",
+    "line": 33,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "label", "line": 33, "type": "String", "default": null },
+    { "name": "xs", "line": 33, "type": "List OF Shape", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 34, "mutable": true, "name": "line", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "label" }, "right": { "kind": "const", "type": "String", "value": ":" } } },
+    {
+      "op": "forEach",
+      "line": 35,
+      "name": "s",
+      "type": "Shape",
+      "iterable": { "kind": "local", "name": "xs" },
+      "body": [
+      { "op": "assign", "line": 36, "name": "line", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "line" }, "right": { "kind": "const", "type": "String", "value": " [" } }, "right": { "kind": "call", "type": "String", "target": "describe", "args": [{ "kind": "local", "name": "s" }] } }, "right": { "kind": "const", "type": "String", "value": "]" } } }
+      ]
+    },
+    { "op": "eval", "line": 38, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "local", "name": "line" }] } }
+    ]
+  },
+  {
+    "name": "grow",
+    "line": 58,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "acc", "line": 58, "type": "List OF Integer", "default": null },
+    { "name": "x", "line": 58, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF Integer",
+    "body": [
+    { "op": "return", "line": 59, "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "acc" }, { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "x" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }] } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 62,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 63, "mutable": false, "name": "aSquare", "type": "Square", "value": { "kind": "constructor", "type": "Square", "args": [{ "kind": "const", "type": "Float", "value": "2.0" }] } },
+    { "op": "bind", "line": 64, "mutable": false, "name": "shapes", "type": "List OF Shape", "value": { "kind": "list", "type": "List OF Shape", "values": [{ "kind": "unionWrap", "union": "Shape", "member": "Circle", "value": { "kind": "constructor", "type": "Circle", "args": [{ "kind": "const", "type": "Float", "value": "1.0" }] } }] } },
+    { "op": "bind", "line": 65, "mutable": false, "name": "squares", "type": "List OF Square", "value": { "kind": "list", "type": "List OF Square", "values": [{ "kind": "constructor", "type": "Square", "args": [{ "kind": "const", "type": "Float", "value": "3.0" }] }, { "kind": "constructor", "type": "Square", "args": [{ "kind": "const", "type": "Float", "value": "4.0" }] }] } },
+    { "op": "eval", "line": 66, "value": { "kind": "call", "type": "Nothing", "target": "show", "args": [{ "kind": "const", "type": "String", "value": "pick" }, { "kind": "call", "type": "List OF Shape", "target": "pick$Shape", "args": [{ "kind": "unionWrap", "union": "Shape", "member": "Square", "value": { "kind": "local", "name": "aSquare" } }, { "kind": "local", "name": "shapes" }] }] } },
+    { "op": "eval", "line": 67, "value": { "kind": "call", "type": "Nothing", "target": "show", "args": [{ "kind": "const", "type": "String", "value": "both" }, { "kind": "call", "type": "List OF Shape", "target": "both$Shape", "args": [{ "kind": "local", "name": "shapes" }, { "kind": "call", "type": "List OF Shape", "target": "collections.transform", "args": [{ "kind": "local", "name": "squares" }, { "kind": "functionRef", "name": "$lambda0", "type": "FUNC(Square) AS Shape" }] }] }] } },
+    { "op": "bind", "line": 68, "mutable": false, "name": "shapeMap", "type": "Map OF String TO Shape", "value": { "kind": "map", "type": "Map OF String TO Shape", "entries": [{ "key": { "kind": "const", "type": "String", "value": "a" }, "value": { "kind": "unionWrap", "union": "Shape", "member": "Circle", "value": { "kind": "constructor", "type": "Circle", "args": [{ "kind": "const", "type": "Float", "value": "5.0" }] } } }, { "key": { "kind": "const", "type": "String", "value": "b" }, "value": { "kind": "unionWrap", "union": "Shape", "member": "Circle", "value": { "kind": "constructor", "type": "Circle", "args": [{ "kind": "const", "type": "Float", "value": "6.0" }] } } }] } },
+    { "op": "bind", "line": 69, "mutable": false, "name": "squareMap", "type": "Map OF String TO Square", "value": { "kind": "map", "type": "Map OF String TO Square", "entries": [{ "key": { "kind": "const", "type": "String", "value": "b" }, "value": { "kind": "constructor", "type": "Square", "args": [{ "kind": "const", "type": "Float", "value": "7.0" }] } }, { "key": { "kind": "const", "type": "String", "value": "c" }, "value": { "kind": "constructor", "type": "Square", "args": [{ "kind": "const", "type": "Float", "value": "8.0" }] } }] } },
+    { "op": "bind", "line": 70, "mutable": false, "name": "merged", "type": "Map OF String TO Shape", "value": { "kind": "call", "type": "Map OF String TO Shape", "target": "#collections_merge$String$Shape", "args": [{ "kind": "local", "name": "shapeMap" }, { "kind": "call", "type": "Map OF String TO Shape", "target": "$lambda1", "args": [{ "kind": "local", "name": "squareMap" }] }, { "kind": "const", "type": "Boolean", "value": "true" }] } },
+    {
+      "op": "forEach",
+      "line": 71,
+      "name": "key",
+      "type": "String",
+      "iterable": { "kind": "call", "type": "List OF String", "target": "#collections_sort$String", "args": [{ "kind": "call", "type": "List OF String", "target": "collections.keys", "args": [{ "kind": "local", "name": "merged" }] }] },
+      "body": [
+      { "op": "eval", "line": 72, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "merge " }, "right": { "kind": "local", "name": "key" } }, "right": { "kind": "const", "type": "String", "value": ": " } }, "right": { "kind": "call", "type": "String", "target": "describe", "args": [{ "kind": "call", "type": "Shape", "target": "collections.get", "args": [{ "kind": "local", "name": "merged" }, { "kind": "local", "name": "key" }] }] } }] } }
+      ]
+    },
+    { "op": "eval", "line": 74, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "addAll " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "addAll$Shape", "args": [{ "kind": "list", "type": "List OF Shape", "values": [] }, { "kind": "local", "name": "shapes" }] }] } }] } },
+    { "op": "bind", "line": 75, "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "bind", "line": 76, "mutable": false, "name": "folded", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.reduce", "args": [{ "kind": "local", "name": "xs" }, { "kind": "list", "type": "List OF Integer", "values": [] }, { "kind": "functionRef", "name": "grow", "type": "FUNC(List OF Integer, Integer) AS List OF Integer" }] } },
+    { "op": "eval", "line": 77, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "reduce " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "folded" }] }] } }, "right": { "kind": "const", "type": "String", "value": " last " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "folded" }, { "kind": "const", "type": "Integer", "value": "2" }] }] } }] } },
+    { "op": "bind", "line": 78, "mutable": false, "name": "foldedRight", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.reduceRight", "args": [{ "kind": "local", "name": "xs" }, { "kind": "list", "type": "List OF Integer", "values": [] }, { "kind": "functionRef", "name": "grow", "type": "FUNC(List OF Integer, Integer) AS List OF Integer" }] } },
+    { "op": "eval", "line": 79, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "reduceRight " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "foldedRight" }] }] } }, "right": { "kind": "const", "type": "String", "value": " first " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "foldedRight" }, { "kind": "const", "type": "Integer", "value": "0" }] }] } }] } },
+    { "op": "return", "line": 80, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  },
+  {
+    "name": "#collections_merge$String$Shape",
+    "line": 305,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 305, "type": "Map OF String TO Shape", "default": null },
+    { "name": "b", "line": 305, "type": "Map OF String TO Shape", "default": null },
+    { "name": "preferB", "line": 305, "type": "Boolean", "default": null }
+    ],
+    "returns": "Map OF String TO Shape",
+    "body": [
+    { "op": "bind", "line": 306, "mutable": true, "name": "result", "type": "Map OF String TO Shape", "value": { "kind": "local", "name": "a" } },
+    {
+      "op": "forEach",
+      "line": 307,
+      "name": "e",
+      "type": "MapEntry OF String TO Shape",
+      "iterable": { "kind": "local", "name": "b" },
+      "body": [
+      {
+        "op": "if",
+        "line": 308,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "local", "name": "preferB" }, "right": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "call", "type": "Boolean", "target": "collections.hasKey", "args": [{ "kind": "local", "name": "result" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "e" }, "member": "key" }] } } },
+        "then": [
+        { "op": "assign", "line": 309, "name": "result", "value": { "kind": "call", "type": "Map OF String TO Shape", "target": "collections.set", "args": [{ "kind": "local", "name": "result" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "e" }, "member": "key" }, { "kind": "memberAccess", "type": "Shape", "target": { "kind": "local", "name": "e" }, "member": "value" }] } }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 312, "value": { "kind": "local", "name": "result" } }
+    ]
+  },
+  {
+    "name": "#collections_sort$String",
+    "line": 20,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "value", "line": 20, "type": "List OF String", "default": null }
+    ],
+    "returns": "List OF String",
+    "body": [
+    { "op": "bind", "line": 21, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "value" }] } },
+    {
+      "op": "if",
+      "line": 22,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
+      "then": [
+      { "op": "return", "line": 23, "value": { "kind": "local", "name": "value" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 25, "mutable": true, "name": "src", "type": "List OF String", "value": { "kind": "local", "name": "value" } },
+    { "op": "bind", "line": 26, "mutable": true, "name": "width", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "while",
+      "line": 27,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "width" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "bind", "line": 28, "mutable": true, "name": "dst", "type": "List OF String", "value": { "kind": "local", "name": "src" } },
+      { "op": "bind", "line": 29, "mutable": true, "name": "lo", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+      {
+        "op": "while",
+        "line": 30,
+        "loop": "while",
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "n" } },
+        "body": [
+        { "op": "bind", "line": 31, "mutable": true, "name": "mid", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "width" } } },
+        {
+          "op": "if",
+          "line": 32,
+          "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "mid" }, "right": { "kind": "local", "name": "n" } },
+          "then": [
+          { "op": "assign", "line": 33, "name": "mid", "value": { "kind": "local", "name": "n" } }
+          ],
+          "else": [
+          ]
+        },
+        { "op": "bind", "line": 35, "mutable": true, "name": "hi", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "width" } }, "right": { "kind": "local", "name": "width" } } },
+        {
+          "op": "if",
+          "line": 36,
+          "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "hi" }, "right": { "kind": "local", "name": "n" } },
+          "then": [
+          { "op": "assign", "line": 37, "name": "hi", "value": { "kind": "local", "name": "n" } }
+          ],
+          "else": [
+          ]
+        },
+        { "op": "bind", "line": 39, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "lo" } },
+        { "op": "bind", "line": 40, "mutable": true, "name": "j", "type": "Integer", "value": { "kind": "local", "name": "mid" } },
+        { "op": "bind", "line": 41, "mutable": true, "name": "k", "type": "Integer", "value": { "kind": "local", "name": "lo" } },
+        {
+          "op": "while",
+          "line": 42,
+          "loop": "while",
+          "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "mid" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "hi" } } },
+          "body": [
+          {
+            "op": "if",
+            "line": 43,
+            "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "src" }, { "kind": "local", "name": "j" }] }, "right": { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "src" }, { "kind": "local", "name": "i" }] } },
+            "then": [
+            { "op": "assign", "line": 44, "name": "dst", "value": { "kind": "call", "type": "List OF String", "target": "collections.set", "args": [{ "kind": "local", "name": "dst" }, { "kind": "local", "name": "k" }, { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "src" }, { "kind": "local", "name": "j" }] }] } },
+            { "op": "assign", "line": 45, "name": "j", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+            ],
+            "else": [
+            { "op": "assign", "line": 47, "name": "dst", "value": { "kind": "call", "type": "List OF String", "target": "collections.set", "args": [{ "kind": "local", "name": "dst" }, { "kind": "local", "name": "k" }, { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "src" }, { "kind": "local", "name": "i" }] }] } },
+            { "op": "assign", "line": 48, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+            ]
+          },
+          { "op": "assign", "line": 50, "name": "k", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+          ]
+        },
+        {
+          "op": "while",
+          "line": 52,
+          "loop": "while",
+          "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "mid" } },
+          "body": [
+          { "op": "assign", "line": 53, "name": "dst", "value": { "kind": "call", "type": "List OF String", "target": "collections.set", "args": [{ "kind": "local", "name": "dst" }, { "kind": "local", "name": "k" }, { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "src" }, { "kind": "local", "name": "i" }] }] } },
+          { "op": "assign", "line": 54, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+          { "op": "assign", "line": 55, "name": "k", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+          ]
+        },
+        {
+          "op": "while",
+          "line": 57,
+          "loop": "while",
+          "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "hi" } },
+          "body": [
+          { "op": "assign", "line": 58, "name": "dst", "value": { "kind": "call", "type": "List OF String", "target": "collections.set", "args": [{ "kind": "local", "name": "dst" }, { "kind": "local", "name": "k" }, { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "src" }, { "kind": "local", "name": "j" }] }] } },
+          { "op": "assign", "line": 59, "name": "j", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+          { "op": "assign", "line": 60, "name": "k", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+          ]
+        },
+        { "op": "assign", "line": 62, "name": "lo", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "width" } }, "right": { "kind": "local", "name": "width" } } }
+        ]
+      },
+      { "op": "assign", "line": 64, "name": "src", "value": { "kind": "local", "name": "dst" } },
+      { "op": "assign", "line": 65, "name": "width", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "width" }, "right": { "kind": "local", "name": "width" } } }
+      ]
+    },
+    { "op": "return", "line": 67, "value": { "kind": "local", "name": "src" } }
+    ]
+  },
+  {
+    "name": "addAll$Shape",
+    "line": 52,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 52, "type": "List OF Shape", "default": null },
+    { "name": "b", "line": 52, "type": "List OF Shape", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 53, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "a" }] }, "right": { "kind": "const", "type": "Integer", "value": "10" } }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "b" }] } } }
+    ]
+  },
+  {
+    "name": "both$Shape",
+    "line": 47,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 47, "type": "List OF Shape", "default": null },
+    { "name": "b", "line": 47, "type": "List OF Shape", "default": null }
+    ],
+    "returns": "List OF Shape",
+    "body": [
+    { "op": "return", "line": 48, "value": { "kind": "call", "type": "List OF Shape", "target": "collections.append", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } }
+    ]
+  },
+  {
+    "name": "pick$Shape",
+    "line": 42,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 42, "type": "Shape", "default": null },
+    { "name": "xs", "line": 42, "type": "List OF Shape", "default": null }
+    ],
+    "returns": "List OF Shape",
+    "body": [
+    { "op": "return", "line": 43, "value": { "kind": "call", "type": "List OF Shape", "target": "collections.append", "args": [{ "kind": "local", "name": "xs" }, { "kind": "local", "name": "x" }] } }
+    ]
+  },
+  {
+    "name": "$lambda0",
+    "line": 67,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "value", "line": 67, "type": "Square", "default": null }
+    ],
+    "returns": "Shape",
+    "body": [
+    { "op": "return", "line": 67, "value": { "kind": "unionWrap", "union": "Shape", "member": "Square", "value": { "kind": "local", "name": "value" } } }
+    ]
+  },
+  {
+    "name": "$lambda1",
+    "line": 70,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "value", "line": 70, "type": "Map OF String TO Square", "default": null }
+    ],
+    "returns": "Map OF String TO Shape",
+    "body": [
+    { "op": "bind", "line": 70, "mutable": true, "name": "converted", "type": "Map OF String TO Shape", "value": { "kind": "map", "type": "Map OF String TO Shape", "entries": [] } },
+    {
+      "op": "forEach",
+      "line": 70,
+      "name": "entry",
+      "type": "MapEntry OF String TO Square",
+      "iterable": { "kind": "local", "name": "value" },
+      "body": [
+      { "op": "assign", "line": 70, "name": "converted", "value": { "kind": "call", "type": "Map OF String TO Shape", "target": "collections.set", "args": [{ "kind": "local", "name": "converted" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "entry" }, "member": "key" }, { "kind": "unionWrap", "union": "Shape", "member": "Square", "value": { "kind": "memberAccess", "type": "Square", "target": { "kind": "local", "name": "entry" }, "member": "value" } }] } }
+      ]
+    },
+    { "op": "return", "line": 70, "value": { "kind": "local", "name": "converted" } }
+    ]
+  }
+  ]
+}

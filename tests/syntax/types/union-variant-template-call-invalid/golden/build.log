@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/types/union-variant-template-call-invalid
+  31 |   LET shapeMap AS Map OF String TO Shape = Map OF String TO Shape { "a" := Circle[r := 5.0] }
+  32 |   LET squareMap = Map OF String TO Square { "b" := Square[side := 7.0] }
+  33 |   LET a = pick(aShape, squares)
+     | ^
+tests/syntax/types/union-variant-template-call-invalid/src/main.mfb:33 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Call to `pick` cannot infer template arguments from `Shape`.
+  32 |   LET squareMap = Map OF String TO Square { "b" := Square[side := 7.0] }
+  33 |   LET a = pick(aShape, squares)
+  34 |   LET b = both(squares, shapes)
+     | ^
+tests/syntax/types/union-variant-template-call-invalid/src/main.mfb:34 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Call to `both` cannot infer template arguments from `List OF Shape`.
+  33 |   LET a = pick(aShape, squares)
+  34 |   LET b = both(squares, shapes)
+  35 |   LET c = collections::merge(squareMap, shapeMap, TRUE)
+     | ^
+tests/syntax/types/union-variant-template-call-invalid/src/main.mfb:35 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Call to `collections::merge` cannot infer template arguments from `Map OF String TO Shape`.
+[exit 1]

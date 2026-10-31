@@ -211,8 +211,191 @@ pub(super) fn unify_with_kinds(
             kinds,
             var: VarPosition::Value,
             pinned,
+            generic: Generic::Builtin,
         },
     )
+}
+
+/// Which kind of generic a call instantiates (bug-1022). The BINDING rule — which
+/// argument fixes a type variable, and how a union bucket takes its members — is one
+/// rule for both ([`bind_arguments`], [`VarPosition`]); the two differ only in how a
+/// leaf type matches and in what a variable records:
+///
+/// * `Builtin`: a registry signature. A leaf matches by [`leaf_matches`] (its STRICT
+///   and lenient modes over the registry's nominal spellings), and `RES` is
+///   transparent: a variable binds the unmarked type.
+/// * `Template`: a `FUNC f OF T` — a user's, or a built-in package's MFBASIC body.
+///   Its leaves are declared types and match by identity. A variable keeps an
+///   argument's `RES` marker, because the instantiation's body is built from the
+///   binding (`List OF RES fs.File` instantiates `T = RES fs.File`, bug-752); a
+///   re-occurrence agrees modulo the marker and the marked binding is kept. And an
+///   argument of unknown type fits none of the built-in container shapes: it
+///   cannot say which instantiation to build.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Generic {
+    Builtin,
+    Template,
+}
+
+/// Bind a generic call's type variables from its arguments — the ONE binding rule
+/// builtin generic calls and template calls share (owner ruling 2026-10-18,
+/// bug-1022). The final destination is the bucket: a value is fitted into the
+/// declared type it ends up in.
+///
+/// Each `(pattern, actual)` pair is one argument. They bind in three passes, each in
+/// argument order:
+///
+/// 1. A structured parameter (a collection, a callable, a user generic — anything
+///    but a bare type variable) whose argument type is fully known. A collection
+///    argument fixes `T` in ANY position: `addTo(aSquare, shapes)` is `T = Shape`
+///    from the list, wherever the list is written. Between two collections the
+///    first fixes `T` and a later one must fit it (`both(shapes, squares)`
+///    converts the squares; `both(squares, shapes)` does not fit).
+/// 2. A bare value (`x AS T`). It fits a union `T` when it is a member (it is
+///    wrapped), and a union never fits a member `T` (`addTo(aShape, squares)` is a
+///    mismatch). A value meeting an unbound `T` binds it.
+/// 3. An argument whose type is not fully known — an empty `[]` (`List OF
+///    Unknown`), an unresolved expression. It fixes nothing: `T` comes from the
+///    other arguments (`addAll([], shapes)` is `T = Shape`), and it binds `T` only
+///    when no other argument does (`flatten$Unknown`).
+///
+/// `Err(index)` names the first argument (by its index in `pairs`) that does not
+/// fit. `pinned` is per call, like `bindings`, and may already hold what a seed
+/// (an expected result type) pinned.
+pub(crate) fn bind_arguments(
+    pairs: &[(&ParameterType, &ParameterType)],
+    bindings: &mut BTreeMap<Symbol, ParameterType>,
+    strict: bool,
+    kinds: &dyn TypeKinds,
+    pinned: &RefCell<BTreeSet<Symbol>>,
+    generic: Generic,
+) -> Result<(), usize> {
+    let pass = |pattern: &ParameterType, actual: &ParameterType| {
+        if contains_unknown(actual) {
+            2
+        } else if matches!(strip_res(pattern), ParameterType::Var(_)) {
+            1
+        } else {
+            0
+        }
+    };
+    let mut order: Vec<usize> = (0..pairs.len()).collect();
+    order.sort_by_key(|&index| pass(pairs[index].0, pairs[index].1));
+    for index in order {
+        let (pattern, actual) = pairs[index];
+        let position = Position {
+            kinds,
+            var: VarPosition::Value,
+            pinned,
+            generic,
+        };
+        if !unify_at(
+            pattern,
+            actual,
+            bindings,
+            strict,
+            NothingBinding::Allowed,
+            position,
+        ) {
+            return Err(index);
+        }
+    }
+    Ok(())
+}
+
+/// Whether an argument of type `arg` is FITTED into the instantiated parameter type
+/// `param` rather than passing as itself (bug-1022): it converts to that union form
+/// (a member, or a collection of members, into a union bucket — bug-989), or it is
+/// a less-informed form of it (an empty `[]`, `List OF Unknown`, at a `List OF
+/// Integer` bucket the other arguments fixed). A fitted argument has the bucket
+/// type, so an `Arg(n)` return names `param`, not `arg`. Never true for equal types.
+pub(crate) fn is_fitted_into(
+    kinds: &dyn TypeKinds,
+    arg: &ParameterType,
+    param: &ParameterType,
+) -> bool {
+    converts_to_union_form(kinds, arg, param)
+        || (contains_unknown(arg) && !contains_unknown(param) && refines(arg, param))
+}
+
+/// Whether `type_` still has an unresolved (`Unknown`) part anywhere.
+pub(super) fn contains_unknown(type_: &ParameterType) -> bool {
+    match type_ {
+        ParameterType::Unknown => true,
+        ParameterType::ListOf(inner)
+        | ParameterType::SetOf(inner)
+        | ParameterType::ResultOf(inner)
+        | ParameterType::Res(inner) => contains_unknown(inner),
+        ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
+            contains_unknown(key) || contains_unknown(value)
+        }
+        ParameterType::UserOf(_, args) => args.iter().any(contains_unknown),
+        ParameterType::Func(params, ret, _) => {
+            params.iter().any(contains_unknown) || contains_unknown(ret)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `specific` is `general` with some [`Unknown`](ParameterType::Unknown)
+/// leaves replaced by concrete types — the two describe the SAME shape and `general`
+/// carries less information about it (bug-442). A variable bound to `List OF
+/// Unknown` (from an empty `[]`) is refined by a later `List OF Integer`, and a
+/// variable bound to `List OF Integer` agrees with a later `[]`.
+///
+/// Reflexive: `refines(t, t)` is true for every `t` (zero replacements).
+pub(crate) fn refines(general: &ParameterType, specific: &ParameterType) -> bool {
+    if matches!(general, ParameterType::Unknown) {
+        return true;
+    }
+    match (general, specific) {
+        (ParameterType::ListOf(a), ParameterType::ListOf(b))
+        | (ParameterType::SetOf(a), ParameterType::SetOf(b))
+        | (ParameterType::ResultOf(a), ParameterType::ResultOf(b))
+        | (ParameterType::Res(a), ParameterType::Res(b)) => refines(a, b),
+        (ParameterType::MapOf(ak, av), ParameterType::MapOf(bk, bv))
+        | (ParameterType::MapEntryOf(ak, av), ParameterType::MapEntryOf(bk, bv)) => {
+            refines(ak, bk) && refines(av, bv)
+        }
+        (ParameterType::UserOf(a_name, a_args), ParameterType::UserOf(b_name, b_args)) => {
+            a_name == b_name
+                && a_args.len() == b_args.len()
+                && a_args.iter().zip(b_args.iter()).all(|(a, b)| refines(a, b))
+        }
+        (
+            ParameterType::Func(a_params, a_ret, a_isolated),
+            ParameterType::Func(b_params, b_ret, b_isolated),
+        ) => {
+            a_isolated == b_isolated
+                && a_params.len() == b_params.len()
+                && a_params
+                    .iter()
+                    .zip(b_params.iter())
+                    .all(|(a, b)| refines(a, b))
+                && refines(a_ret, b_ret)
+        }
+        (
+            ParameterType::ThreadHandle {
+                worker: a_worker,
+                msg: a_msg,
+                res: a_res,
+                out: a_out,
+            },
+            ParameterType::ThreadHandle {
+                worker: b_worker,
+                msg: b_msg,
+                res: b_res,
+                out: b_out,
+            },
+        ) => {
+            a_worker == b_worker
+                && refines(a_msg, b_msg)
+                && refines(a_res, b_res)
+                && refines(a_out, b_out)
+        }
+        // Different shapes, or two leaves: only equality refines.
+        _ => general == specific,
+    }
 }
 
 /// Where in a parameter a type variable is met, which decides what
@@ -263,6 +446,7 @@ struct Position<'k> {
     kinds: &'k dyn TypeKinds,
     var: VarPosition,
     pinned: &'k RefCell<BTreeSet<Symbol>>,
+    generic: Generic,
 }
 
 impl<'k> Position<'k> {
@@ -334,10 +518,27 @@ pub(super) fn converts_to_union_form(
 ///   value-producing callback (`mfb spec language subs` §7; bug-443);
 /// * a thread-handle slot: a data-only handle's `Nothing` resource plane must fail a
 ///   member that captures `res` (`accept`/`transfer`), see [`thread_slot_unifies`].
+///
+/// A template ([`Generic::Template`]) has no STRICT mode and binds `Nothing` in a
+/// callback result like any other type; only an absent RESOURCE plane is refused to
+/// it (`AbsentPlane`): a handle with no `RES` clause never fits a template parameter
+/// that names one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum NothingBinding {
     Allowed,
     Refused,
+    AbsentPlane,
+}
+
+impl NothingBinding {
+    /// Whether a variable met here refuses `Nothing`.
+    fn refuses(self, strict: bool, generic: Generic) -> bool {
+        match self {
+            NothingBinding::Allowed => false,
+            NothingBinding::Refused => strict,
+            NothingBinding::AbsentPlane => strict || generic == Generic::Template,
+        }
+    }
 }
 
 fn unify_at(
@@ -351,8 +552,13 @@ fn unify_at(
     // `RES ` is transparent to unification (historically stripped by `parse` before
     // the matcher): unwrap it on either side so a `Var` binds to the unwrapped inner
     // (dropping the marker, exactly as before) and container recursion is unperturbed.
+    //
+    // A template's variable keeps the marker ([`Generic::Template`]): it reaches the
+    // `Var` arm with the marked type.
     if let ParameterType::Res(inner) = concrete {
-        return unify_at(pattern, inner, bindings, strict, nothing, at);
+        if !(at.generic == Generic::Template && matches!(pattern, ParameterType::Var(_))) {
+            return unify_at(pattern, inner, bindings, strict, nothing, at);
+        }
     }
     if let ParameterType::Res(inner) = pattern {
         return unify_at(inner, concrete, bindings, strict, nothing, at);
@@ -371,8 +577,21 @@ fn unify_at(
     if matches!(concrete, ParameterType::Unknown) {
         if let ParameterType::Var(name) = pattern {
             bindings.entry(*name).or_insert(ParameterType::Unknown);
+            return true;
         }
-        return true;
+        // A template cannot instantiate a container parameter from an argument of
+        // unknown type ([`Generic::Template`]); a registry signature lets it through
+        // to the checker.
+        return at.generic == Generic::Builtin
+            || !matches!(
+                pattern,
+                ParameterType::ListOf(_)
+                    | ParameterType::SetOf(_)
+                    | ParameterType::ResultOf(_)
+                    | ParameterType::MapOf(_, _)
+                    | ParameterType::MapEntryOf(_, _)
+                    | ParameterType::ThreadHandle { .. }
+            );
     }
 
     match (pattern, concrete) {
@@ -384,30 +603,39 @@ fn unify_at(
             // ordinary type (bug-745, [`NothingBinding`]). The lenient
             // dispatch/inference path binds it everywhere, so `Nothing`-returning
             // callbacks (`forEach`) keep lowering.
-            if strict
-                && nothing == NothingBinding::Refused
-                && matches!(concrete, ParameterType::Nothing)
-            {
+            if nothing.refuses(strict, at.generic) && matches!(concrete, ParameterType::Nothing) {
                 return false;
             }
             match bindings.get(name) {
-                // A prior binding to `Unknown` (an earlier *unresolved* occurrence of this
-                // variable) is REFINED by a later concrete occurrence, not treated as a
-                // conflict: `Unknown` means "not yet resolved", so a re-occurring variable
-                // whose first sighting was an unknown-typed argument still unifies with a
+                // A re-occurring variable must match its binding — but resource element
+                // types compare STATE/ownership-agnostically (bug-427): a bound element
+                // `Handle STATE Cursor` accepts an item spelled `Handle`
+                // (`resource_base_eq`, plain `==` for every non-resource type). A
+                // template's `RES` marker is not part of the type either (bug-752): the
+                // two agree modulo it and the marked binding is kept.
+                Some(bound) if resource_base_eq(strip_res(bound), strip_res(concrete)) => {
+                    if matches!(concrete, ParameterType::Res(_)) {
+                        bindings.insert(*name, concrete.clone());
+                    }
+                    at.pin_unless_value(*name);
+                    true
+                }
+                // A binding with less information is REFINED by a later occurrence that
+                // fills it in (bug-442): `Unknown` means "not yet resolved", so a
+                // variable first met at an unknown-typed argument still unifies with a
                 // later concrete one — `send(Thread OF Unknown TO Out, Integer)` binds
-                // `Msg = Unknown` from the handle then refines it to `Integer` from the
-                // message arg, instead of failing `resource_base_eq(Unknown, Integer)`.
-                Some(ParameterType::Unknown) => {
+                // `Msg = Unknown` from the handle then `Integer` from the message — and
+                // a `List OF Unknown` binding (an empty `[]`) takes a later `List OF
+                // Integer`.
+                Some(bound) if refines(bound, concrete) => {
                     bindings.insert(*name, concrete.clone());
                     at.pin_unless_value(*name);
                     true
                 }
-                // A re-occurring variable must match its binding — but resource element
-                // types compare STATE/ownership-agnostically (bug-427): a bound element
-                // `Handle STATE Cursor` accepts an item spelled `Handle`
-                // (`resource_base_eq`, plain `==` for every non-resource type).
-                Some(bound) if resource_base_eq(bound, concrete) => {
+                // The other way round, an occurrence with less information than the
+                // binding agrees with it and changes nothing: an empty `[]` meeting
+                // `T = List OF Integer` (`pick([], rows)`).
+                Some(bound) if refines(concrete, bound) => {
                     at.pin_unless_value(*name);
                     true
                 }
@@ -567,9 +795,16 @@ fn unify_at(
             },
         ) => {
             p_worker == c_worker
-                && thread_slot_unifies(p_msg, c_msg, bindings, strict, at)
-                && thread_slot_unifies(p_out, c_out, bindings, strict, at)
-                && thread_slot_unifies(p_res, c_res, bindings, strict, at)
+                && thread_slot_unifies(p_msg, c_msg, bindings, strict, NothingBinding::Refused, at)
+                && thread_slot_unifies(p_out, c_out, bindings, strict, NothingBinding::Refused, at)
+                && thread_slot_unifies(
+                    p_res,
+                    c_res,
+                    bindings,
+                    strict,
+                    NothingBinding::AbsentPlane,
+                    at,
+                )
         }
         // A container/function/thread pattern against a non-matching concrete fails.
         (
@@ -583,8 +818,12 @@ fn unify_at(
             | ParameterType::ThreadHandle { .. },
             _,
         ) => false,
-        // Scalar or nominal leaf.
-        (leaf, _) => leaf_matches(leaf, concrete, strict),
+        // Scalar or nominal leaf: a registry signature's matching modes, a template's
+        // declared type by identity ([`Generic`]).
+        (leaf, _) => match at.generic {
+            Generic::Builtin => leaf_matches(leaf, concrete, strict),
+            Generic::Template => leaf == concrete,
+        },
     }
 }
 
@@ -602,19 +841,13 @@ fn thread_slot_unifies(
     concrete: &ParameterType,
     bindings: &mut BTreeMap<Symbol, ParameterType>,
     strict: bool,
+    nothing: NothingBinding,
     at: Position<'_>,
 ) -> bool {
     if matches!(pattern, ParameterType::Unknown) {
         return true;
     }
-    unify_at(
-        pattern,
-        concrete,
-        bindings,
-        strict,
-        NothingBinding::Refused,
-        at.nested(),
-    )
+    unify_at(pattern, concrete, bindings, strict, nothing, at.nested())
 }
 
 /// STATE/ownership-agnostic type equality (bug-427): two resource types with the same
@@ -734,8 +967,8 @@ fn is_string_self_update_type(ty: &ParameterType) -> bool {
     *ty == ParameterType::String || ty.is_named("AttributedString")
 }
 
-#[cfg(test)]
-fn strip_res(ty: &ParameterType) -> &ParameterType {
+/// `ty` without its `RES` ownership markers.
+pub(super) fn strip_res(ty: &ParameterType) -> &ParameterType {
     match ty {
         ParameterType::Res(inner) => strip_res(inner),
         other => other,

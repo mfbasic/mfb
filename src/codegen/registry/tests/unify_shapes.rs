@@ -332,3 +332,245 @@ fn res_is_transparent_to_leaf_matching() {
         assert!(!leaf_matches(&Integer, &ParameterType::res(String), strict));
     }
 }
+
+/// bug-1022: builtin generic calls and template calls bind by ONE rule
+/// ([`bind_arguments`]): structured parameters first, then bare values, then
+/// arguments of unknown type. Before it, the builtin binder took arguments left to
+/// right, and the two orders can differ only where a bare type variable (`x AS T`)
+/// comes before a structured parameter mentioning the same variable. The census of
+/// such signatures is `reduce`/`reduceRight`'s `initial AS U` before `f AS FUNC(U,
+/// T) AS U`, whose callback declares the accumulator bucket: either order binds the
+/// same `U` for fully known arguments
+/// (`reduce_binds_the_same_accumulator_in_either_order`). A new signature of this
+/// shape needs the same analysis before it joins the list.
+#[test]
+fn only_reduce_puts_a_bare_variable_before_its_structured_use() {
+    fn mentions(ty: &ParameterType, name: Symbol) -> bool {
+        match ty {
+            ParameterType::Var(other) => *other == name,
+            ParameterType::ListOf(e)
+            | ParameterType::SetOf(e)
+            | ParameterType::ResultOf(e)
+            | ParameterType::Res(e) => mentions(e, name),
+            ParameterType::MapOf(k, v) | ParameterType::MapEntryOf(k, v) => {
+                mentions(k, name) || mentions(v, name)
+            }
+            ParameterType::UserOf(_, args) => args.iter().any(|a| mentions(a, name)),
+            ParameterType::Func(params, ret, _) => {
+                params.iter().any(|p| mentions(p, name)) || mentions(ret, name)
+            }
+            ParameterType::ThreadHandle { msg, res, out, .. } => {
+                mentions(msg, name) || mentions(res, name) || mentions(out, name)
+            }
+            _ => false,
+        }
+    }
+    let mut offenders = Vec::new();
+    for package in registry().packages() {
+        for function in package.functions() {
+            for implementation in &function.implementations {
+                for (index, param) in implementation.params.iter().enumerate() {
+                    let ParameterType::Var(name) = strip_res(&param.ty) else {
+                        continue;
+                    };
+                    let later_structured = implementation.params[index + 1..].iter().any(|later| {
+                        !matches!(strip_res(&later.ty), ParameterType::Var(_))
+                            && mentions(&later.ty, *name)
+                    });
+                    if later_structured {
+                        offenders.push(format!("{}::{}", package.import_name(), function.name));
+                    }
+                }
+            }
+        }
+    }
+    offenders.sort();
+    offenders.dedup();
+    assert_eq!(
+        offenders,
+        ["collections::reduce", "collections::reduceRight"],
+        "a new signature puts a bare type variable before its structured use"
+    );
+}
+
+/// `reduce(xs AS List OF T, initial AS U, f AS FUNC(U, T) AS U)` with fully known
+/// arguments binds the accumulator `U` the old left-to-right way and the shared
+/// rule's way alike: equal types agree, a member initial value fits the callback's
+/// union (old: `U` widened from the value to the callback's union; now: the
+/// callback's union takes the member), and a union initial value never fits a
+/// member callback.
+#[test]
+fn reduce_binds_the_same_accumulator_in_either_order() {
+    struct Shapes;
+    impl TypeKinds for Shapes {
+        fn is_enum(&self, _t: &ParameterType) -> bool {
+            false
+        }
+        fn union_accepts(&self, union: &ParameterType, actual: &ParameterType) -> bool {
+            union.is_named("Shape") && actual.is_named("Square")
+        }
+    }
+    let t = ParameterType::var("T");
+    let u = ParameterType::var("U");
+    let list_t = ParameterType::list_of(t.clone());
+    let f = ParameterType::func(vec![u.clone(), t.clone()], u.clone());
+    let square = ParameterType::named("Square");
+    let shape = ParameterType::named("Shape");
+    let squares = ParameterType::list_of(square.clone());
+    let callback =
+        |acc: &ParameterType| ParameterType::func(vec![acc.clone(), square.clone()], acc.clone());
+    let shared = |initial: &ParameterType, combine: &ParameterType| {
+        let mut bound = bindings();
+        bind_arguments(
+            &[(&list_t, &squares), (&u, initial), (&f, combine)],
+            &mut bound,
+            true,
+            &Shapes,
+            &RefCell::new(BTreeSet::new()),
+            Generic::Builtin,
+        )
+        .ok()
+        .map(|()| bound[&Symbol::intern("U")].clone())
+    };
+    let left_to_right = |initial: &ParameterType, combine: &ParameterType| {
+        let mut bound = bindings();
+        let pinned = RefCell::new(BTreeSet::new());
+        [(&list_t, &squares), (&u, initial), (&f, combine)]
+            .iter()
+            .all(|(pattern, actual)| {
+                unify_with_kinds(pattern, actual, &mut bound, true, &Shapes, &pinned)
+            })
+            .then(|| bound[&Symbol::intern("U")].clone())
+    };
+    for (initial, acc) in [
+        (&square, &square),
+        (&shape, &shape),
+        (&square, &shape),
+        (&shape, &square),
+        (&ParameterType::Integer, &ParameterType::Integer),
+        (&ParameterType::Integer, &ParameterType::String),
+    ] {
+        let combine = callback(acc);
+        assert_eq!(
+            shared(initial, &combine),
+            left_to_right(initial, &combine),
+            "initial {} with FUNC(.., {})",
+            initial.name(),
+            acc.name()
+        );
+    }
+    assert_eq!(shared(&square, &callback(&shape)), Some(shape.clone()));
+    assert_eq!(shared(&shape, &callback(&square)), None);
+}
+
+/// bug-1022: the shared rule's union cases, on a template-shaped signature. The
+/// collection fixes `T` wherever it is written; a member value fits a union bucket,
+/// a union value never fits a member bucket; between two collections the first
+/// fixes `T`; an empty `[]` fixes nothing.
+#[test]
+fn the_collection_is_the_bucket_wherever_it_is_written() {
+    struct Shapes;
+    impl TypeKinds for Shapes {
+        fn is_enum(&self, _t: &ParameterType) -> bool {
+            false
+        }
+        fn union_accepts(&self, union: &ParameterType, actual: &ParameterType) -> bool {
+            union.is_named("Shape") && actual.is_named("Square")
+        }
+    }
+    let t = ParameterType::var("T");
+    let list_t = ParameterType::list_of(t.clone());
+    let square = ParameterType::named("Square");
+    let shape = ParameterType::named("Shape");
+    let squares = ParameterType::list_of(square.clone());
+    let shapes = ParameterType::list_of(shape.clone());
+    let empty = ParameterType::list_of(ParameterType::Unknown);
+    let bind = |pairs: &[(&ParameterType, &ParameterType)], generic: Generic| {
+        let mut bound = bindings();
+        bind_arguments(
+            pairs,
+            &mut bound,
+            true,
+            &Shapes,
+            &RefCell::new(BTreeSet::new()),
+            generic,
+        )
+        .map(|()| bound.get(&Symbol::intern("T")).cloned())
+    };
+    for generic in [Generic::Builtin, Generic::Template] {
+        // pick(aSquare, shapes): T = Shape, the square is wrapped.
+        assert_eq!(
+            bind(&[(&t, &square), (&list_t, &shapes)], generic),
+            Ok(Some(shape.clone()))
+        );
+        // pick(aShape, squares): the list fixes T = Square; a Shape does not fit.
+        assert_eq!(bind(&[(&t, &shape), (&list_t, &squares)], generic), Err(0));
+        // both(shapes, squares) converts; both(squares, shapes) does not fit.
+        assert_eq!(
+            bind(&[(&list_t, &shapes), (&list_t, &squares)], generic),
+            Ok(Some(shape.clone()))
+        );
+        assert_eq!(
+            bind(&[(&list_t, &squares), (&list_t, &shapes)], generic),
+            Err(1)
+        );
+        // addAll([], shapes): the empty list fixes nothing.
+        assert_eq!(
+            bind(&[(&list_t, &empty), (&list_t, &shapes)], generic),
+            Ok(Some(shape.clone()))
+        );
+    }
+}
+
+/// bug-1022: an argument fitted into its parameter's bucket has the bucket type, so
+/// an `Arg(n)` return names the instantiated parameter. `reduce(xs, [], grow)`: the
+/// empty `[]` fixes nothing, `U = List OF Integer` comes from the callback, and the
+/// call returns `List OF Integer` — not the literal's `List OF Unknown`. An argument
+/// that is not fitted is echoed as written.
+#[test]
+fn an_arg_return_names_the_bucket_a_fitted_argument_went_into() {
+    let ints = ParameterType::list_of(Integer);
+    let grow = ParameterType::func(vec![ints.clone(), Integer], ints.clone());
+    for member in ["collections.reduce", "collections.reduceRight"] {
+        assert_eq!(
+            resolve_call_typed(
+                member,
+                &[
+                    ints.clone(),
+                    ParameterType::list_of(ParameterType::Unknown),
+                    grow.clone()
+                ],
+                true
+            ),
+            Some(ints.clone()),
+            "{member}"
+        );
+        assert_eq!(
+            resolve_call_typed(member, &[ints.clone(), ints.clone(), grow.clone()], true),
+            Some(ints.clone()),
+            "{member}"
+        );
+    }
+    // One overload binds `append([], 1)`, so the `[]` went into `List OF Integer`;
+    // `append([], ["a"])` binds both the item and the concatenating form, so the
+    // bucket is not known and the call keeps the argument's own type (bug-550).
+    let empty = ParameterType::list_of(ParameterType::Unknown);
+    assert_eq!(
+        resolve_call_typed("collections.append", &[empty.clone(), Integer], true),
+        Some(ints.clone())
+    );
+    assert_eq!(
+        resolve_call_typed(
+            "collections.append",
+            &[empty.clone(), ParameterType::list_of(String)],
+            true
+        ),
+        Some(empty.clone())
+    );
+    assert!(is_fitted_into(
+        &NoTypeKinds,
+        &ParameterType::list_of(ParameterType::Unknown),
+        &ints
+    ));
+    assert!(!is_fitted_into(&NoTypeKinds, &ints, &ints));
+}

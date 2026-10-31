@@ -122,6 +122,19 @@ argument, a thread slot). It asks the caller's declared-type oracle
 wraps by.
 [[src/codegen/registry/unify.rs:unify_with_kinds]] [[src/codegen/registry/unify.rs:VarPosition]] [[src/codegen/builtins/mod.rs:TypeKinds]]
 
+The arguments bind in a fixed order, not left to right (`bind_arguments`): first
+every argument at a structured parameter (a collection, a callable, a user
+generic) whose type is fully known, then every bare value (`x AS T`), then every
+argument whose type is not fully known (an empty `[]`, `List OF Unknown`). So a
+collection fixes `T` in ANY position, and an empty collection fixes nothing: `T`
+comes from the other arguments, and it binds `T` (to `Unknown`) only when no other
+argument does. A binding that carries less information is refined by a later
+occurrence that fills it in, and agrees with one that carries less
+(`pick([], rows)` with `rows AS List OF List OF Integer` is `T = List OF
+Integer`). Template calls bind by this same rule (bug-1022; see
+`./mfb spec architecture monomorphization`).
+[[src/codegen/registry/unify.rs:bind_arguments]] [[src/codegen/registry/unify.rs:refines]]
+
 - **A union bucket accepts a member.** A variable bound to a union form accepts
   its variant form at a `Value` or `Element` position and stays bound to the
   union. `collections::append(shapes, Square[2.0])` and `collections::append(shapes,
@@ -136,13 +149,23 @@ wraps by.
   holds for `prepend`, `insert`, `set`, `getOr`'s default, `repeat`, `contains`,
   `find`, and for the two-collection form: `append(squares, shapes)` is a
   mismatch, `append(shapes, squares)` is not.
+- **The callback's declared type is a bucket too.** `collections::reduce(shapes,
+  Square[1.0], f)` with `f AS FUNC(Shape, Shape) AS Shape` binds `U = Shape` from
+  the callback (a structured parameter, so it binds before the bare initial value),
+  and the `Square` fits it: the initial value's expected type is `Shape`. The
+  reverse is rejected: `collections::reduce(squares, aShape, f)` with `f AS
+  FUNC(Square, Square) AS Square` is a `TYPE_CALL_ARGUMENT_MISMATCH`.
+- **A fitted argument has the bucket type.** A member declared to return "the type
+  of argument n" (`Arg(n)`: `append`'s `List OF T`, `reduce`'s `initial`) returns
+  the instantiated parameter type when argument n was fitted into it — converted
+  to a union form, or a less-informed form such as an empty `[]` — and the
+  argument's own type otherwise. `collections::reduce(xs, [], grow)` with `grow AS
+  FUNC(List OF Integer, Integer) AS List OF Integer` binds `U = List OF Integer`
+  from the callback (the `[]` fixes nothing) and returns `List OF Integer`.
+  [[src/codegen/registry/unify.rs:is_fitted_into]]
 - **A variable bound only from whole values widens to a later union.** It is not
-  pinned, so a later occurrence that is a union accepting the bound variant
-  rebinds it. `collections::reduce(shapes, Square[1.0], f)` with `f AS FUNC(Shape,
-  Shape) AS Shape` binds `U = Square` from the initial value and then `U = Shape`
-  from the callback, which is the bucket; the initial value's expected type is
-  `Shape`. The reverse is rejected: `collections::reduce(squares, aShape, f)` with
-  `f AS FUNC(Square, Square) AS Square` is a `TYPE_CALL_ARGUMENT_MISMATCH`.
+  pinned, so a later bare value that is a union accepting the bound variant
+  rebinds it, and the earlier values are wrapped.
 
 `resolved_parameter_type` lets the ARGUMENTS decide first, as the call's own type
 is decided, and consults the call's expected type only to break a tie or fill an

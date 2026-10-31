@@ -1,5 +1,5 @@
-//! `refines` over every shape it walks, the concrete-nominal leaf in
-//! `unify_type`, and an unreadable package in `collect_imported_overloads`.
+//! `refines` over every shape it walks, the concrete-nominal leaf in the
+//! template binding rule (`bind_template_arguments`), and an unreadable package in `collect_imported_overloads`.
 //!
 //! `refines(general, specific)` is what lets a provisional template binding
 //! taken from an untyped `[]` be replaced by a later concrete argument
@@ -7,6 +7,7 @@
 //! any depth, in any container — and nothing else.
 
 use super::*;
+use crate::codegen::registry::refines;
 
 fn t(spelling: &str) -> ParameterType {
     ParameterType::parse(spelling)

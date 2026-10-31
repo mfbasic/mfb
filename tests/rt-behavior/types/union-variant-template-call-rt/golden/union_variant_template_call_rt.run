@@ -1,0 +1,8 @@
+pick: [circle 1.00] [square 2.00]
+both: [circle 1.00] [square 3.00] [square 4.00]
+merge a: circle 5.00
+merge b: square 7.00
+merge c: square 8.00
+addAll 1
+reduce 3 last 6
+reduceRight 3 first 6
