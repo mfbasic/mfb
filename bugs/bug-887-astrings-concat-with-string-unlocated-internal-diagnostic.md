@@ -6,6 +6,8 @@ Severity: LOW
 Class: Other (diagnostic quality)
 
 Status: Open
+Duplicate report: bug-1116 (withdrawn 2026-10-31, `bugs/completed/`) filed the `a & "y"` half again on 2026-10-26 and recorded that `"y" & a` then gave the right diagnostic; recheck that order when fixing.
+
 Regression Test: tests/compile-error/astrings/concat-mixed-string (to add)
 
 The spec says `AttributedString & AttributedString` concatenates and "There is no

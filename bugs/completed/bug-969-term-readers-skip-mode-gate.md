@@ -1,11 +1,13 @@
 # bug-969: `term::getForeground` / `getBackground` (all app backends) and `term::isOn` (macOS) do not raise `ErrWrongMode` outside `Mode.Console`, though they declare it
 
-Last updated: 2026-10-05
+Last updated: 2026-10-31
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
+Status: Fixed (e9aba9ac2: `lower_term_helper` in `src/codegen/builtins/term/gen_shared.rs` gates `isOn` and the four attribute getters on `Console` in app builds; GTK claims only `isOn`, which already trapped, so every backend is covered)
+
+Verified 2026-10-31 at main `9494e20a3`: the headless macOS `--app` repro raises 77050020 for `isOn` and `getForeground` in `None` and `Canvas`. Regression test: `tests/cli/cli_app_canvas_mode.rs` `macos_term_getters_trap_wrong_mode_in_canvas`. GTK was not run.
 Regression Test: (proposed) headless `--app` program on macOS and GTK: in `Mode.None` and `Mode.Canvas`, `term::isOn()`, `term::getForeground()`, `term::getBackground()` each raise 77050020
 
 `mfb man term` says "every term:: call made while the program is in app::Mode.None or

@@ -1,11 +1,13 @@
 # bug-900: a runtime helper called only in a module-level initializer fails the build with "NIR runtime call requires undeclared helper"
 
-Last updated: 2026-10-05
+Last updated: 2026-10-31
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
+Status: Fixed (b266590d1, as a side effect of bug-1030: `required_helpers` in `src/target/shared/runtime/usage.rs` now walks `ir.bindings`)
+
+Verified 2026-10-31 at main `9494e20a3`: the repro below, plus `LET E AS Boolean = fs::exists("/tmp")`, builds and prints `$HOME` and `TRUE` (`mfb build nv -q && ./nv/build/nv.out`). No dedicated regression test was added; the proposed one below still does not exist.
 Regression Test: tests/rt-behavior/general/global-init-only-runtime-helper-rt (proposed)
 
 A valid program that calls a helper-backed built-in (`os::getEnv`, `fs::exists`,
