@@ -484,7 +484,12 @@ fn classify(
             || is_block_terminator(op)
             || matches!(
                 op,
-                CodeOp::Adds | CodeOp::Subs | CodeOp::Cmp | CodeOp::CmpImm
+                CodeOp::Adds
+                    | CodeOp::Subs
+                    | CodeOp::Cmp
+                    | CodeOp::CmpImm
+                    | CodeOp::Cset
+                    | CodeOp::Csel
             ) =>
         {
             MemEffect::Neutral

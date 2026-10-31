@@ -220,6 +220,7 @@ impl Encoder {
                 shifted_reg(field(instruction, "lhs")?)?,
                 shifted_reg(field(instruction, "rhs")?)?,
             ),
+            "cset" | "csel" => self.emit_conditional_set_select(instruction),
             "b.eq" => self.emit_label_branch("b.eq", field(instruction, "target")?.into_owned()),
             "b.ne" => self.emit_label_branch("b.ne", field(instruction, "target")?.into_owned()),
             "b.ge" => self.emit_label_branch("b.ge", field(instruction, "target")?.into_owned()),

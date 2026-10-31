@@ -301,7 +301,12 @@ fn partial_sinks(
                     || is_block_terminator(later.op)
                     || matches!(
                         later.op,
-                        CodeOp::Adds | CodeOp::Subs | CodeOp::Cmp | CodeOp::CmpImm
+                        CodeOp::Adds
+                            | CodeOp::Subs
+                            | CodeOp::Cmp
+                            | CodeOp::CmpImm
+                            | CodeOp::Cset
+                            | CodeOp::Csel
                     );
                 if !quiet {
                     return false;
@@ -360,7 +365,12 @@ fn transfer(instruction: &CodeInstruction, slots: &Slots, dead: &mut [u64]) {
             || is_block_terminator(op)
             || matches!(
                 op,
-                CodeOp::Adds | CodeOp::Subs | CodeOp::Cmp | CodeOp::CmpImm
+                CodeOp::Adds
+                    | CodeOp::Subs
+                    | CodeOp::Cmp
+                    | CodeOp::CmpImm
+                    | CodeOp::Cset
+                    | CodeOp::Csel
             ) => {}
         // Everything else — other loads/stores, calls, FP ops, unknowns —
         // might observe the slots: forget everything.

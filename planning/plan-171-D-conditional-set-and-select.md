@@ -102,8 +102,9 @@ detached `/tmp/171d-base`), 2026-10-31:
 - Opt2 passes that reason about flags: `flags.rs` (availability), `branches.rs`
   (known compare → folds a branch), `plans/mark.rs:flag_preserving`, local
   `is_flag_setter` in `sink.rs`, `licm.rs`, `pre.rs`. Which of them could
-  separate a `cmp` from a non-terminator reader is UNVERIFIED (today every
-  reader is a terminator, which pins its `cmp` in place); Phase 2 audits each.
+  separate a `cmp` from a non-terminator reader: audited in Phase 2 (the audit
+  task's record) — none can once `cset`/`csel` are kept out of `removable_op`;
+  the allocator's spill code can, and is flag-preserving (Correction 4).
 
 ### Verified properties
 
@@ -204,24 +205,63 @@ Commit: —
 
 ### Phase 2 — ops, fusion, selection, encoders (no producer; byte-identical)
 
-- [ ] `ops.rs` (`Cset`, `Csel` + `cc` field), `mir.rs` (four fused ops in the
-      fused group; `fused_variant` learns `cset`/`csel` readers; an unfused reader
-      panics in `lower_to_mir` with a message naming the builder contract).
-- [ ] `select_aarch64`, `select_x86`, `select_riscv64` expansions (§4.2, §4.3).
-- [ ] AArch64 encoder (`csel`, `csinc`-as-`cset`) + decoder table rows (`cset`
-      alias printing); x86 encoder (`setcc`/`movzx`, `cmovcc` with aliasing cases).
-- [ ] Optimizer knowledge (§4.4); audit `sink.rs`, `licm.rs`, `pre.rs`, `gvn.rs`,
-      `lvn.rs`, `tailduped.rs`, `dse.rs`, `stldfwd.rs`, `promote.rs` and the
-      allocator's redundant-reload removal (`linear_scan.rs`, which treats
-      `cmp`/`cmp_imm` as pure) for any transform that can separate or delete a
-      `cmp` that feeds a non-terminator reader; fix each, or record why it cannot.
-- [ ] Tests: per-backend selection unit tests (every `cc`, register and
+- [x] `ops.rs` (`Cset`, `Csel` + `cc` field, the `CondCode` enum), `mir.rs` (four
+      fused ops in the fused group, `Cset`/`Csel` mirrored; `lower_to_mir` fuses
+      `cmp`/`cmp_imm` + `cset`/`csel` via `fused_reader_variant`). The unfused-reader
+      panic is `mir::assert_flag_readers_fused` at the pre-allocation seam
+      (`builder_registers`), not in `lower_to_mir` (Correction 4).
+- [x] `select_aarch64`, `select_x86`, `select_riscv64` expansions (§4.2, §4.3).
+      AArch64/x86 need no new code: their generic fused split re-emits the pair
+      (the `cond` value is the reader's mnemonic). riscv64: `expand_set_select`
+      (`set_sequence`, `mask_select`), plus the unfused reader through the
+      bare-compare snapshot (Correction 4).
+- [x] AArch64 encoder (`csel`, `csinc`-as-`cset`) + decoder table rows (`cset`
+      alias printing); x86 encoder (`setcc`/`movzx`, `cmovcc` with aliasing cases;
+      the zero token is refused — no flag-free zeroing exists).
+- [x] Optimizer knowledge (§4.4); audit record:
+      - `flag_preserving` (`plans/mark.rs`): `cset`/`csel` → true (they write no
+        flags on any backend). `flagslive::reads_flags`: both are readers.
+      - `removable_op`: NOT added (it also licenses moving — `sink`, `licm` — and
+        numbering — `lvn`, `gvn`, `pre` via `numberable_op` — and a reader is not a
+        function of its fields). DCE/ADCE's marking alone treats them as removable
+        (`mark_live`); the `cmp` stays (compares are never removable).
+      - `branches.rs`: known compare → `cset` → `mov_imm 0|1`, `csel` → `mov`.
+        `constant_folding::fold_one`: `KillDst` (was `Barrier`). `bits.rs`
+        (known bits): `cset` ∈ {0,1}, `csel` = meet of its values.
+      - `sink.rs`/`licm.rs`/`pre.rs` insertion points walk back over the
+        flag-setter run before the terminator; a `cset`/`csel` stops the walk, so
+        the point is at or after the reader and never between it and its `cmp`
+        (adding them to the walk would move the point before a `cset` whose `dst`
+        a hoisted instruction reads). Not changed. `sink::memory_quiet`: both added.
+      - `gvn`/`lvn`/`tailduped`/`promote`: only `removable_op`/`numberable_op`
+        instructions move or merge, and whole blocks duplicate in order; nothing to
+        fix. `dse.rs` and `plans/memory.rs` treat both as memory-neutral (added; a
+        store may sink past them — stores write no flags).
+      - `flags.rs` (check fusion) can delete a second identical `cmp` after a
+        `cset`, leaving `cmp; cset; b.cc` — correct (the flags still hold), and the
+        reason the walk-back above must not cross the `cset`.
+      - `linear_scan.rs` redundant-reload removal: both pure (claims on `dst`
+        drop). Its spill code, rematerialization (`mov_imm` only) and eviction
+        save/restore do land between `cmp` and `csel` (a `csel` names registers),
+        and all are flag-free on AArch64 and x86-64 (`ldr`/`str`/`mov`,
+        `mov r, imm64`); riscv64 has selected the pair to `slt`s already.
+      - `peephole.rs` `classify`: both `DefDst`.
+- [x] Tests: per-backend selection unit tests (every `cc`, register and
       immediate rhs, all three x86 aliasing cases, rv64 with `a == b` registers);
       AArch64 decoder round trip; `branches.rs` fold test; MIR fuse/round-trip test.
+      `aarch64/encode/tests/conditional.rs`, `x86_64/encode/tests/conditional.rs`
+      (clang 17 words/bytes), `riscv64/select/tests/set_select.rs` (executes the
+      selected stream for every `cc` over edge values, every aliasing, the
+      unfused snapshot path), decoder table rows, `branches.rs`
+      `a_known_compare_folds_a_conditional_set_and_select`, `bits.rs`, and
+      `mir/tests` (fuse/expand + the unfused check).
 
 Acceptance: round trips and unit tests pass; no emitted byte changes.
   Check: `cargo test --bin mfb mir:: select opt2:: aarch64::decode x86_64::encode` → pass (est. 5 min);
   `bash scripts/artifact-gate.sh target/release/mfb math` → `0 diff(s)` (est. 1 min).
+  Result (2026-10-31): `cargo test --bin mfb -- mir:: select opt2:: aarch64::decode
+  x86_64::encode aarch64::encode riscv64 ops:: regalloc` → 880 passed, 0 failed;
+  artifact-gate `math`, `strings`, `collections` → `0 diff(s)` each.
 Commit: —
 
 ### Phase 3 — producers: comparisons and math

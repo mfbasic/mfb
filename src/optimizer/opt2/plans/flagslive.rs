@@ -56,6 +56,9 @@ pub(crate) fn reads_flags(op: CodeOp) -> bool {
                 | CodeOp::X86Jbe
                 | CodeOp::X86Je
                 | CodeOp::X86Jne
+                // plan-171-D: the conditional set/select read the flags too.
+                | CodeOp::Cset
+                | CodeOp::Csel
         )
 }
 

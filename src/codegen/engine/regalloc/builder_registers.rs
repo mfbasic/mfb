@@ -114,6 +114,7 @@ impl CodeBuilder<'_> {
         // so each `fields` Vec is carried, not re-cloned (plan-84 Phase 2). The
         // capture above (rare, `-mir` only) already took its own borrowing copy.
         let neutral = mir::lower_to_mir_owned(std::mem::take(&mut self.instructions));
+        mir::assert_flag_readers_fused(&neutral, &self.current_symbol);
         self.instructions = {
             let _span = crate::trace::span("instruction selection");
             backend.select(neutral)

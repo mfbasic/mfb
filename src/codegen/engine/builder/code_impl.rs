@@ -143,6 +143,8 @@ impl CodeInstruction {
             CodeOp::SubSp | CodeOp::AddSp => &["imm"],
             CodeOp::CmpImm => &["lhs", "rhs"],
             CodeOp::Cmp => &["lhs", "rhs"],
+            CodeOp::Cset => &["dst", "cc"],
+            CodeOp::Csel => &["dst", "lhs", "rhs", "cc"],
             CodeOp::BranchEq
             | CodeOp::BranchNe
             | CodeOp::BranchGe

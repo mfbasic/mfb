@@ -669,6 +669,85 @@ fn enc_setcc_to(reg_out: u8, cc: u8) -> Vec<u8> {
     bytes
 }
 
+/// The low nibble of the `setcc` (`0F 9x`) and `cmovcc` (`0F 4x`) opcodes for a
+/// [`crate::arch::ops::CondCode`] read after `cmp lhs, rhs` — the same mapping
+/// the `b.<cond>` → `jcc` arms use (`lt` → `l`, `lo` → `b`, `hs` → `ae`, …).
+fn x86_condition_nibble(cc: crate::arch::ops::CondCode) -> u8 {
+    use crate::arch::ops::CondCode;
+    match cc {
+        CondCode::Lo => 0x2,
+        CondCode::Hs => 0x3,
+        CondCode::Eq => 0x4,
+        CondCode::Ne => 0x5,
+        CondCode::Ls => 0x6,
+        CondCode::Hi => 0x7,
+        CondCode::Lt => 0xC,
+        CondCode::Ge => 0xD,
+        CondCode::Le => 0xE,
+        CondCode::Gt => 0xF,
+    }
+}
+
+/// `cmovcc dst, src` — REX.W 0F 4x /r (RM form: reg := rm when cc holds).
+fn enc_cmov(nibble: u8, dst: u8, src: u8) -> Vec<u8> {
+    vec![
+        rex(true, dst >= 8, false, src >= 8),
+        0x0F,
+        0x40 | nibble,
+        modrm(0b11, dst, src),
+    ]
+}
+
+/// plan-171-D: `cset dst, cc` → `setcc dst8; movzx dst, dst8`, and
+/// `csel dst, lhs, rhs, cc` (`lhs` when `cc` holds, else `rhs`) → `cmovcc`. None
+/// of `setcc`, `movzx`, `mov` or `cmovcc` writes EFLAGS, so every form reads the
+/// flags of the compare before it. The select's aliasing cases are decided here,
+/// on the allocated registers: `dst == rhs` is `cmovcc dst, lhs`; `dst == lhs`
+/// is `cmov!cc dst, rhs`; otherwise `mov dst, rhs; cmovcc dst, lhs`. x86 has no
+/// zero register and zeroing one would write the flags, so the zero token is
+/// refused in every field (a producer bug: put the zero in a register).
+pub(super) fn enc_conditional_set_select(instruction: &CodeInstruction) -> Result<Encoded, String> {
+    let mnemonic = instruction.op.mnemonic();
+    let text = field(instruction, "cc")?;
+    let cc = crate::arch::ops::CondCode::parse(&text)
+        .ok_or_else(|| format!("x86-64 {mnemonic}: unknown condition '{text}'"))?;
+    let dst = reg(field(instruction, "dst")?)?;
+    let mut registers = vec![dst];
+    if instruction.op == crate::arch::ops::CodeOp::Csel {
+        registers.push(reg(field(instruction, "lhs")?)?);
+        registers.push(reg(field(instruction, "rhs")?)?);
+    }
+    if registers.iter().any(|register| is_zero_token(*register)) {
+        return Err(format!(
+            "x86-64 {mnemonic} with a zero-token operand is not encodable without writing \
+             the flags"
+        ));
+    }
+    if instruction.op == crate::arch::ops::CodeOp::Cset {
+        return Ok(Encoded::plain(enc_setcc_to(
+            dst,
+            0x90 | x86_condition_nibble(cc),
+        )));
+    }
+    let (if_true, if_false) = (registers[1], registers[2]);
+    let bytes = if if_true == if_false {
+        if dst == if_true {
+            Vec::new()
+        } else {
+            enc_mov(dst, if_true)
+        }
+    } else if dst == if_false {
+        enc_cmov(x86_condition_nibble(cc), dst, if_true)
+    } else if dst == if_true {
+        enc_cmov(x86_condition_nibble(cc.invert()), dst, if_false)
+    } else {
+        let mut bytes = enc_mov(dst, if_false);
+        bytes.extend_from_slice(&enc_cmov(x86_condition_nibble(cc), dst, if_true));
+        bytes
+    };
+    Ok(Encoded::plain(bytes))
+}
+
 /// `add_carry`: `dst = lhs + rhs + carry_in`, `carry_out` = CF as 0/1.
 ///
 /// No carry-in (carry_in is the zero token): `mov dst,lhs ; add dst,rhs`.

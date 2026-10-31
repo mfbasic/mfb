@@ -25,7 +25,7 @@
 //!    number register `a7`, `x30` → `ra`, `x31`/`xzr` → the hardware zero `zero`,
 //!    the scratch pool for `x9`–`x29`, and the FP `dN` → the FP ABI role).
 
-use crate::arch::ops::CodeOp;
+use crate::arch::ops::{CodeOp, CondCode};
 use crate::codegen::engine::mir::{
     fused_setter_codeop, rename_operand_field_values, MirInstruction, MirOp, ARENA_BASE,
     FUSED_COND_FIELD, FUSED_SHARE_FIELD,
@@ -240,6 +240,12 @@ fn expand_fused(
             .map(|(_, v)| v.clone())
             .unwrap_or_else(|| Operand::from(""))
     };
+    if matches!(
+        op,
+        MirOp::SetCc | MirOp::SetCcImm | MirOp::SelCc | MirOp::SelCcImm
+    ) {
+        return expand_set_select(op, fields);
+    }
     let (cond, target) = cond_and_target(fields);
     match setter_op {
         // Integer register-register compare-and-branch.
@@ -388,6 +394,121 @@ fn expand_fused(
         }
         other => panic!("rv64: unexpected fused setter {}", other.mnemonic()),
     }
+}
+
+/// plan-171-D: `dst = (a <cc> b) ? 1 : 0` without flags or branches. `slt`/
+/// `sltu` give `<`; `>` swaps the operands; the non-strict conditions are the
+/// strict ones' complement (`xori 1`); equality tests `a ^ b` against zero with
+/// `sltu d, zero, x` (`x != 0`). Every instruction reads `a`/`b` before the
+/// first write of `dst`, so `dst` may alias either.
+fn set_sequence(dst: &Operand, cc: CondCode, a: &Operand, b: &Operand) -> Vec<CodeInstruction> {
+    let three = |op: &str, d: &Operand, l: &Operand, r: &Operand| {
+        CodeInstruction::new(op)
+            .physical_field("dst", d)
+            .physical_field("lhs", l)
+            .physical_field("rhs", r)
+    };
+    let flip = || {
+        CodeInstruction::new("eor_imm")
+            .physical_field("dst", dst)
+            .physical_field("src", dst)
+            .field("imm", "1")
+    };
+    let zero = Operand::from(ZERO);
+    match cc {
+        CondCode::Lt => vec![three("rv.slt", dst, a, b)],
+        CondCode::Gt => vec![three("rv.slt", dst, b, a)],
+        CondCode::Ge => vec![three("rv.slt", dst, a, b), flip()],
+        CondCode::Le => vec![three("rv.slt", dst, b, a), flip()],
+        CondCode::Lo => vec![three("rv.sltu", dst, a, b)],
+        CondCode::Hi => vec![three("rv.sltu", dst, b, a)],
+        CondCode::Hs => vec![three("rv.sltu", dst, a, b), flip()],
+        CondCode::Ls => vec![three("rv.sltu", dst, b, a), flip()],
+        CondCode::Ne => vec![three("eor", dst, a, b), three("rv.sltu", dst, &zero, dst)],
+        CondCode::Eq => vec![
+            three("eor", dst, a, b),
+            three("rv.sltu", dst, &zero, dst),
+            flip(),
+        ],
+    }
+}
+
+/// plan-171-D: `dst = c ? if_true : if_false` from the 0/1 condition already in
+/// `t1`, branch-free: `t1 = -c` (all ones or zero), `t2 = (if_true ^ if_false) &
+/// t1`, `dst = if_false ^ t2`. The mask and the difference live in `t1`/`t2`,
+/// which spill code never touches (bug-749), so the allocator may reload
+/// `if_true`/`if_false` between these instructions.
+fn mask_select(dst: &Operand, if_true: &Operand, if_false: &Operand) -> Vec<CodeInstruction> {
+    vec![
+        ci("sub", &[("dst", T1), ("lhs", ZERO), ("rhs", T1)]),
+        CodeInstruction::new("eor")
+            .physical_field("dst", T2)
+            .physical_field("lhs", if_true)
+            .physical_field("rhs", if_false),
+        ci("and", &[("dst", T2), ("lhs", T2), ("rhs", T1)]),
+        CodeInstruction::new("eor")
+            .physical_field("dst", dst)
+            .physical_field("lhs", if_false)
+            .physical_field("rhs", T2),
+    ]
+}
+
+/// The `cc` a `cset`/`csel` reader field bag carries.
+fn reader_cc(reader: &[(&'static str, Operand)]) -> CondCode {
+    let text = field_value(reader, "cc");
+    CondCode::parse(&text).unwrap_or_else(|| panic!("rv64: unknown set/select condition '{text}'"))
+}
+
+/// Expand a reader (`cset`/`csel` fields) whose comparison is `a` vs `b`: a set
+/// computes straight into its `dst`; a select computes the condition into `t1`
+/// first and then [`mask_select`]s.
+fn expand_reader(
+    is_select: bool,
+    reader: &[(&'static str, Operand)],
+    a: &Operand,
+    b: &Operand,
+) -> Vec<CodeInstruction> {
+    let cc = reader_cc(reader);
+    let dst = field_operand(reader, "dst");
+    if !is_select {
+        return set_sequence(&dst, cc, a, b);
+    }
+    let mut out = set_sequence(&Operand::from(T1), cc, a, b);
+    out.extend(mask_select(
+        &dst,
+        &field_operand(reader, "lhs"),
+        &field_operand(reader, "rhs"),
+    ));
+    out
+}
+
+/// plan-171-D: expand a fused `set_cc`/`set_cc_imm`/`sel_cc`/`sel_cc_imm` —
+/// fields `[<cmp operands>, cond=cset|csel, <reader fields>]`. An immediate rhs
+/// is `zero` for 0 and otherwise materialized into `t1` (never `t0`, bug-749);
+/// a select's condition then overwrites `t1` in the instruction that reads it.
+fn expand_set_select(op: MirOp, fields: &[(&'static str, Operand)]) -> Vec<CodeInstruction> {
+    let split = fields
+        .iter()
+        .position(|(key, _)| *key == FUSED_COND_FIELD)
+        .expect("fused MIR op carries a cond field");
+    let (setter, rest) = fields.split_at(split);
+    let is_select = rest[0].1.render() == "csel";
+    let reader = &rest[1..];
+    let lhs = field_operand(setter, "lhs");
+    let mut out = Vec::new();
+    let rhs = if matches!(op, MirOp::SetCcImm | MirOp::SelCcImm) {
+        let imm = field_value(setter, "rhs");
+        if imm == "0" {
+            Operand::from(ZERO)
+        } else {
+            out.push(ci("mov_imm", &[("dst", T1), ("value", &imm)]));
+            Operand::from(T1)
+        }
+    } else {
+        field_operand(setter, "rhs")
+    };
+    out.extend(expand_reader(is_select, reader, &lhs, &rhs));
+    out
 }
 
 /// The RISC-V branch condition for an overflow check: the fused `add_ovf`/
@@ -628,6 +749,38 @@ pub(crate) fn select_riscv64(instructions: Vec<MirInstruction>) -> Vec<CodeInstr
                         ));
                     }
                 }
+                continue;
+            }
+            // plan-171-D: a `cset`/`csel` its compare was not fused with. The
+            // builders emit the pair together, so this is reached only by a
+            // hand-written helper body selected after allocation, whose spill
+            // code split the two; the snapshot of the bare compare above still
+            // holds the compared values (lhs in `gp`, the rhs as `pending`).
+            Some(op @ (CodeOp::Cset | CodeOp::Csel)) => {
+                let rhs = pending.as_ref().unwrap_or_else(|| {
+                    panic!(
+                        "rv64: `{}` without a preceding compare: build the pair with \
+                         abi::compare_and_set / abi::compare_and_select (plan-171-D)",
+                        op.mnemonic()
+                    )
+                });
+                let b = match rhs {
+                    FlagRhs::Zero => Operand::from(ZERO),
+                    FlagRhs::Imm(value) => {
+                        out.push(ci("mov_imm", &[("dst", T1), ("value", value)]));
+                        Operand::from(T1)
+                    }
+                    FlagRhs::Reg => {
+                        out.extend(load_flag_rhs(T1));
+                        Operand::from(T1)
+                    }
+                };
+                out.extend(expand_reader(
+                    op == CodeOp::Csel,
+                    &instruction.fields,
+                    &Operand::from(GP),
+                    &b,
+                ));
                 continue;
             }
             _ => {}

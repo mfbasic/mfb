@@ -201,6 +201,9 @@ fn classify(instruction: &CodeInstruction, is_x86: bool) -> Effect {
         | CodeOp::AndImm
         | CodeOp::OrrImm
         | CodeOp::EorImm
+        // plan-171-D: x86-64 `setcc`+`movzx` and `mov`+`cmovcc` write only `dst`.
+        | CodeOp::Cset
+        | CodeOp::Csel
         | CodeOp::Adrp
         | CodeOp::AddPageOff
         | CodeOp::LdrU32

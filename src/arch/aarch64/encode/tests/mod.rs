@@ -4,6 +4,7 @@ use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::types::CodeInstruction;
 
 mod branches_image_operands;
+mod conditional;
 mod forms;
 mod logical_immediates;
 mod mov_imm;

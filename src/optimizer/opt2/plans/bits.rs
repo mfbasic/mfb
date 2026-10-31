@@ -208,6 +208,10 @@ fn transfer(instruction: &CodeInstruction, operand: impl Fn(&str) -> Known) -> K
                 zeros: !value & both,
             }
         }
+        // plan-171-D: a conditional set is 0 or 1; a select is one of its two
+        // values, so it knows what both agree on.
+        CodeOp::Cset => Known { ones: 0, zeros: !1 },
+        CodeOp::Csel => operand("lhs").meet(operand("rhs")),
         CodeOp::LslImm => shifted(operand("src"), instruction, true),
         CodeOp::LsrImm => shifted(operand("src"), instruction, false),
         CodeOp::AddImm | CodeOp::Add => {
@@ -315,6 +319,26 @@ mod tests {
             shifted.fits_in(0xffff_ffff),
             "a >>32 result provably fits in 32 bits"
         );
+    }
+
+    /// plan-171-D: a `cset` is 0 or 1; a `csel` knows what both values agree on.
+    #[test]
+    fn a_conditional_set_is_one_bit_and_a_select_meets_its_values() {
+        let set = transfer(
+            &CodeInstruction::new("cset").field("cc", "lt"),
+            |_| Known::UNKNOWN,
+        );
+        assert!(set.fits_in(1) && !set.fits_in(0));
+        let select = transfer(
+            &CodeInstruction::new("csel")
+                .physical_field("lhs", "%v1")
+                .physical_field("rhs", "%v2"),
+            |field| match field {
+                "lhs" => Known::exact(0x10),
+                _ => Known::exact(0x30),
+            },
+        );
+        assert_eq!((select.ones, select.zeros), (0x10, !0x30));
     }
 
     #[test]

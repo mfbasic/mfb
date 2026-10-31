@@ -887,3 +887,103 @@ fn reloc_intents_are_neutral_and_realize_to_aarch64_kinds() {
         assert_eq!(reloc_kind(intent), concrete);
     }
 }
+
+/// plan-171-D: `cmp`/`cmp_imm` + `cset`/`csel` fuse into the four flagless
+/// set/select ops — the reader's mnemonic in `cond`, its own fields after it —
+/// and expand back to the identical pair on AArch64.
+#[test]
+fn compare_and_set_select_fuse_and_expand_identically() {
+    let cases = [
+        (
+            CodeInstruction::new("cmp")
+                .physical_field("lhs", "%v0")
+                .physical_field("rhs", "%v1"),
+            CodeInstruction::new("cset")
+                .physical_field("dst", "%v2")
+                .field("cc", "lt"),
+            MirOp::SetCc,
+        ),
+        (
+            CodeInstruction::new("cmp_imm")
+                .physical_field("lhs", "%v0")
+                .physical_field("rhs", "7"),
+            CodeInstruction::new("cset")
+                .physical_field("dst", "%v2")
+                .field("cc", "hs"),
+            MirOp::SetCcImm,
+        ),
+        (
+            CodeInstruction::new("cmp")
+                .physical_field("lhs", "%v0")
+                .physical_field("rhs", "%v1"),
+            CodeInstruction::new("csel")
+                .physical_field("dst", "%v2")
+                .physical_field("lhs", "%v0")
+                .physical_field("rhs", "%v1")
+                .field("cc", "gt"),
+            MirOp::SelCc,
+        ),
+        (
+            CodeInstruction::new("cmp_imm")
+                .physical_field("lhs", "%v0")
+                .physical_field("rhs", "0"),
+            CodeInstruction::new("csel")
+                .physical_field("dst", "%v2")
+                .physical_field("lhs", "%v3")
+                .physical_field("rhs", "%v0")
+                .field("cc", "lt"),
+            MirOp::SelCcImm,
+        ),
+    ];
+    for (compare, reader, fused) in cases {
+        let reader_mnemonic = reader.op.mnemonic();
+        let pair = [compare, reader];
+        let mir = lower_to_mir(&pair);
+        assert_eq!(mir.len(), 1, "{reader_mnemonic}: one flagless op");
+        assert_eq!(mir[0].op, fused);
+        let cond = mir[0]
+            .fields
+            .iter()
+            .position(|(key, _)| *key == FUSED_COND_FIELD)
+            .expect("a cond field");
+        assert_eq!(mir[0].fields[cond].1.render(), reader_mnemonic);
+        assert_eq!(&mir[0].fields[cond + 1..], pair[1].fields.as_slice());
+        assert_round_trips(&pair);
+    }
+}
+
+/// plan-171-D: a reader that is not directly after its compare stays a mirror
+/// op (legal after allocation, where spill code may split the pair), and the
+/// pre-allocation seam's check names the builder contract.
+#[test]
+fn an_unfused_reader_is_a_mirror_op_and_the_pre_allocation_check_refuses_it() {
+    let stream = [
+        CodeInstruction::new("cmp")
+            .physical_field("lhs", "x9")
+            .physical_field("rhs", "x10"),
+        CodeInstruction::new("ldr_u64")
+            .physical_field("dst", "x12")
+            .physical_field("base", "sp")
+            .field("offset", "16"),
+        CodeInstruction::new("csel")
+            .physical_field("dst", "x11")
+            .physical_field("lhs", "x12")
+            .physical_field("rhs", "x13")
+            .field("cc", "eq"),
+    ];
+    let mir = lower_to_mir(&stream);
+    assert_eq!(
+        mir.iter().map(|i| i.op).collect::<Vec<_>>(),
+        vec![MirOp::Cmp, MirOp::LdrU64, MirOp::Csel]
+    );
+    assert_round_trips(&stream);
+    let message = std::panic::catch_unwind(|| assert_flag_readers_fused(&mir, "_f"))
+        .expect_err("an unfused reader is refused before allocation");
+    let message = message
+        .downcast_ref::<String>()
+        .cloned()
+        .unwrap_or_default();
+    assert!(message.contains("abi::compare_and_select"), "{message}");
+    // Adjacent, the same pair passes the check.
+    assert_flag_readers_fused(&lower_to_mir(&[stream[0].clone(), stream[2].clone()]), "_f");
+}

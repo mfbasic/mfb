@@ -44,6 +44,8 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
     let mut flags: Option<(u64, u64)> = None;
     // index -> Some(target) = rewrite to `b target`; None = delete.
     let mut folds: Vec<(usize, Option<CodeInstruction>)> = Vec::new();
+    // plan-171-D: index -> the `mov_imm`/`mov` a decided `cset`/`csel` becomes.
+    let mut selects: Vec<(usize, CodeInstruction)> = Vec::new();
     for (i, instruction) in instructions.iter().enumerate() {
         if conditional_terminator(instruction.op) {
             if let Some((a, b)) = flags {
@@ -64,6 +66,57 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
             continue;
         }
         match instruction.op {
+            // plan-171-D: a conditional set/select reads the same fact a branch
+            // does. Decided, it becomes the constant / the chosen value's copy;
+            // either way it writes only `dst` and leaves the flags alone.
+            CodeOp::Cset | CodeOp::Csel => {
+                let decided = flags.and_then(|(a, b)| {
+                    let cc = crate::arch::ops::CondCode::parse(&instruction.get("cc")?)?;
+                    Some(cc.holds(a, b))
+                });
+                let dst = instruction.get("dst");
+                match (decided, dst) {
+                    (Some(holds), Some(dst)) => {
+                        let replacement = if instruction.op == CodeOp::Cset {
+                            known.insert(dst, u64::from(holds));
+                            CodeInstruction::new("mov_imm")
+                                .physical_field(
+                                    "dst",
+                                    instruction.operand("dst").cloned().expect("dst"),
+                                )
+                                .field("type", crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER)
+                                .field("value", if holds { "1" } else { "0" })
+                        } else {
+                            let chosen = if holds { "lhs" } else { "rhs" };
+                            match instruction
+                                .get(chosen)
+                                .and_then(|name| known.get(&name).copied())
+                            {
+                                Some(value) => {
+                                    known.insert(dst, value);
+                                }
+                                None => {
+                                    known.remove(&dst);
+                                }
+                            }
+                            CodeInstruction::new("mov")
+                                .physical_field(
+                                    "dst",
+                                    instruction.operand("dst").cloned().expect("dst"),
+                                )
+                                .physical_field(
+                                    "src",
+                                    instruction.operand(chosen).cloned().expect("csel value"),
+                                )
+                        };
+                        selects.push((i, replacement));
+                    }
+                    (None, Some(dst)) => {
+                        known.remove(&dst);
+                    }
+                    (_, None) => known.clear(),
+                }
+            }
             CodeOp::Cmp => {
                 let value = |field: &str| {
                     instruction
@@ -116,8 +169,13 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
         }
     }
 
-    let folded = folds.len() as u64;
-    if folded != 0 {
+    let folded = (folds.len() + selects.len()) as u64;
+    for (index, replacement) in selects {
+        let source = instructions[index].source;
+        instructions[index] = replacement;
+        instructions[index].source = source;
+    }
+    if !folds.is_empty() {
         let mut keep = vec![true; instructions.len()];
         for (index, replacement) in folds {
             match replacement {
@@ -192,6 +250,60 @@ mod tests {
 
     fn run(stream: &mut Vec<CodeInstruction>, level: u8) {
         with_opt_level(OptLevel(level), || fold_branches(stream));
+    }
+
+    /// plan-171-D: a known compare decides a `cset` (the constant) and a `csel`
+    /// (a copy of the chosen value); an unknown one leaves both alone.
+    #[test]
+    fn a_known_compare_folds_a_conditional_set_and_select() {
+        let reader = |op: &str, cc: &str| {
+            let base = ci(op, &[("dst", "%v3"), ("cc", cc)]);
+            if op == "csel" {
+                base.physical_field("lhs", "%v1")
+                    .physical_field("rhs", "%v2")
+            } else {
+                base
+            }
+        };
+        let stream = |op: &str, cc: &str, known: bool| {
+            let mut stream = vec![mov_imm("%v1", "-1"), mov_imm("%v2", "1")];
+            if !known {
+                stream.push(ci(
+                    "ldr_u64",
+                    &[("dst", "%v1"), ("base", "sp"), ("offset", "0")],
+                ));
+            }
+            stream.push(ci("cmp", &[("lhs", "%v1"), ("rhs", "%v2")]));
+            stream.push(reader(op, cc));
+            stream.push(ci("ret", &[]));
+            stream
+        };
+        // -1 < 1 signed, but not unsigned.
+        for (cc, holds) in [("lt", true), ("lo", false), ("ne", true), ("hs", true)] {
+            let mut set = stream("cset", cc, true);
+            run(&mut set, 2);
+            assert_eq!(set[3].op, CodeOp::MovImm, "{cc}");
+            assert_eq!(
+                set[3].get("value").as_deref(),
+                Some(if holds { "1" } else { "0" })
+            );
+            let mut select = stream("csel", cc, true);
+            run(&mut select, 2);
+            assert_eq!(select[3].op, CodeOp::Mov, "{cc}");
+            assert_eq!(
+                select[3].get("src").as_deref(),
+                Some(if holds { "%v1" } else { "%v2" })
+            );
+        }
+        for op in ["cset", "csel"] {
+            let mut unknown = stream(op, "lt", false);
+            run(&mut unknown, 2);
+            assert_eq!(
+                unknown[4].op.mnemonic(),
+                op,
+                "an unknown compare decides nothing"
+            );
+        }
     }
 
     /// A definition the folder cannot attribute forgets EVERYTHING, not nothing.
