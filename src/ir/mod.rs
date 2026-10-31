@@ -50,6 +50,9 @@ mod json;
 mod link;
 mod lower;
 mod lower_link;
+// bug-847: the one definition of a constant map key and of a map literal whose
+// keys can collide at run time (verifier, fallibility census, TRAP desugar, codegen).
+pub(crate) mod map_keys;
 pub(crate) use lower_link::{link_spans, CStructSpans, LinkFunctionSpans, LinkSpans};
 mod op;
 mod package;

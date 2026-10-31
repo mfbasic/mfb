@@ -1,0 +1,70 @@
+IMPORT io
+IMPORT collections
+
+' bug-847 (run-time half): a map never holds two entries with equal keys. A
+' Map literal whose keys are not all constants checks each key as it inserts
+' it; a key equal to an earlier one raises ErrInvalidArgument (77050002) at the
+' literal and no map is built (owner ruling 2026-10-18). Float keys compare
+' bitwise, so +0.0 and -0.0 are two keys. Every case below is caught with an
+' inline TRAP, a function-level TRAP, or left to propagate to a caller's TRAP.
+
+FUNC stringKeys(k AS String) AS Integer
+  LET m = Map OF String TO Integer { k := 1, "b" := 2, "a" := 3 } TRAP(e)
+    io::print("String collision raised " & toString(e.code))
+    RECOVER Map OF String TO Integer { "none" := 0 }
+  END TRAP
+  RETURN len(m)
+END FUNC
+
+FUNC intKeys(a AS Integer, b AS Integer) AS Integer
+  ' A collision raised inside a function propagates to its caller.
+  LET m = Map OF Integer TO String { a := "first", 7 := "seven", b := "second" }
+  RETURN len(m)
+END FUNC
+
+FUNC floatKeys(x AS Float, y AS Float) AS Integer
+  LET m = Map OF Float TO Integer { x := 1, y := 2 }
+  RETURN len(m)
+  TRAP(e)
+    io::print("Float collision raised " & toString(e.code))
+    RETURN -1
+  END TRAP
+END FUNC
+
+FUNC main() AS Integer
+  ' Distinct non-constant keys build normally.
+  LET k1 AS String = "x"
+  LET k2 AS String = "y"
+  LET ok = Map OF String TO Integer { k1 := 10, k2 := 20, "z" := 30 }
+  io::print("distinct len=" & toString(len(ok)) & " x=" & toString(collections::get(ok, "x")) & " z=" & toString(collections::get(ok, "z")))
+  MUT order AS String = ""
+  FOR EACH e IN ok
+    order = order & e.key & "=" & toString(e.value) & " "
+  NEXT
+  io::print("order " & order)
+
+  io::print("String distinct len=" & toString(stringKeys("c")))
+  io::print("String collide len=" & toString(stringKeys("a")))
+
+  LET n1 = intKeys(1, 2) TRAP(e)
+    io::print("unexpected " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("Integer distinct len=" & toString(n1))
+  LET n2 = intKeys(5, 5) TRAP(e)
+    io::print("Integer collision raised " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("Integer collide len=" & toString(n2))
+  LET n3 = intKeys(7, 1) TRAP(e)
+    io::print("Integer collision with a constant raised " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("Integer collide-with-constant len=" & toString(n3))
+
+  LET pz AS Float = 0.0
+  LET nz AS Float = -0.0
+  io::print("Float +0.0/-0.0 len=" & toString(floatKeys(pz, nz)))
+  io::print("Float 1.5/1.5 len=" & toString(floatKeys(1.5, 1.5)))
+  RETURN 0
+END FUNC

@@ -403,7 +403,13 @@ ordinary value copies leave a tight result:
   slots as payload bytes.
 - Literals and known-size builders allocate exactly (`capacity == count`,
   `dataCapacity == dataLength`) — no headroom where the final size is known up
-  front.
+  front. A `Map` literal whose keys can collide at run time (two or more keys,
+  not all constants) cannot lay its entries out in one pass: it inserts each
+  entry through the map's key lookup into a growing map, raising
+  `ErrInvalidArgument` on a repeated key after dropping that map, and on success
+  ends with the shrink-to-fit step below, so it too is exact. Every other map
+  literal is laid out packed in one allocation.
+  [[src/codegen/collection/layout/builder_collection_layout/map_literal.rs:lower_checked_map_literal]]
 - A builder whose input only bounds its result reserves once at that bound and,
   before it returns, shrinks the result to exactly what it holds
   (`capacity == count`, `dataCapacity == dataLength`, and for a map or set a

@@ -643,7 +643,9 @@ impl CodeBuilder<'_> {
     /// [`Self::copy_collection_tight`] — the same tightening every value copy
     /// gets, so a `Map`/`Set` also gets a count-sized bucket region, marked not
     /// ready — and the reserved block is freed. A block already exactly full is
-    /// left alone and pays only the two compares.
+    /// left alone and pays only the two compares. A `Map` literal whose keys can
+    /// collide (`lower_checked_map_literal`, bug-847), built by growing inserts,
+    /// ends with the same step so it is as exact as a packed literal.
     ///
     /// The tight copy moves every entry and payload byte verbatim, so the old
     /// block owns nothing the new one does not: only the block itself is freed

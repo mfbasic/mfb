@@ -623,10 +623,58 @@ fn expression_escapes(expression: &HirExpression, scope: &mut EscapeScope<'_, '_
         HirExpression::SetLiteral { elements, .. } => {
             elements.iter().any(|v| expression_escapes(v, scope))
         }
-        HirExpression::MapLiteral { entries, .. } => entries
-            .iter()
-            .any(|(k, v)| expression_escapes(k, scope) || expression_escapes(v, scope)),
+        // bug-847: a map literal whose keys can meet two equal values at run time
+        // raises `ErrInvalidArgument` there (owner ruling 2026-10-18), exactly as a
+        // raising operator does; `ir::map_keys` is the one judge of that.
+        HirExpression::MapLiteral {
+            key_type, entries, ..
+        } => {
+            crate::ir::map_keys::map_literal_keys_can_collide(
+                entries
+                    .iter()
+                    .map(|(key, _)| hir_map_key_form(key, key_type)),
+            ) || entries
+                .iter()
+                .any(|(k, v)| expression_escapes(k, scope) || expression_escapes(v, scope))
+        }
         HirExpression::MemberAccess { target, .. } => expression_escapes(target, scope),
         HirExpression::Trapped { handler, .. } => block_escapes(handler, scope),
+    }
+}
+
+/// A HIR map-literal key as `ir::map_keys` sees it (bug-847): the HIR twin of
+/// `IrValue::map_key_form`. A HIR literal carries no type of its own, so it takes
+/// the literal's key type; a `Negate` of a `Number` is the negated literal (the
+/// spelling `-3`, as `is_total_literal_negation` treats it).
+fn hir_map_key_form<'a>(
+    key: &'a HirExpression,
+    key_type: &'a ParameterType,
+) -> crate::ir::map_keys::MapKeyForm<'a> {
+    use crate::ir::map_keys::MapKeyForm;
+    match key {
+        HirExpression::String(text) | HirExpression::Number(text) => MapKeyForm::Literal {
+            type_: key_type,
+            text: text.as_str().into(),
+        },
+        HirExpression::Scalar(value) => MapKeyForm::Literal {
+            type_: key_type,
+            text: value.to_string().into(),
+        },
+        HirExpression::Boolean(value) => MapKeyForm::Literal {
+            type_: key_type,
+            text: if *value { "true" } else { "false" }.into(),
+        },
+        HirExpression::Unary {
+            operator: UnaryOp::Negate,
+            operand,
+            ..
+        } => match operand.as_ref() {
+            HirExpression::Number(text) => MapKeyForm::NegatedLiteral {
+                type_: key_type,
+                text: text.as_str().into(),
+            },
+            _ => MapKeyForm::Computed,
+        },
+        _ => MapKeyForm::Computed,
     }
 }

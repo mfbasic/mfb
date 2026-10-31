@@ -67,8 +67,10 @@ pub(super) fn hoist_trap_calls(
     // fallible one would stay inside it. So under such a root every indexed node is lifted —
     // `len(stringify(parse(a))) + len(stringify(parse(b)))` left the second `len` behind and
     // failed the build with `Checked wraps a call to len`.
-    let root_is_checked_operator = matches!(root, IrValue::Binary { .. } | IrValue::Unary { .. })
-        && !root_is_conditional_step
+    let root_is_checked_operator = matches!(
+        root,
+        IrValue::Binary { .. } | IrValue::Unary { .. } | IrValue::MapLiteral { .. }
+    ) && !root_is_conditional_step
         && trap_hoist_kind(
             root,
             false,
@@ -280,6 +282,13 @@ pub(super) fn trap_hoist_kind(
         IrValue::Unary { op, type_, .. } => (unary_operator_can_raise(*op, type_)
             && !(under_operator && float_unary_raises_only_when_observed(*op, type_)))
         .then_some(true),
+        // bug-847: a map literal whose keys can meet two equal values at run time
+        // raises `ErrInvalidArgument` there, so it is checked like a raising
+        // operator; `ir::map_keys` is the one judge of which literals can.
+        IrValue::MapLiteral { entries, .. } => crate::ir::map_keys::map_literal_keys_can_collide(
+            entries.iter().map(|(key, _)| key.map_key_form()),
+        )
+        .then_some(true),
         _ => None,
     }
 }
@@ -482,7 +491,10 @@ fn rewrite_trap_call(
     );
     if !matches!(
         value,
-        IrValue::Call { .. } | IrValue::Binary { .. } | IrValue::Unary { .. }
+        IrValue::Call { .. }
+            | IrValue::Binary { .. }
+            | IrValue::Unary { .. }
+            | IrValue::MapLiteral { .. }
     ) {
         return;
     }
@@ -598,13 +610,16 @@ fn rewrite_trap_call(
         // this with its domain-error exits captured". Its own operands have
         // already been rewritten above, so every call inside it is a `Local`
         // read of an earlier lift and the `Checked` wraps pure arithmetic.
+        // bug-847: a colliding map literal is wrapped the same way; it carries no
+        // location of its own, so it takes the statement's.
         operator => {
             let type_ = operator
                 .annotated_parameter_type()
                 .unwrap_or(ParameterType::Unknown);
             let loc = match &operator {
                 IrValue::Binary { loc, .. } | IrValue::Unary { loc, .. } => *loc,
-                _ => unreachable!("only a Binary/Unary node reaches here"),
+                IrValue::MapLiteral { .. } => context.current_loc,
+                _ => unreachable!("only a Binary/Unary/MapLiteral node reaches here"),
             };
             // bug-798: an operator operand is not an observation boundary, so a
             // `Float` capture there (the only ones lifted under an operator are

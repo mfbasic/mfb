@@ -189,6 +189,14 @@ impl CodeBuilder<'_> {
         type_: &ParameterType,
         entries: &[(NirValue, NirValue)],
     ) -> Result<ValueResult, String> {
+        // bug-847: a literal whose keys can collide at run time checks each key as
+        // it inserts it (`map_literal.rs`); one whose keys are distinct constants
+        // is proven duplicate-free and keeps the packed layout below.
+        if crate::ir::map_keys::map_literal_keys_can_collide(
+            entries.iter().map(|(key, _)| key.map_key_form()),
+        ) {
+            return self.lower_checked_map_literal(type_, entries);
+        }
         let mut slots = Vec::new();
         for (key_node, value_node) in entries {
             let key = self.lower_value(key_node)?;

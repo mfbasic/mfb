@@ -169,6 +169,31 @@ pub(crate) enum IrValue {
 }
 
 impl IrValue {
+    /// This node as a map-literal key, for `ir::map_keys` (bug-847): a `Const`
+    /// is a literal, a `Negate` of a `Const` a negated literal, anything else
+    /// computed.
+    pub(crate) fn map_key_form(&self) -> crate::ir::map_keys::MapKeyForm<'_> {
+        use crate::ir::map_keys::MapKeyForm;
+        match self {
+            IrValue::Const { type_, value } => MapKeyForm::Literal {
+                type_,
+                text: value.as_str().into(),
+            },
+            IrValue::Unary {
+                op: UnaryOp::Negate,
+                operand,
+                ..
+            } => match operand.as_ref() {
+                IrValue::Const { type_, value } => MapKeyForm::NegatedLiteral {
+                    type_,
+                    text: value.as_str().into(),
+                },
+                _ => MapKeyForm::Computed,
+            },
+            _ => MapKeyForm::Computed,
+        }
+    }
+
     /// The node's result type, when it is annotated on the node itself, as a
     /// [`ParameterType`]. `None` for a `Local`/`Global` (resolved through the
     /// binding environment instead — master plan §4.1). The synthesized
