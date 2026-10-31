@@ -13,14 +13,15 @@
       "visibility": "public",
       "isolated": true,
       "name": "work",
-      "line": 7,
+      "line": 8,
       "params": [
-      { "name": "worker", "type": "ThreadWorker OF Integer TO Integer", "default": null, "line": 7 },
-      { "name": "n", "type": "Integer", "default": null, "line": 7 }
+      { "name": "worker", "type": "ThreadWorker OF Integer TO Integer", "default": null, "line": 8 },
+      { "name": "n", "type": "Integer", "default": null, "line": 8 }
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 8 }
+      { "kind": "binding", "mutable": false, "name": "go", "type": "Integer", "value": { "kind": "call", "callee": "thread.receive", "arguments": [{ "kind": "identifier", "value": "worker" }] }, "line": 9 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "identifier", "value": "go" } }, "line": 10 }
       ]
     },
     {
@@ -28,13 +29,13 @@
       "visibility": "public",
       "isolated": false,
       "name": "peek",
-      "line": 11,
+      "line": 13,
       "params": [
-      { "name": "t", "type": "Thread OF Integer TO Integer", "default": null, "line": 11 }
+      { "name": "t", "type": "Thread OF Integer TO Integer", "default": null, "line": 13 }
       ],
       "returnType": "Boolean",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "thread.isRunning", "arguments": [{ "kind": "identifier", "value": "t" }] }, "line": 12 }
+      { "kind": "return", "value": { "kind": "call", "callee": "thread.isRunning", "arguments": [{ "kind": "identifier", "value": "t" }] }, "line": 14 }
       ]
     },
     {
@@ -42,15 +43,16 @@
       "visibility": "public",
       "isolated": false,
       "name": "main",
-      "line": 15,
+      "line": 17,
       "params": [
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "t", "type": "Thread OF Integer TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "work" }, { "kind": "number", "value": "5" }] }, "line": 16 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "peek", "arguments": [{ "kind": "identifier", "value": "t" }] }] }] }, "line": 17 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "t" }] }] }] }, "line": 18 },
-      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 19 }
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "t", "type": "Thread OF Integer TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "work" }, { "kind": "number", "value": "5" }] }, "line": 18 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "peek", "arguments": [{ "kind": "identifier", "value": "t" }] }] }] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "thread.send", "arguments": [{ "kind": "identifier", "value": "t" }, { "kind": "number", "value": "0" }] }, "line": 20 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "t" }] }] }] }, "line": 21 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 22 }
       ]
     }
     ]

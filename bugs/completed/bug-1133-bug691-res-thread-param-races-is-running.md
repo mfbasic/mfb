@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Test
 
-Status: Open
+Status: Fixed (2026-10-31)
 Regression Test: the fixture itself (its golden expects `TRUE`)
 
 The fixture starts a worker that returns its argument at once, then prints
@@ -29,3 +29,11 @@ References:
 
 - `bugs/completed/bug-691-res-on-a-thread-binding-is-accepted-and-ignored.md`
 - `tests/rt-behavior/threads/bug691-res-thread-param/src/main.mfb`
+
+## Fix
+
+The worker now waits on `thread::receive(worker)` for the caller's go-ahead, which
+the caller sends only after `peek(t)`, so `isRunning` sees a worker that cannot
+have returned; the caller then `waitFor`s and prints `5` (`n + 0`). Output and
+`build.log` are unchanged; `.ast`/`.ir` regenerated. Box 2227, plan-171-D's
+compiler: 5 of 5 runs pass.
