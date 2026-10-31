@@ -204,6 +204,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1035   | MED      | a function's emitted code is quadratic in its fallible statements (every exit path repeats the cleanup) and the compiler holds about 700 bytes per instruction, so 150 inline TRAPs peak at 1.14 GB (what bug-860 left; owner decided: share cleanup tails, which moves goldens, and cut the allocator's memory) |
 | [ ]  | 838    | LOW      | `ErrStackOverflow` carries `source.line = 0`, `source.char = 0` — no usable origin location |
+| [ ]  | 1134   | MED      | an inline `TRAP` over a collection literal holding recursive values (`[t] TRAP(e)`, `t` a recursive record) leaks two blocks per element per evaluation |
 
 ## Lambdas, native wrappers and function values
 
