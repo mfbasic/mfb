@@ -27,9 +27,10 @@ Regression Test: tests/rt-behavior/tls/tls-listen-ec-key-rt (to add, macOS)
   serve is refused, with `ErrInvalidArgument`, on all of them. So P-521 is supported if macOS, Linux and
   Windows all serve it; bs25-agent-b's blanket refusal of P-521 is not the rule. Ed25519 stays refused
   (macOS and Windows cannot serve it).
-- Windows proof: run on box 206 inside the console session (`schtasks /it`). On 2026-10-31 the box had
-  no console logon (`query session`: "No session exists"), so the staged run (/tmp/bs25b-win) could not
-  start; someone must log in as `test` at the console first.
+- Windows: the failures over ssh are NOT the box. Main's own listener fails every key, RSA included,
+  outside an interactive logon, because it stores the key in a persisted user key store (bug-1137,
+  measured on 206). Fix 864's Windows half and 1137 as one change: an ephemeral CNG key bound to the
+  certificate context, proven on 206 over plain ssh (no console session needed).
 
 ## Coordinator (bug-staging-25, 2026-10-31): out of phase 6, waits for the owner
 

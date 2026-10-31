@@ -37,7 +37,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   reserve then shrink), 847's run-time half, 1022. Nothing else joins it.
   864 left the phase (2026-10-31): its fix (branch `bs25-agent-b`, unmerged) is ~1,500 non-test lines
   and refused P-521 etc. Owner ruled 2026-10-31 (doc): MFBASIC helper, supported set = what every target
-  serves (measured). Redo in phase 7; Windows proof needs a console logon on box 206.
+  serves (measured). Redo in phase 7, together with 1137 (same Windows key import: use an ephemeral key).
 * Phase 7 (next): the next MED rows in table order (1131, 1114, 1119, 1107, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
@@ -125,6 +125,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 864    | MED      | `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS |
+| [ ]  | 1137   | MED      | Windows `tls::listen` fails with ErrTlsFailed for every key (RSA included) outside an interactive logon: the key goes into a persisted user key store an ssh or service logon cannot open (fix with 864's Windows half) |
 | [ ]  | 1107   | MED      | a program that calls `crypto::seal` and `crypto::open` ends with 4,592 bytes live (13 blocks: 378 allocs / 365 frees at main `9494e20a3`) |
 | [ ]  | 871    | LOW      | `crypto::hmac(crypto::Hash.SHA1, key, "text")` reports CRYPTO_SHA1_INSECURE — the String-data overload misses the sound-use exemption |
 | [ ]  | 1133   | LOW      | Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks (256 KiB + LocalAlloc per listen) |
