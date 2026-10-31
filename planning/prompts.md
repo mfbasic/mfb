@@ -174,7 +174,7 @@ I would like you to review the **runtime** code looking for buffer overruns, use
 
 ## Bug Fixing 1st:
 
-review all the currently open bugs.  Give me an overall order (phases) to work through them.
+review all the currently open bugs.  Update/verify bugs/status.md is up to date.
 
 
 ## Bug Fixing 2nd:
