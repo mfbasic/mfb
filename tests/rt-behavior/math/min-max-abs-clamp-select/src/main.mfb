@@ -1,0 +1,62 @@
+IMPORT io
+IMPORT math
+
+' plan-171-D: Integer/Fixed/Money `math::min`, `max`, `abs` and `clamp` select
+' their result without a branch (`csel` / `cmov` / the riscv64 mask select).
+' Ties take the left operand; `abs` keeps its INT64_MIN trap (the rt-error twin
+' tests/rt-error/math/abs-int64-min-select); `clamp` keeps its bounds check.
+
+FUNC ints(a AS Integer, b AS Integer) AS String
+  RETURN toString(math::min(a, b)) & " " & toString(math::max(a, b)) & " " & toString(math::abs(a))
+END FUNC
+
+FUNC fixeds(a AS Fixed, b AS Fixed) AS String
+  RETURN toString(math::min(a, b)) & " " & toString(math::max(a, b)) & " " & toString(math::abs(a))
+END FUNC
+
+FUNC monies(a AS Money, b AS Money) AS String
+  RETURN toString(math::min(a, b)) & " " & toString(math::max(a, b)) & " " & toString(math::abs(a))
+END FUNC
+
+FUNC clampInt(x AS Integer, low AS Integer, high AS Integer) AS String
+  RETURN toString(math::clamp(x, low, high))
+END FUNC
+
+FUNC clampFixed(x AS Fixed, low AS Fixed, high AS Fixed) AS String
+  RETURN toString(math::clamp(x, low, high))
+END FUNC
+
+FUNC clampMoney(x AS Money, low AS Money, high AS Money) AS String
+  RETURN toString(math::clamp(x, low, high))
+END FUNC
+
+' `smaller`/`larger` are one select each: on AArch64 and x86-64 their bodies
+' have no conditional branch (tests/runtime/rt_codegen_forms.rs).
+FUNC smaller(a AS Integer, b AS Integer) AS Integer
+  RETURN math::min(a, b)
+END FUNC
+
+FUNC larger(a AS Integer, b AS Integer) AS Integer
+  RETURN math::max(a, b)
+END FUNC
+
+FUNC main AS Integer
+  LET intMin AS Integer = 0 - 9223372036854775807 - 1
+  LET intMax AS Integer = 9223372036854775807
+  io::print("int 3 -4: " & ints(3, -4))
+  io::print("int -4 3: " & ints(-4, 3))
+  io::print("int 5 5: " & ints(5, 5))
+  io::print("int 0 0: " & ints(0, 0))
+  io::print("int max min: " & toString(math::min(intMax, intMin)) & " " & toString(math::max(intMax, intMin)) & " " & toString(math::abs(intMax)))
+  io::print("int min+1: " & toString(math::abs(intMin + 1)))
+  io::print("fixed -2.5 1.25: " & fixeds(-2.5, 1.25))
+  io::print("fixed 1.25 -2.5: " & fixeds(1.25, -2.5))
+  io::print("money -3.10 2.00: " & monies(toMoney("-3.10"), toMoney("2.00")))
+  io::print("money 2.00 -3.10: " & monies(toMoney("2.00"), toMoney("-3.10")))
+  io::print("clamp int: " & clampInt(-5, 0, 10) & " " & clampInt(15, 0, 10) & " " & clampInt(7, 0, 10) & " " & clampInt(0, 0, 10) & " " & clampInt(10, 0, 10) & " " & clampInt(4, 4, 4))
+  io::print("clamp int extremes: " & clampInt(intMin, -1, 1) & " " & clampInt(intMax, -1, 1))
+  io::print("clamp fixed: " & clampFixed(-0.5, 0.25, 0.75) & " " & clampFixed(0.9, 0.25, 0.75) & " " & clampFixed(0.5, 0.25, 0.75))
+  io::print("clamp money: " & clampMoney(toMoney("-1.00"), toMoney("0.00"), toMoney("5.00")) & " " & clampMoney(toMoney("9.00"), toMoney("0.00"), toMoney("5.00")) & " " & clampMoney(toMoney("2.50"), toMoney("0.00"), toMoney("5.00")))
+  io::print("smaller larger: " & toString(smaller(9, -9)) & " " & toString(larger(9, -9)))
+  RETURN 0
+END FUNC

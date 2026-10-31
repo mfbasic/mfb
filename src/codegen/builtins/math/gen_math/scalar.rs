@@ -2,6 +2,7 @@
 //! sqrt and the `Fixed` externals. `lower_math_call` lives in `builtins/math/gen_math/mod.rs`.
 
 use super::*;
+use crate::arch::ops::CondCode;
 
 impl CodeBuilder<'_> {
     /// Scalar `exp`/`log`/`log10`/`sin`/`cos`: `Float` runs the shared NEON
@@ -155,15 +156,22 @@ impl CodeBuilder<'_> {
                 self.emit(abi::branch_ne(&ok));
                 self.raise_error("math.abs", "ErrOverflow")?;
                 self.emit(abi::label(&ok));
-                self.emit(abi::compare_immediate(&value.location, "0"));
-                let done = self.label("math_abs_done");
-                let negative = self.label("math_abs_negative");
-                self.emit(abi::branch_lt(&negative));
-                self.emit(abi::move_register(&dst, &value.location));
-                self.emit(abi::branch(&done));
-                self.emit(abi::label(&negative));
-                self.emit(abi::subtract_registers(&dst, abi::ZERO, &value.location));
-                self.emit(abi::label(&done));
+                // plan-171-D: the trap check above keeps its branches; the
+                // magnitude is `neg = 0 - x; cmp x, #0; csel dst, neg, x, lt`.
+                let negated = self.temporary_vreg();
+                self.emit(abi::subtract_registers(
+                    &negated,
+                    abi::ZERO,
+                    &value.location,
+                ));
+                self.emit_pair(abi::compare_immediate_and_select(
+                    &dst,
+                    &value.location,
+                    "0",
+                    &negated,
+                    &value.location,
+                    CondCode::Lt,
+                ));
             }
             ParameterType::Float => {
                 // Hardware `fabs` clears the sign bit in the FP domain (plan-02
@@ -220,20 +228,15 @@ impl CodeBuilder<'_> {
         }
         match &left.type_ {
             // Money min/max is the signed-i64 compare+select (plan-29-G §4.7).
+            // plan-171-D: `cmp lhs, rhs; csel dst, lhs, rhs, le|ge` — the left
+            // operand on a tie, as the branch form chose.
             ParameterType::Integer | ParameterType::Fixed | ParameterType::Money => {
-                let take_left = self.label("math_minmax_take_left");
-                let done = self.label("math_minmax_done");
-                self.emit(abi::compare_registers(&lhs, &rhs));
-                if function == "min" {
-                    self.emit(abi::branch_le(&take_left));
+                let cc = if function == "min" {
+                    CondCode::Le
                 } else {
-                    self.emit(abi::branch_ge(&take_left));
-                }
-                self.emit(abi::move_register(&dst, &rhs));
-                self.emit(abi::branch(&done));
-                self.emit(abi::label(&take_left));
-                self.emit(abi::move_register(&dst, &lhs));
-                self.emit(abi::label(&done));
+                    CondCode::Ge
+                };
+                self.emit_pair(abi::compare_and_select(&dst, &lhs, &rhs, &lhs, &rhs, cc));
             }
             ParameterType::Float => {
                 // Hardware `fminnm`/`fmaxnm` (plan-02 §4): a single instruction in
@@ -307,25 +310,30 @@ impl CodeBuilder<'_> {
             // Money clamp is the signed-i64 bounds compare+select (plan-29-G §4.7).
             ParameterType::Integer | ParameterType::Fixed | ParameterType::Money => {
                 let bounds_valid = self.label("math_clamp_bounds_valid");
-                let take_low = self.label("math_clamp_take_low");
-                let take_high = self.label("math_clamp_take_high");
-                let done = self.label("math_clamp_done");
                 self.emit(abi::compare_registers(&low_reg, &high_reg));
                 self.emit(abi::branch_le(&bounds_valid));
                 self.raise_error_bare("ErrInvalidArgument")?;
                 self.emit(abi::label(&bounds_valid));
-                self.emit(abi::compare_registers(&value_reg, &low_reg));
-                self.emit(abi::branch_lt(&take_low));
-                self.emit(abi::compare_registers(&value_reg, &high_reg));
-                self.emit(abi::branch_gt(&take_high));
-                self.emit(abi::move_register(&dst, &value_reg));
-                self.emit(abi::branch(&done));
-                self.emit(abi::label(&take_low));
-                self.emit(abi::move_register(&dst, &low_reg));
-                self.emit(abi::branch(&done));
-                self.emit(abi::label(&take_high));
-                self.emit(abi::move_register(&dst, &high_reg));
-                self.emit(abi::label(&done));
+                // plan-171-D: with `low <= high` established, `x < low` and
+                // `x > high` exclude each other, so two selects in a row give
+                // `low`, `high` or `x` — no branch.
+                let raised = self.temporary_vreg();
+                self.emit_pair(abi::compare_and_select(
+                    &raised,
+                    &value_reg,
+                    &low_reg,
+                    &low_reg,
+                    &value_reg,
+                    CondCode::Lt,
+                ));
+                self.emit_pair(abi::compare_and_select(
+                    &dst,
+                    &value_reg,
+                    &high_reg,
+                    &high_reg,
+                    &raised,
+                    CondCode::Gt,
+                ));
             }
             ParameterType::Float => {
                 let bounds_valid = self.label("math_clamp_float_bounds_valid");

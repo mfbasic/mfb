@@ -198,3 +198,71 @@ fn logical_immediates_agree_at_every_level() {
         wrong.join("\n  ")
     );
 }
+
+/// plan-171-D: the conditional set/select fixtures — integer comparison values
+/// and Integer/Fixed/Money `min`/`max`/`abs`/`clamp` — run identically at every
+/// level. The outputs are the base compiler's (`f5eb4b557`, branch diamonds),
+/// each line checked by hand against the operator's definition.
+const COMPARE_VALUES: &str =
+    include_str!("../rt-behavior/operators/integer-compare-values/src/main.mfb");
+const COMPARE_VALUES_OUTPUT: &str = "int 3 3 TFFFTT
+int 2 3 FTTFTF
+int 3 2 FTFTFT
+int -1 1 FTTFTF
+int min max FTTFTF
+int max min FTFTFT
+int min min TFFFTT
+int min 0 FTTFTF
+byte 7 7 TFFFTT
+byte 0 255 FTTFTF
+byte 255 0 FTFTFT
+byte 128 127 FTFTFT
+fixed 1.5 1.5 TFFFTT
+fixed -2.25 1.5 FTTFTF
+fixed 1.5 -2.25 FTFTFT
+money 1.25 1.25 TFFFTT
+money -0.01 0.01 FTTFTF
+money 9.99 0.01 FTFTFT
+bool T T TF
+bool T F FT
+bool F F TF";
+const MIN_MAX_SELECT: &str =
+    include_str!("../rt-behavior/math/min-max-abs-clamp-select/src/main.mfb");
+const MIN_MAX_SELECT_OUTPUT: &str = "int 3 -4: -4 3 3
+int -4 3: -4 3 4
+int 5 5: 5 5 5
+int 0 0: 0 0 0
+int max min: -9223372036854775808 9223372036854775807 9223372036854775807
+int min+1: 9223372036854775807
+fixed -2.5 1.25: -2.50 1.25 2.50
+fixed 1.25 -2.5: -2.50 1.25 1.25
+money -3.10 2.00: -3.10 2.00 3.10
+money 2.00 -3.10: -3.10 2.00 2.00
+clamp int: 0 10 7 0 10 4
+clamp int extremes: -1 1
+clamp fixed: 0.25 0.75 0.50
+clamp money: 0.00 5.00 2.50
+smaller larger: -9 9";
+
+#[test]
+fn conditional_set_and_select_agree_at_every_level() {
+    for (name, source, expected) in [
+        ("integer_compare_values_levels", COMPARE_VALUES, COMPARE_VALUES_OUTPUT),
+        ("min_max_abs_clamp_select_levels", MIN_MAX_SELECT, MIN_MAX_SELECT_OUTPUT),
+    ] {
+        let project = common::temp_project(name, source);
+        let mut wrong = Vec::new();
+        for level in ["0", "1", "2", "3"] {
+            let got = run_at(&project, level);
+            if got != expected {
+                wrong.push(format!("-O{level}: {got:?}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&project);
+        assert!(
+            wrong.is_empty(),
+            "plan-171-D: {name} must print the same at every level; got:\n  {}",
+            wrong.join("\n  ")
+        );
+    }
+}

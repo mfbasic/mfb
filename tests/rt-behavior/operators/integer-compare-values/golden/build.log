@@ -1,0 +1,30 @@
+$ mfb build -ast -ir tests/rt-behavior/operators/integer-compare-values
+Wrote AST to tests/rt-behavior/operators/integer-compare-values/integer_compare_values.ast
+Wrote IR to tests/rt-behavior/operators/integer-compare-values/integer_compare_values.ir
+[exit 0]
+$ mfb build tests/rt-behavior/operators/integer-compare-values
+Wrote executable to tests/rt-behavior/operators/integer-compare-values/build/integer_compare_values.out
+[exit 0]
+$ tests/rt-behavior/operators/integer-compare-values/build/integer_compare_values.out
+int 3 3 TFFFTT
+int 2 3 FTTFTF
+int 3 2 FTFTFT
+int -1 1 FTTFTF
+int min max FTTFTF
+int max min FTFTFT
+int min min TFFFTT
+int min 0 FTTFTF
+byte 7 7 TFFFTT
+byte 0 255 FTTFTF
+byte 255 0 FTFTFT
+byte 128 127 FTFTFT
+fixed 1.5 1.5 TFFFTT
+fixed -2.25 1.5 FTTFTF
+fixed 1.5 -2.25 FTFTFT
+money 1.25 1.25 TFFFTT
+money -0.01 0.01 FTTFTF
+money 9.99 0.01 FTFTFT
+bool T T TF
+bool T F FT
+bool F F TF
+[exit 0]

@@ -1,0 +1,85 @@
+IMPORT io
+
+' plan-171-D: an integer-class comparison used as a VALUE (stored, not branched
+' on) is `cmp; cset` on AArch64, `cmp; setcc; movzx` on x86-64 and an `slt`
+' sequence on riscv64. Each line is the six operators =, <>, <, >, <=, >= on one
+' pair, as T/F, for Integer, Byte, Fixed, Money and Boolean, over equal, less and
+' greater pairs and the Integer extremes.
+
+FUNC flag(b AS Boolean) AS String
+  IF b THEN RETURN "T"
+  RETURN "F"
+END FUNC
+
+FUNC ints(a AS Integer, b AS Integer) AS String
+  LET eq AS Boolean = a = b
+  LET ne AS Boolean = a <> b
+  LET lt AS Boolean = a < b
+  LET gt AS Boolean = a > b
+  LET le AS Boolean = a <= b
+  LET ge AS Boolean = a >= b
+  RETURN flag(eq) & flag(ne) & flag(lt) & flag(gt) & flag(le) & flag(ge)
+END FUNC
+
+FUNC bytes(a AS Byte, b AS Byte) AS String
+  LET eq AS Boolean = a = b
+  LET ne AS Boolean = a <> b
+  LET lt AS Boolean = a < b
+  LET gt AS Boolean = a > b
+  LET le AS Boolean = a <= b
+  LET ge AS Boolean = a >= b
+  RETURN flag(eq) & flag(ne) & flag(lt) & flag(gt) & flag(le) & flag(ge)
+END FUNC
+
+FUNC fixeds(a AS Fixed, b AS Fixed) AS String
+  LET eq AS Boolean = a = b
+  LET ne AS Boolean = a <> b
+  LET lt AS Boolean = a < b
+  LET gt AS Boolean = a > b
+  LET le AS Boolean = a <= b
+  LET ge AS Boolean = a >= b
+  RETURN flag(eq) & flag(ne) & flag(lt) & flag(gt) & flag(le) & flag(ge)
+END FUNC
+
+FUNC monies(a AS Money, b AS Money) AS String
+  LET eq AS Boolean = a = b
+  LET ne AS Boolean = a <> b
+  LET lt AS Boolean = a < b
+  LET gt AS Boolean = a > b
+  LET le AS Boolean = a <= b
+  LET ge AS Boolean = a >= b
+  RETURN flag(eq) & flag(ne) & flag(lt) & flag(gt) & flag(le) & flag(ge)
+END FUNC
+
+FUNC booleans(a AS Boolean, b AS Boolean) AS String
+  LET eq AS Boolean = a = b
+  LET ne AS Boolean = a <> b
+  RETURN flag(eq) & flag(ne)
+END FUNC
+
+FUNC main AS Integer
+  LET intMin AS Integer = 0 - 9223372036854775807 - 1
+  LET intMax AS Integer = 9223372036854775807
+  io::print("int 3 3 " & ints(3, 3))
+  io::print("int 2 3 " & ints(2, 3))
+  io::print("int 3 2 " & ints(3, 2))
+  io::print("int -1 1 " & ints(-1, 1))
+  io::print("int min max " & ints(intMin, intMax))
+  io::print("int max min " & ints(intMax, intMin))
+  io::print("int min min " & ints(intMin, intMin))
+  io::print("int min 0 " & ints(intMin, 0))
+  io::print("byte 7 7 " & bytes(toByte(7), toByte(7)))
+  io::print("byte 0 255 " & bytes(toByte(0), toByte(255)))
+  io::print("byte 255 0 " & bytes(toByte(255), toByte(0)))
+  io::print("byte 128 127 " & bytes(toByte(128), toByte(127)))
+  io::print("fixed 1.5 1.5 " & fixeds(1.5, 1.5))
+  io::print("fixed -2.25 1.5 " & fixeds(-2.25, 1.5))
+  io::print("fixed 1.5 -2.25 " & fixeds(1.5, -2.25))
+  io::print("money 1.25 1.25 " & monies(toMoney("1.25"), toMoney("1.25")))
+  io::print("money -0.01 0.01 " & monies(toMoney("-0.01"), toMoney("0.01")))
+  io::print("money 9.99 0.01 " & monies(toMoney("9.99"), toMoney("0.01")))
+  io::print("bool T T " & booleans(TRUE, TRUE))
+  io::print("bool T F " & booleans(TRUE, FALSE))
+  io::print("bool F F " & booleans(FALSE, FALSE))
+  RETURN 0
+END FUNC

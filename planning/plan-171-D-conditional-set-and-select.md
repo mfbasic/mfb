@@ -201,7 +201,7 @@ vreg-naming instruction between its scratch writes and reads.
 Acceptance: §2 has no UNMEASURED.
   Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-D-*.md | grep -c UNMEASURED` → 0
   (Correction 3) (est. 15 min). Result (2026-10-31): `0`.
-Commit: —
+Commit: 6cd5fca84
 
 ### Phase 2 — ops, fusion, selection, encoders (no producer; byte-identical)
 
@@ -262,26 +262,58 @@ Acceptance: round trips and unit tests pass; no emitted byte changes.
   Result (2026-10-31): `cargo test --bin mfb -- mir:: select opt2:: aarch64::decode
   x86_64::encode aarch64::encode riscv64 ops:: regalloc` → 880 passed, 0 failed;
   artifact-gate `math`, `strings`, `collections` → `0 diff(s)` each.
-Commit: —
+Commit: afe5160cd
 
 ### Phase 3 — producers: comparisons and math
 
-- [ ] `lower_numeric_comparison_binary`: integer-class operands (Integer, Byte,
+- [x] `lower_numeric_comparison_binary`: integer-class operands (Integer, Byte,
       Boolean, Fixed, Money, enum ordinals) end in `compare_and_set` instead of the
-      diamond; Float and String paths unchanged.
-- [ ] `gen_math.rs`: `lower_math_min_max`, `lower_math_abs` (after the
+      diamond; Float and String paths unchanged. Byte/Integer/Money/Fixed in
+      `lower_numeric_comparison_binary`, Boolean/enum ordinals in
+      `lower_comparison_binary`'s last arm; an Integer/Byte compared with the
+      literal `0` is `compare_immediate_and_set` (Correction 5).
+      `emit_branch_unless` fuses the new `cmp; cset R` tail exactly as it fused
+      the diamond (IF/WHILE conditions keep `cmp; b.!cc`).
+- [x] `gen_math.rs`: `lower_math_min_max`, `lower_math_abs` (after the
       `INT64_MIN` trap check), `lower_math_clamp` (after its bounds check) use
-      `compare_and_select`.
-- [ ] Fixtures: `tests/rt-behavior/operators/integer-compare-values` (each
+      `compare_and_select` (`gen_math/scalar.rs`; `abs` = `neg; cmp x, #0; csel lt`,
+      `clamp` = two selects after the `low <= high` check).
+- [x] Fixtures: `tests/rt-behavior/operators/integer-compare-values` (each
       operator × Integer/Byte/Fixed/Money/Boolean × equal/less/greater, plus
       `i64::MIN`/`MAX` edges, unsigned-style `Byte` order) and
       `tests/rt-behavior/math/min-max-abs-clamp-select` (incl. `abs(INT64_MIN)`
       still raising — an `rt-error` twin `tests/rt-error/math/abs-int64-min-select`).
-- [ ] `rt_codegen_forms`: `csel`/`cset` in aarch64, `cmov`/`setcc` names in the x86
+      All three print exactly what the base compiler's build prints (diff of the
+      run sections against `/tmp/171d-base`'s release `mfb`: empty); goldens
+      `.ast`/`.ir`/`build.log`/`.run` and five `.ncodesum` (the two rt-behavior).
+- [x] `rt_codegen_forms`: `csel`/`cset` in aarch64, `cmov`/`setcc` names in the x86
       dump, no `b.` inside `math::min` on either; rv64 `slt` present.
-- [ ] `rt_regalloc_levels_agree`: add both fixtures.
-- [ ] Golden re-baseline (all targets).
+      `integer_comparison_values_and_min_max_select_without_a_branch` (the x86
+      dump names the CodeOps `cset`/`csel`; their `setcc`/`cmovcc` bytes are
+      pinned by `x86_64/encode/tests/conditional.rs`) and
+      `riscv64_sets_with_slt_and_selects_with_a_mask`. The functions keep their
+      stack check's `b.lt` before the body, so the check is "no conditional branch
+      after the select" (Correction 6).
+- [x] `rt_regalloc_levels_agree`: add both fixtures
+      (`conditional_set_and_select_agree_at_every_level`, -O0..-O3).
+- [x] Golden re-baseline (all targets). Gate first:
+      `artifact-gate.sh target/release/mfb all` → `2419 golden(s) checked, 112
+      diff(s)`, all `.ncode` sums: 20 byte-identity covers × 5 targets,
+      `branch-zero-and-bit-tests` × 5, `crypto-ec-valid`, `app-mouse-surface`,
+      `macos-app-mode-term` × 4. Every one classified by op counts against the
+      base compiler (`-ncode` of both, per fixture and target): conditional
+      branches, `b`, `label` and `mov_imm` fall, `cset` (riscv64 `rv.slt`/`sltu`,
+      `eor_imm`) rises, `tbz`/`cbz`/`cmp_imm` move with the compares the
+      cbranch row no longer sees behind a branch, spill `ldr`/`str`/`mov` move;
+      outside that set only frame fallout — the zero-literal compares allocate
+      no right-operand slots, so a frame crossing 504 bytes folds its `sub_sp`
+      into a pre-index `stp` (AArch64; datetime, vector, app-mouse-surface), one
+      crossing 4096 drops a Win64 probe (http, encoding), and one `and_imm`
+      (encoding's `sleb128Decode`, the diamond's join gone) — each localized in
+      one function. `regen-native-goldens.sh` → 112 rewritten; gate re-run →
+      `1728 tests, 1928 build(s), 2419 golden(s) checked, 0 diff(s)`.
 - [ ] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206 fixtures.
+      Run once with the final compiler (Correction 7).
 - [ ] Benchmark (macOS host): `run.sh 10`; compare `math`, `float`/`record`,
       `list (Fixed)` sort rows with `rank.py`.
 

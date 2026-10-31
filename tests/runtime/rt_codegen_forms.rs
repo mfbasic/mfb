@@ -384,3 +384,87 @@ fn at_o0_no_logical_immediate_is_formed() {
         }
     }
 }
+
+/// The `tests/rt-behavior/operators/integer-compare-values` program.
+const COMPARE_VALUES: &str =
+    include_str!("../rt-behavior/operators/integer-compare-values/src/main.mfb");
+/// The `tests/rt-behavior/math/min-max-abs-clamp-select` program.
+const MIN_MAX_SELECT: &str =
+    include_str!("../rt-behavior/math/min-max-abs-clamp-select/src/main.mfb");
+
+fn select_dumps(target: &str) -> (Value, Value) {
+    let compare = temp_project("integer_compare_values", COMPARE_VALUES);
+    let math = temp_project("min_max_abs_clamp_select", MIN_MAX_SELECT);
+    let dumps = (
+        build_ncode(&compare, target, "integer_compare_values"),
+        build_ncode(&math, target, "min_max_abs_clamp_select"),
+    );
+    let _ = std::fs::remove_dir_all(&compare);
+    let _ = std::fs::remove_dir_all(&math);
+    dumps
+}
+
+/// Whether `op` is a conditional branch on any target.
+fn conditional_branch(op: &str) -> bool {
+    (op.starts_with("b.") || op.starts_with("x86.j"))
+        || matches!(op, "rv.br" | "cbz" | "cbnz" | "tbz" | "tbnz")
+}
+
+/// The ops from `function`'s first instruction that `starts` to its first `ret`.
+fn body_from<'a>(function: &'a Value, starts: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
+    let all: Vec<&str> = ops(function).collect();
+    let first = all.iter().position(|op| starts(op)).unwrap_or(all.len());
+    let ret = all[first..]
+        .iter()
+        .position(|op| *op == "ret")
+        .map_or(all.len(), |offset| first + offset);
+    all[first..ret].to_vec()
+}
+
+#[test]
+fn integer_comparison_values_and_min_max_select_without_a_branch() {
+    for target in ["macos-aarch64", "linux-aarch64", "linux-x86_64", "windows-x86_64"] {
+        let (compare, math) = select_dumps(target);
+        // Six stored comparisons, six `cmp; cset` pairs (x86-64 encodes each
+        // `cset` as `setcc; movzx`, `csel` as `cmovcc`: encode/tests).
+        let ints: Vec<&str> = ops(function(&compare, "ints", target)).collect();
+        let pairs = ints
+            .windows(2)
+            .filter(|w| w[0] == "cmp" && w[1] == "cset")
+            .count();
+        assert_eq!(pairs, 6, "{target}: {ints:?}");
+        for name in ["smaller", "larger"] {
+            let body = body_from(function(&math, name, target), &|op| op == "csel");
+            assert!(!body.is_empty(), "{target}: {name} has a csel");
+            assert!(
+                !body.iter().any(|op| conditional_branch(op)),
+                "{target}: {name} branches after its select: {body:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn riscv64_sets_with_slt_and_selects_with_a_mask() {
+    let (compare, math) = select_dumps("linux-riscv64");
+    for f in functions(&compare).iter().chain(functions(&math)) {
+        assert!(
+            ops(f).all(|op| op != "cset" && op != "csel"),
+            "{}: riscv64 never encodes cset/csel",
+            f["name"]
+        );
+    }
+    let ints: Vec<&str> = ops(function(&compare, "ints", "linux-riscv64")).collect();
+    assert!(
+        ints.iter().filter(|op| **op == "rv.slt").count() >= 4,
+        "{ints:?}"
+    );
+    for name in ["smaller", "larger"] {
+        let body = body_from(function(&math, name, "linux-riscv64"), &|op| op == "rv.slt");
+        assert!(!body.is_empty(), "{name} sets its condition with slt");
+        assert!(
+            !body.iter().any(|op| conditional_branch(op)),
+            "{name} branches after its select: {body:?}"
+        );
+    }
+}

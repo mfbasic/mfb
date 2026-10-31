@@ -1,0 +1,17 @@
+IMPORT io
+IMPORT math
+
+' plan-171-D: `math::abs` selects its magnitude without a branch, after the
+' INT64_MIN trap check it keeps: abs(INT64_MIN) still raises ErrOverflow
+' (77050010), and nothing after it runs.
+FUNC magnitude(x AS Integer) AS Integer
+  RETURN math::abs(x)
+END FUNC
+
+FUNC main AS Integer
+  LET intMin AS Integer = 0 - 9223372036854775807 - 1
+  io::print(toString(magnitude(-9)))
+  io::print(toString(magnitude(intMin)))
+  io::print("unreachable")
+  RETURN 0
+END FUNC

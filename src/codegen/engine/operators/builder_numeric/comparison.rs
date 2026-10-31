@@ -3,6 +3,7 @@
 //! `engine/operators/builder_numeric/mod.rs`.
 
 use super::*;
+use crate::arch::ops::CondCode;
 
 impl CodeBuilder<'_> {
     pub(crate) fn lower_comparison_binary(
@@ -63,6 +64,32 @@ impl CodeBuilder<'_> {
                 text: right.text,
             };
             return self.lower_string_comparison_binary(op, &left, &right);
+        }
+        // plan-171-D: an Integer/Byte compared with the literal 0 is
+        // `cmp x, #0; cset` — no zero register to materialize. (Before, the
+        // compare-and-branch row folded `mov z, 0; cmp x, z` into `cmp x, #0`
+        // behind a branch; a `cset` reader is not one, and riscv64's `slt`
+        // reads `zero` only when told.)
+        if matches!(left.type_, ParameterType::Byte | ParameterType::Integer)
+            && matches!(right, NirValue::Const { type_: ParameterType::Integer, value } if value == "0")
+        {
+            let text = format!("({} {} 0)", left.text, op.name());
+            self.reset_temporary_registers();
+            let left_register = self.allocate_register();
+            self.emit(abi::load_u64(
+                &left_register,
+                abi::stack_pointer(),
+                left_slot,
+            ));
+            let result = self.allocate_register();
+            let cc = signed_condition(op)?;
+            self.emit_pair(abi::compare_immediate_and_set(
+                &result,
+                &left_register,
+                "0",
+                cc,
+            ));
+            return Ok(boolean_result(result, text));
         }
         if matches!(
             left.type_.name().as_ref(),
@@ -187,8 +214,6 @@ impl CodeBuilder<'_> {
         let left_register = self.allocate_register();
         let right_register = self.allocate_register();
         let result = self.allocate_register();
-        let true_label = self.label("cmp_true");
-        let done_label = self.label("cmp_done");
         self.emit(abi::load_u64(
             &left_register,
             abi::stack_pointer(),
@@ -199,38 +224,15 @@ impl CodeBuilder<'_> {
             abi::stack_pointer(),
             right_slot,
         ));
-        self.emit(abi::compare_registers(&left_register, &right_register));
-        match op {
-            BinaryOp::Equal => self.emit(abi::branch_eq(&true_label)),
-            BinaryOp::NotEqual => self.emit(abi::branch_ne(&true_label)),
-            BinaryOp::Less => self.emit(abi::branch_lt(&true_label)),
-            BinaryOp::Greater => self.emit(abi::branch_gt(&true_label)),
-            BinaryOp::LessEqual => self.emit(abi::branch_le(&true_label)),
-            BinaryOp::GreaterEqual => self.emit(abi::branch_ge(&true_label)),
-            // Only the six comparisons produce a Boolean; `ir::verify` rejects
-            // every other operator on this path before lowering.
-            BinaryOp::Or
-            | BinaryOp::Xor
-            | BinaryOp::And
-            | BinaryOp::Concat
-            | BinaryOp::Add
-            | BinaryOp::Subtract
-            | BinaryOp::Multiply
-            | BinaryOp::Divide
-            | BinaryOp::Mod
-            | BinaryOp::IntDiv
-            | BinaryOp::Power => {
-                return Err(format!(
-                    "native code plan does not lower comparison operator '{}'",
-                    op.name()
-                ));
-            }
-        }
-        self.emit(abi::move_immediate(&result, "Boolean", "false"));
-        self.emit(abi::branch(&done_label));
-        self.emit(abi::label(&true_label));
-        self.emit(abi::move_immediate(&result, "Boolean", "true"));
-        self.emit(abi::label(&done_label));
+        // plan-171-D: an integer-class comparison value (Boolean, enum
+        // ordinals, …) is `cmp; cset`, not a branch diamond.
+        let cc = signed_condition(op)?;
+        self.emit_pair(abi::compare_and_set(
+            &result,
+            &left_register,
+            &right_register,
+            cc,
+        ));
         Ok(ValueResult {
             origin: None,
             type_: ParameterType::Boolean,
@@ -290,14 +292,21 @@ impl CodeBuilder<'_> {
         // raise ErrOverflow/ErrInvalidFormat like `fixed + float` (bug-816).
         let promoted = promoted_binary_type(BinaryOp::Add, &left.type_, &right.type_);
         let result = self.allocate_register();
-        let true_label = self.label("cmp_true");
-        let done_label = self.label("cmp_done");
+        let text = format!("({} {} {})", left.text, op.name(), right.text);
 
         match &promoted {
             // Money compares as a signed i64 raw (same scale ⇒ raw order = value
-            // order); no promotion, no float path (plan-29-C §4.3).
+            // order); no promotion, no float path (plan-29-C §4.3). plan-171-D:
+            // the value is `cmp; cset`, no branch.
             ParameterType::Byte | ParameterType::Integer | ParameterType::Money => {
-                self.emit(abi::compare_registers(&left.location, &right.location));
+                let cc = signed_condition(op)?;
+                self.emit_pair(abi::compare_and_set(
+                    &result,
+                    &left.location,
+                    &right.location,
+                    cc,
+                ));
+                return Ok(boolean_result(result, text));
             }
             ParameterType::Fixed => {
                 let left_fixed = self.allocate_register();
@@ -315,7 +324,9 @@ impl CodeBuilder<'_> {
                     abi::stack_pointer(),
                     left_fixed_slot,
                 ));
-                self.emit(abi::compare_registers(&left_fixed, &right_fixed));
+                let cc = signed_condition(op)?;
+                self.emit_pair(abi::compare_and_set(&result, &left_fixed, &right_fixed, cc));
+                return Ok(boolean_result(result, text));
             }
             ParameterType::Float => {
                 self.load_numeric_as_double(abi::FP_SCRATCH[0], &left)?;
@@ -329,21 +340,23 @@ impl CodeBuilder<'_> {
             }
         }
 
+        let true_label = self.label("cmp_true");
+        let done_label = self.label("cmp_done");
         // Float comparisons follow IEEE 754 for non-finite operands (plan-17):
         // any relation involving `NaN` is false (and `<>` is true). `fcmp` leaves
         // an unordered result with N clear, C set, Z clear, V set, so `=`/`<>`
         // (EQ/NE) and `>`/`>=` (GT/GE) already fall to the correct side; only `<`
         // and `<=` need the FP conditions `MI`/`LS` rather than the signed
         // `LT`/`LE`, which would wrongly take an unordered NaN as the true side.
-        let is_float = promoted == ParameterType::Float;
+        // Only the Float path reaches here: a float comparison value stays a
+        // branch (plan-171-D Open Decision 1 — x86 needs the parity flag and
+        // AArch64 `mi`/`ls`, which `CondCode` does not carry).
         match op {
             BinaryOp::Equal => self.emit(abi::branch_eq(&true_label)),
             BinaryOp::NotEqual => self.emit(abi::branch_ne(&true_label)),
-            BinaryOp::Less if is_float => self.emit(abi::branch_mi(&true_label)),
-            BinaryOp::Less => self.emit(abi::branch_lt(&true_label)),
+            BinaryOp::Less => self.emit(abi::branch_mi(&true_label)),
             BinaryOp::Greater => self.emit(abi::branch_gt(&true_label)),
-            BinaryOp::LessEqual if is_float => self.emit(abi::branch_ls(&true_label)),
-            BinaryOp::LessEqual => self.emit(abi::branch_le(&true_label)),
+            BinaryOp::LessEqual => self.emit(abi::branch_ls(&true_label)),
             BinaryOp::GreaterEqual => self.emit(abi::branch_ge(&true_label)),
             // Only the six comparisons produce a Boolean; `ir::verify` rejects
             // every other operator on this path before lowering.
@@ -369,11 +382,47 @@ impl CodeBuilder<'_> {
         self.emit(abi::label(&true_label));
         self.emit(abi::move_immediate(&result, "Boolean", "true"));
         self.emit(abi::label(&done_label));
-        Ok(ValueResult {
-            origin: None,
-            type_: ParameterType::Boolean,
-            location: Operand::from(result),
-            text: format!("({} {} {})", left.text, op.name(), right.text),
-        })
+        Ok(boolean_result(result, text))
+    }
+}
+
+/// The signed integer condition of a comparison operator (plan-171-D). The
+/// integer-class operands compare as signed 64-bit values — `Byte` too, whose
+/// zero-extended 0–255 orders the same either way.
+fn signed_condition(op: BinaryOp) -> Result<CondCode, String> {
+    Ok(match op {
+        BinaryOp::Equal => CondCode::Eq,
+        BinaryOp::NotEqual => CondCode::Ne,
+        BinaryOp::Less => CondCode::Lt,
+        BinaryOp::Greater => CondCode::Gt,
+        BinaryOp::LessEqual => CondCode::Le,
+        BinaryOp::GreaterEqual => CondCode::Ge,
+        // Only the six comparisons produce a Boolean; `ir::verify` rejects
+        // every other operator on this path before lowering.
+        BinaryOp::Or
+        | BinaryOp::Xor
+        | BinaryOp::And
+        | BinaryOp::Concat
+        | BinaryOp::Add
+        | BinaryOp::Subtract
+        | BinaryOp::Multiply
+        | BinaryOp::Divide
+        | BinaryOp::Mod
+        | BinaryOp::IntDiv
+        | BinaryOp::Power => {
+            return Err(format!(
+                "native code plan does not lower comparison operator '{}'",
+                op.name()
+            ))
+        }
+    })
+}
+
+fn boolean_result(result: VirtualRegister, text: String) -> ValueResult {
+    ValueResult {
+        origin: None,
+        type_: ParameterType::Boolean,
+        location: Operand::from(result),
+        text,
     }
 }
