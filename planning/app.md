@@ -167,7 +167,7 @@ accept those. So rename the function to say what it returns:
 | --- | --- |
 | macOS, store-signed (sandboxed) | the app container's Documents, `~/Library/Containers/<bundleId>/Data/Documents`, because the sandbox sets `$HOME` to the container |
 | macOS, non-store-signed or console | `~/Documents` |
-| Linux | the desktop's Documents folder from `user-dirs.dirs` (no Linux app sandbox, so always the user's) |
+| Linux | the desktop's Documents folder from `user-dirs.dirs` (always the user's; the Linux sandbox grants it, see `planning/app-linux.md`) |
 | Windows | the user's Documents known folder, following OneDrive (no per-package Documents; see `planning/app-win.md`) |
 
 * The same binary gives either macOS answer: the sandbox comes from the
@@ -231,8 +231,8 @@ directories. It is set by the developer; the compiler does not infer it.
 
 * Windows: each grant becomes an MSIX library capability (`planning/app-win.md`).
   For a full-trust app those are declarations, not a sandbox.
-* Linux has no app sandbox today. The grants are accepted and have no effect
-  there; they will apply to any future sandboxed target.
+* Linux: each grant becomes a `whitelist` line in the generated
+  `profile.firejail`, enforced at startup with Landlock (`planning/app-linux.md`).
 * `user-selected.*` is left out on purpose: MFB has no open/save panel, so it
   could never take effect.
 * With no `grants`, a store build can still read and write
