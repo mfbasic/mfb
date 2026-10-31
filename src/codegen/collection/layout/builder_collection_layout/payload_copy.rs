@@ -633,6 +633,59 @@ impl CodeBuilder<'_> {
         Ok(result)
     }
 
+    /// Reserve then shrink (bug-1009, bug-1010, bug-1011; `mfb spec memory
+    /// collections`, *Capacity Headroom and Growth*): the one shrink-to-fit step a
+    /// builder whose input only BOUNDS its result runs before it returns. Such a
+    /// builder (`filter`, `transform`, the native `toSet` and `merge`) reserves its
+    /// result once at the input-derived bound; the elements it actually produced
+    /// may fill much less of it. When the block in `slot` is not exactly full
+    /// (`capacity != count` or `dataCapacity != dataLength`), it is replaced by its
+    /// [`Self::copy_collection_tight`] — the same tightening every value copy
+    /// gets, so a `Map`/`Set` also gets a count-sized bucket region, marked not
+    /// ready — and the reserved block is freed. A block already exactly full is
+    /// left alone and pays only the two compares.
+    ///
+    /// The tight copy moves every entry and payload byte verbatim, so the old
+    /// block owns nothing the new one does not: only the block itself is freed
+    /// (`emit_shallow_block_free`), whatever the element type. `slot` must hold
+    /// the builder's private, uniquely-owned result.
+    pub(crate) fn emit_shrink_collection_to_fit(
+        &mut self,
+        type_: &ParameterType,
+        slot: usize,
+    ) -> Result<(), String> {
+        let shrink = self.label("shrink_fit_copy");
+        let full = self.label("shrink_fit_full");
+        let block = self.temporary_vreg();
+        let used = self.temporary_vreg();
+        let reserved = self.temporary_vreg();
+        self.emit(abi::load_u64(&block, abi::stack_pointer(), slot));
+        self.emit(abi::load_u64(&used, &block, COLLECTION_OFFSET_COUNT));
+        self.emit(abi::load_u64(&reserved, &block, COLLECTION_OFFSET_CAPACITY));
+        self.emit(abi::compare_registers(&used, &reserved));
+        self.emit(abi::branch_ne(&shrink));
+        self.emit(abi::load_u64(&used, &block, COLLECTION_OFFSET_DATA_LENGTH));
+        self.emit(abi::load_u64(
+            &reserved,
+            &block,
+            COLLECTION_OFFSET_DATA_CAPACITY,
+        ));
+        self.emit(abi::compare_registers(&used, &reserved));
+        self.emit(abi::branch_eq(&full));
+        self.emit(abi::label(&shrink));
+        let source = self.temporary_vreg();
+        self.emit(abi::load_u64(&source, abi::stack_pointer(), slot));
+        let tight = self.copy_collection_tight(type_, &source)?;
+        let tight_slot = self.allocate_stack_object("shrink_fit_result", 8);
+        self.emit(abi::store_u64(&tight, abi::stack_pointer(), tight_slot));
+        self.emit_shallow_block_free(type_, slot)?;
+        let tight = self.temporary_vreg();
+        self.emit(abi::load_u64(&tight, abi::stack_pointer(), tight_slot));
+        self.emit(abi::store_u64(&tight, abi::stack_pointer(), slot));
+        self.emit(abi::label(&full));
+        Ok(())
+    }
+
     /// bug-770 C: the copy of a `List` that is about to be appended to in place —
     /// a working buffer, not a value. Same entries and data as
     /// [`Self::copy_collection_tight`], but the block reserves the headroom

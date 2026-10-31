@@ -394,20 +394,32 @@ One grow keeps allocate-copy-free regardless: the variable-width list `set` repa
 which is not data order once a replaced value has gone to the tail, so compacting in
 place would overwrite payloads not yet moved.
 
-Headroom is retained by working buffers and bounded-output builders; ordinary
-value copies tighten the destination:
+Headroom is retained by working buffers only; bounded-output builders and
+ordinary value copies leave a tight result:
 
 - Because `LookupEntry[capacity]` precedes `Data`, the data region base is
   `header + capacity * entryStride` — **always derive it from `capacity`, never
   from `count`**. With headroom present a `count`-based base reads the spare
   slots as payload bytes.
-- Literals and known-size builders (`transform`/`filter` outputs aside) allocate
-  exactly (`capacity == count`, `dataCapacity == dataLength`) — no headroom where
-  the final size is known up front.
-- A builder whose input only bounds its result allocates once at that bound:
-  native `toSet` (fixed-width elements) reserves `capacity = len(value)`, so a
-  list with duplicates leaves `count < capacity` in the result.
+- Literals and known-size builders allocate exactly (`capacity == count`,
+  `dataCapacity == dataLength`) — no headroom where the final size is known up
+  front.
+- A builder whose input only bounds its result reserves once at that bound and,
+  before it returns, shrinks the result to exactly what it holds
+  (`capacity == count`, `dataCapacity == dataLength`, and for a map or set a
+  bucket region sized for `count`, rebuilt lazily), so nothing input-sized
+  outlives the call. The reservation's peak during the call stays. The builders
+  are `filter` and `transform` (reserving the source's `count` and
+  `dataLength`), native `toSet` over fixed-width elements (`capacity =
+  len(value)`) and the native `merge` (`count(a) + count(b)` entries,
+  `dataLength(a) + dataLength(b)` data bytes). The shrink is the shrink-to-fit
+  copy below, followed by a free of the reserved block; a result that already
+  fills its reservation exactly is returned as it is, with no copy.
+  [[src/codegen/collection/layout/builder_collection_layout/payload_copy.rs:emit_shrink_collection_to_fit]]
+  [[src/codegen/builtins/collections/func_filter.rs:lower_filter]]
+  [[src/codegen/builtins/collections/func_transform.rs:lower_transform]]
   [[src/codegen/builtins/collections/func_to_set.rs:to_set_fast_path]]
+  [[src/codegen/builtins/collections/func_merge.rs:lower_collection_merge_call]]
 - A builder that splits its input sizes each piece from what it holds, never
   from a requested size. The native constant-size `chunks` and `window` builds
   size every inner list from `min(size, remaining)` at run time and pack the
