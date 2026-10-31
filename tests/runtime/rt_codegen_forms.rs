@@ -423,7 +423,12 @@ fn body_from<'a>(function: &'a Value, starts: &dyn Fn(&str) -> bool) -> Vec<&'a 
 
 #[test]
 fn integer_comparison_values_and_min_max_select_without_a_branch() {
-    for target in ["macos-aarch64", "linux-aarch64", "linux-x86_64", "windows-x86_64"] {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
         let (compare, math) = select_dumps(target);
         // Six stored comparisons, six `cmp; cset` pairs (x86-64 encodes each
         // `cset` as `setcc; movzx`, `csel` as `cmovcc`: encode/tests).

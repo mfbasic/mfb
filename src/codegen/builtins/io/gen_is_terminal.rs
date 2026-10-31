@@ -48,14 +48,12 @@ pub(crate) fn lower_is_terminal(
             &mut builder.relocations,
         )?;
         // plan-171-D: `cmp r, #0; cset gt`.
-        builder
-            .instructions
-            .extend(abi::compare_immediate_and_set(
-                RESULT_VALUE_REGISTER,
-                abi::return_register(),
-                "0",
-                crate::arch::ops::CondCode::Gt,
-            ));
+        builder.instructions.extend(abi::compare_immediate_and_set(
+            RESULT_VALUE_REGISTER,
+            abi::return_register(),
+            "0",
+            crate::arch::ops::CondCode::Gt,
+        ));
         builder.instructions.push(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",

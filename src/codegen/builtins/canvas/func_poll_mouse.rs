@@ -342,7 +342,12 @@ pub(crate) fn lower_poll_mouse(
         builder.emit(abi::move_immediate(&bit, "Integer", &mask.to_string()));
         builder.emit(abi::and_registers(&value, &mods, &bit));
         // plan-171-D: `cmp bit, #0; cset ne`.
-        builder.emit_pair(abi::compare_immediate_and_set(&value, &value, "0", crate::arch::ops::CondCode::Ne));
+        builder.emit_pair(abi::compare_immediate_and_set(
+            &value,
+            &value,
+            "0",
+            crate::arch::ops::CondCode::Ne,
+        ));
         builder.emit(abi::store_u64(&value, &event, offset));
     }
 

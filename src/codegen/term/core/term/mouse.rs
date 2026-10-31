@@ -416,8 +416,12 @@ pub(super) fn emit_poll_mouse(
             abi::and_registers(&value, &mods, &bit),
         ]);
         // plan-171-D: `cmp bit, #0; cset ne`.
-        ctx.instructions
-            .extend(abi::compare_immediate_and_set(&value, &value, "0", crate::arch::ops::CondCode::Ne));
+        ctx.instructions.extend(abi::compare_immediate_and_set(
+            &value,
+            &value,
+            "0",
+            crate::arch::ops::CondCode::Ne,
+        ));
         ctx.instructions.push(abi::store_u64(&value, &rec, offset));
     }
 

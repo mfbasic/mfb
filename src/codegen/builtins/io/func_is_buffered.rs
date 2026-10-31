@@ -35,14 +35,12 @@ pub(crate) fn lower_is_buffered(
             ARENA_OUT_ENABLED_OFFSET,
         ));
         // plan-171-D: `cmp enabled, #0; cset ne`.
-        builder
-            .instructions
-            .extend(abi::compare_immediate_and_set(
-                RESULT_VALUE_REGISTER,
-                &v0,
-                "0",
-                crate::arch::ops::CondCode::Ne,
-            ));
+        builder.instructions.extend(abi::compare_immediate_and_set(
+            RESULT_VALUE_REGISTER,
+            &v0,
+            "0",
+            crate::arch::ops::CondCode::Ne,
+        ));
     }
     builder.instructions.extend([
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),

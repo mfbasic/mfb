@@ -324,10 +324,9 @@ mod tests {
     /// plan-171-D: a `cset` is 0 or 1; a `csel` knows what both values agree on.
     #[test]
     fn a_conditional_set_is_one_bit_and_a_select_meets_its_values() {
-        let set = transfer(
-            &CodeInstruction::new("cset").field("cc", "lt"),
-            |_| Known::UNKNOWN,
-        );
+        let set = transfer(&CodeInstruction::new("cset").field("cc", "lt"), |_| {
+            Known::UNKNOWN
+        });
         assert!(set.fits_in(1) && !set.fits_in(0));
         let select = transfer(
             &CodeInstruction::new("csel")

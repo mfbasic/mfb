@@ -247,8 +247,16 @@ smaller larger: -9 9";
 #[test]
 fn conditional_set_and_select_agree_at_every_level() {
     for (name, source, expected) in [
-        ("integer_compare_values_levels", COMPARE_VALUES, COMPARE_VALUES_OUTPUT),
-        ("min_max_abs_clamp_select_levels", MIN_MAX_SELECT, MIN_MAX_SELECT_OUTPUT),
+        (
+            "integer_compare_values_levels",
+            COMPARE_VALUES,
+            COMPARE_VALUES_OUTPUT,
+        ),
+        (
+            "min_max_abs_clamp_select_levels",
+            MIN_MAX_SELECT,
+            MIN_MAX_SELECT_OUTPUT,
+        ),
     ] {
         let project = common::temp_project(name, source);
         let mut wrong = Vec::new();

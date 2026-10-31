@@ -63,9 +63,12 @@ pub(crate) fn lower_has_env(
     // plan-85: getenv's char* return is a C result (`rax`, `%retC`).
     // plan-171-D: `cmp p, #0; cset ne`.
     instructions.extend(match &value {
-        Some(value) => {
-            abi::compare_immediate_and_set(RESULT_VALUE_REGISTER, value, "0", crate::arch::ops::CondCode::Ne)
-        }
+        Some(value) => abi::compare_immediate_and_set(
+            RESULT_VALUE_REGISTER,
+            value,
+            "0",
+            crate::arch::ops::CondCode::Ne,
+        ),
         None => abi::compare_immediate_and_set(
             RESULT_VALUE_REGISTER,
             abi::c_return(0),
