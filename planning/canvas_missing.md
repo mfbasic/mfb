@@ -111,55 +111,22 @@ Open decisions:
 ## Mouse pointer
 
 ```basic
-canvas::setMouse(image AS canvas::Image, hotspot AS vector::Float2) AS Nothing
-canvas::resetMouse() AS Nothing
+canvas::setCursor(image AS canvas::Image, hotspot AS vector::Float2) AS Nothing
+canvas::resetCursor() AS Nothing
 ```
 
-`setMouse` installs a custom pointer image; `resetMouse` restores the system default.
+`setCursor` installs a custom pointer image; `resetCursor` restores the system default.
 Other system pointer kinds are intentionally omitted because they are inconsistent
 across targets.
+
+`setCursor` takes take a copy of the image and no longer relies on the image RES being
+open or in scope. A subsequent `setCursor` or `resetCursor` will free its local copy.
+The local copy is freed and normal cursur restored when the app is closed or canvas mode
+is left.
+
+This is not currently intended for any type of animation though cursor images are small
+and chaning them should be relativly quick even with the mem copy should work.
 
 Open decisions:
 
 - Define hotspot bounds, maximum image size, DPI scaling, alpha, and animation.
-- Define what happens when the active image is closed and when Canvas mode exits.
-- Define errors for a closed image, invalid hotspot, or use outside Canvas mode.
-- Consider `setCursor`/`resetCursor`; those names describe the changed object more clearly.
-
-## 3D object in a 2D scene
-
-```basic
-TYPE canvas::Mesh
-  vertices  AS List OF vector::Float3
-  triangles AS List OF vector::Integer3
-  uv        AS List OF vector::Float2
-  normals   AS List OF vector::Float3
-  colors    AS List OF color::Color
-END TYPE
-
-UNION canvas::Texture
-  canvas::Image
-  Nothing
-END UNION
-
-TYPE canvas::Object3D
-  id         AS String
-  position   AS vector::Float2
-  mesh       AS canvas::Mesh
-  texture    AS canvas::Texture
-  transform  AS canvas::Transform
-END TYPE
-```
-
-This is a 3D mesh embedded in the ordered 2D draw list, not a general 3D world. The
-mesh still has model-space Z; a projection is required to map it into the 2D scene.
-
-Required before planning:
-
-- Choose orthographic or perspective projection, view direction, and how 3D rotation
-  and scale are represented. A 2D `canvas::Transform` cannot provide these alone.
-- Define winding, culling, depth testing, triangle ordering, and transparency.
-- Define flat-light direction, ambient light, and how texture and vertex color combine.
-- Define UV sampling and validation of indices and per-vertex list lengths.
-- Decide whether `Mesh` is a copied value or a resource, and define texture lifetime.
-- Decide whether `Object3D` is a `DrawItem` and how its `id` participates in hit testing.

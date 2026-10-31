@@ -1,11 +1,13 @@
 # bug-1125: `LET xs = []` with no type is accepted, then fails later with an internal error
 
+> **WITHDRAWN (2026-10-31).** Duplicate of **bug-882** (`bugs/bug-882-*.md`): the same `LET xs = []` program and the same internal `List OF Unknown` lowering error. bug-882 stays open and holds the owner decision (reject, with a located diagnostic).
+
 Last updated: 2026-10-26
 Effort: small (≤1h)
 Severity: LOW
 Class: Diagnostics (type inference)
 
-Status: Open
+Status: Withdrawn (duplicate of bug-882)
 Regression Test: —
 
 `mfb man variable` and `mfb man types` say an empty list needs its type spelled.

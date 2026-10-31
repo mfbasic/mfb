@@ -6,6 +6,8 @@ Severity: LOW
 Class: Correctness (owner-confirmed: reject as ambiguous)
 
 Status: Open
+Duplicate report: bug-1125 (withdrawn 2026-10-31, `bugs/completed/`) filed this again and cites `mfb man variable` and `mfb man types`, which say an empty list needs its type spelled.
+
 Regression Test: tests/rt-error/collections/unannotated-empty-list-binding (new) — name suggested
 
 **Owner decision (2026-10-05):** an unannotated empty literal is ambiguous and must fail

@@ -1,11 +1,13 @@
 # bug-1116: `AttributedString & String` reports a mismatch against the internal `#astrings_concat`, with no location
 
+> **WITHDRAWN (2026-10-31).** Duplicate of **bug-887** (`bugs/bug-887-*.md`): the same `a & "y"` repro and the same unlocated `#astrings_concat` message. bug-887 stays open and covers both operand orders.
+
 Last updated: 2026-10-26
 Effort: small (≤1h)
 Severity: LOW
 Class: Diagnostics quality
 
-Status: Open
+Status: Withdrawn (duplicate of bug-887)
 Regression Test: —
 
 `LET b AS AttributedString = a & "y"` is correctly refused, but the message names

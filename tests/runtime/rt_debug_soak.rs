@@ -333,23 +333,32 @@ fn a_thread_copy_back_loop_keeps_live_bytes_constant() {
     );
 }
 
-/// Serve `count` HTTP/1.1 responses with a fixed 6,839-byte body on a loopback port.
-fn serve_http(count: u64) -> u16 {
+/// Serve HTTP/1.1 responses with a fixed 6,839-byte body on a loopback port, for as
+/// long as the test process lives.
+///
+/// The server never stops after the program's `n` requests: other local processes
+/// connect to a freshly opened loopback listener (an IDE detecting dev servers was
+/// seen doing so), so a server that accepts exactly `n` refuses the program's last
+/// connects. Each connection gets its own thread, so a client that sends nothing
+/// cannot hold up the program's next request.
+fn serve_http() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
     let port = listener.local_addr().expect("local addr").port();
     std::thread::spawn(move || {
-        let body = "x".repeat(6839);
-        for _ in 0..count {
-            let Ok((mut stream, _)) = listener.accept() else {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else {
                 return;
             };
-            let mut request = [0u8; 4096];
-            let _ = stream.read(&mut request);
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Type: text/css\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
+            std::thread::spawn(move || {
+                let body = "x".repeat(6839);
+                let mut request = [0u8; 4096];
+                let _ = stream.read(&mut request);
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/css\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            });
         }
     });
     port
@@ -359,7 +368,7 @@ fn serve_http(count: u64) -> u16 {
 #[test]
 fn an_http_read_loop_keeps_live_bytes_constant() {
     let run = |n: u64| {
-        let port = serve_http(n);
+        let port = serve_http();
         let project = common::temp_project(
             "soak_http",
             &format!(
@@ -378,13 +387,14 @@ fn an_http_read_loop_keeps_live_bytes_constant() {
     );
 }
 
-/// Accept `count` connections on a loopback port; write `reply` to each, then close it.
-fn serve_tcp(count: u64, reply: &'static [u8]) -> u16 {
+/// Accept connections on a loopback port for as long as the test process lives; write
+/// `reply` to each, then close it. Never a fixed count — see [`serve_http`].
+fn serve_tcp(reply: &'static [u8]) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
     let port = listener.local_addr().expect("local addr").port();
     std::thread::spawn(move || {
-        for _ in 0..count {
-            let Ok((mut stream, _)) = listener.accept() else {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else {
                 return;
             };
             let _ = stream.write_all(reply);
@@ -405,7 +415,7 @@ fn a_tcp_read_loop_keeps_live_bytes_constant() {
         BLOCK_BOUND,
         "tcp::read leaks its read buffer or tcp::close its socket record (bug-623)",
         |n| {
-            let port = serve_tcp(n, &REPLY);
+            let port = serve_tcp(&REPLY);
             common::temp_project(
                 "soak_tcp_read",
                 &format!(
@@ -427,7 +437,7 @@ fn a_tcp_connect_close_loop_keeps_live_bytes_constant() {
         BLOCK_BOUND,
         "tcp::close leaks the socket record (bug-623)",
         |n| {
-            let port = serve_tcp(n, b"");
+            let port = serve_tcp(b"");
             common::temp_project(
                 "soak_tcp_close",
                 &format!(
@@ -746,7 +756,7 @@ fn a_software_curve_generate_loop_keeps_live_bytes_constant() {
 #[test]
 fn an_http_read_loop_leaves_no_block_behind() {
     let run = |n: u64| {
-        let port = serve_http(n);
+        let port = serve_http();
         let project = common::temp_project(
             "soak_http_exact",
             &format!(
