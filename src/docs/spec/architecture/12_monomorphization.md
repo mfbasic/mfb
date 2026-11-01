@@ -170,8 +170,12 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
 `template_view_type` to invert mangling), and on first use lowers the template
 under the per-parameter substitution after the same total-instantiation budget
 and 256-frame depth cap used for functions. [[src/monomorph/lower/instantiate.rs:instantiate_type]] A constructor
-instantiates its type either from the expected (contextual) type, or by unifying
-field types against the constructor argument types.
+instantiates its type either from the expected (contextual) type, or by binding
+field types against the constructor argument types by the template binding rule:
+each argument against the field it fills — the field it names (a by-field
+constructor, written in any order: `Duo[second := "x", first := 7]` is a
+`Duo OF (Integer, String)`) or, positionally, the field at its index.
+[[src/monomorph/helpers.rs:constructor_arg_field_type]]
 
 ### Where an instantiation is emitted
 

@@ -579,13 +579,18 @@ impl<'a> Monomorphizer<'a> {
                         }
                         TypeDeclKind::Enum => Vec::new(),
                     };
-                    let mut views: Vec<(ParameterType, ParameterType)> = fields
+                    // Each argument meets the field it fills: the one it NAMES (a
+                    // by-field constructor lists them in any order) or its
+                    // position's — the lookup its own expected type used above
+                    // (bug-1136).
+                    let mut views: Vec<(ParameterType, ParameterType)> = lowered_args
                         .iter()
-                        .zip(lowered_args.iter())
-                        .filter_map(|(field, argument)| {
+                        .enumerate()
+                        .filter_map(|(index, argument)| {
+                            let field = constructor_arg_field_type(argument, index, Some(&fields))?;
                             let actual =
                                 self.expression_type(constructor_arg_value(argument), context)?;
-                            Some((field.type_.clone(), actual))
+                            Some((field, actual))
                         })
                         .collect();
                     // The fields bind like a call's parameters (bug-1022). An argument
