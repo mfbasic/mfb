@@ -371,6 +371,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             Ok(Encoded::plain(bytes))
         }
         "add_carry" => enc_add_carry(instruction),
+        "cset" | "csel" => enc_conditional_set_select(instruction),
         "sub_borrow" => enc_sub_borrow(instruction),
         "rorv" => var_shift(instruction, 1), // /1 = ROR
         "lslv" => var_shift(instruction, 4), // /4 = SHL

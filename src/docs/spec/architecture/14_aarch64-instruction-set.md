@@ -87,6 +87,8 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `AddSp` | `add_sp` | `imm` | `0x91000000` | `add_imm(sp,sp,imm)` |
 | `CmpImm` | `cmp_imm` | `lhs`,`rhs` | `0xF100001F` | `subs xzr,Rn,#imm`; falls back to `mov_imm`+`cmp` |
 | `Cmp` | `cmp` | `lhs`,`rhs` | `0xEB00001F` | `subs xzr,Rn,Rm` |
+| `Cset` | `cset` | `dst`,`cc` | `0x9A9F07E0` | `csinc Xd,XZR,XZR,!cc`; see *Worked encodings* (plan-171-D) |
+| `Csel` | `csel` | `dst`,`lhs`,`rhs`,`cc` | `0x9A800000` | `csel Xd,Xn(lhs),Xm(rhs),cc` |
 | `BranchEq` | `b.eq` | `target` | `0x54000000` | cond=`0`; `imm19<<5`; label-patched |
 | `BranchNe` | `b.ne` | `target` | `0x54000001` | cond=`1` |
 | `BranchGe` | `b.ge` | `target` | `0x5400000A` | cond=`a` |
@@ -377,6 +379,29 @@ after the last selection, by the Level-1 row "Compare-with-zero branch
 them. [[src/optimizer/opt2/cbranch.rs:form]] [[src/codegen/engine/regalloc/mod.rs:allocate]]
 Each form's word is pinned against Apple clang's assembler.
 [[src/arch/aarch64/encode/tests/zero_bit_branches.rs:encodes_every_zero_and_bit_branch_form]]
+
+### `cset`/`csel` — conditional set and select
+
+`emit_conditional_set_select` writes one word for each (plan-171-D). `cset Xd, cc`
+is the alias `csinc Xd, XZR, XZR, invert(cc)`: `0x9A800400 | (31 << 16) |
+(cond << 12) | (31 << 5) | Rd`. `csel Xd, Xn, Xm, cc` is `0x9A800000 | (Rm << 16)
+| (cond << 12) | (Rn << 5) | Rd`, `Rn` the `lhs` (taken when `cc` holds) and `Rm`
+the `rhs`. `cond` is the A64 condition field (`eq` 0, `ne` 1, `hs` 2, `lo` 3,
+`hi` 8, `ls` 9, `ge` 10, `lt` 11, `gt` 12, `le` 13). Register 31 is XZR in every
+field of this class, so an `sp`-spelled operand is refused.
+[[src/arch/aarch64/encode/emitter/scalar.rs:emit_conditional_set_select]]
+
+```text
+cset x3, lt                  ; csinc x3, xzr, xzr, ge   (ge = 10)
+  0x9A800400 | (31 << 16) | (10 << 12) | (31 << 5) | 3  = 0x9A9FA7E3
+csel x9, x10, x11, lt        ; lt = 11
+  0x9A800000 | (11 << 16) | (11 << 12) | (10 << 5) | 9  = 0x9A8BB149
+```
+
+Both read the flags and write none; they always follow their `cmp`/`cmp_imm`
+(see `mfb spec architecture mir-instruction-set`). The words are pinned against
+Apple clang's assembler.
+[[src/arch/aarch64/encode/tests/conditional.rs:encodes_every_condition_of_cset_as_clang_does]]
 
 ### `umulh` — single-word data op
 

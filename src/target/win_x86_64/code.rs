@@ -4522,7 +4522,7 @@ mod c_result_tests {
         }
     }
 
-    /// bug-1143: the `fs` open helpers read the handle from `c_return(0)` (`rax`),
+    /// bug-1147: the `fs` open helpers read the handle from `c_return(0)` (`rax`),
     /// and `emit_create_file_w` frees its path buffer after `CreateFileW`, through
     /// `_mfb_arena_free`, whose x86 `udiv`/`mul` stage through `rax`. So after the
     /// LAST call in each open seam, `c_return(0)` must be reloaded; before the fix
@@ -4565,7 +4565,7 @@ mod c_result_tests {
             assert!(
                 reloaded,
                 "{name}: c_return(0) is not reloaded after its last call, so the open \
-                 helper reads a clobbered rax as the HANDLE (bug-1143)"
+                 helper reads a clobbered rax as the HANDLE (bug-1147)"
             );
         }
     }

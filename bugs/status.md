@@ -43,7 +43,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 8 (bug-staging-27, list fixed 2026-10-31):** 1131 (owner: fix the test, keep the spec), 864 + 1137 (owner:
   measure every key type on all three platforms first, report the table; 1137 documented as a Windows limitation),
   1120, 1121, 1124. Nothing else joins it.
-  Owner 2026-10-31 (unprompted): 1143 (HIGH, Windows file handles) and 1124 (448 -> ErrAccessDenied) rejoin phase 8.
+  Owner 2026-10-31 (unprompted): 1147 (HIGH, Windows file handles) and 1124 (448 -> ErrAccessDenied) rejoin phase 8.
 * Phase 9 (next): the next MED rows in table order (1115, 1038, 1039, 1136, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
@@ -138,8 +138,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 980    | SECURITY | the HTTP chunked decoder accepts framing llhttp (and RFC 9112) rejects (builds on 859's rule) |
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
-| [ ]  | 1132   | LOW      | `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process probing new loopback ports (flake: 77070008 vs 77050008) |
-| [ ]  | 1142   | MED      | Windows TLS uses the legacy `SCHANNEL_CRED`, so `tls::listen` (measured) and `tls::connect` (code) never negotiate TLS 1.3; macOS and Linux do |
+| [ ]  | 1141   | LOW      | `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process probing new loopback ports (flake: 77070008 vs 77050008) |
+| [ ]  | 1146   | MED      | Windows TLS uses the legacy `SCHANNEL_CRED`, so `tls::listen` (measured) and `tls::connect` (code) never negotiate TLS 1.3; macOS and Linux do |
 | [ ]  | 865    | LOW      | http server emits the handler's stale reason phrase (`418 OK` from the spec's own teapot example) and any status integer verbatim (`HTTP/1.1 -5 OK`, `1000`, `0`) |
 | [ ]  | 866    | LOW      | `http` route `:name` binds an empty segment — `/t/:id` matches `/t//` with `id = ""` |
 | [ ]  | 867    | LOW      | the http server's 8 KiB-line and 100-field caps are enforced only after the head is complete |
@@ -201,6 +201,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1142   | MED      | a worker cancelled because `main` returned still prints its `ErrInterrupted` report (owner: exit-cancelled workers are silent and die ASAP; spec error-model §8.7 needs the exception) |
 | [ ]  | 1035   | MED      | a function's emitted code is quadratic in its fallible statements (every exit path repeats the cleanup) and the compiler holds about 700 bytes per instruction, so 150 inline TRAPs peak at 1.14 GB (what bug-860 left; owner decided: share cleanup tails, which moves goldens, and cut the allocator's memory) |
 | [ ]  | 838    | LOW      | `ErrStackOverflow` carries `source.line = 0`, `source.char = 0` — no usable origin location |
 | [ ]  | 1134   | MED      | an inline `TRAP` over a collection literal holding recursive values (`[t] TRAP(e)`, `t` a recursive record) leaks two blocks per element per evaluation |
@@ -301,7 +302,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1059   | MED      | two GPU text tests in `rt_canvas_font` fail with main's compiler on the development Mac (6 of 6 runs on 2026-10-11; they passed in the batch 20 gate hours earlier, 5 of 5 times on 2026-10-12, and all 61 tests pass at main `9494e20a3` on 2026-10-31; cause not traced; the same two tests as bug-1024, closed in `bugs/completed/`) |
-| [ ]  | 1139   | LOW      | `rt_http_close_delimited_body` fails all five tests intermittently: the client cannot connect to the test's own loopback listener (fails on 51325db61 too) |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
 | [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |

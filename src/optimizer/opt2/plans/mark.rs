@@ -102,6 +102,9 @@ pub(crate) fn flag_preserving(instruction: &CodeInstruction) -> bool {
             .get("src")
             .is_some_and(|src| src != crate::target::shared::abi::ZERO_SPELLING),
         CodeOp::MovImm | CodeOp::Label => true,
+        // plan-171-D: they read the flags and write none — AArch64 `csinc`/
+        // `csel`; x86-64 `setcc`, `movzx`, `mov`, `cmovcc`.
+        CodeOp::Cset | CodeOp::Csel => true,
         // plan-171-B: read no flags, but x86-64 encodes `tbz`/`tbnz` as
         // `test`/`bt` + `jcc`, which write EFLAGS — not portable.
         CodeOp::Cbz | CodeOp::Cbnz | CodeOp::Tbz | CodeOp::Tbnz => false,
@@ -150,7 +153,12 @@ pub(crate) fn mark_live(
     let mut vreg_defs: HashMap<(RegClass, u32), Vec<usize>> = HashMap::new();
     let mut removable = vec![false; n];
     for (i, instruction) in instructions.iter().enumerate() {
-        if !removable_op(instruction.op) {
+        // plan-171-D: a dead `cset`/`csel` may go too. It is not in
+        // `removable_op` — that whitelist also licenses moving and numbering an
+        // instruction, and a flag reader must stay right after its compare and
+        // is not a function of its fields — but deleting one changes nothing
+        // else. Its compare stays (compares are never removable).
+        if !removable_op(instruction.op) && !matches!(instruction.op, CodeOp::Cset | CodeOp::Csel) {
             continue;
         }
         // Removable only when every def is a virtual register (a physical def

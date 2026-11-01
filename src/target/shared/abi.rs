@@ -1245,6 +1245,92 @@ pub(crate) fn compare_registers(lhs: impl Into<Reg>, rhs: impl Into<Reg>) -> Cod
         .field("rhs", reg(rhs))
 }
 
+/// plan-171-D: `dst = (lhs <cc> rhs) ? 1 : 0` — the compare and the `cset` that
+/// reads it, built together because `lower_to_mir` must find them adjacent to
+/// fuse them into the flagless `set_cc` (riscv64 cannot select one alone; see
+/// `mir::assert_flag_readers_fused`). Emit both, in order, with nothing between.
+#[track_caller]
+pub(crate) fn compare_and_set(
+    dst: impl Into<Reg>,
+    lhs: impl Into<Reg>,
+    rhs: impl Into<Reg>,
+    cc: crate::arch::ops::CondCode,
+) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
+    [compare_registers(lhs, rhs), conditional_set(dst, cc)]
+}
+
+/// [`compare_and_set`] against an immediate (`cmp_imm`; on x86-64 it must fit a
+/// sign-extended imm32, on AArch64 the `cmp` immediate forms).
+#[track_caller]
+pub(crate) fn compare_immediate_and_set(
+    dst: impl Into<Reg>,
+    lhs: impl Into<Reg>,
+    rhs: &str,
+    cc: crate::arch::ops::CondCode,
+) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
+    [compare_immediate(lhs, rhs), conditional_set(dst, cc)]
+}
+
+/// plan-171-D: `dst = (lhs <cc> rhs) ? if_true : if_false` — the compare and the
+/// `csel` that reads it (see [`compare_and_set`] for why they are one
+/// constructor). Neither value may be the zero token: x86-64 has no zero
+/// register to `cmov` from.
+#[track_caller]
+pub(crate) fn compare_and_select(
+    dst: impl Into<Reg>,
+    lhs: impl Into<Reg>,
+    rhs: impl Into<Reg>,
+    if_true: impl Into<Reg>,
+    if_false: impl Into<Reg>,
+    cc: crate::arch::ops::CondCode,
+) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
+    [
+        compare_registers(lhs, rhs),
+        conditional_select(dst, if_true, if_false, cc),
+    ]
+}
+
+/// [`compare_and_select`] against an immediate.
+#[track_caller]
+pub(crate) fn compare_immediate_and_select(
+    dst: impl Into<Reg>,
+    lhs: impl Into<Reg>,
+    rhs: &str,
+    if_true: impl Into<Reg>,
+    if_false: impl Into<Reg>,
+    cc: crate::arch::ops::CondCode,
+) -> [CodeInstruction; 2] {
+    crate::optimizer::stats::count_conditional_sets(1);
+    [
+        compare_immediate(lhs, rhs),
+        conditional_select(dst, if_true, if_false, cc),
+    ]
+}
+
+#[track_caller]
+fn conditional_set(dst: impl Into<Reg>, cc: crate::arch::ops::CondCode) -> CodeInstruction {
+    CodeInstruction::new("cset")
+        .field("dst", reg(dst))
+        .field("cc", cc.name())
+}
+
+#[track_caller]
+fn conditional_select(
+    dst: impl Into<Reg>,
+    if_true: impl Into<Reg>,
+    if_false: impl Into<Reg>,
+    cc: crate::arch::ops::CondCode,
+) -> CodeInstruction {
+    CodeInstruction::new("csel")
+        .field("dst", reg(dst))
+        .field("lhs", reg(if_true))
+        .field("rhs", reg(if_false))
+        .field("cc", cc.name())
+}
+
 #[track_caller]
 pub(crate) fn branch_eq(target: &str) -> CodeInstruction {
     CodeInstruction::new("b.eq").field("target", target)

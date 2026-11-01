@@ -105,12 +105,22 @@ The mutex and the eight condition variables are initialized (`pthread_*_init`) b
 
 ## The block arena
 
-The block arena is an ordinary arena state (`ARENA_STATE_SIZE` bytes, a heap block,
-zeroed) on one of the thread's two arena slices, whose blocks `_mfb_arena_alloc`
+The block arena is an ordinary arena state (a heap block, zeroed) on one of the
+thread's two arena slices, whose blocks `_mfb_arena_alloc`
 commits on demand and `_mfb_arena_destroy` decommits. Every value that crosses between the two threads is deep-copied into it —
 the seed at start, each message at its enqueue, the worker's result at its exit — so
 nothing either thread reads lives in the other thread's arena.
 [[src/codegen/runtime/thread/control_block.rs:lower_thread_block_arena_create]]
+
+The state is `ARENA_STATE_SIZE` bytes in a program that links no native library.
+One that does extends it through its last `LINK`/`FREE` pointer slot, at the slots'
+usual offsets (`ENTRY_GLOBALS_OFFSET + slot * 8`), and `thread::start` copies the
+starting thread's resolved pointers into them. A drop run in the block arena closes
+an unaccepted user resource through its `LINK` close op, and that thunk loads its
+target from its slot off the arena register. The other global slots stay zero: no
+copy or drop function reads them.
+[[src/codegen/runtime/thread/control_block.rs:lower_thread_block_arena_create]]
+[[src/codegen/runtime/thread/control_block.rs:lower_thread_block_release]]
 
 A copy into it runs under the block lock with the pinned arena register pointed at
 the block arena for the length of one call, and restored afterwards

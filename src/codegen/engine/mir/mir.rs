@@ -152,6 +152,10 @@ mir_ops!(
         // plan-171-C: the logical immediates — produced only with a value the
         // active backend encodes (`Backend::logical_immediate_encodable`).
         AndImm, OrrImm, EorImm,
+        // plan-171-D: a conditional set/select reached without its compare
+        // directly before it — legal only after register allocation, where
+        // spill code may sit between the two (`select_riscv64` refuses it).
+        Cset, Csel,
         BranchEq, BranchNe, BranchGe, BranchLt, BranchGt, BranchLe, BranchVc, BranchVs, BranchHi,
         BranchLo, BranchMi, BranchLs, Branch, BranchSelf, Ret,
         // x86-only float-compare branches, synthesized by `select_x86` *after*
@@ -315,6 +319,15 @@ mir_ops!(
         // carry; Linux/rv64 return `-errno` and compare). [`select_aarch64`](crate::arch::aarch64::select::select_aarch64)
         // expands it back to the exact `svc; b.<carry>` byte-for-byte.
         SyscallBr => "syscall_br",
+        // Flagless compare-and-set / compare-and-select (plan-171-D): an
+        // integer `cmp`/`cmp_imm` plus the `cset`/`csel` that reads its
+        // condition, one op so the MIR keeps no flag dependency. The `cond`
+        // field carries the reader's mnemonic (`cset`/`csel`), the reader's
+        // `dst`, `cc` (and for a select its `lhs`/`rhs` values) follow it.
+        SetCc => "set_cc",
+        SetCcImm => "set_cc_imm",
+        SelCc => "sel_cc",
+        SelCcImm => "sel_cc_imm",
     }
     expand {
         // PC-relative symbol address (`mir.md §4`): one neutral op for the
@@ -431,7 +444,41 @@ pub(crate) fn fused_setter_codeop(op: MirOp) -> Option<CodeOp> {
         MirOp::AddOvf => Some(CodeOp::Adds),
         MirOp::SubOvf => Some(CodeOp::Subs),
         MirOp::SyscallBr => Some(CodeOp::Svc),
+        MirOp::SetCc | MirOp::SelCc => Some(CodeOp::Cmp),
+        MirOp::SetCcImm | MirOp::SelCcImm => Some(CodeOp::CmpImm),
         _ => None,
+    }
+}
+
+/// plan-171-D: the fused compare-and-set/select op an integer compare and the
+/// `cset`/`csel` directly after it fold into, or `None` for any other pair.
+fn fused_reader_variant(setter: CodeOp, reader: CodeOp) -> Option<MirOp> {
+    Some(match (setter, reader) {
+        (CodeOp::Cmp, CodeOp::Cset) => MirOp::SetCc,
+        (CodeOp::CmpImm, CodeOp::Cset) => MirOp::SetCcImm,
+        (CodeOp::Cmp, CodeOp::Csel) => MirOp::SelCc,
+        (CodeOp::CmpImm, CodeOp::Csel) => MirOp::SelCcImm,
+        _ => return None,
+    })
+}
+
+/// plan-171-D: panic if a `cset`/`csel` in a **pre-allocation** MIR stream was
+/// not fused with its compare. The builders emit the pair together
+/// (`abi::compare_and_set` / `abi::compare_and_select`), so an unfused reader
+/// means a producer split them — and riscv64, which has no flags, cannot select
+/// one. After allocation the pair may legitimately be split by spill code
+/// (flag-preserving on AArch64 and x86-64), which is why the check lives at the
+/// pre-allocation seams, not in [`lower_to_mir`].
+pub(crate) fn assert_flag_readers_fused(instructions: &[MirInstruction], symbol: &str) {
+    if let Some(reader) = instructions
+        .iter()
+        .find(|instruction| matches!(instruction.op, MirOp::Cset | MirOp::Csel))
+    {
+        panic!(
+            "`{}` in `{symbol}` is not directly preceded by its `cmp`/`cmp_imm`: build the \
+             pair with abi::compare_and_set / abi::compare_and_select (plan-171-D)",
+            reader.op.mnemonic()
+        );
     }
 }
 
@@ -581,6 +628,23 @@ pub(crate) fn lower_to_mir_owned(mut instructions: Vec<CodeInstruction>) -> Vec<
                     continue;
                 }
             }
+        }
+        if let Some(reader_op) = instructions
+            .get(i + 1)
+            .and_then(|next| fused_reader_variant(setter_op, next.op))
+        {
+            // plan-171-D: `cmp; cset|csel` → one flagless op. A reader never
+            // shares its compare with a following branch: the builders emit
+            // the pair alone, so a later branch on the same flags (if any)
+            // stays a mirror op.
+            out.push(fuse(
+                reader_op,
+                &instructions[i].fields,
+                &instructions[i + 1],
+                false,
+            ));
+            i += 2;
+            continue;
         }
         if let Some(fused_op) = fused_variant(setter_op) {
             if instructions

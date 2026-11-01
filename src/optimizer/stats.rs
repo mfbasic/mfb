@@ -205,6 +205,8 @@ pub(super) static COMPARE_BRANCHES: AtomicU64 = AtomicU64::new(0);
 /// `and`/`orr`/`eor` pairs turned into one `and_imm`/`orr_imm`/`eor_imm`, by
 /// `opt2::logimm::combine` and `combine_final`.
 pub(super) static LOGICAL_IMMEDIATES: AtomicU64 = AtomicU64::new(0);
+/// plan-171-D: compare-and-set/select pairs the code generators emitted.
+pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -396,6 +398,10 @@ pub(crate) fn count_compare_branches(fired: u64) {
 
 pub(crate) fn count_logical_immediates(fired: u64) {
     add(&LOGICAL_IMMEDIATES, fired);
+}
+
+pub(crate) fn count_conditional_sets(fired: u64) {
+    add(&CONDITIONAL_SETS, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

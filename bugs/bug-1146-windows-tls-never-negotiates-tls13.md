@@ -1,4 +1,4 @@
-# bug-1142: Windows TLS uses the legacy `SCHANNEL_CRED`, so it never negotiates TLS 1.3 (macOS and Linux do)
+# bug-1146: Windows TLS uses the legacy `SCHANNEL_CRED`, so it never negotiates TLS 1.3 (macOS and Linux do)
 
 Last updated: 2026-10-31
 Effort: medium (1h–2h)

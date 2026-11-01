@@ -95,6 +95,11 @@ fn build_project(root: &Path, cert: &Path, key: &Path) -> PathBuf {
     // union; STATE is default-inited at the bind, then mutated, then the live
     // handle is used for real TLS I/O — the exact sequence that SIGSEGV'd
     // pre-plan-80.
+    // `serveOnce` loops on the one listener until a connection completes the TLS
+    // handshake: another local process (the T3 Code app) probes every new loopback
+    // port with a plain `GET /`, a ClientHello or a silent connect, and a single
+    // `tls::accept` would be spent on that probe (the failed handshake is
+    // TRAPped and the loop accepts again).
     let source = format!(
         "IMPORT collections\nIMPORT tcp\nIMPORT tls\n\n\
          TYPE PendingState\n\
@@ -106,19 +111,24 @@ fn build_project(root: &Path, cert: &Path, key: &Path) -> PathBuf {
         \x20 tls::Socket\n\
          END UNION\n\n\
          FUNC serveOnce(listener AS tls::Listener) AS Integer\n\
-        \x20 RES client AS Stream STATE PendingState = tls::accept(listener)\n\
-        \x20 client.state.sentAll = TRUE\n\
-        \x20 client.state.raw = collections::append(client.state.raw, toByte(65))\n\
-        \x20 client.state.raw = collections::append(client.state.raw, toByte(66))\n\
-        \x20 client.state.raw = collections::append(client.state.raw, toByte(67))\n\
-        \x20 client.state.raw = collections::append(client.state.raw, toByte(68))\n\
-        \x20 client.state.raw = collections::append(client.state.raw, toByte(69))\n\
-        \x20 MATCH client\n\
-        \x20   CASE tls::Socket(t)\n\
-        \x20     tls::write(t, client.state.raw)\n\
-        \x20   CASE tcp::Socket(p)\n\
-        \x20     tcp::write(p, client.state.raw)\n\
-        \x20 END MATCH\n\
+        \x20 DO\n\
+        \x20   RES client AS Stream STATE PendingState = tls::accept(listener, 5000) TRAP(e)\n\
+        \x20     CONTINUE DO\n\
+        \x20   END TRAP\n\
+        \x20   client.state.sentAll = TRUE\n\
+        \x20   client.state.raw = collections::append(client.state.raw, toByte(65))\n\
+        \x20   client.state.raw = collections::append(client.state.raw, toByte(66))\n\
+        \x20   client.state.raw = collections::append(client.state.raw, toByte(67))\n\
+        \x20   client.state.raw = collections::append(client.state.raw, toByte(68))\n\
+        \x20   client.state.raw = collections::append(client.state.raw, toByte(69))\n\
+        \x20   MATCH client\n\
+        \x20     CASE tls::Socket(t)\n\
+        \x20       tls::write(t, client.state.raw)\n\
+        \x20     CASE tcp::Socket(p)\n\
+        \x20       tcp::write(p, client.state.raw)\n\
+        \x20   END MATCH\n\
+        \x20   EXIT DO\n\
+        \x20 LOOP UNTIL FALSE\n\
         \x20 RETURN 0\n\
          END FUNC\n\n\
          FUNC main AS Integer\n\

@@ -1,0 +1,24 @@
+$ mfb build -ast -ir tests/rt-behavior/math/min-max-abs-clamp-select
+Wrote AST to tests/rt-behavior/math/min-max-abs-clamp-select/min_max_abs_clamp_select.ast
+Wrote IR to tests/rt-behavior/math/min-max-abs-clamp-select/min_max_abs_clamp_select.ir
+[exit 0]
+$ mfb build tests/rt-behavior/math/min-max-abs-clamp-select
+Wrote executable to tests/rt-behavior/math/min-max-abs-clamp-select/build/min_max_abs_clamp_select.out
+[exit 0]
+$ tests/rt-behavior/math/min-max-abs-clamp-select/build/min_max_abs_clamp_select.out
+int 3 -4: -4 3 3
+int -4 3: -4 3 4
+int 5 5: 5 5 5
+int 0 0: 0 0 0
+int max min: -9223372036854775808 9223372036854775807 9223372036854775807
+int min+1: 9223372036854775807
+fixed -2.5 1.25: -2.50 1.25 2.50
+fixed 1.25 -2.5: -2.50 1.25 1.25
+money -3.10 2.00: -3.10 2.00 3.10
+money 2.00 -3.10: -3.10 2.00 2.00
+clamp int: 0 10 7 0 10 4
+clamp int extremes: -1 1
+clamp fixed: 0.25 0.75 0.50
+clamp money: 0.00 5.00 2.50
+smaller larger: -9 9
+[exit 0]

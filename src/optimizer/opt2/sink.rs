@@ -275,7 +275,12 @@ fn memory_quiet(instructions: &[CodeInstruction], from: usize, to: usize) -> boo
         removable_op(instruction.op)
             || matches!(
                 instruction.op,
-                CodeOp::Cmp | CodeOp::CmpImm | CodeOp::Label | CodeOp::LdrU64
+                CodeOp::Cmp
+                    | CodeOp::CmpImm
+                    | CodeOp::Cset
+                    | CodeOp::Csel
+                    | CodeOp::Label
+                    | CodeOp::LdrU64
             )
     })
 }

@@ -76,6 +76,9 @@ so they run at every level including `-O0`:
   single literal; unfolded it would overflow at runtime.
 - **Branch relaxation** — out-of-range conditional branches get veneers so
   large functions assemble at all.
+- **Conditional set and select** — an integer comparison kept as a value, and
+  `math::min`/`max`/`abs`/`clamp`, compute their result without a branch (the
+  "Conditional set/select" row above); the program behaves the same either way.
 - **Choosing machine instructions and assigning registers** — the backbone every
   build needs; only their optional refinements ride the dial.
 

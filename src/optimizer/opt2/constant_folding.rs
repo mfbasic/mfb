@@ -137,6 +137,9 @@ pub(super) fn fold_one(
                 _ => Step::Barrier,
             };
         }
+        // plan-171-D: a conditional set/select defines exactly `dst` (its value
+        // comes from the flags, which this folder does not model).
+        CodeOp::Cset | CodeOp::Csel => return Step::KillDst,
         _ => return Step::Barrier,
     };
     match (dst(), folded) {

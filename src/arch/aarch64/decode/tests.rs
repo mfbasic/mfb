@@ -133,6 +133,27 @@ fn table() -> Vec<Case> {
             ],
             vec!["eor    x3, x4, #0xffffffff00000000"],
         ),
+        // plan-171-D: the conditional set (its `csinc` alias) and select.
+        (
+            "cset",
+            vec![("dst", "x3"), ("cc", "lt")],
+            vec!["cset   x3, lt"],
+        ),
+        (
+            "cset",
+            vec![("dst", "x11"), ("cc", "ls")],
+            vec!["cset   x11, ls"],
+        ),
+        (
+            "csel",
+            vec![("dst", "x9"), ("lhs", "x10"), ("rhs", "x11"), ("cc", "lt")],
+            vec!["csel   x9, x10, x11, lt"],
+        ),
+        (
+            "csel",
+            vec![("dst", "x3"), ("lhs", "x4"), ("rhs", "xzr"), ("cc", "hi")],
+            vec!["csel   x3, x4, xzr, hi"],
+        ),
         ("mul", three("x0", "x1", "x2"), vec!["mul    x0, x1, x2"]),
         ("smulh", three("x0", "x1", "x2"), vec!["smulh  x0, x1, x2"]),
         ("umulh", three("x0", "x1", "x2"), vec!["umulh  x0, x1, x2"]),

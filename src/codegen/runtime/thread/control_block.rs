@@ -524,8 +524,20 @@ pub(crate) fn lower_thread_table_release(
 /// each block arena poisons with a distinct stream), and — in a `--debug` build —
 /// registered in the arena registry as a `block` arena. No chunk is mapped until the
 /// first allocation.
+///
+/// bug-1140: `link_slots` is the program's `LINK`/`FREE` pointer slots (global slot
+/// indices, empty when it links no native library). The final release drops a
+/// resource nobody accepted with the arena register on this state, and a user
+/// resource's close op is a `LINK` thunk, which loads its target from its slot at
+/// `ENTRY_GLOBALS_OFFSET + slot * 8` off that register. So the state reaches through
+/// the last `LINK` slot and carries the calling thread's resolved pointers, copied
+/// from the arena register's state (the starting thread's, whose own entry or
+/// trampoline ran `_mfb_linker_init`); `dlsym` addresses are process-wide, so the copy
+/// is the value a fresh resolve would write. Every other global slot below them stays
+/// zero: nothing run in a block arena (a copy or a drop function) reads one.
 pub(crate) fn lower_thread_block_arena_create(
     debug_arena_registry: bool,
+    link_slots: std::ops::Range<usize>,
     platform_imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
 ) -> Result<CodeFunction, String> {
@@ -533,13 +545,20 @@ pub(crate) fn lower_thread_block_arena_create(
     const LOCALS: usize = 16;
     const STATE: usize = 8;
     let zero = format!("{symbol}_zero");
+    let link_copy = format!("{symbol}_link_copy");
     let oom = format!("{symbol}_oom");
     let done = format!("{symbol}_done");
+    let global_offset = |slot: usize| ENTRY_GLOBALS_OFFSET + slot * 8;
+    let state_size = if link_slots.is_empty() {
+        ARENA_STATE_SIZE
+    } else {
+        global_offset(link_slots.end)
+    };
     let mut vregs = Vregs::new();
     let r = &ThreadVregs::mint(&mut vregs);
     let mut instructions = vec![
         abi::label("entry"),
-        abi::move_immediate(abi::c_arg(0), "Integer", &ARENA_STATE_SIZE.to_string()),
+        abi::move_immediate(abi::c_arg(0), "Integer", &state_size.to_string()),
     ];
     let mut relocations = Vec::new();
     platform.emit_heap_alloc(
@@ -553,13 +572,30 @@ pub(crate) fn lower_thread_block_arena_create(
         abi::branch_eq(&oom),
         abi::store_u64(abi::c_return(0), abi::stack_pointer(), STATE),
         abi::move_register(&r.v9, abi::c_return(0)),
-        abi::add_immediate(&r.v10, &r.v9, ARENA_STATE_SIZE),
+        abi::add_immediate(&r.v10, &r.v9, state_size),
         abi::label(&zero),
         abi::store_u64(abi::ZERO, &r.v9, 0),
         abi::add_immediate(&r.v9, &r.v9, 8),
         abi::compare_registers(&r.v9, &r.v10),
         abi::branch_lo(&zero),
     ]);
+    if !link_slots.is_empty() {
+        // Copy the `LINK`/`FREE` slots word by word: `v11` walks the caller's state
+        // (the arena register), `v9` the new one, `v10` ends the new one.
+        let first = global_offset(link_slots.start);
+        instructions.extend([
+            abi::load_u64(&r.v9, abi::stack_pointer(), STATE),
+            abi::add_immediate(&r.v9, &r.v9, first),
+            abi::add_immediate(&r.v11, ARENA_STATE_REGISTER, first),
+            abi::label(&link_copy),
+            abi::load_u64(&r.v12, &r.v11, 0),
+            abi::store_u64(&r.v12, &r.v9, 0),
+            abi::add_immediate(&r.v11, &r.v11, 8),
+            abi::add_immediate(&r.v9, &r.v9, 8),
+            abi::compare_registers(&r.v9, &r.v10),
+            abi::branch_lo(&link_copy),
+        ]);
+    }
     if debug_arena_registry {
         instructions.extend([
             abi::load_u64(abi::c_arg(0), abi::stack_pointer(), STATE),

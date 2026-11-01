@@ -531,7 +531,7 @@ pub(crate) fn lower_tls_listen(
         // grbitEnabledProtocols = SP_PROT_TLS1_2_SERVER (0x400). plan-66-F pinned TLS
         // 1.2 when the key was a legacy CryptoAPI key, which cannot sign RSA-PSS. The
         // key is a CNG key now (bug-864), but this legacy SCHANNEL_CRED never
-        // negotiates TLS 1.3 anyway: that is bug-1142, a separate change.
+        // negotiates TLS 1.3 anyway: that is bug-1146, a separate change.
         abi::move_immediate(&v9, "Integer", "1024"),
         abi::store_u32(&v9, &v18, stl::SC_CRED + 56),
         abi::move_immediate(&v9, "Integer", "4194304"), // SCH_USE_STRONG_CRYPTO 0x400000

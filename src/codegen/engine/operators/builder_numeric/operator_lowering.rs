@@ -47,8 +47,8 @@ impl CodeBuilder<'_> {
         let result = self.allocate_register();
         let right_label = self.label("bool_and_right");
         let done_label = self.label("bool_and_done");
-        self.emit(abi::compare_immediate(&left.location, "0"));
-        self.emit(abi::branch_ne(&right_label));
+        // plan-171-D: a comparison left operand branches on its own flags.
+        self.emit_branch_if(&left.location, &right_label);
         self.emit(abi::move_immediate(&result, "Boolean", "false"));
         self.emit(abi::branch(&done_label));
         self.emit(abi::label(&right_label));
@@ -72,8 +72,7 @@ impl CodeBuilder<'_> {
         let result = self.allocate_register();
         let right_label = self.label("bool_or_right");
         let done_label = self.label("bool_or_done");
-        self.emit(abi::compare_immediate(&left.location, "0"));
-        self.emit(abi::branch_eq(&right_label));
+        self.emit_branch_unless(&left.location, &right_label, None);
         self.emit(abi::move_immediate(&result, "Boolean", "true"));
         self.emit(abi::branch(&done_label));
         self.emit(abi::label(&right_label));

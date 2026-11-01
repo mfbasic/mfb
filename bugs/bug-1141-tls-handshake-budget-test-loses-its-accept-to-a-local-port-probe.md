@@ -1,4 +1,4 @@
-# bug-1132: `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process's port probe
+# bug-1141: `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process's port probe
 
 Last updated: 2026-10-31
 Effort: small (< 1h)
@@ -54,3 +54,9 @@ port as soon as it is printed must turn the test red deterministically.
 
 - The probe reproduction is red before, green after.
 - `cargo test --test rt_tls_accept_handshake_budget` and the full workspace suite.
+
+**Same class, second test (2026-11-01).** `tests/net/rt_http_tls_handshake_failure_costs_one_connection.rs`
+(`handshake_failure_costs_one_connection_not_the_loop`, the MFB program is the TLS server and the test
+counts connections) failed in the full suite at `40420cc96` and passed 3 of 3 alone
+(`cargo test --test rt_http_tls_handshake_failure_costs_one_connection`). A probe's extra failed
+handshake is the same foreign-connection effect; the fix for this doc should cover both.

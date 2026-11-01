@@ -23,7 +23,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpListener;
 use std::time::Duration;
 
@@ -31,28 +31,40 @@ fn nonce() -> String {
     common::unique_nonce()
 }
 
-/// Read bytes from `stream` until the `\r\n\r\n` head terminator has been seen
-/// (the client sends a body-less GET, so nothing past the head is expected).
-fn read_request_head(stream: &mut std::net::TcpStream) {
-    stream
-        .set_read_timeout(Some(Duration::from_secs(20)))
-        .expect("set read timeout");
-    let mut got = Vec::new();
-    let mut buf = [0u8; 4096];
-    while !got.windows(4).any(|w| w == b"\r\n\r\n") {
-        match stream.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => got.extend_from_slice(&buf[..n]),
-            Err(err) => panic!("read request head: {err}"),
+/// The path every client in this file requests. The program under test is not
+/// the only local process that connects to a fresh loopback port (the T3 Code
+/// app probes each one with `GET / HTTP/1.1`, a TLS hello or a silent
+/// connect), so the peer accepts for the whole test and treats as the client's
+/// only the connection whose request line is `GET <CLIENT_PATH> HTTP/1.1`.
+const CLIENT_PATH: &str = "/b858";
+
+/// Accept for the life of the test; run `serve` on the client's connection
+/// (after its request head has been read) and ignore every other connection.
+fn client_peer(
+    listener: TcpListener,
+    serve: impl Fn(std::net::TcpStream) + Send + Sync + 'static,
+) -> common::loopback_peer::ClientPeer<()> {
+    common::loopback_peer::serve_until_client(listener, move |mut conn| {
+        let head = common::loopback_peer::read_head(&mut conn, Duration::from_secs(20));
+        if common::loopback_peer::request_line(&head) != format!("GET {CLIENT_PATH} HTTP/1.1") {
+            return None;
         }
-    }
+        serve(conn);
+        Some(())
+    })
+}
+
+/// Block until the client's connection has been fully served.
+fn served(peer: &common::loopback_peer::ClientPeer<()>) {
+    peer.wait(Duration::from_secs(60))
+        .expect("the client's request never reached the peer");
 }
 
 fn build_and_run_client(tag: &str, port: u16, extra: &str) -> std::process::Output {
     let source = format!(
         "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT encoding\n\n\
          FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}/\")\n\
+        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}{CLIENT_PATH}\")\n\
         \x20 LET r AS http::Response = http::read(u)\n\
         \x20 io::print(\"status=\" & toString(r.status))\n\
         \x20 io::print(\"bodylen=\" & toString(len(r.body)))\n\
@@ -84,9 +96,7 @@ fn close_delimited_body_split_across_reads_is_not_dropped() {
     let port = listener.local_addr().expect("peer addr").port();
     let body: &[u8] = b"hello-close-delimited";
 
-    let peer = std::thread::spawn(move || {
-        let (mut conn, _) = listener.accept().expect("accept");
-        read_request_head(&mut conn);
+    let peer = client_peer(listener, move |mut conn| {
         // Head only, no Content-Length, no Transfer-Encoding: the response is
         // close-delimited. Flushed separately from the body so a client that
         // stops reading at the head terminator (the bug) sees an empty body.
@@ -101,7 +111,7 @@ fn close_delimited_body_split_across_reads_is_not_dropped() {
     });
 
     let out = build_and_run_client("close_delim", port, "");
-    peer.join().expect("peer thread");
+    served(&peer);
 
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(
@@ -135,9 +145,7 @@ fn content_length_body_is_truncated_to_the_declared_length() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind peer");
     let port = listener.local_addr().expect("peer addr").port();
 
-    let peer = std::thread::spawn(move || {
-        let (mut conn, _) = listener.accept().expect("accept");
-        read_request_head(&mut conn);
+    let peer = client_peer(listener, move |mut conn| {
         // Content-Length: 2, but six body bytes are sent in the SAME write as
         // the head — the extra four bytes must never reach `body`.
         conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nabcdef")
@@ -149,7 +157,7 @@ fn content_length_body_is_truncated_to_the_declared_length() {
     });
 
     let out = build_and_run_client("content_length_trunc", port, "");
-    peer.join().expect("peer thread");
+    served(&peer);
 
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(
@@ -182,9 +190,7 @@ fn close_delimited_body_is_not_dropped_by_the_non_blocking_drive() {
     let port = listener.local_addr().expect("peer addr").port();
     let body: &[u8] = b"hello-close-delimited-async";
 
-    let peer = std::thread::spawn(move || {
-        let (mut conn, _) = listener.accept().expect("accept");
-        read_request_head(&mut conn);
+    let peer = client_peer(listener, move |mut conn| {
         conn.write_all(b"HTTP/1.1 200 OK\r\nServer: x\r\n\r\n")
             .expect("write head");
         conn.flush().expect("flush head");
@@ -196,7 +202,7 @@ fn close_delimited_body_is_not_dropped_by_the_non_blocking_drive() {
     let source = format!(
         "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT encoding\nIMPORT datetime\n\n\
          FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}/\")\n\
+        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}{CLIENT_PATH}\")\n\
         \x20 RES s AS http::Stream STATE http::PendingState = http::startRead(u)\n\
         \x20 LET startNs AS Integer = datetime::monotonicNanos()\n\
         \x20 WHILE http::done(s) = FALSE\n\
@@ -221,7 +227,7 @@ fn close_delimited_body_is_not_dropped_by_the_non_blocking_drive() {
         .output()
         .expect("run http client");
     let _ = std::fs::remove_dir_all(&project);
-    peer.join().expect("peer thread");
+    served(&peer);
 
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(
@@ -262,9 +268,7 @@ fn run_against_held_open_peer(
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind peer");
     let port = listener.local_addr().expect("peer addr").port();
     let head = head.to_vec();
-    let peer = std::thread::spawn(move || {
-        let (mut conn, _) = listener.accept().expect("accept");
-        read_request_head(&mut conn);
+    let peer = client_peer(listener, move |mut conn| {
         conn.write_all(&head).expect("write head");
         conn.flush().expect("flush head");
         std::thread::sleep(hold);
@@ -275,7 +279,7 @@ fn run_against_held_open_peer(
     let source = format!(
         "IMPORT http\nIMPORT net\nIMPORT io\n\n\
          FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}/\")\n\
+        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}{CLIENT_PATH}\")\n\
         \x20 LET r AS http::Response = http::read(u)\n\
         \x20 io::print(\"status=\" & toString(r.status))\n\
         \x20 io::print(\"bodylen=\" & toString(len(r.body)))\n\
@@ -290,7 +294,7 @@ fn run_against_held_open_peer(
         .expect("run http client");
     let elapsed = start.elapsed();
     let _ = std::fs::remove_dir_all(&project);
-    peer.join().expect("peer thread");
+    served(&peer);
     (
         elapsed,
         String::from_utf8_lossy(&out.stdout).into_owned(),

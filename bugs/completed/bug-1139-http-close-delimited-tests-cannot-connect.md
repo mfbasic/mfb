@@ -40,3 +40,9 @@ Full-suite record of main edd13ef4e (phase 7): `rt_thread_accept_res_drop_closes
 ("the worker wrote 64 unexpected byte(s) instead of closing"); it fails 1/5 on edd13ef4e and 1/10 on bf664e651 (before
 phase 7), so it is the same port-probe flake. mfb-e2's harness fix (006b9e794) names this test too, together with
 `rt_tls_accept_handshake_budget` (their bug-1141).
+
+## Fixed (2026-11-01)
+
+Closed against 006b9e794 (mfb-e2, on main via the plan-171-D merge fbda50c37): the test's peer accepts for the life of
+the test (`tests/common/loopback_peer.rs`) and the client requests `/b858`, so a port probe's `GET /` is not mistaken for
+the test's connection.

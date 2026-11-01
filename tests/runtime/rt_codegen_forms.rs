@@ -384,3 +384,179 @@ fn at_o0_no_logical_immediate_is_formed() {
         }
     }
 }
+
+/// The `tests/rt-behavior/operators/integer-compare-values` program.
+const COMPARE_VALUES: &str =
+    include_str!("../rt-behavior/operators/integer-compare-values/src/main.mfb");
+/// The `tests/rt-behavior/math/min-max-abs-clamp-select` program.
+const MIN_MAX_SELECT: &str =
+    include_str!("../rt-behavior/math/min-max-abs-clamp-select/src/main.mfb");
+
+fn select_dumps(target: &str) -> (Value, Value) {
+    let compare = temp_project("integer_compare_values", COMPARE_VALUES);
+    let math = temp_project("min_max_abs_clamp_select", MIN_MAX_SELECT);
+    let dumps = (
+        build_ncode(&compare, target, "integer_compare_values"),
+        build_ncode(&math, target, "min_max_abs_clamp_select"),
+    );
+    let _ = std::fs::remove_dir_all(&compare);
+    let _ = std::fs::remove_dir_all(&math);
+    dumps
+}
+
+/// Whether `op` is a conditional branch on any target.
+fn conditional_branch(op: &str) -> bool {
+    (op.starts_with("b.") || op.starts_with("x86.j"))
+        || matches!(op, "rv.br" | "cbz" | "cbnz" | "tbz" | "tbnz")
+}
+
+/// The ops from `function`'s first instruction that `starts` to its first `ret`.
+fn body_from<'a>(function: &'a Value, starts: &dyn Fn(&str) -> bool) -> Vec<&'a str> {
+    let all: Vec<&str> = ops(function).collect();
+    let first = all.iter().position(|op| starts(op)).unwrap_or(all.len());
+    let ret = all[first..]
+        .iter()
+        .position(|op| *op == "ret")
+        .map_or(all.len(), |offset| first + offset);
+    all[first..ret].to_vec()
+}
+
+#[test]
+fn integer_comparison_values_and_min_max_select_without_a_branch() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
+        let (compare, math) = select_dumps(target);
+        // Six stored comparisons, six `cmp; cset` pairs (x86-64 encodes each
+        // `cset` as `setcc; movzx`, `csel` as `cmovcc`: encode/tests).
+        let ints: Vec<&str> = ops(function(&compare, "ints", target)).collect();
+        let pairs = ints
+            .windows(2)
+            .filter(|w| w[0] == "cmp" && w[1] == "cset")
+            .count();
+        assert_eq!(pairs, 6, "{target}: {ints:?}");
+        for name in ["smaller", "larger"] {
+            let body = body_from(function(&math, name, target), &|op| op == "csel");
+            assert!(!body.is_empty(), "{target}: {name} has a csel");
+            assert!(
+                !body.iter().any(|op| conditional_branch(op)),
+                "{target}: {name} branches after its select: {body:?}"
+            );
+        }
+    }
+}
+
+/// plan-171-D Correction 12: `b = TRUE` / `b <> FALSE` compares the Boolean
+/// with an immediate — four `cmp_imm; cset` pairs and no `mov_imm` of a
+/// Boolean literal — as `x = 0` does for an Integer (Correction 5). It was
+/// `mov z, #0; cmp b, z; cset`, the shape of csv's `done = FALSE` scan loop.
+#[test]
+fn boolean_literal_compares_use_the_immediate_form() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
+        let (compare, _) = select_dumps(target);
+        let f = function(&compare, "boolLiterals", target);
+        let ins = f["instructions"].as_array().expect("instructions");
+        let pairs: Vec<Option<&str>> = ins
+            .windows(2)
+            .filter(|w| field(&w[0], "op") == Some("cmp_imm") && field(&w[1], "op") == Some("cset"))
+            .map(|w| field(&w[0], "rhs"))
+            .collect();
+        assert_eq!(
+            pairs,
+            vec![Some("1"), Some("0"), Some("1"), Some("0")],
+            "{target}"
+        );
+        assert!(
+            !ins.iter()
+                .any(|i| field(i, "op") == Some("mov_imm") && field(i, "type") == Some("Boolean")),
+            "{target}: a Boolean literal was materialized: {:?}",
+            ops(f).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn riscv64_sets_with_slt_and_selects_with_a_mask() {
+    let (compare, math) = select_dumps("linux-riscv64");
+    for f in functions(&compare).iter().chain(functions(&math)) {
+        assert!(
+            ops(f).all(|op| op != "cset" && op != "csel"),
+            "{}: riscv64 never encodes cset/csel",
+            f["name"]
+        );
+    }
+    let ints: Vec<&str> = ops(function(&compare, "ints", "linux-riscv64")).collect();
+    assert!(
+        ints.iter().filter(|op| **op == "rv.slt").count() >= 4,
+        "{ints:?}"
+    );
+    for name in ["smaller", "larger"] {
+        let body = body_from(function(&math, name, "linux-riscv64"), &|op| op == "rv.slt");
+        assert!(!body.is_empty(), "{name} sets its condition with slt");
+        assert!(
+            !body.iter().any(|op| conditional_branch(op)),
+            "{name} branches after its select: {body:?}"
+        );
+    }
+}
+
+/// Whether instruction `k` of `ins` is a `cset R` that the next instruction
+/// tests against zero to branch (`cbz`/`cbnz`/`tbz`/`tbnz R`, or
+/// `cmp_imm R, 0; b.eq|b.ne`) — a compare that should have been its own branch.
+fn set_then_branch(ins: &[Value], k: usize) -> bool {
+    if field(&ins[k], "op") != Some("cset") {
+        return false;
+    }
+    let register = field(&ins[k], "dst");
+    let Some(next) = ins.get(k + 1) else {
+        return false;
+    };
+    match field(next, "op") {
+        Some("cbz" | "cbnz" | "tbz" | "tbnz") => field(next, "register") == register,
+        Some("cmp_imm") => {
+            field(next, "lhs") == register
+                && field(next, "rhs") == Some("0")
+                && matches!(
+                    ins.get(k + 2).and_then(|b| field(b, "op")),
+                    Some("b.eq" | "b.ne")
+                )
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn loop_conditions_branch_on_the_compare_without_a_select() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+        "linux-riscv64",
+    ] {
+        let (compare, _) = select_dumps(target);
+        let count_to: Vec<&str> = ops(function(&compare, "countTo", target)).collect();
+        assert!(
+            !count_to
+                .iter()
+                .any(|op| matches!(*op, "cset" | "rv.slt" | "rv.sltu")),
+            "{target}: WHILE i < n / UNTIL i >= m materialize no comparison: {count_to:?}"
+        );
+        for f in functions(&compare) {
+            let ins = f["instructions"].as_array().expect("instructions");
+            assert!(
+                !(0..ins.len()).any(|k| set_then_branch(ins, k)),
+                "{target}: {} tests a cset it just set",
+                f["name"]
+            );
+        }
+    }
+}

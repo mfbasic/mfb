@@ -30,83 +30,78 @@ impl CodeBuilder<'_> {
     /// Branch to `target` when the Boolean `condition` is false (bug-774).
     ///
     /// When `condition` is the result register of the integer comparison emitter
-    /// that was just lowered — the stream ends `cmp a, b; b.cc T; mov_imm R, false;
-    /// b D; T: mov_imm R, true; D:` with `R == condition` — the Boolean is never
-    /// materialized: the tail is cut back to the `cmp` and its branch becomes
-    /// `b.!cc target`. The six signed integer conditions invert exactly (`cmp` sets
-    /// no unordered state), and `T`/`D` are the emitter's own fresh labels, named
-    /// nowhere else, so dropping them leaves no dangling reference. Anything else —
-    /// a float or `Fixed` compare, a compare whose temps were freed after it, a
-    /// Boolean local or call — takes the general `cmp_imm R, 0; b.eq target`.
+    /// that was just lowered — the stream ends `cmp a, b; cset R, cc` with
+    /// `R == condition` (plan-171-D; the emitter's diamond before it) — the
+    /// Boolean is never materialized: the `cset` is dropped and becomes the branch
+    /// `b.!cc target` right after the `cmp`. The integer conditions invert exactly
+    /// (`cmp` sets no unordered state). Anything else — a float compare (still a
+    /// diamond), a compare whose temps were freed after it, a Boolean local or
+    /// call — takes the general `cmp_imm R, 0; b.eq target`.
     pub(crate) fn emit_branch_unless(
         &mut self,
         condition: &Operand,
         target: &str,
         reason: Option<&'static str>,
     ) {
-        if let Some(inverse) = self.fusable_comparison_tail(condition) {
+        self.emit_branch_on(condition, false, target, reason);
+    }
+
+    /// Branch to `target` when the Boolean `condition` is true — the mirror of
+    /// [`Self::emit_branch_unless`], fusing the same `cmp; cset R` tail into
+    /// `cmp; b.cc target` (plan-171-D: the short-circuit `AND`/`OR` left operand).
+    pub(crate) fn emit_branch_if(&mut self, condition: &Operand, target: &str) {
+        self.emit_branch_on(condition, true, target, None);
+    }
+
+    fn emit_branch_on(
+        &mut self,
+        condition: &Operand,
+        when: bool,
+        target: &str,
+        reason: Option<&'static str>,
+    ) {
+        let fused = self
+            .fusable_comparison_tail(condition)
+            .and_then(|cc| if when { cc } else { cc.invert() }.branch_mnemonic());
+        if let Some(mnemonic) = fused {
             let len = self.instructions.len();
-            self.instructions.truncate(len - 5);
-            let source = self.instructions[len - 6].source;
-            let mut branch = CodeInstruction::new(inverse).field("target", target);
+            let source = self.instructions[len - 1].source;
+            let mut branch = CodeInstruction::new(mnemonic).field("target", target);
             if let Some(reason) = reason {
                 branch = branch.field("reason", reason);
             }
             branch.source = source;
-            self.instructions[len - 6] = branch;
+            self.instructions[len - 1] = branch;
             return;
         }
         self.emit(abi::compare_immediate(condition, "0"));
-        let branch = abi::branch_eq(target);
+        let branch = if when {
+            abi::branch_ne(target)
+        } else {
+            abi::branch_eq(target)
+        };
         match reason {
             Some(reason) => self.emit(branch.field("reason", reason)),
             None => self.emit(branch),
         }
     }
 
-    /// The inverted branch mnemonic when the stream ends in the integer
-    /// comparison shape [`Self::emit_branch_unless`] fuses, with `condition` its
-    /// result register; `None` otherwise.
-    fn fusable_comparison_tail(&self, condition: &Operand) -> Option<&'static str> {
-        use crate::arch::ops::CodeOp;
+    /// The condition of the `cmp; cset R` tail [`Self::emit_branch_unless`] and
+    /// [`Self::emit_branch_if`] fuse, with `R == condition`; `None` otherwise.
+    fn fusable_comparison_tail(&self, condition: &Operand) -> Option<crate::arch::ops::CondCode> {
+        use crate::arch::ops::{CodeOp, CondCode};
         let len = self.instructions.len();
-        if len < 7 {
+        if len < 2 {
             return None;
         }
-        let tail = &self.instructions[len - 7..];
-        // No type check: the `cmp_true_`/`cmp_done_` labels below come only from
-        // the comparison emitter, whose two writes are the Boolean `true`/`false`.
-        let is_bool = |instruction: &CodeInstruction, value: &str| {
-            instruction.op == CodeOp::MovImm
-                && instruction.operand("dst") == Some(condition)
-                && instruction.get("value").as_deref() == Some(value)
-        };
-        let label_named = |instruction: &CodeInstruction, prefix: &str| {
-            (instruction.op == CodeOp::Label)
-                .then(|| instruction.get("name"))
-                .flatten()
-                .filter(|name| name.starts_with(prefix))
-        };
-        if !matches!(tail[0].op, CodeOp::Cmp | CodeOp::CmpImm) {
+        let (compare, set) = (&self.instructions[len - 2], &self.instructions[len - 1]);
+        if !matches!(compare.op, CodeOp::Cmp | CodeOp::CmpImm)
+            || set.op != CodeOp::Cset
+            || set.operand("dst") != Some(condition)
+        {
             return None;
         }
-        let inverse = match tail[1].op {
-            CodeOp::BranchEq => "b.ne",
-            CodeOp::BranchNe => "b.eq",
-            CodeOp::BranchLt => "b.ge",
-            CodeOp::BranchGe => "b.lt",
-            CodeOp::BranchGt => "b.le",
-            CodeOp::BranchLe => "b.gt",
-            _ => return None,
-        };
-        let true_label = label_named(&tail[4], "cmp_true_")?;
-        let done_label = label_named(&tail[6], "cmp_done_")?;
-        let fits = tail[1].get("target").as_deref() == Some(true_label.as_str())
-            && is_bool(&tail[2], "false")
-            && tail[3].op == CodeOp::Branch
-            && tail[3].get("target").as_deref() == Some(done_label.as_str())
-            && is_bool(&tail[5], "true");
-        fits.then_some(inverse)
+        CondCode::parse(&set.get("cc")?)
     }
 
     /// Lower a loop body with its reassigned-locals set pushed on

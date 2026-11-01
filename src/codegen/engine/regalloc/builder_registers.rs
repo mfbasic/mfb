@@ -114,6 +114,7 @@ impl CodeBuilder<'_> {
         // so each `fields` Vec is carried, not re-cloned (plan-84 Phase 2). The
         // capture above (rare, `-mir` only) already took its own borrowing copy.
         let neutral = mir::lower_to_mir_owned(std::mem::take(&mut self.instructions));
+        mir::assert_flag_readers_fused(&neutral, &self.current_symbol);
         self.instructions = {
             let _span = crate::trace::span("instruction selection");
             backend.select(neutral)
@@ -246,5 +247,16 @@ impl CodeBuilder<'_> {
         // helper line captured at construction. Audit-only metadata; byte-identical.
         instruction.source = Some(core::panic::Location::caller());
         self.instructions.push(instruction);
+    }
+
+    /// Emit a compare and the flag reader built with it (plan-171-D:
+    /// `abi::compare_and_set` / `abi::compare_and_select`), adjacently.
+    #[track_caller]
+    pub(crate) fn emit_pair(&mut self, pair: [CodeInstruction; 2]) {
+        let source = Some(core::panic::Location::caller());
+        for mut instruction in pair {
+            instruction.source = source;
+            self.instructions.push(instruction);
+        }
     }
 }

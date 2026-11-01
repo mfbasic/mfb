@@ -499,7 +499,7 @@ As ruled. One decision, in MFBASIC, before any platform import:
 - Windows 11, box 206, ONE run over plain ssh with `test` logged in at the console
   (`powershell -File C:\Users\test\bs27l\run.ps1`; script `/tmp/bs27l/win/run.ps1`, output
   `/tmp/bs27l/win/result.txt`; in-process `SslStream` client): RSA-2048 PKCS#8 and PKCS#1,
-  RSA-4096, P-256 and P-384 in PKCS#8 and SEC1 all SERVED (TLS 1.2 — bug-1142); P-521 (both),
+  RSA-4096, P-256 and P-384 in PKCS#8 and SEC1 all SERVED (TLS 1.2 — bug-1146); P-521 (both),
   Ed25519, Ed448, RSA-PSS `77050007` with the message; encrypted, garbage, missing `77070008`.
   Files under `%APPDATA%\Microsoft\Crypto` (recursive count): 1 → 2 while each listener was open,
   back to 1 after every close and after every failed listen; 1 at the start and the end. A

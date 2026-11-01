@@ -645,6 +645,10 @@ name = "rt_thread_drop_running_finish_race"
 path = "tests/runtime/rt_thread_drop_running_finish_race.rs"
 
 [[test]]
+name = "rt_thread_unaccepted_link_resource_release"
+path = "tests/runtime/rt_thread_unaccepted_link_resource_release.rs"
+
+[[test]]
 name = "rt_field_grow_item_reads_owner"
 path = "tests/runtime/rt_field_grow_item_reads_owner.rs"
 

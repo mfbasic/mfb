@@ -146,7 +146,8 @@ impl Reporter {
     /// above, on stderr, printed once codegen has run. The counts accumulate in
     /// `optimizer::stats` as the gated passes fire (the passes have no channel
     /// back to the CLI); a row is printed only when the active dial actually
-    /// ran it, so `-O0` prints nothing and `-O1` omits the L2/L3 rows.
+    /// ran it, so `-O1` omits the L2/L3 rows and `-O0` prints only the Level-0
+    /// rows (the code generators' own forms, which run at every level).
     fn opt_stats(&self) {
         if self.level < Verbosity::Verbose {
             return;

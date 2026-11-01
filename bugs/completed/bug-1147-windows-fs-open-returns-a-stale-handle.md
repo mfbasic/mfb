@@ -1,4 +1,4 @@
-# bug-1143: every Windows `fs::openFile` (and `openFileNoFollow`, `openWithin`) hands back a stale value instead of the file handle
+# bug-1147: every Windows `fs::openFile` (and `openFileNoFollow`, `openWithin`) hands back a stale value instead of the file handle
 
 Last updated: 2026-10-31
 Effort: small (<1h)

@@ -232,6 +232,61 @@ def flags_dead_after(instructions):
     return dead
 
 
+def zero_tests_register(instructions, k, register):
+    """Whether instructions[k:] begins with a zero test of `register` that
+    branches: `cbz`/`cbnz`/`tbz`/`tbnz register`, `cmp_imm register, 0` then
+    `b.eq`/`b.ne`, or riscv64 `rv.br eq/ne register, zero`."""
+    if k >= len(instructions):
+        return False
+    a = instructions[k]
+    if a["op"] in ("cbz", "cbnz", "tbz", "tbnz") and a.get("register") == register:
+        return True
+    if a["op"] == "rv.br" and a.get("cond") in ("eq", "ne") and {a.get("lhs"), a.get("rhs")} == {register, "zero"}:
+        return True
+    return (a["op"] == "cmp_imm" and a.get("lhs") == register and is_zero(a.get("rhs"))
+            and k + 1 < len(instructions) and instructions[k + 1]["op"] in ("b.eq", "b.ne"))
+
+
+def read_later_in_block(instructions, k, register):
+    """Whether `register` is read after instruction k before the block ends or it
+    is written again (a label or terminator ends the block)."""
+    for i in instructions[k + 1:]:
+        if i["op"] == "label":
+            return False
+        if any(v == register for key, v in i.items() if key not in ("op", "dst")):
+            return True
+        if i.get("dst") == register:
+            return False
+        if i["op"] in BRANCH_OPS or i["op"] in ("b", "ret", "rv.br", "cbz", "cbnz", "tbz", "tbnz"):
+            return False
+    return False
+
+
+def set_then_branch(instructions, counts):
+    """`set_then_branch` (plan-171-D): a 0/1 set (`cset R`; on riscv64 the
+    `slt`/`sltu` sequence ending in `R`, an `xori R, R, 1` included) whose next
+    instruction tests R with zero and branches — the shape a branch emitter should
+    have fused into `cmp; b.cc`. `set_then_branch_dead` are those whose R is not
+    read again in the block (the zero test is R's only reader)."""
+    for k, a in enumerate(instructions):
+        register = a.get("dst")
+        is_set = a["op"] == "cset" or a["op"] in ("rv.slt", "rv.sltu") or (
+            a["op"] == "eor_imm" and a.get("imm") == "1" and a.get("src") == register
+            and k > 0 and instructions[k - 1]["op"] in ("rv.slt", "rv.sltu")
+            and instructions[k - 1].get("dst") == register)
+        if not is_set or register is None:
+            continue
+        # The riscv64 sequence is matched at its last instruction only.
+        if a["op"] in ("rv.slt", "rv.sltu") and k + 1 < len(instructions) and \
+                instructions[k + 1]["op"] == "eor_imm" and instructions[k + 1].get("dst") == register:
+            continue
+        if zero_tests_register(instructions, k + 1, register):
+            counts["set_then_branch"] += 1
+            test_end = k + 2 if instructions[k + 1]["op"] == "cmp_imm" else k + 1
+            if not read_later_in_block(instructions, test_end, register):
+                counts["set_then_branch_dead"] += 1
+
+
 def census_function(instructions, arch=None):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
@@ -348,13 +403,19 @@ def census_function(instructions, arch=None):
             counts["single_bit_test"] += 1
     for k in range(n - 5):
         bc, m0, b, l1, m1, l2 = instructions[k:k + 6]
-        if (bc["op"] in BRANCH_OPS and m0["op"] == "mov_imm" and b["op"] == "b"
+        # riscv64's conditional branch is the flagless `rv.br` (plan-171-D).
+        if not ((bc["op"] in BRANCH_OPS or bc["op"] == "rv.br") and b["op"] == "b"
                 and l1["op"] == "label" and l1.get("name") == bc.get("target")
-                and m1["op"] == "mov_imm" and m1.get("dst") == m0.get("dst")
                 and l2["op"] == "label" and l2.get("name") == b.get("target")
+                and m0["op"] == m1["op"] and m1.get("dst") == m0.get("dst")):
+            continue
+        if (m0["op"] == "mov_imm"
                 and ((is_zero(m0.get("value")) and is_one(m1.get("value")))
                      or (is_one(m0.get("value")) and is_zero(m1.get("value"))))):
             counts["bool_diamond"] += 1
+        elif m0["op"] == "mov":
+            counts["move_diamond"] += 1
+    set_then_branch(instructions, counts)
     k = 0
     while k < n - 1:
         run, register = 0, None

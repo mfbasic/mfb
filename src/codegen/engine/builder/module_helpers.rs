@@ -515,6 +515,8 @@ pub(super) fn lower_runtime_helpers_and_threads(
         input_state_offset,
         arena_global_slots,
         link_init_symbol,
+        globals_base,
+        link_slot_count,
         ..
     } = *layout;
     let CoreHelperFlags {
@@ -715,6 +717,7 @@ pub(super) fn lower_runtime_helpers_and_threads(
         code_functions.push(lower_thread_table_release(platform_imports, platform)?);
         code_functions.push(lower_thread_block_arena_create(
             debug_arena,
+            globals_base..globals_base + link_slot_count,
             platform_imports,
             platform,
         )?);

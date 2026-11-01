@@ -170,7 +170,11 @@ fn https_to_a_self_signed_peer_still_fails() {
             "-key",
             key.to_str().unwrap(),
             "-naccept",
-            "2",
+            // The readiness connect below and the client take two; another local
+            // process (the T3 Code app) probes each new loopback port and each
+            // probe spends one, so a budget of 2 could starve the client (which
+            // would then "raise" for the wrong reason). 32 cannot be starved.
+            "32",
             "-www",
         ])
         .stdout(Stdio::null())

@@ -1,6 +1,6 @@
 # ncode-census
 
-The measuring instrument of plan-171 (`planning/plan-171-A-aarch64-load-store-pairs.md`):
+The measuring instrument of plan-171 (`planning/completed/plan-171-A-aarch64-load-store-pairs.md`):
 per-pattern instruction counts over the `mfb build -ncode` dumps of a fixed corpus, so
 every plan-171 letter quotes its before/after numbers from one tool. Not a gate; nothing
 in `cargo test` runs it. Python 3 and bash, stdlib only.
@@ -34,7 +34,7 @@ python3 -I tools/ncode-census/census.py [--label NAME] DUMP...   # TSV for given
 Every `project.json` under `examples/`, `benchmark/language/mfb` and `tests/byte-identity/`
 except `kind: package` projects (they are dependencies) and `examples/audio`, which imports
 `jzaun#libsnd` from the registry, which a hermetic sweep cannot fetch. 56 projects at
-`89a4dce2c`. Local `file:packages/*.mfp` dependencies are built first in the scratch copy,
+`89a4dce2c`, 57 at `f5eb4b557`. Local `file:packages/*.mfp` dependencies are built first in the scratch copy,
 as `scripts/build-examples.sh` and `benchmark/language/run.sh` do: `bench_workers`
 (benchmark), `dom` → `fetch`/`display` → `browser/app`, `packages/yaml` → `yaml-json`.
 
@@ -66,7 +66,9 @@ function's stream (a label is an instruction, so nothing adjacent spans a label)
 | `single_bit_test` | `mov_imm R, 2^k; and D, X, R; cmp_imm D, 0; b.eq/b.ne` (`tbz`/`tbnz` shape) |
 | `single_bit_test_reg` | the same with the zero in a register: `…; and D, X, R; mov_imm Z, 0; cmp D, Z; b.eq/b.ne` |
 | `rv_single_bit_test` | riscv64: `mov_imm R, 2^k; and D, X, R; [mov_imm Z, 0;] rv.br eq/ne D, zero/Z` |
-| `bool_diamond` | `b.cc L1; mov_imm R, 0|1; b L2; L1: mov_imm R, 1|0; L2:` (`cset` shape, plan-171-D) |
+| `bool_diamond` | `b.cc L1; mov_imm R, 0|1; b L2; L1: mov_imm R, 1|0; L2:` (`cset` shape, plan-171-D); riscv64's `rv.br` counts as the `b.cc` |
+| `move_diamond` | the same diamond with a `mov R, X` in each arm (`csel` shape, plan-171-D) |
+| `set_then_branch`, `set_then_branch_dead` | a 0/1 set (`cset R`, riscv64 `slt`/`sltu` [+ `xori R, R, 1`]) directly followed by a zero test of R that branches (`cbz`/`cbnz`/`tbz`/`tbnz R`, `cmp_imm R, 0; b.eq/b.ne`, `rv.br eq/ne R, zero`) — an unfused compare-and-branch (plan-171-D); `_dead`: R not read again in the block |
 | `match_chains`, `match_chain_compares` | runs of ≥ 3 consecutive `cmp_imm r, k; b.eq` on one register, and the compares in them (jump-table shape, plan-171-F) |
 
 The `.ncode` dump carries no instruction `source`: `CodeInstruction.source` is the
@@ -75,16 +77,16 @@ no metric can split candidates by it.
 
 ## Baselines
 
-`baseline-<target>.tsv`, produced at `13f50cb2a` (plan-171-C's starting commit: plan-171-B
-landed) by the release `mfb` of that commit (plan-171-A's `89a4dce2c` and plan-171-B's
-`ba1964e81` baselines are in git history):
+`baseline-<target>.tsv`, produced at `f5eb4b557` (plan-171-D's starting commit: plan-171-C
+landed) by the release `mfb` of that commit (plan-171-A's `89a4dce2c`, plan-171-B's
+`ba1964e81` and plan-171-C's `13f50cb2a` baselines are in git history):
 
 ```
 tools/ncode-census/ncode-census.sh target/release/mfb <target> tools/ncode-census/baseline-<target>.tsv
 ```
 
-for `macos-aarch64`, `linux-aarch64`, `linux-x86_64` and `linux-riscv64`. All 56 projects
-build for the first three. `linux-riscv64` carries 43: twelve are app-mode projects (the
+for `macos-aarch64`, `linux-aarch64`, `linux-x86_64` and `linux-riscv64`. All 57 projects
+build for the first three. `linux-riscv64` carries 44: twelve are app-mode projects (the
 compiler refuses app mode on riscv64), and `benchmark/language/mfb` fails with the
 compiler panic `rv64 v128: function needs 172 concurrent vector slots, exceeding the
 126-slot region` (`src/arch/riscv64/select.rs:select_riscv64`, pre-existing at

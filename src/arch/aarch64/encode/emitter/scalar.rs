@@ -243,6 +243,32 @@ impl Encoder {
         self.emit_word(0x9a80_0400 | (31 << 16) | (0x2 << 12) | (31 << 5) | borrow_out as u32)
     }
 
+    /// plan-171-D: `cset Xd, cc` (the `csinc Xd, XZR, XZR, !cc` alias) and
+    /// `csel Xd, Xn, Xm, cc` (`Xn` when `cc` holds, else `Xm`). Register 31 is
+    /// XZR in every field of this class, so the stack pointer is refused rather
+    /// than read as zero.
+    pub(super) fn emit_conditional_set_select(
+        &mut self,
+        instruction: &CodeInstruction,
+    ) -> Result<(), String> {
+        let text = field(instruction, "cc")?;
+        let cc = crate::arch::ops::CondCode::parse(&text).ok_or_else(|| {
+            format!(
+                "AArch64 {}: unknown condition '{text}'",
+                instruction.op.mnemonic()
+            )
+        })?;
+        let rd = u32::from(shifted_reg(field(instruction, "dst")?)?);
+        if instruction.op == crate::arch::ops::CodeOp::Cset {
+            // csinc Xd, XZR, XZR, invert(cc)
+            let inverted = condition_bits(cc.invert());
+            return self.emit_word(0x9a80_0400 | (31 << 16) | (inverted << 12) | (31 << 5) | rd);
+        }
+        let rn = u32::from(shifted_reg(field(instruction, "lhs")?)?);
+        let rm = u32::from(shifted_reg(field(instruction, "rhs")?)?);
+        self.emit_word(0x9a80_0000 | (rm << 16) | (condition_bits(cc) << 12) | (rn << 5) | rd)
+    }
+
     pub(super) fn emit_rorv(&mut self, rd: u8, rn: u8, rm: u8) -> Result<(), String> {
         self.emit_rrr(0x9ac0_2c00, rd, rn, rm)
     }
@@ -540,5 +566,22 @@ impl Encoder {
 
     pub(super) fn emit_fcvtas_x_from_d(&mut self, rd: u8, dn: u8) -> Result<(), String> {
         self.emit_rr(0x9e64_0000, rd, dn)
+    }
+}
+
+/// The A64 4-bit condition field of a [`crate::arch::ops::CondCode`].
+fn condition_bits(cc: crate::arch::ops::CondCode) -> u32 {
+    use crate::arch::ops::CondCode;
+    match cc {
+        CondCode::Eq => 0x0,
+        CondCode::Ne => 0x1,
+        CondCode::Hs => 0x2,
+        CondCode::Lo => 0x3,
+        CondCode::Hi => 0x8,
+        CondCode::Ls => 0x9,
+        CondCode::Ge => 0xa,
+        CondCode::Lt => 0xb,
+        CondCode::Gt => 0xc,
+        CondCode::Le => 0xd,
     }
 }

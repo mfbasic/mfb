@@ -213,7 +213,7 @@ bitmask-encodable; emit the shortest, ties to `movz` (fewest golden diffs).
       post-171-B `cbz t` and riscv64 `rv.br t, zero` spellings.)
 
 Acceptance: §2 has no UNMEASURED.
-  Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-C-*.md | grep -c UNMEASURED` → 0
+  Check: `sed -n '/^## 2/,/^## 3/p' planning/completed/plan-171-C-*.md | grep -c UNMEASURED` → 0
   (Correction 1: the whole-file grep matches the check line itself) (est. 15 min).
   Result (2026-10-26): `0`.
 Commit: 5d3d70b1f

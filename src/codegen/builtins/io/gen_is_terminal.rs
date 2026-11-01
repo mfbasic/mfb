@@ -36,8 +36,6 @@ pub(crate) fn lower_is_terminal(
     } else {
         // Console: `isatty(fd)` → TRUE when > 0, else FALSE (an error return folds
         // to FALSE, so the predicate never raises).
-        let yes = format!("{symbol}_yes");
-        let done = format!("{symbol}_done");
         builder.instructions.push(abi::move_immediate(
             abi::return_register(),
             "Integer",
@@ -49,17 +47,18 @@ pub(crate) fn lower_is_terminal(
             &mut builder.instructions,
             &mut builder.relocations,
         )?;
-        builder.instructions.extend([
-            abi::compare_immediate(abi::return_register(), "0"),
-            abi::branch_gt(&yes),
-            abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"),
-            abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-            abi::branch(&done),
-            abi::label(&yes),
-            abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
-            abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
-            abi::label(&done),
-        ]);
+        // plan-171-D: `cmp r, #0; cset gt`.
+        builder.instructions.extend(abi::compare_immediate_and_set(
+            RESULT_VALUE_REGISTER,
+            abi::return_register(),
+            "0",
+            crate::arch::ops::CondCode::Gt,
+        ));
+        builder.instructions.push(abi::move_immediate(
+            RESULT_TAG_REGISTER,
+            "Integer",
+            RESULT_OK_TAG,
+        ));
         builder.instructions.push(abi::return_());
         builder.stack_size = 16;
     }

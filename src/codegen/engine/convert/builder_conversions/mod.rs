@@ -1,4 +1,5 @@
 // --- codegen tier imports (migration) ---
+use crate::arch::ops::CondCode;
 use crate::codegen::engine::builder::*;
 use crate::codegen::engine::operand::*;
 use crate::codegen::error::constants::*;
@@ -298,17 +299,15 @@ impl CodeBuilder<'_> {
 
         let mask = self.allocate_register();
         let result = self.allocate_register();
-        let true_label = self.label(name);
-        let done_label = self.label(&format!("{name}_done"));
         self.emit(abi::move_immediate(&mask, "Integer", "1"));
         self.emit(abi::and_registers(&mask, &value.location, &mask));
-        self.emit(abi::compare_immediate(&mask, if odd { "1" } else { "0" }));
-        self.emit(abi::branch_eq(&true_label));
-        self.emit(abi::move_immediate(&result, "Boolean", "false"));
-        self.emit(abi::branch(&done_label));
-        self.emit(abi::label(&true_label));
-        self.emit(abi::move_immediate(&result, "Boolean", "true"));
-        self.emit(abi::label(&done_label));
+        // plan-171-D: `cmp bit, #odd; cset eq`.
+        self.emit_pair(abi::compare_immediate_and_set(
+            &result,
+            &mask,
+            if odd { "1" } else { "0" },
+            CondCode::Eq,
+        ));
 
         Ok(ValueResult {
             origin: None,
@@ -337,8 +336,32 @@ impl CodeBuilder<'_> {
         let done_label = self.label(&format!("{name}_done"));
 
         match &value.type_ {
+            // plan-171-D: an Integer/Fixed sign or zero test is `cmp x, #0;
+            // cset`; a Float one stays a branch (its `fcmp` conditions are not
+            // `CondCode`s).
             ParameterType::Integer | ParameterType::Fixed => {
-                self.emit(abi::compare_immediate(&value.location, "0"))
+                let cc = match name {
+                    "isPositive" => CondCode::Gt,
+                    "isNegative" => CondCode::Lt,
+                    "isZero" => CondCode::Eq,
+                    other => {
+                        return Err(format!(
+                            "native filter predicate '{other}' is not implemented"
+                        ));
+                    }
+                };
+                self.emit_pair(abi::compare_immediate_and_set(
+                    &result,
+                    &value.location,
+                    "0",
+                    cc,
+                ));
+                return Ok(ValueResult {
+                    origin: None,
+                    type_: ParameterType::Boolean,
+                    location: Operand::from(result),
+                    text: format!("{name}({})", value.text),
+                });
             }
             ParameterType::Float => {
                 self.emit(abi::float_move_d_from_x(
@@ -386,25 +409,22 @@ impl CodeBuilder<'_> {
     ) -> Result<ValueResult, String> {
         let len = self.lower_len(arg)?;
         let result = self.allocate_register();
-        let true_label = self.label(name);
-        let done_label = self.label(&format!("{name}_done"));
-
-        self.emit(abi::compare_immediate(&len.location, "0"));
-        match name {
-            "isEmpty" => self.emit(abi::branch_eq(&true_label)),
-            "isNotEmpty" => self.emit(abi::branch_ne(&true_label)),
+        // plan-171-D: `cmp len, #0; cset eq|ne`.
+        let cc = match name {
+            "isEmpty" => CondCode::Eq,
+            "isNotEmpty" => CondCode::Ne,
             other => {
                 return Err(format!(
                     "native filter predicate '{other}' is not implemented"
                 ));
             }
-        }
-
-        self.emit(abi::move_immediate(&result, "Boolean", "false"));
-        self.emit(abi::branch(&done_label));
-        self.emit(abi::label(&true_label));
-        self.emit(abi::move_immediate(&result, "Boolean", "true"));
-        self.emit(abi::label(&done_label));
+        };
+        self.emit_pair(abi::compare_immediate_and_set(
+            &result,
+            &len.location,
+            "0",
+            cc,
+        ));
 
         Ok(ValueResult {
             origin: None,

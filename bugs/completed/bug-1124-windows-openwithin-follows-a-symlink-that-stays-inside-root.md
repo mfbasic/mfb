@@ -72,7 +72,7 @@ and the `GetFullPathNameW` import (windows-x86_64 goldens/byte-identity of progr
 Windows error 448 (`ERROR_UNTRUSTED_MOUNT_POINT`, 0x1C0, "The path cannot be traversed because it contains an untrusted
 mount point", Redirection Guard; measured on box 206 with `net helpmsg 448`) maps to `ErrAccessDenied` with its own
 message (the path passes through an untrusted mount point), in the shared Windows host-error table, for every `fs`
-member. bug-1124 rejoins phase 8 with bug-1143 (Windows opens returned a stale handle), which it depends on.
+member. bug-1124 rejoins phase 8 with bug-1147 (Windows opens returned a stale handle), which it depends on.
 
 ## Outcome (bs27-agent-m, bug-staging-27)
 
@@ -95,8 +95,8 @@ with `mklink /J` to `root\inner`:
 
 | row | main | fixed |
 | --- | --- | --- |
-| `openWithin(root, "inner/f.txt")` | `ERR 77030003` (bug-1143) | `ok insidefile` |
-| `openWithin(root, "jin/f.txt")` | `ERR 77030003` (bug-1143) | `ERR 77030003 Filesystem access was denied: the path passes through an untrusted mount point.` |
+| `openWithin(root, "inner/f.txt")` | `ERR 77030003` (bug-1147) | `ok insidefile` |
+| `openWithin(root, "jin/f.txt")` | `ERR 77030003` (bug-1147) | `ERR 77030003 Filesystem access was denied: the path passes through an untrusted mount point.` |
 | `openFileNoFollow(root\jin\f.txt)` | `ERR 77030003` | `ERR 77030003` (same message) |
 | `openFileNoFollow(root\inner\f.txt)` | `ERR 77030003` | `ok insidefile` |
 | `openWithin(root, "inner\..\..\outside.txt")` | `ERR 77030003` | `ERR 77030003 Filesystem access was denied.` |

@@ -45,6 +45,13 @@ const DEADLINE: Duration = Duration::from_secs(30);
 /// it on stdout proves the accept completed rather than timing out.
 const WORKER_RESULT: &str = "7";
 
+/// The first bytes the program writes on its connection, before handing the
+/// socket to the worker. A foreign local process (the T3 Code app probes every
+/// new loopback port) can connect first and win a bare `accept`; it cannot
+/// produce this token, so the token -- not arrival order -- picks the
+/// program's connection.
+const TOKEN: &str = "b535-drop-closes";
+
 fn temp_project(name: &str, source: &str) -> PathBuf {
     let nonce = common::unique_nonce();
     let root = std::env::temp_dir().join(format!("mfb_{name}_{nonce}"));
@@ -77,6 +84,7 @@ fn source(port: u16) -> String {
          FUNC main AS Integer\n\
         \x20 RES a AS Thread OF RES tcp::Socket TO Integer = thread::start(worker, 0)\n\
         \x20 RES c AS tcp::Socket = tcp::connect(\"127.0.0.1\", {port}, 20000)\n\
+        \x20 tcp::write(c, \"{TOKEN}\")\n\
         \x20 thread::transfer(a, c)\n\
         \x20 LET r AS Integer = thread::waitFor(a)\n\
         \x20 io::print(\"worker returned \" & toString(r))\n\
@@ -121,11 +129,38 @@ fn an_accepted_resource_is_live_and_its_scope_drop_closes_it() {
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
         .expect("bind a loopback listener");
     let port = listener.local_addr().expect("listener address").port();
-    listener
-        .set_nonblocking(false)
-        .expect("blocking accept on the host listener");
 
     let exe = build(&temp_project("b535_drop_closes", &source(port)));
+
+    // Accept for the life of the test, one thread per connection; only the
+    // connection that sends TOKEN is the program's.
+    let peer = common::loopback_peer::serve_until_client(listener, |mut conn: TcpStream| {
+        let mut token = [0u8; TOKEN.len()];
+        conn.set_read_timeout(Some(DEADLINE)).ok()?;
+        conn.read_exact(&mut token).ok()?;
+        if token != *TOKEN.as_bytes() {
+            return None;
+        }
+        // The proof. The worker's `RES s AS tcp::Socket` binding leaves scope
+        // the instant `worker` returns, and its codegen-emitted close is the
+        // only thing that can end this stream. A dead handle would close
+        // nothing and this read would sit until the deadline.
+        let mut buf = [0u8; 64];
+        Some(match conn.read(&mut buf) {
+            Ok(0) => Ok(()),
+            // A close can surface as a reset rather than an orderly FIN; both
+            // are the socket going away, which is what is being asserted.
+            Err(err) if matches!(err.kind(), ErrorKind::ConnectionReset) => Ok(()),
+            Ok(n) => Err(format!(
+                "the worker wrote {n} unexpected byte(s) instead of closing"
+            )),
+            Err(err) => Err(format!(
+                "the accepted connection was never closed ({err}) \u{2014} the resource the worker \
+                 took off the thread channel is not a live handle, or its scope drop emitted \
+                 no close"
+            )),
+        })
+    });
 
     let mut child = Command::new(&exe)
         .stdin(Stdio::piped())
@@ -134,39 +169,11 @@ fn an_accepted_resource_is_live_and_its_scope_drop_closes_it() {
         .spawn()
         .expect("spawn the built program");
 
-    // The program's `tcp::connect`. `accept` here is blocking; the build above
-    // already happened, so the connect follows within milliseconds.
-    let (mut peer, _addr): (TcpStream, _) = match listener.accept() {
-        Ok(pair) => pair,
-        Err(err) => fail(&mut child, format!("the program never connected: {err}")),
-    };
-    peer.set_read_timeout(Some(DEADLINE))
-        .expect("set a read deadline on the accepted connection");
-
-    // The proof. The worker's `RES s AS tcp::Socket` binding leaves scope the
-    // instant `worker` returns, and its codegen-emitted close is the only thing
-    // that can end this stream. A dead handle would close nothing and this read
-    // would sit until the deadline.
-    let mut buf = [0u8; 64];
-    let closed = match peer.read(&mut buf) {
-        Ok(0) => true,
-        // A close can surface as a reset rather than an orderly FIN; both are
-        // the socket going away, which is what is being asserted.
-        Err(err) if matches!(err.kind(), ErrorKind::ConnectionReset) => true,
-        Ok(n) => fail(
-            &mut child,
-            format!("the worker wrote {n} unexpected byte(s) instead of closing"),
-        ),
-        Err(err) => fail(
-            &mut child,
-            format!(
-                "the accepted connection was never closed ({err}) — the resource the worker \
-                 took off the thread channel is not a live handle, or its scope drop emitted \
-                 no close"
-            ),
-        ),
-    };
-    assert!(closed);
+    match peer.wait(DEADLINE + DEADLINE) {
+        Some(Ok(())) => {}
+        Some(Err(message)) => fail(&mut child, message),
+        None => fail(&mut child, "the program never connected".to_string()),
+    }
 
     // ...and the program is still alive, parked on `io::readLine`. Without this
     // the assertion above would also pass if the socket had simply died with the

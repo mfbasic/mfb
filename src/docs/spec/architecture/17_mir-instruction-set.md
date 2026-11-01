@@ -117,6 +117,8 @@ backend emits. [[src/codegen/engine/mir/mir.rs:fused_variant]]
 | `fbr_cc` / `fbr_cc_zero` | float compare-and-branch (vs register / vs zero) |
 | `add_ovf` / `sub_ovf` | explicit-overflow arithmetic plus its overflow-trap branch |
 | `syscall_br` | syscall plus its error-check branch |
+| `set_cc` / `set_cc_imm` | integer compare (register / immediate rhs) plus the `cset` that reads it |
+| `sel_cc` / `sel_cc_imm` | integer compare plus the `csel` that reads it |
 
 The branch condition rides in a `cond` field; it marks the split point between
 the setter operands and the branch operands. A second or third branch reading
@@ -124,6 +126,20 @@ the *same* comparison (a 3-way ordering such as `lo`/`hi` on one compare) carrie
 a `share` field so the backend emits only the branch, reusing the single shared
 comparison. [[src/codegen/engine/mir/mir.rs:FUSED_COND_FIELD]]
 [[src/codegen/engine/mir/mir.rs:FUSED_SHARE_FIELD]]
+
+The conditional set and select (plan-171-D) are the only flag readers that are
+not branches. A `cset`/`csel` is fused with the `cmp`/`cmp_imm` directly before
+it, and the builders emit the two together (`abi::compare_and_set`,
+`abi::compare_and_select`), so a **pre-allocation** MIR stream never carries an
+unfused one — `assert_flag_readers_fused` panics on one, naming that contract.
+After allocation the pair may be split by spill code (a `csel` names registers,
+so a reload lands before it); `cset`/`csel` are therefore also mirror ops, and an
+allocated stream re-lowered through the MIR keeps them unfused. Every
+instruction the allocator inserts is flag-free on AArch64 and x86-64, which is
+what makes the split pair correct there; riscv64, which has no flags, selects
+the fused op into an `slt` sequence before allocation (see the riscv64 topic).
+[[src/codegen/engine/mir/mir.rs:fused_reader_variant]]
+[[src/codegen/engine/mir/mir.rs:assert_flag_readers_fused]]
 
 ### expand ops (structural)
 
@@ -182,6 +198,8 @@ carry the same fields as the shape they rename.
 | `and_imm` `orr_imm` `eor_imm` | `dst`, `src`, `imm` | `src` AND / OR / XOR the 64-bit constant `imm` — only a constant the backend encodes in the instruction (plan-171-C) |
 | `add_sp` `sub_sp` | `imm` | adjust the stack pointer |
 | `cmp` `cmp_imm` | `lhs`, `rhs` | compare (usually fused — see below) |
+| `cset` | `dst`, `cc` | `dst = 1` if condition `cc` holds after the compare directly before it, else 0 — fused with it before allocation (plan-171-D) |
+| `csel` | `dst`, `lhs`, `rhs`, `cc` | `dst = lhs` if `cc` holds, else `rhs`; fused like `cset`. Neither value may be the zero token (x86-64 has no zero register to `cmov` from) |
 | `b` | `target` | unconditional branch |
 | `branch_self` `ret` `syscall` | *(none)* | self-loop / return / OS trap |
 | `call` | `target` | direct call to a symbol |
@@ -249,6 +267,8 @@ fields are the branch's (`target`). [[src/codegen/engine/mir/mir.rs:lower_to_mir
 | `fbr_cc_zero` | `src` | `target` | float compare vs zero |
 | `add_ovf` `sub_ovf` | `dst`, `lhs`, `rhs` | `target` | branch taken on overflow |
 | `syscall_br` | *(none)* | `target` | branch taken on syscall error |
+| `set_cc` `set_cc_imm` | `lhs`, `rhs` | `dst`, `cc` | `cond` is `cset`; `rhs` an immediate for `_imm` |
+| `sel_cc` `sel_cc_imm` | `lhs`, `rhs` | `dst`, `lhs`, `rhs`, `cc` | `cond` is `csel`; the reader's `lhs`/`rhs` are the true/false values (a second `lhs`/`rhs` after `cond`) |
 
 An optional `share` field (value `"true"`) marks a branch that reuses the
 immediately preceding fused op's comparison rather than recomputing it — used for
@@ -259,6 +279,11 @@ multi-way branches on one compare. [[src/codegen/engine/mir/mir.rs:FUSED_SHARE_F
 The `cond` field carries the branch condition as one of these values:
 
 `b.eq` `b.ne` `b.ge` `b.lt` `b.gt` `b.le` `b.hi` `b.lo` `b.mi` `b.ls` `b.vc` `b.vs`
+
+— or, for a compare-and-set/select, the reader's mnemonic `cset`/`csel`, whose
+own `cc` field is one of the ten integer conditions `eq` `ne` `lt` `ge` `gt` `le`
+(signed) and `lo` `hs` `hi` `ls` (unsigned). Float comparisons have no
+set/select form; their value is still a branch diamond. [[src/arch/ops.rs:CondCode]]
 
 Signed orderings use `b.ge`/`b.lt`/`b.gt`/`b.le`; unsigned use
 `b.hi`/`b.lo`/`b.ls`; `b.vs`/`b.vc` test overflow (set/clear) for `add_ovf`/

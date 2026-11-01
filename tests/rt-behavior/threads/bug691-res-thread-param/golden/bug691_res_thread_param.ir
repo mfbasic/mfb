@@ -74,44 +74,46 @@
   "functions": [
   {
     "name": "work",
-    "line": 7,
+    "line": 8,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "worker", "line": 7, "type": "ThreadWorker OF Integer TO Integer", "default": null },
-    { "name": "n", "line": 7, "type": "Integer", "default": null }
+    { "name": "worker", "line": 8, "type": "ThreadWorker OF Integer TO Integer", "default": null },
+    { "name": "n", "line": 8, "type": "Integer", "default": null }
     ],
     "returns": "Integer",
     "body": [
-    { "op": "return", "line": 8, "value": { "kind": "local", "name": "n" } }
+    { "op": "bind", "line": 9, "mutable": false, "name": "go", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "thread.receive", "args": [{ "kind": "local", "name": "worker" }] } },
+    { "op": "return", "line": 10, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "local", "name": "go" } } }
     ]
   },
   {
     "name": "peek",
-    "line": 11,
+    "line": 13,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "t", "line": 11, "type": "Thread OF Integer TO Integer", "default": null }
+    { "name": "t", "line": 13, "type": "Thread OF Integer TO Integer", "default": null }
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "return", "line": 12, "value": { "kind": "call", "type": "Boolean", "target": "thread.isRunning", "args": [{ "kind": "local", "name": "t" }] } }
+    { "op": "return", "line": 14, "value": { "kind": "call", "type": "Boolean", "target": "thread.isRunning", "args": [{ "kind": "local", "name": "t" }] } }
     ]
   },
   {
     "name": "main",
-    "line": 15,
+    "line": 17,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 16, "mutable": false, "name": "t", "type": "Thread OF Integer TO Integer", "value": { "kind": "call", "type": "Thread OF Integer TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "work", "type": "ISOLATED FUNC(ThreadWorker OF Integer TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "5" }] } },
-    { "op": "eval", "line": 17, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "peek", "args": [{ "kind": "local", "name": "t" }] }] }] } },
-    { "op": "eval", "line": 18, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "t" }] }] }] } },
-    { "op": "return", "line": 19, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    { "op": "bind", "line": 18, "mutable": false, "name": "t", "type": "Thread OF Integer TO Integer", "value": { "kind": "call", "type": "Thread OF Integer TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "work", "type": "ISOLATED FUNC(ThreadWorker OF Integer TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "5" }] } },
+    { "op": "eval", "line": 19, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "peek", "args": [{ "kind": "local", "name": "t" }] }] }] } },
+    { "op": "eval", "line": 20, "value": { "kind": "call", "type": "Nothing", "target": "thread.send", "args": [{ "kind": "local", "name": "t" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "eval", "line": 21, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "t" }] }] }] } },
+    { "op": "return", "line": 22, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   }
   ]

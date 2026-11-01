@@ -983,7 +983,12 @@ pub(crate) fn run(
                     let pure = mark_removable(instruction.op)
                         || matches!(
                             instruction.op,
-                            CodeOp::Adds | CodeOp::Subs | CodeOp::Cmp | CodeOp::CmpImm
+                            CodeOp::Adds
+                                | CodeOp::Subs
+                                | CodeOp::Cmp
+                                | CodeOp::CmpImm
+                                | CodeOp::Cset
+                                | CodeOp::Csel
                         );
                     if !pure {
                         resident.clear();

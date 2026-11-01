@@ -65,6 +65,21 @@ pub(crate) enum CodeOp {
     AddSp,
     CmpImm,
     Cmp,
+    /// plan-171-D: conditional set — `cset dst, cc` writes 1 to `dst` when
+    /// condition `cc` (a [`CondCode`] name) holds after the immediately
+    /// preceding `cmp`/`cmp_imm`, else 0. Fields `dst`, `cc`. Produced only
+    /// paired with its compare (`abi::compare_and_set`), which `lower_to_mir`
+    /// fuses into the flagless `set_cc`/`set_cc_imm`; reads the flags, writes
+    /// none on any backend (AArch64 `csinc`, x86-64 `setcc` + `movzx`; riscv64
+    /// selects an `slt` sequence and never encodes it).
+    Cset,
+    /// plan-171-D: conditional select — `csel dst, lhs, rhs, cc` writes `lhs`
+    /// to `dst` when `cc` holds after the preceding compare, else `rhs`. Fields
+    /// `dst`, `lhs` (value if true), `rhs` (value if false), `cc`. Paired with
+    /// its compare (`abi::compare_and_select`) like [`Self::Cset`]; AArch64
+    /// `csel`, x86-64 `cmovcc` (plus a `mov` of the false value when `dst` is
+    /// neither input), riscv64 a branch-free mask sequence.
+    Csel,
     BranchEq,
     BranchNe,
     BranchGe,
@@ -344,6 +359,8 @@ impl CodeOp {
             CodeOp::AndImm => "and_imm",
             CodeOp::OrrImm => "orr_imm",
             CodeOp::EorImm => "eor_imm",
+            CodeOp::Cset => "cset",
+            CodeOp::Csel => "csel",
             CodeOp::SubSp => "sub_sp",
             CodeOp::AddSp => "add_sp",
             CodeOp::CmpImm => "cmp_imm",
@@ -520,6 +537,8 @@ impl CodeOp {
             "and_imm" => Ok(CodeOp::AndImm),
             "orr_imm" => Ok(CodeOp::OrrImm),
             "eor_imm" => Ok(CodeOp::EorImm),
+            "cset" => Ok(CodeOp::Cset),
+            "csel" => Ok(CodeOp::Csel),
             "sub_sp" => Ok(CodeOp::SubSp),
             "add_sp" => Ok(CodeOp::AddSp),
             "cmp_imm" => Ok(CodeOp::CmpImm),
@@ -662,6 +681,125 @@ impl CodeOp {
     }
 }
 
+/// plan-171-D: the integer condition a [`CodeOp::Cset`]/[`CodeOp::Csel`] reads
+/// after `cmp lhs, rhs` — the AArch64 names, carried as the `cc` field's text.
+/// Signed `lt`/`ge`/`gt`/`le`, unsigned `lo`/`hs`/`hi`/`ls`, and `eq`/`ne`.
+/// Float conditions are not here: a float comparison value stays a branch
+/// (plan-171-D Open Decision 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CondCode {
+    Eq,
+    Ne,
+    Lt,
+    Ge,
+    Gt,
+    Le,
+    Lo,
+    Hs,
+    Hi,
+    Ls,
+}
+
+impl CondCode {
+    /// Every condition, for exhaustive tests.
+    #[cfg(test)]
+    pub(crate) const ALL: [CondCode; 10] = [
+        CondCode::Eq,
+        CondCode::Ne,
+        CondCode::Lt,
+        CondCode::Ge,
+        CondCode::Gt,
+        CondCode::Le,
+        CondCode::Lo,
+        CondCode::Hs,
+        CondCode::Hi,
+        CondCode::Ls,
+    ];
+
+    /// The `cc` field spelling.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            CondCode::Eq => "eq",
+            CondCode::Ne => "ne",
+            CondCode::Lt => "lt",
+            CondCode::Ge => "ge",
+            CondCode::Gt => "gt",
+            CondCode::Le => "le",
+            CondCode::Lo => "lo",
+            CondCode::Hs => "hs",
+            CondCode::Hi => "hi",
+            CondCode::Ls => "ls",
+        }
+    }
+
+    /// Parse a `cc` field spelling.
+    pub(crate) fn parse(text: &str) -> Option<CondCode> {
+        Some(match text {
+            "eq" => CondCode::Eq,
+            "ne" => CondCode::Ne,
+            "lt" => CondCode::Lt,
+            "ge" => CondCode::Ge,
+            "gt" => CondCode::Gt,
+            "le" => CondCode::Le,
+            "lo" => CondCode::Lo,
+            "hs" => CondCode::Hs,
+            "hi" => CondCode::Hi,
+            "ls" => CondCode::Ls,
+            _ => return None,
+        })
+    }
+
+    /// The condition that holds exactly when this one does not.
+    pub(crate) fn invert(self) -> CondCode {
+        match self {
+            CondCode::Eq => CondCode::Ne,
+            CondCode::Ne => CondCode::Eq,
+            CondCode::Lt => CondCode::Ge,
+            CondCode::Ge => CondCode::Lt,
+            CondCode::Gt => CondCode::Le,
+            CondCode::Le => CondCode::Gt,
+            CondCode::Lo => CondCode::Hs,
+            CondCode::Hs => CondCode::Lo,
+            CondCode::Hi => CondCode::Ls,
+            CondCode::Ls => CondCode::Hi,
+        }
+    }
+
+    /// Whether the condition holds after `cmp a, b` (64-bit operands).
+    pub(crate) fn holds(self, a: u64, b: u64) -> bool {
+        let (sa, sb) = (a as i64, b as i64);
+        match self {
+            CondCode::Eq => a == b,
+            CondCode::Ne => a != b,
+            CondCode::Lt => sa < sb,
+            CondCode::Ge => sa >= sb,
+            CondCode::Gt => sa > sb,
+            CondCode::Le => sa <= sb,
+            CondCode::Lo => a < b,
+            CondCode::Hs => a >= b,
+            CondCode::Hi => a > b,
+            CondCode::Ls => a <= b,
+        }
+    }
+
+    /// The `b.<cond>` branch that reads the same condition, where one exists
+    /// (there is no `b.hs` op).
+    pub(crate) fn branch_mnemonic(self) -> Option<&'static str> {
+        Some(match self {
+            CondCode::Eq => "b.eq",
+            CondCode::Ne => "b.ne",
+            CondCode::Lt => "b.lt",
+            CondCode::Ge => "b.ge",
+            CondCode::Gt => "b.gt",
+            CondCode::Le => "b.le",
+            CondCode::Lo => "b.lo",
+            CondCode::Hi => "b.hi",
+            CondCode::Ls => "b.ls",
+            CondCode::Hs => return None,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -709,6 +847,8 @@ mod tests {
             CodeOp::AndImm,
             CodeOp::OrrImm,
             CodeOp::EorImm,
+            CodeOp::Cset,
+            CodeOp::Csel,
             CodeOp::SubSp,
             CodeOp::AddSp,
             CodeOp::CmpImm,

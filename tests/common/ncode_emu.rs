@@ -290,6 +290,25 @@ impl<'a> Machine<'a> {
         }
     }
 
+    /// Whether condition `cc` (`eq`, `lt`, `hs`, …) holds on the last compare.
+    fn holds(&self, cc: &str, symbol: &str) -> bool {
+        let (l, r) = self.flags;
+        let (sl, sr) = (l as i64, r as i64);
+        match cc {
+            "eq" => l == r,
+            "ne" => l != r,
+            "lt" => sl < sr,
+            "le" => sl <= sr,
+            "gt" => sl > sr,
+            "ge" => sl >= sr,
+            "lo" => l < r,
+            "ls" => l <= r,
+            "hi" => l > r,
+            "hs" => l >= r,
+            other => panic!("{symbol}: unknown condition {other}"),
+        }
+    }
+
     pub fn set_reg(&mut self, name: &str, value: u64) {
         if !matches!(name, "xzr" | "wzr" | "zero") {
             self.regs.insert(name.to_string(), value);
@@ -563,24 +582,34 @@ impl<'a> Machine<'a> {
                     self.set_reg(field(instruction, "dst"), value);
                 }
                 condition if condition.starts_with("b.") => {
-                    let (l, r) = self.flags;
-                    let (sl, sr) = (l as i64, r as i64);
-                    let taken = match &condition[2..] {
-                        "eq" => l == r,
-                        "ne" => l != r,
-                        "lt" => sl < sr,
-                        "le" => sl <= sr,
-                        "gt" => sl > sr,
-                        "ge" => sl >= sr,
-                        "lo" => l < r,
-                        "ls" => l <= r,
-                        "hi" => l > r,
-                        "hs" => l >= r,
-                        other => panic!("{symbol}: unknown condition {other}"),
-                    };
-                    if taken {
+                    if self.holds(&condition[2..], symbol) {
                         pc = jump(field(instruction, "target"));
                     }
+                }
+                // plan-171-D: the conditional set and select read the flags too.
+                "cset" => {
+                    let value = u64::from(self.holds(field(instruction, "cc"), symbol));
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                "csel" => {
+                    let chosen = if self.holds(field(instruction, "cc"), symbol) {
+                        "lhs"
+                    } else {
+                        "rhs"
+                    };
+                    let value = self.reg(field(instruction, chosen));
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                // ... and riscv64 sets without flags.
+                "rv.slt" | "rv.sltu" => {
+                    let l = self.reg(field(instruction, "lhs"));
+                    let r = self.reg(field(instruction, "rhs"));
+                    let less = if op == "rv.slt" {
+                        (l as i64) < (r as i64)
+                    } else {
+                        l < r
+                    };
+                    self.set_reg(field(instruction, "dst"), u64::from(less));
                 }
                 load if load.starts_with("ldr_u") => {
                     let width = match load {
