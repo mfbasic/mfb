@@ -153,7 +153,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1120   | MED      | `fs::deleteDirectory` goes through a directory symbolic link: `link/` removes the target dir; Windows removes the link |
 | [ ]  | 1121   | MED      | `thread::transfer` of a buffered `fs::File` drops the bytes still in its buffer |
 | [ ]  | 1124   | MED      | Windows `fs::openWithin` follows a symbolic link that stays inside `root` (other hosts refuse any link) |
 | [ ]  | 892    | LOW      | fs::readAll / fs::readAllBytes raise ErrReadFailed after fs::seek past end of file |

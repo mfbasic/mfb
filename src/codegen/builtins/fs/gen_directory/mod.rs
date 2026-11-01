@@ -271,6 +271,64 @@ pub(crate) fn lower_fs_temp_directory_helper(
     Ok((instructions, relocations, TEMP_DIRECTORY_SCRATCH_BYTES))
 }
 
+/// bug-1120: `fs::deleteDirectory` decides on the LAST NAMED ENTRY of `path`, so the
+/// copied C-string loses its trailing separators before the host sees it. With one
+/// left on, `rmdir("link/")` resolves a directory link and removes its target (macOS,
+/// measured); without it the host examines the link itself and refuses it
+/// (`ENOTDIR` → `ErrInvalidPath`; Windows tests the entry for a reparse point). A
+/// real directory is the same entry either way. The first byte is never stripped
+/// (`/` stays `/`), and on Windows a separator right after a drive colon stays
+/// (`C:\` is the drive's root; `C:` would be its working directory). Windows takes
+/// `\` as a separator too. `dst` points at the terminating NUL and `len` is the
+/// byte count; both shrink with each stripped byte.
+fn emit_strip_trailing_separators(
+    instructions: &mut Vec<CodeInstruction>,
+    family: PlatformFamily,
+    symbol: &str,
+    len: impl Into<Reg>,
+    dst: impl Into<Reg>,
+    last: impl Into<Reg>,
+    byte: impl Into<Reg>,
+) {
+    let (len, dst, last, byte): (Reg, Reg, Reg, Reg) =
+        (len.into(), dst.into(), last.into(), byte.into());
+    let windows = family == PlatformFamily::Windows;
+    let strip_loop = format!("{symbol}_strip_sep_loop");
+    let strip_one = format!("{symbol}_strip_sep_one");
+    let strip_done = format!("{symbol}_strip_sep_done");
+    instructions.extend([
+        abi::label(&strip_loop),
+        abi::compare_immediate(len, "1"),
+        abi::branch_le(&strip_done),
+        abi::subtract_immediate(last, dst, 1),
+        abi::load_u8(byte, last, 0),
+        abi::compare_immediate(byte, "47"), // '/'
+        abi::branch_eq(&strip_one),
+    ]);
+    if windows {
+        instructions.extend([
+            abi::compare_immediate(byte, "92"), // '\'
+            abi::branch_eq(&strip_one),
+        ]);
+    }
+    instructions.extend([abi::branch(&strip_done), abi::label(&strip_one)]);
+    if windows {
+        instructions.extend([
+            abi::subtract_immediate(byte, last, 1),
+            abi::load_u8(byte, byte, 0),
+            abi::compare_immediate(byte, "58"), // ':'
+            abi::branch_eq(&strip_done),
+        ]);
+    }
+    instructions.extend([
+        abi::store_u8(abi::ZERO, last, 0),
+        abi::move_register(dst, last),
+        abi::subtract_immediate(len, len, 1),
+        abi::branch(&strip_loop),
+        abi::label(&strip_done),
+    ]);
+}
+
 pub(crate) fn lower_fs_path_operation_helper(
     symbol: &str,
     platform_imports: &HashMap<String, String>,
@@ -345,6 +403,17 @@ pub(crate) fn lower_fs_path_operation_helper(
         &copy_done,
         &invalid_path,
     );
+    if matches!(operation, FsPathOperation::Rmdir) {
+        emit_strip_trailing_separators(
+            &mut instructions,
+            platform.family(),
+            symbol,
+            &len,
+            &dst,
+            &index,
+            &byte,
+        );
+    }
     instructions.extend([abi::move_register(abi::return_register(), &alloc)]);
     platform.emit_fs_path_operation(
         symbol,

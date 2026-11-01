@@ -35,7 +35,10 @@ const DESC: &str = r#"`fs::deleteDirectory` removes the empty directory named by
 
 The final component of `path` must name an actual directory, and that directory
 must be empty. `fs::deleteDirectory` does not recurse and never removes a file or
-a symbolic link; use `fs::deleteFile` to remove a non-directory entry. A directory
+a symbolic link; use `fs::deleteFile` to remove a non-directory entry. The last
+named entry decides: trailing separators are ignored, so `link/` names the link
+`link`, not the directory it points to, and is refused the same way. On Windows a
+directory junction counts as a symbolic link. A directory
 that still contains entries is left untouched and the call fails with
 `ErrResourceBusy`. Only the named directory is removed; parent directories are
 left in place.

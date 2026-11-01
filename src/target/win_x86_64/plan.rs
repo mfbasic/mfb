@@ -427,8 +427,12 @@ impl NativePlanPlatform for Platform {
                 import("GetLastError", KERNEL32, required_by),
                 import("GetFileAttributesW", KERNEL32, required_by),
             ],
+            // bug-1120: GetFileAttributesW refuses a reparse point (symlink or
+            // junction) as the last named entry; SetLastError reports it.
             "fs.deleteDirectory" => vec![
                 import("MultiByteToWideChar", KERNEL32, required_by),
+                import("GetFileAttributesW", KERNEL32, required_by),
+                import("SetLastError", KERNEL32, required_by),
                 import("RemoveDirectoryW", KERNEL32, required_by),
                 import("GetLastError", KERNEL32, required_by),
             ],

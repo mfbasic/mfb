@@ -62,6 +62,22 @@ nearest existing ancestor is not a directory), or *other*.
 The helper is emitted once per program, when a member that calls it is used.
 [[src/codegen/builtins/fs/gen_classify.rs:CLASSIFYING_MEMBERS]]
 
+## Links
+
+The members that promise not to act through a symbolic link keep the promise for
+every spelling of the path and on every host; on Windows any reparse point (a
+symbolic link or a junction) counts as a link.
+
+* `deleteDirectory` decides on the last named entry. Trailing separators are
+  stripped from its path before the host sees it (never the first byte, and on
+  Windows never a separator right after a drive colon), so `rmdir("link/")` cannot
+  resolve the link and remove its target. A POSIX `rmdir` of the link then fails
+  `ENOTDIR`; on Windows, whose `RemoveDirectoryW` removes a reparse point itself,
+  `GetFileAttributesW` examines the entry first and a `FILE_ATTRIBUTE_REPARSE_POINT`
+  is refused as `ERROR_DIRECTORY`. Both map to `ErrInvalidPath` and remove nothing.
+  [[src/codegen/builtins/fs/gen_directory/mod.rs:emit_strip_trailing_separators]]
+  [[src/target/win_x86_64/code.rs:emit_rmdir_reparse_refusal]]
+
 ## See Also
 
 * ./mfb man fs — the per-member Errors tables
