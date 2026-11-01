@@ -103,8 +103,9 @@ pub(crate) fn encode_plan<E: InstructionEncoder>(
 /// described. The prologue run is the function's one contiguous run of annotated
 /// instructions; a function that begins (an entry label aside) by moving `sp`
 /// down before any annotation is the unannotated frame. An `sp` change after the
-/// run is a mid-body window (plan-169-B's scope), not a prologue. An annotation
-/// outside the run is an error too, since the tables describe only the prologue.
+/// run other than an epilogue's `add sp` before `ret` is an error too
+/// (plan-169-B: a fixed frame), as is an annotation outside the run, since the
+/// tables describe only the prologue.
 pub(crate) fn encode_plan_with_unwind<E: InstructionEncoder>(
     plan: &NativeCodePlan,
     arch_name: &str,
@@ -242,6 +243,13 @@ pub(crate) fn encode_plan_with_unwind<E: InstructionEncoder>(
     })
 }
 
+/// The stack pointer's spellings in an encoded stream: the neutral `sp` and the
+/// x86-64 `rsp` selection realizes it as.
+const SP_SPELLINGS: [&str; 2] = [
+    crate::target::shared::abi::SP_SPELLING,
+    crate::arch::x86_64::regmodel::STACK_POINTER,
+];
+
 /// Where a function's prologue run ends (see [`encode_plan_with_unwind`]),
 /// rejecting a function that allocates a frame with no annotation and one whose
 /// annotations are not one contiguous run.
@@ -283,6 +291,34 @@ fn prologue_run_length(instructions: &[CodeInstruction], symbol: &str) -> Result
             "function '{symbol}' has an unwind annotation outside its prologue (instruction {})",
             run + stray
         ));
+    }
+    // plan-169-B: past the prologue, the stack pointer is fixed. The only body
+    // instruction that moves it is an epilogue's `add sp, frame` directly before
+    // its `ret`; a call window (`sub sp` … `add sp` around a call) is folded into
+    // the frame by `call_windows`, which leaves one it cannot prove simple for
+    // this check to reject.
+    let sp = |instruction: &CodeInstruction, field: &str| {
+        instruction
+            .get(field)
+            .is_some_and(|value| SP_SPELLINGS.iter().any(|spelling| value == *spelling))
+    };
+    // A frameless function (no annotation) has no prologue: all of it is body.
+    let body = if first == instructions.len() { 0 } else { run };
+    for (index, instruction) in instructions.iter().enumerate().skip(body) {
+        let epilogue = instruction.op == CodeOp::AddSp
+            && instructions
+                .get(index + 1)
+                .is_some_and(|next| next.op == CodeOp::Ret);
+        let moves_sp =
+            matches!(instruction.op, CodeOp::SubSp | CodeOp::AddSp) || sp(instruction, "dst");
+        if moves_sp && !epilogue {
+            return Err(format!(
+                "function '{symbol}' moves the stack pointer in its body (instruction {index}, \
+                 '{}'); a Win64 frame is fixed between its prologue and epilogues, so its \
+                 unwind info stays true at every call (plan-169-B)",
+                instruction.op.mnemonic()
+            ));
+        }
     }
     Ok(run)
 }

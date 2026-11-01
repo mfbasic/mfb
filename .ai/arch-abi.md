@@ -740,8 +740,19 @@ is an unannotated `sub_sp`. The tables describe only the prologue, so any later
 `rsp` change that is not undone before the next call (a stray `add_sp`) puts every
 caller frame off by that much — the Windows start-time hook once freed its buffer
 twice and gdb stopped at `_main` with return address `0x0`
-(`tests/codegen/codegen_win64_entry_stack_balance.rs`). Mid-body call windows and the
-encoder's scratch pushes are plan-169-B/C's.
+(`tests/codegen/codegen_win64_entry_stack_balance.rs`).
+
+**The Win64 frame is fixed (plan-169-B).** A `subtract_stack(K)` … `add_stack(K)`
+call window in a Win64 body is folded into the frame (`vreg_frame/call_windows.rs`):
+`finalize_frame` for the frames it builds, `lower_module_for_platform` (after the MIR
+round-trip) for hand-built ones. Interior accesses are rebased `d → d + W − S`, so
+author a window exactly as before (offsets relative to the window's own `rsp`), but
+keep it **simple** — one size, a multiple of 16, nested in instruction order, no
+branch into or out of it, no `ret` inside, no outgoing-argument sentinel inside —
+or the encoder rejects the function ("moves the stack pointer in its body"). A
+depth-0 call's stack arguments (`[rsp+0x20..]`, resolved sentinels) are not shifted;
+the window bytes share the frame bottom with them. The encoder's scratch pushes are
+plan-169-C's.
 
 ### PE trailing sections must chain
 
