@@ -534,7 +534,7 @@ Acceptance: specs render and the catalog renders the row.
   `(machine)` in the name column, level 1, stage machine (Correction 8). The spec
   renders with no `[[` (`mfb spec architecture aarch64-instruction-set | grep -c '\[\['` → 0).
   `cargo test --bin mfb` in the final gate record.
-Commit: — (recorded in the next commit)
+Commit: `d32fcb2f8`
 
 ## Validation Plan
 
