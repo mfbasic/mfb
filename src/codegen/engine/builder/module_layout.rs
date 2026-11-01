@@ -11,7 +11,7 @@ pub(super) struct ModuleLayout {
     pub(super) global_initializer_symbol: Option<String>,
     pub(super) globals_base: usize,
     pub(super) link_count: usize,
-    /// bug-1134: the `LINK` and `FREE` pointer slots, `link_count` + one per `FREE`.
+    /// bug-1140: the `LINK` and `FREE` pointer slots, `link_count` + one per `FREE`.
     pub(super) link_slot_count: usize,
     pub(super) uses_term: bool,
     pub(super) uses_net: bool,

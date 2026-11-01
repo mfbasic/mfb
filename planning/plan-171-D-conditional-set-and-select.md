@@ -327,7 +327,7 @@ Commit: afe5160cd
       new compiler and 2 of 2 with the base: load. **2232** linux-riscv64 glibc
       (owner's addition): 907/8/1 vs 908/7/1 — the difference,
       `native-resource-transfer-fail-usable-rt`, is a pre-existing shutdown race
-      both compilers lose at the same rate under load (bug-1134). Windows box
+      both compilers lose at the same rate under load (bug-1140). Windows box
       206: 726 rt-behavior fixtures build for windows-x86_64 with both compilers;
       368 executables are byte-identical, the 358 others ran on the box with
       both — stdout, stderr and exit code identical for all 358 (two after
@@ -521,7 +521,7 @@ Commit: —
     an `op: &str` closure parameter), fixed in `065527cc9`, and the file-size
     budget an inline-test overflow in `opt2/branches.rs`, moved out in
     `4e6bee924`. The runtime proofs found two pre-existing races: bug-1133
-    (fixture, fixed) and bug-1134 (exit with a worker blocked in `receive`,
+    (fixture, fixed) and bug-1140 (exit with a worker blocked in `receive`,
     filed, MED).
 11. **A fresh comparison value under `AND`/`OR`/`DO … UNTIL` was materialized
     and then tested** (parent review of the `find` row). Only

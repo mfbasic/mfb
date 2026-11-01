@@ -27,7 +27,7 @@
 ' later `transfer(t, f, 0)` then fails immediately with ErrTimeout, which is what
 ' makes all 50 iterations take the failure path.
 '
-' bug-1134: the worker traps its own `ErrInterrupted`. `main` returns while the
+' bug-1140: the worker traps its own `ErrInterrupted`. `main` returns while the
 ' worker still waits, so dropping `t` cancels and detaches it, and the program then
 ' exits. An untrapped `ErrInterrupted` is a failed worker, which writes its report
 ' at failure time (`mfb spec language error-model` §8.7) — before or after the

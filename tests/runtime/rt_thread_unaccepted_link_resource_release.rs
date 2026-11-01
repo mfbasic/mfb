@@ -1,4 +1,4 @@
-//! bug-1134: releasing a thread whose resource queue still holds a user-declared
+//! bug-1140: releasing a thread whose resource queue still holds a user-declared
 //! `RESOURCE … CLOSE BY <LINK fn>` nobody accepted must close it, not jump through
 //! a null pointer.
 //!

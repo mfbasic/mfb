@@ -525,7 +525,7 @@ pub(crate) fn lower_thread_table_release(
 /// registered in the arena registry as a `block` arena. No chunk is mapped until the
 /// first allocation.
 ///
-/// bug-1134: `link_slots` is the program's `LINK`/`FREE` pointer slots (global slot
+/// bug-1140: `link_slots` is the program's `LINK`/`FREE` pointer slots (global slot
 /// indices, empty when it links no native library). The final release drops a
 /// resource nobody accepted with the arena register on this state, and a user
 /// resource's close op is a `LINK` thunk, which loads its target from its slot at
