@@ -189,3 +189,31 @@ fn win64_rejects_an_annotation_past_the_prologue() {
     };
     assert!(error.contains("outside its prologue"), "{error}");
 }
+
+/// plan-169-B: past the prologue, only an epilogue's `add rsp` before `ret`
+/// moves the stack pointer; a call window left in the body (one the frame
+/// builder could not prove simple) is an error naming the function.
+#[test]
+fn win64_rejects_a_stack_pointer_move_in_the_body() {
+    mir::set_backend(&crate::arch::x86_64::backend::WIN64_BACKEND);
+    let windowed = function(
+        "windowed",
+        vec![
+            CodeInstruction::new("label").field("name", "entry"),
+            crate::target::shared::abi::allocate_frame(40),
+            CodeInstruction::new("sub_sp").field("imm", "32"),
+            CodeInstruction::new("bl").field("target", "leaf"),
+            CodeInstruction::new("add_sp").field("imm", "32"),
+            CodeInstruction::new("add_sp").field("imm", "40"),
+            CodeInstruction::new("ret"),
+        ],
+    );
+    let error = match super::super::encode_win64(&plan("windows-x86_64", vec![windowed, leaf()])) {
+        Ok(_) => panic!("a body window must not encode on Win64"),
+        Err(error) => error,
+    };
+    assert!(
+        error.contains("'windowed'") && error.contains("in its body (instruction 2"),
+        "{error}"
+    );
+}

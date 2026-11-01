@@ -249,6 +249,20 @@ pub(crate) fn lower_module_for_platform(
             mir::route_function_through_mir(function);
         }
     }
+    // plan-169-B: a frame built by hand (the program entry, the thread
+    // trampoline) folds its call windows into itself here, as `finalize_frame`
+    // does for the frames it builds, on a backend whose frames are fixed for
+    // its unwind tables. A function with no window is unchanged.
+    if platform.backend().emits_unwind_annotations() {
+        for function in &mut code_functions {
+            let depth = crate::codegen::engine::util::vreg_frame::call_windows::hoist_hand_built(
+                &mut function.instructions,
+            );
+            if function.frame.stack_size != 0 {
+                function.frame.stack_size += depth;
+            }
+        }
+    }
 
     // plan-56-A §4.2: bind any relocation whose `library` was deferred at emit
     // time (the empty-string placeholder) to the library the platform import
