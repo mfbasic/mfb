@@ -41,7 +41,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
 * Phase 7: 1138, 1107 + 1068, 1114, 1119 - on main (edd13ef4e).
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
-* **Phase 9 (bug-staging-28, list fixed 2026-11-01):** 1146, 1115, 1136, 1038 + 1039, 1060 + 1061 (each pair: likely one cause).
+* **Phase 9 (bug-staging-28, list fixed 2026-11-01):** 1146, 1115, 1136, 1038 + 1039, 1060 + 1061 (each pair: likely one cause);
+  owner's standing instruction to keep main green adds 1149 (phase 8's red test on main).
   Nothing else joins it.
 * Phase 10 (next): the next MED rows in table order (848, 849, 920, 875, ...).
 * Later phases: the rest of MED, then LOW, in table order.
@@ -138,6 +139,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
 | [ ]  | 1141   | LOW      | `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process probing new loopback ports (flake: 77070008 vs 77050008) |
+| [ ]  | 1149   | MED      | `rt_tls_listen_host_validation`'s 6-allocation budget per `tls::listen` fails since bug-864's key helper (allocs == frees, no leak; red on main c6286e619) |
 | [ ]  | 1146   | MED      | Windows TLS uses the legacy `SCHANNEL_CRED`, so `tls::listen` (measured) and `tls::connect` (code) never negotiate TLS 1.3; macOS and Linux do |
 | [ ]  | 865    | LOW      | http server emits the handler's stale reason phrase (`418 OK` from the spec's own teapot example) and any status integer verbatim (`HTTP/1.1 -5 OK`, `1000`, `0`) |
 | [ ]  | 866    | LOW      | `http` route `:name` binds an empty segment — `/t/:id` matches `/t//` with `id = ""` |
