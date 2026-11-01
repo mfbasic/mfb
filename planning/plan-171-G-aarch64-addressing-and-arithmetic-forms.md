@@ -1,6 +1,6 @@
 # plan-171-G: AArch64 addressing and arithmetic forms (register-offset and folded-offset loads/stores, shifted operands, `madd`/`msub`, bitfield extracts, `csinc`/`csneg`)
 
-Last updated: 2026-10-21
+Last updated: 2026-11-01
 Effort: large (3h–1d)
 Depends on: plan-171-F (letter order; the rows use plan-171-A's machine hook,
 plan-171-C's `and_imm`, and plan-171-D's `csel`/`cset` and `cc` field)
@@ -46,7 +46,11 @@ See plan-171-A §Prerequisites. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-F complete | `ls planning/plan-171-F-* 2>/dev/null` → no match | NOT MET |
+| plan-171-F complete | `ls planning/plan-171-F-* 2>/dev/null` → no match | WAIVED (2026-11-01, detached `601dec65e`: the file is still under `planning/`, unarchived only because F and G run in parallel worktrees; its ledger is complete — `grep -c "^\s*- \[ \]" planning/plan-171-F-*` → 0, two `[~]` deferred to the parent batch gate. Owner directive; Correction 1) |
+
+A–F's products, measured at `601dec65e`: `src/optimizer/opt2/machine.rs:finish`
+and `tools/ncode-census/census.py` exist, `grep -c AndImm src/arch/ops.rs` → 6,
+`Cset`/`Csel` with `cc` exist and `plans/flagslive.rs:reads_flags` lists them.
 
 Everything below assumes A–F have landed: the machine hook
 `optimizer::opt2::machine::finish` exists (A), `tools/ncode-census/census.py`
@@ -388,7 +392,8 @@ read against. It changes no compiler code.
 
 Acceptance: §2 has the post-F table.
   Check: `grep -c 'post-F' planning/plan-171-G-*.md` → ≥ 2 (est. 20 min — corpus build).
-Commit: —
+  Result: 10.
+Commit: `4a8905625`
 
 ### Phase 2 — ops, encoders, decoder rows, roles (byte-identical)
 
@@ -417,87 +422,119 @@ Commit: —
 Acceptance: every new encoding round-trips and matches lldb; no emitted byte changes.
   Check: `cargo test --bin mfb aarch64::encode aarch64::decode` → pass (est. 5 min);
   `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` (est. 15 min — the only check that every target's codegen is unchanged by the new op plumbing).
-Commit: —
+  Result: encode/decode as above. The phase-2 byte-identity gate ran once at the
+  end with Phases 3–4 (owner directive: gate once; Correction 3): every one of the
+  89 diffs is an aarch64 golden and form-checked to the combine rules only, and no
+  `linux-x86_64`, `linux-riscv64` or `windows-x86_64` golden moved.
+Commit: `3ac558aaa`
 
 ### Phase 3 — addressing rules R1, R2 (Level 1)
 
-- [ ] `src/optimizer/opt2/combine.rs`: the row entry `combine(instructions)`,
+- [x] `src/optimizer/opt2/combine.rs`: the row entry `combine(instructions)`,
       the shared adjacency/deadness helper (`integer_live_out` from
       `active_backend().register_model()`), and R1/R2. Called first in
-      `machine::finish`.
-- [ ] `src/optimizer/opt2/combine/tests/mod.rs`: per rule, a positive case and
+      `machine::finish`. (Deadness is `plans::reglive`, not the allocator's
+      `integer_live_out`, and `finalize_frame_of` passes `compiled`; Correction 4.
+      Rules in `combine/{addressing,arith,select}.rs` from the start.)
+- [x] `src/optimizer/opt2/combine/tests/mod.rs`: per rule, a positive case and
       one negative per condition (temporary live, store of the temporary,
-      offset unaligned/out of range, `sp` index, cross-label).
-- [ ] Catalog row, stats counters, and `planning/optimizations.md` row
+      offset unaligned/out of range, `sp` index, cross-label). (`xzr` base
+      stands in for the `sp` index: an `add` cannot name `sp`, and an `xzr`
+      base would encode `[sp, …]`. `cargo test --bin mfb opt2::combine` → 18 passed.)
+- [x] Catalog row, stats counters, and `planning/optimizations.md` row
       "Addressing mode optimization" marked `Y` with the landing note
-      (AArch64, adjacent, post-frame).
-- [ ] rt fixture `tests/rt-behavior/collections/indexed-access-forms` (valid): it
+      (AArch64, adjacent, post-frame). (One counter, `COMBINED_FORMS`, Correction 5;
+      a new optimizations.md row "Instruction combining (machine)"; count
+      81/12/4 of 194 by the file's awk.)
+- [x] rt fixture `tests/rt-behavior/collections/indexed-access-forms` (valid): it
       indexes Lists of Integer/Byte/Float, record fields at increasing offsets,
       and a nested list, and prints a checksum. No invalid twin: there is no
-      user surface, as in plan-171-A Phase 3.
-- [ ] `tests/runtime/rt_codegen_forms.rs::indexed_access_forms`: the fixture's
+      user surface, as in plan-171-A Phase 3. (Also two globals, whose `[base, #k]`
+      accesses are R1's, and a literal-list walk, whose element reads are
+      `ldr_u64_idx`; Correction 6.)
+- [x] `tests/runtime/rt_codegen_forms.rs::indexed_access_forms`: the fixture's
       `macos-aarch64` and `linux-aarch64` dumps contain `ldr_u64_idx` and an
       R1-folded offset at `-O1` and none at `-O0`. `linux-x86_64` and
       `linux-riscv64` dumps contain no `_idx` op.
-- [ ] `rt_regalloc_levels_agree`: add the fixture.
-- [ ] Golden re-baseline (aarch64 only), following plan-171-A Phase 3's
+      (`indexed_access_forms_fold_the_address_into_the_access_on_aarch64`: R1 is
+      checked as `bump` having an `add_imm t; access [t]` pair at `-O0` and none at
+      `-O1`; no combined op at `-O0` or on x86-64/riscv64.)
+- [x] `rt_regalloc_levels_agree`: add the fixture. (`combined_forms_agree_at_every_level`,
+      all three fixtures at `-O0`..`-O3` against the `601dec65e` output.)
+- [x] Golden re-baseline (aarch64 only), following plan-171-A Phase 3's
       procedure. The `census.py --diff` of one fixture per aarch64 target shows
-      only R1/R2 rewrites.
-- [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/171g-accept`
-      on macOS; `bash scripts/linux-runtime-proof.sh target/release/mfb 2223 linux-aarch64`.
+      only R1/R2 rewrites. (Done once for Phases 3–4: Correction 7.)
+- [~] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/171g-accept`
+      on macOS (done, final gate record); `linux-runtime-proof.sh … 2223 linux-aarch64`
+      deferred to the parent's batch gate (owner directive 2026-10-31).
 
 Acceptance: R1/R2 fire at `-O1` on aarch64 only, and outputs are unchanged.
   Check: `cargo test --bin mfb opt2::combine` → pass (est. 2 min);
   `cargo test --release --test rt_codegen_forms indexed_access_forms` → pass (est. 2 min);
   `linux-runtime-proof.sh … 2223 linux-aarch64` → 0 mismatches (est. 25 min — the only check that executes Linux aarch64 code).
-Commit: —
+  Result: `opt2::combine` 18 passed; `cargo test --release --test rt_codegen_forms
+  --test rt_regalloc_levels_agree` → 18 + 7 passed. Linux aarch64 execution
+  deferred to the parent (unproven at runtime here).
+Commit: `4a239ec24` (with `e74efe598`, the `idx` field fix; goldens `405eb8544`)
 
 ### Phase 4 — arithmetic, bitfield and select rules R3–R6 (Level 1)
 
-- [ ] `combine.rs`: R3, R4, R5, R6 (§4.2). If `combine.rs` passes 1000 code
+- [x] `combine.rs`: R3, R4, R5, R6 (§4.2). If `combine.rs` passes 1000 code
       lines, split per family into `combine/{addressing,arith,select}.rs`
       (AGENTS.md size rule).
-- [ ] Unit tests in `combine/tests/`: per rule, positive plus one negative per
+- [x] Unit tests in `combine/tests/`: per rule, positive plus one negative per
       condition. Include `sub d, t, a` (not R3), `k+w > 64` (not R5a),
       R6a with a second branch to `L` (not converted), and R6d with `x`
-      redefined between (not converted).
-- [ ] `planning/optimizations.md`: "Bit-field extract/insert recognition" `~`
+      redefined between (not converted). (`combine/tests/{arith,select}.rs`.)
+- [x] `planning/optimizations.md`: "Bit-field extract/insert recognition" `~`
       (extract and insert-zero forms landed; `bfi` declined with §2's census).
       Note R6 under "Multi-way select / CSEL-chain formation" as its
       single-select precursor; that row stays open.
-- [ ] rt fixtures (valid): `tests/rt-behavior/bits/bitfield-extract-forms`
+- [x] rt fixtures (valid): `tests/rt-behavior/bits/bitfield-extract-forms`
       (shift-then-mask and shift-pair extracts, signed and unsigned, at widths
       1, 8, 31, 63) and `tests/rt-behavior/math/multiply-add-forms` (index
       arithmetic `i*stride+base`, `a - b*c`, `abs`, conditional
-      increment/negate). Each prints a checksum.
-- [ ] `rt_codegen_forms`: `add_shift`, `madd`, `ubfx`, `csinc`, `csneg` present in
+      increment/negate). Each prints a checksum. (Money rendering supplies the
+      `csinc` triangle; Correction 6.)
+- [x] `rt_codegen_forms`: `add_shift`, `madd`, `ubfx`, `csinc`, `csneg` present in
       the aarch64 dumps of those fixtures at `-O1`.
-- [ ] Golden re-baseline (aarch64 only, same procedure); runtime as Phase 3.
-- [ ] Census `--diff` (post-F baseline → now) for the corpus, quoted in
-      Corrections per rule.
-- [ ] Benchmark (macOS host): `./benchmark/language/run.sh 10` vs.
+      (`arithmetic_bitfield_and_select_forms_on_aarch64_only`.)
+- [~] Golden re-baseline (aarch64 only, same procedure); runtime as Phase 3.
+      Re-baseline done (Correction 7); Linux aarch64 runtime deferred to the
+      parent's batch gate (owner directive 2026-10-31).
+- [~] Census `--diff` (post-F baseline → now) for the corpus, quoted in
+      Corrections per rule. Deferred to the parent's batch gate (owner directive
+      2026-10-31); the post-F baseline TSV is §2's table.
+- [~] Benchmark (macOS host): `./benchmark/language/run.sh 10` vs.
       `benchmark/language/baseline/mfb-O1.log` with `rank.py`; record
       collection-heavy rows in Corrections. No baseline regeneration.
+      Deferred to the parent's batch gate (owner directive 2026-10-31).
 
 Acceptance: R3–R6 fire at `-O1` on aarch64 only; outputs unchanged.
   Check: `cargo test --bin mfb opt2::combine` → pass (est. 2 min);
   `cargo test --release --test rt_codegen_forms` → pass (est. 4 min);
   `linux-runtime-proof.sh … 2223 linux-aarch64` → 0 mismatches (est. 25 min).
-Commit: —
+  Result: as Phase 3 (one implementation commit for both).
+Commit: `4a239ec24` (with `e74efe598`, the `idx` field fix; goldens `405eb8544`)
 
 ### Phase 5 — spec and docs
 
-- [ ] `mfb spec architecture aarch64-instruction-set`: the new forms and their
+- [x] `mfb spec architecture aarch64-instruction-set`: the new forms and their
       field ranges. `mir-instruction-set`: the AArch64-only post-lowering ops.
       The optimizer spec topic that lists machine rows: the combine row and its
-      hook position.
-- [ ] `.ai/codegen-invariants.md`: "a combine rule may drop only a register
+      hook position. (`06_native.md` is that topic: the machine hook's order.)
+- [x] `.ai/codegen-invariants.md`: "a combine rule may drop only a register
       `integer_live_out` proves dead; shifted-register operands never name
       `sp`".
 
 Acceptance: specs render and the catalog renders the row.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min); `target/release/mfb man optimizations | grep -c 'Instruction combining (machine)'` → 1.
-Commit: —
+  Result: the man table wraps the name over three cells, so the grep reads 0;
+  `mfb man optimizations | sed -n 468,470p` shows `Instruction` / `combining` /
+  `(machine)` in the name column, level 1, stage machine (Correction 8). The spec
+  renders with no `[[` (`mfb spec architecture aarch64-instruction-set | grep -c '\[\['` → 0).
+  `cargo test --bin mfb` in the final gate record.
+Commit: — (recorded in the next commit)
 
 ## Validation Plan
 
@@ -522,7 +559,87 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Prerequisite "plan-171-F complete" waived.** `ls planning/plan-171-F-*`
+   still matches: F ran in a parallel worktree and is archived by the parent at
+   merge. Its ledger is complete (`grep -c "^\s*- \[ \]"` → 0); the start
+   tree `601dec65e` holds F's `br_table`. Waived per owner directive, as
+   plan-171-A §Prerequisites records for the parallel run.
+2. **Layout of the plumbing.** `Backend::supports_combined_forms` is a `false`
+   trait default plus the AArch64 override (the `supports_pair_access`
+   precedent; x86-64 has two backends, SysV and Win64), not three impls. The five
+   encoder families live in one new `emitter/combined.rs` instead of
+   `memory.rs`/`scalar.rs` (`scalar.rs` was 587 lines; one file keeps the forms
+   together). `flag_preserving` lists `csinc`/`csneg` too: like `csel` they read
+   the flags and write none, which is what that predicate asks.
+3. **Phase 2's byte-identity gate ran once, at the end** (owner directive: gate
+   once). The end gate's classification is the stronger check anyway: no
+   non-aarch64 golden moved (Correction 7).
+4. **Deadness is `plans::reglive`, not the allocator's `integer_live_out`.** The
+   allocator's liveness never models what a call or `ret` reads (plan-171-B's
+   invariant), and a dropped temporary in `x0` before a `ret` is a result.
+   `reglive::analyze` needs to know whether the function is compiled MFBASIC
+   (its `ret` then reads no allocatable caller-saved register); the post-frame
+   hook did not, so `finalize_frame_of(…, compiled)` carries it from
+   `lower_function` (`_mfb_fn_*`/`_mfb_ifn_*`); every other `finalize_frame`
+   caller passes `false` (`ret` reads everything). Without it R1 missed every
+   global read just before a return (`bump` in the fixture).
+5. **One counter, not five.** A catalog `Row` carries one counter, and the plan
+   asks for one row; `COMBINED_FORMS` counts every rewrite and
+   `combine::Combined` splits them per family (the unit tests read it). The
+   per-rule split of the corpus is the census's `combine_*` metrics.
+6. **What the fixtures exercise.** A list element read is `add_shift` +
+   `ldr [t, #40]` (the 40-byte list header), which R3 forms and R2 cannot (a
+   register-offset access has no immediate). The `ldr_u64_idx`/`str_u64_idx`
+   sites come from a literal list's element walk and record-inline padding, and
+   R1's from global variables (`[globals, #k]`), so `indexed-access-forms` has two
+   globals and a literal-list loop. R5b's shift pairs in `bitfield-extract-forms`
+   are not adjacent at `-O1` (the count's dead `mov_imm` sits between; DCE is
+   Level 2), so the fixture pins `ubfx` and the unit tests pin R5b; the corpus
+   has 432 R5b rewrites in the goldens. The `csinc` triangle is Money's decimal
+   rounding (`runtime.moneyToString`), so `multiply-add-forms` prints Money values.
+7. **Golden re-baseline (Phases 3–4 together).** `artifact-gate.sh <new> all`:
+   89 diffs, all `macos-aarch64`/`linux-aarch64` (87 `.ncode`/`.ncodesum`
+   incl. `.app`, 2 `.mir`), 0 on any other target. Every (fixture, target) pair
+   was rebuilt with `601dec65e` and the new compiler and checked two ways:
+   op counts (`/tmp/171d-tools/opdiff.py`) and a function-by-function alignment
+   (`/tmp/171g-tools/formcheck.py`) in which every difference must be one
+   combine rule applied to the old stream (pairs and B's `cbz`/`tbz` expanded
+   back) — 87/87 OK: R1 3672, R2 3293, R2-scaled 224, R3 8084, R4 9352, R5a 2292,
+   R5b 432, R6a 223, R6b 132, R6d 58 over the 87 dumps; R6c 0. Regenerated with
+   `regen-native-goldens.sh`; the gate afterwards: 0 diff(s). The first gate run
+   also found a bug of this plan: `index` was already `umov_x_from_v`'s lane
+   immediate, so making it a register field panicked every v128 error reduce
+   (18 MISSING on x86-64/riscv64/windows); the field is `idx` (`e74efe598`).
+8. **R6a/R6b save no instruction when the compare is with zero.** plan-171-B
+   would have folded `cmp_imm r, #0; b.eq L` into `cbz r, L`, so the triangle
+   `cbz; add_imm; L:` (two instructions) becomes `cmp_imm; csinc` (two). The
+   rewrite is kept: it removes a conditional branch at equal size (the 223 +
+   132 triangles above; 18 dumps lose `cbz`, 8 `tbz`, 4 `cbnz`). Against any
+   other compare it saves one.
+9. **Phase 5's man check.** The catalog table wraps the row name over three
+   cells, so `grep -c 'Instruction combining (machine)'` reads 0;
+   `mfb man optimizations | sed -n 468,470p` shows the three cells, level 1,
+   stage `machine`.
+10. **Deferred to the parent's batch gate (owner directive 2026-10-31):**
+    `linux-runtime-proof.sh … 2223 linux-aarch64`, the census `--diff`, the
+    benchmark, and the full `cargo test --no-fail-fast` final gate. Not run here,
+    so **linux-aarch64 is unproven at runtime**; macOS aarch64 is proved by
+    test-accept (1771 fixtures) and `rt_regalloc_levels_agree`. x86-64, riscv64
+    and Windows emit no new byte (gate).
+
+## Final gate record (2026-11-01, worktree `opts-G`)
+
+- `bash scripts/artifact-gate.sh target/release/mfb all` → `1736 tests, 1957
+  build(s), 2454 golden(s) checked, 0 diff(s)`.
+- `bash scripts/test-accept.sh target/release/mfb /tmp/171g-accept` →
+  `acceptance tests passed (1771 test(s) ran)`, `EXIT=0`.
+- `cargo test --bin mfb` → `6354 passed; 0 failed; 5 ignored`, `EXIT=0`.
+- `cargo test --release --test rt_codegen_forms --test rt_regalloc_levels_agree`
+  → 18 + 7 passed.
+- `bash scripts/test-fast.sh --test rt_codegen_forms --test rt_regalloc_levels_agree
+  --test file_size_budget` → `test-fast: ok` (fmt, check, build, skips,
+  tests: 17 test binaries ok, incl. `the_table_covers_every_form_the_encoder_emits`
+  and `file_size_budget`), `EXIT=0`.
 
 ## Summary
 
