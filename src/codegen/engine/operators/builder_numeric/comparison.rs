@@ -70,10 +70,30 @@ impl CodeBuilder<'_> {
         // compare-and-branch row folded `mov z, 0; cmp x, z` into `cmp x, #0`
         // behind a branch; a `cset` reader is not one, and riscv64's `slt`
         // reads `zero` only when told.)
-        if matches!(left.type_, ParameterType::Byte | ParameterType::Integer)
-            && matches!(right, NirValue::Const { type_: ParameterType::Integer, value } if value == "0")
-        {
-            let text = format!("({} {} 0)", left.text, op.name());
+        // A Boolean compared with a literal (`done = FALSE`, csv's scan loop) is
+        // the same: `cmp b, #0|#1; cset` (a Boolean holds exactly 0 or 1), not
+        // `mov z, #0; cmp b, z; cset`.
+        let immediate = match right {
+            NirValue::Const {
+                type_: ParameterType::Integer,
+                value,
+            } if value == "0"
+                && matches!(left.type_, ParameterType::Byte | ParameterType::Integer) =>
+            {
+                Some(("0", "0".to_string()))
+            }
+            NirValue::Const {
+                type_: ParameterType::Boolean,
+                value,
+            } if left.type_ == ParameterType::Boolean => match value.as_str() {
+                "false" => Some(("0", format!("Boolean({value})"))),
+                "true" => Some(("1", format!("Boolean({value})"))),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((immediate, right_text)) = immediate {
+            let text = format!("({} {} {right_text})", left.text, op.name());
             self.reset_temporary_registers();
             let left_register = self.allocate_register();
             self.emit(abi::load_u64(
@@ -86,7 +106,7 @@ impl CodeBuilder<'_> {
             self.emit_pair(abi::compare_immediate_and_set(
                 &result,
                 &left_register,
-                "0",
+                immediate,
                 cc,
             ));
             return Ok(boolean_result(result, text));

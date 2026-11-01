@@ -449,6 +449,40 @@ fn integer_comparison_values_and_min_max_select_without_a_branch() {
     }
 }
 
+/// plan-171-D Correction 12: `b = TRUE` / `b <> FALSE` compares the Boolean
+/// with an immediate — four `cmp_imm; cset` pairs and no `mov_imm` of a
+/// Boolean literal — as `x = 0` does for an Integer (Correction 5). It was
+/// `mov z, #0; cmp b, z; cset`, the shape of csv's `done = FALSE` scan loop.
+#[test]
+fn boolean_literal_compares_use_the_immediate_form() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
+        let (compare, _) = select_dumps(target);
+        let f = function(&compare, "boolLiterals", target);
+        let ins = f["instructions"].as_array().expect("instructions");
+        let pairs: Vec<Option<&str>> = ins
+            .windows(2)
+            .filter(|w| field(&w[0], "op") == Some("cmp_imm") && field(&w[1], "op") == Some("cset"))
+            .map(|w| field(&w[0], "rhs"))
+            .collect();
+        assert_eq!(
+            pairs,
+            vec![Some("1"), Some("0"), Some("1"), Some("0")],
+            "{target}"
+        );
+        assert!(
+            !ins.iter()
+                .any(|i| field(i, "op") == Some("mov_imm") && field(i, "type") == Some("Boolean")),
+            "{target}: a Boolean literal was materialized: {:?}",
+            ops(f).collect::<Vec<_>>()
+        );
+    }
+}
+
 #[test]
 fn riscv64_sets_with_slt_and_selects_with_a_mask() {
     let (compare, math) = select_dumps("linux-riscv64");

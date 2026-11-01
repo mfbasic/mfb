@@ -57,6 +57,16 @@ FUNC booleans(a AS Boolean, b AS Boolean) AS String
   RETURN flag(eq) & flag(ne)
 END FUNC
 
+' A Boolean against a literal is `cmp b, #0|#1; cset`, with no register
+' materialized for the literal (plan-171-D Correction 12).
+FUNC boolLiterals(a AS Boolean) AS String
+  LET isTrue AS Boolean = a = TRUE
+  LET isFalse AS Boolean = a = FALSE
+  LET notTrue AS Boolean = a <> TRUE
+  LET notFalse AS Boolean = a <> FALSE
+  RETURN flag(isTrue) & flag(isFalse) & flag(notTrue) & flag(notFalse)
+END FUNC
+
 ' `countTo` branches on its loop conditions directly (`cmp; b.cc`, no
 ' comparison value); in `loops` the left operand of each AND/OR does the same,
 ' and no `cset` is tested straight after it is set
@@ -111,6 +121,8 @@ FUNC main AS Integer
   io::print("bool T T " & booleans(TRUE, TRUE))
   io::print("bool T F " & booleans(TRUE, FALSE))
   io::print("bool F F " & booleans(FALSE, FALSE))
+  io::print("bool T lit " & boolLiterals(TRUE))
+  io::print("bool F lit " & boolLiterals(FALSE))
   io::print("loops " & toString(loops(10, 4)) & " " & toString(loops(2, 9)) & " " & toString(countTo(5)))
   RETURN 0
 END FUNC

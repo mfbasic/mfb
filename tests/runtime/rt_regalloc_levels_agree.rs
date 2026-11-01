@@ -226,6 +226,8 @@ money 9.99 0.01 FTFTFT
 bool T T TF
 bool T F FT
 bool F F TF
+bool T lit TFFT
+bool F lit FTTF
 loops 4100 2100 15";
 const MIN_MAX_SELECT: &str =
     include_str!("../rt-behavior/math/min-max-abs-clamp-select/src/main.mfb");
