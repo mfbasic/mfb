@@ -259,19 +259,97 @@ the commit after them (hash recorded in the next)
 
 ### Phase 3: Behavior on Windows
 
-- [ ] Run every Windows runtime test the suite has (`cargo test` targets that
+- [x] Run every Windows runtime test the suite has (`cargo test` targets that
       execute on box 206, and `scripts/man-debug-examples.sh … windows`) → pass.
-- [ ] Box 206: a program blocked in `os::sleep(60000)`; attach gdb, `bt` → the
+      `bash scripts/man-debug-examples.sh target/release/mfb windows` →
+      `8 passed, 0 failed` (2026-11-01, at b844f28a3's code). The runtime suites
+      that honor `MFB_TEST_REMOTE` (`grep -rln "remote::" tests/runtime`: 8) run on
+      the box: `MFB_TEST_REMOTE=windows-x86_64,test@192.168.1.206 cargo test
+      --release --test rt_arena_grow_in_place --test rt_arena_reservation --test
+      rt_global_list_of_res_reassigned --test rt_arena_zeroing --test
+      rt_thread_limit --test rt_arena_regions --test rt_worker_arena_release --test
+      rt_arena_large_block_reuse` → 21 passed, 0 failed. And (Added, as
+      plan-169-A did) every rt-behavior fixture of `io os fs thread threads
+      process tcp udp term crypto datetime regex regalloc` plus every fixture with
+      a Windows golden — 279 programs, `/tmp/169b/rt/b.sh` builds each with the
+      start compiler (8d11cd4c9) and the new one — run on box 206 with empty
+      stdin and a 20 s cap (`runall.ps1`), stdout, stderr and exit code compared
+      with `Thread: 0x…` normalized. **First run (426bb9050): 28 differed** — the
+      bug of Correction 6. **After the fix (b844f28a3): 0 differ** except
+      `threads/func_thread_transfer_valid`, whose output alternates under the
+      base compiler as well (6 reruns each, `rerun.ps1`: lengths 95/95/95/95/95/95
+      base, 95×5 and 96 new — the race plan-169-A recorded), and
+      `tcp/tcp-poll-list-rt`, which times out under both.
+- [x] Box 206: a program blocked in `os::sleep(60000)`; attach gdb, `bt` → the
       chain passes `_mfb_rt_os_os_sleep`, reaches `_main`, then only
-      `kernel32`/`ntdll` frames, no `??`. Record it.
-- [ ] Artifact gate: diffs only in Windows `.ncodesum` goldens of fixtures with a
+      `kernel32`/`ntdll` frames, no `??`. Record it. **Correction 7:** on the main
+      thread `os::sleep` calls `SleepEx` with no window (the base walks through
+      it too), so the proof uses two blocked programs whose blocking call sits in
+      a window at the base: a worker thread in `os::sleep(60000)` (the
+      cancellable wait) and the main thread in `io::input` (`ReadFile` on the
+      console). `attach.ps1` starts the `.exe`, waits 3 s, runs `gdb -batch -p
+      <pid> -ex "set backtrace past-entry on" -ex "thread apply all bt"`; gdb 17.2,
+      `--debug` builds at b844f28a3. Worker sleeping, main in `thread::waitFor`:
+      ```
+      Thread 2:
+      #0  ntdll!ZwWaitForAlertByThreadId ()
+      #1  ntdll!RtlSleepConditionVariableSRW ()
+      #2  SleepConditionVariableSRW () from KernelBase.dll
+      #3  0x00007ff655f33f9b in _mfb_rt_os_os_sleep ()
+      #4  0x00007ff655f217d9 in _mfb_fn_nap ()
+      #5  0x00007ff655f371b3 in _mfb_rt_thread_trampoline ()
+      #6  KERNEL32!BaseThreadInitThunk ()
+      #7  ntdll!RtlUserThreadStart ()
+      #8  0x0000000000000000 in ?? ()
+      Thread 1:
+      #0-#2 (the same three system frames)
+      #3  0x00007ff655f35992 in _mfb_rt_thread_thread_waitFor ()
+      #4  0x00007ff655f21ce4 in _mfb_fn_main ()
+      #5  0x00007ff655f21164 in _main ()
+      #6  KERNEL32!BaseThreadInitThunk ()
+      #7  ntdll!RtlUserThreadStart ()
+      #8  0x0000000000000000 in ?? ()
+      ```
+      Main thread in `io::input`:
+      ```
+      #0  ntdll!ZwReadFile ()
+      #1  ReadFile () from KernelBase.dll
+      #2  0x00007ff7d9bba68e in _mfb_rt_stdin_next_byte ()
+      #3  0x00007ff7d9bcab7d in _mfb_rt_io_io_input ()
+      #4  0x00007ff7d9bb2997 in _mfb_fn_main ()
+      #5  0x00007ff7d9bb2885 in _main ()
+      #6  KERNEL32!BaseThreadInitThunk ()
+      #7  ntdll!RtlUserThreadStart ()
+      #8  0x0000000000000000 in ?? ()
+      ```
+      (`#8` is the null return address that ends every Windows stack, plan-169-A
+      Phase 4.) The base compiler's builds break at the window: the worker reads
+      `#4 0x00000271fcf61850 in ?? ()` and four more `??` after
+      `_mfb_rt_os_os_sleep`, the reader `#3 0x00000000000001f7 in ?? ()` after
+      `_mfb_rt_stdin_next_byte`. A second walker, dbghelp `StackWalk64`
+      (`attachwalk.c`: `DebugActiveProcess`, walk every thread but the break-in
+      one), gives the same frames — worker `+0x13f9b, +0x17d9, +0x171b3,
+      kernel32!BaseThreadInitThunk+0x17, ntdll!RtlUserThreadStart+0x2c`; reader
+      `+0xa68e, +0x1ab7d, +0x2997, +0x2885`, then the same two — and for the base
+      `.exe`s stops at `??+0x1635d38ae90 (no .pdata entry)` and
+      `??+0x1f7 (no .pdata entry)`.
+- [x] Artifact gate: diffs only in Windows `.ncodesum` goldens of fixtures with a
       window; objdump one function per fixture to confirm the change is the hoist;
-      re-pin those sums with the proof in the commit.
+      re-pin those sums with the proof in the commit. `bash
+      scripts/artifact-gate.sh target/release/mfb all` → 42 diffs, every one a
+      `windows-x86_64` sum (every Windows program has `_main`'s windows); each
+      classified by `-ncode` op counts against 8d11cd4c9: only equal numbers of
+      `sub_sp`/`add_sp` removed. Per function, `/tmp/169b/predict.py` (an
+      independent implementation of §3's rule over the base dumps) reproduces the
+      new streams of all 826 windowed functions in 62 programs except depth-0
+      resolved outgoing-argument stores (correctly unshifted) and the
+      `emit_mkstemps` source rewrite. Re-pinned in cf6046857 and, after the fix,
+      61ee4bbbe; then the gate → `0 diff(s)`.
 
 Acceptance: the blocked-in-Win32 backtrace reaches `_main`, with only
-system-DLL frames past it.
+system-DLL frames past it. **MET** (transcripts above).
   Check: the 206 transcript (est. 5 min).
-Commit: —
+Commit: 426bb9050, b844f28a3 (fix); goldens cf6046857, 61ee4bbbe; transcripts in the commit after 61ee4bbbe
 
 ## Validation Plan
 
@@ -281,6 +359,34 @@ Commit: —
   outside prologue/epilogue except C's scope; nested call windows are laid out
   at the frame bottom by depth sum).
 - Final gate: in plan-169-C.
+
+Gate record (2026-11-01, at 61ee4bbbe's code; plans/docs only after it):
+
+- [x] `bash scripts/test-fast.sh` → `test-fast: ok` (fmt, check, build, skips,
+      tests: 14 suites, 7108 passed, 0 failed).
+- [x] `cargo test --release --bin mfb` → 6412 passed, 0 failed, 5 ignored.
+- [x] Targeted: `cargo test --release --test codegen_win64_entry_stack_balance
+      --test codegen_win64_entry_seed_scratch --test codegen_win64_app_resource_path
+      --test codegen_win64_fp_callee_saved --test codegen_win64_host_paths --test
+      rt_codegen_forms --test rt_regalloc_levels_agree --test file_size_budget
+      --test cli_process_windows_build --test cli_windows_console_utf8 --test
+      cli_windows_winsock_startup --test codegen_canvas_thread_entry_saves_rbp
+      --test codegen_thread_c_return_x86_64` → every suite ok (file_size_budget 35
+      passed, rt_codegen_forms 22, rt_regalloc_levels_agree 9). The PE/unwind
+      encoder tests are unit tests (`arch::x86_64::encode::tests::unwind`, in the
+      `--bin mfb` run).
+- [x] `bash scripts/artifact-gate.sh target/release/mfb all` → `1741 tests, 1972
+      build(s), 2474 golden(s) checked, 0 diff(s)` after the re-pin (Phase 3).
+- [x] `bash scripts/test-accept.sh target/release/mfb /tmp/169b/accept-out2` →
+      `acceptance tests passed (1776 test(s) ran)`.
+- [x] Box 206: Phase 3's gdb and StackWalk64 transcripts, the 279-fixture
+      base-vs-new run, `man-debug-examples.sh … windows` 8/0, the 8 remote runtime
+      suites 21/0.
+- [~] Census (`p169-census.sh` re-run): deferred to the parent's batch gate
+      (owner directive 2026-10-31). (Phase 2's acceptance census ran on the 62
+      corpus programs above.)
+- [~] Benchmark: deferred to the parent's batch gate (owner directive
+      2026-10-31).
 
 ## Open Decisions
 
@@ -318,6 +424,12 @@ Commit: —
    windows are the 0x20 shadow window, equal to the shadow space every calling
    frame already reserves, so their frames keep their size; e.g. `io::print`
    grows 152 → 200, `report_thread_error` 552 → 600 (`predict.py`, Phase 3).
+7. **The `os::sleep` proof program does not exercise a window on the main
+   thread.** `_mfb_rt_os_os_sleep` calls `SleepEx` outside any window there
+   (`objdump -d` of the base `.exe`: the `callq` at `+0xed` has no `sub rsp`
+   before it), and gdb walked it at the base too. Its cancellable worker-thread
+   path waits inside a 0x50 window, and `io::input`'s `ReadFile` sits in one, so
+   Phase 3's proof attaches to those (both fail at the base, pass now).
 
 ## Summary
 
