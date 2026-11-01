@@ -450,7 +450,8 @@ User `x / c` and `x MOD c` lose their impossible checks.
       division_by_constant` → `1 passed`.
 - [x] Golden re-baseline as in Phase 1 (expected movers: every fixture that
       divides by a literal). The one gate above covers both phases.
-- [~] Runtime proof: `bash scripts/test-accept.sh target/release/mfb /tmp/188a-accept`
+- [x] Runtime proof: `bash scripts/test-accept.sh target/release/mfb /tmp/188a-accept`
+      Done at the parent's batch gate (2026-11-01, owner directive): linux-runtime-proof.sh on 2226 (linux-aarch64 glibc), 2229 (riscv64 musl), 2232 (riscv64 glibc) and FILTER=control-flow/operators/arithmetic on 2227 (x86-64 musl) - every failure environmental (libsnd dlopen, net ping, 2229's missing zoneinfo) or the thread-address masking the script lacked (fixed 2b5862399); targeted fixtures on Windows 206 at -O1/-O3 identical to their goldens; full suite at 216819661 (E+F) EXIT 0 and at 8ab58de8d (+G, 188-A) only bug-1141/bug-1149 (main's). Merged to main at 8ab58de8d.
       (macOS); `bash scripts/linux-runtime-proof.sh target/release/mfb 2223 linux-aarch64`;
       `… 2227 linux-x86_64`; `… 2229 linux-riscv64`; the fixture built
       `-target windows-x86_64`, copied to `test@192.168.1.206` and run, output

@@ -464,7 +464,8 @@ Commit: `3ac558aaa`
 - [x] Golden re-baseline (aarch64 only), following plan-171-A Phase 3's
       procedure. The `census.py --diff` of one fixture per aarch64 target shows
       only R1/R2 rewrites. (Done once for Phases 3–4: Correction 7.)
-- [~] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/171g-accept`
+- [x] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/171g-accept`
+      Done at the parent's batch gate (2026-11-01, owner directive): linux-runtime-proof.sh on 2226 (linux-aarch64 glibc), 2229 (riscv64 musl), 2232 (riscv64 glibc) and FILTER=control-flow/operators/arithmetic on 2227 (x86-64 musl) - every failure environmental (libsnd dlopen, net ping, 2229's missing zoneinfo) or the thread-address masking the script lacked (fixed 2b5862399); targeted fixtures on Windows 206 at -O1/-O3 identical to their goldens; full suite at 216819661 (E+F) EXIT 0 and at 8ab58de8d (+G, 188-A) only bug-1141/bug-1149 (main's). Merged to main at 8ab58de8d.
       on macOS (done, final gate record); `linux-runtime-proof.sh … 2223 linux-aarch64`
       deferred to the parent's batch gate (owner directive 2026-10-31).
 
@@ -499,7 +500,7 @@ Commit: `4a239ec24` (with `e74efe598`, the `idx` field fix; goldens `405eb8544`)
 - [x] `rt_codegen_forms`: `add_shift`, `madd`, `ubfx`, `csinc`, `csneg` present in
       the aarch64 dumps of those fixtures at `-O1`.
       (`arithmetic_bitfield_and_select_forms_on_aarch64_only`.)
-- [~] Golden re-baseline (aarch64 only, same procedure); runtime as Phase 3.
+- [x] Golden re-baseline (aarch64 only, same procedure); runtime as Phase 3.
       Re-baseline done (Correction 7); Linux aarch64 runtime deferred to the
       parent's batch gate (owner directive 2026-10-31).
 - [~] Census `--diff` (post-F baseline → now) for the corpus, quoted in

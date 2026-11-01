@@ -364,7 +364,8 @@ Commit: `df2dada71`
       `syntax/app/app-mouse-surface` (the canvas runtime) — 19 goldens, each
       classified (gate record below), so no dense match had to be added to
       `byte-identity/general`.
-- [~] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206.
+- [x] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206.
+      Done at the parent's batch gate (2026-11-01, owner directive): linux-runtime-proof.sh on 2226 (linux-aarch64 glibc), 2229 (riscv64 musl), 2232 (riscv64 glibc) and FILTER=control-flow/operators/arithmetic on 2227 (x86-64 musl) - every failure environmental (libsnd dlopen, net ping, 2229's missing zoneinfo) or the thread-address masking the script lacked (fixed 2b5862399); targeted fixtures on Windows 206 at -O1/-O3 identical to their goldens; full suite at 216819661 (E+F) EXIT 0 and at 8ab58de8d (+G, 188-A) only bug-1141/bug-1149 (main's). Merged to main at 8ab58de8d.
       macOS acceptance: see the gate record below. The four box proofs are
       deferred to the parent's batch gate (owner directive 2026-10-31). Every
       non-macOS executable was checked here only by `-ncode`, the encoder unit
