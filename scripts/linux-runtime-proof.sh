@@ -101,6 +101,23 @@ expected_of() {
 }
 export -f expected_of 2>/dev/null || true
 
+# The golden's `Thread:` lines went through `test-accept.sh`'s
+# `normalize_thread_ids` (e9620387b): a worker's control-block pointer becomes
+# `<worker-N>`, numbered by first appearance, and main's zero identity stays.
+# The box prints the raw pointer, so the same rewrite runs on its output before
+# the compare (same awk as test-accept.sh; keep the two in step).
+normalize_thread_ids() {
+  awk '
+    /^Thread:   0x[0-9a-f]+$/ && $2 !~ /^0x0+$/ {
+      if (!($2 in workers)) workers[$2] = ++count
+      print "Thread:   <worker-" workers[$2] ">"
+      next
+    }
+    { print }
+  '
+}
+export -f normalize_thread_ids 2>/dev/null || true
+
 run_fixture() {
   project=$1
   slot=$2
@@ -186,7 +203,8 @@ run_fixture() {
 
   # cwd is the shipped repo root, exactly as under test-accept.sh.
   actual=$($SSH "cd $REMOTE/root && chmod +x '$remote_rel' && \
-      timeout $RUN_TIMEOUT env$run_env '$remote_rel' </dev/null 2>&1; echo \"[exit \$?]\"" 2>&1)
+      timeout $RUN_TIMEOUT env$run_env '$remote_rel' </dev/null 2>&1; echo \"[exit \$?]\"" 2>&1 \
+    | normalize_thread_ids)
   expected=$(expected_of "$proj/golden/build.log")
 
   if [ "$actual" = "$expected" ]; then
