@@ -210,8 +210,10 @@ so every call they check names one concrete, mangled symbol. Resolution requires
 **exact** arity and positional type equality with no coercion, and the expected
 (contextual) type is the tie-breaker for a set that differs only in return type;
 `TYPE_OVERLOAD_AMBIGUOUS` is raised when the inferred argument/expected types
-still leave the call unresolved. See `./mfb spec architecture monomorphization`
-(`resolve_overload`/`params_match`). [[src/monomorph/lower/resolve.rs:resolve_overload]]
+still leave the call unresolved. An imported package's `EXPORT`ed overload set
+is selected by the same rule, its expected type included (bug-1038). See
+`./mfb spec architecture monomorphization` (`resolve_overload`/`params_match`,
+`select_call_overload`). [[src/monomorph/lower/resolve.rs:resolve_overload]]
 
 An overloaded name used as a **value** (`LET f AS FUNC(Integer) AS Integer = pick`)
 has no arguments, so the monomorphizer selects it by the complete callable type

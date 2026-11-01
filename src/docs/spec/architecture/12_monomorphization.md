@@ -339,10 +339,19 @@ binding's type is known.
   so `p(f)` with `f` a `fs::File STATE Cur` selects `FUNC p(x AS fs::File STATE Cur)`
   beside `FUNC p(x AS Integer)`. Default values never
   distinguish or fill within an overload set, so every parameter must be supplied.
+- The survivors go through `select_call_overload`, the ONE selection rule a
+  same-project set and an imported set share (bug-1038); only the type comparison
+  differs (`params_match`'s per-parameter `param_type_matches` here,
+  `types_compatible` over `normalize_type` for an imported set).
+  [[src/monomorph/lower/resolve.rs:select_call_overload]]
 - One survivor → that overload's mangled symbol via the `overload_key`.
 - Several survivors → a **return-type overload set** (identical parameter types,
   differing return). The call's **expected (contextual) type** must uniquely
-  select one; otherwise `TYPE_OVERLOAD_AMBIGUOUS`.
+  select one — a member with no return type is selected only where no value is
+  expected; otherwise `TYPE_OVERLOAD_AMBIGUOUS`. Its message names what selects
+  the member: the expected type when the survivors share their parameter types,
+  the argument types when they do not (an untyped `[]` against two imported
+  element types).
 
 The per-overload map key is `overload_key` = `name(p1,p2) AS ReturnType`, so a
 return-type set maps each member to its own distinct concrete symbol.
@@ -454,7 +463,7 @@ imported package (under whichever binding a file imports it) it:
 4. Records `(param_types, mangledName, return_type, isolated)` under
    `package.base` **only** for a base name with ≥2 exports — a non-overloaded
    import resolves by its bare name and is skipped. A call selects by
-   `param_types`; a value reference to the set (`LET f AS FUNC(…) AS … =
+   `param_types`, then by `return_type` against its expected type; a value reference to the set (`LET f AS FUNC(…) AS … =
    pkg::name`) also needs the return type and isolation (see "Function-value
    references").
 
@@ -466,9 +475,12 @@ initializer is lowered in its own file), and the rewrite target is
 `binding.mangledName` with that same binding, which the post-monomorph resolver
 maps per file. [[src/monomorph/lower/resolve.rs:imported_overload_set]]
 
-`resolve_imported_overload(callee, arg_types)` then finds the candidate whose
-arity and per-position `types_compatible` match, returning that
-`binding.mangledName` target.
+`resolve_imported_overload(callee, arg_types, expected)` then selects the
+candidate with `select_call_overload`, exactly as `resolve_overload` does: the
+candidates whose arity and per-position `types_compatible` match, then — when
+several remain — the one whose declared return type the call's expected type is
+(bug-1038: `LET s AS String = rp::pick(1)` picks the package's `String` member of
+a return-type overload set), returning that `binding.mangledName` target.
 [[src/monomorph/lower/resolve.rs:resolve_imported_overload]] `types_compatible` is token-wise
 equality with `Unknown` as a wildcard on either side.
 [[src/monomorph/lower/resolve.rs:types_compatible]] The match must be **unique**: because

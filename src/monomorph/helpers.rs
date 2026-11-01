@@ -465,11 +465,15 @@ pub(super) fn params_match(function: &HirFunction, arg_types: &[ParameterType]) 
             .params
             .iter()
             .zip(arg_types.iter())
-            .all(|(param, actual)| {
-                opt_type(&param.type_).is_some_and(|declared| {
-                    crate::codegen::registry::resource_base_eq(&declared, actual)
-                })
-            })
+            .all(|(param, actual)| param_type_matches(&param.type_, actual))
+}
+
+/// The per-parameter relation of [`params_match`]: a declared parameter type
+/// accepts `actual` exactly, modulo a resource's `STATE` clause, and an
+/// un-annotated one accepts nothing.
+pub(super) fn param_type_matches(declared: &ParameterType, actual: &ParameterType) -> bool {
+    opt_type(declared)
+        .is_some_and(|declared| crate::codegen::registry::resource_base_eq(&declared, actual))
 }
 
 pub(super) fn sanitize_type_name(value: &str) -> String {

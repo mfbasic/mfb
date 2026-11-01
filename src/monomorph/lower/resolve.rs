@@ -35,16 +35,6 @@ impl<'a> Monomorphizer<'a> {
             .map(crate::internal_name::internalize)
     }
 
-    /// Rewrite a call to an imported overloaded function to the package's mangled
-    /// name, selecting the overload whose declared parameter types match the
-    /// argument types (after stripping package qualifiers). Returns `None` for a
-    /// non-imported call, a non-overloaded import, or an unresolved match.
-    ///
-    /// The match must be *unique*. `Unknown` (from an untyped `[]` literal) is a
-    /// wildcard, so `f([])` matches both `f(List OF Integer)` and
-    /// `f(List OF String)`; taking the first would silently bind the call to
-    /// whichever overload the package happened to export first. That is ambiguous,
-    /// exactly as it is for a local overload set.
     /// The imported overload set a `binding.member` callee names, with that
     /// binding: the binding is resolved through the file being lowered, since
     /// import bindings are per file (bug-914) — one alias may name different
@@ -60,51 +50,125 @@ impl<'a> Monomorphizer<'a> {
             .map(|set| (binding.to_string(), set))
     }
 
+    /// Rewrite a call to an imported overloaded function to the package's mangled
+    /// name: the member [`Self::select_call_overload`] selects — the rule a
+    /// same-project set follows — compared through the package-qualified
+    /// signatures. Returns `None` for a non-imported call, a non-overloaded
+    /// import, or an unresolved match.
+    ///
+    /// Parameters compare after stripping built-in package qualifiers, and
+    /// `Unknown` (from an untyped `[]` literal) is a wildcard, so `f([])` matches
+    /// both `f(List OF Integer)` and `f(List OF String)`: ambiguous, never
+    /// whichever overload the package happened to export first. A set that
+    /// differs only by return type is selected by the call's expected type
+    /// (bug-1038), exactly as a local one is.
     pub(super) fn resolve_imported_overload(
         &mut self,
         callee: &str,
         arg_types: &[ParameterType],
+        expected: Option<&ParameterType>,
         line: usize,
     ) -> Option<String> {
         let (binding, candidates) = self.imported_overload_set(callee)?;
-        let matches: Vec<String> =
-            candidates
-                .iter()
-                .filter(|candidate| {
-                    candidate.param_types.len() == arg_types.len()
-                        && candidate.param_types.iter().zip(arg_types.iter()).all(
-                            |(param, actual)| {
-                                // plan-111-B: both sides are types now. The decoded
-                                // package signature (`ImportedOverload::param_types`)
-                                // arrives typed from `binary_repr::builder`
-                                // (boundary #4), and both algorithms below turned out
-                                // to be expressible structurally after all — see their
-                                // doc comments and the equivalence tests that pin them
-                                // against the token forms they replace.
-                                self.types_compatible(
-                                    &self.normalize_type(param),
-                                    &self.normalize_type(actual),
-                                )
-                            },
-                        )
-                })
-                .map(|candidate| format!("{binding}.{}", candidate.export_name))
-                .collect();
-        match matches.len() {
-            0 => None,
-            1 => Some(matches.into_iter().next().expect("one match")),
-            count => {
-                self.report(
-                    "TYPE_OVERLOAD_AMBIGUOUS",
-                    &format!(
-                        "Call to `{callee}` matches {count} imported overloads; annotate the \
-                         argument types (an untyped `[]` selects none of them) to choose one."
+        let (symbols, signatures): (Vec<String>, Vec<_>) = candidates
+            .iter()
+            .map(|candidate| {
+                (
+                    format!("{binding}.{}", candidate.export_name),
+                    (
+                        candidate.param_types.clone(),
+                        opt_type(&candidate.return_type),
                     ),
-                    line,
-                );
-                None
-            }
+                )
+            })
+            .unzip();
+        // plan-111-B: both sides are types. The decoded package signature
+        // (`ImportedOverload::param_types`) arrives typed from
+        // `binary_repr::builder` (boundary #4), and both algorithms are
+        // structural — see their doc comments and the equivalence tests that pin
+        // them against the token forms they replace.
+        let chosen = self.select_call_overload(
+            &signatures,
+            |this, declared, actual| {
+                this.types_compatible(&this.normalize_type(declared), &this.normalize_type(actual))
+            },
+            arg_types,
+            expected,
+            callee,
+            line,
+        )?;
+        symbols.into_iter().nth(chosen)
+    }
+
+    /// The member of a call's overload set the call denotes — ONE rule for a
+    /// same-project set and an imported one (bug-1038). `signatures` holds each
+    /// candidate's declared parameter types and return type; `fits(declared,
+    /// actual)` is the set's type comparison (exact for a project set, the
+    /// package-qualified one for an imported set).
+    ///
+    /// The candidates whose parameters accept the arguments are kept; a sole one
+    /// is the answer. When several remain, the call's expected (contextual) type
+    /// selects the one that returns it (plan-01-overload.md §F.2.3) — a candidate
+    /// with no return type is selected only where no value is expected.
+    /// Anything else is ambiguous and reported here: a set whose remaining
+    /// members share their parameter types differs only by return type and
+    /// needs the expected type; one whose arguments matched different parameter
+    /// lists (an untyped `[]` against two element types) needs the arguments
+    /// annotated. Returns the selected candidate's index.
+    pub(super) fn select_call_overload(
+        &mut self,
+        signatures: &[(Vec<ParameterType>, Option<ParameterType>)],
+        fits: impl Fn(&Self, &ParameterType, &ParameterType) -> bool,
+        arg_types: &[ParameterType],
+        expected: Option<&ParameterType>,
+        display: &str,
+        line: usize,
+    ) -> Option<usize> {
+        let accepts = |declared: &[ParameterType], actual: &[ParameterType]| {
+            declared.len() == actual.len()
+                && declared
+                    .iter()
+                    .zip(actual)
+                    .all(|(declared, actual)| fits(self, declared, actual))
+        };
+        let param_matches = signatures
+            .iter()
+            .enumerate()
+            .filter(|(_, (params, _))| accepts(params, arg_types))
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        if param_matches.len() <= 1 {
+            return param_matches.first().copied();
         }
+        let returns_expected = |returns: &Option<ParameterType>| match (returns, expected) {
+            (Some(returns), Some(expected)) => fits(self, returns, expected),
+            (None, None) => true,
+            _ => false,
+        };
+        let mut by_return = param_matches
+            .iter()
+            .filter(|index| returns_expected(&signatures[**index].1));
+        if let (Some(unique), None) = (by_return.next(), by_return.next()) {
+            return Some(*unique);
+        }
+        let first = &signatures[param_matches[0]].0;
+        let return_type_set = param_matches
+            .iter()
+            .all(|index| accepts(&signatures[*index].0, first));
+        let count = param_matches.len();
+        let message = if return_type_set {
+            format!(
+                "Call to `{display}` matches {count} overloads that differ only by return \
+                 type; supply the expected type (e.g. a `LET … AS` annotation) to select one."
+            )
+        } else {
+            format!(
+                "Call to `{display}` matches {count} overloads; annotate the argument types \
+                 (an untyped `[]` selects none of them) to choose one."
+            )
+        };
+        self.report("TYPE_OVERLOAD_AMBIGUOUS", &message, line);
+        None
     }
 
     /// Whether a declared parameter type and an actual argument type match,
@@ -297,50 +361,41 @@ impl<'a> Monomorphizer<'a> {
         if candidates.len() <= 1 {
             return self.sole_file_sibling(name);
         }
-        let param_matches = candidates
+        let signatures = candidates
             .iter()
-            .filter(|function| params_match(function, arg_types))
-            .cloned()
+            .map(|function| {
+                (
+                    function
+                        .params
+                        .iter()
+                        .map(|param| param.type_.clone())
+                        .collect::<Vec<_>>(),
+                    opt_type(&function.returns),
+                )
+            })
             .collect::<Vec<_>>();
-        let chosen = match param_matches.len() {
-            0 => return None,
-            1 => param_matches.into_iter().next()?,
-            _ => {
-                // A return-type overload set: every candidate shares these
-                // parameter types and differs only by result type, so the call's
-                // expected (contextual) type selects one (plan-01-overload.md
-                // §F.2.3). With no expected type, or none uniquely matching, the
-                // call is ambiguous.
-                let mut by_return = param_matches
-                    .iter()
-                    .filter(|function| opt_type(&function.returns).as_ref() == expected);
-                match (by_return.next(), by_return.next()) {
-                    (Some(unique), None) => unique.clone(),
-                    _ => {
-                        self.report(
-                            "TYPE_OVERLOAD_AMBIGUOUS",
-                            &format!(
-                                "Call to `{display}` matches {} overloads that differ only by \
-                                 return type; supply the expected type (e.g. a `LET … AS` \
-                                 annotation) to select one.",
-                                param_matches.len()
-                            ),
-                            line,
-                        );
-                        return None;
-                    }
-                }
-            }
-        };
         // Keyed by the member's own name: a file-scoped set also holds the
         // file's PUBLIC/EXPORT siblings, which are declared under the bare name.
-        self.overload_names
-            .get(&overload_key(
-                &chosen.name,
-                &chosen.params,
-                opt_type_name(&chosen.returns).as_deref(),
-            ))
-            .cloned()
+        let keys = candidates
+            .iter()
+            .map(|function| {
+                overload_key(
+                    &function.name,
+                    &function.params,
+                    opt_type_name(&function.returns).as_deref(),
+                )
+            })
+            .collect::<Vec<_>>();
+        // A project set compares as `params_match` does.
+        let chosen_index = self.select_call_overload(
+            &signatures,
+            |_, declared, actual| param_type_matches(declared, actual),
+            arg_types,
+            expected,
+            display,
+            line,
+        )?;
+        self.overload_names.get(&keys[chosen_index]).cloned()
     }
 
     /// The template `name` denotes: itself, or — for a file-scoped PRIVATE name
