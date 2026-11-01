@@ -672,8 +672,8 @@ pub(super) fn div_seq(instruction: &CodeInstruction, signed: bool) -> Result<Enc
     let spill = Spill::of(instruction)?;
     let (dividend_slot, divisor_slot) = (spill.slot_disp(0), spill.slot_disp(1));
     let mut bytes = Vec::new();
-    if preserve_dividend && dividend_slot.is_some() {
-        bytes.extend(store_rsp(0, dividend_slot.expect("checked")));
+    if let (true, Some(disp)) = (preserve_dividend, dividend_slot) {
+        bytes.extend(store_rsp(0, disp));
     } else if preserve_dividend {
         bytes.extend_from_slice(&enc_alu_imm32(5, 4, 8)); // sub rsp, 8
         bytes.push(rex(true, false, false, false)); // mov [rsp], rax

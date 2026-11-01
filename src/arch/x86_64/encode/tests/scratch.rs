@@ -9,6 +9,8 @@ use super::super::emitter::scratch::{scratch_slot_bytes, stack_form_moves_rsp};
 use super::*;
 use crate::codegen::engine::mir;
 
+type Fields = &'static [(&'static str, &'static str)];
+
 fn hex(text: &str) -> Vec<u8> {
     (0..text.len())
         .step_by(2)
@@ -95,7 +97,9 @@ fn a_division_clear_of_rax_and_rdx_ignores_its_slot() {
 
 #[test]
 fn slot_forms_save_and_restore_through_the_slot() {
-    let cases: &[(&str, &[(&str, &str)], &str, &str)] = &[
+    // (op, operands, push form, slot form at 16)
+    type Case = (&'static str, Fields, &'static str, &'static str);
+    let cases: &[Case] = &[
         // push rax; push rdx; mov rax,r12; mul r8; mov r13,rdx; pop rdx; pop rax
         (
             "umulh",
