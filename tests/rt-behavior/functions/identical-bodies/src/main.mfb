@@ -1,0 +1,36 @@
+IMPORT io
+
+' plan-188-D: identical code folding. `verdict` and `ruling` have the same
+' multi-statement body (leaf inlining takes only a single `RETURN <expression>`,
+' so both reach codegen), so at -O1 their finished machine code is identical and
+' the plan keeps one of them; every direct call and every `FUNC` value of the
+' removed one runs the survivor. The output is the same at -O0, where nothing
+' folds.
+
+FUNC verdict(flag AS Boolean) AS String
+  IF flag THEN
+    RETURN "yes"
+  END IF
+  RETURN "no"
+END FUNC
+
+FUNC ruling(flag AS Boolean) AS String
+  IF flag THEN
+    RETURN "yes"
+  END IF
+  RETURN "no"
+END FUNC
+
+FUNC apply(f AS FUNC(Boolean) AS String, flag AS Boolean) AS String
+  RETURN f(flag)
+END FUNC
+
+FUNC main AS Integer
+  io::print(verdict(TRUE) & " " & verdict(FALSE))
+  io::print(ruling(TRUE) & " " & ruling(FALSE))
+  LET first AS FUNC(Boolean) AS String = verdict
+  LET second AS FUNC(Boolean) AS String = ruling
+  io::print(first(TRUE) & " " & second(FALSE))
+  io::print(apply(ruling, TRUE) & " " & apply(verdict, FALSE))
+  RETURN 0
+END FUNC
