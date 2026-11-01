@@ -1,12 +1,12 @@
 # bug-1131: a dropped `RES Thread` handle can still count against `maxThreads`, so a later `thread::start` fails under load
 
-Last updated: 2026-10-26
+Last updated: 2026-10-31
 Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Runtime (threads, race)
 
-Status: Open
-Regression Test: — (the flaky test below becomes deterministic once fixed)
+Status: Fixed (test corrected per owner ruling 2026-10-31; no compiler change)
+Regression Test: `cargo test --release --test rt_scope_drop_leaks -- a_resource_temporary_in_a_container_is_closed` (b695_thread_pool now waits each worker)
 
 A program that starts a thread, drops the only handle to it, and starts another,
 in a loop, can fail with `7-705-0029` "10 threads are already running; raise
@@ -106,3 +106,21 @@ Keep the spec: dropping a running `Thread` handle detaches the worker, which kee
 finishes (language §16; threading control-block). No language change. The bug is the TEST: `b695_thread_pool`
 (`tests/runtime/rt_scope_drop_leaks/loops_and_condition_temps.rs`) must wait for each thread before dropping it, so it
 never exceeds the cap at any load. Fix the test only (and any sibling test with the same start-drop shape).
+
+## Fix (agent K, bug-staging-27)
+
+Per the owner ruling the spec is right and the test was wrong. `b695_thread_pool` in
+`tests/runtime/rt_scope_drop_leaks/loops_and_condition_temps.rs` now waits for its worker
+(`FOR EACH t IN pool: total = total + thread::waitFor(t)`) before the pool drops, so at most one
+thread is ever alive and the default `maxThreads` of 10 can never be reached at any load. The
+assertion is unchanged (`work` returns 1, so the total is still 50 / 100), and what the test
+protects is unchanged: the thread is still produced straight into a container, never bound `RES`,
+and the arena growth check still proves the record is closed and freed.
+
+Sibling sweep: every `thread::start` in `tests/` (`.rs` and `.mfb`) inside a `WHILE`/`FOR` loop was
+read; b695_thread_pool was the only start-and-drop loop without a wait. The one deliberate
+drop-a-running-worker loop, `tests/runtime/rt_thread_drop_running_finish_race.rs`, exists to race a
+running drop against the worker's exit (bug-897), so waiting would erase what it tests; it already
+raises `maxThreads` to 4096 for that reason and is left as is.
+
+Goldens: none expected to move (test-only change).
