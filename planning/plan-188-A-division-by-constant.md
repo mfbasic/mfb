@@ -375,16 +375,29 @@ division by the same quotient computed another way.
       emulator panics on an unknown op, and an emulated helper whose constant
       division is now lowered would hit it). Run every test binary that uses the
       emulator (`rg -l ncode_emu tests` lists them). Also `sdiv` and `msub`.
-- [ ] Golden re-baseline (every target): from a detached worktree of the phase's
+- [x] Golden re-baseline (every target): from a detached worktree of the phase's
       parent, `scripts/artifact-gate.sh <base> all` → `0 diff(s)`; on the branch,
       `scripts/artifact-gate.sh target/release/mfb all`, classify every diff
       (in one fixture per target, the functions whose code changed are exactly the
       functions that held a constant-divisor `sdiv`/`udiv` — compare the two
       `-ncode` dumps function by function; allocation inside those functions may
       differ too), then `scripts/regen-native-goldens.sh target/release/mfb` and
-      the gate again → 0.
-- [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188a1-accept`
-      (every runnable fixture prints integers through the lowered helper).
+      the gate again → 0. Done once for both phases (owner directive: gate once):
+      `artifact-gate.sh /tmp/188a/mfb-new all` at `f292eb3f3` → `1737 tests, 1953
+      build(s), 2451 golden(s) checked, 197 diff(s)`; all 195 `.ncode` diffs
+      classified by `/tmp/171d-tools/classify.sh /tmp/base-188A/target/release/mfb
+      <new> <fixture> <target>` — in every one `sdiv`+`udiv` drop and only `smulh`,
+      `umulh`, `asr_imm`, `lsr_imm`, `add`, `sub` grow (totals: `sdiv` −2,044, `udiv`
+      −2,320, `smulh` +737, `umulh` +2,095; the removed checks' raise blocks `bl`
+      −4,578, `cmp` −3,302, `b.ne` −3,286; allocation `ldr`/`str`/`ldp`/`stp`); the two
+      `.mir` diffs move only helper `udiv` → `mov_imm` + `mulhi_u` + shifts. Then
+      `regen-native-goldens.sh target/release/mfb <46 fixtures>` → `195 build(s), 216
+      golden(s) rewritten, 0 failure(s)` (`4fdbaee6c`) and the gate again → `2451
+      golden(s) checked, 0 diff(s)`.
+- [x] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188a1-accept`
+      (every runnable fixture prints integers through the lowered helper). Run once
+      for both phases: `test-accept.sh target/release/mfb /tmp/188a/accept` →
+      `acceptance tests passed (1772 test(s) ran)`.
 
 Acceptance: at `-O1` the int-to-string helper divides by 10 with `umulh` and
 shifts, and the arithmetic is exact.
@@ -395,7 +408,10 @@ shifts, and the arithmetic is exact.
   byte-identical to the base compiler's `-O0` dump (`cmp`, est. 1 min);
   `test-accept.sh` → no new red against the base run (est. 30 min — the only
   execution of every helper that now divides by multiplication).
-Commit: —
+  Measured: `opt2::divconst` → 10 passed; fixture `runtime.intToString` 0 `udiv`,
+  1 `umulh` (base: 1 `udiv`); `-O0` `-ncode` of the fixture `cmp`-identical to
+  `216819661`'s on all five targets; test-accept 1772 passed.
+Commit: `cc8b5b343` (goldens `4fdbaee6c`)
 
 ### Phase 2 — the operator producer
 
@@ -432,13 +448,16 @@ User `x / c` and `x MOD c` lose their impossible checks.
       `div_not_min`, `-O1` 0 and 0 plus `smulh`; `runtime.intToString` 1 `udiv` at
       `-O0`, 0 and a `umulh` at `-O1`. `cargo test --release --test rt_codegen_forms
       division_by_constant` → `1 passed`.
-- [ ] Golden re-baseline as in Phase 1 (expected movers: every fixture that
-      divides by a literal).
-- [ ] Runtime proof: `bash scripts/test-accept.sh target/release/mfb /tmp/188a-accept`
+- [x] Golden re-baseline as in Phase 1 (expected movers: every fixture that
+      divides by a literal). The one gate above covers both phases.
+- [~] Runtime proof: `bash scripts/test-accept.sh target/release/mfb /tmp/188a-accept`
       (macOS); `bash scripts/linux-runtime-proof.sh target/release/mfb 2223 linux-aarch64`;
       `… 2227 linux-x86_64`; `… 2229 linux-riscv64`; the fixture built
       `-target windows-x86_64`, copied to `test@192.168.1.206` and run, output
-      equal to the golden.
+      equal to the golden. macOS done (`1772 test(s) ran`, passed); the four remote
+      runs (linux-aarch64, linux-x86_64, linux-riscv64, Windows) are deferred to the
+      parent's batch gate (owner directive 2026-10-31) — the emitted division code
+      of those four targets is unproven at runtime.
 
 Acceptance: literal divisions lower without checks and every target prints the
 golden.
@@ -447,7 +466,9 @@ golden.
   (est. 2 min); the four remote runs → 0 mismatches (est. 25 min aarch64,
   60–120 min x86-64 emulated, 60 min riscv64 — each is the only execution of that
   target's emitted division code; 5 min Windows).
-Commit: —
+  Measured: `rt_regalloc_levels_agree` 8 passed; `rt_codegen_forms
+  division_by_constant` 1 passed; remote runs deferred (above).
+Commit: `f292eb3f3`
 
 ### Phase 3 — docs, benchmark, catalog
 
@@ -470,8 +491,8 @@ Commit: —
 
 Acceptance: the man page renders the row and the spec cites it.
   Check: `target/release/mfb man optimizations | grep -c 'Division-by-constant'` → 1
-  (est. 1 min).
-Commit: —
+  (est. 1 min). Measured → `1`.
+Commit: `4ec03eb74`
 
 ## Validation Plan
 
@@ -488,6 +509,19 @@ Commit: —
   `bash scripts/test-accept.sh target/release/mfb /tmp/188a-accept` → no new red;
   `cargo test --workspace --no-fail-fast > /tmp/188a.log 2>&1; echo EXIT=$?` →
   `EXIT=0` (est. 60–90 min; includes `artifact_gate_all`).
+
+  **Gate record (2026-11-01, at `4fdbaee6c`):** `bash scripts/test-fast.sh` →
+  `test-fast: ok` (fmt, check, build, skips, tests); `cargo test --bin mfb` →
+  `6354 passed; 0 failed; 5 ignored` (includes the `smulh`/`umulh` encoder round
+  trips on AArch64, x86-64 and riscv64); `cargo test --release --test
+  rt_codegen_forms division_by_constant` → 1 passed; `--test
+  rt_regalloc_levels_agree` → 8 passed; `--test codegen_canvas_vulkan_off_frame_path
+  --test codegen_canvas_metal_off_frame_path --test app_special_keys` (the
+  `ncode_emu` users) → 38 + 6 + 6 passed; `--test file_size_budget` → 35 passed;
+  `scripts/artifact-gate.sh target/release/mfb all` → `2451 golden(s) checked, 0
+  diff(s)`; `scripts/test-accept.sh target/release/mfb /tmp/188a/accept` → `1772
+  test(s) ran`, passed. `cargo test --workspace`, the remote runtime proofs and the
+  benchmark are deferred to the parent's batch gate (owner directive 2026-10-31).
 
 ## Decisions
 
