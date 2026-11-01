@@ -58,8 +58,19 @@ See plan-171-A §Prerequisites. In addition: plan-171-D complete
   (`select_aarch64`); the opt2 rows run on that stream before allocation
   (`optimize_mir`), with vregs, labels, and the SSA overlay
   (`opt2/plans/ssa.rs`).
-- How often the shapes occur in the corpus: UNMEASURED (Phase 1, census pattern
-  "two-move diamond / triangle").
+- How often the shapes occur in the corpus (measured 2026-10-31 at `40420cc96`,
+  `KEEP=… tools/ncode-census/ncode-census.sh /tmp/171e-base-mfb <target> <out.tsv> -O 3`,
+  new census metrics `select_diamond`/`select_triangle`, Correction 2): on the final
+  stream of all 57 corpus projects, macos-aarch64 `select_diamond` 5,325 and
+  `select_triangle` 21,061 (of 25,254,367 instructions; 229 `csel`, 15,574 `cset`
+  already from plan-171-D); linux-x86_64 402 and 11,475 (of 30,280,585). These are
+  shapes only (every function kind, hand-written runtime helpers included, which
+  the row never sees); what the row converts is its `-v` count (Phase 3).
+- Fixtures that build at `-O3+`: none, and none can — the level is a command-line
+  flag only (`mfb build -O <level>`; no `project.json` key exists:
+  `rg -l '"opt"|-O3|optLevel' tests --glob 'project.json'` → 0 files, and
+  `rg -n 'optLevel|"opt"' src --glob '*.rs'` finds no manifest reader). Every
+  golden is built at the default `-O1`, so no golden moves (Correction 3).
 - `simplifycfg` and `merge` already delete branch-to-next and fuse blocks; run
   after this row they clean up the stranded labels.
 
@@ -91,9 +102,10 @@ which arms lower to single moves; the MIR row sees the final shape.
 
 ### Phase 1 — measure
 
-- [ ] Census (aarch64, x86) at `-O3` of the corpus: diamonds/triangles with
+- [x] Census (aarch64, x86) at `-O3` of the corpus: diamonds/triangles with
       single-move arms; fixtures that build at `-O3+`
       (`rg -l '"opt"|-O3|optLevel' tests --glob 'project.json'`); record in §2.
+      Done: §2 (`grep -c UNMEASURED` over §2 → 0).
 
 Acceptance: §2 has no UNMEASURED. Check: `grep -c UNMEASURED planning/plan-171-E-*.md` → 0 (est. 15 min).
 Commit: —
@@ -150,7 +162,26 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Prerequisites re-run (2026-10-31, detached worktree `opts-E` at `40420cc96`).**
+   plan-171-A's rows: `git status --short src/arch/aarch64/decode src/docs` → no
+   output (MET); `bash scripts/artifact-gate.sh /tmp/171e-base-mfb all` (the release
+   build of `40420cc96`) → `1732 tests, 1933 build(s), 2426 golden(s) checked, 0
+   diff(s)` (MET); the bin-test row was not re-run at the start (owner directive:
+   gate once at the end; plan-171-D's landing tier passed it at `23d44965c`, and
+   the end-of-plan `cargo test --bin mfb` covers this tree). plan-171-D complete:
+   `ls planning/plan-171-D-*` → no match (MET; archived in `40420cc96`).
+2. **The census had no if-conversion metric.** `bool_diamond`/`move_diamond`
+   (plan-171-D) count only a diamond whose both arms are the same op with one
+   `b.cc`; the triangle, mixed `mov`/`mov_imm` arms, the `cbz`/`tbz` the
+   final-stream row forms from `cmp_imm #0` + `b.cc` (after if-conversion has
+   run), and a diamond whose `mov R, R` arm the allocator coalesced away were all
+   invisible. `census.py` gains `select_diamond` and `select_triangle`
+   (`tools/ncode-census/README.md`).
+3. **"Fixture built at `-O3` (its `project.json` sets the level)" cannot hold**: no
+   manifest key sets the level (§2). The fixture builds at the default level like
+   every other; `rt_codegen_forms` and `rt_regalloc_levels_agree` build it with
+   `-O 3` (and `-O 0..3`), which is where the row's coverage lives. For the same
+   reason no golden can move (Phase 2's re-baseline task is moot).
 
 ## Summary
 
