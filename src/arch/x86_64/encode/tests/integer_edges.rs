@@ -28,14 +28,15 @@ fn a_32_bit_rotate_into_rcx_runs_in_a_scratch_and_moves_the_result() {
 
 /// A 32-bit variable rotate of a value that lives in rcx, into an extended
 /// register: the count staging overwrites rcx, so the value is reloaded from the
-/// copy `push rcx` saved, with REX.B for the extended destination.
+/// copy `push rcx` saved, with REX.R for the extended destination (the ModRM
+/// reg field; REX.B would extend the `[rsp]` SIB base to `[r12]`).
 ///
 /// push rcx ; mov ecx,ebx ; mov r9d,[rsp] ; ror r9d,cl ; pop rcx.
 #[test]
 fn a_32_bit_rotate_of_rcx_into_an_extended_register_reloads_the_saved_copy() {
     assert_eq!(
         bytes("rorv_w", &[("dst", "r9"), ("lhs", "rcx"), ("rhs", "rbx")]),
-        [0x51, 0x89, 0xD9, 0x41, 0x8B, 0x0C, 0x24, 0x41, 0xD3, 0xC9, 0x59]
+        [0x51, 0x89, 0xD9, 0x44, 0x8B, 0x0C, 0x24, 0x41, 0xD3, 0xC9, 0x59]
     );
 }
 
