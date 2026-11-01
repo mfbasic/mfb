@@ -1,4 +1,4 @@
-# bug-1133: Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks
+# bug-1150: Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks
 
 Last updated: 2026-10-31
 Effort: small (<1h)
