@@ -57,6 +57,36 @@ FUNC booleans(a AS Boolean, b AS Boolean) AS String
   RETURN flag(eq) & flag(ne)
 END FUNC
 
+' `countTo` branches on its loop conditions directly (`cmp; b.cc`, no
+' comparison value); in `loops` the left operand of each AND/OR does the same,
+' and no `cset` is tested straight after it is set
+' (tests/runtime/rt_codegen_forms.rs).
+FUNC countTo(n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  WHILE i < n
+    i = i + 1
+  END WHILE
+  DO
+    i = i + 2
+  LOOP UNTIL i >= n * 3
+  RETURN i
+END FUNC
+
+FUNC loops(n AS Integer, cap AS Integer) AS Integer
+  MUT i AS Integer = 0
+  WHILE i < n AND i < cap
+    i = i + 1
+  END WHILE
+  MUT total AS Integer = 0
+  FOR k = 1 TO n
+    IF k > cap OR k = 3 THEN total = total + k
+  NEXT
+  DO
+    total = total + 1
+  LOOP UNTIL total >= 100 OR total < 0
+  RETURN i * 1000 + total
+END FUNC
+
 FUNC main AS Integer
   LET intMin AS Integer = 0 - 9223372036854775807 - 1
   LET intMax AS Integer = 9223372036854775807
@@ -81,5 +111,6 @@ FUNC main AS Integer
   io::print("bool T T " & booleans(TRUE, TRUE))
   io::print("bool T F " & booleans(TRUE, FALSE))
   io::print("bool F F " & booleans(FALSE, FALSE))
+  io::print("loops " & toString(loops(10, 4)) & " " & toString(loops(2, 9)) & " " & toString(countTo(5)))
   RETURN 0
 END FUNC

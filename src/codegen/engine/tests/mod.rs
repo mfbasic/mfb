@@ -25,6 +25,8 @@ mod cold_block_placement;
 #[cfg(test)]
 mod concat_spine;
 #[cfg(test)]
+mod condition_branch_fusion;
+#[cfg(test)]
 mod conversion_refusals;
 #[cfg(test)]
 mod data_layout;

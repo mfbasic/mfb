@@ -68,6 +68,7 @@ function's stream (a label is an instruction, so nothing adjacent spans a label)
 | `rv_single_bit_test` | riscv64: `mov_imm R, 2^k; and D, X, R; [mov_imm Z, 0;] rv.br eq/ne D, zero/Z` |
 | `bool_diamond` | `b.cc L1; mov_imm R, 0|1; b L2; L1: mov_imm R, 1|0; L2:` (`cset` shape, plan-171-D); riscv64's `rv.br` counts as the `b.cc` |
 | `move_diamond` | the same diamond with a `mov R, X` in each arm (`csel` shape, plan-171-D) |
+| `set_then_branch`, `set_then_branch_dead` | a 0/1 set (`cset R`, riscv64 `slt`/`sltu` [+ `xori R, R, 1`]) directly followed by a zero test of R that branches (`cbz`/`cbnz`/`tbz`/`tbnz R`, `cmp_imm R, 0; b.eq/b.ne`, `rv.br eq/ne R, zero`) — an unfused compare-and-branch (plan-171-D); `_dead`: R not read again in the block |
 | `match_chains`, `match_chain_compares` | runs of ≥ 3 consecutive `cmp_imm r, k; b.eq` on one register, and the compares in them (jump-table shape, plan-171-F) |
 
 The `.ncode` dump carries no instruction `source`: `CodeInstruction.source` is the

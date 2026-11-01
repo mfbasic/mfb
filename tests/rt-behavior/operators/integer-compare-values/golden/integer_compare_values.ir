@@ -192,38 +192,127 @@
     ]
   },
   {
+    "name": "countTo",
+    "line": 64,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "n", "line": 64, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 65, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 66,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "assign", "line": 67, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    {
+      "op": "doUntil",
+      "line": 69,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "i" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } },
+      "body": [
+      { "op": "assign", "line": 70, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }
+      ]
+    },
+    { "op": "return", "line": 72, "value": { "kind": "local", "name": "i" } }
+    ]
+  },
+  {
+    "name": "loops",
+    "line": 75,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "n", "line": 75, "type": "Integer", "default": null },
+    { "name": "cap", "line": 75, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 76, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 77,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "cap" } } },
+      "body": [
+      { "op": "assign", "line": 78, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "bind", "line": 80, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 81, "mutable": false, "name": "$for_end1", "type": "Integer", "value": { "kind": "local", "name": "n" } },
+    { "op": "bind", "line": 81, "mutable": false, "name": "$for_step2", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 81,
+      "name": "$for_iter0",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "1" },
+      "end": { "kind": "local", "name": "$for_end1" },
+      "step": { "kind": "local", "name": "$for_step2" },
+      "body": [
+      { "op": "bind", "line": 81, "mutable": false, "name": "k", "type": "Integer", "value": { "kind": "local", "name": "$for_iter0" } },
+      {
+        "op": "if",
+        "line": 82,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "k" }, "right": { "kind": "local", "name": "cap" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } },
+        "then": [
+        { "op": "assign", "line": 82, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "local", "name": "k" } } }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    {
+      "op": "doUntil",
+      "line": 84,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "total" }, "right": { "kind": "const", "type": "Integer", "value": "100" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "total" }, "right": { "kind": "const", "type": "Integer", "value": "0" } } },
+      "body": [
+      { "op": "assign", "line": 85, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 87, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "local", "name": "total" } } }
+    ]
+  },
+  {
     "name": "main",
-    "line": 60,
+    "line": 90,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 61, "mutable": false, "name": "intMin", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "0" }, "right": { "kind": "const", "type": "Integer", "value": "9223372036854775807" } }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
-    { "op": "bind", "line": 62, "mutable": false, "name": "intMax", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "9223372036854775807" } },
-    { "op": "eval", "line": 63, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int 3 3 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "Integer", "value": "3" }] } }] } },
-    { "op": "eval", "line": 64, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int 2 3 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "3" }] } }] } },
-    { "op": "eval", "line": 65, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int 3 2 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "Integer", "value": "2" }] } }] } },
-    { "op": "eval", "line": 66, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int -1 1 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "Integer", "value": "1" }] } }] } },
-    { "op": "eval", "line": 67, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int min max " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMin" }, { "kind": "local", "name": "intMax" }] } }] } },
-    { "op": "eval", "line": 68, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int max min " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMax" }, { "kind": "local", "name": "intMin" }] } }] } },
-    { "op": "eval", "line": 69, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int min min " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMin" }, { "kind": "local", "name": "intMin" }] } }] } },
-    { "op": "eval", "line": 70, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int min 0 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMin" }, { "kind": "const", "type": "Integer", "value": "0" }] } }] } },
-    { "op": "eval", "line": 71, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 7 7 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "7" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "7" }] }] } }] } },
-    { "op": "eval", "line": 72, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 0 255 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "255" }] }] } }] } },
-    { "op": "eval", "line": 73, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 255 0 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "255" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] } }] } },
-    { "op": "eval", "line": 74, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 128 127 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "128" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "127" }] }] } }] } },
-    { "op": "eval", "line": 75, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed 1.5 1.5 " }, "right": { "kind": "call", "type": "String", "target": "fixeds", "args": [{ "kind": "const", "type": "Fixed", "value": "1.5" }, { "kind": "const", "type": "Fixed", "value": "1.5" }] } }] } },
-    { "op": "eval", "line": 76, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed -2.25 1.5 " }, "right": { "kind": "call", "type": "String", "target": "fixeds", "args": [{ "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "const", "type": "Fixed", "value": "2.25" } }, { "kind": "const", "type": "Fixed", "value": "1.5" }] } }] } },
-    { "op": "eval", "line": 77, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed 1.5 -2.25 " }, "right": { "kind": "call", "type": "String", "target": "fixeds", "args": [{ "kind": "const", "type": "Fixed", "value": "1.5" }, { "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "const", "type": "Fixed", "value": "2.25" } }] } }] } },
-    { "op": "eval", "line": 78, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "money 1.25 1.25 " }, "right": { "kind": "call", "type": "String", "target": "monies", "args": [{ "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "1.25" }] }, { "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "1.25" }] }] } }] } },
-    { "op": "eval", "line": 79, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "money -0.01 0.01 " }, "right": { "kind": "call", "type": "String", "target": "monies", "args": [{ "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "-0.01" }] }, { "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "0.01" }] }] } }] } },
-    { "op": "eval", "line": 80, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "money 9.99 0.01 " }, "right": { "kind": "call", "type": "String", "target": "monies", "args": [{ "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "9.99" }] }, { "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "0.01" }] }] } }] } },
-    { "op": "eval", "line": 81, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bool T T " }, "right": { "kind": "call", "type": "String", "target": "booleans", "args": [{ "kind": "const", "type": "Boolean", "value": "true" }, { "kind": "const", "type": "Boolean", "value": "true" }] } }] } },
-    { "op": "eval", "line": 82, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bool T F " }, "right": { "kind": "call", "type": "String", "target": "booleans", "args": [{ "kind": "const", "type": "Boolean", "value": "true" }, { "kind": "const", "type": "Boolean", "value": "false" }] } }] } },
-    { "op": "eval", "line": 83, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bool F F " }, "right": { "kind": "call", "type": "String", "target": "booleans", "args": [{ "kind": "const", "type": "Boolean", "value": "false" }, { "kind": "const", "type": "Boolean", "value": "false" }] } }] } },
-    { "op": "return", "line": 84, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    { "op": "bind", "line": 91, "mutable": false, "name": "intMin", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "0" }, "right": { "kind": "const", "type": "Integer", "value": "9223372036854775807" } }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 92, "mutable": false, "name": "intMax", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "9223372036854775807" } },
+    { "op": "eval", "line": 93, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int 3 3 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "Integer", "value": "3" }] } }] } },
+    { "op": "eval", "line": 94, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int 2 3 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "3" }] } }] } },
+    { "op": "eval", "line": 95, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int 3 2 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "Integer", "value": "2" }] } }] } },
+    { "op": "eval", "line": 96, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int -1 1 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "Integer", "value": "1" }] } }] } },
+    { "op": "eval", "line": 97, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int min max " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMin" }, { "kind": "local", "name": "intMax" }] } }] } },
+    { "op": "eval", "line": 98, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int max min " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMax" }, { "kind": "local", "name": "intMin" }] } }] } },
+    { "op": "eval", "line": 99, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int min min " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMin" }, { "kind": "local", "name": "intMin" }] } }] } },
+    { "op": "eval", "line": 100, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "int min 0 " }, "right": { "kind": "call", "type": "String", "target": "ints", "args": [{ "kind": "local", "name": "intMin" }, { "kind": "const", "type": "Integer", "value": "0" }] } }] } },
+    { "op": "eval", "line": 101, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 7 7 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "7" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "7" }] }] } }] } },
+    { "op": "eval", "line": 102, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 0 255 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "255" }] }] } }] } },
+    { "op": "eval", "line": 103, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 255 0 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "255" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] } }] } },
+    { "op": "eval", "line": 104, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "byte 128 127 " }, "right": { "kind": "call", "type": "String", "target": "bytes", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "128" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "127" }] }] } }] } },
+    { "op": "eval", "line": 105, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed 1.5 1.5 " }, "right": { "kind": "call", "type": "String", "target": "fixeds", "args": [{ "kind": "const", "type": "Fixed", "value": "1.5" }, { "kind": "const", "type": "Fixed", "value": "1.5" }] } }] } },
+    { "op": "eval", "line": 106, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed -2.25 1.5 " }, "right": { "kind": "call", "type": "String", "target": "fixeds", "args": [{ "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "const", "type": "Fixed", "value": "2.25" } }, { "kind": "const", "type": "Fixed", "value": "1.5" }] } }] } },
+    { "op": "eval", "line": 107, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed 1.5 -2.25 " }, "right": { "kind": "call", "type": "String", "target": "fixeds", "args": [{ "kind": "const", "type": "Fixed", "value": "1.5" }, { "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "const", "type": "Fixed", "value": "2.25" } }] } }] } },
+    { "op": "eval", "line": 108, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "money 1.25 1.25 " }, "right": { "kind": "call", "type": "String", "target": "monies", "args": [{ "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "1.25" }] }, { "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "1.25" }] }] } }] } },
+    { "op": "eval", "line": 109, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "money -0.01 0.01 " }, "right": { "kind": "call", "type": "String", "target": "monies", "args": [{ "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "-0.01" }] }, { "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "0.01" }] }] } }] } },
+    { "op": "eval", "line": 110, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "money 9.99 0.01 " }, "right": { "kind": "call", "type": "String", "target": "monies", "args": [{ "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "9.99" }] }, { "kind": "call", "type": "Money", "target": "toMoney", "args": [{ "kind": "const", "type": "String", "value": "0.01" }] }] } }] } },
+    { "op": "eval", "line": 111, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bool T T " }, "right": { "kind": "call", "type": "String", "target": "booleans", "args": [{ "kind": "const", "type": "Boolean", "value": "true" }, { "kind": "const", "type": "Boolean", "value": "true" }] } }] } },
+    { "op": "eval", "line": 112, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bool T F " }, "right": { "kind": "call", "type": "String", "target": "booleans", "args": [{ "kind": "const", "type": "Boolean", "value": "true" }, { "kind": "const", "type": "Boolean", "value": "false" }] } }] } },
+    { "op": "eval", "line": 113, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bool F F " }, "right": { "kind": "call", "type": "String", "target": "booleans", "args": [{ "kind": "const", "type": "Boolean", "value": "false" }, { "kind": "const", "type": "Boolean", "value": "false" }] } }] } },
+    { "op": "eval", "line": 114, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "loops " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "loops", "args": [{ "kind": "const", "type": "Integer", "value": "10" }, { "kind": "const", "type": "Integer", "value": "4" }] }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "loops", "args": [{ "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "9" }] }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "countTo", "args": [{ "kind": "const", "type": "Integer", "value": "5" }] }] } }] } },
+    { "op": "return", "line": 115, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   }
   ]

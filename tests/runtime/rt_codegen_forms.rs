@@ -473,3 +473,56 @@ fn riscv64_sets_with_slt_and_selects_with_a_mask() {
         );
     }
 }
+
+/// Whether instruction `k` of `ins` is a `cset R` that the next instruction
+/// tests against zero to branch (`cbz`/`cbnz`/`tbz`/`tbnz R`, or
+/// `cmp_imm R, 0; b.eq|b.ne`) — a compare that should have been its own branch.
+fn set_then_branch(ins: &[Value], k: usize) -> bool {
+    if field(&ins[k], "op") != Some("cset") {
+        return false;
+    }
+    let register = field(&ins[k], "dst");
+    let Some(next) = ins.get(k + 1) else {
+        return false;
+    };
+    match field(next, "op") {
+        Some("cbz" | "cbnz" | "tbz" | "tbnz") => field(next, "register") == register,
+        Some("cmp_imm") => {
+            field(next, "lhs") == register
+                && field(next, "rhs") == Some("0")
+                && matches!(
+                    ins.get(k + 2).and_then(|b| field(b, "op")),
+                    Some("b.eq" | "b.ne")
+                )
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn loop_conditions_branch_on_the_compare_without_a_select() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+        "linux-riscv64",
+    ] {
+        let (compare, _) = select_dumps(target);
+        let count_to: Vec<&str> = ops(function(&compare, "countTo", target)).collect();
+        assert!(
+            !count_to
+                .iter()
+                .any(|op| matches!(*op, "cset" | "rv.slt" | "rv.sltu")),
+            "{target}: WHILE i < n / UNTIL i >= m materialize no comparison: {count_to:?}"
+        );
+        for f in functions(&compare) {
+            let ins = f["instructions"].as_array().expect("instructions");
+            assert!(
+                !(0..ins.len()).any(|k| set_then_branch(ins, k)),
+                "{target}: {} tests a cset it just set",
+                f["name"]
+            );
+        }
+    }
+}

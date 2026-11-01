@@ -388,8 +388,7 @@ impl CodeBuilder<'_> {
                         self.loop_stack.pop();
                         self.emit(abi::label(&condition_label));
                         let condition = self.lower_loop_condition(condition)?;
-                        self.emit(abi::compare_immediate(&condition, "0"));
-                        self.emit(abi::branch_eq(&loop_label));
+                        self.emit_branch_unless(&condition, &loop_label, None);
                         self.emit(abi::label(&end_label));
                         self.clear_local_constants();
                         self.end_loop_promotion(promoted)?;

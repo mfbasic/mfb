@@ -43,10 +43,30 @@ impl CodeBuilder<'_> {
         target: &str,
         reason: Option<&'static str>,
     ) {
-        if let Some(inverse) = self.fusable_comparison_tail(condition) {
+        self.emit_branch_on(condition, false, target, reason);
+    }
+
+    /// Branch to `target` when the Boolean `condition` is true — the mirror of
+    /// [`Self::emit_branch_unless`], fusing the same `cmp; cset R` tail into
+    /// `cmp; b.cc target` (plan-171-D: the short-circuit `AND`/`OR` left operand).
+    pub(crate) fn emit_branch_if(&mut self, condition: &Operand, target: &str) {
+        self.emit_branch_on(condition, true, target, None);
+    }
+
+    fn emit_branch_on(
+        &mut self,
+        condition: &Operand,
+        when: bool,
+        target: &str,
+        reason: Option<&'static str>,
+    ) {
+        let fused = self
+            .fusable_comparison_tail(condition)
+            .and_then(|cc| if when { cc } else { cc.invert() }.branch_mnemonic());
+        if let Some(mnemonic) = fused {
             let len = self.instructions.len();
             let source = self.instructions[len - 1].source;
-            let mut branch = CodeInstruction::new(inverse).field("target", target);
+            let mut branch = CodeInstruction::new(mnemonic).field("target", target);
             if let Some(reason) = reason {
                 branch = branch.field("reason", reason);
             }
@@ -55,17 +75,20 @@ impl CodeBuilder<'_> {
             return;
         }
         self.emit(abi::compare_immediate(condition, "0"));
-        let branch = abi::branch_eq(target);
+        let branch = if when {
+            abi::branch_ne(target)
+        } else {
+            abi::branch_eq(target)
+        };
         match reason {
             Some(reason) => self.emit(branch.field("reason", reason)),
             None => self.emit(branch),
         }
     }
 
-    /// The inverted branch mnemonic when the stream ends in the integer
-    /// comparison shape [`Self::emit_branch_unless`] fuses, with `condition` its
-    /// result register; `None` otherwise.
-    fn fusable_comparison_tail(&self, condition: &Operand) -> Option<&'static str> {
+    /// The condition of the `cmp; cset R` tail [`Self::emit_branch_unless`] and
+    /// [`Self::emit_branch_if`] fuse, with `R == condition`; `None` otherwise.
+    fn fusable_comparison_tail(&self, condition: &Operand) -> Option<crate::arch::ops::CondCode> {
         use crate::arch::ops::{CodeOp, CondCode};
         let len = self.instructions.len();
         if len < 2 {
@@ -78,7 +101,7 @@ impl CodeBuilder<'_> {
         {
             return None;
         }
-        CondCode::parse(&set.get("cc")?)?.invert().branch_mnemonic()
+        CondCode::parse(&set.get("cc")?)
     }
 
     /// Lower a loop body with its reassigned-locals set pushed on
