@@ -151,8 +151,12 @@ Commit: `54140f34a`
       (`-O0..3`). `cargo test --release --test rt_regalloc_levels_agree` → 6 passed.
 - [x] ~~Golden re-baseline only if Phase 1 found `-O3` goldens.~~ — moot: Phase 1
       found none and none can exist (Correction 3).
-- [ ] Runtime: macOS acceptance; 2223 and 2227 `linux-runtime-proof.sh` for the
-      fixture (`FILTER=if-select-shapes`); Windows run on box 206.
+- [~] Runtime: macOS acceptance; 2223 and 2227 `linux-runtime-proof.sh` for the
+      fixture (`FILTER=if-select-shapes`); Windows run on box 206. macOS done:
+      `scripts/test-accept.sh target/release/mfb /tmp/171e-accept` → `acceptance
+      tests passed (1768 test(s) ran)`, plus the `-O3` differential (Correction 8).
+      The 2223/2227/206 runs are deferred to the parent's batch gate (owner
+      directive 2026-10-31).
 - [ ] Benchmark (macOS host): `run.sh 10` compares `mfb-O3` rows against
       `benchmark/language/baseline/mfb-O3.log`. — deferred to the parent's batch
       gate (owner directive 2026-10-31).
@@ -201,7 +205,7 @@ Commit: `a76ad78d6` (the row), `cb41f8f07` (Correction 6)
 
 Acceptance: docs render. Check: `target/release/mfb man optimizations | grep -c 'If-conversion'` → 1 (est. 1 min).
   Measured: 1.
-Commit: `<next>`
+Commit: `c7a1308c1`
 
 ## Validation Plan
 
@@ -292,8 +296,31 @@ Commit: `<next>`
    (`libsnd-open-file-info-rt` fails to build with both — vendor dylib not
    copied; `project-entry-args-runtime` prints its own executable path, which
    differs between the two scratch dirs).
+9. **End-of-plan gates (the compiler at `c7a1308c1`).** `bash scripts/test-fast.sh
+   --test rt_codegen_forms --test rt_regalloc_levels_agree --test
+   file_size_budget` → `test-fast: ok` (fmt, check, build, skips, tests; 7,079
+   passed, 0 failed across its logs; `rt_codegen_forms` 17, `rt_regalloc_levels_agree`
+   6, `file_size_budget` 35 passed); `cargo test --bin mfb` → 6,327 passed, 0
+   failed, 5 ignored; `bash scripts/artifact-gate.sh target/release/mfb all` →
+   `1733 tests, 1939 build(s), 2433 golden(s) checked, 0 diff(s)` (the base's
+   2,426 plus the new fixture's 7; no existing golden moved, as §3 predicted for
+   a Level-3 row, so nothing needed classifying); `bash scripts/test-accept.sh
+   target/release/mfb /tmp/171e-accept` → `acceptance tests passed (1768 test(s)
+   ran)`. Not run here (owner directive 2026-10-31, the parent's batch gate):
+   `cargo test --workspace`/`test-full.sh`, the remote runtime proofs, the
+   benchmark.
 
 ## Summary
 
 Small, contained row; the risk is the private-join proof, covered by negative
 unit tests. riscv64 is deliberately excluded.
+
+**Landed** (`54140f34a`..`c7a1308c1`): the Level-3 MIR row "If-conversion
+(predication)" (`opt2::ifconv`), with `Backend::has_conditional_select`. At `-O3`
+on AArch64 and x86-64, one-move diamonds and triangles — including an `IF`
+without `ELSE`, a threaded join and `append`'s two-branch capacity `max` — are a
+compare and one `csel`/`cset`: −59,037 instructions (−0.23 %) on macos-aarch64,
+−55,795 on linux-x86_64 (where the select costs some spill traffic, Correction
+7). `-O0`–`-O2` and riscv64 are unchanged (0 golden diffs); every level prints
+the same. The join turned out not to need privacy (Correction 5). Remote runtime
+proofs and the benchmark are the parent's batch gate.
