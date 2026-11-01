@@ -87,6 +87,7 @@ fn dep_with_type_project() -> IrProject {
     use crate::ir::{IrField, IrType};
     let mut dep = empty_project("dep");
     dep.types = vec![IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Widget".to_string(),
@@ -212,6 +213,7 @@ fn foreign_type_export_without_owner_sibling_skips_fill() {
     // app owns `Gadget` and re-exports `Widget` through an exported function.
     let mut app = empty_project("app");
     app.types = vec![IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Gadget".to_string(),
@@ -329,6 +331,7 @@ fn variant_widget_owner_mfp(name: &str) -> Vec<u8> {
     use crate::ir::{IrField, IrType};
     let mut dep = empty_project(name);
     dep.types = vec![IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Widget".to_string(),

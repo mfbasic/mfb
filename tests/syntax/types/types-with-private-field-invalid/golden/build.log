@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/types/types-with-private-field-invalid
+   2 |   LET acct = deposit(mkAccount("a", 10), 5)
+   3 |   LET renamed = WITH acct { name := "b" }
+   4 |   LET forged = WITH renamed { balance := 999 }
+     | ^
+tests/syntax/types/types-with-private-field-invalid/src/main.mfb:4 error[2-203-0036 TYPE_MEMBER_NOT_VISIBLE]: type member is not visible from this scope
+               `WITH` cannot set hidden field `balance` of `Account` from this file.
+[exit 1]

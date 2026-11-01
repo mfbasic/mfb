@@ -22,6 +22,7 @@ fn function(name: &str, calls: Option<&str>) -> IrFunction {
         })
         .unwrap_or_default();
     IrFunction {
+        package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
         kind: "function".to_string(),

@@ -44,6 +44,7 @@ fn empty_project(name: &str) -> IrProject {
 
 fn fn_body(name: &str, body: Vec<IrOp>) -> IrFunction {
     IrFunction {
+        package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
         kind: "func".to_string(),
@@ -458,6 +459,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             accepts_args: true,
         }),
         bindings: vec![IrBinding {
+            package: String::new(),
             name: "g".to_string(),
             visibility: "public".to_string(),
             mutable: true,
@@ -469,6 +471,7 @@ pub(crate) fn variant_corpus() -> IrProject {
         }],
         types: vec![
             IrType {
+                package: String::new(),
                 kind: "type".to_string(),
                 visibility: "export".to_string(),
                 name: "Point".to_string(),
@@ -493,6 +496,7 @@ pub(crate) fn variant_corpus() -> IrProject {
                 file: "src/main.mfb".to_string(),
             },
             IrType {
+                package: String::new(),
                 kind: "union".to_string(),
                 visibility: "export".to_string(),
                 name: "Shape".to_string(),
@@ -514,6 +518,7 @@ pub(crate) fn variant_corpus() -> IrProject {
                 file: "src/main.mfb".to_string(),
             },
             IrType {
+                package: String::new(),
                 kind: "enum".to_string(),
                 visibility: "private".to_string(),
                 name: "Color".to_string(),
@@ -533,6 +538,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             },
         ],
         functions: vec![IrFunction {
+            package: String::new(),
             name: "main".to_string(),
             visibility: "export".to_string(),
             kind: "func".to_string(),

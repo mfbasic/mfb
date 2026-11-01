@@ -95,11 +95,14 @@ pub(in crate::binary_repr) fn put_field_payload(
 ) {
     put_u32(payload, strings.intern(&field.name));
     put_u32(payload, types.type_id(strings, &field.type_));
+    // The spellings `ir::json::visibility_name` writes. 0 is an unmarked field,
+    // which the table (EXPORT types only) reads as EXPORT, the default an
+    // `EXPORT TYPE` gives it (bug-848: `"public"` used to fall to 0).
     put_u32(
         payload,
         match field.visibility.as_deref() {
             Some("private") => 1,
-            Some("package") => 2,
+            Some("public") => 2,
             Some("export") => 3,
             _ => 0,
         },

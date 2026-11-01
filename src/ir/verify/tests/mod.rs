@@ -7,6 +7,7 @@ mod captures_struct_slots_and_state_types;
 mod cbuffers_and_thread_messages;
 mod coercion_closure_walk_and_defaultability;
 mod declarations_and_resource_states;
+mod field_visibility;
 mod handler_reads_nested;
 mod literal_inference_gaps;
 mod literals_bindings_and_loops;
@@ -124,6 +125,7 @@ fn bind(name: &str, ty: &str, value: Option<IrValue>, explicit: bool, mutable: b
 /// A record whose fields carry the given `(name, type)` pairs.
 fn record_typed(name: &str, fields: &[(&str, &str)]) -> IrType {
     IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: name.to_string(),
@@ -146,6 +148,7 @@ fn record_typed(name: &str, fields: &[(&str, &str)]) -> IrType {
 
 fn enum_type(name: &str, members: &[&str]) -> IrType {
     IrType {
+        package: String::new(),
         kind: "enum".to_string(),
         visibility: "export".to_string(),
         name: name.to_string(),
@@ -171,6 +174,7 @@ fn binding(
     explicit: bool,
 ) -> IrBinding {
     IrBinding {
+        package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
         mutable,
@@ -188,6 +192,7 @@ fn func(name: &str, params: Vec<IrParam>, body: Vec<IrOp>) -> IrFunction {
 
 fn func_returns(name: &str, returns: &str, params: Vec<IrParam>, body: Vec<IrOp>) -> IrFunction {
     IrFunction {
+        package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
         kind: "func".to_string(),
@@ -212,6 +217,7 @@ fn param(name: &str, type_: &str, default: Option<IrValue>) -> IrParam {
 
 fn record(name: &str, fields: &[&str]) -> IrType {
     IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: name.to_string(),
@@ -243,6 +249,7 @@ fn int_const(v: &str) -> IrValue {
 
 fn union(name: &str, variants: &[&str]) -> IrType {
     IrType {
+        package: String::new(),
         kind: "union".to_string(),
         visibility: "export".to_string(),
         name: name.to_string(),

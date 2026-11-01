@@ -1,0 +1,16 @@
+TYPE Account
+  name AS String
+  PRIVATE balance AS Integer
+END TYPE
+
+FUNC mkAccount(name AS String, balance AS Integer) AS Account
+  RETURN Account[name, balance]
+END FUNC
+
+FUNC deposit(acct AS Account, amount AS Integer) AS Account
+  RETURN WITH acct { balance := acct.balance + amount }
+END FUNC
+
+FUNC balanceOf(acct AS Account) AS Integer
+  RETURN acct.balance
+END FUNC

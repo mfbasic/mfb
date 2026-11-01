@@ -84,7 +84,7 @@ fieldCount      u32
 repeated fieldCount times:
   fieldName     stringId
   fieldType     typeId
-  visibility    u32     ; 0 = default, 1 = private, 2 = package, 3 = export
+  visibility    u32     ; 0 = unmarked (read as export), 1 = private, 2 = public, 3 = export
 ```
 
 ## Union payload

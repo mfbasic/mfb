@@ -20,6 +20,16 @@ const POISONING_RULES: &[&str] = &[
     "TYPE_UNKNOWN_FIELD",
 ];
 
+/// An IR visibility spelling as the language's `Visibility`. Anything but
+/// `private`/`export` is `PUBLIC`, the default an unmarked declaration takes.
+fn ir_visibility(spelling: &str) -> Visibility {
+    match spelling {
+        "private" => Visibility::Private,
+        "export" => Visibility::Export,
+        _ => Visibility::Public,
+    }
+}
+
 impl TypeEnv {
     // ===========================================================================
     // 1. Construction, diagnostic emission, closure-capture arity
@@ -38,15 +48,20 @@ impl TypeEnv {
             HashMap::new();
         let mut record_field_lists: HashMap<ParameterType, Vec<(String, ParameterType)>> =
             HashMap::new();
-        let mut private_fields: HashMap<ParameterType, HashSet<String>> = HashMap::new();
+        let mut field_visibility: HashMap<ParameterType, HashMap<String, Visibility>> =
+            HashMap::new();
         let mut record_decls: HashSet<ParameterType> = HashSet::new();
-        let type_decl_info: HashMap<ParameterType, (String, String)> = project
+        let type_homes: HashMap<ParameterType, TypeHome> = project
             .types
             .iter()
             .map(|t| {
                 (
                     ParameterType::declared(&t.name),
-                    (t.file.clone(), t.visibility.clone()),
+                    TypeHome {
+                        package: t.package.clone(),
+                        file: t.file.clone(),
+                        visibility: ir_visibility(&t.visibility),
+                    },
                 )
             })
             .collect();
@@ -79,14 +94,24 @@ impl TypeEnv {
                             .map(|f| (f.name.clone(), f.type_.clone()))
                             .collect(),
                     );
-                    let private: HashSet<String> = ty
+                    // bug-848: every field that is not `EXPORT`, at its effective
+                    // visibility. An omitted one takes the type's default (§13):
+                    // `EXPORT` in an `EXPORT TYPE`, else `PUBLIC`.
+                    let default = match ir_visibility(&ty.visibility) {
+                        Visibility::Export => Visibility::Export,
+                        Visibility::Public | Visibility::Private => Visibility::Public,
+                    };
+                    let hidden: HashMap<String, Visibility> = ty
                         .fields
                         .iter()
-                        .filter(|f| f.visibility.as_deref() == Some("private"))
-                        .map(|f| f.name.clone())
+                        .map(|f| {
+                            let visibility = f.visibility.as_deref().map_or(default, ir_visibility);
+                            (f.name.clone(), visibility)
+                        })
+                        .filter(|(_, visibility)| *visibility != Visibility::Export)
                         .collect();
-                    if !private.is_empty() {
-                        private_fields.insert(ParameterType::declared(&ty.name), private);
+                    if !hidden.is_empty() {
+                        field_visibility.insert(ParameterType::declared(&ty.name), hidden);
                     }
                 }
                 "union" => {
@@ -226,8 +251,26 @@ impl TypeEnv {
             sound_hash_selector: Cell::new(false),
             current_owners: RefCell::new(HashSet::new()),
             current_opaque_params: RefCell::new(HashSet::new()),
-            type_decl_info,
-            private_fields,
+            type_homes,
+            field_visibility,
+            current_package: RefCell::new(String::new()),
+        }
+    }
+
+    /// THE visibility question (bug-848): may the declaration being checked —
+    /// `current_package` + `current_file` — see something declared at
+    /// `(package, file)` with `visibility`? `EXPORT` is visible to everyone,
+    /// `PUBLIC` to every file of the declaring package, `PRIVATE` to the declaring
+    /// file of the declaring package (a home with no file cannot be told apart
+    /// by file, so only its package counts).
+    pub(super) fn visible_from_here(&self, home: &TypeHome, visibility: Visibility) -> bool {
+        let same_package = home.package == *self.current_package.borrow();
+        match visibility {
+            Visibility::Export => true,
+            Visibility::Public => same_package,
+            Visibility::Private => {
+                same_package && (home.file.is_empty() || home.file == *self.current_file.borrow())
+            }
         }
     }
 

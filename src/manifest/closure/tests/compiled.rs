@@ -23,6 +23,7 @@ fn function(name: &str, returns: &str, calls: Option<&str>) -> IrFunction {
         None => vec![],
     };
     IrFunction {
+        package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
         kind: "function".to_string(),

@@ -246,6 +246,7 @@ fn source_type_payload_encodes_union_and_enum() {
     let mut strings = StringPool::new();
     let mut types = TypeTable::new();
     let union = IrType {
+        package: String::new(),
         kind: "union".to_string(),
         visibility: "export".to_string(),
         name: "U".to_string(),
@@ -277,6 +278,7 @@ fn source_type_payload_encodes_union_and_enum() {
 fn concrete_union_variants_rejects_unknown_include() {
     use crate::ir::IrType;
     let bad = IrType {
+        package: String::new(),
         kind: "union".to_string(),
         visibility: "export".to_string(),
         name: "U".to_string(),
@@ -318,6 +320,7 @@ fn source_type_payload_records_encode_field_visibilities() {
         loc: loc(),
     };
     let record = IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "R".to_string(),
@@ -346,6 +349,7 @@ fn source_type_payload_ignores_a_non_composite_kind() {
     let mut strings = StringPool::new();
     let mut types = TypeTable::new();
     let alias = IrType {
+        package: String::new(),
         kind: "alias".to_string(),
         visibility: "export".to_string(),
         name: "A".to_string(),
@@ -413,6 +417,7 @@ fn lower_project_encodes_the_doc_table_from_ir() {
 fn an_imported_builtin_type_is_not_exported() {
     let mut project = empty_project("importsio");
     let builtin_enum = |name: &str| IrType {
+        package: String::new(),
         kind: "enum".to_string(),
         visibility: "export".to_string(),
         name: name.to_string(),

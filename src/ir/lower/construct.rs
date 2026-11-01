@@ -266,6 +266,7 @@ fn union_converter(
         }],
     };
     context.lambdas.push(IrFunction {
+        package: String::new(),
         name: name.clone(),
         visibility: "private".to_string(),
         kind: "func".to_string(),
@@ -387,6 +388,7 @@ fn omitted_field_default(
             let loc = context.current_loc;
             context.field_defaults.insert(key, name.clone());
             context.lambdas.push(IrFunction {
+                package: String::new(),
                 name: name.clone(),
                 visibility: "private".to_string(),
                 kind: "func".to_string(),

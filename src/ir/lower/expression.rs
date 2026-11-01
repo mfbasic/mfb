@@ -795,6 +795,7 @@ fn lower_expression_unwrapped(
             };
             context.loop_targets = outer_loop_targets;
             context.lambdas.push(IrFunction {
+                package: String::new(),
                 name: name.clone(),
                 visibility: "private".to_string(),
                 kind: "func".to_string(),

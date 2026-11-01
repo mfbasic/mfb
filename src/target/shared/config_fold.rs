@@ -257,6 +257,7 @@ mod tests {
 
     fn binding(value: IrValue) -> IrBinding {
         IrBinding {
+            package: String::new(),
             name: "g".to_string(),
             visibility: "public".to_string(),
             mutable: false,
