@@ -2,6 +2,7 @@
 
 pub mod canvas_image;
 pub mod debug_report;
+pub mod loopback_peer;
 pub mod ncode_emu;
 mod process;
 pub mod remote;
