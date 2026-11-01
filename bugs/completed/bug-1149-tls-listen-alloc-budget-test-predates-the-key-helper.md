@@ -5,10 +5,19 @@ Effort: small (<1h)
 Severity: MEDIUM (a red test on main)
 Class: Test (regression from bug-864, bug-staging-27)
 
-Status: Open
+Status: Fixed
 Regression Test: `tests/net/rt_tls_listen_host_validation.rs:resolve_path_leaks_nothing_beyond_the_numeric_path`
 
 Found by the full-suite record of main c6286e619 (`~/.cache/mfb-full-suite/runs/c6286e6191be.result`).
+
+## STATUS: FIXED (bs28-agent-n)
+
+Measured with this branch's compiler (`--debug -O0`, macOS, /tmp/bs28n/b1149): `127.0.0.1` 660 allocs / 660 frees
+over 10 cycles, 1320 / 1320 over 20; `localhost` 670 / 670 and 1340 / 1340; every arena `live_bytes 0`. So a NAME
+host costs exactly one more allocation per cycle (the resolve path's RESOLVEDCSTR), and bug-984 has balanced the
+close. The test now asserts, for both hosts, linear scaling and allocs == frees with 0 live bytes, and for bug-885's
+property `numeric per-cycle allocs < localhost per-cycle allocs` (no number). The old gap-equality assertion is
+subsumed by allocs == frees. Ran by name 3x: ok (87 s, 82 s, 96 s).
 
 ## Failing Reproduction
 
