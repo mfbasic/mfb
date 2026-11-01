@@ -379,6 +379,7 @@ fn exit_zero_image(rpaths: Vec<String>) -> EncodedImage {
         signing_metadata: None,
         rpaths,
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 
@@ -753,6 +754,7 @@ fn debug_symbols_shift_indirect_table_and_iundefsym() {
     // Without `--debug` the same image keeps the import-only table.
     let image = EncodedImage {
         debug_symbols: false,
+        unwind: Vec::new(),
         ..debug_image()
     };
     let parsed = parse_symtab(&encode_executable_bytes("dbg", &image).unwrap());
@@ -768,6 +770,7 @@ fn debug_symbols_on_import_less_image() {
     // writes no symtab at all without `--debug`.
     let image = EncodedImage {
         debug_symbols: true,
+        unwind: Vec::new(),
         ..exit_zero_image(Vec::new())
     };
     let parsed = parse_symtab(&encode_executable_bytes("dbg", &image).unwrap());
@@ -835,6 +838,7 @@ fn debug_symbols_image_with_imports_runs() {
             import("Network", "_nw_path_monitor_create"),
         ],
         debug_symbols: true,
+        unwind: Vec::new(),
         ..none()
     };
     let dir = tempfile::tempdir().unwrap();
@@ -874,6 +878,7 @@ fn debug_uuid_differs_between_images_and_is_stable() {
     let again = mach_o_uuid(&encode_executable_bytes("dbg", &debug_image()).unwrap());
     let other_image = EncodedImage {
         debug_symbols: true,
+        unwind: Vec::new(),
         ..exit_zero_image(Vec::new())
     };
     let other = mach_o_uuid(&encode_executable_bytes("dbg", &other_image).unwrap());
@@ -886,6 +891,7 @@ fn debug_uuid_differs_between_images_and_is_stable() {
     for image in [
         EncodedImage {
             debug_symbols: false,
+            unwind: Vec::new(),
             ..debug_image()
         },
         exit_zero_image(Vec::new()),

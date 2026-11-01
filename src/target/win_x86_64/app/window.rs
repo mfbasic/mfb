@@ -162,7 +162,7 @@ pub(super) fn emit_window_sync() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), HWND));
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), BUF));
 

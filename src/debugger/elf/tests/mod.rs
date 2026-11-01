@@ -50,6 +50,7 @@ fn linked_for(arch: &str, ret: [u8; 4], debug: bool) -> Vec<u8> {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: debug,
+        unwind: Vec::new(),
     };
     let dir = tempfile::tempdir().unwrap();
     let path = crate::os::linux::write_linked_executable(

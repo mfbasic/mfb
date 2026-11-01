@@ -61,17 +61,22 @@ CheckSum             0 (determinism)       NumberOfRvaAndSizes 16
 ```
 
 The main stack reserves 8 MiB and initially commits 1 MiB. Windows frame
-allocation probes frames larger than 4096 bytes page by page: subtract 4096,
-store zero at the new stack pointer, then allocate any remainder. It does not
-rely on the initial commit to make arbitrary large frames safe.
+allocation probes frames larger than 4096 bytes without moving `rsp`: a loop
+walks `r11` down from `rsp` one page at a time and stores zero there, `r10`
+counting the whole pages, and then one `sub rsp, <frame>` allocates the whole
+frame. Pages are touched in descending order, so each store lands on the guard
+page directly below the committed stack. The loop keeps every prologue a
+constant size, which the unwind tables need (below). It does not rely on the
+initial commit to make arbitrary large frames safe.
 [[src/arch/x86_64/backend.rs:stack_probe_page_bytes]]
 [[src/codegen/engine/util/vreg_frame.rs:push_frame_allocation]]
 
 Two derivation identities hold: `SizeOfHeaders == align(header_bytes,
 0x200)` and `SizeOfImage == align(last_rva + last_vsize, 0x1000)`.
 Data directory `[5]` Base Relocation is always present; `[1]` Import and `[12]`
-IAT are present with imports, and `[2]` Resource is present in app mode. The
-remaining directories are zero.
+IAT are present with imports, `[2]` Resource is present in app mode, and `[3]`
+Exception points at `.pdata` whenever any function has a prologue (every real
+program). The remaining directories are zero.
 [[src/os/windows/link/pe.rs:write_image]]
 
 ## Sections
@@ -87,6 +92,8 @@ COFF characteristics word:
 .idata  0xC000_0040  INITIALIZED_DATA | READ | WRITE import tables (the loader writes the IAT)
 .rsrc   0x4000_0040  INITIALIZED_DATA | READ        app-mode resources (GUI builds only)
 .reloc  0x4200_0040  INITIALIZED_DATA | DISCARDABLE | READ base relocation block (always)
+.xdata  0x4000_0040  INITIALIZED_DATA | READ        UNWIND_INFO records (when any function has a prologue)
+.pdata  0x4000_0040  INITIALIZED_DATA | READ        RUNTIME_FUNCTION table (same condition)
 .mfbnote 0x4000_0040 INITIALIZED_DATA | READ        MFBasic provenance marker (always)
 .mfbsign 0x4000_0040 INITIALIZED_DATA | READ        executable signing metadata (only if signing_metadata)
 ```
@@ -97,7 +104,27 @@ in either partition. When both partitions exist, the writer asserts that
 `rodata_size` ends at the writable section's RVA. A program with only writable
 data emits `.data` and no `.rdata`, and vice versa.
 
-`.mfbnote` follows `.reloc` and carries the `MFBasic\0` owner plus the
+`.xdata` and `.pdata` are the x64 unwind tables Windows, its exception
+dispatcher and every debugger walk the stack with. The x86-64 encoder records,
+for each function whose prologue codegen annotated (every `sub rsp` that
+allocates a frame and every nonvolatile-register save after it), where each
+prologue instruction ends; the encoder rejects a Win64 function that moves
+`rsp` first with no annotation, and a prologue longer than 255 bytes.
+[[src/arch/encode_plan.rs:encode_plan_with_unwind]]
+`.xdata` holds one 4-byte-aligned `UNWIND_INFO` per such function: version 1, no
+flags, no frame register, `SizeOfProlog` the end of the last prologue step, and
+the unwind codes in descending offset order (`UWOP_ALLOC_SMALL` up to 128
+bytes, else `UWOP_ALLOC_LARGE` with a scaled 16-bit or a 32-bit size;
+`UWOP_SAVE_NONVOL` / `UWOP_SAVE_XMM128` with a scaled offset, or their `_FAR`
+forms), padded to an even slot count. `.pdata` holds one 12-byte
+`RUNTIME_FUNCTION { BeginAddress, EndAddress, UnwindInfoAddress }` per record,
+sorted by address, each ending where the next function starts (the last at the
+end of the compiler's text, before the import thunks). A function with no record
+moves no `rsp` in a prologue and is a leaf to the unwinder. Both sections follow
+`.reloc`, so `.rdata` and every data symbol's RVA are unaffected.
+[[src/os/windows/link/unwind.rs:unwind_info]]
+
+`.mfbnote` follows `.reloc` (and the unwind tables) and carries the `MFBasic\0` owner plus the
 shared 16-byte descriptor
 so every `.exe` is identifiable as MFBASIC-produced. It has no data-directory
 entry. See **./mfb spec linker provenance-marker**.

@@ -94,6 +94,9 @@ pub(super) struct ImportDirectories {
     pub(super) iat: (u32, u32),
     /// `[5]` Base relocation table (`.reloc`): (RVA, byte size). bug-504.
     pub(super) basereloc: (u32, u32),
+    /// `[3]` Exception table (`.pdata`, the `RUNTIME_FUNCTION`s): (RVA, byte
+    /// size). plan-169-A.
+    pub(super) exception: (u32, u32),
 }
 
 /// Build the `.reloc` section body: `IMAGE_BASE_RELOCATION` blocks, one per 4 KiB
@@ -329,8 +332,8 @@ pub(super) fn write_image(
     w.u64(0x0000_1000); // SizeOfHeapCommit
     w.u32(0); // LoaderFlags
     w.u32(NUMBER_OF_DATA_DIRECTORIES);
-    // 16 data directories; [1] Import, [2] Resource, [5] BaseReloc and [12] IAT
-    // are the populated ones.
+    // 16 data directories; [1] Import, [2] Resource, [3] Exception, [5] BaseReloc
+    // and [12] IAT are the populated ones.
     for index in 0..NUMBER_OF_DATA_DIRECTORIES {
         match index {
             1 => {
@@ -340,6 +343,10 @@ pub(super) fn write_image(
             2 => {
                 w.u32(dirs.resource.0);
                 w.u32(dirs.resource.1);
+            }
+            3 => {
+                w.u32(dirs.exception.0);
+                w.u32(dirs.exception.1);
             }
             5 => {
                 w.u32(dirs.basereloc.0);

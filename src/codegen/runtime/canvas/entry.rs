@@ -319,12 +319,13 @@ pub(crate) fn emit_thread_entry(
     let shadow = graphics_trampoline_shadow(windows);
     let frame = thread_entry_frame(platform.arch(), windows, saved.len());
     instructions.push(abi::label("entry"));
-    instructions.push(abi::subtract_stack(frame));
-    instructions.push(abi::store_u64(
+    // plan-169-A: the allocation and every save are the Win64 prologue.
+    instructions.push(abi::allocate_frame(frame));
+    instructions.push(abi::save_nonvolatile(abi::store_u64(
         abi::link_register(),
         abi::stack_pointer(),
         shadow,
-    ));
+    )));
     // **Save the arena register.** It is callee-saved, and the caller here is
     // `_pthread_start`, which has its own live state in it — clobbering it corrupts
     // pthread's frame and the thread dies at exit inside `_pthread_terminate` with a
@@ -371,11 +372,11 @@ pub(crate) fn emit_thread_entry(
     // of times — because whether a clobbered `rbp` is ever *dereferenced* depends on
     // the libc's own code path after the start routine returns.
     for (index, register) in saved.iter().enumerate() {
-        instructions.push(abi::store_u64(
+        instructions.push(abi::save_nonvolatile(abi::store_u64(
             *register,
             abi::stack_pointer(),
             shadow + 8 + 8 * index,
-        ));
+        )));
     }
     body(&mut instructions, &mut relocations);
 

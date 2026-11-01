@@ -15,7 +15,8 @@
 use std::collections::HashMap;
 
 use crate::arch::image::{
-    EncodedImage, EncodedImport, EncodedRelocation, EncodedSection, EncodedSymbol, ImportKind,
+    EncodedImage, EncodedImport, EncodedRelocation, EncodedSection, EncodedSymbol, EncodedUnwind,
+    ImportKind, UnwindOp,
 };
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::types::layout_data_objects;
@@ -70,6 +71,14 @@ pub(crate) trait InstructionEncoder: Sized {
     /// Clear the per-function label-patch list after each function is resolved.
     fn clear_patches(&mut self);
 
+    /// The unwind-table number of a register an `unwind` annotation names
+    /// (plan-169-A §4.3). Only the x86-64 encoder is ever handed annotations.
+    fn unwind_register(name: &str) -> Result<u8, String> {
+        Err(format!(
+            "no unwind register numbering for '{name}' on this ISA"
+        ))
+    }
+
     /// Decompose into the encoded-image parts: `(text, data, symbols,
     /// relocations)`.
     fn into_parts(self) -> (Vec<u8>, Vec<u8>, Vec<EncodedSymbol>, Vec<EncodedRelocation>);
@@ -80,6 +89,26 @@ pub(crate) trait InstructionEncoder: Sized {
 pub(crate) fn encode_plan<E: InstructionEncoder>(
     plan: &NativeCodePlan,
     arch_name: &str,
+) -> Result<EncodedImage, String> {
+    encode_plan_with_unwind::<E>(plan, arch_name, false)
+}
+
+/// [`encode_plan`], also recording each function's annotated prologue into
+/// [`EncodedImage::unwind`] when `unwind` is set (Win64, plan-169-A §4.3).
+///
+/// Two things are errors naming the function, because either would make the
+/// unwind tables silently wrong: a prologue step that ends past byte 255
+/// (`UNWIND_INFO` offsets are one byte), and an `sp`-decrementing instruction in
+/// the prologue run that carries no annotation — a hand-built frame nobody
+/// described. The prologue run is the function's one contiguous run of annotated
+/// instructions; a function that begins (an entry label aside) by moving `sp`
+/// down before any annotation is the unannotated frame. An `sp` change after the
+/// run is a mid-body window (plan-169-B's scope), not a prologue. An annotation
+/// outside the run is an error too, since the tables describe only the prologue.
+pub(crate) fn encode_plan_with_unwind<E: InstructionEncoder>(
+    plan: &NativeCodePlan,
+    arch_name: &str,
+    unwind: bool,
 ) -> Result<EncodedImage, String> {
     // Partitioned data layout (bug-187): read-only constants first, then the
     // writable region; `rodata_size` marks the boundary and every Data symbol's
@@ -112,6 +141,7 @@ pub(crate) fn encode_plan<E: InstructionEncoder>(
         }
     }
 
+    let mut unwind_records = Vec::new();
     for function in &plan.functions {
         encoder.clear_labels();
         let function_start = encoder.text_len();
@@ -136,8 +166,33 @@ pub(crate) fn encode_plan<E: InstructionEncoder>(
         }
         encoder.truncate_text(function_start);
         // Second sub-pass: emit the bytes (label offsets are now known).
-        for instruction in &function.instructions {
+        let prologue_run = if unwind {
+            prologue_run_length(&function.instructions, &function.symbol)?
+        } else {
+            0
+        };
+        let mut ops = Vec::new();
+        for (index, instruction) in function.instructions.iter().enumerate() {
             encoder.emit_one(instruction)?;
+            if index < prologue_run {
+                if let Some(op) = prologue_step::<E>(instruction, &function.symbol)? {
+                    let end = encoder.text_len() - function_start;
+                    let end = u8::try_from(end).map_err(|_| {
+                        format!(
+                            "{arch_name}: function '{}' has a prologue {end} bytes long; its \
+                             unwind info can describe at most 255",
+                            function.symbol
+                        )
+                    })?;
+                    ops.push((end, op));
+                }
+            }
+        }
+        if !ops.is_empty() {
+            unwind_records.push(EncodedUnwind {
+                function: function.symbol.clone(),
+                ops,
+            });
         }
         encoder.resolve_patches()?;
         encoder.clear_patches();
@@ -183,5 +238,95 @@ pub(crate) fn encode_plan<E: InstructionEncoder>(
         rpaths: Vec::new(),
         // Stamped by the target backend from `--debug` (plan-166).
         debug_symbols: false,
+        unwind: unwind_records,
     })
+}
+
+/// Where a function's prologue run ends (see [`encode_plan_with_unwind`]),
+/// rejecting a function that allocates a frame with no annotation and one whose
+/// annotations are not one contiguous run.
+///
+/// The run need not start the function: a shrink-wrapped frame is allocated
+/// after an early-exit path that moves no `sp` (`io::readKey`'s mode check). The
+/// unwind codes still describe it, because each code carries its own offset and
+/// the unwinder applies only those at or before the stopped instruction.
+fn prologue_run_length(instructions: &[CodeInstruction], symbol: &str) -> Result<usize, String> {
+    let annotated = |instruction: &CodeInstruction| {
+        instruction
+            .get(crate::target::shared::abi::UNWIND_FIELD)
+            .is_some()
+    };
+    let start = usize::from(
+        instructions
+            .first()
+            .is_some_and(|instruction| instruction.op == CodeOp::Label && !annotated(instruction)),
+    );
+    let first = instructions
+        .iter()
+        .position(annotated)
+        .unwrap_or(instructions.len());
+    if instructions[..first]
+        .get(start)
+        .is_some_and(|instruction| instruction.op == CodeOp::SubSp)
+    {
+        return Err(format!(
+            "function '{symbol}' moves the stack pointer in its prologue with no unwind \
+             annotation; a Win64 frame must describe its prologue (plan-169-A)"
+        ));
+    }
+    let mut run = first;
+    while instructions.get(run).is_some_and(annotated) {
+        run += 1;
+    }
+    if let Some(stray) = instructions[run..].iter().position(annotated) {
+        return Err(format!(
+            "function '{symbol}' has an unwind annotation outside its prologue (instruction {})",
+            run + stray
+        ));
+    }
+    Ok(run)
+}
+
+/// The unwind step an annotated prologue instruction performs (`None` for an
+/// unannotated one or a probe step), read from its own operands.
+fn prologue_step<E: InstructionEncoder>(
+    instruction: &CodeInstruction,
+    symbol: &str,
+) -> Result<Option<UnwindOp>, String> {
+    use crate::target::shared::abi::{UNWIND_ALLOC, UNWIND_FIELD, UNWIND_PROBE, UNWIND_SAVE};
+    let Some(value) = instruction.get(UNWIND_FIELD) else {
+        return Ok(None);
+    };
+    let malformed = || {
+        format!(
+            "function '{symbol}' has an unwind annotation '{value}' on a '{}' it cannot describe",
+            instruction.op.mnemonic()
+        )
+    };
+    let number = |name: &str| {
+        instruction
+            .get(name)
+            .and_then(|text| text.parse::<u32>().ok())
+            .ok_or_else(malformed)
+    };
+    match (value.as_str(), instruction.op) {
+        (UNWIND_PROBE, _) => Ok(None),
+        (UNWIND_ALLOC, CodeOp::SubSp) => Ok(Some(UnwindOp::Alloc(number("imm")?))),
+        (UNWIND_SAVE, CodeOp::StrU64 | CodeOp::StrQ) => {
+            let base = instruction.get("base").ok_or_else(malformed)?;
+            if E::unwind_register(&base)?
+                != E::unwind_register(crate::target::shared::abi::SP_SPELLING)?
+            {
+                return Err(malformed());
+            }
+            let reg = E::unwind_register(&instruction.get("src").ok_or_else(malformed)?)?;
+            let offset = number("offset")?;
+            Ok(Some(if instruction.op == CodeOp::StrQ {
+                UnwindOp::SaveXmm128 { reg, offset }
+            } else {
+                UnwindOp::SaveNonvol { reg, offset }
+            }))
+        }
+        _ => Err(malformed()),
+    }
 }

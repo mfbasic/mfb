@@ -362,8 +362,11 @@ frame layout (higher addresses up)
 ```
 
 The prologue allocates the frame and saves each register at its computed
-save-area offset. Windows frames larger than a stack-probe page allocate and
-touch successive pages before allocating the remaining bytes. Every return
+save-area offset. Windows frames larger than a stack-probe page first touch
+each page below `rsp` in a loop that does not move `rsp`, then allocate the
+whole frame with one `sub`; on Windows every prologue instruction carries the
+`unwind` annotation the encoder turns into the unwind tables (`./mfb spec linker
+windows-x86_64`). Every return
 restores the saved registers in reverse order, releases the frame, and returns.
 [[src/codegen/engine/util/vreg_frame.rs:finalize_frame]]
 [[src/codegen/engine/util/vreg_frame.rs:push_frame_allocation]]

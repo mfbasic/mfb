@@ -833,6 +833,7 @@ fn static_debug_image(text: Vec<u8>) -> EncodedImage {
             debug_symbol("_d1", EncodedSection::Data, 16),
         ],
         debug_symbols: true,
+        unwind: Vec::new(),
         ..none()
     }
 }
@@ -988,6 +989,7 @@ fn debug_symbols_off_writes_no_table() {
     for arch in ["aarch64", "x86_64", "riscv64"] {
         let image = EncodedImage {
             debug_symbols: false,
+            unwind: Vec::new(),
             ..static_debug_image(vec![0x13, 0, 0, 0, 0x13, 0, 0, 0])
         };
         let bytes = encode_executable_bytes(arch, LinuxFlavor::Glibc, &image).unwrap();
@@ -1008,6 +1010,7 @@ fn debug_symbols_off_writes_no_table() {
     }
     let image = EncodedImage {
         debug_symbols: false,
+        unwind: Vec::new(),
         ..versioned_exit_image()
     };
     let bytes = encode_executable_bytes("aarch64", LinuxFlavor::Glibc, &image).unwrap();

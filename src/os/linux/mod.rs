@@ -172,6 +172,7 @@ mod tests {
             signing_metadata: None,
             rpaths: Vec::new(),
             debug_symbols: false,
+            unwind: Vec::new(),
         };
         let dir = tempfile::tempdir().unwrap();
         let path =
@@ -204,6 +205,7 @@ mod tests {
             signing_metadata: None,
             rpaths: Vec::new(),
             debug_symbols: false,
+            unwind: Vec::new(),
         };
         let dir = tempfile::tempdir().unwrap();
         let appdir = write_linked_appdir(
@@ -277,6 +279,7 @@ mod tests {
             signing_metadata: None,
             rpaths: Vec::new(),
             debug_symbols: false,
+            unwind: Vec::new(),
         }
     }
 

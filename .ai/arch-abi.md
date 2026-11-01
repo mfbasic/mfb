@@ -278,10 +278,14 @@ the OS raises `STATUS_ACCESS_VIOLATION` (`0xC0000005`) instead of growing the
 stack. This is the entire reason `__chkstk` exists; MSVC/clang emit it for every
 frame over a page.
 
-`finalize_frame` therefore allocates a big frame page-by-page, touching each page,
-gated on `Backend::stack_probe_page_bytes()` (4096 on Win64, **0 everywhere
-else** — SysV/AAPCS64 grow the stack without cooperation, so they keep the single
-`sub sp` and stay byte-identical). The sub-page remainder is left unprobed on
+`finalize_frame` therefore touches each page of a big frame, gated on
+`Backend::stack_probe_page_bytes()` (4096 on Win64, **0 everywhere else** —
+SysV/AAPCS64 grow the stack without cooperation, so they keep the single `sub sp`
+and stay byte-identical). Since plan-169-A the probe is a loop that walks `r11`
+down a page at a time **without moving `rsp`**, then one `sub rsp, total`: the
+prologue must stay short and constant-size for the unwind tables (`UNWIND_INFO`
+describes at most 255 prologue bytes). `r10`/`r11` are free at every function
+entry (measured: no Windows function reads either before writing it). The sub-page remainder is left unprobed on
 purpose: it can only ever step onto the immediately next page, which is exactly
 the single-page step the guard is designed to absorb.
 
@@ -581,10 +585,8 @@ Verify it on the emitted plan, not by reading the allocator: build `-ncode
 -target windows-x86_64`, find the hook's `sub_sp N` … `add_sp N`, and assert
 every `base: "rsp"` access strictly inside has `offset < N`. That is
 `tests/codegen_win64_app_resource_path.rs::nothing_addresses_outside_the_windows_acquisition_frame`.
-Watch out when counting `sub_sp` depth: the Win64 **prologue** for a frame over
-one page is itself `sub_sp 4096` / stack probe / `sub_sp <rest>` torn down by a
-single `add_sp`, so naive depth counting reads the whole body as nested — anchor
-on the `bl <Win32Fn>` instead.
+Watch out when counting `sub_sp` depth: anchor on the `bl <Win32Fn>`, not on the
+first `sub_sp` (the prologue's own `sub_sp` and any body window precede it).
 
 ### Windows path bytes are `\`-delimited; MFB path JOINS stay `/`
 
@@ -724,6 +726,22 @@ Measured on box 206 (plan-158-C, instrumented compiler; probe `cprobe` there):
 - **The EXCLUSIVE `IAudioClient::Initialize` ATTEMPT invalidates every SHARED stream on the endpoint** (`AUDCLNT_E_DEVICE_INVALIDATED`, `0x88890004`, at their next call) — even when it FAILS and the open falls back to SHARED. A mono 48 kHz open that ended up SHARED still killed the stream already open. So `lower_open` reads the mix format first and uses SHARED whenever it serves the request (rate == mix rate, 32-bit float mix, mixCh >= userCh), attempting EXCLUSIVE only when it cannot (e.g. 44.1 kHz on a 48 kHz device) — which still, and unavoidably, takes the device from everyone else. Never "try EXCLUSIVE and fall back"; the try is the damage.
 - **In EXCLUSIVE event-driven render, `GetCurrentPadding` reports the whole buffer on every pass**, so a padding-driven loop (`avail = W_BUFFER - padding`) computes 0 forever and spins on a perfectly well-signalled event (the pre-fix `audio::write` hang). EXCLUSIVE render is whole buffers only: pre-roll one `GetBuffer(W_BUFFER)`/`ReleaseBuffer` BEFORE `Start()`, then per period wait the event and submit exactly `W_BUFFER` frames. `write` collects frames in the render carry (the same `W_CARRY_PTR`/`W_CARRY_FRAMES` the capture carry uses — a stream has one direction), submits when it is full (`emit_exclusive_submit`, which starts the stream on the first submit), and `close` pads a partial carry with silence, submits it and waits one period before `Stop`. Because the stream is not started until that first submit, its event does not fire before then: `poll` answers TRUE at once for an unstarted EXCLUSIVE output, and `available` reports the carry's room.
 - **Every render wait is bounded** (`emit_render_wait_timeout`: 2 × the buffer period, ≥ 200 ms): an invalidated stream stops signalling, and an INFINITE wait there is a hang; with the bound, `write` raises `(WaitForSingleObject: 0x00000102)`.
+
+### Every Win64 frame must describe its prologue (`.pdata`/`.xdata`, plan-169-A)
+
+A Windows stack walk (debuggers, exception dispatch, WER, `StackWalk64`) reads each
+function's `UNWIND_INFO`; a function with none is a leaf, its return address at
+`[rsp]`, so one undescribed frame turns every frame past it into `??`. Codegen marks
+each prologue instruction with an `unwind` field (`abi::allocate_frame`,
+`abi::save_nonvolatile`; `finalize_frame` does it for every allocated function), and
+the encoder (`encode_plan_with_unwind`) turns them into records. A **hand-built frame**
+must use those helpers: the encoder rejects a Win64 function whose first instruction
+is an unannotated `sub_sp`. The tables describe only the prologue, so any later
+`rsp` change that is not undone before the next call (a stray `add_sp`) puts every
+caller frame off by that much — the Windows start-time hook once freed its buffer
+twice and gdb stopped at `_main` with return address `0x0`
+(`tests/codegen/codegen_win64_entry_stack_balance.rs`). Mid-body call windows and the
+encoder's scratch pushes are plan-169-B/C's.
 
 ### PE trailing sections must chain
 

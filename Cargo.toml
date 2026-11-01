@@ -551,6 +551,10 @@ name = "codegen_win64_entry_seed_scratch"
 path = "tests/codegen/codegen_win64_entry_seed_scratch.rs"
 
 [[test]]
+name = "codegen_win64_entry_stack_balance"
+path = "tests/codegen/codegen_win64_entry_stack_balance.rs"
+
+[[test]]
 name = "codegen_win64_app_resource_path"
 path = "tests/codegen/codegen_win64_app_resource_path.rs"
 

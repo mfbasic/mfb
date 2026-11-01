@@ -371,6 +371,14 @@ impl crate::arch::encode_plan::InstructionEncoder for Encoder {
         self.patches.clear();
     }
 
+    fn unwind_register(name: &str) -> Result<u8, String> {
+        if name.starts_with("xmm") {
+            super::operand::fp_reg(name)
+        } else {
+            super::operand::reg(name)
+        }
+    }
+
     fn into_parts(self) -> (Vec<u8>, Vec<u8>, Vec<EncodedSymbol>, Vec<EncodedRelocation>) {
         (self.text, self.data, self.symbols, self.relocations)
     }

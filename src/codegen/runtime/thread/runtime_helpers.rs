@@ -1164,27 +1164,23 @@ pub(crate) fn lower_thread_trampoline(
     let frame =
         FRAME_SIZE.max(slots_end.saturating_sub(x86_realign).div_ceil(16) * 16) + x86_realign;
 
-    let mut instructions = vec![
-        abi::label("entry"),
-        abi::subtract_stack(frame),
-        abi::store_u64(abi::link_register(), abi::stack_pointer(), LR_OFFSET),
-        abi::store_u64(ARENA_STATE_REGISTER, abi::stack_pointer(), ARENA_OFFSET),
-        abi::store_u64(abi::CURRENT_THREAD, abi::stack_pointer(), X20_OFFSET),
-        abi::store_u64(CLOSURE_ENV_REGISTER, abi::stack_pointer(), CLOSURE_OFFSET),
+    let mut saves = vec![
+        (abi::link_register(), LR_OFFSET),
+        (ARENA_STATE_REGISTER, ARENA_OFFSET),
+        (abi::CURRENT_THREAD, X20_OFFSET),
+        (CLOSURE_ENV_REGISTER, CLOSURE_OFFSET),
     ];
     if scratch_is_callee_saved {
-        instructions.push(abi::store_u64(
-            abi::SCRATCH[4],
-            abi::stack_pointer(),
-            SCRATCH_OFFSET,
-        ));
+        saves.push((abi::SCRATCH[4], SCRATCH_OFFSET));
     }
     for (index, register) in x86_argument_saves.iter().enumerate() {
-        instructions.push(abi::store_u64(
-            *register,
-            abi::stack_pointer(),
-            ARGUMENT_SAVE_OFFSET + 8 * index,
-        ));
+        saves.push((*register, ARGUMENT_SAVE_OFFSET + 8 * index));
+    }
+    // plan-169-A: the allocation and every save are the Win64 prologue.
+    let mut instructions = vec![abi::label("entry"), abi::allocate_frame(frame)];
+    for (register, offset) in saves {
+        let save = abi::store_u64(register, abi::stack_pointer(), offset);
+        instructions.push(abi::save_nonvolatile(save));
     }
     instructions.extend([
         abi::move_register(abi::CURRENT_THREAD, abi::c_arg(0)),

@@ -132,6 +132,7 @@ mod tests {
             signing_metadata: None,
             rpaths: Vec::new(),
             debug_symbols: true,
+            unwind: Vec::new(),
         }
     }
 
