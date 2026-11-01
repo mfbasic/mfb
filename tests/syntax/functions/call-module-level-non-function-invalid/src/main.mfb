@@ -1,0 +1,14 @@
+LET a = 1
+PRIVATE LET label AS String = "x"
+LET ADDER AS FUNC(Integer) AS Integer = add1
+
+FUNC add1(n AS Integer) AS Integer
+  RETURN n + 1
+END FUNC
+
+FUNC main() AS Nothing
+  a(3)
+  label("y")
+  LET ok AS Integer = ADDER(2)
+  LET q AS Integer = a(3)
+END FUNC

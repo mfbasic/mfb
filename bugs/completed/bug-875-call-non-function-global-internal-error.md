@@ -5,8 +5,8 @@ Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-error/... (new) — name suggested
+Status: Fixed (bug-staging-29)
+Regression Test: tests/syntax/functions/call-module-level-non-function-invalid, src/ir/verify/tests/declarations_and_resource_states.rs:a_module_level_binding_is_callable_only_when_it_holds_a_function
 
 `a(3)` where `a` is a top-level `LET a = 1` is not reported as `SYMBOL_NOT_CALLABLE`. As a bare
 expression statement the build fails deep in native emission with
@@ -63,3 +63,17 @@ other type falls through, and codegen later emits a direct call to a symbol `a` 
 ## Blast Radius
 
 - `check_call_arity`'s `self.globals.get(target)` arm — the fix site.
+
+## Resolution (bug-staging-29, fix agent Q)
+
+`check_call_arity` asks one callable question, `check_binding_call`
+(`src/ir/verify/calls.rs`), for a local, a parameter and a module-level binding: FUNC
+type → function-value arity (bug-198), any other known type → `SYMBOL_NOT_CALLABLE`
+"Module-level binding `a` is not callable.", located at the call. The name goes through
+`internal_name::display_name`, so a `PRIVATE` global shows `label`, not its mangled form.
+The bare statement `a(3)` no longer reaches the linker. An initializer call still also
+gets `ir::shape`'s `TYPE_UNKNOWN_VALUE`, exactly as a local's does (coordinator: leave it).
+
+Expected golden moves: none besides the new fixture (only programs that call a
+non-FUNC module-level binding change, and before the fix every one of them failed in the linker
+or with `TYPE_UNKNOWN_VALUE`).
