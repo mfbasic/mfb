@@ -242,7 +242,7 @@ pub(super) fn substitute_type_params(
 /// declared nominal, so the monomorphizer types `record.field` on an imported
 /// record exactly as on a local one (bug-631). Resolves each import binding's
 /// package through the same `resolved_package_file` as
-/// [`collect_imported_overloads`]; a built-in package has no `.mfp` and
+/// [`collect_imported_functions`]; a built-in package has no `.mfp` and
 /// contributes nothing (its types are already in the augmented HIR).
 pub(super) fn collect_imported_records(
     project_dir: &Path,
@@ -302,18 +302,20 @@ pub(super) fn collect_imported_enums(
         .collect()
 }
 
-/// Read each imported package's exported functions and collect the overloaded
-/// ones (more than one export sharing a base name), keyed by `package.base` —
+/// Read each imported package's exported functions, grouped by base name (the
+/// part before `$`) and keyed by `package.base` —
 /// the PACKAGE, not an import binding: bindings are per file, so one alias may
 /// name different packages in different files, and a call is resolved through
 /// the calling file's own binding (`Monomorphizer::imported_overload_set`,
-/// bug-914). Also returns the set of `binding.`/`package.` qualifier prefixes for
+/// bug-914). A base name with ≥2 exports is an overload set a call selects
+/// from; every export, overloaded or not, is the signature that types a call
+/// to it (bug-1039). Also returns the set of `binding.`/`package.` qualifier prefixes for
 /// argument-type normalization (plan-linker.md §12, overloads).
-pub(super) fn collect_imported_overloads(
+pub(super) fn collect_imported_functions(
     project_dir: &Path,
     source: &HirProject,
-) -> (HashMap<String, Vec<ImportedOverload>>, Vec<String>) {
-    let mut overloads: HashMap<String, Vec<ImportedOverload>> = HashMap::new();
+) -> (HashMap<String, Vec<ImportedFunction>>, Vec<String>) {
+    let mut overloads: HashMap<String, Vec<ImportedFunction>> = HashMap::new();
     let mut qualifiers: HashSet<String> = HashSet::new();
     // Every package any file imports, under whichever binding.
     let mut packages: HashSet<String> = HashSet::new();
@@ -364,12 +366,9 @@ pub(super) fn collect_imported_overloads(
             by_base.entry(base).or_default().push(export);
         }
         for (base, exports) in by_base {
-            if exports.len() < 2 {
-                continue; // Non-overloaded imports resolve by their bare name.
-            }
             let entry = overloads.entry(format!("{package}.{base}")).or_default();
             for export in exports {
-                entry.push(ImportedOverload {
+                entry.push(ImportedFunction {
                     param_types: export
                         .params
                         .iter()
@@ -465,11 +464,15 @@ pub(super) fn params_match(function: &HirFunction, arg_types: &[ParameterType]) 
             .params
             .iter()
             .zip(arg_types.iter())
-            .all(|(param, actual)| {
-                opt_type(&param.type_).is_some_and(|declared| {
-                    crate::codegen::registry::resource_base_eq(&declared, actual)
-                })
-            })
+            .all(|(param, actual)| param_type_matches(&param.type_, actual))
+}
+
+/// The per-parameter relation of [`params_match`]: a declared parameter type
+/// accepts `actual` exactly, modulo a resource's `STATE` clause, and an
+/// un-annotated one accepts nothing.
+pub(super) fn param_type_matches(declared: &ParameterType, actual: &ParameterType) -> bool {
+    opt_type(declared)
+        .is_some_and(|declared| crate::codegen::registry::resource_base_eq(&declared, actual))
 }
 
 pub(super) fn sanitize_type_name(value: &str) -> String {

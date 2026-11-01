@@ -474,6 +474,7 @@ impl<'a> Monomorphizer<'a> {
                 .concrete_functions
                 .get(callee)
                 .map(|function| function_signature_types(function).0)
+                .or_else(|| self.imported_call_return_type(callee))
                 .or_else(|| self.builtin_call_return_type(callee, arguments, context)),
             HirExpression::Lambda {
                 params,

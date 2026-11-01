@@ -349,13 +349,13 @@ fn an_imported_value_reference_matching_two_members_is_ambiguous() {
         std::collections::HashMap::from([("pkg".to_string(), "pkg".to_string())]),
     );
     mono.current_file = Some("src/main.mfb".to_string());
-    let member = |param: &str, export_name: &str| ImportedOverload {
+    let member = |param: &str, export_name: &str| ImportedFunction {
         param_types: vec![ParameterType::parse(param)],
         export_name: export_name.to_string(),
         return_type: ParameterType::Integer,
         isolated: false,
     };
-    mono.imported_overloads.insert(
+    mono.imported_functions.insert(
         "pkg.f".to_string(),
         vec![
             member("List OF Integer", "f$ListOFInteger"),

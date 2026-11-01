@@ -494,7 +494,7 @@ impl<'a> Monomorphizer<'a> {
                 {
                     target
                 } else if let Some(target) =
-                    self.resolve_imported_overload(callee, &arg_types, line)
+                    self.resolve_imported_overload(callee, &arg_types, expected_type, line)
                 {
                     target
                 } else {

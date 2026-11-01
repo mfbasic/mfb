@@ -71,12 +71,13 @@ struct Monomorphizer<'a> {
     /// through the file-scoped spelling (bug-912).
     template_views: HashMap<String, String>,
     overload_names: HashMap<String, String>,
-    /// Overloaded functions exported by imported packages, keyed by
-    /// `package.base`. Lets a call to an imported overload be rewritten to the
-    /// package's mangled `base$Types` export, which the package merge then
-    /// identity-prefixes (plan-linker.md §12, overloads). Reached through the
+    /// The functions exported by imported packages, grouped by base name and
+    /// keyed by `package.base`. A group of ≥2 is an overload set: a call to it is
+    /// rewritten to the package's mangled `base$Types` export, which the package
+    /// merge then identity-prefixes (plan-linker.md §12, overloads). Every export
+    /// also types a call to it (`expression_type`, bug-1039). Reached through the
     /// calling file's binding ([`Self::file_imports`], bug-914).
-    imported_overloads: HashMap<String, Vec<ImportedOverload>>,
+    imported_functions: HashMap<String, Vec<ImportedFunction>>,
     /// Each source file's import bindings (`binding -> package`), keyed by the
     /// file's path. Bindings are per file, so an imported overload set is looked
     /// up through the binding of the file being lowered (bug-914).
@@ -151,8 +152,9 @@ struct Monomorphizer<'a> {
     had_error: bool,
 }
 
-/// One overload of an imported package function.
-struct ImportedOverload {
+/// One function an imported package exports: a member of its base name's
+/// group, which is an overload set when it has ≥2 members.
+struct ImportedFunction {
     /// Declared parameter types in order (bare, as the package stored them).
     /// plan-111-B: typed — the `.mfp` export view they come from is decoded
     /// into types by `binary_repr::builder` (boundary #4).
