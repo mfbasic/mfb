@@ -31,6 +31,13 @@ References:
   sentence needs to change together with the code.
 - Found during spec hardening batch B09 (program startup).
 
+
+## Cause (coordinator, bug-staging-29)
+
+- Rule (`mfb spec threading os-integration` § Standard Input Broadcast): the main thread is subscribed to stdin at program entry whenever the module uses a stdin builtin, so the first user code that runs, a global initializer included, can read stdin.
+- Where: program startup subscribes the main thread AFTER global initialization (`mfb spec memory program-startup` § Running the Program steps 3-4 even writes that order down; the doc says that sentence changes with the code).
+- Fix: move the main-thread stdin subscription before the global initializers in the entry sequence (one move, every target), and correct the startup spec's step order. Worker instances keep their own rules.
+
 ## Failing Reproduction
 
 ```

@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-28)
+## Phases (bug-staging-29)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -41,10 +41,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
 * Phase 7: 1138, 1107 + 1068, 1114, 1119 - on main (edd13ef4e).
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
-* **Phase 9 (bug-staging-28, list fixed 2026-11-01):** 1146, 1115, 1136, 1038 + 1039, 1060 + 1061 (each pair: likely one cause);
-  owner's standing instruction to keep main green adds 1149 (phase 8's red test on main).
-  Nothing else joins it.
-* Phase 10 (next): the next MED rows in table order (848, 849, 920, 875, ...).
+* Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
+* **Phase 10 (bug-staging-29, list fixed 2026-11-01):** 1200 (owner: full signature incl. STATE), 848 + 849 (one fix),
+  875, 901, 920 (owner question: which deterministic rule). Nothing else joins it.
+* Phase 11 (next): the next MED rows in table order.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

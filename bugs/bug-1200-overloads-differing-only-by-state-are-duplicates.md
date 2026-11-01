@@ -11,6 +11,11 @@ Regression Test: (proposed) an rt fixture with `p(x AS fs::File STATE A)` and `p
 Raised by bs28-agent-o while fixing bug-1060/1061 (it left the duplicate check as it was, since no doc settled it);
 owner ruling 2026-11-01: "the full signature should be used".
 
+
+## Cause (coordinator, bug-staging-29)
+
+- (See the Cause section below; owner ruling 2026-11-01: full signature, STATE included, is the overload identity.)
+
 ## Owner ruling (2026-11-01)
 
 An overload's identity is its FULL signature, a parameter's `STATE` clause included. `FUNC p(x AS fs::File STATE A)` and

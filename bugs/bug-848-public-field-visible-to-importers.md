@@ -28,6 +28,13 @@ References:
 - src/docs/spec/language/04_types.md: "A `PUBLIC` field can be used only by files in the declaring package. ... Outside code that cannot see a field also cannot set it in a constructor, read it with `.`, or update it with `WITH`"
 - Found during hardening batch B03 (topic language/13 modules-and-packages).
 
+
+## Cause (coordinator, bug-staging-29)
+
+- Rule (`mfb spec language types` §4, `modules-and-packages`): code that cannot see a field cannot read it with `.`, set it in a constructor, or update it with `WITH`; a `PUBLIC` field is visible only to files of the declaring package (hidden from importers), a `PRIVATE` field only to the declaring file. All three accesses report `TYPE_MEMBER_NOT_VISIBLE`.
+- Where: the verifier's field-visibility check (the one that already refuses a `PRIVATE` read and construct across files) does not treat an importer as outside a `PUBLIC` field's package, and is not asked at all for a `WITH` update (bug-849).
+- Fix (ONE with bug-849): one "can this file see this field" question (file for PRIVATE, package for PUBLIC, everyone for EXPORT) asked by every access path: read, constructor (positional and by-field), and `WITH`. Works for a `local://` source dependency and an installed `.mfp` alike.
+
 ## Failing Reproduction
 
 ```

@@ -24,6 +24,11 @@ References:
 - src/docs/spec/language/13_modules-and-packages.md: "Fields in `TYPE` declarations may also use `PRIVATE`, `PUBLIC`, or `EXPORT`"
 - Related: B03-public-field-visible-to-importers (same verifier tables)
 
+
+## Cause (coordinator, bug-staging-29)
+
+- Same rule and fix as bug-848 (one fix): `WITH value { field := ... }` asks the same field-visibility question as a read and a constructor; outside the declaring file a `PRIVATE` field is `TYPE_MEMBER_NOT_VISIBLE`.
+
 ## Failing Reproduction
 
 In-project (/tmp/hardening/B03/modules/vis5):

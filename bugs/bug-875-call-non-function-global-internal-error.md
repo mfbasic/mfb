@@ -22,6 +22,13 @@ References:
 - src/docs/spec/diagnostics/01_rule-codes.md registry row `2-201-0012 SYMBOL_NOT_CALLABLE` "symbol cannot be called".
 - Found during B05 diagnostics sampling.
 
+
+## Cause (coordinator, bug-staging-29)
+
+- Rule: calling a value that is not a function is `SYMBOL_NOT_CALLABLE` (`2-201-0012`), whatever kind of binding holds it (local, parameter, package constant, or a module-level binding).
+- Where: `src/ir/verify/calls.rs:check_call_arity` reports it for a package constant and a local of known non-FUNC type; for a module-level binding it only handles one of `FUNC` type (bug-198) and returns silently otherwise, so codegen later emits a call to a symbol that does not exist.
+- Fix: the global arm asks the same "is this type callable" question as the local arm and reports `SYMBOL_NOT_CALLABLE` ("Module-level binding `a` is not callable"), located; no second wording, no codegen guard.
+
 ## Failing Reproduction
 
 ```
