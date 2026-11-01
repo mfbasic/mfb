@@ -194,9 +194,10 @@ impl plan::NativePlanPlatform for Platform {
             // terminal — no-ops on a pipe (isatty(0) = 0 skips the termios
             // calls), but the symbols must still bind. The io.input row declares
             // `_isatty` itself since bug-699 (every reader asks once what stdin
-            // is), so declaring it here too would bind it twice; `_tcgetattr` is
-            // still declared only for a program that calls io.readLine
-            // directly, so an io::input-only program needs it from here.
+            // is), so declaring it here too would bind it twice. `_tcgetattr`
+            // is declared by both the io.readLine and (bug-1114) io.input rows;
+            // this entry keeps it bound for the window's readLine body whatever
+            // the rows declare (the merged table dedups).
             ("libSystem", "_tcgetattr"),
             ("libSystem", "_pipe"),
             ("libSystem", "_dup2"),
@@ -539,9 +540,15 @@ impl plan::NativePlanPlatform for Platform {
                             symbol: "___error".to_string(),
                             required_by: required_by.clone(),
                         },
-                        // bug-149: with `term::` active, `io::input` restores
-                        // cooked mode for its read then re-enters raw via
-                        // `tcsetattr` (a no-op when TUI single-key mode is off).
+                        // bug-1114: `io::input` configures the terminal for its
+                        // read (`IUTF8`, so Backspace erases a whole character)
+                        // and restores it; bug-149: with `term::` active it also
+                        // restores cooked mode for the read then re-enters raw.
+                        PlatformImport {
+                            library: "libSystem".to_string(),
+                            symbol: "_tcgetattr".to_string(),
+                            required_by: required_by.clone(),
+                        },
                         PlatformImport {
                             library: "libSystem".to_string(),
                             symbol: "_tcsetattr".to_string(),

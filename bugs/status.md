@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-25)
+## Phases (bug-staging-26)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -38,7 +38,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   864 left the phase (2026-10-31): its fix (branch `bs25-agent-b`, unmerged) is ~1,500 non-test lines
   and refused P-521 etc. Owner ruled 2026-10-31 (doc): MFBASIC helper, supported set = what every target
   serves (measured). Redo in phase 7, together with 1137 (same Windows key import: use an ephemeral key).
-* Phase 7 (next): the next MED rows in table order (1131, 1114, 1119, 1107, ...).
+* Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
+* **Phase 7 (bug-staging-26, list fixed 2026-10-31):** 1138 (phase 6's regression, first), 1114, 1119, 1107 + 1068 (one fix: same cause, measured), 1131. Nothing else joins it.
+  1131 left phase 7 (2026-10-31): the spec says a dropped running handle detaches and keeps its place until it
+  finishes (language §16; threading control-block); the bug asks the opposite. Waits for the owner.
+  864 + 1137 left phase 7 (2026-10-31): Schannel did not serve from an ephemeral key over ssh (measured);
+  waits for the owner and a console logon on box 206 (their docs).
+* Phase 8 (next): the next MED rows in table order (1120, 1121, 1124, 1115, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -76,7 +82,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1114   | MED      | `io::readLine` on a terminal raises `ErrEncoding` when Backspace follows a non-ASCII character |
 | [ ]  | 971    | LOW      | the SGR mouse decoder and the key decoder accept malformed/overflowing numeric parameters |
 | [ ]  | 973    | LOW      | in an `--app` window, `io::readKey` right after `io::readLine`/`io::input` (or a canvas `readLine`) first returns the Return key's `Release`, a release whose press was never reported |
 | [ ]  | 1117   | LOW      | a flag emoji measures and draws as one terminal cell; terminals show it as two |
@@ -115,7 +120,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1119   | MED      | `IF datetime::isLeapYear(year) THEN` fails to build at -O1 ("string literal 'builtins/datetime.mfb' has no data object") |
 | [ ]  | 828    | LOW      | json::parse depth cap admits 257 nested containers when the innermost is empty |
 | [ ]  | 829    | LOW      | csv::stringify → csv::parse drops a trailing single-empty-cell row and turns a zero-cell row into a one-cell row |
 | [ ]  | 869    | LOW      | `encoding::base64Decode` accepts excess `=` padding (`"AAAA===="`, `"AA======"`) |
@@ -126,7 +130,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 864    | MED      | `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS |
 | [ ]  | 1137   | MED      | Windows `tls::listen` fails with ErrTlsFailed for every key (RSA included) outside an interactive logon: the key goes into a persisted user key store an ssh or service logon cannot open (fix with 864's Windows half) |
-| [ ]  | 1107   | MED      | a program that calls `crypto::seal` and `crypto::open` ends with 4,592 bytes live (13 blocks: 378 allocs / 365 frees at main `9494e20a3`) |
 | [ ]  | 871    | LOW      | `crypto::hmac(crypto::Hash.SHA1, key, "text")` reports CRYPTO_SHA1_INSECURE — the String-data overload misses the sound-use exemption |
 | [ ]  | 1133   | LOW      | Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks (256 KiB + LocalAlloc per listen) |
 
@@ -197,7 +200,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 875    | MED      | calling a non-function top-level binding is not `SYMBOL_NOT_CALLABLE` — statement form dies in the linker |
 | [ ]  | 901    | MED      | a module-level initializer that reads stdin fails with `ErrInvalidContext` — the main thread is subscribed only after global initialization |
-| [ ]  | 1068   | MED      | the heap values of module-level bindings (lists, strings, resource records, `STATE` payloads) are not freed at exit; owner ruled they are held until exit and must then be freed by the teardown (only what the module scope owns, never everything live), because the free overwrites the memory |
 | [ ]  | 903    | LOW      | a user `FUNC __mfb_init_globals_<project>` collides with the compiler's global initializer — unlocated internal error |
 
 ## Inline TRAP and runtime errors
@@ -304,6 +306,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1059   | MED      | two GPU text tests in `rt_canvas_font` fail with main's compiler on the development Mac (6 of 6 runs on 2026-10-11; they passed in the batch 20 gate hours earlier, 5 of 5 times on 2026-10-12, and all 61 tests pass at main `9494e20a3` on 2026-10-31; cause not traced; the same two tests as bug-1024, closed in `bugs/completed/`) |
+| [ ]  | 1139   | LOW      | `rt_http_close_delimited_body` fails all five tests intermittently: the client cannot connect to the test's own loopback listener (fails on 51325db61 too) |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
 | [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |

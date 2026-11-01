@@ -396,6 +396,109 @@ END FUNC
     assert!(out.contains("timeout\n[half]\n"), "{out:?}");
 }
 
+/// Drive `exe` on a pty, typing each of `lines` once the program has written its
+/// `n`th `prompt` and switched the terminal to UTF-8 line editing (`IUTF8`,
+/// 0x4000 in `c_iflag` on macOS and Linux) — the kernel edits a line as it
+/// arrives, so each line must reach the read it is meant for. A wait gives up
+/// after 3 s (the bug's state: the flag is never set) and types anyway.
+#[cfg(unix)]
+fn run_on_utf8_line_terminal(exe: &std::path::Path, prompt: &str, lines: &[&[u8]]) -> String {
+    let script = r#"import os, pty, select, subprocess, sys, termios, time
+prompt = sys.argv[2].encode()
+lines = [bytes.fromhex(h) for h in sys.argv[3:]]
+master, slave = pty.openpty()
+probe = os.dup(slave)
+proc = subprocess.Popen([sys.argv[1]], stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+os.close(slave)
+out = b""
+def drain(t):
+    global out
+    end = time.time() + t
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.01)
+        if r:
+            try:
+                out += os.read(master, 4096)
+            except OSError:
+                return
+for n, data in enumerate(lines, 1):
+    deadline = time.time() + 3
+    while time.time() < deadline and not (out.count(prompt) >= n and termios.tcgetattr(probe)[0] & 0x4000):
+        drain(0.005)
+    os.write(master, data)
+deadline = time.time() + 10
+while proc.poll() is None and time.time() < deadline:
+    drain(0.05)
+drain(0.1)
+if proc.poll() is None:
+    proc.kill()
+    sys.exit(124)
+os.close(probe)
+sys.stdout.buffer.write(out)
+sys.exit(proc.wait())"#;
+    let mut command = Command::new("python3");
+    command.arg("-I").arg("-c").arg(script).arg(exe).arg(prompt);
+    for line in lines {
+        command.arg(line.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    }
+    let output = command.output().expect("run pty driver");
+    assert!(
+        output.status.success(),
+        "pty run failed ({:?}): {}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).replace("\r\n", "\n")
+}
+
+/// bug-1114: on a terminal, Backspace in `io::readLine` and `io::input` erases
+/// the last character — a whole UTF-8 scalar, never one byte of it. Before the
+/// fix the kernel's canonical erase left `é`'s lead byte behind and the line
+/// raised `ErrEncoding`.
+#[cfg(unix)]
+#[test]
+fn backspace_on_a_terminal_line_erases_a_whole_character() {
+    let exe = build_project(&temp_project(
+        "rt_io_terminal_backspace_utf8",
+        r#"
+IMPORT encoding
+IMPORT io
+IMPORT strings
+
+FUNC show(line AS String) AS Nothing
+  io::print("[" & line & "] " & encoding::hexEncode(strings::toBytes(line)))
+END FUNC
+
+FUNC main AS Integer
+  io::write("> ")
+  LET a AS String = io::readLine()
+  show(a)
+  io::write("> ")
+  LET b AS String = io::readLine()
+  show(b)
+  LET c AS String = io::input("> ")
+  show(c)
+  RETURN 0
+END FUNC
+"#,
+    ));
+    // `é` (c3 a9), Backspace, `Z`; `e` + U+0301 (cc 81), Backspace; through
+    // `io::input`, `ab` + U+1F600 (f0 9f 98 80), Backspace, `Y`.
+    let out = run_on_utf8_line_terminal(
+        &exe,
+        "> ",
+        &[
+            b"\xc3\xa9\x7fZ\r",
+            b"e\xcc\x81\x7f\r",
+            b"ab\xf0\x9f\x98\x80\x7fY\r",
+        ],
+    );
+    assert!(out.contains("[Z] 5a\n"), "{out:?}");
+    assert!(out.contains("[e] 65\n"), "{out:?}");
+    assert!(out.contains("[abY] 616259\n"), "{out:?}");
+}
+
 /// Drive `exe` on a pty that answers `term::on`'s keyboard-protocol query: wait
 /// for the query (`ESC [ ? u`), write `reply` (what the terminal answers, plus
 /// any keys "typed" before the answer), then write each piece 100 ms apart;

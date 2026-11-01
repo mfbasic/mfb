@@ -35,6 +35,46 @@ pub(super) fn collect_type_name_values(module: &NirModule, values: &mut Vec<Stri
     }
 }
 
+/// The source files the emitted code names in an `ErrorLoc`: each function's
+/// own file (a location with `file == 0`), and every file a location names
+/// itself — leaf inlining (plan-161-C) tags a node it moved out of another file
+/// with that file, and the function it came from may not survive to be emitted
+/// (bug-1119).
+pub(super) fn collect_source_file_values(module: &NirModule, values: &mut Vec<String>) {
+    use nir::visit::{walk_op, walk_value, NirVisitor};
+    struct Collector<'a> {
+        values: &'a mut Vec<String>,
+    }
+    impl Collector<'_> {
+        fn push(&mut self, loc: Option<&nir::NirSourceLoc>) {
+            if let Some(file) = loc.and_then(|loc| nir::source_file_name(loc.file)) {
+                push_string_value(self.values, file);
+            }
+        }
+    }
+    impl NirVisitor for Collector<'_> {
+        fn visit_op(&mut self, op: &NirOp) {
+            self.push(op.source_loc());
+            walk_op(self, op);
+        }
+        fn visit_value(&mut self, value: &NirValue) {
+            self.push(value.source_loc());
+            walk_value(self, value);
+        }
+    }
+    // The functions' own files first, then the ones only a location names, so
+    // a module with no inlined-away function keeps its data order.
+    for function in &module.functions {
+        if !function.file.is_empty() {
+            push_string_value(values, function.file.clone());
+        }
+    }
+    let mut collector = Collector { values };
+    for function in &module.functions {
+        collector.visit_ops(&function.body);
+    }
+}
+
 fn collect_type_name_values_from_ops(ops: &[NirOp], values: &mut Vec<String>) {
     use nir::visit::{walk_op, walk_value, NirVisitor};
     struct Collector<'a> {

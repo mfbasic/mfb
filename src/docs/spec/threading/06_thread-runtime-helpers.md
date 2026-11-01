@@ -178,10 +178,12 @@ x1 = input value
 ```
 
 - Captures the returned `#Result OF Out` — tag, value, error message, and error
-  source `ErrorLoc` pointer — parks it on its frame, and, when the program reserves
-  a module-resource list, calls the instance teardown `_mfb_module_resource_drain`,
-  which closes the resources the worker's own module-level bindings own, before the
-  result is published (so a parent that waits observes them closed). It then hands
+  source `ErrorLoc` pointer — parks it on its frame, and, when the program has
+  module-level bindings, calls the instance teardown `_mfb_module_resource_drain`,
+  which closes the resources the worker's own module-level bindings own and frees
+  those bindings' values in the worker's arena, before the result is published (so a
+  parent that waits observes them closed). The result is the body's own value, never
+  a global's block, so the teardown cannot free it. It then hands
   the result to `_mfb_rt_thread_finish` and returns zero to the OS start-routine
   caller. [[src/codegen/resource/module_owner.rs:lower_module_resource_drain]] [[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
 

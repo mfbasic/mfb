@@ -352,10 +352,12 @@ impl LinuxPlan<'_> {
                     write_import(&mut imports);
                     imports.push(self.libc_import("fsync", required_by));
                     imports.push(self.libc_import("__errno_location", required_by));
-                    // bug-149: when the program also uses `term::`, `io::input`
-                    // restores cooked mode for its read then re-enters raw via
-                    // `tcsetattr` (a no-op when TUI single-key mode is inactive).
-                    // `tcsetattr` is a libc call on every backend, unlike `write`.
+                    // bug-1114: `io::input` configures the terminal for its read
+                    // (`IUTF8`, so Backspace erases a whole character) and restores
+                    // it; bug-149: with `term::` active it also restores cooked
+                    // mode for the read then re-enters raw. Both are libc calls on
+                    // every backend, unlike `write`.
+                    imports.push(self.libc_import("tcgetattr", required_by));
                     imports.push(self.libc_import("tcsetattr", required_by));
                     // bug-699: every keystroke reader asks once what standard
                     // input is (a keyboard or data).

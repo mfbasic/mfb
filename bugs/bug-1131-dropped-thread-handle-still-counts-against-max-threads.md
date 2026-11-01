@@ -18,6 +18,14 @@ needs machine load, so it shows as a flaky test.
 (dropped at end of scope, or replaced), it no longer counts toward
 `options.maxThreads`, regardless of how quickly the OS thread itself exits.
 
+
+## Cause (coordinator, bug-staging-26)
+
+- Rule: a closed `RES Thread` handle no longer counts toward `options.maxThreads` (this doc's correct behavior): what the cap counts must be released by the time the handle's close returns, not whenever the worker thread finishes exiting.
+- Where: the cap is the arena slice pair (`src/codegen/runtime/thread/slices.rs`, `_mfb_rt_thread_slices_acquire` in `thread::start`), released only in the control block's FINAL release (`control_block.rs:lower_thread_block_release`), which runs when the second of two references drops: the handle's (`thread.drop`) or the worker's (`_mfb_rt_thread_finish`, the worker's last act). When the worker is last, its slices come back after the handle's close has already returned, and a start in that window fails `ErrThreadLimit`.
+- Fix: make the handle's close synchronous with the slot it counts: the close waits for the worker's final act (join the OS thread / wait for the worker's reference drop) before returning, so whichever reference is last, the slices are back when the close returns. If the language lets a dropped handle leave a still-RUNNING worker (detached), that changes the answer (a running worker legitimately holds its slices): STOP and report with the spec text.
+- Regression: make the race deterministic (the doc's validation plan: a worker that lingers after producing its value), looped past `maxThreads`.
+
 ## Failing Reproduction
 
 `cargo test --workspace --no-fail-fast` on `main`-equivalent merge `38b689a5a`
@@ -65,3 +73,29 @@ Phase 1: find where `thread::start` checks the cap and where the count is releas
   value (or a debug hook that delays thread exit), looped past `maxThreads`.
 - Full `cargo test --workspace --no-fail-fast`.
 - Spec: `mfb spec` thread topic if the slot-release rule is not already stated.
+
+## Fix agent G (bug-staging-26): STOPPED — the spec lets a dropped handle leave a RUNNING worker holding its place
+
+Per the Cause note's stop condition. The language and threading specs both say a dropped handle
+detaches a still-running worker, and that the worker keeps its place against `maxThreads` until it
+finishes:
+
+- `mfb spec language threads` (§16): "A thread holds its place from `thread::start` until it has
+  finished and its `Thread` value has been dropped." … "Dropping a running `Thread` handle requests
+  cancellation and detaches the worker." … "The drop cancels a running worker and detaches it (it
+  finishes on its own), or joins a completed one."
+- `mfb spec threading control-block`: "A thread therefore holds its place against
+  `options.maxThreads` from `thread::start` until it has finished and its parent view has been
+  dropped." … "the drop joins a `COMPLETED` worker and detaches a `RUNNING` one (after cancelling
+  it)".
+- `mfb spec threading queue-semantics`: "Dropping a running parent view requests cancellation and
+  detaches its OS worker."
+
+The `COMPLETED` path is already synchronous: the worker gives up its reference in the same critical
+section that publishes `COMPLETED`, so a drop that sees `COMPLETED` is the last release and frees
+the slices before it returns. The only window is a drop that finds the worker `RUNNING` (b695's
+`work` not yet finished under load): the spec says that worker legitimately holds its slice pair
+until it finishes. Making the close wait for the worker's final act would change "detaches" into
+"joins" for a running worker — a contract change the owner must rule on (options: the drop joins a
+cancelled running worker; or the cap counts open handles and a detached worker's slices come from
+elsewhere; or b695's loop is a program the spec says may fail under load). No code changed.

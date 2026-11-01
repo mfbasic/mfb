@@ -9,10 +9,9 @@
 //! * **Value semantics** (`a_*`): a read that escapes, or outlives a write to its
 //!   container, is still an independent value. Each of these prints what the
 //!   copying lowering printed.
-//! * Every program ends with `alloc_calls = free_calls` and `live_bytes 0` —
-//!   except the one block a program that declares the module-level `gps` still
-//!   holds in it at exit (a global lives until the process ends, `mfb spec memory
-//!   program-startup`); those programs end with `gps = []`, one 48-byte block.
+//! * Every program ends with `alloc_calls = free_calls` and `live_bytes 0`. A
+//!   program that declares the module-level `gps` ends with `gps = []`, one 48-byte
+//!   block, which the instance teardown frees before the report (bug-1068).
 
 #![cfg(unix)]
 
@@ -132,13 +131,12 @@ const GLOBAL_EXIT: &str = "  gps = []\n";
 /// `n()` is 64: the ages are `1..=64`.
 const AGES: i64 = 64 * 65 / 2;
 
-/// Nothing leaked: every block freed, or — for a program with the global — every
-/// block but the global's own empty list.
-fn assert_no_leak(name: &str, (alloc, free, live): (u64, u64, u64), global: bool) {
-    let (blocks, bytes) = if global { (1, 48) } else { (0, 0) };
+/// Nothing leaked: every block freed — for a program with the global, its own empty
+/// list too, which the instance teardown frees (bug-1068).
+fn assert_no_leak(name: &str, (alloc, free, live): (u64, u64, u64)) {
     assert_eq!(
         (alloc - free, live),
-        (blocks, bytes),
+        (0, 0),
         "{name}: leaked — {alloc} allocated, {free} freed, {live} B live"
     );
 }
@@ -157,15 +155,10 @@ fn bounded(name: &str, body: &str, reps: i64, global: bool) -> Vec<String> {
     };
     let (lines, alloc, free, live) = run(&format!("{name}_1"), &program(reps));
     let (_, alloc2, free2, live2) = run(&format!("{name}_2"), &program(2 * reps));
-    assert_no_leak(
-        &format!("{name} at {reps} reps"),
-        (alloc, free, live),
-        global,
-    );
+    assert_no_leak(&format!("{name} at {reps} reps"), (alloc, free, live));
     assert_no_leak(
         &format!("{name} at {} reps", 2 * reps),
         (alloc2, free2, live2),
-        global,
     );
     assert_eq!(
         alloc,
@@ -446,7 +439,7 @@ END FUNC
     );
     let (lines, alloc, free, live) = run("call_writes_global", &source);
     assert_eq!(lines, vec!["3 4 42"]);
-    assert_no_leak("call_writes_global", (alloc, free, live), true);
+    assert_no_leak("call_writes_global", (alloc, free, live));
 }
 
 /// The `get`'s own index operand replaces the module-level list: the read is of
@@ -475,7 +468,7 @@ END FUNC
     );
     let (lines, alloc, free, live) = run("index_writes_global", &source);
     assert_eq!(lines, vec!["3 4 1"]);
-    assert_no_leak("index_writes_global", (alloc, free, live), true);
+    assert_no_leak("index_writes_global", (alloc, free, live));
 }
 
 /// A `MATCH` over `getOr(xs, k, <fresh default>)`: on a miss the binding holds
@@ -642,7 +635,7 @@ END FUNC
         lines,
         vec![format!("{AGES} 0.00"), format!("{} 2.00", AGES + 12)]
     );
-    assert_no_leak("failing_update", (alloc, free, live), true);
+    assert_no_leak("failing_update", (alloc, free, live));
 }
 
 /// bug-776: an expression-tree node fetched with `get` and read only as a `MATCH`
@@ -702,8 +695,8 @@ END FUNC
     let (lines2, alloc2, free2, live2) = run("union_match_2", &program(1000));
     assert_eq!(lines, vec![(250 * 5 + 250 * 3).to_string()]);
     assert_eq!(lines2, vec![(500 * 5 + 500 * 3).to_string()]);
-    assert_no_leak("union_match at 500", (alloc, free, live), false);
-    assert_no_leak("union_match at 1000", (alloc2, free2, live2), false);
+    assert_no_leak("union_match at 500", (alloc, free, live));
+    assert_no_leak("union_match at 1000", (alloc2, free2, live2));
     assert_eq!(
         alloc, alloc2,
         "bug-776: allocations grew with the call count ({alloc} at 500, {alloc2} at 1000) — \

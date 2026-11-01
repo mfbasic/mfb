@@ -113,6 +113,30 @@ fn emit_first_code_point(asm: &mut Asm, string: Reg, dst: Reg, tag: &str) {
     asm.push(abi::label(&done));
 }
 
+/// `units = how many UTF-16 units [string]'s last Unicode scalar spans`: 2 when
+/// the string (of `len >= 1` units) ends in a low surrogate with a unit before
+/// it, else 1. A line-mode Backspace deletes that many units, so it erases a
+/// whole character and never leaves half a surrogate pair (bug-1114). `string`,
+/// `len` and `units` must be callee-saved; `tag` makes the labels unique.
+pub(super) fn emit_last_scalar_units(asm: &mut Asm, string: Reg, len: Reg, units: Reg, tag: &str) {
+    let done = format!("{tag}_last_scalar_done");
+    asm.push(abi::move_immediate(units, "Integer", "1"));
+    asm.push(abi::compare_immediate(len, "2"));
+    asm.push(abi::branch_lo(&done));
+    asm.load_selector(SEL_CHAR_AT_INDEX.0);
+    asm.push(abi::subtract_immediate(abi::c_arg(2), len, 1));
+    asm.push(abi::move_register(abi::c_arg(0), string));
+    asm.call_external("_objc_msgSend", LIB_OBJC);
+    asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "56320")); // 0xDC00
+    asm.push(abi::compare_registers(abi::c_arg(0), abi::SCRATCH[0]));
+    asm.push(abi::branch_lo(&done));
+    asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "57343")); // 0xDFFF
+    asm.push(abi::compare_registers(abi::c_arg(0), abi::SCRATCH[0]));
+    asm.push(abi::branch_hi(&done));
+    asm.push(abi::move_immediate(units, "Integer", "2"));
+    asm.push(abi::label(&done));
+}
+
 /// `void _mfb_macapp_key_inject(NSEvent *event, long release)`.
 pub(super) fn emit_key_inject_helper() -> CodeFunction {
     let mut asm = Asm::new(KEY_INJECT_SYMBOL);

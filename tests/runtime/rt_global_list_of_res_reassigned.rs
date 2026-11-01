@@ -8,10 +8,11 @@
 //! (`gH = files`), where each assignment builds a converted block. The resources are
 //! the caller's and stay open; only the replaced blocks were kept.
 //!
-//! A module-level binding holds its current value until exit (bug-1068 owns freeing
-//! that value), so the live bytes at exit are not zero here. What this pins is the
-//! bug's correct behavior: they do not grow with `N`, nothing is freed twice, and the
-//! files are still open (written) after the loop.
+//! A module-level binding holds its current value until the instance teardown frees
+//! it (bug-1068), and a replaced block that was kept is no binding's value, so the
+//! teardown leaves it live. What this pins is the bug's correct behavior: the live
+//! bytes at exit do not grow with `N`, nothing is freed twice, and the files are still
+//! open (written) after the loop.
 
 #[path = "../common/mod.rs"]
 mod common;

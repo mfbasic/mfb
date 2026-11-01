@@ -305,8 +305,10 @@ pub(crate) fn lower_read_line_family(
             false,
         )?;
     }
-    if !with_prompt {
-        // `io::readLine` reads with echo off, the line discipline otherwise intact.
+    {
+        // `io::readLine` reads with echo off, `io::input` with echo on; either way
+        // the kernel still edits the line, as UTF-8 text so Backspace erases a
+        // whole character (bug-1114).
         emit_configure_stdin_terminal(
             &mut EmitCtx {
                 symbol,
@@ -318,7 +320,7 @@ pub(crate) fn lower_read_line_family(
             &mut vregs,
             &terminal_slots,
             abi::stack_pointer(),
-            true,
+            !with_prompt,
             false,
             &input_error,
         )?;
@@ -837,7 +839,7 @@ pub(crate) fn lower_read_line_family(
         instructions.push(abi::branch(&done));
     }
     instructions.push(abi::label(&done));
-    if !with_prompt {
+    {
         emit_restore_stdin_terminal(
             &mut EmitCtx {
                 symbol,

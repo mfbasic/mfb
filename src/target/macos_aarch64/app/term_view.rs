@@ -173,7 +173,8 @@ pub(super) fn emit_key_down_helper() -> CodeFunction {
     asm.call_external("_objc_msgSend", LIB_OBJC);
     asm.push(abi::branch("kd_done"));
 
-    // Backspace: drop the last character from the buffer and the transcript.
+    // Backspace: drop the last character (Unicode scalar) from the buffer and the
+    // transcript.
     asm.push(abi::label("kd_backspace"));
     asm.load_selector(SEL_LENGTH.0);
     asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[6]));
@@ -181,9 +182,22 @@ pub(super) fn emit_key_down_helper() -> CodeFunction {
     asm.push(abi::compare_immediate(abi::c_arg(0), "0"));
     asm.push(abi::branch_eq("kd_done"));
     asm.push(abi::move_register(abi::LOCAL[4], abi::c_arg(0))); // buffer length
+                                                                // The last character's UTF-16 units (x24's key code is dead here).
+    super::keys::emit_last_scalar_units(
+        &mut asm,
+        abi::LOCAL[6],
+        abi::LOCAL[4],
+        abi::LOCAL[5],
+        "kd",
+    );
     asm.load_selector(SEL_DELETE_RANGE.0);
-    asm.push(abi::subtract_immediate(abi::c_arg(2), abi::LOCAL[4], 1)); // range.location = len - 1
-    asm.push(abi::move_immediate(abi::c_arg(3), "Integer", "1")); // range.length = 1
+    // range = (len - units, units)
+    asm.push(abi::subtract_registers(
+        abi::c_arg(2),
+        abi::LOCAL[4],
+        abi::LOCAL[5],
+    ));
+    asm.push(abi::move_register(abi::c_arg(3), abi::LOCAL[5]));
     asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[6]));
     asm.call_external("_objc_msgSend", LIB_OBJC);
     asm.push(abi::compare_immediate(abi::LOCAL[7], INPUT_MODE_LINE_ECHO));
@@ -194,9 +208,16 @@ pub(super) fn emit_key_down_helper() -> CodeFunction {
     asm.push(abi::compare_immediate(abi::c_arg(0), "0"));
     asm.push(abi::branch_eq("kd_done"));
     asm.push(abi::move_register(abi::LOCAL[4], abi::c_arg(0))); // transcript length
+                                                                // The echo ends in the same character: drop the same units.
+    asm.push(abi::compare_registers(abi::LOCAL[4], abi::LOCAL[5]));
+    asm.push(abi::branch_lo("kd_done"));
     asm.load_selector(SEL_DELETE_RANGE.0);
-    asm.push(abi::subtract_immediate(abi::c_arg(2), abi::LOCAL[4], 1));
-    asm.push(abi::move_immediate(abi::c_arg(3), "Integer", "1"));
+    asm.push(abi::subtract_registers(
+        abi::c_arg(2),
+        abi::LOCAL[4],
+        abi::LOCAL[5],
+    ));
+    asm.push(abi::move_register(abi::c_arg(3), abi::LOCAL[5]));
     asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[3]));
     asm.call_external("_objc_msgSend", LIB_OBJC);
     // Terminate the line-echo backspace path here; without this the block falls
@@ -3907,9 +3928,21 @@ pub(super) fn emit_term_key_down_helper() -> CodeFunction {
     asm.push(abi::compare_immediate(abi::c_arg(0), "0"));
     asm.push(abi::branch_eq("tkd_done"));
     asm.push(abi::move_register(abi::LOCAL[4], abi::c_arg(0))); // buffer length
+                                                                // The last character's UTF-16 units (x24's key code is dead here).
+    super::keys::emit_last_scalar_units(
+        &mut asm,
+        abi::LOCAL[6],
+        abi::LOCAL[4],
+        abi::LOCAL[5],
+        "tkd",
+    );
     asm.load_selector(SEL_DELETE_RANGE.0);
-    asm.push(abi::subtract_immediate(abi::c_arg(2), abi::LOCAL[4], 1));
-    asm.push(abi::move_immediate(abi::c_arg(3), "Integer", "1"));
+    asm.push(abi::subtract_registers(
+        abi::c_arg(2),
+        abi::LOCAL[4],
+        abi::LOCAL[5],
+    ));
+    asm.push(abi::move_register(abi::c_arg(3), abi::LOCAL[5]));
     asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[6]));
     asm.call_external("_objc_msgSend", LIB_OBJC);
     asm.push(abi::branch("tkd_done"));
