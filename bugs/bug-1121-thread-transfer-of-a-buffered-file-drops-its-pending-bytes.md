@@ -26,3 +26,10 @@ References:
 
 - Found by plan-125-D Phase 5, finding `fs-isBuffered` 2; probe
   `/tmp/plan-125-scratch/D-phase5-current/man-page-fs-isBuffered/proj_p3`.
+
+## Cause (coordinator, bug-staging-27)
+
+- Rule: a buffered `fs::File` never loses written bytes when it changes hands: `thread::transfer` drains the buffer before handing the handle over, exactly as `fs::close` and scope exit do; a failed drain raises `ErrWriteFailed` at the transfer (this doc's correct behavior; `mfb man fs isBuffered`).
+- Where: the transfer path that resets a buffered handle to unbuffered (find it from `thread::transfer`'s lowering for an `fs::File`) discards the buffer instead of flushing it.
+- Fix: call the SAME drain `fs::close` uses before the reset; no second flush implementation.
+

@@ -27,3 +27,10 @@ References:
 
 - Found by plan-125-D Phase 5, findings `fs-deleteDirectory` 1 and 3; probe
   `/tmp/plan-125-scratch/D-phase5-current/man-page-fs-deleteDirectory/p_probe`.
+
+## Cause (coordinator, bug-staging-27)
+
+- Rule: `fs::deleteDirectory` never removes through or as a symbolic link: a `path` whose last named entry is a link (with or without a trailing separator) raises `ErrInvalidPath` and removes nothing, on every target (`mfb man fs deleteDirectory`; parity rule).
+- Where: the link check is made on the path as given, so a trailing separator makes the kernel resolve the link (macOS, measured); on Windows `src/target/win_x86_64/code.rs:emit_fs_path_operation` maps `Rmdir` to `RemoveDirectoryW` with no reparse-point check at all.
+- Fix: decide on the LAST NAMED ENTRY: the check strips trailing separators before its `lstat` (POSIX) and Windows tests `FILE_ATTRIBUTE_REPARSE_POINT` on that entry (symlink or junction) before `RemoveDirectoryW`; one rule in each target's deleteDirectory path, no per-spelling case. Same Windows reparse-point question as bug-1124: fix both with one helper if the code allows.
+

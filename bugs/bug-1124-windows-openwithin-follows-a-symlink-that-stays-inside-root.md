@@ -24,3 +24,10 @@ elsewhere inside `root` is followed.
 References:
 
 - Found by plan-125-D Phase 5, finding `fs-openWithin` 2 (source only).
+
+## Cause (coordinator, bug-staging-27)
+
+- Rule: `fs::openWithin` refuses a `relPath` that passes through a symbolic link (on Windows: any reparse point) at any component with `ErrAccessDenied`, on every target, matching `fs::openFileNoFollow` (`mfb man fs openWithin`; parity rule).
+- Where: `src/codegen/builtins/fs/gen_open.rs:lower_fs_open_within_helper`'s Windows arm does a plain open and then `emit_verify_within` (`src/target/win_x86_64/code.rs`), which only checks the final path is still under root.
+- Fix: the Windows arm refuses a reparse point at every component the way Windows `openFileNoFollow` already does (`src/target/win_x86_64/plan.rs`): reuse that check, do not write a second one. Pair with bug-1120's Windows reparse-point test.
+
