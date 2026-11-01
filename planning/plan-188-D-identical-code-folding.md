@@ -172,7 +172,8 @@ Placement: in `lower_module_for_platform`, after
       classified by whole-plan equality with the start compiler's plan plus the
       fold — Correction 6; then `scripts/artifact-gate.sh target/release/mfb all`
       → 2474 golden(s) checked, 0 diff(s).)
-- [~] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188d-accept`;
+- [x] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188d-accept`;
+      Parent's batch gate (2026-11-01) at 8d11cd4c9: linux-runtime-proof.sh 2226 (aarch64 glibc) 923 passed, 4 environmental (libsnd dlopen, net ping); 2232 (riscv64 glibc) 927 passed, 0 failed; 2227 (x86-64 musl) FILTER=functions 37/0 and control-flow 43/0; Windows 206 identical-bodies, match-jump-table, integer-div-by-constant, if-select-shapes, integer-compare-values at -O1/-O3 10/10 identical to goldens; full suite 8d11cd4c9 393 binaries: codegen_helper_scratch_release (folded helpers; fixed fd24c3711), bug-1141, main's bug-1149. Merged to main fd24c3711. Benchmark: see plan-171-E's combined run (geomean 1.0056).
       `linux-runtime-proof.sh` on 2223 (linux-aarch64) and 2227 (linux-x86_64);
       the new fixture on 2229 (linux-riscv64) and on `test@192.168.1.206`
       (windows-x86_64); `scripts/test-macapp.sh` (the folded `_mfb_macapp_*`
