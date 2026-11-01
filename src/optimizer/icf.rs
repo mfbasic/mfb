@@ -41,7 +41,31 @@ const LEVEL: u8 = 1;
 
 /// Whether the row runs: at `-O1` and above, and never in a `--debug` build.
 pub(crate) fn enabled(debug: bool) -> bool {
+    #[cfg(test)]
+    if SUSPENDED.with(std::cell::Cell::get) {
+        return false;
+    }
     !debug && crate::optimizer::level_enabled(LEVEL)
+}
+
+// A codegen test that asks what a lowering EMITS (every backend emits the whole
+// canvas surface; one environment routine per capturing closure) reads the
+// plan's function list, which this row shrinks after lowering is done.
+// Suspending only this row on the lowering thread lets such a test see the
+// lowering's output at the shipped level, every other row on. Thread-local for
+// the reason `optimizer::with_opt_level` is.
+#[cfg(test)]
+thread_local! {
+    static SUSPENDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `body` with this row off on this thread only.
+#[cfg(test)]
+pub(crate) fn without_folding<T>(body: impl FnOnce() -> T) -> T {
+    let previous = SUSPENDED.with(|slot| slot.replace(true));
+    let result = body();
+    SUSPENDED.with(|slot| slot.set(previous));
+    result
 }
 
 /// Fold every group of functions with equal [`fold_key`]s into one survivor

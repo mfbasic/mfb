@@ -549,6 +549,29 @@ pub fn code_for_src_at(
         .unwrap_or_else(|_| Err("the lowering thread died".to_string()))
 }
 
+/// [`code_for_src_mode`] with "Identical code folding" (plan-188-D) off, for a
+/// test that asks which functions the LOWERING emits: the fold runs after
+/// lowering and removes a function whose code another one already has, so a
+/// member that was lowered can be missing from the folded plan by name.
+pub fn code_for_src_unfolded(
+    source: &str,
+    target: CodeTarget,
+    build_mode: crate::target::NativeBuildMode,
+) -> crate::codegen::engine::types::NativeCodePlan {
+    let source = source.to_string();
+    std::thread::Builder::new()
+        .stack_size(64 * 1024 * 1024)
+        .name(format!("code_for_src_unfolded({})", target.name()))
+        .spawn(move || {
+            crate::optimizer::icf::without_folding(|| {
+                code_for_src_inner(&source, target, build_mode, Default::default())
+            })
+        })
+        .expect("spawn the lowering thread")
+        .join()
+        .expect("the lowering thread panicked")
+}
+
 /// [`code_for_src_mode`] with an explicit native-library table (see
 /// [`code_for_linking_src`], which is the only caller that needs a non-empty
 /// one).

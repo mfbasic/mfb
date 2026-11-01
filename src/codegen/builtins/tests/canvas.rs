@@ -551,7 +551,11 @@ fn the_canvas_program_lowers_on_every_app_capable_backend() {
         if target.app_mode().is_none() {
             continue;
         }
-        let plan = app_code_cached(PRESENT_SRC, target);
+        // The lowering's output: identical code folding (plan-188-D) would
+        // drop a lowered member whose code another member already has (the
+        // Linux Vulkan stubs fold into the Metal ones).
+        let mode = target.app_mode().expect("app mode");
+        let plan = &crate::testutil::code_for_src_unfolded(PRESENT_SRC, target, mode);
         lowered += 1;
         let publish: Vec<String> = plan
             .functions
