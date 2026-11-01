@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-25)
+## Phases (bug-staging-26)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -38,7 +38,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   864 left the phase (2026-10-31): its fix (branch `bs25-agent-b`, unmerged) is ~1,500 non-test lines
   and refused P-521 etc. Owner ruled 2026-10-31 (doc): MFBASIC helper, supported set = what every target
   serves (measured). Redo in phase 7, together with 1137 (same Windows key import: use an ephemeral key).
-* Phase 7 (next): the next MED rows in table order (1131, 1114, 1119, 1107, ...).
+* Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
+* **Phase 7 (bug-staging-26, list fixed 2026-10-31):** 1138 (phase 6's regression, first), 1114, 1119, 864 + 1137 (one fix;
+  owner 2026-10-31 rulings in 864's doc), 1107, 1131. Nothing else joins it.
+* Phase 8 (next): the next MED rows in table order (1120, 1121, 1124, 1115, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -86,6 +89,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1138   | MED      | `collections::toSet` makes two arena allocations per call since bug-1009's shrink step, even for a distinct list (bug-769 G1 test red at main bf664e651) |
 | [ ]  | 1002   | LOW      | `TYPE_COLLECTION_OWNERSHIP_VIOLATION` is reported twice for one collection declaration that holds a thread worker |
 | [ ]  | 1111   | LOW      | `collections::sort` of a `List OF Byte` is slower than of a `List OF Integer` with the same values (1M elements: 81–86 ms vs 66–69 ms): Byte and Scalar take the generic `<` compare, with a multiply, a stack round-trip and a Boolean per comparison |
 
@@ -304,6 +308,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1059   | MED      | two GPU text tests in `rt_canvas_font` fail with main's compiler on the development Mac (6 of 6 runs on 2026-10-11; they passed in the batch 20 gate hours earlier, 5 of 5 times on 2026-10-12, and all 61 tests pass at main `9494e20a3` on 2026-10-31; cause not traced; the same two tests as bug-1024, closed in `bugs/completed/`) |
+| [ ]  | 1139   | LOW      | `rt_http_close_delimited_body` fails all five tests intermittently: the client cannot connect to the test's own loopback listener (fails on 51325db61 too) |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
 | [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
