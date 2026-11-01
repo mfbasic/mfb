@@ -39,3 +39,10 @@ References:
 - Likely the inlined/folded `isLeapYear` body leaves a reference to the
   package's source-name string (used for error locations) whose data object was
   pruned; guess, not investigated (documentation task).
+
+## Cause (coordinator, bug-staging-26)
+
+- Rule: every string a function's emitted code references has a data object (`string_symbols`), collected from the code that is actually emitted.
+- Where: `src/codegen/memory/data/data_objects/mod.rs` (the loop "Source file paths back `ErrorLoc.filename`") collects a source-file name only from each SURVIVING function's `file`. At -O1 `datetime::isLeapYear`'s body is inlined into `main`'s `IF` condition and the helper itself is dropped, but the inlined code still references `builtins/datetime.mfb` for its error locations, so that string has no data object (measured: builds at -O0, fails at -O1, main 51325db61).
+- Fix: collect the file name from wherever the emitted code carries one (the inlined values/ops' own source file), through the NIR visitor (`nir::visit`), not from the function list. `string_values.rs`'s hand-written op walk has already missed cases twice (bug-118, bug-361A); if the fix is easiest as a visitor-based collection, that replaces the per-function loop. No per-builtin or per-statement case.
+

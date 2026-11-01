@@ -27,6 +27,11 @@ leaked by a function still shows as live at exit.
 **Correct behavior:** `live_bytes 0` and `alloc_calls == free_calls` at exit in all six
 programs; every descriptor a module-level resource holds is closed once (as it is today).
 
+
+## Cause (coordinator, bug-staging-26)
+
+- Fixed together with bug-1107 (same cause; see 1107's Cause note): the instance teardown frees the module-level bindings' values (user and builtin-package globals) after closing module-owned resources, per the owner rulings above. Place: `src/codegen/resource/module_owner.rs` (instance teardown).
+
 ## Failing Reproduction
 
 Measured 2026-10-11 on macOS aarch64 with main's compiler (`/tmp/main-dbg-target/release/mfb`,

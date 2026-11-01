@@ -18,6 +18,14 @@ needs machine load, so it shows as a flaky test.
 (dropped at end of scope, or replaced), it no longer counts toward
 `options.maxThreads`, regardless of how quickly the OS thread itself exits.
 
+
+## Cause (coordinator, bug-staging-26)
+
+- Rule: a closed `RES Thread` handle no longer counts toward `options.maxThreads` (this doc's correct behavior): what the cap counts must be released by the time the handle's close returns, not whenever the worker thread finishes exiting.
+- Where: the cap is the arena slice pair (`src/codegen/runtime/thread/slices.rs`, `_mfb_rt_thread_slices_acquire` in `thread::start`), released only in the control block's FINAL release (`control_block.rs:lower_thread_block_release`), which runs when the second of two references drops: the handle's (`thread.drop`) or the worker's (`_mfb_rt_thread_finish`, the worker's last act). When the worker is last, its slices come back after the handle's close has already returned, and a start in that window fails `ErrThreadLimit`.
+- Fix: make the handle's close synchronous with the slot it counts: the close waits for the worker's final act (join the OS thread / wait for the worker's reference drop) before returning, so whichever reference is last, the slices are back when the close returns. If the language lets a dropped handle leave a still-RUNNING worker (detached), that changes the answer (a running worker legitimately holds its slices): STOP and report with the spec text.
+- Regression: make the race deterministic (the doc's validation plan: a worker that lingers after producing its value), looped past `maxThreads`.
+
 ## Failing Reproduction
 
 `cargo test --workspace --no-fail-fast` on `main`-equivalent merge `38b689a5a`

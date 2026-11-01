@@ -14,6 +14,14 @@ and placed in a later phase.
 **The single correct behavior a fix produces:** the program below reports
 `arena.0.live_bytes 0` at exit, as a program without the two calls does.
 
+
+## Cause (coordinator, bug-staging-26)
+
+- SAME CAUSE AS bug-1068 (one fix, phase 7). Measured (main 51325db61, `--debug`): ANY crypto use leaks the same 13 blocks / 4,592 bytes, `crypto::randomInt(1, 6)` alone included (134 allocs, 121 frees), and `seal`/`open` add nothing; a plain user global `LET table AS List OF Integer = [1, 2, 3, 4]` leaks 80 bytes the same way. The blocks are the crypto package's module-level bindings.
+- Rule: bug-1068's owner rulings (2026-10-11): a module-level binding holds its value until exit, and the instance teardown then frees what the MODULE scope owns (the module-level bindings' values and records owned by `MODULE_OWNER_TOKEN`), never everything still live.
+- Where: the instance teardown that closes module-owned resources (`src/codegen/resource/module_owner.rs`, the `MODULE_RESOURCES_GLOBAL` list) closes resources but frees no global's heap value; builtin package globals and user globals alike.
+- Fix: at instance teardown, free each module-level binding's value (user and builtin package globals, by the same drop the type's scope exit uses) after its resources are closed; the regression is 1068's six programs plus this crypto program, all `live_bytes 0`.
+
 ## Reproduction (main `c60f81037`)
 
 ```

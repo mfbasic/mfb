@@ -26,6 +26,13 @@ References:
   (`src/codegen/io/terminal/io_terminal.rs`) configures the terminal for
   `readLine`, and `grep -rn IUTF8 src` finds nothing.
 
+
+## Cause (coordinator, bug-staging-26)
+
+- Rule: `io::readLine`'s Backspace erases the last CHARACTER (Unicode scalar), never a byte (`mfb man io readLine`; the doc's expected output: `e` + U+0301, Backspace -> `e`).
+- Where: `src/codegen/io/terminal/io_terminal.rs:emit_configure_stdin_terminal` sets the termios flags for the kernel's canonical line discipline but never `IUTF8` (`grep -rn IUTF8 src` is empty), so the kernel erases one byte (macOS and Linux both default to `-iutf8` on a pty).
+- Fix: set `IUTF8` in `c_iflag` where the terminal is configured for `readLine` (macOS and Linux values differ: look them up per target), restored with the rest of the saved termios. Check the other line editors `readLine` can run under (Windows console, `--app` window, canvas `readLine`) erase a scalar too, and fix any that erase a byte in the same change; parity across targets is the owner's standing rule.
+
 ## Failing Reproduction
 
 Program `plines` (a loop of `io::readLine()` printing `[line] len=N`), run
