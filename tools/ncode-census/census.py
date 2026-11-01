@@ -287,6 +287,46 @@ def set_then_branch(instructions, counts):
                 counts["set_then_branch_dead"] += 1
 
 
+# plan-171-E: the if-conversion row's shapes as they survive allocation. A
+# compare-fed branch (the `cbz`/`tbz` family included: the final-stream row
+# forms them from `cmp_imm #0` + `b.cc`, after if-conversion has run) whose arms
+# are one `mov`/`mov_imm` of the same register. The allocator may coalesce one
+# diamond arm away (`mov R, R`), so an empty first arm still counts.
+SELECT_BRANCH_OPS = (BRANCH_OPS - {"b.vc", "b.vs", "b.mi"}) | {"cbz", "cbnz", "tbz", "tbnz"}
+
+
+def is_select_arm(instruction):
+    return instruction["op"] in ("mov", "mov_imm") and instruction.get("dst") is not None
+
+
+def select_shapes(instructions, counts):
+    n = len(instructions)
+    for k in range(n - 2):
+        bc = instructions[k]
+        if bc["op"] not in SELECT_BRANCH_OPS:
+            continue
+        target = bc.get("target")
+        arm, after = instructions[k + 1], instructions[k + 2]
+        # triangle: bc Lj; mov|mov_imm R; Lj:
+        if is_select_arm(arm) and after["op"] == "label" and after.get("name") == target:
+            counts["select_triangle"] += 1
+            continue
+        # diamond: bc Lt; [mov|mov_imm R]; b Lj; Lt: mov|mov_imm R; Lj:
+        j = k + 1
+        first = None
+        if is_select_arm(instructions[j]):
+            first = instructions[j]
+            j += 1
+        if j + 4 > n:
+            continue
+        b, lt, second, lj = instructions[j:j + 4]
+        if (b["op"] == "b" and lt["op"] == "label" and lt.get("name") == target
+                and is_select_arm(second) and lj["op"] == "label"
+                and lj.get("name") == b.get("target")
+                and (first is None or first.get("dst") == second.get("dst"))):
+            counts["select_diamond"] += 1
+
+
 def census_function(instructions, arch=None):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
@@ -416,6 +456,7 @@ def census_function(instructions, arch=None):
         elif m0["op"] == "mov":
             counts["move_diamond"] += 1
     set_then_branch(instructions, counts)
+    select_shapes(instructions, counts)
     k = 0
     while k < n - 1:
         run, register = 0, None

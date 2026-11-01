@@ -44,6 +44,10 @@ impl Backend for Riscv64Backend {
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         (-2048..=2047).contains(&(value as i64))
     }
+
+    fn has_conditional_select(&self) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]

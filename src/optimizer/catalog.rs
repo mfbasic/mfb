@@ -578,6 +578,20 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::JUMP_TABLES,
         },
         Row {
+            name: "If-conversion (predication)",
+            level: 3,
+            stage: "MIR",
+            summary: "Turns an `IF` whose branches each only assign one integer \
+                      value to the same variable (`IF a < b THEN m = a ELSE m = b`, \
+                      or a lone `IF x THEN s = 1`) into the compare and one \
+                      select, with no branch: AArch64 `csel`/`cset`, x86-64 \
+                      `cmovcc`/`setcc`. Only plain copies and constants are \
+                      converted, never a branch that loads, stores, calls or can \
+                      raise an error. Not on riscv64, whose select is several \
+                      instructions.",
+            counter: &stats::IF_CONVERSIONS,
+        },
+        Row {
             name: "Dead global elimination",
             level: 2,
             stage: "NIR",

@@ -816,6 +816,13 @@ pub(crate) trait Backend: Sync {
     /// first — their encoders refuse anything else rather than materialize it.
     /// No default, for the same reason as `compare_branch_forms`.
     fn logical_immediate_encodable(&self, value: u64) -> bool;
+    /// Whether this ISA selects between two registers on a flag condition in
+    /// one instruction (AArch64 `csel`, x86-64 `cmovcc`), which the Level-3
+    /// if-conversion row (`optimizer::opt2::ifconv`, plan-171-E) needs before
+    /// it replaces a branch with a select. riscv64 has none (its select is a
+    /// seven-instruction mask sequence, plan-171-D §4.3). No default, for the
+    /// same reason as `compare_branch_forms`.
+    fn has_conditional_select(&self) -> bool;
 }
 
 /// The compare-and-branch shapes a backend's final stream carries and the forms
