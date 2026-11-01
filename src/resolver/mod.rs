@@ -538,7 +538,7 @@ impl<'a> Resolver<'a> {
                         // the `Declared` key domain here, at that one boundary.
                         let params = self
                             .link_target_signature(&alias.target)
-                            .map(|sig| sig.params.iter().map(|param| param.clone()).collect())
+                            .map(|sig| sig.params.clone())
                             .unwrap_or_default();
                         self.insert_alias_function(
                             file,
