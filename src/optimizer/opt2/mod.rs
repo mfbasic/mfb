@@ -43,6 +43,7 @@ pub(crate) mod copyprop;
 pub(crate) mod dce;
 pub(crate) mod dse;
 pub(crate) mod flags;
+pub(crate) mod ifconv;
 pub(crate) mod gvn;
 pub(crate) mod indvars;
 pub(crate) mod knownbits;
@@ -128,9 +129,8 @@ pub(crate) fn constant_into_dst(instruction: &CodeInstruction, value: u64) -> Co
 /// Rows still to land here are the remaining CFG/dataflow ones in
 /// `planning/optimizations.md` — the alias-based broadening of store-to-load
 /// forwarding and of dead-store elimination beyond `sp` slots, and the
-/// predication family (if-conversion, select formation, memcpy/memset idioms),
-/// which needs a neutral select op and per-backend lowering rather than
-/// optimizer work.
+/// memcpy/memset idiom row, which needs a neutral bulk-copy op and
+/// per-backend lowering rather than optimizer work.
 ///
 /// The two machine peepholes are deliberately **not** here: they operate on
 /// physical registers and so stay at their post-regalloc call sites. `level` is
@@ -162,7 +162,8 @@ pub(crate) fn optimize_mir(
     // (L3) moves work into the branch that uses it; jump threading (L3)
     // collapses hop chains; dead-store elimination (L2/L3) removes and sinks
     // stores; DCE (L2) sweeps what everything above stranded; ADCE (L3)
-    // removes the dead control structure plain DCE keeps; unreachable-block
+    // removes the dead control structure plain DCE keeps; if-conversion (L3)
+    // turns the one-move diamonds left into selects; unreachable-block
     // pruning (L2) drops what the folded branches orphaned; CFG simplification
     // (L2) tidies the leftovers and block merging (L2) fuses them back into
     // straight-line blocks.
@@ -235,6 +236,13 @@ pub(crate) fn optimize_mir(
     });
     timed("DCE (MIR)", || dce::eliminate(instructions, model));
     timed("ADCE", || adce::eliminate(instructions, model));
+    // If-conversion (L3) runs after the removal rows: promotion and copy
+    // propagation leave an arm's value as `mov t, a; mov m, t` until DCE drops
+    // the dead `mov t`, and only a one-move arm converts. The labels it strands
+    // go in UCE and CFG simplification below.
+    timed("if-conversion", || {
+        ifconv::convert(instructions, model, backend.has_conditional_select())
+    });
     timed("UCE (MIR)", || uce::eliminate(instructions));
     // CFG simplification (L2) tidies what the control-flow rows above leave —
     // no-op conditionals, jumps to returns, duplicate labels — and runs just

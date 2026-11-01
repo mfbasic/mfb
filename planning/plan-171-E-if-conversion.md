@@ -108,24 +108,48 @@ which arms lower to single moves; the MIR row sees the final shape.
       Done: §2 (`grep -c UNMEASURED` over §2 → 0).
 
 Acceptance: §2 has no UNMEASURED. Check: `grep -c UNMEASURED planning/plan-171-E-*.md` → 0 (est. 15 min).
-Commit: —
+  Measured: §2 holds no UNMEASURED (the two hits of the whole-file grep are this
+  check line and the task's note, plan-171-D Correction 3).
+Commit: `54140f34a`
 
 ### Phase 2 — the row
 
-- [ ] `Backend::has_conditional_select` (mir.rs trait + three impls).
-- [ ] `src/optimizer/opt2/ifconv.rs` (§1 shapes and conditions); wire into
-      `optimize_mir` after `branches`; catalog row + stats counter.
-- [ ] Unit tests: diamond, triangle, 0/1 → `cset`, inverted condition order,
-      shared join label (not converted), arm with a load (not converted), arm
-      with `adds` (not converted), flags live at join (not converted), riscv64
-      backend (not converted), `-O2` (not converted).
-- [ ] Fixture `tests/rt-behavior/control-flow/if-select-shapes` built at `-O3`
-      (its `project.json` sets the level): min/max/sign/flag patterns written as
-      statements, both edges taken, printing results.
-- [ ] `rt_codegen_forms`: the fixture's aarch64/x86 dump at `-O3` has `csel`/
-      `cset` and no `b.` in the converted function; at `-O1` it has the branch.
-- [ ] `rt_regalloc_levels_agree`: add the fixture (all levels agree).
-- [ ] Golden re-baseline only if Phase 1 found `-O3` goldens.
+- [x] `Backend::has_conditional_select` (mir.rs trait + ~~three~~ four impls:
+      AArch64, x86-64 SysV and Win64 `true`, riscv64 `false`; no default, as
+      `compare_branch_forms`).
+- [x] `src/optimizer/opt2/ifconv.rs` (§1 shapes and conditions, as corrected in
+      Corrections 4–5); wired into `optimize_mir` ~~after `branches`~~ after
+      ADCE, before UCE/CFG simplification/block merging (Correction 4); catalog
+      row "If-conversion (predication)" (Level 3, MIR) + `IF_CONVERSIONS`.
+- [x] Unit tests (`src/optimizer/opt2/ifconv/tests.rs`, 13): diamond, triangle
+      (constant hoisted before the `cmp`), 0/1 → `cset` (diamond and triangle,
+      the dead prior `mov_imm` deleted, kept when read), inverted condition
+      order, ~~shared join label (not converted)~~ shared join converts and keeps
+      its label + shared taken label with an arm not converted (Correction 5),
+      threaded join, arms that part ways, arm with a load / `adds` / different
+      registers / FP move (not converted), flags live at join (not converted),
+      `b.vs` and an undefined triangle register (not converted), riscv64
+      backend and `-O2` (not converted; x86-64 SysV and Win64 convert), empty-arm
+      `IF`s. `cargo test --bin mfb opt2::ifconv` → 13 passed.
+- [x] Fixture `tests/rt-behavior/control-flow/if-select-shapes` ~~built at
+      `-O3` (its `project.json` sets the level)~~ (no manifest key exists,
+      Correction 3; the tests below build it at `-O 3`): min/max/sign/flag/cap/
+      byte/loop-minimum patterns written as statements, both edges taken, plus
+      `withCall`/`withLoad`/`isBelow` controls that keep their branch. Output
+      checked by hand and equal to the base compiler's at `-O1`; its `-O1`
+      `.ncodesum` is the base compiler's (macos-aarch64 `48716949…` from both).
+- [x] `rt_codegen_forms`: `one_move_ifs_become_selects_at_o3` (macos/linux
+      aarch64, linux/windows x86-64: one `csel`/`cset` and no conditional branch
+      after it in each of nine functions; the loop minimum's `IF` a select;
+      `withCall`/`withLoad`/`isBelow` none) and
+      `ifs_keep_their_branch_below_o3_and_on_riscv64` (`-O1` aarch64, `-O2`
+      x86-64, `-O3` riscv64). `cargo test --release --test rt_codegen_forms` →
+      17 passed; the first is RED with the base compiler
+      (`MFB_TEST_EXE=/tmp/171e-base-mfb … one_move_ifs` → 1 failed).
+- [x] `rt_regalloc_levels_agree`: `if_conversion_agrees_at_every_level`
+      (`-O0..3`). `cargo test --release --test rt_regalloc_levels_agree` → 6 passed.
+- [x] ~~Golden re-baseline only if Phase 1 found `-O3` goldens.~~ — moot: Phase 1
+      found none and none can exist (Correction 3).
 - [ ] Runtime: macOS acceptance; 2223 and 2227 `linux-runtime-proof.sh` for the
       fixture (`FILTER=if-select-shapes`); Windows run on box 206.
 - [ ] Benchmark (macOS host): `run.sh 10` compares `mfb-O3` rows against
@@ -182,6 +206,32 @@ Commit: —
    every other; `rt_codegen_forms` and `rt_regalloc_levels_agree` build it with
    `-O 3` (and `-O 0..3`), which is where the row's coverage lives. For the same
    reason no golden can move (Phase 2's re-baseline task is moot).
+4. **The row runs after ADCE, not "after `branches`".** At `branches`' position
+   (and `sink`'s) a promoted variable's arm is still two moves: promotion turns
+   `ldr t, [a]; str t, [m]` into `mov t, a; mov m, t`, copy propagation rewrites
+   the second into `mov m, a`, and the dead `mov t, a` stays until DCE (the probe
+   `minOf`'s stream at that point, dumped with a temporary trace: `mov %v21,
+   %va; mov %vm, %v21` per arm). After ADCE each arm is one move. UCE, CFG
+   simplification and block merging still follow it and clean up. The cset
+   triangle's prior `mov_imm d, 0|1` would now outlive DCE, so the row deletes
+   it itself when nothing reads `d` between the two.
+5. **The shapes in the stream are not §1's, and the join need not be private.**
+   (a) An `IF` without `ELSE` lowers to a diamond with an empty arm
+   (`b.cc Le; mov d, T; b J; Le: J:`), not §1's triangle; (b) jump threading
+   (before the row) redirects the arm's `b if_end` to the final target, so a loop
+   body's `IF` reads `b.cc Le; mov d, x; b loop_head; Le: if_end: b loop_head`.
+   The row therefore asks one question: past the arms, do both edges reach the
+   same instruction through labels and unconditional jumps only
+   (`Labels::destination`)? It rewrites only the compare, the branch and the
+   fall-through arm and leaves the rest in place, so §3's "the row requires
+   `Lj`'s only predecessors to be the two arms" is not needed for correctness:
+   another path into the join never passes the select and arrives with its own
+   `d`, as before. Only the taken label must be private, and only when its arm is
+   used, so that its block is left unreachable for UCE rather than kept. The
+   unit test "shared join label (not converted)" became "shared join converts
+   and keeps its label" plus "a shared taken label with an arm is not
+   converted". Measured on the fixture: without (a) and (b) `bigFlag`,
+   `smallFlag`, `sign`, `capped` and `minimumOf` did not convert.
 
 ## Summary
 

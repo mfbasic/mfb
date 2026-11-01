@@ -46,6 +46,10 @@ impl Backend for Aarch64Backend {
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         crate::arch::aarch64::encode::bitmask::encode_logical_immediate(value).is_some()
     }
+
+    fn has_conditional_select(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]

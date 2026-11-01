@@ -15,6 +15,12 @@
 //! target can encode is one `and_imm`/`orr_imm`/`eor_imm` (AArch64 bitmask
 //! immediates, x86-64 sign-extended imm32, riscv64 12-bit signed); any other
 //! constant stays a `mov_imm` and the register form. At `-O0` nothing combines.
+//!
+//! plan-171-E — if-conversion. At `-O3` an `IF` whose arms each assign one
+//! integer value to the same variable is a compare and one `csel`/`cset` on
+//! AArch64 and x86-64, with no branch; at `-O1` it keeps the branch, and on
+//! riscv64 it keeps it at every level. An arm that calls or loads never
+//! converts.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -557,6 +563,88 @@ fn loop_conditions_branch_on_the_compare_without_a_select() {
                 "{target}: {} tests a cset it just set",
                 f["name"]
             );
+        }
+    }
+}
+
+/// The `tests/rt-behavior/control-flow/if-select-shapes` program.
+const IF_SELECT_SHAPES: &str =
+    include_str!("../rt-behavior/control-flow/if-select-shapes/src/main.mfb");
+
+/// The functions of `if-select-shapes` whose every `IF` is one-move arms.
+const CONVERTED: [&str; 9] = [
+    "smaller",
+    "larger",
+    "sign",
+    "bigFlag",
+    "smallFlag",
+    "equalFlag",
+    "capped",
+    "unlessEqual",
+    "byteMax",
+];
+
+fn if_select_dump(target: &str, level: &str) -> Value {
+    let project = temp_project("if_select_shapes", IF_SELECT_SHAPES);
+    let ncode = build_ncode_opt(&project, target, "if_select_shapes", level);
+    let _ = std::fs::remove_dir_all(&project);
+    ncode
+}
+
+fn selects(function: &Value) -> usize {
+    ops(function)
+        .filter(|op| matches!(*op, "csel" | "cset"))
+        .count()
+}
+
+#[test]
+fn one_move_ifs_become_selects_at_o3() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
+        let ncode = if_select_dump(target, "3");
+        for name in CONVERTED {
+            let f = function(&ncode, name, target);
+            assert_eq!(selects(f), 1, "{target}: {name}: {:?}", ops(f).collect::<Vec<_>>());
+            // A non-leaf frame opens with the stack check's branch (plan-171-D
+            // Correction 6): nothing after the select branches.
+            let body = body_from(f, &|op| op == "csel" || op == "cset");
+            assert!(
+                !body.iter().any(|op| conditional_branch(op)),
+                "{target}: {name} branches after its select: {body:?}"
+            );
+        }
+        // The running minimum: its `IF` is a select; the loop keeps its exit.
+        let min = function(&ncode, "minimumOf", target);
+        assert_eq!(selects(min), 1, "{target}: minimumOf");
+        // An arm that calls or loads (and may raise) keeps the branch, and so
+        // does a Boolean constant arm (two instructions when the row runs).
+        for name in ["withCall", "withLoad", "isBelow"] {
+            let f = function(&ncode, name, target);
+            assert_eq!(selects(f), 0, "{target}: {name}");
+        }
+    }
+}
+
+#[test]
+fn ifs_keep_their_branch_below_o3_and_on_riscv64() {
+    for (target, level) in [
+        ("macos-aarch64", "1"),
+        ("linux-x86_64", "2"),
+        ("linux-riscv64", "3"),
+    ] {
+        let ncode = if_select_dump(target, level);
+        for name in CONVERTED {
+            let f = function(&ncode, name, target);
+            assert!(
+                ops(f).any(conditional_branch),
+                "{target} -O{level}: {name} lost its branch: {:?}",
+                ops(f).collect::<Vec<_>>()
+            );
+            assert_eq!(selects(f), 0, "{target} -O{level}: {name}");
         }
     }
 }

@@ -63,6 +63,10 @@ impl Backend for X86_64Backend {
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         imm32_sign_extends_to(value)
     }
+
+    fn has_conditional_select(&self) -> bool {
+        true
+    }
 }
 
 /// The Win64 x86-64 backend singleton (plan-47-B): the same ISA selection as
@@ -110,6 +114,10 @@ impl Backend for Win64Backend {
 
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         imm32_sign_extends_to(value)
+    }
+
+    fn has_conditional_select(&self) -> bool {
+        true
     }
 }
 

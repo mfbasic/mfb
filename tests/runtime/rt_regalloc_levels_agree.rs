@@ -16,6 +16,9 @@
 //! its frames save seven callee-saved registers in `stp` pairs at every level, and
 //! from -O1 the pairing row merges body accesses too, so -O0 (frame pairs only)
 //! and -O1..-O3 (frame and body pairs) must print the same checksums.
+//!
+//! plan-171-E adds `tests/rt-behavior/control-flow/if-select-shapes`: its `IF`s
+//! become selects at -O3 only, and every level prints the same.
 
 #![cfg(unix)]
 
@@ -276,4 +279,41 @@ fn conditional_set_and_select_agree_at_every_level() {
             wrong.join("\n  ")
         );
     }
+}
+
+/// plan-171-E: the if-conversion fixture prints the same at every level (the
+/// row fires at -O3). Each line checked by hand against the program, and equal
+/// to the base compiler's (`40420cc96`, which keeps every branch) at -O1.
+const IF_SELECT_SHAPES: &str =
+    include_str!("../rt-behavior/control-flow/if-select-shapes/src/main.mfb");
+const IF_SELECT_SHAPES_OUTPUT: &str = "smaller 3 3 -5
+larger 4 4 9223372036854775807
+sign -1 1 1
+bigFlag 1 0
+smallFlag 0 1
+equalFlag 1 0
+capped 20 5
+unlessEqual 100 6
+byteMax 200 200
+isBelow TF
+minimumOf -7 9223372036854775807
+withCall 42 5
+withLoad 42 5";
+
+#[test]
+fn if_conversion_agrees_at_every_level() {
+    let project = common::temp_project("if_select_shapes_levels", IF_SELECT_SHAPES);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != IF_SELECT_SHAPES_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-E: if-select-shapes must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
 }
