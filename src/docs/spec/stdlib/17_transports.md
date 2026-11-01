@@ -212,6 +212,36 @@ plus a handshake and a peer identity.
   it is always visible at the call site; and `mfb audit` reports each use as
   `AUDIT-TLS-RELAXED-TRUST`. `http::` does not expose it — HTTPS through `http::`
   always verifies fully.
+* **TLS 1.2 and TLS 1.3, on every target, both directions.** `tls::connect` and
+  `tls::listen` negotiate TLS 1.3 when the peer offers it and TLS 1.2 otherwise;
+  nothing below TLS 1.2 is ever negotiated. Linux sets OpenSSL's minimum protocol
+  version to TLS 1.2 and leaves the maximum open; macOS sets no version and takes
+  Network.framework's defaults. Windows hands
+  `AcquireCredentialsHandleW` an `SCH_CREDENTIALS` (`dwVersion` 5) for the client
+  and the server alike, built by one builder: the legacy `SCHANNEL_CRED`
+  (version 4) is capped at TLS 1.2 by Schannel, and a TLS 1.3-only peer failed
+  against it (`SEC_E_ALGORITHM_MISMATCH`, `0x80090331`). Its x86-64 layout:
+  `dwVersion` +0, `dwCredFormat` +4, `cCreds` +8, `paCred` +16, `hRootStore` +24,
+  `cMappers` +32, `aphMappers` +40, `dwSessionLifespan` +48, `dwFlags` +52,
+  `cTlsParameters` +56, `pTlsParameters` +64, 72 bytes. It points at one
+  `TLS_PARAMETERS` (`cAlpnIds` +0, `rgstrAlpnIds` +8, `grbitDisabledProtocols` +16,
+  `cDisabledCrypto` +20, `pDisabledCrypto` +24, `dwFlags` +32, 40 bytes) whose
+  `grbitDisabledProtocols` is `0x3FF`: PCT 1.0, SSL 2.0, SSL 3.0, TLS 1.0 and
+  TLS 1.1, client and server bits. Every other field is zero (the system default).
+  `dwFlags` is `SCH_USE_STRONG_CRYPTO`, plus `SCH_CRED_AUTO_CRED_VALIDATION` for a
+  client, or `SCH_CRED_MANUAL_CRED_VALIDATION` with `allowSelfSigned`; a server's
+  `cCreds` is 1 and `paCred` points at its certificate context. Windows needs
+  `SCH_CREDENTIALS`, so Windows 10 1809 or later.
+  [[src/codegen/builtins/tls/gen_schannel.rs:emit_sch_credentials]]
+  [[src/codegen/builtins/tls/gen_openssl/listen.rs:lower_tls_listen_openssl]]
+* **A TLS 1.3 server's session tickets are consumed inside `tls::read`.** On
+  Windows a NewSessionTicket makes `DecryptMessage` return `SEC_I_RENEGOTIATE`
+  with the record as `SECBUFFER_EXTRA`; the read feeds it to
+  `InitializeSecurityContextW` and afterwards keeps only that call's own
+  `SECBUFFER_EXTRA` (application data that arrived in the same `recv`), whatever
+  the status, before it decrypts again. No ticket is ever delivered as data and none
+  ends the read.
+  [[src/codegen/builtins/tls/gen_schannel_read_close.rs:lower_tls_read]]
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.

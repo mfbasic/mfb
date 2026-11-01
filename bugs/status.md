@@ -139,8 +139,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
 | [ ]  | 1141   | LOW      | `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process probing new loopback ports (flake: 77070008 vs 77050008) |
-| [ ]  | 1149   | MED      | `rt_tls_listen_host_validation`'s 6-allocation budget per `tls::listen` fails since bug-864's key helper (allocs == frees, no leak; red on main c6286e619) |
-| [ ]  | 1146   | MED      | Windows TLS uses the legacy `SCHANNEL_CRED`, so `tls::listen` (measured) and `tls::connect` (code) never negotiate TLS 1.3; macOS and Linux do |
 | [ ]  | 865    | LOW      | http server emits the handler's stale reason phrase (`418 OK` from the spec's own teapot example) and any status integer verbatim (`HTTP/1.1 -5 OK`, `1000`, `0`) |
 | [ ]  | 866    | LOW      | `http` route `:name` binds an empty segment — `/t/:id` matches `/t//` with `id = ""` |
 | [ ]  | 867    | LOW      | the http server's 8 KiB-line and 100-field caps are enforced only after the head is complete |

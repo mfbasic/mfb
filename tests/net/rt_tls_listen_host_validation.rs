@@ -314,22 +314,24 @@ fn malformed_or_ipv6_hosts_raise_address_invalid_promptly() {
 // code that leaked -- only a NAME host (`"localhost"`) reaches
 // getaddrinfo/inet_ntop/RESOLVEDCSTR at all.
 //
-// `main` itself already leaks 3 of 6 allocations per `tls::listen`+`close`
-// call for a NUMERIC host (filed separately as bug-984; not this bug's to
-// fix, and NOT asserted on here by absolute value or ratio, because fixing
-// bug-984 changes `free_calls` and would break an assertion pinned to its
-// current, wrong count). So this test does not assert "N allocs are freed"
-// for either host. It asserts something that holds regardless of bug-984:
-// the per-iteration (allocs - frees) gap for a NAME host equals the gap for
-// a NUMERIC host -- i.e. the resolve path (getaddrinfo/inet_ntop/
-// RESOLVEDCSTR) leaks nothing BEYOND whatever the numeric path already
-// leaks. A reintroduced RESOLVEDCSTR leak adds exactly 1 extra
-// unfreed-per-iteration block to the NAME host only, breaking this equality
-// without touching the numeric host's own (bug-984) gap at all.
+// bug-984 has since balanced the listener's close, so every allocation either
+// host makes is freed: the test asserts allocs == frees and no live bytes for
+// both, which also catches a reintroduced RESOLVEDCSTR leak (the NAME host
+// alone would lose its balance).
+//
+// bug-1149: the property bug-885 protects -- a numeric host never reaches the
+// resolve path -- is asserted RELATIVELY: a numeric host costs strictly fewer
+// allocations per `tls::listen`+`tls::close` than a NAME host, whose only
+// difference is that resolve path. It was an absolute cap of 6 (the whole of
+// `tls::listen` before bug-864), which broke when bug-864 put the MFBASIC
+// server-key classifier in front of every listen (owner ruling 2026-10-31:
+// maintainability over speed for that helper; ~60 allocations, all freed).
+// A relative assertion keeps measuring the resolver alone, whatever the rest
+// of `tls::listen` costs.
 // ---------------------------------------------------------------------------
 
 /// Build with `--debug -O0`, run, and return the arena totals
-/// `(alloc_calls, free_calls)` summed over every arena, parsed from the
+/// `(alloc_calls, free_calls, live_bytes)` summed over every arena, parsed from the
 /// `mfb.debug.begin`/`mfb.debug.end` report on STDERR (`.ai/testing-gates.md`:
 /// a `--debug` build's report is always stderr; the program's own `io::print`
 /// output is stdout).
@@ -339,7 +341,7 @@ fn host_listen_loop_arena_totals(
     key: &Path,
     host: &str,
     n: u32,
-) -> (u64, u64) {
+) -> (u64, u64, u64) {
     let source = format!(
         r#"IMPORT tls
 IMPORT io
@@ -403,7 +405,11 @@ END FUNC
             .map(|(_, v)| v.trim().parse::<u64>().expect("a count"))
             .sum()
     };
-    (sum(".alloc_calls "), sum(".free_calls "))
+    (
+        sum(".alloc_calls "),
+        sum(".free_calls "),
+        sum(".live_bytes "),
+    )
 }
 
 #[test]
@@ -421,73 +427,48 @@ fn resolve_path_leaks_nothing_beyond_the_numeric_path() {
     let (cert, key) = write_cert(&root);
 
     const N: u32 = 10;
-    let (numeric_alloc_n, numeric_free_n) =
-        host_listen_loop_arena_totals(&root, &cert, &key, "127.0.0.1", N);
-    let (numeric_alloc_2n, numeric_free_2n) =
-        host_listen_loop_arena_totals(&root, &cert, &key, "127.0.0.1", 2 * N);
-    let (name_alloc_n, name_free_n) =
-        host_listen_loop_arena_totals(&root, &cert, &key, "localhost", N);
-    let (name_alloc_2n, name_free_2n) =
-        host_listen_loop_arena_totals(&root, &cert, &key, "localhost", 2 * N);
+    let numeric_n = host_listen_loop_arena_totals(&root, &cert, &key, "127.0.0.1", N);
+    let numeric_2n = host_listen_loop_arena_totals(&root, &cert, &key, "127.0.0.1", 2 * N);
+    let name_n = host_listen_loop_arena_totals(&root, &cert, &key, "localhost", N);
+    let name_2n = host_listen_loop_arena_totals(&root, &cert, &key, "localhost", 2 * N);
 
     let _ = std::fs::remove_dir_all(&root);
 
-    // Linear scaling: no fixed per-call overhead hiding in a constant term,
-    // for either host. This holds independent of bug-984 -- fixing it
-    // changes the per-iteration free_calls value, not its linearity.
-    assert_eq!(
-        numeric_alloc_2n,
-        2 * numeric_alloc_n,
-        "127.0.0.1: alloc_calls must scale linearly (N={N}: {numeric_alloc_n}, 2N: {numeric_alloc_2n})"
-    );
-    assert_eq!(
-        numeric_free_2n,
-        2 * numeric_free_n,
-        "127.0.0.1: free_calls must scale linearly (N={N}: {numeric_free_n}, 2N: {numeric_free_2n})"
-    );
-    assert_eq!(
-        name_alloc_2n,
-        2 * name_alloc_n,
-        "localhost: alloc_calls must scale linearly (N={N}: {name_alloc_n}, 2N: {name_alloc_2n})"
-    );
-    assert_eq!(
-        name_free_2n,
-        2 * name_free_n,
-        "localhost: free_calls must scale linearly (N={N}: {name_free_n}, 2N: {name_free_2n})"
-    );
+    for (host, (alloc_n, free_n, live_n), (alloc_2n, free_2n, live_2n)) in [
+        ("127.0.0.1", numeric_n, numeric_2n),
+        ("localhost", name_n, name_2n),
+    ] {
+        // Linear scaling: no fixed per-call overhead hiding in a constant term.
+        assert_eq!(
+            alloc_2n,
+            2 * alloc_n,
+            "{host}: alloc_calls must scale linearly (N={N}: {alloc_n}, 2N: {alloc_2n})"
+        );
+        // Nothing leaks: every allocation is freed and nothing is left live.
+        // A reintroduced RESOLVEDCSTR leak breaks this for `localhost` alone.
+        for (n, alloc, free, live) in [
+            (N, alloc_n, free_n, live_n),
+            (2 * N, alloc_2n, free_2n, live_2n),
+        ] {
+            assert_eq!(
+                (alloc, live),
+                (free, 0),
+                "{host}: {n} tls::listen+tls::close cycles must free every allocation and leave \
+                 nothing live; got {alloc} allocs / {free} frees / {live} live bytes"
+            );
+        }
+    }
 
-    // A numeric host must not cost more than the pre-bug-885 baseline
-    // (measured: 6 allocs per `tls::listen`+`tls::close`, via the inet_pton
-    // short-circuit). Not asserting a free_calls bound here -- see bug-984.
-    let numeric_per_iter_alloc = numeric_alloc_n / u64::from(N);
+    // bug-885's property, relatively (bug-1149): a numeric host skips the resolve
+    // path (`inet_pton` short-circuit), so it costs strictly fewer allocations per
+    // cycle than a NAME host, which differs only in reaching getaddrinfo/inet_ntop/
+    // RESOLVEDCSTR. Whatever the rest of `tls::listen` costs (bug-864's key helper)
+    // is common to both and cancels out.
+    let numeric_per_iter = numeric_n.0 / u64::from(N);
+    let name_per_iter = name_n.0 / u64::from(N);
     assert!(
-        numeric_per_iter_alloc <= 6,
-        "127.0.0.1 must not cost more than the pre-bug-885 baseline \
-         (measured: 6 allocs per tls::listen+tls::close); got \
-         {numeric_per_iter_alloc} allocs per iteration"
-    );
-
-    // The leak-coverage assertion: bug-984 (main's own 3-blocks-per-iteration
-    // close/listen shortfall on a NUMERIC host) is NOT this bug's leak and is
-    // deliberately not pinned here by absolute value -- fixing it changes
-    // free_calls, which would make an absolute or ratio assertion here fail
-    // for the RIGHT fix. What IS this bug's to guarantee: the resolve path
-    // (getaddrinfo/inet_ntop/RESOLVEDCSTR), reached only by a NAME host,
-    // leaks nothing ADDITIONAL beyond whatever bug-984 already leaks for a
-    // numeric host. So the per-iteration (allocs - frees) gap must be the
-    // SAME for both -- a reintroduced RESOLVEDCSTR leak adds exactly one
-    // extra unfreed block per iteration to the name host only, breaking this
-    // equality without changing the numeric host's own gap.
-    let numeric_gap_per_iter = (numeric_alloc_n as i64 - numeric_free_n as i64) / i64::from(N);
-    let name_gap_per_iter = (name_alloc_n as i64 - name_free_n as i64) / i64::from(N);
-    assert_eq!(
-        name_gap_per_iter, numeric_gap_per_iter,
-        "a NAME host's per-iteration (allocs - frees) gap ({name_gap_per_iter}) \
-         must equal a NUMERIC host's ({numeric_gap_per_iter}) -- the resolve \
-         path (getaddrinfo/inet_ntop/RESOLVEDCSTR) must leak nothing beyond \
-         what the numeric path already does (bug-984, out of scope here); \
-         localhost: {name_alloc_n} allocs / {name_free_n} frees over {N} \
-         iterations, 127.0.0.1: {numeric_alloc_n} allocs / {numeric_free_n} \
-         frees"
+        numeric_per_iter < name_per_iter,
+        "127.0.0.1 must not take the resolve path: it must cost fewer allocations per \
+         tls::listen+tls::close than localhost; got {numeric_per_iter} vs {name_per_iter}"
     );
 }

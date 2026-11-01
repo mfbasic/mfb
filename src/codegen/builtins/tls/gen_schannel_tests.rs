@@ -555,3 +555,172 @@ fn accept_rearms_the_handshake_timeouts_to_the_time_left() {
         }
     }
 }
+
+// bug-1146: Windows never negotiated TLS 1.3 because both credentials were the
+// legacy `SCHANNEL_CRED` (`dwVersion` 4), which Schannel caps at TLS 1.2. Measured
+// on box 206: a TLS 1.3-only client failed the server handshake 0x80090331. Both
+// `tls::listen` and `tls::connect` now hand `AcquireCredentialsHandleW` an
+// `SCH_CREDENTIALS` (`dwVersion` 5) whose one `TLS_PARAMETERS` disables every
+// protocol below TLS 1.2 (the floor the spec states for every backend). This pins
+// the x64 field offsets the struct is written at — dwVersion +0, cCreds +8,
+// paCred +16, dwFlags +52, cTlsParameters +56, pTlsParameters +64, and
+// TLS_PARAMETERS.grbitDisabledProtocols +16 — and that nothing is written at the
+// legacy `SCHANNEL_CRED` dwFlags (+72) any more. Execution proof is box 206 (bug
+// doc).
+fn credential_stores(
+    ins: &[CodeInstruction],
+) -> (HashMap<usize, String>, HashMap<usize, usize>, Vec<usize>) {
+    // Up to the AcquireCredentialsHandleW call: u32 stores of a constant
+    // (offset -> value), u64 stores of `base + imm` (offset -> imm), and every
+    // arena (vreg-based) u32 store offset.
+    let end = ins
+        .iter()
+        .position(|i| {
+            i.fields.iter().any(|(k, _)| {
+                i.get(k)
+                    .is_some_and(|v| v.contains("AcquireCredentialsHandleW"))
+            })
+        })
+        .expect("an AcquireCredentialsHandleW call");
+    let def = |at: usize, reg: &str| {
+        ins[..at]
+            .iter()
+            .rev()
+            .find(|i| i.get("dst").as_deref() == Some(reg))
+            .cloned()
+    };
+    let (mut consts, mut addrs, mut u32_offsets) = (HashMap::new(), HashMap::new(), Vec::new());
+    for (at, i) in ins[..end].iter().enumerate() {
+        let arena = i.get("base").is_some_and(|b| b.starts_with("%v"));
+        if !arena || !matches!(i.op, CodeOp::StrU32 | CodeOp::StrU64) {
+            continue;
+        }
+        let offset: usize = i.get("offset").unwrap().parse().unwrap();
+        let src = i.get("src").unwrap().to_string();
+        let defined = def(at, &src);
+        if i.op == CodeOp::StrU32 {
+            u32_offsets.push(offset);
+            if let Some(d) = defined.filter(|d| d.op == CodeOp::MovImm) {
+                consts.insert(offset, d.get("value").unwrap().to_string());
+            }
+        } else if let Some(d) = defined.filter(|d| d.op == CodeOp::AddImm) {
+            addrs.insert(offset, d.get("imm").unwrap().parse().unwrap());
+        }
+    }
+    (consts, addrs, u32_offsets)
+}
+
+fn assert_sch_credentials(who: &str, ins: &[CodeInstruction], cred: usize, params: usize) {
+    let (consts, addrs, u32_offsets) = credential_stores(ins);
+    assert_eq!(
+        consts.get(&cred).map(String::as_str),
+        Some("5"),
+        "{who}: dwVersion must be SCH_CREDENTIALS_VERSION (5), not SCHANNEL_CRED's 4"
+    );
+    assert!(
+        u32_offsets.contains(&(cred + 52)),
+        "{who}: dwFlags lives at +52"
+    );
+    assert!(
+        !u32_offsets.contains(&(cred + 72)),
+        "{who}: nothing may be written at the legacy SCHANNEL_CRED dwFlags (+72)"
+    );
+    assert_eq!(
+        consts.get(&(cred + 56)).map(String::as_str),
+        Some("1"),
+        "{who}: cTlsParameters = 1"
+    );
+    assert_eq!(
+        addrs.get(&(cred + 64)),
+        Some(&params),
+        "{who}: pTlsParameters"
+    );
+    assert_eq!(
+        consts.get(&(params + 16)).map(String::as_str),
+        Some("1023"),
+        "{who}: TLS_PARAMETERS.grbitDisabledProtocols disables PCT/SSL2/SSL3/TLS1.0/TLS1.1"
+    );
+}
+
+#[test]
+fn both_credentials_are_sch_credentials_that_allow_tls13() {
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (listen, _rel, _slots) =
+        lower_tls_listen("t_listen", &imports, &TestPlatform).expect("lower schannel tls::listen");
+    assert_sch_credentials("tls::listen", &listen, stl::SC_CRED, stl::TLS_PARAMS);
+    let (consts, addrs, _) = credential_stores(&listen);
+    assert_eq!(
+        consts.get(&(stl::SC_CRED + 8)).map(String::as_str),
+        Some("1"),
+        "listen: cCreds"
+    );
+    assert_eq!(
+        addrs.get(&(stl::SC_CRED + 16)),
+        Some(&stl::CERTPTR),
+        "listen: paCred"
+    );
+
+    mir::set_backend(&crate::arch::x86_64::backend::X86_64_BACKEND);
+    let windows = crate::target::win_x86_64::code::Platform;
+    for address in [false, true] {
+        let mut imports: HashMap<String, String> = HashMap::new();
+        let connect = loop {
+            match lower_tls_connect("t_c", &imports, &windows, address) {
+                Ok((ins, _rel, _slots)) => break ins,
+                Err(e) => {
+                    let name = e
+                        .strip_prefix("runtime helper requires ")
+                        .and_then(|r| r.strip_suffix(" import"))
+                        .unwrap_or_else(|| panic!("lower schannel tls::connect: {e}"));
+                    assert!(imports
+                        .insert(name.to_string(), "ws2_32.dll".to_string())
+                        .is_none());
+                }
+            }
+        };
+        assert_sch_credentials("tls::connect", &connect, st::SC_CRED, st::TLS_PARAMS);
+    }
+}
+
+// bug-1146 (second defect, reachable only once TLS 1.3 negotiates): a TLS 1.3
+// server's NewSessionTicket makes `DecryptMessage` return SEC_I_RENEGOTIATE with
+// the whole record as SECBUFFER_EXTRA; the read hands it to
+// `InitializeSecurityContextW`, which returns SEC_E_OK having consumed it, and puts
+// anything after it (the application data coalesced into the same recv) in
+// INBUF[1] as SECBUFFER_EXTRA. Measured on box 206 with a raw SSPI client
+// (`Decrypt -> 0x00090321 bufs 7:5 1:0 6:250 5:255`, then `ISC(in=282) ->
+// 0x00000000 in1.type=5 extra=27`). The read went straight back to its decrypt
+// loop on SEC_E_OK with RECV still holding the consumed ticket, so the next
+// `DecryptMessage` failed and `tls::read` raised ErrNetworkFailed. After every
+// renegotiation ISC, RECV must hold exactly INBUF[1]'s EXTRA, or nothing, before
+// the read decrypts again -- the rule the connect handshake already follows.
+#[test]
+fn a_finished_renegotiation_keeps_only_the_isc_extra() {
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (ins, _rel, _slots) =
+        lower_tls_read("t_read", &imports, &TestPlatform).expect("lower schannel tls::read");
+    let nosend = ins
+        .iter()
+        .position(|i| {
+            i.op == CodeOp::Label && i.get("name").as_deref() == Some("t_read_reneg_nosend")
+        })
+        .expect("the renegotiation's after-send label");
+    let extra_type = (st::INBUF + 16 + 4).to_string();
+    let check = ins[nosend..]
+        .iter()
+        .position(|i| {
+            i.op == CodeOp::LdrU32 && i.get("offset").as_deref() == Some(extra_type.as_str())
+        })
+        .expect("the renegotiation reads INBUF[1]'s type");
+    let to_dloop = ins[nosend..]
+        .iter()
+        .position(|i| i.get("target").as_deref() == Some("t_read_dloop"))
+        .expect("the renegotiation resumes the decrypt loop");
+    assert!(
+        check < to_dloop,
+        "every renegotiation ISC result, SEC_E_OK included, must settle RECV from INBUF[1] \
+         (EXTRA or empty) before the decrypt loop runs again"
+    );
+}

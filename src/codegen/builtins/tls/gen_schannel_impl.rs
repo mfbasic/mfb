@@ -269,8 +269,8 @@ pub(crate) fn lower_tls_connect(
     let v12 = vregs.next();
     let v13 = vregs.next();
     let v6 = vregs.next();
-    // Connect frame locals. The SCHANNEL_CRED (0x60), SecBuffers, and the two
-    // SecBufferDescs live on the stack; the per-connection STATE is in the arena.
+    // Connect frame locals. The per-connection STATE (credential, SecBuffers,
+    // SecBufferDescs) is in the arena.
     const HOST: usize = 8;
     const PORT: usize = 16;
     const TIMEOUT: usize = 24;
@@ -287,7 +287,7 @@ pub(crate) fn lower_tls_connect(
     // bug-477: allowSelfSigned (0/1). HSTOF ended at 0x100, so the frame grows
     // by one 16-byte step to keep the 16-byte stack alignment Win64 requires.
     const ALLOW: usize = 256;
-    // The SCHANNEL_CRED, SecBuffers, SecBufferDescs, attrs and expiry all live in
+    // The SCH_CREDENTIALS, SecBuffers, SecBufferDescs, attrs and expiry all live in
     // the arena STATE block (st::SC_CRED/OUTBUF/OUTDESC/INBUF/INDESC/ATTRS/EXPIRY),
     // so their pointers are absolute and survive sspi_call_ext's sub_sp (see there).
     const FRAME_SIZE: usize = 0x110;
@@ -426,17 +426,8 @@ pub(crate) fn lower_tls_connect(
         abi::store_u64(abi::ZERO, abi::mfb_return(1), TLS_OFFSET_CLOSED),
     ]);
 
-    // Build SCHANNEL_CRED at STATE+SC_CRED { dwVersion=4; dwFlags=AUTO|STRONG }.
-    // The whole STATE header (0..RECV) was already zeroed above, so only the two
-    // non-zero fields are written. dwFlags is at offset 72 (0x48) in the x64
-    // SCHANNEL_CRED (after grbitEnabledProtocols/cipher strengths/session lifespan);
-    // grbitEnabledProtocols stays 0 (system default).
-    ins.extend([
-        abi::load_u64(&v18, abi::stack_pointer(), STATE),
-        abi::move_immediate(&v9, "Integer", SCHANNEL_CRED_VERSION),
-        abi::store_u32(&v9, &v18, st::SC_CRED),
-        abi::move_immediate(&v9, "Integer", SCH_CRED_FLAGS),
-    ]);
+    // The credential's dwFlags: AUTO_CRED_VALIDATION | STRONG_CRYPTO.
+    ins.push(abi::move_immediate(v9, "Integer", SCH_CRED_FLAGS));
     {
         // bug-477: with `allowSelfSigned` set, swap AUTO_CRED_VALIDATION for
         // MANUAL_CRED_VALIDATION so InitializeSecurityContext stops refusing an
@@ -444,8 +435,8 @@ pub(crate) fn lower_tls_connect(
         // defers the decision to the manual
         // CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL) that
         // `emit_verify_hostname` already performs post-handshake, which keeps
-        // checking the name and the dates. SCH_USE_STRONG_CRYPTO is retained in
-        // both values, so the TLS >= 1.2 floor is untouched.
+        // checking the name and the dates. The TLS >= 1.2 floor is the
+        // credential's TLS_PARAMETERS, the same in both cases.
         let strict = format!("{symbol}_cred_strict");
         ins.extend([
             abi::load_u64(&v10, abi::stack_pointer(), ALLOW),
@@ -455,10 +446,10 @@ pub(crate) fn lower_tls_connect(
             abi::label(&strict),
         ]);
     }
-    ins.extend([
-        abi::load_u64(&v18, abi::stack_pointer(), STATE),
-        abi::store_u32(&v9, &v18, st::SC_CRED + 72),
-    ]);
+    // bug-1146: SCH_CREDENTIALS + TLS_PARAMETERS at STATE+SC_CRED / STATE+TLS_PARAMS
+    // (both inside the header zeroed above), so TLS 1.3 is offered.
+    ins.push(abi::load_u64(v18, abi::stack_pointer(), STATE));
+    emit_sch_credentials(&v18, st::SC_CRED, st::TLS_PARAMS, None, &v9, &mut ins, &mut vregs);
     // Marshal the SNI / certificate-validation name -> wide cstr (SNAMEW) for
     // pszTargetName. `serverName` is optional and defaults to the EMPTY string,
     // in which case the contract (and the OpenSSL and macOS backends) says to use
@@ -496,7 +487,7 @@ pub(crate) fn lower_tls_connect(
         abi::move_immediate(abi::c_arg(2), "Integer", SECPKG_CRED_OUTBOUND), // 2
         abi::move_immediate(abi::c_arg(3), "Integer", "0"),                  // 3: pvLogonID=NULL
     ]);
-    // stack args 4..8: &SCHANNEL_CRED, NULL, NULL, &state.cred, &expiry (arena)
+    // stack args 4..8: &SCH_CREDENTIALS, NULL, NULL, &state.cred, &expiry (arena)
     sspi_call_ext(
         symbol,
         "AcquireCredentialsHandleW",
@@ -718,7 +709,7 @@ pub(crate) fn lower_tls_connect(
     // QueryContextAttributes(&ctxt, STREAM_SIZES, &sizes) → header/trailer/max.
     // SecPkgContext_StreamSizes { u32 cbHeader; cbTrailer; cbMaximumMessage;
     //   cBuffers; cbBlockSize } — write cbHeader/cbTrailer/cbMax into state.
-    // &sizes reuses the arena SC_CRED scratch (SCHANNEL_CRED no longer needed).
+    // &sizes reuses the arena SC_CRED scratch (the credential is no longer needed).
     ins.extend([
         abi::load_u64(&v18, abi::stack_pointer(), STATE),
         abi::add_immediate(abi::return_register(), &v18, st::CTXT),
