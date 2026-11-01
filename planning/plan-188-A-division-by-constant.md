@@ -1,6 +1,6 @@
 # plan-188-A: Division and remainder by a constant
 
-Last updated: 2026-10-26
+Last updated: 2026-11-01
 Overall Effort: x-large (1d–3d across A–D)
 Effort: large (3h–1d)
 Depends on: nothing (see Prerequisites)
@@ -60,8 +60,8 @@ Stated once for the whole plan-188 family; B–D add their own rows and point he
 
 | Must be true | Command | Status |
 |---|---|---|
-| The tree builds and the bin unit tests pass at the starting commit | `cargo test --bin mfb > /tmp/188-pre.log 2>&1; echo EXIT=$?` → `EXIT=0` | MET (2026-10-26, `/tmp/p188-tree` detached at `d58b5397a`: `EXIT=0`, 6200 passed, 0 failed, 5 ignored) |
-| The artifact gate is clean at the starting commit, so every later diff is this plan's | from a detached worktree of the starting commit: `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` | MET (2026-10-26, `/tmp/p188-tree` detached at `d58b5397a`, its release `mfb`: `1723 tests, 1903 build(s), 2389 golden(s) checked, 0 diff(s)`) |
+| The tree builds and the bin unit tests pass at the starting commit | `cargo test --bin mfb > /tmp/188-pre.log 2>&1; echo EXIT=$?` → `EXIT=0` | MET (2026-10-26, `/tmp/p188-tree` detached at `d58b5397a`: `EXIT=0`, 6200 passed, 0 failed, 5 ignored). 2026-11-01, executed from `216819661` (worktree-opts: plan-171-D/E/F): not re-run separately (owner directive: gate once, at the end); `15750b814` recorded bin 6327 passed, and this plan's end gate `cargo test --bin mfb` is the re-measure — see Corrections 1 |
+| The artifact gate is clean at the starting commit, so every later diff is this plan's | from a detached worktree of the starting commit: `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` | MET (2026-10-26, `/tmp/p188-tree` detached at `d58b5397a`, its release `mfb`: `1723 tests, 1903 build(s), 2389 golden(s) checked, 0 diff(s)`). 2026-11-01 at `216819661`: `15750b814` recorded `0 diff(s)` of 2433; every diff of this plan's gate is classified by `-ncode` op counts against `216819661`'s own release `mfb` (`/tmp/base-188A`), which is what separates a pre-existing diff from this plan's — Corrections 1 |
 
 Everything below is written against the world where these hold. plan-171 is **not**
 a prerequisite of this letter: the row uses only ops every backend already encodes
@@ -351,23 +351,30 @@ Rust's `i64::wrapping_div` / `u64 /`:
 Delivers the expansion and its first caller; safe alone because it only replaces a
 division by the same quotient computed another way.
 
-- [ ] `src/optimizer/opt2/divconst.rs`: `SignedMagic`/`UnsignedMagic` computation
+- [x] `src/optimizer/opt2/divconst.rs`: `SignedMagic`/`UnsignedMagic` computation
       (§4.1), `expand`, and `lower` (§4.2); `pub(crate) mod divconst;` in
       `opt2/mod.rs`; call `divconst::lower` right after constant folding in
       `optimize_mir`, inside a `timed("division by constant", …)` span.
-- [ ] `src/codegen/engine/util/vreg_frame.rs:finalize_vreg_body_with_locals`: call
-      `divconst::lower` on `instructions` before `regalloc::allocate`.
-- [ ] `src/optimizer/stats.rs`: `DIVISIONS_BY_CONSTANT` + `count_divisions_by_constant`;
+      Done; `cargo test --bin mfb opt2::divconst` → `10 passed`. The unsigned magic
+      is a smallest-shift search in `u128`, not fig. 10-2's loop (Corrections 5).
+- [x] `src/codegen/engine/util/vreg_frame.rs:finalize_vreg_body_with_locals`: call
+      `divconst::lower` on `instructions` before `regalloc::allocate`. Done, after the
+      logical-immediate row; `runtime.intToString` at `-O1`: `udiv` 1 → 0, `umulh`
+      0 → 1 (`-ncode` op counts of the fixture, base `216819661` vs new).
+- [x] `src/optimizer/stats.rs`: `DIVISIONS_BY_CONSTANT` + `count_divisions_by_constant`;
       `src/optimizer/catalog.rs`: row "Division-by-constant lowering" (level 1,
-      stage `MIR`) in pipeline order.
-- [ ] Tests: `src/optimizer/opt2/divconst/tests/mod.rs` — §4.4's exhaustive
+      stage `MIR`) in pipeline order. Done, after "Strength reduction (non-loop)";
+      `mfb build -O1 -v` on the rt-behavior fixture → `Division-by-constant lowering: 42`.
+- [x] Tests: `src/optimizer/opt2/divconst/tests/mod.rs` — §4.4's exhaustive
       arithmetic; the census (a two-def divisor is not resolved; a `mov` chain of
       three resolves; a chain through a two-def link does not; a physical divisor
-      is not resolved); `-O0` leaves the stream untouched.
-- [ ] `tests/common/ncode_emu.rs`: interpret `smulh`, `umulh` and `asr_imm` (the
+      is not resolved); `-O0` leaves the stream untouched. Done: 10 tests, also every
+      excluded divisor declines and every emitted op is `removable_op`; 40,000
+      random divisors (20,000 draws, each with its negation).
+- [x] `tests/common/ncode_emu.rs`: interpret `smulh`, `umulh` and `asr_imm` (the
       emulator panics on an unknown op, and an emulated helper whose constant
       division is now lowered would hit it). Run every test binary that uses the
-      emulator (`rg -l ncode_emu tests` lists them).
+      emulator (`rg -l ncode_emu tests` lists them). Also `sdiv` and `msub`.
 - [ ] Golden re-baseline (every target): from a detached worktree of the phase's
       parent, `scripts/artifact-gate.sh <base> all` → `0 diff(s)`; on the branch,
       `scripts/artifact-gate.sh target/release/mfb all`, classify every diff
@@ -394,11 +401,14 @@ Commit: —
 
 User `x / c` and `x MOD c` lose their impossible checks.
 
-- [ ] `operator_lowering.rs`: compute `constant_divisor` (§4.3); thread it through
+- [x] `operator_lowering.rs`: compute `constant_divisor` (§4.3); thread it through
       `emit_integer_binary_checked` (new parameter, `None` from
-      `emit_integer_binary` and from `gen_money_math.rs`).
-- [ ] `binary_emit.rs`: the `Divide | IntDiv` and `Mod` arms take the §4.3 path.
-- [ ] Fixtures: `tests/rt-behavior/arithmetic/integer-div-by-constant` — the
+      `emit_integer_binary` and from `gen_money_math.rs`). Money goes through
+      `emit_integer_binary`, so its `None` comes from the wrapper.
+- [x] `binary_emit.rs`: the `Divide | IntDiv` and `Mod` arms take the §4.3 path.
+      One early branch before the `match` serves both; it also excludes `MIN`, and
+      `MOD`'s `msub` reads the literal's own register (Corrections 3, 6).
+- [x] Fixtures: `tests/rt-behavior/arithmetic/integer-div-by-constant` — the
       literal divisors `1, 2, 3, 7, 10, 16, 64, 100, 1000000007,
       9223372036854775807, -2, -3, -7, -16, -1000000007` against the dividends
       `0, ±1, ±6, ±7, ±8, MIN, MAX, MIN+1, MAX-1` (held in a list so they are not
@@ -406,12 +416,22 @@ User `x / c` and `x MOD c` lose their impossible checks.
       `b / 3` and `b MOD 7` for `b` in `0..255`. `tests/rt-error/arithmetic/integer-div-by-literal-zero` and
       `integer-min-div-literal-minus-one` (both still raise, same code and
       location as today — their goldens are generated with the base compiler and
-      must not change).
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`: add the rt-behavior fixture
-      (`-O0` is the oracle; `-O1`..`-O3` must print the same).
-- [ ] `tests/runtime/rt_codegen_forms.rs::division_by_constant`: in the fixture's
+      must not change). Done; all three goldens synced with the base compiler
+      (`scripts/sync-goldens.sh /tmp/base-188A/target/release/mfb …` → `synced 9
+      golden file(s) across 3 test(s)`); the new compiler at `-O1`/`-O3` prints the same
+      error, code and `src/main.mfb:10:26` (`cmp` of the runs). The program output
+      lives in `build.log` (Corrections 7).
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`: add the rt-behavior fixture
+      (`-O0` is the oracle; `-O1`..`-O3` must print the same). Also `-O0` = the
+      golden `build.log`'s run; `cargo test --release --test rt_regalloc_levels_agree`
+      → `8 passed`.
+- [x] `tests/runtime/rt_codegen_forms.rs::division_by_constant`: in the fixture's
       `-O1` aarch64 dump the user functions contain no `sdiv` and no `div_not_min`
-      label; at `-O0` they contain both.
+      label; at `-O0` they contain both. On all five targets, summed over the
+      non-runtime functions (at `-O0` nothing is inlined): `-O0` 32 `sdiv` and 32
+      `div_not_min`, `-O1` 0 and 0 plus `smulh`; `runtime.intToString` 1 `udiv` at
+      `-O0`, 0 and a `umulh` at `-O1`. `cargo test --release --test rt_codegen_forms
+      division_by_constant` → `1 passed`.
 - [ ] Golden re-baseline as in Phase 1 (expected movers: every fixture that
       divides by a literal).
 - [ ] Runtime proof: `bash scripts/test-accept.sh target/release/mfb /tmp/188a-accept`
@@ -478,7 +498,50 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **Starting commit and Prerequisites.** Executed 2026-11-01 from `216819661`
+   (worktree-opts: plan-171-D, E and F merged), not `d58b5397a`. Owner directive
+   (2026-10-31): the gates run once, at the end, so the two Prerequisites commands
+   were not re-run at the start. `15750b814` recorded `cargo test --bin mfb` 6327
+   passed and `artifact-gate.sh` 0 diffs of 2433 for plan-171-E; the end gate's
+   artifact-gate diffs are each classified by `-ncode` op counts against
+   `216819661`'s own release `mfb` (built into `/tmp/base-188A`), which separates
+   a pre-existing diff from this plan's.
+2. **`mov_imm` values are unsigned decimals.** `encode_operand::immediate` parses a
+   `mov_imm` value as `u64`; the first build emitted a negative signed magic
+   number as `-6640827866535438581` and failed with `invalid immediate`. `expand`
+   now emits the multiplier's `u64` bits (`.ai/codegen-invariants.md` entry).
+3. **`MOD`'s `msub` reads the literal's own register,** not a fresh `mov_imm k, c`
+   (§4.3): `right.location` already holds `c`, so the extra `mov_imm` would only
+   be a duplicate for DCE.
+4. **Function names.** The `-ncode` dump names the int-to-string helper
+   `runtime.intToString`, not `_mfb_rt_int_to_string`; at `-O1` the fixture's user
+   functions are all leaf-inlined into `main`, at `-O0` none are, so the codegen
+   check sums over every non-`runtime.` function.
+5. **Unsigned magic.** `unsigned_magic` is the smallest shift `s` whose rounded-up
+   multiplier `m = ⌈2^(64+s)/d⌉` fits 64 bits with error `m·d − 2^(64+s) ≤ 2^s`
+   (exact for every `n < 2^64`: the error term `e·n/2^(64+s) < 1`), else the 65-bit
+   multiplier with `l = ⌈log2 d⌉` (GM fig. 4.1) — computed in `u128`, instead of
+   Hacker's Delight fig. 10-2's 64-bit loop. Same forms as §4.1; exactness is
+   pinned by the same tests (`unsigned_magic(10)` = `0xcccccccccccccccd`, shift 3;
+   `7` takes the add form). The signed magic is fig. 10-1 as planned.
+6. **The operator also excludes `MIN`.** §4.3 said `c ∉ {0, -1}`; `expand` declines
+   `i64::MIN`, so the operator takes the general path for it too (its checks still
+   cannot fire; it is kept only so `expand` is never asked for a form it lacks).
+7. **Golden layout.** A fixture's `.run` golden is empty and its program output is
+   recorded in `build.log`, so the `rt_regalloc_levels_agree` test reads the run
+   out of `build.log`.
+8. **Spec location.** `mfb spec architecture native` has no MIR-optimization
+   paragraph (`rg -n optimize_mir src/docs/spec/architecture/06_native.md` → no
+   match); the paragraph went into `mfb spec architecture mir-instruction-set`
+   beside the `smulh`/`umulh` and logical-immediate text.
+9. **Differential runs (base vs new).** `/tmp/188a/gen2.py <seed>` writes a program
+   with 400 divisors (every `±2^k`, `2^k ± 1`, `±1`, `±3`, `±7`, `10^k`,
+   `±1000000007`, `MAX`, `MIN`, `MIN+1`, random magnitudes), each `/` and `MOD` over
+   65 dividends (edges and random) under `TRAP` (so `MIN / -1` prints its recovery),
+   twelve Byte divisors over `0..255`, and Fixed/Money `/` and `*` by literals.
+   `/tmp/188a/difftest.sh <seed> <level>` builds it with the base compiler at `-O0`
+   and the new one at `<level>` and compares the runs: seeds 1–3 × `-O1`/`-O3` →
+   51,514 lines identical each (macOS host only).
 
 ## Summary
 

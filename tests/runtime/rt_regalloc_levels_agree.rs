@@ -19,6 +19,10 @@
 //!
 //! plan-171-E adds `tests/rt-behavior/control-flow/if-select-shapes`: its `IF`s
 //! become selects at -O3 only, and every level prints the same.
+//!
+//! plan-188-A adds `tests/rt-behavior/arithmetic/integer-div-by-constant`: its
+//! literal divisions divide by multiplication from -O1, and every level prints
+//! what the hardware division printed.
 
 #![cfg(unix)]
 
@@ -400,6 +404,57 @@ fn match_jump_tables_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-171-F: the match tables must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-188-A: Integer and Byte division and `MOD` by literal divisors (the
+/// multiply-high lowering from -O1, the hardware division at -O0). -O0 is the
+/// oracle, and it must print what the fixture's golden run printed — produced
+/// by the compiler before plan-188-A (`216819661`).
+const DIV_BY_CONSTANT: &str =
+    include_str!("../rt-behavior/arithmetic/integer-div-by-constant/src/main.mfb");
+const DIV_BY_CONSTANT_LOG: &str =
+    include_str!("../rt-behavior/arithmetic/integer-div-by-constant/golden/build.log");
+
+/// The program's output in a golden `build.log`: the lines between the `$ …out`
+/// command and its `[exit 0]`.
+fn golden_run_output(log: &str) -> String {
+    let run = log
+        .split("\n$ ")
+        .find(|section| {
+            section
+                .lines()
+                .next()
+                .is_some_and(|line| line.ends_with(".out"))
+        })
+        .expect("the golden build.log runs the program");
+    let body: Vec<&str> = run
+        .lines()
+        .skip(1)
+        .take_while(|line| *line != "[exit 0]")
+        .collect();
+    body.join("\n").trim().to_owned()
+}
+
+#[test]
+fn division_by_constant_agrees_at_every_level() {
+    let project = common::temp_project("integer_div_by_constant_levels", DIV_BY_CONSTANT);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(DIV_BY_CONSTANT_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-188-A: division by a constant must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

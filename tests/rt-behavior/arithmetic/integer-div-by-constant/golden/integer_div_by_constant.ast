@@ -1,0 +1,529 @@
+{
+  "project": "integer_div_by_constant",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p1",
+      "line": 9,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 9 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1" } }, "line": 10 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p1",
+      "line": 13,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 13 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1" } }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p2",
+      "line": 17,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 17 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2" } }, "line": 18 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p2",
+      "line": 21,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 21 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2" } }, "line": 22 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p3",
+      "line": 25,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 25 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "3" } }, "line": 26 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p3",
+      "line": 29,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 29 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "3" } }, "line": 30 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p7",
+      "line": 33,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 33 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "7" } }, "line": 34 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p7",
+      "line": 37,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 37 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "7" } }, "line": 38 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p10",
+      "line": 41,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 41 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "10" } }, "line": 42 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p10",
+      "line": 45,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 45 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "10" } }, "line": 46 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p16",
+      "line": 49,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 49 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "16" } }, "line": 50 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p16",
+      "line": 53,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 53 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "16" } }, "line": 54 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p64",
+      "line": 57,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 57 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "64" } }, "line": 58 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p64",
+      "line": 61,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 61 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "64" } }, "line": 62 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p100",
+      "line": 65,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 65 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "100" } }, "line": 66 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p100",
+      "line": 69,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 69 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "100" } }, "line": 70 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p1000000007",
+      "line": 73,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 73 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1000000007" } }, "line": 74 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p1000000007",
+      "line": 77,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 77 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1000000007" } }, "line": 78 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_p9223372036854775807",
+      "line": 81,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 81 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "9223372036854775807" } }, "line": 82 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_p9223372036854775807",
+      "line": 85,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 85 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "9223372036854775807" } }, "line": 86 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_n2",
+      "line": 89,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 89 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } } }, "line": 90 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_n2",
+      "line": 93,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 93 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } } }, "line": 94 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_n3",
+      "line": 97,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 97 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3" } } }, "line": 98 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_n3",
+      "line": 101,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 101 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3" } } }, "line": 102 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_n7",
+      "line": 105,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 105 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } } }, "line": 106 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_n7",
+      "line": 109,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 109 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } } }, "line": 110 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_n16",
+      "line": 113,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 113 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "16" } } }, "line": 114 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_n16",
+      "line": 117,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 117 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "16" } } }, "line": 118 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "div_n1000000007",
+      "line": 121,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 121 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1000000007" } } }, "line": 122 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mod_n1000000007",
+      "line": 125,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 125 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1000000007" } } }, "line": 126 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "byteDiv3",
+      "line": 129,
+      "params": [
+      { "name": "b", "type": "Byte", "default": null, "line": 129 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "b" }, "right": { "kind": "number", "value": "3" } }, "line": 130 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "byteMod7",
+      "line": 133,
+      "params": [
+      { "name": "b", "type": "Byte", "default": null, "line": 133 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "b" }, "right": { "kind": "number", "value": "7" } }, "line": 134 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 137,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 137 },
+      { "name": "x", "type": "Integer", "default": null, "line": 137 },
+      { "name": "q", "type": "Integer", "default": null, "line": 137 },
+      { "name": "r", "type": "Integer", "default": null, "line": 137 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "q" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "r" }] } }] }, "line": 138 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 141,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "1" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "6" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "6" } }, { "kind": "number", "value": "7" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } }, { "kind": "number", "value": "8" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "8" } }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775808" } }, { "kind": "number", "value": "9223372036854775807" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775807" } }, { "kind": "number", "value": "9223372036854775806" }] }, "line": 142 },
+      {
+        "kind": "forEach",
+        "name": "x",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 143,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "1" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p1", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p1", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 144 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p2", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p2", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 145 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "3" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p3", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p3", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 146 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "7" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p7", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p7", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 147 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "10" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p10", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p10", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 148 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "16" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p16", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p16", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 149 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "64" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p64", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p64", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 150 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "100" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p100", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p100", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 151 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "1000000007" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p1000000007", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p1000000007", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 152 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "9223372036854775807" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_p9223372036854775807", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_p9223372036854775807", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 153 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "-2" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_n2", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_n2", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 154 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "-3" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_n3", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_n3", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 155 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "-7" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_n7", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_n7", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 156 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "-16" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_n16", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_n16", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 157 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "-1000000007" }, { "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "div_n1000000007", "arguments": [{ "kind": "identifier", "value": "x" }] }, { "kind": "call", "callee": "mod_n1000000007", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 158 }
+        ]
+      },
+      { "kind": "binding", "mutable": true, "name": "bytes", "type": "String", "value": { "kind": "string", "value": "" }, "line": 160 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "number", "value": "255" },
+        "step": null,
+        "line": 161,
+        "body": [
+        { "kind": "binding", "mutable": false, "name": "b", "type": "Byte", "value": { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "identifier", "value": "i" }] }, "line": 162 },
+        { "kind": "assignment", "name": "bytes", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "bytes" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteDiv3", "arguments": [{ "kind": "identifier", "value": "b" }] }] } }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteMod7", "arguments": [{ "kind": "identifier", "value": "b" }] }] } }, "right": { "kind": "string", "value": " " } }, "line": 163 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "identifier", "value": "bytes" }] }, "line": 165 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 166 }
+      ]
+    }
+    ]
+  }
+  ]
+}

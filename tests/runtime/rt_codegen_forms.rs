@@ -21,6 +21,12 @@
 //! AArch64 and x86-64, with no branch; at `-O1` it keeps the branch, and on
 //! riscv64 it keeps it at every level. An arm that calls or loads never
 //! converts.
+//!
+//! plan-188-A — division by a constant. At `-O1` an Integer/Byte `/` or `MOD`
+//! by a literal other than `0`/`-1` is a multiply-high and shifts with no
+//! divide-by-zero or `MIN / -1` check, and the runtime's int-to-string digit
+//! loop divides by 10 the same way; at `-O0` both keep `sdiv`/`udiv` and the
+//! checks.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -689,6 +695,82 @@ fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
                 ops(function(&ncode, name, target)).all(|op| op != "br_table"),
                 "{target}: {name} keeps the compare chain"
             );
+        }
+    }
+}
+
+/// plan-188-A: the `tests/rt-behavior/arithmetic/integer-div-by-constant`
+/// program — 15 literal divisors, each by `/` and by `MOD`, plus a Byte pair:
+/// 32 user divisions. At `-O1` its leaf functions are inlined into `main`.
+const DIV_BY_CONSTANT: &str =
+    include_str!("../rt-behavior/arithmetic/integer-div-by-constant/src/main.mfb");
+
+fn labels<'a>(function: &'a Value) -> impl Iterator<Item = &'a str> {
+    function["instructions"]
+        .as_array()
+        .expect("instructions")
+        .iter()
+        .filter(|instruction| field(instruction, "op") == Some("label"))
+        .filter_map(|instruction| field(instruction, "name"))
+}
+
+#[test]
+fn division_by_constant() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "linux-riscv64",
+        "windows-x86_64",
+    ] {
+        for level in ["0", "1"] {
+            let project = temp_project("integer_div_by_constant", DIV_BY_CONSTANT);
+            let ncode = build_ncode_opt(&project, target, "integer_div_by_constant", level);
+            let _ = std::fs::remove_dir_all(&project);
+            let user: Vec<&Value> = functions(&ncode)
+                .iter()
+                .filter(|f| !f["name"].as_str().unwrap_or("").starts_with("runtime."))
+                .collect();
+            let count = |op: &str| -> usize {
+                user.iter()
+                    .map(|f| ops(f).filter(|o| *o == op).count())
+                    .sum()
+            };
+            let checks: usize = user
+                .iter()
+                .map(|f| {
+                    labels(f)
+                        .filter(|name| name.starts_with("div_not_min"))
+                        .count()
+                })
+                .sum();
+            let to_string = function(&ncode, "runtime.intToString", target);
+            let digit_divisions = ops(to_string).filter(|op| *op == "udiv").count();
+            if level == "0" {
+                assert_eq!(
+                    count("sdiv"),
+                    32,
+                    "{target} -O0: the user divisions stay sdiv"
+                );
+                assert_eq!(checks, 32, "{target} -O0: each keeps its MIN / -1 check");
+                assert_eq!(count("smulh"), 0, "{target} -O0");
+                assert_eq!(
+                    digit_divisions, 1,
+                    "{target} -O0: intToString divides by 10"
+                );
+            } else {
+                assert_eq!(count("sdiv"), 0, "{target} -O1: no user sdiv is left");
+                assert_eq!(checks, 0, "{target} -O1: no MIN / -1 check is left");
+                assert!(
+                    count("smulh") > 0,
+                    "{target} -O1: the user divisions multiply"
+                );
+                assert_eq!(digit_divisions, 0, "{target} -O1: intToString");
+                assert!(
+                    ops(to_string).any(|op| op == "umulh"),
+                    "{target} -O1: intToString multiplies by the reciprocal of 10"
+                );
+            }
         }
     }
 }

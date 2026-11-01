@@ -1,0 +1,13 @@
+IMPORT io
+
+' plan-188-A: a literal -1 divisor keeps the division and its overflow check, so
+' `MIN / -1` still raises ErrOverflow at this line (its golden was made by the
+' compiler before plan-188-A).
+FUNC main AS Integer
+  LET xs AS List OF Integer = [9, -9223372036854775808]
+  FOR EACH x IN xs
+    io::print(toString(x / 4))
+    io::print(toString(x / -1))
+  NEXT
+  RETURN 0
+END FUNC
