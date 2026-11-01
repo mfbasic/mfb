@@ -5,8 +5,8 @@ Effort: small (≤1h)
 Severity: MED
 Class: Runtime (platform parity, path-containment contract)
 
-Status: Fix landed, NOT closed: the Windows link-refusal row is not provable on box 206 (no symlink privilege; junctions untrusted), and a host-error mapping question is open for the coordinator (see below)
-Regression Test: `cargo test --release --test rt_fs_link_refusals -- open_within_refuses_a_link_that_stays_inside_root` (POSIX parity pin); Windows rows by hand on box 206
+Status: Fixed (88b6daa4b, d86eae961 bs27-agent-k; 448 row 99b983c12 bs27-agent-m)
+Regression Test: `cargo test --release --test rt_fs_link_refusals -- open_within_refuses_a_link_that_stays_inside_root` (POSIX parity pin); `cargo test --bin mfb -- windows_fs_mappings_send_an_untrusted_mount_point_to_access_denied` (the 448 row); box 206 run below
 
 `mfb man fs openWithin` says a `relPath` that traverses a symbolic link at any
 component is refused with `ErrAccessDenied`, matching `fs::openFileNoFollow`. On
@@ -73,3 +73,41 @@ Windows error 448 (`ERROR_UNTRUSTED_MOUNT_POINT`, 0x1C0, "The path cannot be tra
 mount point", Redirection Guard; measured on box 206 with `net helpmsg 448`) maps to `ErrAccessDenied` with its own
 message (the path passes through an untrusted mount point), in the shared Windows host-error table, for every `fs`
 member. bug-1124 rejoins phase 8 with bug-1143 (Windows opens returned a stale handle), which it depends on.
+
+## Outcome (bs27-agent-m, bug-staging-27)
+
+Per the owner ruling, `emit_fs_host_error_mapping` (`src/codegen/builtins/fs/gen_shared.rs`) gains a Windows arm:
+`ERROR_UNTRUSTED_MOUNT_POINT` (448) raises `ErrAccessDenied` with its own message, `FS_UNTRUSTED_MOUNT_MESSAGE`
+("Filesystem access was denied: the path passes through an untrusted mount point."). Every `fs` member that maps a
+Windows host error gets it. The message's string data object is emitted by `module_finish` only when a function
+relocates against `FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL` (`strings -a` on the box probe: 1 copy in the fixed exe, 0 in
+main's). Spec `mfb spec stdlib fs-host-errors` has the row and a paragraph. Man prose unchanged: `mfb man fs
+openWithin`/`openFileNoFollow` already say a junction counts as a link and is refused with `ErrAccessDenied`.
+
+Tests: `windows_fs_mappings_send_an_untrusted_mount_point_to_access_denied` (new; RED "448 has no arm" for every mapped
+member before the arm, GREEN after); `every_fs_errno_mapping_compares_the_platforms_own_host_codes` gains
+`untrusted_mount => 448`; `every_fs_member_declares_exactly_the_errors_its_lowering_raises` still green (no new code).
+`rt_fs_link_refusals` both tests green.
+
+Box 206 (Win11 10.0.26200; `net helpmsg 448` = "The path cannot be traversed because it contains an untrusted mount
+point."), one probe built by main's compiler (ab69ddc0f) and by bs27-agent-m's, `root\jin` a junction `test` made
+with `mklink /J` to `root\inner`:
+
+| row | main | fixed |
+| --- | --- | --- |
+| `openWithin(root, "inner/f.txt")` | `ERR 77030003` (bug-1143) | `ok insidefile` |
+| `openWithin(root, "jin/f.txt")` | `ERR 77030003` (bug-1143) | `ERR 77030003 Filesystem access was denied: the path passes through an untrusted mount point.` |
+| `openFileNoFollow(root\jin\f.txt)` | `ERR 77030003` | `ERR 77030003` (same message) |
+| `openFileNoFollow(root\inner\f.txt)` | `ERR 77030003` | `ok insidefile` |
+| `openWithin(root, "inner\..\..\outside.txt")` | `ERR 77030003` | `ERR 77030003 Filesystem access was denied.` |
+| bug-1120: `deleteDirectory(root\jin)` | `ok removed` (main lacks bug-1120) | `ERR 77030002` (`ErrInvalidPath`); junction and target file still there |
+
+Still unprovable on this box: a junction or symbolic link Redirection Guard trusts (needs an administrator or the
+symlink privilege), so the `emit_verify_nofollow` refusal itself is not measured on Windows (read, not run: with a
+trusted link the open succeeds and that check, shared with `openFileNoFollow`, decides).
+
+Expected golden moves (the coordinator regenerates): windows-x86_64 artifacts of every program using an `fs` member
+with the shared host-error mapping gain the `cmp 448`/`b.eq` arm and its tail, plus the
+`_mfb_fs_str_untrusted_mount` data object (e.g. `tests/byte-identity/fs` windows ncodesum, and any windows golden of a
+program calling `fs::readText`/`writeText`/`openFile`/...); Windows `openWithin` also gains the `emit_verify_nofollow`
+block and the `GetFullPathNameW` import (88b6daa4b). No POSIX code moves.
