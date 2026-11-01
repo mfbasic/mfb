@@ -234,6 +234,14 @@ plus a handshake and a peer identity.
   `SCH_CREDENTIALS`, so Windows 10 1809 or later.
   [[src/codegen/builtins/tls/gen_schannel.rs:emit_sch_credentials]]
   [[src/codegen/builtins/tls/gen_openssl/listen.rs:lower_tls_listen_openssl]]
+* **A TLS 1.3 server's session tickets are consumed inside `tls::read`.** On
+  Windows a NewSessionTicket makes `DecryptMessage` return `SEC_I_RENEGOTIATE`
+  with the record as `SECBUFFER_EXTRA`; the read feeds it to
+  `InitializeSecurityContextW` and afterwards keeps only that call's own
+  `SECBUFFER_EXTRA` (application data that arrived in the same `recv`), whatever
+  the status, before it decrypts again. No ticket is ever delivered as data and none
+  ends the read.
+  [[src/codegen/builtins/tls/gen_schannel_read_close.rs:lower_tls_read]]
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.

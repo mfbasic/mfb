@@ -334,6 +334,31 @@ byte in its reason or a header name/value into a built-in 500 BEFORE
 allowed in a value/reason (RFC 9110 field whitespace); everything else below
 0x20, and DEL, is not.
 
+## Schannel negotiates TLS 1.3 only through `SCH_CREDENTIALS`
+
+Every backend negotiates TLS 1.2 and 1.3, client and server (owner's parity rule).
+On Windows that needs `SCH_CREDENTIALS` (`dwVersion` 5) with a `TLS_PARAMETERS`; the
+legacy `SCHANNEL_CRED` (version 4) is silently capped at TLS 1.2 whatever
+`grbitEnabledProtocols` says (bug-1146: a TLS 1.3-only peer fails `0x80090331` /
+"unsupported protocol"). `gen_schannel.rs:emit_sch_credentials` is the one builder for
+`tls::connect` and `tls::listen`; the x64 offsets are in its comment and in
+`mfb spec stdlib transports`. The 1.2 floor is `grbitDisabledProtocols = 0x3FF` —
+disable the old protocols, never enable a list, so a later TLS version is not shut out.
+
+- **TLS 1.3 brings post-handshake messages.** A NewSessionTicket makes
+  `DecryptMessage` return `SEC_I_RENEGOTIATE` with the whole record as
+  `SECBUFFER_EXTRA`; hand it to `InitializeSecurityContextW`, which returns `SEC_E_OK`
+  and puts any application data that shared the `recv` in INBUF[1] as
+  `SECBUFFER_EXTRA`. After every ISC, RECV must become exactly that EXTRA (or empty) —
+  on `SEC_E_OK` too. Going straight back to decrypt re-decrypted the consumed ticket
+  and `tls::read` raised `ErrNetworkFailed`; it surfaced only once 1.3 negotiated.
+- **Proving it from the Mac:** Homebrew OpenSSL 3 (`~/local/brew/bin/openssl`) over ssh
+  tunnels to box 206 — `ssh -L` + `s_client -tls1_3` for a Windows server, `ssh -R` +
+  `s_server -tls1_3 -rev` for a Windows client (206 has no pwsh, only .NET Framework,
+  whose `SslStream` was not measured as a 1.3 server — OpenSSL is unambiguous). Something on
+  the Mac connects to every fresh listening port at once (`s_server` logs an
+  "http request" failure), so never use `s_server -naccept 1`.
+
 ## The TLS server key is decided in MFBASIC; each backend only imports it
 
 `tls::listen` is a `Body::Rewrite` onto `__tls_listen` (`tls/helper_server_key.rs`,

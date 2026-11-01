@@ -682,3 +682,45 @@ fn both_credentials_are_sch_credentials_that_allow_tls13() {
         assert_sch_credentials("tls::connect", &connect, st::SC_CRED, st::TLS_PARAMS);
     }
 }
+
+// bug-1146 (second defect, reachable only once TLS 1.3 negotiates): a TLS 1.3
+// server's NewSessionTicket makes `DecryptMessage` return SEC_I_RENEGOTIATE with
+// the whole record as SECBUFFER_EXTRA; the read hands it to
+// `InitializeSecurityContextW`, which returns SEC_E_OK having consumed it, and puts
+// anything after it (the application data coalesced into the same recv) in
+// INBUF[1] as SECBUFFER_EXTRA. Measured on box 206 with a raw SSPI client
+// (`Decrypt -> 0x00090321 bufs 7:5 1:0 6:250 5:255`, then `ISC(in=282) ->
+// 0x00000000 in1.type=5 extra=27`). The read went straight back to its decrypt
+// loop on SEC_E_OK with RECV still holding the consumed ticket, so the next
+// `DecryptMessage` failed and `tls::read` raised ErrNetworkFailed. After every
+// renegotiation ISC, RECV must hold exactly INBUF[1]'s EXTRA, or nothing, before
+// the read decrypts again -- the rule the connect handshake already follows.
+#[test]
+fn a_finished_renegotiation_keeps_only_the_isc_extra() {
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (ins, _rel, _slots) =
+        lower_tls_read("t_read", &imports, &TestPlatform).expect("lower schannel tls::read");
+    let nosend = ins
+        .iter()
+        .position(|i| {
+            i.op == CodeOp::Label && i.get("name").as_deref() == Some("t_read_reneg_nosend")
+        })
+        .expect("the renegotiation's after-send label");
+    let extra_type = (st::INBUF + 16 + 4).to_string();
+    let check = ins[nosend..]
+        .iter()
+        .position(|i| {
+            i.op == CodeOp::LdrU32 && i.get("offset").as_deref() == Some(extra_type.as_str())
+        })
+        .expect("the renegotiation reads INBUF[1]'s type");
+    let to_dloop = ins[nosend..]
+        .iter()
+        .position(|i| i.get("target").as_deref() == Some("t_read_dloop"))
+        .expect("the renegotiation resumes the decrypt loop");
+    assert!(
+        check < to_dloop,
+        "every renegotiation ISC result, SEC_E_OK included, must settle RECV from INBUF[1] \
+         (EXTRA or empty) before the decrypt loop runs again"
+    );
+}

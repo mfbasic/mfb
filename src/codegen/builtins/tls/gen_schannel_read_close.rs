@@ -339,10 +339,12 @@ pub(crate) fn lower_tls_read(
     emit_send_token(symbol, RFD, STATE, st::OUTBUF, &reneg_nosend, "rtok", &fail, imports, platform, &mut ins, &mut rel, &mut vregs)?;
     ins.push(abi::label(&reneg_nosend));
     ins.extend([
-        // SEC_E_OK → renegotiation complete, decrypt the application data.
-        abi::compare_immediate(&v15, "0"),
-        abi::branch_eq(&dloop),
-        // else CONTINUE: consume INBUF[1] EXTRA (move to front of RECV) or recv more.
+        // bug-1146: whatever the status, the ISC consumed its input except INBUF[1]'s
+        // SECBUFFER_EXTRA, so RECV becomes exactly that EXTRA (or empty) before
+        // anything else reads it. A TLS 1.3 NewSessionTicket ends SEC_E_OK with the
+        // application data coalesced behind it as EXTRA (measured on box 206); going
+        // straight to the decrypt loop on SEC_E_OK re-decrypted the consumed ticket
+        // and failed the read.
         abi::load_u64(&v10, abi::stack_pointer(), STATE),
         abi::load_u32(&v9, &v10, st::INBUF + 16 + 4), // type of buf[1]
         abi::compare_immediate(&v9, SECBUFFER_EXTRA),
@@ -359,9 +361,13 @@ pub(crate) fn lower_tls_read(
         abi::load_u64(&v10, abi::stack_pointer(), STATE),
         abi::load_u32(&v11, &v10, st::INBUF + 16),
         abi::store_u64(&v11, &v10, st::RECV_LEN),
+        // SEC_E_OK → renegotiation complete: decrypt the EXTRA (application data).
+        // CONTINUE → feed the EXTRA (the next handshake record) back to ISC.
+        abi::compare_immediate(v15, "0"),
+        abi::branch_eq(&dloop),
         abi::branch(&reneg_isc),
-        // CONTINUE with no buffered handshake bytes left: the post-handshake exchange
-        // is drained — resume the main decrypt loop, whose fresh recv reads the
+        // No EXTRA left (SEC_E_OK, or CONTINUE with the post-handshake exchange
+        // drained): resume the main decrypt loop, whose fresh recv reads the
         // application data (do NOT recv more expecting handshake data that won't come).
         abi::label(&reneg_reset),
         abi::load_u64(&v10, abi::stack_pointer(), STATE),
