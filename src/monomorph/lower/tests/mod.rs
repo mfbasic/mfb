@@ -1,4 +1,4 @@
-use super::super::{ImportedOverload, Monomorphizer};
+use super::super::{ImportedFunction, Monomorphizer};
 use crate::ast::AstProject;
 use crate::types::ParameterType;
 

@@ -216,8 +216,8 @@ impl<'a> Monomorphizer<'a> {
             }
         }
 
-        let (imported_overloads, package_qualifiers) =
-            collect_imported_overloads(project_dir, source);
+        let (imported_functions, package_qualifiers) =
+            collect_imported_functions(project_dir, source);
 
         Self {
             project_dir,
@@ -231,7 +231,7 @@ impl<'a> Monomorphizer<'a> {
             function_overloads,
             template_views,
             overload_names,
-            imported_overloads,
+            imported_functions,
             file_imports: source
                 .files
                 .iter()

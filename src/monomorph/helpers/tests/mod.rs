@@ -713,7 +713,7 @@ fn collect_imported_overloads_empty_without_imports() {
         files: Vec::new(),
     };
     let (overloads, qualifiers) =
-        collect_imported_overloads(&dir, &crate::hir::elaborate(&project));
+        collect_imported_functions(&dir, &crate::hir::elaborate(&project));
     assert!(overloads.is_empty());
     assert!(qualifiers.is_empty());
 }
@@ -740,7 +740,7 @@ fn collect_imported_overloads_reads_package_overload_set() {
     };
 
     let (overloads, qualifiers) =
-        collect_imported_overloads(dir.path(), &crate::hir::elaborate(&project));
+        collect_imported_functions(dir.path(), &crate::hir::elaborate(&project));
     // Overload sets are keyed by `package.base` (bug-914).
     assert!(
         overloads.contains_key("package_simple.score"),

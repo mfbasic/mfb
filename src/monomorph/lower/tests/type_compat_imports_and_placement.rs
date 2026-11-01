@@ -250,16 +250,16 @@ fn an_untyped_empty_collection_makes_an_imported_overload_ambiguous() {
         std::collections::HashMap::from([("pkg".to_string(), "pkg".to_string())]),
     );
     monomorphizer.current_file = Some("src/main.mfb".to_string());
-    monomorphizer.imported_overloads.insert(
+    monomorphizer.imported_functions.insert(
         "pkg.f".to_string(),
         vec![
-            ImportedOverload {
+            ImportedFunction {
                 param_types: vec![ParameterType::parse("List OF Integer")],
                 export_name: "f$ListOFInteger".to_string(),
                 return_type: ParameterType::Integer,
                 isolated: false,
             },
-            ImportedOverload {
+            ImportedFunction {
                 param_types: vec![ParameterType::parse("List OF String")],
                 export_name: "f$ListOFString".to_string(),
                 return_type: ParameterType::Integer,

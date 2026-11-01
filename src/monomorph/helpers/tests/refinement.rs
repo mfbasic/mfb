@@ -1,5 +1,5 @@
 //! `refines` over every shape it walks, the concrete-nominal leaf in the
-//! template binding rule (`bind_template_arguments`), and an unreadable package in `collect_imported_overloads`.
+//! template binding rule (`bind_template_arguments`), and an unreadable package in `collect_imported_functions`.
 //!
 //! `refines(general, specific)` is what lets a provisional template binding
 //! taken from an untyped `[]` be replaced by a later concrete argument
@@ -174,7 +174,7 @@ fn an_unreadable_package_contributes_no_overloads() {
         name: "app".to_string(),
         files: vec![file],
     };
-    let (overloads, _) = collect_imported_overloads(dir.path(), &crate::hir::elaborate(&project));
+    let (overloads, _) = collect_imported_functions(dir.path(), &crate::hir::elaborate(&project));
     assert!(
         overloads.keys().all(|key| !key.starts_with("broken.")),
         "{:?}",

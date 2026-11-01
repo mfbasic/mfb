@@ -1125,6 +1125,10 @@ name = "rt_imported_return_type_overload"
 path = "tests/runtime/rt_imported_return_type_overload.rs"
 
 [[test]]
+name = "rt_template_imported_call_argument"
+path = "tests/runtime/rt_template_imported_call_argument.rs"
+
+[[test]]
 name = "rt_overloaded_function_values"
 path = "tests/runtime/rt_overloaded_function_values.rs"
 

@@ -93,7 +93,7 @@ instantiated or called under its own name.
 
 Imported-overload resolution recovers base names by **splitting on `$`** — it
 groups a package's exported `Func`/`Sub` symbols by the substring before the
-first `$`. [[src/monomorph/helpers.rs:collect_imported_overloads]]
+first `$`. [[src/monomorph/helpers.rs:collect_imported_functions]]
 
 `sanitize_type_name` flattens a RENDERED type into a symbol-safe token; the
 grammar it renders from is canonical in
@@ -271,7 +271,7 @@ when a type cannot be determined locally.
 | list literal | `List OF <first element>` else `List OF Unknown` |
 | map literal | `Map OF <key> TO <value>` |
 | member access | an enum member (`Color.Blue`, or an imported package's `pkg::Suit.Clubs`) is its enum type; otherwise the record field's declared type |
-| call | the concrete callee's declared return type |
+| call | the concrete callee's declared return type; for an imported package's function — `binding.name`, or the `binding.name$Types` member overload resolution selected — its export's package-qualified return type (`imported_call_return_type`, bug-1039), so `ident(pA::make())` binds `T = pA.Thing` and an untyped `LET m = pA::make()` records `pA.Thing` |
 | lambda | `FUNC(params) AS <body type>`; assignment-bodied → `AS Nothing` |
 | binary | `Boolean` for comparisons/logicals, `String` for `&`, else numeric promotion |
 | unary | `Boolean` for `NOT`, else the operand type |
@@ -280,7 +280,8 @@ when a type cannot be determined locally.
 The `FunctionContext` carries only SCOPE-local state: `locals` and
 `enclosing_return`. Everything program-wide is read live off the monomorphizer
 at each query — a function's return and signature types from `concrete_functions`
-(via `function_signature_types`), a record's fields from `concrete_types`
+(via `function_signature_types`), an imported package function's return type
+from `imported_functions` [[src/monomorph/lower/resolve.rs:imported_call_return_type]], a record's fields from `concrete_types`
 (`TYPE` declarations only), and an explicitly-typed top-level binding's declared
 type from `globals`, which is derived once when the monomorphizer is built.
 Nothing is snapshotted into the context, so a newly-mangled callee is visible to
@@ -384,7 +385,7 @@ selects. [[src/monomorph/lower/resolve.rs:resolve_function_reference]]
 
 - The set is the one a direct call resolves against: the project's declarations
   of the name with ≥2 members (`function_overloads`), or an imported package's
-  `EXPORT` members of `binding.name` (`imported_overloads`). A single
+  `EXPORT` members of `binding.name` (an `imported_functions` group of ≥2). A single
   declaration, an unknown name, or a name a local binding shadows is left
   unchanged.
 - An overridable built-in name follows the gap-fill rule instead
@@ -451,9 +452,9 @@ written through an annotated binding instead.
 
 Overloads exported by an imported package are resolved against compiled `.mfp`
 metadata, since the importer has no AST for them.
-[[src/monomorph/helpers.rs:collect_imported_overloads]]
+[[src/monomorph/helpers.rs:collect_imported_functions]]
 
-`collect_imported_overloads` runs once at construction. For each distinct
+`collect_imported_functions` runs once at construction. For each distinct
 imported package (under whichever binding a file imports it) it:
 
 1. Records the qualifier prefixes `binding.` and `package.` of a built-in import
@@ -461,9 +462,10 @@ imported package (under whichever binding a file imports it) it:
 2. Reads the package's exports.[[src/binary_repr/]]
 3. Keeps only `Func` exports, groups them by base name (split on `$`).
 4. Records `(param_types, mangledName, return_type, isolated)` under
-   `package.base` **only** for a base name with ≥2 exports — a non-overloaded
-   import resolves by its bare name and is skipped. A call selects by
-   `param_types`, then by `return_type` against its expected type; a value reference to the set (`LET f AS FUNC(…) AS … =
+   `package.base` for every export. A group of ≥2 is an overload set
+   (`imported_overload_set`); a sole export is no set, and a call to it keeps its
+   bare name. A call selects from a set by `param_types`, then by `return_type`
+   against its expected type; a value reference to the set (`LET f AS FUNC(…) AS … =
    pkg::name`) also needs the return type and isolation (see "Function-value
    references").
 

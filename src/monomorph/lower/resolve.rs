@@ -36,18 +36,42 @@ impl<'a> Monomorphizer<'a> {
     }
 
     /// The imported overload set a `binding.member` callee names, with that
-    /// binding: the binding is resolved through the file being lowered, since
+    /// binding: a base name the package exports ≥2 functions under. A sole
+    /// export is no set — the call keeps its bare name.
+    fn imported_overload_set(&self, callee: &str) -> Option<(String, &Vec<ImportedFunction>)> {
+        let (binding, member) = callee.split_once('.')?;
+        self.imported_function_group(binding, member)
+            .filter(|set| set.len() > 1)
+            .map(|set| (binding.to_string(), set))
+    }
+
+    /// The exported functions of base name `member` in the package `binding`
+    /// names. The binding is resolved through the file being lowered, since
     /// import bindings are per file (bug-914) — one alias may name different
     /// packages in different files.
-    fn imported_overload_set(&self, callee: &str) -> Option<(String, &Vec<ImportedOverload>)> {
-        let (binding, member) = callee.split_once('.')?;
+    fn imported_function_group(
+        &self,
+        binding: &str,
+        member: &str,
+    ) -> Option<&Vec<ImportedFunction>> {
         let package = self
             .file_imports
             .get(self.current_file.as_ref()?)?
             .get(binding)?;
-        self.imported_overloads
-            .get(&format!("{package}.{member}"))
-            .map(|set| (binding.to_string(), set))
+        self.imported_functions.get(&format!("{package}.{member}"))
+    }
+
+    /// The declared return type of the imported function a lowered call names
+    /// (bug-1039): `binding.name` for a sole export, `binding.name$Types` once
+    /// overload resolution rewrote the call to the member it selected. The type
+    /// is package-qualified, as the importer spells the package's types.
+    pub(super) fn imported_call_return_type(&self, callee: &str) -> Option<ParameterType> {
+        let (binding, export) = callee.split_once('.')?;
+        let base = export.split('$').next().unwrap_or(export);
+        self.imported_function_group(binding, base)?
+            .iter()
+            .find(|function| function.export_name == export)
+            .and_then(|function| opt_type(&function.return_type))
     }
 
     /// Rewrite a call to an imported overloaded function to the package's mangled
@@ -83,7 +107,7 @@ impl<'a> Monomorphizer<'a> {
             })
             .unzip();
         // plan-111-B: both sides are types. The decoded package signature
-        // (`ImportedOverload::param_types`) arrives typed from
+        // (`ImportedFunction::param_types`) arrives typed from
         // `binary_repr::builder` (boundary #4), and both algorithms are
         // structural — see their doc comments and the equivalence tests that pin
         // them against the token forms they replace.
