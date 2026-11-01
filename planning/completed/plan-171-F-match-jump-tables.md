@@ -373,7 +373,8 @@ Commit: `df2dada71`
       ELFs (`objdump -d`: the `lea; lea [rip+8]; lea; jmp r11` and `slli; auipc;
       add; jalr 12(t4)` dispatches, each entry landing on a case); linux-aarch64,
       linux-x86_64 (glibc/musl), linux-riscv64 and windows-x86_64 need the run.
-- [~] Benchmark (macOS host): `interp` (`vm`, `vm_loop`) and `dispatch` rows vs.
+- [x] Benchmark (macOS host): `interp` (`vm`, `vm_loop`) and `dispatch` rows vs.
+      Parent's batch gate (2026-11-01): one combined run for plans 171-E/F/G, 188-A, 188-D (and bug-1113), base 40420cc96 vs main fd24c3711, interleaved A/B, 3 rounds x --run 10 of the -O1 benchmark, row min-of-mins (/tmp/regr-ab.sh, /tmp/regr-cmp.py): geomean new/base 1.0056 over 470 rows. Host load was 31-50 throughout (other sessions' gates), so per-row numbers are noisy; a first non-interleaved run.sh 10 read 1.71 (median) purely from load. Rows still slower on min-of-mins: every `bits` row 0.199 -> 0.245 ms and `list (State-Dynamic)` find 0.666 -> 0.917 (the find row is plan-171-D Correction 12's placement); the bits rows are filed as bug-1151 for a quiet-host re-measure.
       `benchmark/language/baseline/mfb-O1.log`; if a row regresses, tune thresholds (Open
       Decision 1) and record the numbers. Deferred to the parent's batch gate
       (owner directive 2026-10-31).

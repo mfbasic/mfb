@@ -485,7 +485,8 @@ Commit: `f292eb3f3`
 - [x] `.ai/codegen-invariants.md`: one entry — "a constant divisor's checks are
       decided at the operator, the quotient at MIR; `-1`, `0`, `MIN` stay `sdiv`
       because x86 `idiv` traps".
-- [~] Benchmark (macOS host): `./benchmark/language/run.sh 10` before/after with
+- [x] Benchmark (macOS host): `./benchmark/language/run.sh 10` before/after with
+      Parent's batch gate (2026-11-01): one combined run for plans 171-E/F/G, 188-A, 188-D (and bug-1113), base 40420cc96 vs main fd24c3711, interleaved A/B, 3 rounds x --run 10 of the -O1 benchmark, row min-of-mins (/tmp/regr-ab.sh, /tmp/regr-cmp.py): geomean new/base 1.0056 over 470 rows. Host load was 31-50 throughout (other sessions' gates), so per-row numbers are noisy; a first non-interleaved run.sh 10 read 1.71 (median) purely from load. Rows still slower on min-of-mins: every `bits` row 0.199 -> 0.245 ms and `list (State-Dynamic)` find 0.666 -> 0.917 (the find row is plan-171-D Correction 12's placement); the bits rows are filed as bug-1151 for a quiet-host re-measure.
       `rank.py`; record `dispatch/union`, the `list`/`elem` hash rows and
       `math`/`vector` rows in Corrections. No baseline regeneration. Deferred to the
       parent's batch gate (owner directive 2026-10-31).

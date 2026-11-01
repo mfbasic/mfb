@@ -37,7 +37,7 @@ The family's prerequisites are in plan-188-A. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-188-A complete | `ls planning/plan-188-A-* → no matches` (archived) | NOT MET (2026-10-26) |
+| plan-188-A complete | `ls planning/completed/plan-188-A-* → no matches` (archived) | NOT MET (2026-10-26) |
 | plan-171 complete — B's flags liveness exists and K's final branch-form tables are in place, so the new ops are added once into the finished tables | `ls planning/plan-171-* → no matches` and `ls src/optimizer/opt2/plans/flagslive.rs` → exists | NOT MET (2026-10-26: plan-171-B is being executed) |
 
 Everything below is written against the world where these hold.

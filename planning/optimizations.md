@@ -8,7 +8,7 @@ The **Ok** column answers "would this work for *this* compiler, given the plan-1
 
 ### Declined rows
 
-Assessed 2026-10-26 in the plan-188 survey of the open Level 1–2 rows (`planning/plan-188-A-division-by-constant.md` §2.4, census corpus `tools/ncode-census/`). Each is applicable (`Ok` = Y) but not worth building. The reason is the measurement, so re-measure before reopening one.
+Assessed 2026-10-26 in the plan-188 survey of the open Level 1–2 rows (`planning/completed/plan-188-A-division-by-constant.md` §2.4, census corpus `tools/ncode-census/`). Each is applicable (`Ok` = Y) but not worth building. The reason is the measurement, so re-measure before reopening one.
 
 | Row | Level | Why declined |
 |---|---|---|

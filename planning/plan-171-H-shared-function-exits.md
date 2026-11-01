@@ -45,7 +45,7 @@ See plan-171-A §Prerequisites. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-G complete | `ls planning/plan-171-G-* 2>/dev/null` → no match | NOT MET |
+| plan-171-G complete | `ls planning/completed/plan-171-G-* 2>/dev/null` → no match | NOT MET |
 | plan-169 complete (Win64 unwind tables and fixed frames) | `ls planning/plan-169-* 2>/dev/null` → no match | NOT MET |
 
 Everything below assumes A–G have landed. In particular
