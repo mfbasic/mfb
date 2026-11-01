@@ -1,6 +1,6 @@
 # plan-169-A: Win64 unwind tables (.pdata/.xdata) and constant-size prologues
 
-Last updated: 2026-10-03
+Last updated: 2026-11-01
 Overall Effort: x-large (1d–3d across A, B, C)
 Effort: large (3h–1d)
 Depends on: nothing
@@ -47,11 +47,10 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| Host llvm-objdump decodes COFF unwind info | `objdump --help \| grep -c unwind-info` → ≥ 1 | MET (2026-10-03) |
-| Windows box 206 answers and has w64devkit gdb | `ssh test@192.168.1.206 "C:\Users\test\w64devkit\bin\gdb.exe --version"` → `GNU gdb …` | MET (2026-10-03) |
-| The `mfb man debug` harness runs on Windows | `bash scripts/man-debug-examples.sh target/release/mfb windows` → `0 failed` | MET (2026-10-03: 8 passed, 0 failed) |
-
-| Open Decisions 1 and 2 are resolved (Phase 3 builds on both) | read §Open Decisions → each says DECIDED | NOT MET |
+| Host llvm-objdump decodes COFF unwind info | `objdump --help \| grep -c unwind-info` → ≥ 1 | MET (2026-11-01: 2) |
+| Windows box 206 answers and has w64devkit gdb | `ssh test@192.168.1.206 "C:\Users\test\w64devkit\bin\gdb.exe --version"` → `GNU gdb …` | MET (2026-11-01: `GNU gdb (GDB) 17.2`) |
+| The `mfb man debug` harness runs on Windows | `bash scripts/man-debug-examples.sh target/release/mfb windows` → `0 failed` | MET (2026-10-03: 8 passed, 0 failed); 2026-11-01 re-run in Phase 4 |
+| Open Decisions 1 and 2 are resolved (Phase 3 builds on both) | read §Open Decisions → each says DECIDED | MET (2026-11-01: both taken as recommended under the owner's execute-end-to-end directive; Correction 1) |
 
 Everything below assumes these hold. (B and C point here for prerequisites.)
 
@@ -325,7 +324,7 @@ Sections: `.xdata` and `.pdata`, both `INITIALIZED_DATA | READ`, placed after
 
 ### Phase 1: Constant-size probe (uncertainty first)
 
-- [ ] Verify `r10`/`r11` carry no value at function entry on Win64. The
+- [x] Verify `r10`/`r11` carry no value at function entry on Win64. The
       register model cannot prove it (both are allocatable and caller-saved).
       Check the callers instead: grep every runtime-helper call site and
       hand-built call sequence for a value placed in `r10`/`r11` before the call
@@ -334,16 +333,49 @@ Sections: `.xdata` and `.pdata`, both `INITIALIZED_DATA | READ`, placed after
       documented as reading them at entry. Record the evidence here. If either
       can carry a value into a function whose frame exceeds one page, pick a
       register that cannot, and say which.
-- [ ] Verify no frame slot is read before it is written (the probe's stored zero
+      Evidence (2026-11-01): measured on the code rather than the call sites. A
+      forward may-be-undefined dataflow over every function of the
+      `windows-x86_64 -ncode` of the 27 byte-identity fixtures plus brogue,
+      dungeon and debug (`/tmp/169a/r1011.py`, CFG from labels/branches, a `bl`
+      defines every caller-saved register) finds **0 of 3242 functions** that
+      read `r10` or `r11` before writing them on some path from entry (157 of
+      them have a frame > 4096). The same script with `rcx`/`rax` flags 2686, so
+      it sees incoming registers. The only routes in are the argument banks
+      (`CALL_ARGS_WIN64` = rcx rdx r8 r9 rdi rsi rax rbp), the pinned `r15`
+      (arena), `rbx` (`%thread`), `r13` (`%closure_env`); `r10`/`r11` are
+      `SCRATCH[5]`/`[6]` and allocatable, and nothing stages a callee input in
+      them. Kept `r10`/`r11`.
+- [x] Verify no frame slot is read before it is written (the probe's stored zero
       is not relied on): grep `finalize_frame` callers for zero-initialized slot
       assumptions; record the evidence.
-- [ ] `src/codegen/engine/util/vreg_frame.rs:push_frame_allocation`: emit the §4.1
-      loop when `page != 0 && total > page`.
-- [ ] Tests: a frame-shape unit test in `vreg_frame.rs` (Win64, total = 3 pages +
+      Evidence: moot as a risk, because the new probe stores the same zero at the
+      same addresses. The old sequence stored at `rsp_entry - i*4096` after its
+      i-th `sub rsp, 4096`; the loop stores at `r11 = rsp_entry - i*4096`, i = 1
+      .. pages. Frame contents after the prologue are byte-for-byte what they
+      were, so nothing that relied (or did not) on them can change. The
+      artifact-gate classifier (Phase 2 artifact task) confirms the stream is
+      otherwise identical.
+- [x] `src/codegen/engine/util/vreg_frame.rs:push_frame_allocation`: emit the §4.1
+      loop when `page != 0 && total > page`. (Counter decremented with
+      `sub_imm` + `cmp_imm 0` + `b.ne`; label `frame_stack_probe`, one per
+      function — the encoder's label table is per function.)
+- [x] Tests: a frame-shape unit test in `vreg_frame.rs` (Win64, total = 3 pages +
       100: one `sub rsp, total`, the loop, no `rsp` change before it).
+      `src/codegen/engine/util/vreg_frame/tests/win64.rs` (3 tests, incl. no other
+      backend probes or annotates): `cargo test --bin mfb vreg_frame::tests::win64`
+      → 3 passed.
 
 Acceptance: brogue's 170 KB frame runs on Windows, and every Windows prologue is
-at most 255 bytes.
+at most 255 bytes. **MET** (2026-11-01):
+  - Largest prologue: the encoder now refuses any prologue step past byte 255,
+    so every `.exe` that links satisfies it; measured `SizeOfProlog` maxima
+    (`objdump --unwind-info <exe> | awk '/Size of prolog/{if($4>m)m=$4}
+    END{print m}'`): brogue 70, dungeon 149, canvas-demo 149 (the 149 is an
+    xmm6–xmm15 save set). brogue's largest frame: `UOP_AllocLarge 23021` (184168
+    bytes), prologue 70 bytes (was 802).
+  - Box 206: base and new `brogue.exe dig 1 1` both exit 0 with identical stdout
+    (814 lines, SHA-256 `4BD92539…E6FA5968` for both, `Get-FileHash`).
+  - Artifact gate: see Phase 2's artifact task (gated once, Correction 4).
   Check: `p169-frames.py` (Appendix) (re-created from this plan if `/tmp` was cleared)
   over a brogue Windows objdump → `max prologue bytes` ≤ 255 (est. 2 min).
   Check: copy brogue's `.exe` to box 206, `brogue.exe dig 1 1` → normal output,
@@ -352,54 +384,108 @@ at most 255 bytes.
   `*.windows-x86_64.ncodesum` goldens of fixtures with a frame > 4096; for each,
   objdump one function and confirm the only change is the probe (est. 5 min). Re-pin
   only those sums, with the proof in the commit (AGENTS.md golden rule).
-Commit: —
+Commit: COMMIT_P12
 
 ### Phase 2: Annotations and encoder records
 
-- [ ] `src/target/shared/abi.rs`: an `unwind` field helper.
+- [x] `src/target/shared/abi.rs`: an `unwind` field helper.
       `vreg_frame.rs:finalize_frame`: annotate the allocation and every save,
-      **on Win64 only** (§4.2).
-- [ ] The five hand-built Windows frames (§2) annotate their allocation and saves.
-- [ ] `src/arch/image.rs`: `EncodedUnwind`, `UnwindOp`,
+      **on Win64 only** (§4.2). `abi::UNWIND_FIELD`, `annotate_unwind`,
+      `allocate_frame`, `save_nonvolatile`; gated on the new
+      `Backend::emits_unwind_annotations` (only `Win64Backend` answers true).
+      Values are `alloc` / `save` / `probe` (Correction 2).
+- [x] The five hand-built Windows frames (§2) annotate their allocation and saves.
+      The population was 15 functions, not 5 (Correction 3): `_main` (console and
+      app), `_mfb_macapp_program` (the same entry code), the thread trampoline,
+      the canvas graphics and Vulkan-builder thread entries (`emit_thread_entry`),
+      and the eleven hand-built app-mode frames in `win_x86_64/app/{mod,keys,
+      window}.rs` (worker, wndproc, editproc, finish, term scroll/resize, canvas
+      blit, display rate, key inject, window sync), whose bug-698 nonvolatile
+      saves (`preserve_win64_nonvolatile`) are annotated too. `tls/gen_shared.rs`
+      allocates no frame at its start (a body window, plan-169-B).
+- [x] `src/arch/image.rs`: `EncodedUnwind`, `UnwindOp`,
       `EncodedImage.unwind`; `encode_plan.rs` sets it empty; every test
       literal gets `unwind: Vec::new()` (count them with
       `grep -rn "debug_symbols: false" src | wc -l`, the field added last time).
-- [ ] `src/arch/x86_64/encode/`: record ops per function (§4.3); error past
+      31 `false` literals plus the `true`/`debug` ones: 39 test literals and the
+      `encode_plan` one (`grep -rn "unwind: Vec::new()" src | wc -l` → 40 before
+      `encode_plan` took `unwind_records`).
+- [x] `src/arch/x86_64/encode/`: record ops per function (§4.3); error past
       byte 255; on Win64, error on an unannotated `rsp`-decrementing prologue
-      instruction (§3 item 5).
-- [ ] Tests: encoder tests that a `finalize_frame` function yields
+      instruction (§3 item 5). Recorded in the shared driver
+      (`encode_plan::encode_plan_with_unwind`, reached only through the new
+      `x86_64::encode::encode_win64`, which `win_x86_64` calls), with the x86-64
+      encoder supplying `unwind_register`. The prologue run is the one
+      contiguous run of annotated instructions; it may follow a shrink-wrapped
+      early exit (Correction 5).
+- [x] Tests: encoder tests that a `finalize_frame` function yields
       `[(7, Alloc), (15, Save r12 @32), …]` with the real byte offsets, that a
       frameless function yields none, and that the unannotated-prologue guard
       fires (a hand-built `sub rsp` with no `unwind` field, Win64), and does not
-      fire for linux-x86_64.
-- [ ] Artifact gate: `bash scripts/artifact-gate.sh target/release/mfb all` →
+      fire for linux-x86_64. `src/arch/x86_64/encode/tests/unwind.rs` (4 tests:
+      small frame `[(7, Alloc 136), (15, Save r12 @32), (23, Save r14 @40)]`,
+      xmm saves, 3-page frame, frameless leaf, the guard on Win64 and not on
+      linux, a stray annotation): `cargo test --bin mfb
+      x86_64::encode::tests::unwind` → 4 passed.
+- [x] Artifact gate: `bash scripts/artifact-gate.sh target/release/mfb all` →
       diffs only in `*.windows-x86_64.ncodesum` goldens (expected: nearly all of
       them, from the `unwind` field; `audio` included). For one fixture, diff the
       `.ncode` and confirm the only change is added `unwind` fields. Re-pin only
       the Windows sums, with that proof in the commit. Any non-Windows diff is a
       bug: the annotation leaked past the Win64 gate.
+      Result (phases 1, 2 and the entry fix together, Correction 4): `artifact-gate
+      [all]: 1740 tests, 1971 build(s), 2472 golden(s) checked, 42 diff(s)`, every
+      one a `*.windows-x86_64[.app].ncodesum`, no other target. Classified by
+      `/tmp/169a/normcmp.py` (base 92976e289 vs new `-ncode`, function by function,
+      after undoing exactly the three intended changes: drop `unwind` fields,
+      re-expand the probe loop into the old page-by-page sequence, restore the
+      entry's second `add_sp 16`, label suffixes renumbered in the two entry
+      functions): all 42 golden fixtures plus brogue/dungeon/debug/canvas-demo
+      leave **0 residual differences** (20115 `unwind` fields, 419 probe loops,
+      46 entry fixes). Re-pinned the 42 sums; re-run → `0 diff(s)`.
 
 Acceptance: every function of brogue that moves `rsp` in its prologue has a
-record whose ops match its disassembly.
+record whose ops match its disassembly. **MET**: the test below, plus
+`/tmp/169a/xcheck.py` over the `--debug` Windows `.exe` (decodes `objdump
+--unwind-info`, recomputes each prologue from `objdump -d`, compares offsets,
+ops, sizes, registers, `SizeOfProlog` and `EndAddress`): brogue 157 of 157
+functions that `sub rsp` match; dungeon 769/769, canvas-demo 1351/1351, regex
+138/138, audio 79/79, app-window-surface (app mode) 44/44, debug 75/75. The one
+function per image with no entry, `_mfb_arena_fill_zero`, moves `rsp` only with
+encoder `push`/`pop` scratch (plan-169-C's scope).
   Check: a test in `src/arch/x86_64/encode/tests.rs` that encodes a
   multi-function plan (small frame, xmm saves, 3-page frame) and asserts each
-  record (est. 3 min).
-Commit: —
+  record (est. 3 min). (`win64_records_every_framed_prologue_with_its_byte_offsets`.)
+Commit: COMMIT_P12
 
 ### Phase 3: `.pdata` / `.xdata`
 
-- [ ] `src/os/windows/link/pe.rs`: `ImportDirectories.exception`; data directory
-      `[3]`; `UNWIND_INFO` and `RUNTIME_FUNCTION` encoders (§4.4).
-- [ ] `src/os/windows/link/mod.rs:write_executable`: build both sections from
-      `image.unwind`, place them (§4.4).
-- [ ] Tests in `src/os/windows/link/mod.rs`: decode the emitted `.pdata`/`.xdata`
+- [x] `src/os/windows/link/pe.rs`: `ImportDirectories.exception`; data directory
+      `[3]`; `UNWIND_INFO` and `RUNTIME_FUNCTION` encoders (§4.4). The encoders
+      are a new `src/os/windows/link/unwind.rs` (`UnwindTables`, `unwind_info`),
+      keeping `link/mod.rs` under the size budget; they also refuse an
+      allocation or save offset the scaled codes cannot express.
+- [x] `src/os/windows/link/mod.rs:write_executable`: build both sections from
+      `image.unwind`, place them (§4.4). `.xdata` then `.pdata` chain off
+      `.reloc`; `.mfbnote` (and `.mfbsign`) chain off `.pdata`. An image with no
+      record gets neither section and a zero directory `[3]`.
+- [x] Tests in `src/os/windows/link/mod.rs`: decode the emitted `.pdata`/`.xdata`
       and check sort order, extents, every slot of an ALLOC_SMALL, ALLOC_LARGE
       (both forms), SAVE_NONVOL, SAVE_XMM128 record, and even padding. `src/cli/info/tests.rs` PE cases still pass.
+      `src/os/windows/link/tests/unwind.rs` (4 tests; also the `_FAR` forms and
+      a misaligned offset): `cargo test --bin mfb os::windows` → 66 passed;
+      `cargo test --bin mfb cli::info` → 32 passed.
 
 Acceptance: llvm's decoder agrees with the records.
   Check: `objdump --unwind-info examples/debug/build/debug.exe` (Windows build) →
   one entry per framed function, each with the ops its disassembly shows (est. 2 min).
-Commit: —
+  **MET**: `python3 /tmp/169a/xcheck.py` over the `--debug -O0` Windows
+  `debug.exe` → 77 functions, 76 move `rsp`, 75 entries, 75 checked, all match;
+  the 76th is `_mfb_arena_fill_zero` (push/pop only, plan-169-C). Sample decode:
+  `isPrime` → `0x17: UOP_SaveNonVol R14 [0x0028]`, `0x0f: UOP_SaveNonVol R12
+  [0x0020]`, `0x07: UOP_AllocLarge 31`; `_main` → `0x0e: UOP_AllocLarge 500`,
+  `0x07: UOP_AllocSmall 8`.
+Commit: COMMIT_P12
 
 ### Phase 4: Proof on Windows, docs
 
@@ -433,17 +519,72 @@ Commit: —
 
 ## Open Decisions
 
-1. **Always emit unwind tables** *(recommended)*, or only for `--debug` builds.
+1. **DECIDED (2026-11-01): always emit.** **Always emit unwind tables** *(recommended)*, or only for `--debug` builds.
    Windows' own exception dispatch, crash reports and profilers read them in
    every build, and they carry no names. Cost: every Windows `.exe` grows by
    12 bytes per framed function plus its `UNWIND_INFO`.
-2. **Section placement**: after `.reloc`, before `.mfbnote` *(recommended)*, or
+2. **DECIDED (2026-11-01): separate sections after `.reloc`.** **Section placement**: after `.reloc`, before `.mfbnote` *(recommended)*, or
    folded into `.rdata`. Separate sections keep `.rdata`'s layout (and data symbol
    RVAs) unchanged.
 
 ## Corrections
 
-(Filled in during execution.)
+1. **Prerequisite 4 (Open Decisions) was NOT MET at the start.** The owner's
+   directive (2026-10-31, relayed by the parent session: execute plan-169-A end to
+   end) was taken as the go-ahead, and both decisions were taken as the plan
+   recommends: tables in every build, `.xdata`/`.pdata` as their own sections
+   after `.reloc`. Either is a small change to reverse (`UnwindTables::build` and
+   the section chain in `write_executable`).
+2. **The annotation carries no operands (§4.2).** The plan's `save=r12@32` form
+   would have to name the register when the instruction is built, and the
+   hand-built frames name tokens there (`arena_base`, `%thread`,
+   `%closure_env`), which only selection realizes (to `r15`/`rbx`/`r13`). The
+   field is therefore `alloc` / `save` / `probe`, and the encoder reads the size,
+   register and offset from the instruction's own `imm`/`src`/`offset` after
+   selection and frame finalization: one source of truth, nothing to drift. The
+   probe instructions are marked `probe` (no unwind code) so the run is
+   contiguous through the loop.
+3. **Hand-built frames: 15 functions, not 5.** Measured: functions whose first
+   instruction after the entry label is an unannotated `sub_sp`, over the
+   `windows-x86_64 -ncode` of every fixture with a Windows golden and four
+   examples (`/tmp/169a/leadsub2.py`). Besides the plan's five, the eleven
+   app-mode frames in `win_x86_64/app/` (incl. the bug-698 nonvolatile saves of
+   `wndproc`/`key_inject`) and the app-mode `_main`/`_mfb_macapp_program`.
+   `tls/gen_shared.rs` has no such frame. No function moves `rsp` with anything
+   but `sub_sp`/`add_sp` (`grep '"dst": "rsp"'` over the same dumps → 0).
+4. **Gated once, at the end (owner directive 2026-10-31).** Phases 1 and 2 and the
+   entry fix (Correction 6) moved the same 42 Windows sums, so the artifact gate
+   and the re-pin ran once over all three, with a classifier that undoes each
+   intended change and proves nothing else moved (Phase 2, artifact task).
+   Phases 1 and 2 also landed in one commit: both edit `push_frame_allocation`.
+5. **Shrink-wrapped prologues.** The prologue is not always at the function
+   start: `_mfb_rt_io_io_readKey` allocates its frame after an early mode-check
+   exit (index 9). The encoder's first rule ("leading annotated run") rejected it.
+   The run is now the one contiguous run of annotated instructions wherever it
+   starts; the unwind codes still describe it exactly, since each code carries
+   its own offset and the unwinder applies only those at or before the stopped
+   instruction (and the early exit moves no `rsp`). The unannotated-frame guard
+   is: no `sub_sp` as the first instruction ahead of any annotation; an `rsp`
+   change after the run is a mid-body window (plan-169-B).
+6. **A real bug the plan needed fixed (found by Phase 4): `_main` freed the
+   Windows start-time buffer twice.** `win_x86_64`'s `emit_arena_start_time`
+   added `add_stack(16)` itself, and the entry frees the buffer again after the
+   console/network setup (the hook's documented contract), so `rsp` sat 16 bytes
+   above `_main`'s frame from there on, including at the call to `main`. With
+   correct tables gdb's walk still stopped at `_main` with a `0x0` return address
+   (box 206). Fixed in `win_x86_64/code.rs` (the hook leaves the buffer to the
+   entry); guarded by `tests/codegen/codegen_win64_entry_stack_balance.rs`
+   (net `sub_sp`/`add_sp` between the prologue and `bl main` is 0; it was +16 at
+   92976e289: `sub 16, add 16, sub 32, add 32, add 16` in the base `_main`).
+7. **The `max prologue bytes` check (Phase 1) is measured from the unwind info.**
+   The Appendix's `p169-frames.py` stops at the first instruction that is not a
+   `sub rsp`/save, so it reads a probing prologue (`mov %rsp,%r11` first) as 0
+   bytes. `SizeOfProlog` from `objdump --unwind-info` is the exact quantity, and
+   the encoder enforces ≤ 255 for every linked image.
+8. **Recording lives in the shared driver.** §4.3 put it in the x86-64 encoder; it
+   is in `encode_plan` (one walk already knows each instruction's end offset),
+   enabled only by `x86_64::encode::encode_win64`, with the ISA-specific part
+   (register numbers) behind `InstructionEncoder::unwind_register`.
 
 ## Summary
 

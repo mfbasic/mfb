@@ -1228,6 +1228,51 @@ pub(crate) fn add_stack(imm: usize) -> CodeInstruction {
     CodeInstruction::new("add_sp").field("imm", &imm.to_string())
 }
 
+/// plan-169-A §4.2: the instruction field that tells the Win64 encoder that an
+/// instruction is a prologue step, for the unwind tables (`.pdata`/`.xdata`):
+/// [`UNWIND_ALLOC`] on the `sub_sp` that allocates the frame, [`UNWIND_SAVE`] on
+/// a store of a nonvolatile register to `[sp+offset]`, [`UNWIND_PROBE`] on a
+/// stack-probe step. The encoder reads the size, register and offset from the
+/// instruction's own operands, so the annotation is right after selection and
+/// frame finalization rename and shift them. Only a backend whose
+/// [`emits_unwind_annotations`](crate::codegen::engine::mir::Backend::emits_unwind_annotations)
+/// answers true gets the field — it is serialized into `.ncode` like every
+/// field, so every other target's output stays as it was.
+pub(crate) const UNWIND_FIELD: &str = "unwind";
+
+/// The [`UNWIND_FIELD`] value of the frame allocation (`sub_sp`).
+pub(crate) const UNWIND_ALLOC: &str = "alloc";
+
+/// The [`UNWIND_FIELD`] value of a nonvolatile register's save (`str_u64` of a
+/// general register, `str_q` of an `xmm` register, based on `sp`).
+pub(crate) const UNWIND_SAVE: &str = "save";
+
+/// The [`UNWIND_FIELD`] value of a stack-probe instruction: part of the
+/// prologue, but it moves no `sp` and saves nothing, so it has no unwind code.
+pub(crate) const UNWIND_PROBE: &str = "probe";
+
+/// Mark `instruction` as a prologue step `value` (an [`UNWIND_FIELD`] value),
+/// when the active backend describes prologues for its unwind tables.
+pub(crate) fn annotate_unwind(instruction: CodeInstruction, value: &str) -> CodeInstruction {
+    if crate::codegen::engine::mir::active_backend().emits_unwind_annotations() {
+        instruction.field(UNWIND_FIELD, value)
+    } else {
+        instruction
+    }
+}
+
+/// [`subtract_stack`] as a prologue's frame allocation.
+#[track_caller]
+pub(crate) fn allocate_frame(imm: usize) -> CodeInstruction {
+    annotate_unwind(subtract_stack(imm), UNWIND_ALLOC)
+}
+
+/// Mark `store` — a store of a nonvolatile register to `[sp+offset]` — as a
+/// prologue save.
+pub(crate) fn save_nonvolatile(store: CodeInstruction) -> CodeInstruction {
+    annotate_unwind(store, UNWIND_SAVE)
+}
+
 #[track_caller]
 pub(crate) fn compare_immediate(lhs: impl Into<Reg>, rhs: &str) -> CodeInstruction {
     // `rhs` is the immediate compared against, not a register — `cmp_imm`'s `rhs`

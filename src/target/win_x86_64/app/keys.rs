@@ -140,7 +140,7 @@ pub(super) fn emit_key_inject_helper() -> CodeFunction {
     );
     let ret = abi::c_return(0);
     e.label("entry");
-    e.push(abi::subtract_stack(FRAME));
+    e.push(abi::allocate_frame(FRAME));
     e.store(a0, OFF_MSG);
     e.store(a1, OFF_WPARAM);
     e.store(a2, OFF_LPARAM);

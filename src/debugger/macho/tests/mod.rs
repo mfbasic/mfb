@@ -39,6 +39,7 @@ fn linked(symbols: &[&str], imports: &[&str], debug: bool) -> Vec<u8> {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: debug,
+        unwind: Vec::new(),
     };
     let path = crate::os::macos::write_linked_executable(dir.path(), "probe", &image)
         .expect("link Mach-O");
@@ -162,6 +163,7 @@ fn data_symbols_are_not_functions() {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: true,
+        unwind: Vec::new(),
     };
     let path = crate::os::macos::write_linked_executable(dir.path(), "probe", &image).unwrap();
     let image = read(&std::fs::read(path).unwrap()).unwrap();

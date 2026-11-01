@@ -73,6 +73,7 @@ fn init_array_image() -> EncodedImage {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 
@@ -469,6 +470,7 @@ fn dynamic_build_rejects_missing_initializer_symbol() {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let err = encode_dynamic_elf(
         "aarch64",
@@ -675,6 +677,7 @@ fn writes_mfb_sign_section_to_static_elf() {
         )),
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let dir = tempfile::tempdir().unwrap();
     let path = write_executable(dir.path(), "signed", "aarch64", LinuxFlavor::Glibc, &image)

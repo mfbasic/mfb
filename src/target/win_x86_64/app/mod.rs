@@ -538,7 +538,7 @@ fn emit_main(
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
 
     // hInstance = GetModuleHandleW(NULL)
     ins.push(abi::move_immediate(abi::mfb_arg(0), "Integer", "0"));
@@ -1265,7 +1265,7 @@ fn emit_worker() -> CodeFunction {
     // handed the entire app-mode program a stack that was 8 bytes out for every
     // Win32 call it would ever make. Measured: the same emitter frame that ran clean
     // on the console path faulted on the worker, and vice versa.
-    ins.push(abi::subtract_stack(0x20));
+    ins.push(abi::allocate_frame(0x20));
     // No kernel argc/argv on a worker stack; the program body captures os::args
     // (if used) via GetCommandLineW itself (plan-66-B). Pass 0/0.
     ins.push(abi::move_immediate(abi::mfb_arg(0), "Integer", "0"));
@@ -1384,7 +1384,7 @@ fn emit_wndproc(
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(frame));
+    ins.push(abi::allocate_frame(frame));
     // Save the four WndProc args — the WM_PAINT path below clobbers ARG registers,
     // and the default DefWindowProcW tail needs them intact.
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), H0));
@@ -2251,11 +2251,11 @@ fn preserve_win64_nonvolatile(ins: Vec<CodeInstruction>, save_base: usize) -> Ve
         if !saved && allocates {
             saved = true;
             for (slot, register) in win64_nonvolatile().iter().enumerate() {
-                out.push(abi::store_u64(
+                out.push(abi::save_nonvolatile(abi::store_u64(
                     *register,
                     abi::stack_pointer(),
                     save_base + slot * 8,
-                ));
+                )));
             }
         }
     }
@@ -2285,7 +2285,7 @@ fn emit_editproc() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
     // Save the four WndProc arguments (calls below clobber the ARG registers).
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), HWND));
     ins.push(abi::store_u64(abi::mfb_arg(1), abi::stack_pointer(), MSG));
@@ -2353,7 +2353,7 @@ fn emit_finish() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(0x28));
+    ins.push(abi::allocate_frame(0x28));
     // The program body's status arrives in the first argument (as `ExitProcess` would
     // take it). Publish it for the UI thread's `main_exit` before asking it to quit.
     load_addr(abi::mfb_arg(1), EXIT_CODE_SYM, from, &mut ins, &mut rel);
@@ -2796,7 +2796,7 @@ fn emit_term_scroll() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
     load_addr(abi::mfb_arg(1), TUI_ROW_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(1), 0));
     emit_win_grid_size(&mut ins, &mut rel, from, abi::mfb_arg(1), GridAxis::Rows);
@@ -5187,7 +5187,7 @@ pub(super) fn emit_canvas_blit_helper() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
     ins.push(abi::store_u64(
         abi::mfb_arg(0),
         abi::stack_pointer(),
@@ -5535,7 +5535,7 @@ fn emit_term_resize() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
     // Minimised (or a nonsense size): keep the last real surface.
     ins.push(abi::compare_immediate(abi::mfb_arg(0), "0"));
     ins.push(abi::branch_le("tr_done"));
@@ -5753,7 +5753,7 @@ fn emit_display_rate() -> CodeFunction {
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     ins.push(abi::label("entry"));
-    ins.push(abi::subtract_stack(FRAME));
+    ins.push(abi::allocate_frame(FRAME));
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), HWND));
     ins.push(abi::store_u64(abi::mfb_arg(1), abi::stack_pointer(), FORCE));
 

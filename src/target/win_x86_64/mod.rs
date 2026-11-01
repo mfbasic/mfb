@@ -472,7 +472,7 @@ impl NativeBackend for Backend {
         let native_code = code::lower_module(&module, &native_plan, packages)?;
         native_code.validate()?;
         progress("encoding image");
-        let mut image = crate::arch::x86_64::encode::encode(&native_code)?;
+        let mut image = crate::arch::x86_64::encode::encode_win64(&native_code)?;
         image.signing_metadata = signing_metadata.cloned();
         image.debug_symbols = debug.enabled;
         progress("linking executable");

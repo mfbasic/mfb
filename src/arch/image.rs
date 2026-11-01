@@ -56,6 +56,34 @@ pub(crate) struct EncodedImage {
     /// (`mfb spec linker symbols-and-relocations`). False for every other build,
     /// which keeps those binaries free of internal names (audit-1).
     pub(crate) debug_symbols: bool,
+    /// One record per function whose prologue the Win64 encoder was told about
+    /// (plan-169-A §4.3), in text order: what each prologue instruction does and
+    /// where it ends. The PE writer turns them into `.pdata`/`.xdata`. Empty for
+    /// every other target (no backend but Win64 annotates a prologue).
+    pub(crate) unwind: Vec<EncodedUnwind>,
+}
+
+/// A function's prologue as the unwind tables describe it (plan-169-A §4.3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct EncodedUnwind {
+    /// The function's text symbol.
+    pub(crate) function: String,
+    /// Each prologue step: the byte offset, from the function start, of the end
+    /// of the instruction that performs it, and what it does. In code order.
+    pub(crate) ops: Vec<(u8, UnwindOp)>,
+}
+
+/// One step of a prologue that the unwinder must undo (plan-169-A §4.3).
+/// Register numbers are the x86-64 encoding (`rax=0` … `r15=15`, `xmm0=0` …).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UnwindOp {
+    /// `sp` moved down by this many bytes.
+    Alloc(u32),
+    /// A nonvolatile general register stored at `[sp+offset]` (`sp` as it is
+    /// at the end of the prologue).
+    SaveNonvol { reg: u8, offset: u32 },
+    /// A nonvolatile `xmm` register stored (128 bits) at `[sp+offset]`.
+    SaveXmm128 { reg: u8, offset: u32 },
 }
 
 /// What a signed build hands the linker (`./mfb spec package-manager signing`).

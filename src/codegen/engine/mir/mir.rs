@@ -803,6 +803,14 @@ pub(crate) trait Backend: Sync {
     fn stack_probe_page_bytes(&self) -> usize {
         0
     }
+    /// Whether the prologue builders mark each prologue instruction with an
+    /// `unwind` field (`abi::UNWIND_FIELD`) for the encoder to turn into unwind
+    /// tables (plan-169-A §4.2). Only Win64 answers true: Windows walks stacks
+    /// through `.pdata`/`.xdata`, and the field is serialized into `.ncode`, so
+    /// every other target keeps its output unchanged.
+    fn emits_unwind_annotations(&self) -> bool {
+        false
+    }
     /// Whether this ISA has a two-register load/store (`stp`/`ldp`) the shared
     /// frame builder and the pairing row may produce (plan-171-A). Default
     /// `false`: x86-64 has no two-register store and RV64GC no pair access, so

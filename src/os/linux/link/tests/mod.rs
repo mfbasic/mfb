@@ -21,6 +21,7 @@ fn none() -> EncodedImage {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 

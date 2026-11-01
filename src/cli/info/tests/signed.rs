@@ -701,6 +701,7 @@ fn a_signed_debug_image_reports_intact_contents() {
     let dir = tempfile::tempdir().unwrap();
     let debug_image = |text: Vec<u8>, entry: &str| EncodedImage {
         debug_symbols: true,
+        unwind: Vec::new(),
         ..image(text, entry, Some(chain.executable_signing()))
     };
     let arm_ret = vec![0xc0, 0x03, 0x5f, 0xd6];

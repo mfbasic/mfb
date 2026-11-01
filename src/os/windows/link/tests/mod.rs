@@ -18,6 +18,7 @@ fn image(text: Vec<u8>) -> EncodedImage {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 
@@ -62,6 +63,7 @@ fn runnable_exit42_image() -> EncodedImage {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 
@@ -381,6 +383,7 @@ fn exit_process_42_image() -> EncodedImage {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 
@@ -778,6 +781,7 @@ fn debug_symbols_fill_coff_header_and_table() {
 fn debug_symbols_off_leaves_header_zero() {
     let img = EncodedImage {
         debug_symbols: false,
+        unwind: Vec::new(),
         ..debug_image()
     };
     let bytes = write_executable(&img, false, None, None).expect("link");
@@ -852,3 +856,5 @@ fn a_symbol_with_no_home_is_refused() {
     );
     assert_eq!(symbol_rva(&img, "_end", 0x1000, 0x2000), Ok(0x2008));
 }
+
+mod unwind;

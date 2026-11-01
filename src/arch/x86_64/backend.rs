@@ -108,6 +108,10 @@ impl Backend for Win64Backend {
         WIN64_STACK_PROBE_PAGE
     }
 
+    fn emits_unwind_annotations(&self) -> bool {
+        true
+    }
+
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
     }

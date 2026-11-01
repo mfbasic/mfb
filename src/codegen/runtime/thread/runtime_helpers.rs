@@ -1166,25 +1166,42 @@ pub(crate) fn lower_thread_trampoline(
 
     let mut instructions = vec![
         abi::label("entry"),
-        abi::subtract_stack(frame),
-        abi::store_u64(abi::link_register(), abi::stack_pointer(), LR_OFFSET),
-        abi::store_u64(ARENA_STATE_REGISTER, abi::stack_pointer(), ARENA_OFFSET),
-        abi::store_u64(abi::CURRENT_THREAD, abi::stack_pointer(), X20_OFFSET),
-        abi::store_u64(CLOSURE_ENV_REGISTER, abi::stack_pointer(), CLOSURE_OFFSET),
+        // plan-169-A: the allocation and every save are the Win64 prologue.
+        abi::allocate_frame(frame),
+        abi::save_nonvolatile(abi::store_u64(
+            abi::link_register(),
+            abi::stack_pointer(),
+            LR_OFFSET,
+        )),
+        abi::save_nonvolatile(abi::store_u64(
+            ARENA_STATE_REGISTER,
+            abi::stack_pointer(),
+            ARENA_OFFSET,
+        )),
+        abi::save_nonvolatile(abi::store_u64(
+            abi::CURRENT_THREAD,
+            abi::stack_pointer(),
+            X20_OFFSET,
+        )),
+        abi::save_nonvolatile(abi::store_u64(
+            CLOSURE_ENV_REGISTER,
+            abi::stack_pointer(),
+            CLOSURE_OFFSET,
+        )),
     ];
     if scratch_is_callee_saved {
-        instructions.push(abi::store_u64(
+        instructions.push(abi::save_nonvolatile(abi::store_u64(
             abi::SCRATCH[4],
             abi::stack_pointer(),
             SCRATCH_OFFSET,
-        ));
+        )));
     }
     for (index, register) in x86_argument_saves.iter().enumerate() {
-        instructions.push(abi::store_u64(
+        instructions.push(abi::save_nonvolatile(abi::store_u64(
             *register,
             abi::stack_pointer(),
             ARGUMENT_SAVE_OFFSET + 8 * index,
-        ));
+        )));
     }
     instructions.extend([
         abi::move_register(abi::CURRENT_THREAD, abi::c_arg(0)),
