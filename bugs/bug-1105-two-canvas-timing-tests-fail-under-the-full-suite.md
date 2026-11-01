@@ -49,3 +49,6 @@ bound that does not depend on contention, or a test that runs alone).
 failed: "state-map: W=500: 19.13 ms; W=4000: 102.89 ms; x5.4" against "flat is <= x3". Batch
 `c60f81037` (1098, 1099, 832, 846, 847) touches no map removal. Run on that commit for 10 min
 at load 25 to 29: 4 of 4 passes. Same class as the three above.
+
+Also (full-suite record of main c6286e619, 2026-11-01, load 35-72): `rt_map_fifo_removal_flat::removing_the_oldest_key_is_flat_in_the_window_size`
+("map: W=500: 0.71 ms; W=4000: 2.22 ms; x3.1", bound x3) - the map twin of the listed field-map test.
