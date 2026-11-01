@@ -234,6 +234,51 @@ impl Encoder {
         Ok(())
     }
 
+    /// plan-171-F: `br_table src, dst, dst2, case…` — `adr t, T; add t, t, src,
+    /// lsl #2; br t; T: b case0; b case1; …`, the table the three dispatch words
+    /// address (`adr`'s offset is always 12). `t` is `dst`, or `dst2` when the
+    /// allocator gave `dst` the index's own register: `adr` writes `t` before
+    /// `add` reads `src`. Each entry is an ordinary `b` patch (imm26, ±128 MiB).
+    pub(super) fn emit_br_table(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
+        let names = ["src", "dst", "dst2"].map(|name| field(instruction, name));
+        let mut regs = [0u32; 3];
+        for (slot, name) in regs.iter_mut().zip(names) {
+            let name = name?;
+            if is_stack_pointer(&name) || name.starts_with('d') || name == "xzr" {
+                return Err(format!(
+                    "AArch64 br_table needs general-purpose registers, not '{name}'"
+                ));
+            }
+            *slot = u32::from(reg(&name)?);
+        }
+        let [src, dst, dst2] = regs;
+        if dst == dst2 {
+            return Err(format!(
+                "AArch64 br_table needs two distinct scratch registers, not x{dst} twice"
+            ));
+        }
+        let scratch = if dst == src { dst2 } else { dst };
+        // adr Xt, #12 (immlo = 0, immhi = 3).
+        self.emit_word(0x1000_0060 | scratch)?;
+        // add Xt, Xt, Xsrc, lsl #2.
+        self.emit_word(0x8b00_0800 | (src << 16) | (scratch << 5) | scratch)?;
+        // br Xt.
+        self.emit_word(0xd61f_0000 | (scratch << 5))?;
+        let cases: Vec<String> = instruction
+            .fields
+            .iter()
+            .filter(|(key, _)| *key == "case")
+            .map(|(_, value)| value.render())
+            .collect();
+        if cases.is_empty() {
+            return Err("AArch64 br_table has no case".to_string());
+        }
+        for case in cases {
+            self.emit_label_branch("b", case)?;
+        }
+        Ok(())
+    }
+
     /// plan-171-B: `cbz`/`cbnz Xt, label` (`sf 011010 op imm19 Rt`, X form) and
     /// `tbz`/`tbnz Rt, #bit, label` (`b5 011011 op b40 imm14 Rt`). The register
     /// and bit are written now; [`Encoder::patch_labels`] ORs the displacement

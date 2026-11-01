@@ -882,12 +882,39 @@ pub(crate) fn run(
         } else {
             None
         };
+        // plan-171-F: a `br_table` that reads a register can evict too, and it
+        // has no fall-through at all — the restores emitted after it never run.
+        // Route each distinct `case` through its own restoring edge block.
+        let mut table_edges: Vec<(String, String)> = Vec::new();
+        if !evictions.is_empty() && substituted.op == CodeOp::BrTable {
+            for (name, operand) in substituted.fields.iter_mut() {
+                if *name != "case" {
+                    continue;
+                }
+                let target = operand.rendered().into_owned();
+                let edge = match table_edges.iter().find(|(original, _)| *original == target) {
+                    Some((_, edge)) => edge.clone(),
+                    None => {
+                        let edge = fresh_label(
+                            &mut label_names,
+                            &format!("ra_evict_{i}_case{}", table_edges.len()),
+                        );
+                        table_edges.push((target, edge.clone()));
+                        edge
+                    }
+                };
+                *operand = Operand::from(edge.as_str());
+            }
+        }
+        // Nothing after a `br_table` runs: its scratch defs are dead (no store)
+        // and its restores live on the case edges above.
+        let is_table = substituted.op == CodeOp::BrTable;
         out.push(substituted);
         just_stored = None;
         for &v in &def_spilled {
             // A rematerialized value is never reloaded from its slot, so the
             // store is dead.
-            if remat.contains_key(&v) {
+            if remat.contains_key(&v) || is_table {
                 continue;
             }
             let (name, pi) = scratch_for[&v];
@@ -898,8 +925,17 @@ pub(crate) fn run(
                 just_stored = Some((v, name, pi, i));
             }
         }
-        for (victim, slot) in evictions.iter().rev() {
-            out.push(model.emit_reload(class, victim, evict_base + slot * slot_bytes));
+        if !is_table {
+            for (victim, slot) in evictions.iter().rev() {
+                out.push(model.emit_reload(class, victim, evict_base + slot * slot_bytes));
+            }
+        }
+        for (target, edge) in table_edges {
+            out.push(CodeInstruction::new("label").field("name", edge));
+            for (victim, slot) in evictions.iter().rev() {
+                out.push(model.emit_reload(class, victim, evict_base + slot * slot_bytes));
+            }
+            out.push(CodeInstruction::new("b").field("target", target));
         }
         if let Some((target, taken, join)) = taken_edge {
             // Fall-through (restored above) skips the taken-edge block.

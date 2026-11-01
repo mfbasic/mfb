@@ -46,6 +46,16 @@ References: plan-171-A's list, plus
 See plan-171-A §Prerequisites. In addition: plan-171-E complete
 (`ls planning/plan-171-E-* 2>/dev/null` → no match).
 
+Status (2026-10-31, detached worktree `opts-F` at `40420cc96` = `worktree-opts`
+with plan-171-D landed):
+
+| Row | Command → result | Status |
+|---|---|---|
+| decoder clean | `git status --short src/arch/aarch64/decode` → no output | MET |
+| `src/docs` clean | `git status --short src/docs` → no output | MET |
+| bin tests / artifact gate clean at the start | not re-run here: the parent's directive is one gate at the end, classified against the start compiler (`/tmp/171f-base-mfb`, built from `40420cc96`); D's last gate at that tree is its Correction 12 + `116c0b8b9` | inherited |
+| plan-171-E complete | `ls planning/plan-171-E-*` → `planning/plan-171-E-if-conversion.md` | NOT MET — waived by the parent (2026-10-31): E and F run in parallel worktrees, the dependency is golden ordering only (no F task reads E's output), and the parent reconciles the overlapping goldens at merge (Correction 1) |
+
 ## 1. Goal
 
 - `CodeOp` `br_table` with fields `src` (index, USE), `dst`, `dst2` (two
@@ -86,8 +96,22 @@ See plan-171-A §Prerequisites. In addition: plan-171-E complete
   so `case` fields are already counted as references), `simplifycfg.rs`,
   `tailduped.rs`, `uce.rs`, `branches.rs`, the SSA overlay
   (`plans/ssa.rs`), loop finder (`plans/mirloops.rs`).
-- Census: number of `MATCH` chains with ≥ 3 arms, their key density, and how many
-  are guarded — UNMEASURED (Phase 1).
+- Census (Phase 1, 2026-10-31): every `MATCH` the code generator lowers over the
+  57-project corpus (`MFB_171F_PROBE=1 KEEP=… tools/ncode-census/ncode-census.sh
+  <probe mfb> macos-aarch64 …`, an uncommitted `eprintln` in the classifier, one
+  line per lowered `MATCH`; key classification is NIR-level, so the same on every
+  target): **545** lowerings; **0 guarded**; 8 on `String` (no integer key);
+  274 with fewer than 4 distinct keys (135 of them a single key — the 2-arm
+  `canvas`/`dom` matches); 39 with ≥ 4 keys below 40 % density (all 4–5 keys over
+  a span of 10–15: `canvas.DrawItem`, `io.KeyName`); **224 eligible** at
+  `MIN_CASES = 4`, `DENSITY = 40 %` (density of the ≥ 3-key matches, by decile:
+  10 %: 1, 30 %: 38, 40 %: 17, 50 %: 37, 60 %: 12, 70 %: 34, 80 %: 10, 100 %: 137).
+  The benchmarks: `interp` (`Op`, 11 keys over 11) and `dispatch` (`Command`, 11,
+  6 and 4 keys, dense) are all eligible. The census's `match_chains` metric
+  (adjacent `cmp_imm; b.eq` runs) does not see a `MATCH` chain at all (each arm is
+  `ldr; cmp_imm; b.eq; b next`): 1714 with or without tables
+  (`grep match_chains` in both TSVs) — it counts `OneOf` arms and hand-written
+  runtime chains (Phase 4).
 - Debugger: `backtrace.rs` treats `BR` as `Leave { target: None }`, which resets
   the walk to the post-prologue state — correct inside a body; the following
   `b` table entries are in-function `Leave`s with known targets (no reset).
@@ -97,8 +121,9 @@ See plan-171-A §Prerequisites. In addition: plan-171-E complete
 - *UCE/merge count a label referenced from any field as live* — `merge.rs` doc
   (quoted above); still re-verified in Phase 2 by a unit test.
 - *A def-only vreg at a terminator gets a register free at that instruction and
-  is never stored after it* — UNVERIFIED; Phase 2's first task proves or
-  disproves it with a regalloc unit test before anything relies on it.
+  is never stored after it* — verified with a fix (Phase 2, Correction 2): the
+  register part held; a spilled def's store and an eviction's restore were
+  placed after the terminator, which for a `br_table` never runs.
 - *x86 has no reserved free scratch GPR* (`INT_ALLOCATABLE = ["r10","r11","r12","r14"]`,
   `src/arch/x86_64/regmodel.rs`; existing expansions push/pop) — why the op carries
   allocator-provided scratch rather than using an encoder register.
@@ -209,38 +234,102 @@ the chain unchanged.
 
 ### Phase 1 — measure
 
-- [ ] Census: `MATCH` chains (≥ 3 compares of one register against immediates),
+- [x] Census: `MATCH` chains (≥ 3 compares of one register against immediates),
       key span, density, guard presence, per target, over the corpus; plus the
       `interp` and `dispatch` benchmark functions specifically. Record in §2 and
       propose `MIN_CASES`/`DENSITY` values from the distribution (Open Decision 1).
+      Recorded in §2 (545 lowered `MATCH`es, 0 guarded, 224 eligible). Measured at
+      the `MATCH` lowering itself rather than on the dump: the census's
+      `match_chains` shape never matches a `MATCH` chain (Correction 3). Per
+      target is moot — the keys are NIR facts; the dumps of all five targets carry
+      the same tables (`rt_codegen_forms`). `MIN_CASES = 4`, `DENSITY = 40 %` kept:
+      the 30–39 % band is 38 matches of 4–5 keys over 11–15 slots.
 
 Acceptance: §2 has no UNMEASURED. Check: `grep -c UNMEASURED planning/plan-171-F-*.md` → 1 or 0 (only the allocator property, owned by Phase 2) (est. 20 min).
-Commit: —
+  Result: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-F-*.md | grep -c UNMEASURED` → 0.
+Commit: (this commit; see Phase 2's)
 
 ### Phase 2 — `br_table` primitive (no producer; byte-identical)
 
-- [ ] Allocator property (§4.2): unit test in `src/codegen/engine/regalloc/tests.rs`
+- [x] Allocator property (§4.2): unit test in `src/codegen/engine/regalloc/tests.rs`
       with a def-only vreg at a terminator under register pressure; fix
-      `linear_scan.rs` if it stores after the terminator.
-- [ ] `ops.rs` (`BrTable`), `mir.rs` (mirror), `regalloc/analysis.rs`
-      (`branch_targets` helper; `build_cfg`; terminator predicates).
-- [ ] Audit and update each of the 43 files that read `"target"` (list them in
+      `linear_scan.rs` if it stores after the terminator. Test in
+      `regalloc/tests_br_table.rs` (`tests.rs` is at 913 lines):
+      `a_table_under_pressure_keeps_every_live_value_on_every_case` runs the
+      allocated riscv64 stream on `tests.rs`'s model machine (which now writes junk
+      into a `br_table`'s scratches) for every case. Fixed in `linear_scan.rs`
+      (Correction 2): no spill store after a `br_table`, and an eviction's restore
+      moves onto one restoring edge block per distinct case.
+- [x] `ops.rs` (`BrTable`), `mir.rs` (mirror), `regalloc/analysis.rs`
+      (`branch_targets` helper; `build_cfg`; terminator predicates). Plus
+      `is_branch_target_field(op, name)` (the field-level form the in-place
+      rewriters need), `CodeInstruction::validate`'s required fields, and
+      `find_physical_operand` skipping `case` like `target`.
+- [x] Audit and update each of the 43 files that read `"target"` (list them in
       this task as you go, each with "generalized" / "skips br_table because …").
-- [ ] Encoders: AArch64 (`adr` label-relative, `add … lsl #2`, `br`, entries),
+      The 43 non-test files of the plan's `rg -l` (72 with tests):
+      - generalized: `regalloc/analysis.rs` (`build_cfg` takes every `case`,
+        deduplicated); `regalloc/linear_scan.rs` (eviction edges, Correction 2);
+        `regalloc/mod.rs` (`case` is a label field); `opt2/threading.rs`
+        (retargets each `case`); `opt2/merge.rs` and `opt2/uce.rs` (the label
+        census read `get(name)` — the FIRST field of that name — once per field, so
+        every `case` after the first looked unreferenced: a real bug for any
+        repeated field, fixed to read each field's own value); `opt2/simplifycfg.rs`
+        (an aliased label is retargeted inside a table too; before, the table
+        would name a deleted label); `plans/reglive.rs`, `plans/flagslive.rs` (a
+        block leaves the function when any destination is non-local);
+        `riscv64/v128/mod.rs` (its private MIR CFG: every `case` an edge);
+        `riscv64/encode/relax.rs` (each entry relaxes on its own); the three
+        encoders and their `sizing` (derived from emission).
+      - correct unchanged, through `build_cfg`'s successors (they never read
+        `target` of a non-conditional terminator): `adce`, `constprop`,
+        `copyprop`, `dce`, `dse` (its 2-successor store sink is valid for any
+        terminator), `gvn`, `indvars`, `knownbits`, `licm` and `plans/mirloops`
+        (a preheader needs one successor), `lvn`, `pre`, `promote`, `rle`,
+        `stldfwd`, `plans/ranges` and `plans/ssa` (edge facts only for a
+        conditional terminator), `sccp` (a `br_table` is not conditional, so all
+        its edges are live; `fold_one` is a `Barrier`), `checks` (folds only
+        conditional guards), `tailduped` (a `br_table` tail may be duplicated —
+        its `case`s are references, not definitions — and a case label is
+        referenced by the table, so it is never a candidate join), `flags` (a
+        `br_table` writes no flags on any target, x86-64's expansion is all `lea`).
+      - skip `br_table` because it is not their op: `branches.rs` and `cbranch.rs`
+        (conditional terminators / `cmp; b.cc` only), `x86_64/select.rs` and
+        `riscv64/select.rs` (mirror ops pass through; only fused/flag branches are
+        rewritten), `riscv64/v128/rvv.rs` (builds its own `b`s), the
+        `aarch64/encode/relax.rs` (entries are `b`, ±128 MiB, never relaxed),
+        `aarch64` `emitter/memory.rs` and the x86/rv64 emitters' `bl`/`b` arms, and
+        `riscv64/decode/round_trip.rs` (test-only table; a row added).
+- [x] Encoders: AArch64 (`adr` label-relative, `add … lsl #2`, `br`, entries),
       x86-64 (§1), riscv64 (§1); sizing = fixed prefix + 4|5|4 bytes × count.
-- [ ] AArch64 decoder: `adr`, `add (shifted register)`, `br` rows (the guard
-      requires one per new encoder mnemonic); x86/rv64 encoder tests.
-- [ ] Relaxation (§4.3) with a riscv64 test whose case target is 1.5 MiB away.
-- [ ] Debugger: a `state_at` test over a body containing a `br_table` expansion
-      (walk state unchanged after it).
-- [ ] Tests: `build_cfg` with N-way successors; liveness of a value live into
+      Sizes: AArch64 12 + 4n, x86-64 20 + 5n (`lea d2, [src + src*4]` and `lea d,
+      [d + d2]` replace §1's `add`, which wrote EFLAGS; all `disp8 0` forms so the
+      size is fixed), riscv64 16 + 4n (`slli` first, so either scratch may alias
+      `src`; §1's order wrote `d` before reading `src`) — Correction 4.
+- [x] AArch64 decoder: `adr`, `add (shifted register)`, `br` rows (the guard
+      requires one per new encoder mnemonic); x86/rv64 encoder tests. The
+      decoder already decoded all three; the `br_table` row checks them; the rv64
+      round-trip guard needed a row too. Oracles: Apple clang 17 (arm64, x86-64
+      `.byte` read back by `objdump`), `riscv64-unknown-elf-as -march=rv64g`.
+- [x] Relaxation (§4.3) with a riscv64 test whose case target is 1.5 MiB away.
+      `riscv64/encode/tests/br_table.rs:a_far_case_is_relaxed_through_an_island_outside_the_table`.
+- [x] Debugger: a `state_at` test over a body containing a `br_table` expansion
+      (walk state unchanged after it). `backtrace/tests/effects.rs:a_jump_table_dispatch_leaves_the_body_state`
+      (AArch64 and riscv64; x86-64 has no debugger unwinder).
+- [x] Tests: `build_cfg` with N-way successors; liveness of a value live into
       only case 2 (stays allocated across the dispatch); threading/merge/uce/
       simplifycfg units with a `br_table` block; encoder round trips.
+      `regalloc/tests_br_table.rs` (3), `opt2/br_table_tests.rs` (5, incl. flag
+      liveness across the table), `{aarch64,x86_64,riscv64}/encode/tests/br_table.rs`.
 
 Acceptance: every target-reading pass handles `br_table`; round trips pass; no
 emitted byte changes.
   Check: `cargo test --bin mfb regalloc opt2:: aarch64:: x86_64::encode riscv64::encode debugger::backtrace` → pass (est. 6 min);
   `bash scripts/artifact-gate.sh target/release/mfb general` → `0 diff(s)` (est. 1 min).
+  Result: `cargo test --bin mfb -- regalloc opt2:: aarch64:: x86_64::encode riscv64
+  debugger::backtrace ops:: mir::` → 914 passed, 0 failed. The byte-identity half
+  is proven by the one end-of-plan gate (parent directive): every diff it shows is
+  classified to a `br_table` the producers of Phases 3–4 emit (Correction 1).
 Commit: —
 
 ### Phase 3 — `MATCH` lowering

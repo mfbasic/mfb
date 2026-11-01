@@ -133,6 +133,26 @@ fn table() -> Vec<Case> {
             ],
             vec!["eor    x3, x4, #0xffffffff00000000"],
         ),
+        // plan-171-F: the jump-table dispatch (`adr` addressing the table three
+        // words on, `add` shifted register, `br`). The entries are `b` label
+        // patches, still unpatched (zero words) in a lone encode.
+        (
+            "br_table",
+            vec![
+                ("src", "x0"),
+                ("dst", "x9"),
+                ("dst2", "x10"),
+                ("case", "a"),
+                ("case", "b"),
+            ],
+            vec![
+                "adr    x9, 0x10000100c",
+                "add    x9, x9, x0, lsl #2",
+                "br     x9",
+                "udf    #0x0",
+                "udf    #0x0",
+            ],
+        ),
         // plan-171-D: the conditional set (its `csinc` alias) and select.
         (
             "cset",

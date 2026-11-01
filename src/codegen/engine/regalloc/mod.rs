@@ -158,7 +158,7 @@ pub(crate) fn find_physical_operand(instructions: &[CodeInstruction]) -> Option<
             // spelled like a register (`ra`, `gp`, `s0`, `w0`, `q3`) must not be
             // misreported as a zero-physical-register regression. Registers never
             // use these field names, so skipping them cannot mask a real leak.
-            if matches!(*name, "target" | "name") {
+            if matches!(*name, "target" | "name" | "case") {
                 continue;
             }
             // A virtual-register sentinel (`%vN`/`%fN`) can never name a physical
@@ -394,3 +394,5 @@ pub(crate) fn int_physical_index(name: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_br_table;

@@ -65,6 +65,9 @@ pub(crate) mod tailduped;
 pub(crate) mod threading;
 pub(crate) mod uce;
 
+#[cfg(test)]
+mod br_table_tests;
+
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::mir::Backend;
 use crate::codegen::engine::operand::Operand;

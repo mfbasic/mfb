@@ -60,13 +60,13 @@ pub(crate) fn merge_blocks(instructions: &mut Vec<CodeInstruction>) {
         if !keep[i] {
             continue;
         }
-        for (name, _) in &instruction.fields {
+        // Each field's own value: a `br_table` repeats its `case` field, and
+        // `get(name)` would read the first entry every time (plan-171-F).
+        for (name, value) in &instruction.fields {
             if instruction.op == CodeOp::Label && *name == "name" {
                 continue; // a label's own name is a definition, not a reference
             }
-            if let Some(value) = instruction.get(name) {
-                referenced.insert(value);
-            }
+            referenced.insert(value.render());
         }
     }
     for (i, instruction) in instructions.iter().enumerate().skip(1) {

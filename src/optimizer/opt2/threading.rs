@@ -23,7 +23,7 @@ use std::collections::HashMap;
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
-use crate::codegen::engine::regalloc::analysis::is_block_terminator;
+use crate::codegen::engine::regalloc::analysis::{is_block_terminator, is_branch_target_field};
 use crate::codegen::engine::types::CodeInstruction;
 
 /// Run the jump-threading row over one function's selected stream, in place.
@@ -68,8 +68,11 @@ pub(crate) fn thread_jumps(instructions: &mut [CodeInstruction]) {
         if !is_block_terminator(instruction.op) {
             continue;
         }
+        let op = instruction.op;
+        // Every destination field: a `b`'s `target`, each `case` of a
+        // `br_table` (plan-171-F — hop collapsing is valid per entry).
         for (name, value) in instruction.fields.iter_mut() {
-            if *name != "target" {
+            if !is_branch_target_field(op, name) {
                 continue;
             }
             let target = value.rendered().into_owned();

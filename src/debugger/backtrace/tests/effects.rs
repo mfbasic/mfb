@@ -152,3 +152,54 @@ fn simd_and_word_saves_and_indirect_branches() {
     // stp w0, w1, [sp] is neither a frame move nor a save of fp or lr.
     assert_eq!(state(&[0x2900_07e0]), FrameState::ENTRY);
 }
+
+/// plan-171-F: a `MATCH` jump table inside a body — AArch64 `adr; add …, lsl
+/// #2; br`, the `b` entries, then a case — leaves the body's frame state
+/// unchanged: `br` is a `Leave` with no known target (the post-prologue state,
+/// which the body already has) and every entry a `Leave` inside the function.
+/// riscv64's `slli; auipc; add; jalr zero, 12(t1); jal…` reads the same. Words
+/// are the encoder's, checked against clang 17 / `riscv64-unknown-elf-as`.
+#[test]
+fn a_jump_table_dispatch_leaves_the_body_state() {
+    const SUB_SP_0X150: u32 = 0xd105_43ff;
+    const TABLE: [u32; 6] = [
+        0x1000_0069,
+        0x8b00_0929,
+        0xd61f_0120,
+        0x1400_0003,
+        0x1400_0003,
+        0x1400_0001,
+    ];
+    let body = FrameState {
+        sp: Some(-0x150),
+        lr: Some(-0x150),
+        ..FrameState::ENTRY
+    };
+    let mut words = vec![SUB_SP_0X150, STR_X30_SP, MOV_X0_X1];
+    assert_eq!(state(&words), body);
+    for word in TABLE {
+        words.push(word);
+        assert_eq!(state(&words), body, "after {word:#010x}");
+    }
+    words.push(MOV_X0_X1);
+    assert_eq!(state(&words), body);
+
+    let riscv = [
+        "ff010113", "00113023", "00251393", "00000317", "00730333", "00c30067", "0080006f",
+        "0080006f",
+    ];
+    let rv_body = FrameState {
+        sp: Some(-16),
+        lr: Some(-16),
+        ..FrameState::ENTRY
+    };
+    for end in 2..=riscv.len() {
+        let pc = 0x4000 + 4 * end as u64;
+        assert_eq!(
+            super::riscv64_state(&riscv, 0x4000, 0x100, pc),
+            rv_body,
+            "riscv64 after {} words",
+            end
+        );
+    }
+}

@@ -101,6 +101,33 @@ fn jal_offset_within(op: CodeOp) -> Option<usize> {
     }
 }
 
+/// Every label-relative `jal` an instruction encodes: `(byte offset of the jal
+/// within the instruction, index of the field naming its label)`. A `br_table`
+/// (plan-171-F) carries one per `case`, after its 16-byte dispatch; each entry
+/// relaxes on its own, through an island placed outside the table, so the table
+/// stays contiguous.
+fn jals_within(instruction: &CodeInstruction) -> Vec<(usize, usize)> {
+    if instruction.op == CodeOp::BrTable {
+        return instruction
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|(_, (key, _))| *key == "case")
+            .enumerate()
+            .map(|(entry, (field, _))| (16 + 4 * entry, field))
+            .collect();
+    }
+    let Some(within) = jal_offset_within(instruction.op) else {
+        return Vec::new();
+    };
+    instruction
+        .fields
+        .iter()
+        .position(|(key, _)| *key == "target")
+        .map(|field| vec![(within, field)])
+        .unwrap_or_default()
+}
+
 /// Rewrite every out-of-`imm20`-range `jal` in the plan into a hop chain so the
 /// whole plan encodes. A strict no-op — the instruction stream is left
 /// byte-for-byte unchanged — when every jump already fits, which is the case for
@@ -133,23 +160,20 @@ fn island(hop: &str, over: &str, far: &str) -> Vec<CodeInstruction> {
 
 /// Point an already-built branch at a different label. The op keeps every other
 /// field (`rv.br` carries `lhs`/`rhs`/`cond`, which must survive), so this
-/// rewrites the `target` entry in place rather than rebuilding the instruction.
+/// rewrites the one label field in place rather than rebuilding the instruction.
 ///
-/// Only a [`FarJump`] is retargeted, and a jump is collected as one only after
-/// its `target` field was read, so the field is always there.
-fn retarget(instruction: &mut CodeInstruction, target: &str) {
-    let (_, value) = instruction
-        .fields
-        .iter_mut()
-        .find(|(key, _)| *key == "target")
-        .expect("a far jump was collected by its `target` field");
-    *value = Operand::Raw(target.into());
+/// Only a [`FarJump`] is retargeted, and a jump is collected with the index of
+/// the field it read its label from, so the field is always there.
+fn retarget(instruction: &mut CodeInstruction, field: usize, target: &str) {
+    instruction.fields[field].1 = Operand::Raw(target.into());
 }
 
 /// A jump this round has to relax: where its `jal` sits, where it is going, and
 /// the instruction index that carries it.
 struct FarJump {
     index: usize,
+    /// Which field of the instruction names the label (a `br_table` has many).
+    field: usize,
     /// Byte offset of the `jal` word itself (not of the instruction).
     jal_at: isize,
     /// Byte offset of the target label.
@@ -200,29 +224,27 @@ fn relax_function(
         // Collect every label-relative `jal` whose target sits outside imm20 reach.
         let mut far: Vec<FarJump> = Vec::new();
         for (index, instruction) in instructions.iter().enumerate() {
-            let Some(within) = jal_offset_within(instruction.op) else {
-                continue;
-            };
             // The offset walk above sized every instruction by encoding it, and the
-            // emitter refuses a `b`/`rv.br` with no `target` field, so it is present.
-            let target = instruction
-                .get("target")
-                .expect("instruction_size refused a jump without a target");
-            // An unresolved target is left for the encoder to diagnose (it owns the
-            // "label does not resolve" error); relaxation only moves targets that
-            // exist.
-            let Some(&target_at) = labels.get(&target) else {
-                continue;
-            };
-            let jal_at = offsets[index] + within as isize;
-            let delta = target_at - jal_at;
-            if delta < -JAL_LIMIT || delta >= JAL_LIMIT {
-                far.push(FarJump {
-                    index,
-                    jal_at,
-                    target_at,
-                    target,
-                });
+            // emitter refuses a jump with no label field, so each one is present.
+            for (within, field) in jals_within(instruction) {
+                let target = instruction.fields[field].1.render();
+                // An unresolved target is left for the encoder to diagnose (it owns
+                // the "label does not resolve" error); relaxation only moves targets
+                // that exist.
+                let Some(&target_at) = labels.get(&target) else {
+                    continue;
+                };
+                let jal_at = offsets[index] + within as isize;
+                let delta = target_at - jal_at;
+                if delta < -JAL_LIMIT || delta >= JAL_LIMIT {
+                    far.push(FarJump {
+                        index,
+                        field,
+                        jal_at,
+                        target_at,
+                        target,
+                    });
+                }
             }
         }
 
@@ -302,7 +324,7 @@ fn relax_function(
             let distance = (jump.target_at - jump.jal_at).abs();
             let index = ((distance / HOP) as usize).min(ladder.rungs.len());
             let label = ladder.rungs[index - 1].clone();
-            retarget(&mut instructions[jump.index], &label);
+            retarget(&mut instructions[jump.index], jump.field, &label);
         }
 
         // Apply every insertion in a single rebuild. Splicing one at a time is

@@ -108,6 +108,16 @@ fn u_type(imm20: u32, rd: u32, opcode: u32) -> u32 {
     ((imm20 & 0xfffff) << 12) | (rd << 7) | opcode
 }
 
+/// plan-171-F: a `br_table`'s `case` labels, in index order.
+pub(super) fn br_table_cases(instruction: &CodeInstruction) -> Vec<String> {
+    instruction
+        .fields
+        .iter()
+        .filter(|(key, _)| *key == "case")
+        .map(|(_, value)| value.render())
+        .collect()
+}
+
 fn j_type(imm: i32, rd: u32, opcode: u32) -> u32 {
     let imm = imm as u32;
     let b20 = (imm >> 20) & 0x1;
@@ -296,6 +306,7 @@ impl Encoder {
             "rv.vop" => self.emit_rv_vop(instruction),
             "rv.br" => self.emit_rv_br(instruction),
             "tbz" | "tbnz" => self.emit_rv_bit_branch(instruction),
+            "br_table" => self.emit_br_table(instruction),
             "adrp" => self.emit_auipc_ref(r("dst")?, field(instruction, "symbol")?.into_owned()),
             "add_pageoff" => self.emit_pageoff(r("dst")?, field(instruction, "symbol")?.into_owned()),
             // --- FP scalar (Phase 2) ---
@@ -879,6 +890,35 @@ impl Encoder {
 
     /// Emit a `jal rd, <label>` whose displacement is patched once label offsets
     /// are known.
+    /// plan-171-F: `br_table src, dst, dst2, case…` — `slli dst2, src, 2;
+    /// auipc dst, 0; add dst, dst, dst2; jalr zero, 12(dst)`, then one `jal zero,
+    /// case` per entry (the table starts 16 bytes in, 12 past the `auipc`).
+    /// `src` is read first, so either scratch may alias it; the two scratches
+    /// must differ. Each entry is an ordinary label-relative `jal`
+    /// (`relax_rv64_branches` keeps every one in reach).
+    fn emit_br_table(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
+        let src = u32::from(reg(field(instruction, "src")?)?);
+        let index = u32::from(reg(field(instruction, "dst2")?)?);
+        let address = u32::from(reg(field(instruction, "dst")?)?);
+        if index == address || address == u32::from(ZERO) || index == u32::from(ZERO) {
+            return Err(format!(
+                "rv64 br_table needs two distinct scratch registers, not x{address}/x{index}"
+            ));
+        }
+        self.emit_word(i_type(2, src, 0b001, index, OP_IMM))?;
+        self.emit_word(u_type(0, address, AUIPC))?;
+        self.emit_word(r_type(0, index, address, 0b000, address, OP))?;
+        self.emit_word(i_type(12, address, 0, u32::from(ZERO), JALR))?;
+        let cases = br_table_cases(instruction);
+        if cases.is_empty() {
+            return Err("rv64 br_table has no case".to_string());
+        }
+        for case in cases {
+            self.emit_jal_label(ZERO, case)?;
+        }
+        Ok(())
+    }
+
     fn emit_jal_label(&mut self, rd: u8, target: String) -> Result<(), String> {
         let offset = self.text.len();
         self.emit_word(j_type(0, rd as u32, JAL))?;

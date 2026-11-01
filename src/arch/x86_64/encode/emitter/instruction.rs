@@ -1135,6 +1135,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             instruction.op.mnemonic()
         )),
         "tbz" | "tbnz" => bit_test_branch(instruction),
+        "br_table" => br_table(instruction),
         // Still unsupported: fcvtas_v (nearest ties-away), sshl_v, ushl_v.
         other => Err(format!("x86 encode: unsupported op {other}")),
     }

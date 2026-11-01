@@ -33,7 +33,9 @@ use std::collections::HashMap;
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
-use crate::codegen::engine::regalloc::analysis::{build_cfg, is_block_terminator};
+use crate::codegen::engine::regalloc::analysis::{
+    build_cfg, is_block_terminator, is_branch_target_field,
+};
 use crate::codegen::engine::types::CodeInstruction;
 
 use super::plans::mark::conditional_terminator;
@@ -77,8 +79,12 @@ pub(crate) fn simplify(instructions: &mut Vec<CodeInstruction>) {
             if instruction.op == CodeOp::Label {
                 continue; // a label's own name is a definition
             }
+            let op = instruction.op;
+            // Every reference the dropped label can have: a branch's `target`,
+            // a `br_table`'s `case`s (plan-171-F), and — kept from before — a
+            // call's `target`, which never names a local label.
             for (name, operand) in instruction.fields.iter_mut() {
-                if *name != "target" {
+                if *name != "target" && !is_branch_target_field(op, name) {
                     continue;
                 }
                 if let Some(canonical) = alias.get(operand.rendered().as_ref()) {
