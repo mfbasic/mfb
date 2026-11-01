@@ -646,7 +646,9 @@ pub(crate) trait CodegenPlatform {
     /// Copy the saved terminal state at `base + original_offset` to
     /// `base + modified_offset`, then edit the copy into single-key raw mode:
     /// clear `ECHO`/`ICANON` in the local-flags field when requested and set
-    /// `VMIN=1`/`VTIME=0`. The caller has already snapshotted the original state
+    /// `VMIN=1`/`VTIME=0`. When canonical mode is kept, the kernel still edits
+    /// the line, so a POSIX backend sets `IUTF8` and its erase removes a whole
+    /// UTF-8 character rather than one byte (bug-1114). The caller has already snapshotted the original state
     /// (`tcgetattr` on POSIX) and applies the modified copy afterwards
     /// (`tcsetattr`); this method owns only the layout-specific edit. The seam is
     /// intent-level (47-E §4.1) because a `struct termios` and its per-field

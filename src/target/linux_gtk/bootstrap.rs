@@ -1052,7 +1052,7 @@ pub(super) fn emit_worker_shim(spec: &AppEntrySpec) -> Result<CodeFunction, Stri
 ///   immediately; no line buffering, no echo.
 /// - LINE_ECHO (`io::input`) / LINE_NOECHO (`io::readLine`): accumulate into the
 ///   line buffer; Enter commits `line + '\n'` to the pipe; Backspace drops the last
-///   byte; printable keys append (and echo into the transcript in LINE_ECHO).
+///   character (one UTF-8 scalar, bug-421); printable keys append (and echo into the transcript in LINE_ECHO).
 ///
 /// Committed bytes flow pipe -> fd 0 -> the reused console read helpers. Returns
 /// TRUE for keys it consumes, FALSE otherwise (so window shortcuts still work).

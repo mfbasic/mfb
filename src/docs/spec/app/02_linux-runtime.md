@@ -302,8 +302,9 @@ color (so 0 means "use default" and explicit black stays distinct). `BOLD_FLAG =
 and `term::on`). `_mfb_gtkapp_key_pressed` (main thread) handles RAW (hand the
 event to `_mfb_gtkapp_key_inject`, which writes its kitty-form bytes to the pipe
 immediately — `./mfb spec app console-io`), LINE modes (accumulate
-into `ST_LINE_BUF`; Enter commits `line + '\n'`; Backspace drops the last byte,
-byte-granular and ASCII-only; printable keys append and
+into `ST_LINE_BUF`; Enter commits `line + '\n'`; Backspace drops the last
+character — the trailing UTF-8 scalar, its lead byte and continuation bytes
+(bug-421), and in LINE_ECHO the matching transcript character; printable keys append and
 echo in LINE_ECHO). Special keyvals: `GDK_KEY_BACKSPACE = 65288`,
 `GDK_KEY_RETURN = 65293`, `GDK_KEY_KP_ENTER = 65421`. Returns TRUE for consumed
 keys, FALSE otherwise. [[src/target/linux_gtk/bootstrap.rs:emit_key_pressed_handler]]

@@ -150,7 +150,16 @@ because `END` is a reserved word.
 - **Keystrokes** (a keyboard source): text keys append their text, Backspace
   erases one scalar, Enter ends the line, and keys with no text, Escape and
   releases are skipped. This reads correctly whether a terminal's line discipline
-  committed the text or an `--app` window delivered key events.
+  committed the text or an `--app` window delivered key events. A terminal's
+  line discipline does its own erasing before the reader sees the line, so both
+  readers configure stdin for the read — `readLine` with echo off, `input` with
+  echo on — and set `IUTF8` (POSIX `c_iflag` bit 0x4000 on macOS and Linux)
+  while canonical mode stays on: the kernel's Backspace then removes a whole
+  UTF-8 character, not one byte (bug-1114). The saved settings are restored
+  when the read ends. The Windows console does its own cooked-mode editing
+  (`ENABLE_LINE_INPUT`) and hands `ReadFile` the line as UTF-8
+  (`SetConsoleCP(65001)`).
+  [[src/codegen/io/terminal/io_terminal.rs:emit_configure_stdin_terminal]]
 - **Data** (a pipe or a file): the bytes up to the next LF, a CR before it
   dropped, checked as UTF-8 as they arrive.
 

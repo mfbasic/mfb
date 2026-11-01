@@ -479,6 +479,18 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             ]);
             instructions.push(abi::store_u32(word, base_register, lflag_offset));
         }
+        if !disable_canonical {
+            // A line the kernel edits (canonical mode) is UTF-8 text: `IUTF8`
+            // (0o40000 = 0x4000 in the 4-byte `c_iflag` at offset 0) makes its erase
+            // remove a whole character rather than one byte (bug-1114). The saved
+            // original restores the caller's setting.
+            instructions.extend([
+                abi::load_u32(word, base_register, modified_offset),
+                abi::move_immediate(mask, "Integer", "16384"),
+                abi::or_registers(word, word, mask),
+                abi::store_u32(word, base_register, modified_offset),
+            ]);
+        }
         if disable_canonical {
             let cc_offset = modified_offset + 17;
             instructions.extend([
