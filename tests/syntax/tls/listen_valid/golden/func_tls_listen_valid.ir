@@ -135,14 +135,1091 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 18, "mutable": false, "name": "s1", "type": "tls.Listener", "value": { "kind": "call", "type": "tls.Listener", "target": "tls.listen", "args": [{ "kind": "const", "type": "String", "value": "127.0.0.1" }, { "kind": "const", "type": "Integer", "value": "8443" }, { "kind": "const", "type": "String", "value": "cert.pem" }, { "kind": "const", "type": "String", "value": "key.pem" }, { "kind": "const", "type": "Integer", "value": "128" }] } },
-    { "op": "bind", "line": 19, "mutable": false, "name": "s2", "type": "tls.Listener", "value": { "kind": "call", "type": "tls.Listener", "target": "tls.listen", "args": [{ "kind": "const", "type": "String", "value": "" }, { "kind": "const", "type": "Integer", "value": "8444" }, { "kind": "const", "type": "String", "value": "cert.pem" }, { "kind": "const", "type": "String", "value": "key.pem" }, { "kind": "const", "type": "Integer", "value": "128" }] } },
+    { "op": "bind", "line": 18, "mutable": false, "name": "s1", "type": "tls.Listener", "value": { "kind": "call", "type": "tls.Listener", "target": "#tls_listen", "args": [{ "kind": "const", "type": "String", "value": "127.0.0.1" }, { "kind": "const", "type": "Integer", "value": "8443" }, { "kind": "const", "type": "String", "value": "cert.pem" }, { "kind": "const", "type": "String", "value": "key.pem" }, { "kind": "const", "type": "Integer", "value": "128" }] } },
+    { "op": "bind", "line": 19, "mutable": false, "name": "s2", "type": "tls.Listener", "value": { "kind": "call", "type": "tls.Listener", "target": "#tls_listen", "args": [{ "kind": "const", "type": "String", "value": "" }, { "kind": "const", "type": "Integer", "value": "8444" }, { "kind": "const", "type": "String", "value": "cert.pem" }, { "kind": "const", "type": "String", "value": "key.pem" }, { "kind": "const", "type": "Integer", "value": "128" }] } },
     { "op": "eval", "line": 20, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "serveOnce", "args": [{ "kind": "local", "name": "s1" }] }] }] } },
     { "op": "bind", "line": 21, "mutable": false, "name": "timed", "type": "tls.Socket", "value": { "kind": "call", "type": "tls.Socket", "target": "tls.accept", "args": [{ "kind": "local", "name": "s2" }, { "kind": "const", "type": "Integer", "value": "5000" }] } },
     { "op": "eval", "line": 22, "value": { "kind": "call", "type": "Nothing", "target": "tls.close", "args": [{ "kind": "local", "name": "timed" }] } },
     { "op": "eval", "line": 23, "value": { "kind": "call", "type": "Nothing", "target": "tls.closeListener", "args": [{ "kind": "local", "name": "s1" }] } },
     { "op": "eval", "line": 24, "value": { "kind": "call", "type": "Nothing", "target": "tls.closeListener", "args": [{ "kind": "local", "name": "s2" }] } },
     { "op": "return", "line": 25, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  },
+  {
+    "name": "#tls_listen",
+    "line": 15,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "host", "line": 15, "type": "String", "default": null },
+    { "name": "port", "line": 15, "type": "Integer", "default": null },
+    { "name": "certPath", "line": 15, "type": "String", "default": null },
+    { "name": "keyPath", "line": 15, "type": "String", "default": null },
+    { "name": "backlog", "line": 15, "type": "Integer", "default": null }
+    ],
+    "returns": "tls.Listener",
+    "body": [
+    { "op": "bind", "line": 16, "mutable": false, "name": "pem", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_readKeyFile", "args": [{ "kind": "local", "name": "keyPath" }] } },
+    { "op": "bind", "line": 17, "mutable": false, "name": "block", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_keyBlock", "args": [{ "kind": "local", "name": "pem" }] } },
+    { "op": "bind", "line": 18, "mutable": true, "name": "kind", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 19, "mutable": true, "name": "pkcs8", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 20, "mutable": true, "name": "legacy", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 21, "mutable": true, "name": "form", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "if",
+      "line": 22,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "block" }] }, "right": { "kind": "const", "type": "Integer", "value": "3" } },
+      "then": [
+      { "op": "assign", "line": 23, "name": "form", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "block" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 25,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "form" }, "right": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } },
+      "then": [
+      { "op": "fail", "line": 28, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050007" }, { "kind": "call", "type": "String", "target": "#tls_unsupportedMessage", "args": [{ "kind": "local", "name": "keyPath" }] }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/tls_listen.mfb" }, { "kind": "const", "type": "Integer", "value": "28" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 30,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "form" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "form" }, "right": { "kind": "const", "type": "Integer", "value": "9" } } },
+      "then": [
+      { "op": "assign", "line": 31, "name": "pkcs8", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_toPkcs8", "args": [{ "kind": "local", "name": "form" }, { "kind": "call", "type": "List OF Byte", "target": "#tls_base64", "args": [{ "kind": "local", "name": "pem" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "block" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "block" }, { "kind": "const", "type": "Integer", "value": "2" }] }] }] } },
+      { "op": "assign", "line": 32, "name": "kind", "value": { "kind": "call", "type": "Integer", "target": "#tls_keyKind", "args": [{ "kind": "local", "name": "pkcs8" }] } },
+      {
+        "op": "if",
+        "line": 33,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "kind" }, "right": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } },
+        "then": [
+        { "op": "fail", "line": 34, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050007" }, { "kind": "call", "type": "String", "target": "#tls_unsupportedMessage", "args": [{ "kind": "local", "name": "keyPath" }] }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/tls_listen.mfb" }, { "kind": "const", "type": "Integer", "value": "34" }, { "kind": "const", "type": "Integer", "value": "12" }] }] } }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "op": "if",
+        "line": 36,
+        "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "kind" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+        "then": [
+        { "op": "assign", "line": 37, "name": "legacy", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_toLegacy", "args": [{ "kind": "local", "name": "kind" }, { "kind": "local", "name": "pkcs8" }] } }
+        ],
+        "else": [
+        ]
+      }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 40, "value": { "kind": "call", "type": "tls.Listener", "target": "tls.listenKey", "args": [{ "kind": "local", "name": "host" }, { "kind": "local", "name": "port" }, { "kind": "local", "name": "certPath" }, { "kind": "local", "name": "kind" }, { "kind": "local", "name": "pkcs8" }, { "kind": "local", "name": "legacy" }, { "kind": "local", "name": "backlog" }] } }
+    ]
+  },
+  {
+    "name": "#tls_unsupportedMessage",
+    "line": 43,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "keyPath", "line": 43, "type": "String", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "return", "line": 44, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "TLS server key type not supported (" }, "right": { "kind": "local", "name": "keyPath" } }, "right": { "kind": "const", "type": "String", "value": "); supported: RSA (PKCS#1 or PKCS#8), EC P-256 or P-384 (SEC1 or PKCS#8)" } } }
+    ]
+  },
+  {
+    "name": "#tls_readKeyFile",
+    "line": 48,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "path", "line": 48, "type": "String", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 49, "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 50, "mutable": false, "name": "$trap_res0", "type": "#Result OF List OF Byte", "value": { "kind": "callResult", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "bind", "line": 50, "mutable": true, "name": "$trap_val1", "type": "List OF Byte", "value": null },
+    {
+      "op": "if",
+      "line": 50,
+      "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res0" } },
+      "then": [
+      { "op": "assign", "line": 50, "name": "$trap_val1", "value": { "kind": "resultValue", "type": "List OF Byte", "value": { "kind": "local", "name": "$trap_res0" } } }
+      ],
+      "else": [
+      { "op": "return", "line": 51, "value": { "kind": "local", "name": "none" } }
+      ]
+    },
+    { "op": "bind", "line": 50, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "local", "name": "$trap_val1" } },
+    { "op": "return", "line": 53, "value": { "kind": "local", "name": "bytes" } }
+    ]
+  },
+  {
+    "name": "#tls_byte",
+    "line": 57,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "v", "line": 57, "type": "Integer", "default": null }
+    ],
+    "returns": "Byte",
+    "body": [
+    { "op": "return", "line": 58, "value": { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "call", "type": "Integer", "target": "bits.band", "args": [{ "kind": "local", "name": "v" }, { "kind": "const", "type": "Integer", "value": "255" }] }] } }
+    ]
+  },
+  {
+    "name": "#tls_at",
+    "line": 62,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 62, "type": "List OF Byte", "default": null },
+    { "name": "at", "line": 62, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    {
+      "op": "if",
+      "line": 63,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "at" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "at" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "b" }] } } },
+      "then": [
+      { "op": "return", "line": 64, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 66, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.getOr", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "at" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] }] } }
+    ]
+  },
+  {
+    "name": "#tls_int",
+    "line": 70,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "values", "line": 70, "type": "List OF Integer", "default": null },
+    { "name": "at", "line": 70, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 71, "value": { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "values" }, { "kind": "local", "name": "at" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }] } }
+    ]
+  },
+  {
+    "name": "#tls_slice",
+    "line": 75,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 75, "type": "List OF Byte", "default": null },
+    { "name": "start", "line": 75, "type": "Integer", "default": null },
+    { "name": "count", "line": 75, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 76, "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    {
+      "op": "if",
+      "line": 77,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "start" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "count" }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "start" }, "right": { "kind": "local", "name": "count" } }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "b" }] } } },
+      "then": [
+      { "op": "return", "line": 78, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 80, "value": { "kind": "call", "type": "List OF Byte", "target": "collections.mid", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "count" }] } }
+    ]
+  },
+  {
+    "name": "#tls_bytes",
+    "line": 83,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "values", "line": 83, "type": "List OF Integer", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 84, "mutable": true, "name": "out", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    {
+      "op": "forEach",
+      "line": 85,
+      "name": "v",
+      "type": "Integer",
+      "iterable": { "kind": "local", "name": "values" },
+      "body": [
+      { "op": "assign", "line": 86, "name": "out", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "local", "name": "v" }] }] } }
+      ]
+    },
+    { "op": "return", "line": 88, "value": { "kind": "local", "name": "out" } }
+    ]
+  },
+  {
+    "name": "#tls_matches",
+    "line": 92,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 92, "type": "List OF Byte", "default": null },
+    { "name": "at", "line": 92, "type": "Integer", "default": null },
+    { "name": "pattern", "line": 92, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    { "op": "bind", "line": 93, "mutable": true, "name": "j", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 94,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "j" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "pattern" }] } },
+      "body": [
+      {
+        "op": "if",
+        "line": 95,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "b" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "at" }, "right": { "kind": "local", "name": "j" } }] }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.getOr", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "j" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] }] } },
+        "then": [
+        { "op": "return", "line": 96, "value": { "kind": "const", "type": "Boolean", "value": "false" } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "assign", "line": 98, "name": "j", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 100, "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+    ]
+  },
+  {
+    "name": "#tls_find",
+    "line": 104,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 104, "type": "List OF Byte", "default": null },
+    { "name": "pattern", "line": 104, "type": "List OF Byte", "default": null },
+    { "name": "from", "line": 104, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 105, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "from" } },
+    {
+      "op": "while",
+      "line": 106,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "i" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "b" }] }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "pattern" }] } } },
+      "body": [
+      {
+        "op": "if",
+        "line": 107,
+        "condition": { "kind": "call", "type": "Boolean", "target": "#tls_matches", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "i" }, { "kind": "local", "name": "pattern" }] },
+        "then": [
+        { "op": "return", "line": 108, "value": { "kind": "local", "name": "i" } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "assign", "line": 110, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 112, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+    ]
+  },
+  {
+    "name": "#tls_keyBlock",
+    "line": 121,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "pem", "line": 121, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "List OF Integer",
+    "body": [
+    { "op": "bind", "line": 122, "mutable": false, "name": "none", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 123, "mutable": false, "name": "dashes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "const", "type": "String", "value": "-----" }] } },
+    { "op": "bind", "line": 124, "mutable": true, "name": "at", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 125,
+      "loop": "while",
+      "condition": { "kind": "const", "type": "Boolean", "value": "true" },
+      "body": [
+      { "op": "bind", "line": 126, "mutable": false, "name": "begin", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_find", "args": [{ "kind": "local", "name": "pem" }, { "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "const", "type": "String", "value": "-----BEGIN " }] }, { "kind": "local", "name": "at" }] } },
+      {
+        "op": "if",
+        "line": 127,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "begin" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+        "then": [
+        { "op": "return", "line": 128, "value": { "kind": "local", "name": "none" } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "bind", "line": 130, "mutable": false, "name": "labelStart", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "begin" }, "right": { "kind": "const", "type": "Integer", "value": "11" } } },
+      { "op": "bind", "line": 131, "mutable": false, "name": "labelEnd", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_find", "args": [{ "kind": "local", "name": "pem" }, { "kind": "local", "name": "dashes" }, { "kind": "local", "name": "labelStart" }] } },
+      {
+        "op": "if",
+        "line": 132,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "labelEnd" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+        "then": [
+        { "op": "return", "line": 133, "value": { "kind": "local", "name": "none" } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "bind", "line": 135, "mutable": false, "name": "label", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_slice", "args": [{ "kind": "local", "name": "pem" }, { "kind": "local", "name": "labelStart" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "labelEnd" }, "right": { "kind": "local", "name": "labelStart" } }] } },
+      { "op": "bind", "line": 136, "mutable": false, "name": "tail", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "const", "type": "String", "value": "PRIVATE KEY" }] } },
+      {
+        "op": "if",
+        "line": 137,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "label" }] }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "tail" }] } }, "right": { "kind": "call", "type": "Boolean", "target": "#tls_matches", "args": [{ "kind": "local", "name": "label" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "label" }] }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "tail" }] } }, { "kind": "local", "name": "tail" }] } },
+        "then": [
+        { "op": "bind", "line": 138, "mutable": false, "name": "bodyStart", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "labelEnd" }, "right": { "kind": "const", "type": "Integer", "value": "5" } } },
+        { "op": "bind", "line": 139, "mutable": false, "name": "endMarker", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "const", "type": "String", "value": "-----END " }] }, { "kind": "local", "name": "label" }] }, { "kind": "local", "name": "dashes" }] } },
+        { "op": "bind", "line": 140, "mutable": false, "name": "bodyEnd", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_find", "args": [{ "kind": "local", "name": "pem" }, { "kind": "local", "name": "endMarker" }, { "kind": "local", "name": "bodyStart" }] } },
+        {
+          "op": "if",
+          "line": 141,
+          "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "bodyEnd" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+          "then": [
+          { "op": "return", "line": 142, "value": { "kind": "local", "name": "none" } }
+          ],
+          "else": [
+          ]
+        },
+        { "op": "return", "line": 144, "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "call", "type": "Integer", "target": "#tls_labelForm", "args": [{ "kind": "local", "name": "label" }] }, { "kind": "local", "name": "bodyStart" }, { "kind": "local", "name": "bodyEnd" }] } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "assign", "line": 146, "name": "at", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "labelEnd" }, "right": { "kind": "const", "type": "Integer", "value": "5" } } }
+      ]
+    },
+    { "op": "return", "line": 148, "value": { "kind": "local", "name": "none" } }
+    ]
+  },
+  {
+    "name": "#tls_labelForm",
+    "line": 151,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "label", "line": 151, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    {
+      "op": "if",
+      "line": 152,
+      "condition": { "kind": "call", "type": "Boolean", "target": "#tls_isLabel", "args": [{ "kind": "local", "name": "label" }, { "kind": "const", "type": "String", "value": "PRIVATE KEY" }] },
+      "then": [
+      { "op": "return", "line": 153, "value": { "kind": "const", "type": "Integer", "value": "8" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 155,
+      "condition": { "kind": "call", "type": "Boolean", "target": "#tls_isLabel", "args": [{ "kind": "local", "name": "label" }, { "kind": "const", "type": "String", "value": "RSA PRIVATE KEY" }] },
+      "then": [
+      { "op": "return", "line": 156, "value": { "kind": "const", "type": "Integer", "value": "1" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 158,
+      "condition": { "kind": "call", "type": "Boolean", "target": "#tls_isLabel", "args": [{ "kind": "local", "name": "label" }, { "kind": "const", "type": "String", "value": "EC PRIVATE KEY" }] },
+      "then": [
+      { "op": "return", "line": 159, "value": { "kind": "const", "type": "Integer", "value": "2" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 161,
+      "condition": { "kind": "call", "type": "Boolean", "target": "#tls_isLabel", "args": [{ "kind": "local", "name": "label" }, { "kind": "const", "type": "String", "value": "ENCRYPTED PRIVATE KEY" }] },
+      "then": [
+      { "op": "return", "line": 162, "value": { "kind": "const", "type": "Integer", "value": "9" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 164, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+    ]
+  },
+  {
+    "name": "#tls_isLabel",
+    "line": 167,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "label", "line": 167, "type": "List OF Byte", "default": null },
+    { "name": "text", "line": 167, "type": "String", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    { "op": "bind", "line": 168, "mutable": false, "name": "want", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "local", "name": "text" }] } },
+    { "op": "return", "line": 169, "value": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "label" }] }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "want" }] } }, "right": { "kind": "call", "type": "Boolean", "target": "#tls_matches", "args": [{ "kind": "local", "name": "label" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "local", "name": "want" }] } } }
+    ]
+  },
+  {
+    "name": "#tls_b64",
+    "line": 173,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "c", "line": 173, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    {
+      "op": "if",
+      "line": 174,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "65" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "90" } } },
+      "then": [
+      { "op": "return", "line": 175, "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "65" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 177,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "97" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "122" } } },
+      "then": [
+      { "op": "return", "line": 178, "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "71" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 180,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "48" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "57" } } },
+      "then": [
+      { "op": "return", "line": 181, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "4" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 183,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "43" } },
+      "then": [
+      { "op": "return", "line": 184, "value": { "kind": "const", "type": "Integer", "value": "62" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 186,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "47" } },
+      "then": [
+      { "op": "return", "line": 187, "value": { "kind": "const", "type": "Integer", "value": "63" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 189,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "9" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "10" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "13" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "32" } } },
+      "then": [
+      { "op": "return", "line": 190, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "2" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 192, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+    ]
+  },
+  {
+    "name": "#tls_base64",
+    "line": 197,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "pem", "line": 197, "type": "List OF Byte", "default": null },
+    { "name": "from", "line": 197, "type": "Integer", "default": null },
+    { "name": "upTo", "line": 197, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 198, "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 199, "mutable": true, "name": "out", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 200, "mutable": true, "name": "acc", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 201, "mutable": true, "name": "held", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 202, "mutable": true, "name": "pad", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 203, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "from" } },
+    {
+      "op": "while",
+      "line": 204,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "upTo" } },
+      "body": [
+      { "op": "bind", "line": 205, "mutable": false, "name": "c", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "pem" }, { "kind": "local", "name": "i" }] } },
+      {
+        "op": "if",
+        "line": 206,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "c" }, "right": { "kind": "const", "type": "Integer", "value": "61" } },
+        "then": [
+        { "op": "assign", "line": 207, "name": "pad", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pad" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        ],
+        "else": [
+        { "op": "bind", "line": 209, "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_b64", "args": [{ "kind": "local", "name": "c" }] } },
+        {
+          "op": "if",
+          "line": 210,
+          "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "v" }, "right": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "v" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "pad" }, "right": { "kind": "const", "type": "Integer", "value": "0" } } } },
+          "then": [
+          { "op": "return", "line": 211, "value": { "kind": "local", "name": "none" } }
+          ],
+          "else": [
+          ]
+        },
+        {
+          "op": "if",
+          "line": 213,
+          "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "v" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+          "then": [
+          { "op": "assign", "line": 214, "name": "acc", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "acc" }, "right": { "kind": "const", "type": "Integer", "value": "64" } }, "right": { "kind": "local", "name": "v" } }, "right": { "kind": "const", "type": "Integer", "value": "16777216" } } },
+          { "op": "assign", "line": 215, "name": "held", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "held" }, "right": { "kind": "const", "type": "Integer", "value": "6" } } },
+          {
+            "op": "if",
+            "line": 216,
+            "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "held" }, "right": { "kind": "const", "type": "Integer", "value": "8" } },
+            "then": [
+            { "op": "assign", "line": 217, "name": "held", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "held" }, "right": { "kind": "const", "type": "Integer", "value": "8" } } },
+            { "op": "assign", "line": 218, "name": "out", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "acc" }, "right": { "kind": "call", "type": "Integer", "target": "#tls_pow2", "args": [{ "kind": "local", "name": "held" }] } }] }] } }
+            ],
+            "else": [
+            ]
+          }
+          ],
+          "else": [
+          ]
+        }
+        ]
+      },
+      { "op": "assign", "line": 222, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    {
+      "op": "if",
+      "line": 224,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "pad" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "out" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } },
+      "then": [
+      { "op": "return", "line": 225, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 227, "value": { "kind": "local", "name": "out" } }
+    ]
+  },
+  {
+    "name": "#tls_pow2",
+    "line": 230,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "n", "line": 230, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 231, "mutable": true, "name": "p", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    { "op": "bind", "line": 232, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 233,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "assign", "line": 234, "name": "p", "value": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "p" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } },
+      { "op": "assign", "line": 235, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 237, "value": { "kind": "local", "name": "p" } }
+    ]
+  },
+  {
+    "name": "#tls_tlv",
+    "line": 242,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 242, "type": "List OF Byte", "default": null },
+    { "name": "at", "line": 242, "type": "Integer", "default": null },
+    { "name": "limit", "line": 242, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF Integer",
+    "body": [
+    { "op": "bind", "line": 243, "mutable": false, "name": "none", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 244, "mutable": false, "name": "tag", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "at" }] } },
+    { "op": "bind", "line": 245, "mutable": false, "name": "first", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "b" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "at" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }] } },
+    {
+      "op": "if",
+      "line": 246,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "tag" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "first" }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "first" }, "right": { "kind": "const", "type": "Integer", "value": "128" } } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "first" }, "right": { "kind": "const", "type": "Integer", "value": "131" } } },
+      "then": [
+      { "op": "return", "line": 247, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 249, "mutable": true, "name": "size", "type": "Integer", "value": { "kind": "local", "name": "first" } },
+    { "op": "bind", "line": 250, "mutable": true, "name": "start", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "at" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } },
+    {
+      "op": "if",
+      "line": 251,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "first" }, "right": { "kind": "const", "type": "Integer", "value": "128" } },
+      "then": [
+      { "op": "assign", "line": 252, "name": "size", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+      { "op": "bind", "line": 253, "mutable": true, "name": "k", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+      {
+        "op": "while",
+        "line": 254,
+        "loop": "while",
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "k" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "first" }, "right": { "kind": "const", "type": "Integer", "value": "128" } } },
+        "body": [
+        { "op": "bind", "line": 255, "mutable": false, "name": "d", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "b" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "start" }, "right": { "kind": "local", "name": "k" } }] } },
+        {
+          "op": "if",
+          "line": 256,
+          "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+          "then": [
+          { "op": "return", "line": 257, "value": { "kind": "local", "name": "none" } }
+          ],
+          "else": [
+          ]
+        },
+        { "op": "assign", "line": 259, "name": "size", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "size" }, "right": { "kind": "const", "type": "Integer", "value": "256" } }, "right": { "kind": "local", "name": "d" } } },
+        { "op": "assign", "line": 260, "name": "k", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        ]
+      },
+      { "op": "assign", "line": 262, "name": "start", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "start" }, "right": { "kind": "local", "name": "first" } }, "right": { "kind": "const", "type": "Integer", "value": "128" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 264,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "start" }, "right": { "kind": "local", "name": "size" } }, "right": { "kind": "local", "name": "limit" } },
+      "then": [
+      { "op": "return", "line": 265, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 267, "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "local", "name": "tag" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "size" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "start" }, "right": { "kind": "local", "name": "size" } }] } }
+    ]
+  },
+  {
+    "name": "#tls_der",
+    "line": 271,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "tag", "line": 271, "type": "Integer", "default": null },
+    { "name": "content", "line": 271, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 272, "mutable": true, "name": "lengthBytes", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 273, "mutable": true, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "content" }] } },
+    {
+      "op": "if",
+      "line": 274,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "128" } },
+      "then": [
+      { "op": "assign", "line": 275, "name": "lengthBytes", "value": { "kind": "list", "type": "List OF Byte", "values": [{ "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "local", "name": "n" }] }] } }
+      ],
+      "else": [
+      {
+        "op": "while",
+        "line": 277,
+        "loop": "while",
+        "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+        "body": [
+        { "op": "assign", "line": 278, "name": "lengthBytes", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.prepend", "args": [{ "kind": "local", "name": "lengthBytes" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "local", "name": "n" }] }] } },
+        { "op": "assign", "line": 279, "name": "n", "value": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "256" } } }
+        ]
+      },
+      { "op": "assign", "line": 281, "name": "lengthBytes", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.prepend", "args": [{ "kind": "local", "name": "lengthBytes" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "const", "type": "Integer", "value": "128" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "lengthBytes" }] } }] }] } }
+      ]
+    },
+    { "op": "return", "line": 283, "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "list", "type": "List OF Byte", "values": [{ "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "local", "name": "tag" }] }] }, { "kind": "local", "name": "lengthBytes" }] }, { "kind": "local", "name": "content" }] } }
+    ]
+  },
+  {
+    "name": "#tls_whole",
+    "line": 287,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 287, "type": "List OF Byte", "default": null },
+    { "name": "at", "line": 287, "type": "Integer", "default": null },
+    { "name": "e", "line": 287, "type": "List OF Integer", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "return", "line": 288, "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_slice", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "at" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "3" }] }, "right": { "kind": "local", "name": "at" } }] } }
+    ]
+  },
+  {
+    "name": "#tls_isOid",
+    "line": 292,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 292, "type": "List OF Byte", "default": null },
+    { "name": "e", "line": 292, "type": "List OF Integer", "default": null },
+    { "name": "oid", "line": 292, "type": "List OF Integer", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    {
+      "op": "if",
+      "line": 293,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "6" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "2" }] }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "oid" }] } } },
+      "then": [
+      { "op": "return", "line": 294, "value": { "kind": "const", "type": "Boolean", "value": "false" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 296, "value": { "kind": "call", "type": "Boolean", "target": "#tls_matches", "args": [{ "kind": "local", "name": "b" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "call", "type": "List OF Byte", "target": "#tls_bytes", "args": [{ "kind": "local", "name": "oid" }] }] } }
+    ]
+  },
+  {
+    "name": "#tls_oidRsa",
+    "line": 299,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "List OF Integer",
+    "body": [
+    { "op": "return", "line": 300, "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "42" }, { "kind": "const", "type": "Integer", "value": "134" }, { "kind": "const", "type": "Integer", "value": "72" }, { "kind": "const", "type": "Integer", "value": "134" }, { "kind": "const", "type": "Integer", "value": "247" }, { "kind": "const", "type": "Integer", "value": "13" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "1" }] } }
+    ]
+  },
+  {
+    "name": "#tls_oidEc",
+    "line": 303,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "List OF Integer",
+    "body": [
+    { "op": "return", "line": 304, "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "42" }, { "kind": "const", "type": "Integer", "value": "134" }, { "kind": "const", "type": "Integer", "value": "72" }, { "kind": "const", "type": "Integer", "value": "206" }, { "kind": "const", "type": "Integer", "value": "61" }, { "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "1" }] } }
+    ]
+  },
+  {
+    "name": "#tls_toPkcs8",
+    "line": 311,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "form", "line": 311, "type": "Integer", "default": null },
+    { "name": "der", "line": 311, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 312, "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 313, "mutable": false, "name": "outer", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "der" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "der" }] }] } },
+    {
+      "op": "if",
+      "line": 314,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "48" } },
+      "then": [
+      { "op": "return", "line": 315, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 317, "mutable": false, "name": "whole", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_whole", "args": [{ "kind": "local", "name": "der" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "local", "name": "outer" }] } },
+    {
+      "op": "if",
+      "line": 318,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "form" }, "right": { "kind": "const", "type": "Integer", "value": "8" } },
+      "then": [
+      { "op": "return", "line": 319, "value": { "kind": "local", "name": "whole" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 321, "mutable": false, "name": "version", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "der" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "3" }] }] } },
+    {
+      "op": "if",
+      "line": 322,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "version" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
+      "then": [
+      { "op": "return", "line": 323, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 325, "mutable": true, "name": "alg", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    {
+      "op": "if",
+      "line": 326,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "form" }, "right": { "kind": "const", "type": "Integer", "value": "1" } },
+      "then": [
+      { "op": "assign", "line": 327, "name": "alg", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "6" }, { "kind": "call", "type": "List OF Byte", "target": "#tls_bytes", "args": [{ "kind": "call", "type": "List OF Integer", "target": "#tls_oidRsa", "args": [] }] }] }, { "kind": "call", "type": "List OF Byte", "target": "#tls_bytes", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "5" }, { "kind": "const", "type": "Integer", "value": "0" }] }] }] } }
+      ],
+      "else": [
+      { "op": "bind", "line": 329, "mutable": false, "name": "curve", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_sec1Curve", "args": [{ "kind": "local", "name": "der" }, { "kind": "local", "name": "outer" }] } },
+      {
+        "op": "if",
+        "line": 330,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "curve" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+        "then": [
+        { "op": "return", "line": 331, "value": { "kind": "local", "name": "none" } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "assign", "line": 333, "name": "alg", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "6" }, { "kind": "call", "type": "List OF Byte", "target": "#tls_bytes", "args": [{ "kind": "call", "type": "List OF Integer", "target": "#tls_oidEc", "args": [] }] }] }, { "kind": "local", "name": "curve" }] } }
+      ]
+    },
+    { "op": "bind", "line": 335, "mutable": false, "name": "head", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "#tls_bytes", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "0" }] }] }, { "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "48" }, { "kind": "local", "name": "alg" }] }] } },
+    { "op": "return", "line": 336, "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "48" }, { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "local", "name": "head" }, { "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "4" }, { "kind": "local", "name": "whole" }] }] }] } }
+    ]
+  },
+  {
+    "name": "#tls_sec1Curve",
+    "line": 341,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "der", "line": 341, "type": "List OF Byte", "default": null },
+    { "name": "outer", "line": 341, "type": "List OF Integer", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 342, "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 343, "mutable": false, "name": "limit", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "bind", "line": 344, "mutable": true, "name": "at", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
+    {
+      "op": "while",
+      "line": 345,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "at" }, "right": { "kind": "local", "name": "limit" } },
+      "body": [
+      { "op": "bind", "line": 346, "mutable": false, "name": "e", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "der" }, { "kind": "local", "name": "at" }, { "kind": "local", "name": "limit" }] } },
+      {
+        "op": "if",
+        "line": 347,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "e" }] }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+        "then": [
+        { "op": "return", "line": 348, "value": { "kind": "local", "name": "none" } }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "op": "if",
+        "line": 350,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "160" } },
+        "then": [
+        { "op": "bind", "line": 351, "mutable": false, "name": "inner", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "der" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "3" }] }] } },
+        {
+          "op": "if",
+          "line": 352,
+          "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "inner" }] }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+          "then": [
+          { "op": "return", "line": 353, "value": { "kind": "local", "name": "none" } }
+          ],
+          "else": [
+          ]
+        },
+        { "op": "return", "line": 355, "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_whole", "args": [{ "kind": "local", "name": "der" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "local", "name": "inner" }] } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "assign", "line": 357, "name": "at", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "e" }, { "kind": "const", "type": "Integer", "value": "3" }] } }
+      ]
+    },
+    { "op": "return", "line": 359, "value": { "kind": "local", "name": "none" } }
+    ]
+  },
+  {
+    "name": "#tls_pkcs8Parts",
+    "line": 364,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "p8", "line": 364, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "List OF Integer",
+    "body": [
+    { "op": "bind", "line": 365, "mutable": false, "name": "none", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 366, "mutable": false, "name": "outer", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "p8" }] }] } },
+    { "op": "bind", "line": 367, "mutable": false, "name": "limit", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "bind", "line": 368, "mutable": false, "name": "version", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "local", "name": "limit" }] } },
+    { "op": "bind", "line": 369, "mutable": false, "name": "alg", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "version" }, { "kind": "const", "type": "Integer", "value": "3" }] }, { "kind": "local", "name": "limit" }] } },
+    { "op": "bind", "line": 370, "mutable": false, "name": "key", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "alg" }, { "kind": "const", "type": "Integer", "value": "3" }] }, { "kind": "local", "name": "limit" }] } },
+    {
+      "op": "if",
+      "line": 371,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "48" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "version" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "alg" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "48" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "key" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "4" } } },
+      "then": [
+      { "op": "return", "line": 372, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 374, "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "version" }, { "kind": "local", "name": "alg" }] }, { "kind": "local", "name": "key" }] } }
+    ]
+  },
+  {
+    "name": "#tls_keyKind",
+    "line": 380,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "p8", "line": 380, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 381, "mutable": false, "name": "parts", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_pkcs8Parts", "args": [{ "kind": "local", "name": "p8" }] } },
+    {
+      "op": "if",
+      "line": 382,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "parts" }] }, "right": { "kind": "const", "type": "Integer", "value": "12" } },
+      "then": [
+      { "op": "return", "line": 383, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 385, "mutable": false, "name": "algLimit", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "parts" }, { "kind": "const", "type": "Integer", "value": "7" }] } },
+    { "op": "bind", "line": 386, "mutable": false, "name": "oid", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "parts" }, { "kind": "const", "type": "Integer", "value": "5" }] }, { "kind": "local", "name": "algLimit" }] } },
+    {
+      "op": "if",
+      "line": 387,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "oid" }] }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+      "then": [
+      { "op": "return", "line": 388, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 390,
+      "condition": { "kind": "call", "type": "Boolean", "target": "#tls_isOid", "args": [{ "kind": "local", "name": "p8" }, { "kind": "local", "name": "oid" }, { "kind": "call", "type": "List OF Integer", "target": "#tls_oidRsa", "args": [] }] },
+      "then": [
+      { "op": "return", "line": 391, "value": { "kind": "const", "type": "Integer", "value": "1" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 393,
+      "condition": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "call", "type": "Boolean", "target": "#tls_isOid", "args": [{ "kind": "local", "name": "p8" }, { "kind": "local", "name": "oid" }, { "kind": "call", "type": "List OF Integer", "target": "#tls_oidEc", "args": [] }] } },
+      "then": [
+      { "op": "return", "line": 394, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 396, "mutable": false, "name": "curve", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "oid" }, { "kind": "const", "type": "Integer", "value": "3" }] }, { "kind": "local", "name": "algLimit" }] } },
+    {
+      "op": "if",
+      "line": 397,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "call", "type": "Boolean", "target": "#tls_isOid", "args": [{ "kind": "local", "name": "p8" }, { "kind": "local", "name": "curve" }, { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "42" }, { "kind": "const", "type": "Integer", "value": "134" }, { "kind": "const", "type": "Integer", "value": "72" }, { "kind": "const", "type": "Integer", "value": "206" }, { "kind": "const", "type": "Integer", "value": "61" }, { "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "7" }] }] }, "right": { "kind": "call", "type": "Boolean", "target": "#tls_isOid", "args": [{ "kind": "local", "name": "p8" }, { "kind": "local", "name": "curve" }, { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "43" }, { "kind": "const", "type": "Integer", "value": "129" }, { "kind": "const", "type": "Integer", "value": "4" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "34" }] }] } },
+      "then": [
+      { "op": "return", "line": 398, "value": { "kind": "const", "type": "Integer", "value": "2" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 400, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+    ]
+  },
+  {
+    "name": "#tls_toLegacy",
+    "line": 407,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "kind", "line": 407, "type": "Integer", "default": null },
+    { "name": "p8", "line": 407, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "List OF Byte",
+    "body": [
+    { "op": "bind", "line": 408, "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 409, "mutable": false, "name": "parts", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_pkcs8Parts", "args": [{ "kind": "local", "name": "p8" }] } },
+    { "op": "bind", "line": 410, "mutable": false, "name": "inner", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_slice", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "parts" }, { "kind": "const", "type": "Integer", "value": "9" }] }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "parts" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } },
+    {
+      "op": "if",
+      "line": 411,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "kind" }, "right": { "kind": "const", "type": "Integer", "value": "1" } },
+      "then": [
+      { "op": "return", "line": 412, "value": { "kind": "local", "name": "inner" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 414, "mutable": false, "name": "outer", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "inner" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "inner" }] }] } },
+    {
+      "op": "if",
+      "line": 415,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "0" }] }, "right": { "kind": "const", "type": "Integer", "value": "48" } },
+      "then": [
+      { "op": "return", "line": 416, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 418,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "call", "type": "List OF Byte", "target": "#tls_sec1Curve", "args": [{ "kind": "local", "name": "inner" }, { "kind": "local", "name": "outer" }] }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "return", "line": 419, "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_whole", "args": [{ "kind": "local", "name": "inner" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "local", "name": "outer" }] } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 423, "mutable": false, "name": "limit", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "bind", "line": 424, "mutable": false, "name": "version", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "inner" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "local", "name": "limit" }] } },
+    { "op": "bind", "line": 425, "mutable": false, "name": "priv", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "inner" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "version" }, { "kind": "const", "type": "Integer", "value": "3" }] }, { "kind": "local", "name": "limit" }] } },
+    {
+      "op": "if",
+      "line": 426,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "priv" }] }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+      "then": [
+      { "op": "return", "line": 427, "value": { "kind": "local", "name": "none" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 429, "mutable": false, "name": "algLimit", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "parts" }, { "kind": "const", "type": "Integer", "value": "7" }] } },
+    { "op": "bind", "line": 430, "mutable": false, "name": "oid", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "parts" }, { "kind": "const", "type": "Integer", "value": "5" }] }, { "kind": "local", "name": "algLimit" }] } },
+    { "op": "bind", "line": 431, "mutable": false, "name": "curve", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#tls_tlv", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "oid" }, { "kind": "const", "type": "Integer", "value": "3" }] }, { "kind": "local", "name": "algLimit" }] } },
+    { "op": "bind", "line": 432, "mutable": false, "name": "split", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "priv" }, { "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "bind", "line": 433, "mutable": false, "name": "head", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_slice", "args": [{ "kind": "local", "name": "inner" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "split" }, "right": { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "outer" }, { "kind": "const", "type": "Integer", "value": "1" }] } }] } },
+    { "op": "bind", "line": 434, "mutable": false, "name": "params", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "160" }, { "kind": "call", "type": "List OF Byte", "target": "#tls_whole", "args": [{ "kind": "local", "name": "p8" }, { "kind": "call", "type": "Integer", "target": "#tls_int", "args": [{ "kind": "local", "name": "oid" }, { "kind": "const", "type": "Integer", "value": "3" }] }, { "kind": "local", "name": "curve" }] }] } },
+    { "op": "bind", "line": 435, "mutable": false, "name": "tail", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_slice", "args": [{ "kind": "local", "name": "inner" }, { "kind": "local", "name": "split" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "limit" }, "right": { "kind": "local", "name": "split" } }] } },
+    { "op": "return", "line": 436, "value": { "kind": "call", "type": "List OF Byte", "target": "#tls_der", "args": [{ "kind": "const", "type": "Integer", "value": "48" }, { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "local", "name": "head" }, { "kind": "local", "name": "params" }] }, { "kind": "local", "name": "tail" }] }] } }
     ]
   },
   {
@@ -2340,11 +3417,11 @@
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 905, "mutable": false, "name": "$match0", "type": "encoding.Codepage", "value": { "kind": "local", "name": "codepage" } },
+    { "op": "bind", "line": 905, "mutable": false, "name": "$match2", "type": "encoding.Codepage", "value": { "kind": "local", "name": "codepage" } },
     {
       "op": "match",
       "line": 905,
-      "value": { "kind": "local", "name": "$match0" },
+      "value": { "kind": "local", "name": "$match2" },
       "cases": [
       {
         "line": 906,
