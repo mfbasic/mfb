@@ -505,33 +505,25 @@ pub(crate) fn lower_tls_close_listener(
         abi::load_u64(abi::return_register(), &v9, stl::CERTPTR),
     ]);
     win_call(symbol, "CertFreeCertificateContext", 1, false, imports, platform, &mut ins, &mut rel)?;
-    // CryptDestroyKey(WORK.HKEY); CryptReleaseContext(WORK.HPROV, 0)
+    // bug-864: the server key is a named CNG key in the user's key store, so it
+    // outlives the process unless deleted here: NCryptDeleteKey(WORK.NKEY, 0) removes
+    // it from the store and frees the handle; NCryptFreeObject(WORK.NPROV) frees the
+    // provider. A transferred listener's WORK copy holds the same handles and name.
     ins.extend([
         abi::load_u64(&v9, abi::stack_pointer(), WORK),
-        abi::load_u64(abi::return_register(), &v9, stl::HKEY),
-    ]);
-    win_call(symbol, "CryptDestroyKey", 1, false, imports, platform, &mut ins, &mut rel)?;
-    ins.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), WORK),
-        abi::load_u64(abi::return_register(), &v9, stl::HPROV),
+        abi::load_u64(abi::return_register(), v9, stl::NKEY),
         abi::move_immediate(abi::c_arg(1), "Integer", "0"),
     ]);
-    win_call(symbol, "CryptReleaseContext", 2, false, imports, platform, &mut ins, &mut rel)?;
-    // Delete the persisted keyset container (best effort):
-    // CryptAcquireContextW(&HPROV, CONTNAME, NULL, PROV_RSA_AES, CRYPT_DELETEKEYSET).
+    win_call(symbol, "NCryptDeleteKey", 2, true, imports, platform, &mut ins, &mut rel)?;
     ins.extend([
         abi::load_u64(&v9, abi::stack_pointer(), WORK),
-        abi::add_immediate(abi::return_register(), &v9, stl::HPROV),
-        abi::add_immediate(abi::c_arg(1), &v9, stl::CONTNAME),
-        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
-        abi::move_immediate(abi::c_arg(3), "Integer", "24"),
-        abi::move_immediate(abi::c_arg(4), "Integer", "16"), // CRYPT_DELETEKEYSET
+        abi::load_u64(abi::return_register(), v9, stl::NPROV),
     ]);
-    win_call(symbol, "CryptAcquireContextW", 5, false, imports, platform, &mut ins, &mut rel)?;
+    win_call(symbol, "NCryptFreeObject", 1, true, imports, platform, &mut ins, &mut rel)?;
     // closesocket(fd)
     ins.push(abi::load_u64(abi::return_register(), abi::stack_pointer(), FD));
     platform.emit_external_call("closesocket", symbol, imports, &mut ins, &mut rel)?;
-    // bug-623: return the WORK block (credential, certificate, key container) to
+    // bug-623: return the WORK block (credential, certificate, key handles) to
     // the arena; the releases above were its last use, `tls::accept` checks the
     // closed flag before reading it, and an accepted socket keeps no pointer into
     // it. A transferred listener's WORK is the receiver's own arena copy

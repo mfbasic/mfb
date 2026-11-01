@@ -370,7 +370,7 @@ const RUNTIME_CALLS: &[&str] = &[
     "tls.remoteAddress",
     "tls.pollList",
     "tls.close",
-    "tls.listen",
+    "tls.listenKey",
     "tls.accept",
     "tls.closeListener",
     // WASAPI audio (plan-66 G+H): the full audio:: surface over COM.

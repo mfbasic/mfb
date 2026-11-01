@@ -37,7 +37,7 @@ pub(crate) mod gen_shared;
 mod func_accept;
 mod func_close;
 mod func_connect;
-mod func_listen;
+pub(crate) mod func_listen;
 mod func_local_address;
 mod func_poll;
 mod func_read;
@@ -45,6 +45,7 @@ mod func_remote_address;
 mod func_set_read_timeout;
 mod func_set_write_timeout;
 mod func_write;
+mod helper_server_key;
 
 /// The TLS socket handle's bare type name — its identity *within* the `tls`
 /// package (the `RegistryResource` name, the `type` half of the qualified id).
@@ -154,6 +155,29 @@ file that reads their fields must also `IMPORT net`.
 TLS is provided by the operating system's own TLS library on every platform
 (OpenSSL on Linux, Schannel on Windows, Network.framework on macOS); if that
 library cannot be loaded, `tls::connect` and `tls::listen` raise `ErrTlsFailed`."#;
+
+const SOURCE_LABEL: &str = "<builtin-tls>";
+const SOURCE_DOC: &str = "builtins/tls.mfb";
+
+/// The `tls` late pass (bug-864): inject the gated `__tls_listen` helper when a call
+/// reaches `listen` through another package's injected source -- `http::serverSSL`'s
+/// body calls `tls::listen`, and the generic pass over the pre-injection AST cannot
+/// see that call. Runs after the `http` late pass. A program that calls `tls::listen`
+/// itself already has the helper from the generic pass, and the file is not injected
+/// twice. `tls` renders no companion of its own, so nothing else is added.
+pub(crate) fn augmented_project(
+    ast: &crate::ast::AstProject,
+) -> Result<crate::ast::AstProject, ()> {
+    crate::codegen::registry::inject_late_pass(ast, "tls", SOURCE_LABEL, SOURCE_DOC)
+}
+
+/// The same injection onto the elaborated project the former source checker consumes.
+#[cfg(test)] // the HIR-domain chain serves the in-process tests only (plan-107-D)
+pub(crate) fn augmented_hir_project(
+    hir: &crate::hir::HirProject,
+) -> Result<crate::hir::HirProject, ()> {
+    crate::codegen::registry::inject_late_pass_hir(hir, "tls", SOURCE_LABEL, SOURCE_DOC)
+}
 
 /// Register the `tls` package on the clean-room registry.
 pub(crate) fn register(r: &mut Registry) {
@@ -308,6 +332,7 @@ pub(crate) fn register(r: &mut Registry) {
     func_set_write_timeout::register(&mut pkg);
     func_poll::register(&mut pkg);
     func_close::register(&mut pkg);
+    helper_server_key::register(&mut pkg);
 
     r.add_package(pkg);
 }

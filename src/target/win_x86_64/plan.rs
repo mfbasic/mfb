@@ -18,6 +18,8 @@ const BCRYPT: &str = "bcrypt.dll";
 const SECUR32: &str = "secur32.dll";
 const CRYPT32: &str = "crypt32.dll";
 const ADVAPI32: &str = "advapi32.dll";
+/// bug-864: the CNG key-storage API a `tls::listen` server key is stored through.
+const NCRYPT: &str = "ncrypt.dll";
 const SHLWAPI: &str = "shlwapi.dll"; // bug-431: PathRemoveFileSpecA for the vendored-DLL path
 const SHELL32: &str = "shell32.dll"; // os.args: CommandLineToArgvW (plan-66-B)
                                      // WASAPI audio (plan-66 G+H): the COM runtime (object activation) rides ole32; the
@@ -880,19 +882,11 @@ impl NativePlanPlatform for Platform {
                     import("CertVerifyCertificateChainPolicy", CRYPT32, required_by),
                     import("CertFreeCertificateChain", CRYPT32, required_by),
                     import("CertFreeCertificateContext", CRYPT32, required_by),
-                    // Server credential build: PEM → DER (CryptStringToBinaryA), the
-                    // cert context, the PKCS#8→PKCS#1 decode, and the property that
-                    // binds the private key to the cert.
+                    // Server credential build: the cert PEM → DER (CryptStringToBinaryA),
+                    // the cert context, and the property that binds the key to it.
                     import("CryptStringToBinaryA", CRYPT32, required_by),
                     import("CertCreateCertificateContext", CRYPT32, required_by),
                     import("CertSetCertificateContextProperty", CRYPT32, required_by),
-                    import("CryptDecodeObjectEx", CRYPT32, required_by),
-                    // Legacy CryptoAPI ephemeral private-key import (advapi32): the
-                    // CryptImportKey-into-VERIFYCONTEXT + CERT_KEY_CONTEXT recipe.
-                    import("CryptAcquireContextW", ADVAPI32, required_by),
-                    import("CryptImportKey", ADVAPI32, required_by),
-                    import("CryptDestroyKey", ADVAPI32, required_by),
-                    import("CryptReleaseContext", ADVAPI32, required_by),
                     import("getaddrinfo", WS2_32, required_by),
                     import("freeaddrinfo", WS2_32, required_by),
                     import("socket", WS2_32, required_by),
@@ -927,6 +921,23 @@ impl NativePlanPlatform for Platform {
                 // bug-739: a bounded accept measures its handshake deadline.
                 if call == "tls.accept" {
                     tls.push(import("GetTickCount64", KERNEL32, required_by));
+                }
+                // bug-864: the server key, RSA or EC, is a named CNG key in the user's
+                // software KSP (the only key Schannel serves), deleted by closeListener
+                // and by a failed listen; its name carries the pid. Server calls only,
+                // so a client-only program does not import ncrypt.dll.
+                if call == "tls.listenKey" || call == "tls.closeListener" {
+                    tls.extend([
+                        import("NCryptDeleteKey", NCRYPT, required_by),
+                        import("NCryptFreeObject", NCRYPT, required_by),
+                    ]);
+                }
+                if call == "tls.listenKey" {
+                    tls.extend([
+                        import("NCryptOpenStorageProvider", NCRYPT, required_by),
+                        import("NCryptImportKey", NCRYPT, required_by),
+                        import("GetCurrentProcessId", KERNEL32, required_by),
+                    ]);
                 }
                 tls
             }

@@ -178,6 +178,10 @@ pub fn augment_project(ast: &AstProject, debug: bool) -> Result<AstProject, ()> 
     // net source must be added only after http's source is present for
     // `net::uses_package` to see the dependency (plan-03-http.md Phase 4).
     let augmented = crate::codegen::builtins::http::augmented_project(&augmented)?;
+    // `tls` after `http`: `http::serverSSL`'s injected body calls `tls::listen`, which
+    // rewrites onto the gated `__tls_listen` helper the generic pass above could not
+    // see a use of (bug-864).
+    let augmented = crate::codegen::builtins::tls::augmented_project(&augmented)?;
     let augmented = crate::codegen::builtins::net::augmented_project(&augmented)?;
     // `audio` source (render/play synthesis + records) is injected by the generic
     // clean-room `registry::augment_project` above.
@@ -222,6 +226,7 @@ pub fn augment_project(ast: &AstProject, debug: bool) -> Result<AstProject, ()> 
 pub fn augment_hir_project(hir: &HirProject) -> Result<HirProject, ()> {
     let augmented = crate::codegen::registry::registry().augment_hir_project(hir)?;
     let augmented = crate::codegen::builtins::http::augmented_hir_project(&augmented)?;
+    let augmented = crate::codegen::builtins::tls::augmented_hir_project(&augmented)?;
     let augmented = crate::codegen::builtins::net::augmented_hir_project(&augmented)?;
     let augmented = crate::codegen::builtins::encoding::augmented_hir_project(&augmented)?;
     let augmented = crate::codegen::builtins::color::augmented_hir_project(&augmented)?;

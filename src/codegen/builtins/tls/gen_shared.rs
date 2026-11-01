@@ -153,7 +153,7 @@ pub(crate) const TLS_SERVER_SYMBOLS: &[&str] = &[
     "TLS_server_method",
     "SSL_CTX_ctrl",
     "SSL_CTX_use_certificate_chain_file",
-    "SSL_CTX_use_PrivateKey_file",
+    "SSL_CTX_use_PrivateKey_ASN1",
     "SSL_CTX_check_private_key",
     "SSL_accept",
 ];

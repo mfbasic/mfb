@@ -19,9 +19,11 @@ const FRAME_SIZE: usize = 544;
 const HOST: usize = 8;
 const PORT: usize = 16;
 const CERT: usize = 24;
-const KEY: usize = 32;
-// x4 (backlog) is accepted for ABI parity but unused: Network.framework
-// manages its own accept backlog.
+// bug-864: `keyKind` (0 = not a readable key) and the key itself, re-encoded by
+// `__tls_listen` as PKCS#1 / SEC1-with-[0] -- the forms `SecItemImport` reads. The
+// PKCS#8 form (x4) is Windows'; x6 (backlog) is accepted for ABI parity but unused:
+// Network.framework manages its own accept backlog.
+const KIND: usize = 32;
 const NWH: usize = 40;
 const SECH: usize = 48;
 const CFH: usize = 56;
@@ -80,11 +82,13 @@ const BINDHOSTCSTR: usize = 520; // the host string actually handed to nw_endpoi
                                  // resolving in the first place. Checking this first skips that pair
                                  // entirely for the common numeric-host case.
 const PTON_BUF: usize = 528;
+const LEGACY: usize = 536; // the `legacy` key `List OF Byte`
 
 // bug-477: the shared configure block must not run into the next literal.
 const _: () = assert!(CFGBLOCK + CFG_BLOCK_SIZE <= SBLOCK);
 const _: () = assert!(WAITFN + 8 <= FRAME_SIZE);
 const _: () = assert!(PTON_BUF + 8 <= FRAME_SIZE);
+const _: () = assert!(LEGACY + 8 <= FRAME_SIZE);
 
 /// `lower_tls_listen_macos`'s fixed inputs shared by its phases: the helper's symbol and
 /// platform, the two body-wide scratch vregs, and every exit label.
@@ -113,14 +117,12 @@ struct ListenEnv<'a> {
     done: String,
 }
 
-/// bug-575/bug-984: the listen body's five scratch blocks (see the declaration comment in
+/// bug-575/bug-984: the listen body's three scratch blocks (see the declaration comment in
 /// `lower_tls_listen_macos`).
 struct ListenScratch {
     cert_scratch: HelperScratch,
-    key_scratch: HelperScratch,
     host_scratch_until_the_listener_owns_it: HelperScratch,
     cert_buf_scratch: HelperScratch,
-    key_buf_scratch: HelperScratch,
 }
 
 pub(crate) fn lower_tls_listen_macos(
@@ -157,13 +159,13 @@ pub(crate) fn lower_tls_listen_macos(
     };
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel = Vec::new();
-    // bug-575: three marshalled C-strings, and only TWO of them are scratch.
+    // bug-575: two marshalled C-strings, and only ONE of them is scratch.
     //
-    // The two PEM paths are: `emit_read_whole_file` hands each to `open`, reads
-    // the file, and nothing keeps the string. They are released at `done`, and
-    // they are declared HERE rather than inside that sub-emitter because it has no
-    // `ret` of its own and because it is called twice through the same `PATHCSTR`
-    // slot — one scratch per call, or the first block is overwritten and lost.
+    // The certificate path is: `emit_read_whole_file` hands it to `open`, reads
+    // the file, and nothing keeps the string. It is released at `done`, and it is
+    // declared HERE rather than inside that sub-emitter because it has no `ret` of
+    // its own. (bug-864: the key is no longer a file this helper reads -- it
+    // arrives as a byte list from `__tls_listen`.)
     //
     // The HOST copy is NOT scratch on this backend, and freeing it is a
     // use-after-free rather than a leak fix. `tls::listen` parks it in the
@@ -189,25 +191,23 @@ pub(crate) fn lower_tls_listen_macos(
     // static `_mfb_tls_anyhost` there; it parks an arena copy now, so the record's
     // word is always a block its close can free.
     //
-    // The two PEM buffers are scratch as well (`emit_read_whole_file`).
+    // The certificate's PEM buffer is scratch as well (`emit_read_whole_file`).
     let cert_scratch = HelperScratch::declare(&mut vregs, &mut ins);
-    let key_scratch = HelperScratch::declare(&mut vregs, &mut ins);
     let host_scratch_until_the_listener_owns_it = HelperScratch::declare(&mut vregs, &mut ins);
     let cert_buf_scratch = HelperScratch::declare(&mut vregs, &mut ins);
-    let key_buf_scratch = HelperScratch::declare(&mut vregs, &mut ins);
     let scratch = ListenScratch {
         cert_scratch,
-        key_scratch,
         host_scratch_until_the_listener_owns_it,
         cert_buf_scratch,
-        key_buf_scratch,
     };
-    // x0 = host; x1 = port; x2 = certPath; x3 = keyPath; x4 = backlog (unused).
+    // x0 = host; x1 = port; x2 = certPath; x3 = keyKind; x4 = pkcs8 (Windows');
+    // x5 = legacy; x6 = backlog (unused).
     ins.extend([
         abi::store_u64(abi::return_register(), abi::stack_pointer(), HOST),
         abi::store_u64(abi::c_arg(1), abi::stack_pointer(), PORT),
         abi::store_u64(abi::c_arg(2), abi::stack_pointer(), CERT),
-        abi::store_u64(abi::c_arg(3), abi::stack_pointer(), KEY),
+        abi::store_u64(abi::c_arg(3), abi::stack_pointer(), KIND),
+        abi::store_u64(abi::c_arg(5), abi::stack_pointer(), LEGACY),
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before any
     // dlopen/alloc/resolution exactly as tcp::listen does.
@@ -335,10 +335,8 @@ pub(crate) fn lower_tls_listen_macos(
     ins.push(abi::label(&env.done));
     let ListenScratch {
         cert_scratch,
-        key_scratch,
         host_scratch_until_the_listener_owns_it,
         cert_buf_scratch,
-        key_buf_scratch,
     } = scratch;
     // bug-984: the host block is in the list, and is null on the one exit where
     // the record took it (see its declaration).
@@ -346,9 +344,7 @@ pub(crate) fn lower_tls_listen_macos(
         symbol,
         &[
             cert_scratch,
-            key_scratch,
             cert_buf_scratch,
-            key_buf_scratch,
             host_scratch_until_the_listener_owns_it,
         ],
         &mut vregs,
@@ -361,8 +357,8 @@ pub(crate) fn lower_tls_listen_macos(
     }
 }
 
-/// `lower_tls_listen_macos` phase 1: read the PEM pair, load the three frameworks, import
-/// the cert and key, and pair them into the `sec_identity` the listener presents.
+/// `lower_tls_listen_macos` phase 1: read the certificate PEM, load the three frameworks,
+/// import the cert and the key, and pair them into the `sec_identity` the listener presents.
 fn emit_listen_identity(
     env: &ListenEnv,
     scratch: &ListenScratch,
@@ -377,7 +373,7 @@ fn emit_listen_identity(
         v9,
         ..
     } = *env;
-    // Read the PEM pair into arena buffers before touching any framework.
+    // Read the certificate PEM into an arena buffer before touching any framework.
     emit_read_whole_file(
         &mut EmitCtx {
             symbol,
@@ -398,28 +394,6 @@ fn emit_listen_identity(
         &env.alloc_fail,
         &scratch.cert_scratch,
         &scratch.cert_buf_scratch,
-        &mut *vregs,
-    )?;
-    emit_read_whole_file(
-        &mut EmitCtx {
-            symbol,
-            platform_imports,
-            platform,
-            instructions: &mut *ins,
-            relocations: &mut *rel,
-        },
-        "key",
-        KEY,
-        PATHCSTR,
-        FILEFD,
-        READOFF,
-        KEYBUF,
-        KEYLEN,
-        &env.cert_fail,
-        &env.read_fail_fd,
-        &env.alloc_fail,
-        &scratch.key_scratch,
-        &scratch.key_buf_scratch,
         &mut *vregs,
     )?;
     // dlopen Network.framework, Security.framework, CoreFoundation.
@@ -480,6 +454,31 @@ fn emit_listen_identity(
         &env.load_fail,
         &mut *vregs,
     )?;
+    // bug-864: the key. `keyKind` 0 is a file `__tls_listen` could not read as a key,
+    // which fails here, where the import of it would have, exactly as it always did.
+    // Otherwise the `legacy` list holds PKCS#1 or SEC1-with-[0] DER, which
+    // `SecItemImport` reads with no format hint (measured; it refuses an EC PKCS#8 key).
+    let key_view = [vregs.next(), vregs.next(), vregs.next(), vregs.next()];
+    let key_scratch = [vregs.next(), vregs.next()];
+    ins.extend([
+        abi::load_u64(key_view[0], abi::stack_pointer(), KIND),
+        abi::compare_immediate(key_view[0], "0"),
+        abi::branch_eq(&env.cert_fail),
+        abi::load_u64(key_view[0], abi::stack_pointer(), LEGACY),
+    ]);
+    crate::codegen::memory::marshal::write_payload::push_write_payload_view(
+        ins,
+        false,
+        key_view[0],
+        key_view[1],
+        key_view[2],
+        key_view[3],
+        key_scratch[0],
+        key_scratch[1],
+        KEYLEN,
+        KEYBUF,
+        &env.cert_fail,
+    );
     emit_import_pem_item(
         &mut EmitCtx {
             symbol,

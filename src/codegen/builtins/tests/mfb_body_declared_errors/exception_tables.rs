@@ -305,6 +305,9 @@ pub(super) const UNREACHABLE_VIA_CALLEE: &[(&str, &str, &str)] = &[
 /// proof must cover every call of that member in the `FUNC`, from its
 /// arguments' ranges; a proof that depends on the caller names the callers.
 pub(super) const UNREACHABLE_GENERAL_CALL: &[(&str, &str, &str)] = &[
+    // bug-864: the argument is `bits::band(v, 255)`, which is in 0 .. 255 for every
+    // Integer `v`. Every byte the tls key classifier builds goes through here.
+    ("__tls_byte", "toByte", "ErrOverflow"),
     // Every toByte argument is in 0 .. 255: `value` after the `< 0` / `> 255`
     // guards above it, and the literals 0 and 255.
     ("__color_clampByte", "toByte", "ErrOverflow"),
@@ -432,6 +435,10 @@ pub(super) const UNREACHABLE_GENERAL_CALL: &[(&str, &str, &str)] = &[
 /// line (`rustfmt::skip`), so a FUNC's entries read as one block under its proof.
 #[rustfmt::skip]
 pub(super) const UNREACHABLE_QUALIFIED_CALL: &[(&str, &str, &str)] = &[
+    // --- tls: the server-key classifier (bug-864) ---
+    // The one `mid` call follows `IF start < 0 OR count < 0 OR start + count > len(b)
+    // THEN RETURN none`, so it runs only with the slice inside `b`.
+    ("__tls_slice", "collections::mid", "ErrIndexOutOfRange"),
     // --- compress: the inflate core (RFC 1951 decoder) ---
     // Every `data` read is `IF pos < n` guarded (`pos` starts at the caller's
     // `start`: 0, 2 after a zlib header checked `n >= 2`, or a gzip header end

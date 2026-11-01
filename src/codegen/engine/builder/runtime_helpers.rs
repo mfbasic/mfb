@@ -162,7 +162,7 @@ pub(crate) fn lower_runtime_helper(
 pub(crate) fn is_tls_server_symbol(symbol: &str) -> bool {
     matches!(
         symbol,
-        "_mfb_rt_tls_tls_listen" | "_mfb_rt_tls_tls_accept" | "_mfb_rt_tls_tls_closeListener"
+        "_mfb_rt_tls_tls_listenKey" | "_mfb_rt_tls_tls_accept" | "_mfb_rt_tls_tls_closeListener"
     )
 }
 

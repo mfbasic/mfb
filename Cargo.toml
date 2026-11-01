@@ -959,6 +959,10 @@ name = "rt_tls_listen_host_validation"
 path = "tests/net/rt_tls_listen_host_validation.rs"
 
 [[test]]
+name = "rt_tls_listen_key_formats"
+path = "tests/net/rt_tls_listen_key_formats.rs"
+
+[[test]]
 name = "rt_tls_listener_close_frees"
 path = "tests/net/rt_tls_listener_close_frees.rs"
 
