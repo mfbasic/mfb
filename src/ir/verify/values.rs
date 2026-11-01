@@ -155,10 +155,10 @@ impl TypeEnv {
                 }
                 // The read-only record tables are keyed by type NAME.
                 let base_name = base.name();
-                if base_name == "AttributedString" {
+                if is_opaque_builtin(&base) {
                     self.emit(
                         "TYPE_READ_ONLY_RECORD_UPDATE",
-                        "`AttributedString` is an opaque built-in type and cannot be updated with `WITH`.".to_string(),
+                        format!("`{base_name}` is an opaque built-in type and cannot be updated with `WITH`."),
                     );
                 } else if matches!(base_name.as_ref(), "Error" | "ErrorLoc") {
                     self.emit(
@@ -843,6 +843,20 @@ impl TypeEnv {
             self.emit(
                 "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
                 format!("field access requires a record value, got `{type_name}`."),
+            );
+            return;
+        }
+        // An opaque built-in is not a record either: it exposes no field, so a
+        // field read is the same rejection a primitive gets. Without this the
+        // record lookup below found no user-visible field set and left the
+        // access unchecked — `a.text` compiled, and `a.foo` reached native
+        // lowering as an internal error (bug-1115).
+        if is_opaque_builtin(&target_type) {
+            self.emit(
+                "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
+                format!(
+                    "field access requires a record value, got `{type_name}`, an opaque built-in type with no fields; read it through its package's functions."
+                ),
             );
             return;
         }

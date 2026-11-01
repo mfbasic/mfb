@@ -170,8 +170,12 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
 `template_view_type` to invert mangling), and on first use lowers the template
 under the per-parameter substitution after the same total-instantiation budget
 and 256-frame depth cap used for functions. [[src/monomorph/lower/instantiate.rs:instantiate_type]] A constructor
-instantiates its type either from the expected (contextual) type, or by unifying
-field types against the constructor argument types.
+instantiates its type either from the expected (contextual) type, or by binding
+field types against the constructor argument types by the template binding rule:
+each argument against the field it fills — the field it names (a by-field
+constructor, written in any order: `Duo[second := "x", first := 7]` is a
+`Duo OF (Integer, String)`) or, positionally, the field at its index.
+[[src/monomorph/helpers.rs:constructor_arg_field_type]]
 
 ### Where an instantiation is emitted
 
@@ -233,7 +237,14 @@ arguments, and binds `Unknown` only when no argument supplies it (the degenerate
 
 What differs from a registry signature is only how a leaf matches and what a
 variable records (`Generic`): a template's leaves are declared types and match
-by identity; a variable keeps an argument's `RES` ownership marker, because the
+by identity, except that a resource argument's own `STATE` clause is set aside
+(`resource_base_eq`, the relation a non-generic call's argument check uses), so
+`FUNC bump OF T(x AS fs::File STATE Cur, v AS T)` called as `bump(f, 5)` with a
+`fs::File STATE Cur` argument binds `T = Integer`, and a bare `x AS fs::File` is
+the opt-out for a template exactly as for a plain FUNC. Whether the clause agrees
+with a `STATE` parameter is judged once, by the verifier, on the instantiated
+call (`TYPE_STATE_MISMATCH`). [[src/codegen/registry/unify.rs:resource_base_eq]]
+[[src/ir/verify/calls.rs:check_argument_state_agreement]] A variable keeps an argument's `RES` ownership marker, because the
 instantiation is built from it — a `List OF RES fs.File` argument binds
 `T := RES fs.File`, a callback over its elements declares `FUNC(fs.File)`, and
 the two agree modulo the marker, keeping the marked binding (the verifier's
@@ -319,7 +330,14 @@ binding's type is known.
 - Returns `None` for an overridable built-in name (those route through
   `resolve_general_builtin_override`) or for a name with ≤1 declaration.
 - Filters candidates by `params_match` — **exact arity and exact positional type
-  equality, no coercion**. [[src/monomorph/helpers.rs:params_match]] Default values never
+  equality, no coercion**. [[src/monomorph/helpers.rs:params_match]] A resource
+  argument's `STATE` clause is not part of that comparison (`resource_base_eq`): an
+  overload set's members cannot differ by `STATE` alone (the resolver reports a
+  duplicate), so the clause never selects a member, and its agreement with the
+  chosen member's `STATE` parameter is the verifier's `TYPE_STATE_MISMATCH`, exactly
+  as for a call of a non-overloaded FUNC. A direct call sees every member of the set,
+  so `p(f)` with `f` a `fs::File STATE Cur` selects `FUNC p(x AS fs::File STATE Cur)`
+  beside `FUNC p(x AS Integer)`. Default values never
   distinguish or fill within an overload set, so every parameter must be supplied.
 - One survivor → that overload's mangled symbol via the `overload_key`.
 - Several survivors → a **return-type overload set** (identical parameter types,

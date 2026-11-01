@@ -12,8 +12,11 @@ signatures, parameters, return types, errors — is owned by `./mfb man astrings
 value-semantic: it copies deeply, drops with its owning scope, defaults to empty
 text with an empty overlay, and is **not** comparable (it wraps a list overlay, so
 it is never a `Map` key or `Set` element). It exposes **no** user-visible fields —
-`a.text` does not compile, `AttributedString[...]` cannot be constructed, and
-`WITH a { }` cannot update it. The visible text is reached only through
+any field access (`a.text`, `a.foo`) is `TYPE_FIELD_ACCESS_REQUIRES_RECORD` at the
+access, exactly as on a primitive, `AttributedString[...]` is
+`TYPE_READ_ONLY_RECORD_CONSTRUCTOR`, and `WITH a { }` is
+`TYPE_READ_ONLY_RECORD_UPDATE`. The three rules ask one opaque-built-in predicate.
+[[src/ir/verify/mod.rs:is_opaque_builtin]] [[src/ir/verify/values.rs:check_member_access]] The visible text is reached only through
 `toString(a)` (or an explicit overload), never by implicit coercion.
 
 Internally it pairs a visible `String` with an attribute overlay — a list of

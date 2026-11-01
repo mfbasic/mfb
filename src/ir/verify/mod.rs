@@ -1050,6 +1050,18 @@ pub(crate) fn is_resource_element_pointer(value: &IrValue) -> bool {
     )
 }
 
+/// An opaque built-in: a value type the compiler owns whose representation is
+/// not the user's to see. It has no user-visible fields, so it is never
+/// constructed with `T[...]`, never updated with `WITH`, and never read with
+/// `.field`; it is created and read only through its package's functions.
+/// `AttributedString` (plan-89-A, `mfb spec stdlib astrings`) is the one such
+/// type. The constructor, `WITH` and member-access checks all ask this, so the
+/// three rules cannot drift apart (bug-1115: only the constructor and `WITH`
+/// asked, and `a.text` compiled while `a.foo` reached native lowering).
+fn is_opaque_builtin(type_: &ParameterType) -> bool {
+    type_.is_named("AttributedString")
+}
+
 /// Compiler-owned record types users may neither construct nor WITH-update —
 /// mirrors the former source checker's `helpers::read_only_record_type`.
 fn read_only_record_type(type_: &ParameterType) -> bool {

@@ -279,3 +279,32 @@ fn an_omitted_field_with_no_default_is_refused_once_at_the_constructor() {
         );
     }
 }
+
+const GENERIC_BY_NAME: &str = "IMPORT io
+
+TYPE Duo OF (A, B)
+  first AS A
+  second AS B
+END TYPE
+
+FUNC main AS Integer
+  LET p = Duo[second := \"x\", first := 7]
+  io::print(toString(p.first + 1) & p.second)
+  LET q = Duo[second := [1, 2], first := \"n\"]
+  io::print(q.first & toString(len(q.second)))
+  RETURN 0
+END FUNC
+";
+
+/// bug-1136: a generic record's type arguments come from the fields its by-field
+/// constructor NAMES, in whatever order they are written — not from the
+/// arguments' positions (`Duo[second := \"x\", first := 7]` is a
+/// `Duo OF (Integer, String)`).
+#[test]
+fn a_generic_by_field_constructor_infers_from_the_named_fields() {
+    let project = temp_project("ctor_generic_by_name", GENERIC_BY_NAME);
+    let exe = build_project(&project);
+    let out = run_with_stdin(&exe, b"");
+    let _ = std::fs::remove_dir_all(&project);
+    assert_eq!(out.lines().collect::<Vec<_>>(), ["8x", "n2"]);
+}

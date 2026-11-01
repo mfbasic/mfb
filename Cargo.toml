@@ -1674,5 +1674,13 @@ name = "rt_template_overloads"
 path = "tests/runtime/rt_template_overloads.rs"
 
 [[test]]
+name = "rt_state_parameter_calls"
+path = "tests/runtime/rt_state_parameter_calls.rs"
+
+[[test]]
+name = "rt_opaque_builtin_field_access"
+path = "tests/runtime/rt_opaque_builtin_field_access.rs"
+
+[[test]]
 name = "rt_import_alias_per_file_overloads"
 path = "tests/runtime/rt_import_alias_per_file_overloads.rs"

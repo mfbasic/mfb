@@ -76,7 +76,11 @@ END FUNC
   spelling, including suffixes. Exact matching compares those types; it does not
   try the later literal-to-parameter coercions to make a candidate fit. For
   example, an integer literal does not become `Byte` merely because an overload
-  takes `Byte`. Empty collections and imported overload matching have their
+  takes `Byte`. A resource argument meets a parameter by its resource type; its
+  `STATE` clause is checked against the chosen member's afterwards, as for any
+  call (`TYPE_STATE_MISMATCH`), so a member taking `fs::File STATE Cur` is
+  selected by a `fs::File STATE Cur` argument. Empty collections and imported
+  overload matching have their
   own unknown-element/ambiguity rules in `./mfb spec architecture monomorphization`.
   [[src/monomorph/lower/types.rs:expression_type]]
   [[src/monomorph/helpers.rs:params_match]]
