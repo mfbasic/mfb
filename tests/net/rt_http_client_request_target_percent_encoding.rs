@@ -27,9 +27,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::time::{Duration, Instant};
+use std::io::Write;
+use std::net::TcpListener;
+use std::time::Duration;
 
 /// Runs an `http::read` against a URL built from `path_and_query` (appended
 /// directly after `http://127.0.0.1:<peer-port>`), capturing the first line
@@ -54,44 +54,21 @@ fn request_line_for(path_and_query: &str) -> String {
     let project = common::temp_project(&format!("b981_{}", common::unique_nonce()), &source);
     let exe = common::build_project(&project);
 
-    let peer = std::thread::spawn(move || {
-        listener
-            .set_nonblocking(true)
-            .expect("nonblocking listener");
-        let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
-            match listener.accept() {
-                Ok((mut conn, _)) => {
-                    let _ = conn.set_read_timeout(Some(Duration::from_secs(5)));
-                    let mut got = Vec::new();
-                    let mut buf = [0u8; 4096];
-                    while !got.windows(4).any(|w| w == b"\r\n\r\n") {
-                        match conn.read(&mut buf) {
-                            Ok(0) => break,
-                            Ok(n) => got.extend_from_slice(&buf[..n]),
-                            Err(_) => break,
-                        }
-                    }
-                    let _ = conn.write_all(
-                        b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                    );
-                    return got;
-                }
-                Err(err) if err.kind() == ErrorKind::WouldBlock => {
-                    if Instant::now() > deadline {
-                        return Vec::new();
-                    }
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(err) => panic!("peer accept: {err}"),
-            }
-        }
+    // Accepts for the life of the test and answers every connection: a foreign
+    // local process (the T3 Code app) probes new loopback ports with
+    // `GET / HTTP/1.1`, a TLS hello or a silent connect, and would otherwise win
+    // a one-shot accept. Every case here requests a non-root path, so the
+    // client's connection is the one whose request line is not `GET / HTTP/1.1`.
+    let peer = common::loopback_peer::serve_until_client(listener, |mut conn| {
+        let got = common::loopback_peer::read_head(&mut conn, Duration::from_secs(5));
+        let line = common::loopback_peer::request_line(&got);
+        let _ =
+            conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        (line.starts_with("GET /") && line != "GET / HTTP/1.1").then_some(line)
     });
 
     let out = run_client(&exe);
-    // Unblock the peer if the client somehow never connected.
-    let _ = TcpStream::connect(("127.0.0.1", port));
-    let got = peer.join().expect("peer thread");
+    let wire_line = peer.wait(Duration::from_secs(20));
     let _ = std::fs::remove_dir_all(&project);
 
     assert!(
@@ -99,8 +76,7 @@ fn request_line_for(path_and_query: &str) -> String {
         "client did not complete the exchange; stdout:\n{out}"
     );
 
-    let wire = String::from_utf8_lossy(&got).into_owned();
-    wire.split("\r\n").next().unwrap_or_default().to_string()
+    wire_line.expect("the client's request (a non-root GET) never reached the peer")
 }
 
 fn run_client(exe: &std::path::Path) -> String {
