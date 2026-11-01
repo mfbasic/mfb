@@ -263,6 +263,28 @@ functions' and the vreg-built helpers' were combined before allocation, on the
 SSA overlay.
 [[src/optimizer/opt2/logimm.rs:combine_final]]
 
+Once every function of a program module is assembled and its deferred
+relocation libraries are bound, the Level-1 row "Identical code folding" runs
+over the whole function list, before the native code plan is built (so the
+`-ncode` dump and every later stage see its result). Two functions fold when
+their finished code is the same: the same instructions with every field equal,
+where a field naming one of the function's own labels compares by the label's
+first-appearance index and a field naming the function's own symbol compares as
+"self"; the same frame size and callee-saved set; the same stack slots; and the
+same relocations (target, with self as "self", intent, binding and library).
+Every other symbol a function names is compared by name. Of each group the
+program entry `_main`, or else the earliest function in plan order, survives;
+the others are removed and every instruction field and relocation that named
+one names the survivor instead — never a field naming a label of the function
+it is in, which may be spelled like a symbol. The rounds repeat until one folds
+nothing, since a redirect can make two callers identical. Nothing can observe
+the shared address: functions are not comparable (`./mfb spec language types`),
+a function value is a closure descriptor in data, and data objects carry no
+relocations. `-O0`, a `--debug` build and a module with no program entry fold
+nothing; `-v` reports the removed functions.
+[[src/optimizer/icf.rs:fold]] [[src/optimizer/icf.rs:fold_key]]
+[[src/codegen/engine/builder/lower_module.rs:lower_module_for_platform]]
+
 Every virtual-register id comes from one source per compilation: `allocate_register`,
 the standalone helpers' `Vregs::next` and the optimizer's GVN all draw from
 `mint_vreg`, which `lower_module_for_platform` resets at the start of each module, so no
