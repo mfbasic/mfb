@@ -43,7 +43,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
 * **Phase 10 (bug-staging-29, list fixed 2026-11-01):** 1200 (owner: full signature incl. STATE), 848 + 849 (one fix),
-  875, 901, 920 (owner question: which deterministic rule). Nothing else joins it.
+  875, 901, 920 (owner 2026-11-01: option A, never follow an alias inside the root). Nothing else joins it.
 * Phase 11 (next): the next MED rows in table order.
 * Later phases: the rest of MED, then LOW, in table order.
 

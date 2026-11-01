@@ -36,6 +36,21 @@ References:
 - `src/docs/spec/tooling/02_source-selection.md` intro and *Recursive Walk* ("`read_dir` iteration order is OS-dependent; determinism comes only from the per-entry and final display-path sorts, never from walk order").
 - Found by hardening batch B13 (tooling source-selection).
 
+
+## Cause (coordinator, bug-staging-29) - owner ruling 2026-11-01: option A
+
+- OWNER RULING: never follow a directory symlink that resolves to a directory inside the walked source root. Every file
+  is walked exactly once, under its REAL path (`src/c/d.mfb`), which is what include/exclude patterns are matched
+  against and what is displayed. A pattern written against the alias name (`f/*.mfb`) does not match (documented).
+  Symlinks that resolve OUTSIDE the root keep today's behavior.
+- Rule restored: `mfb spec tooling source-selection` - "the same manifest over the same tree must select the same files
+  in the same order"; determinism never comes from `read_dir` order.
+- Where: the recursive source walker (the code that records the canonical directory as visited and skips the second
+  name) - today whichever name `read_dir` lists first wins.
+- Fix: before recursing into a directory symlink, resolve it; if the target is inside the walked root, skip the alias
+  (the real directory is walked under its own name); the "already visited" bookkeeping then never decides a name. The
+  spec states the rule and the alias limitation.
+
 ## Failing Reproduction
 
 ```
