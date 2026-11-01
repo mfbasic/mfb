@@ -32,13 +32,13 @@ pub(crate) fn eliminate(instructions: &mut Vec<CodeInstruction>) {
     // Every label name referenced by any instruction field, from any op.
     let mut referenced: HashSet<String> = HashSet::new();
     for instruction in instructions.iter() {
-        for (name, _) in &instruction.fields {
+        // Each field's own value: a `br_table` repeats its `case` field, and
+        // `get(name)` would read the first entry every time (plan-171-F).
+        for (name, value) in &instruction.fields {
             if instruction.op == CodeOp::Label && *name == "name" {
                 continue; // a label's own name is a definition, not a reference
             }
-            if let Some(value) = instruction.get(name) {
-                referenced.insert(value);
-            }
+            referenced.insert(value.render());
         }
     }
     // Roots: entry + any block whose label is referenced anywhere.

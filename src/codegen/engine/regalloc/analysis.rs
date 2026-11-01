@@ -70,9 +70,12 @@ const DEF_FIELDS: &[&str] = &["dst", "dst2", "carry_out", "borrow_out", "scratch
 
 /// Fields that name a register the instruction *reads*. `carry_in`/`borrow_in`
 /// are the explicit-carry input of `add_carry`/`sub_borrow`; `src2` is the second
-/// source of an `stp` (plan-171-A).
+/// source of an `stp` (plan-171-A); `idx` is the register offset of a
+/// plan-171-G `ldr_*_idx`/`str_*_idx` (not `index`, which is the lane
+/// immediate of `umov_x_from_v`).
 const USE_FIELDS: &[&str] = &[
     "src",
+    "idx",
     "src2",
     "lhs",
     "rhs",
@@ -599,11 +602,43 @@ pub(crate) fn is_block_terminator(op: CodeOp) -> bool {
             | CodeOp::Tbnz
             | CodeOp::Ret
             | CodeOp::BranchSelf
+            // plan-171-F: the multiway branch; its successors are every `case`.
+            | CodeOp::BrTable
     )
 }
 
+/// A terminator with no fall-through edge. `br_table` is one: control always
+/// leaves through one of its `case` labels, never past it.
 pub(crate) fn is_unconditional_terminator(op: CodeOp) -> bool {
-    matches!(op, CodeOp::Branch | CodeOp::Ret | CodeOp::BranchSelf)
+    matches!(
+        op,
+        CodeOp::Branch | CodeOp::Ret | CodeOp::BranchSelf | CodeOp::BrTable
+    )
+}
+
+/// plan-171-F: whether field `name` of an `op` instruction names a label that
+/// control transfers to — the `target` of every branch terminator, each `case`
+/// of a `br_table`. Every pass that reads or rewrites a branch's destination
+/// goes through this (or [`branch_targets`]), so a new branch op is added here
+/// and to [`is_block_terminator`], and every reader follows.
+pub(crate) fn is_branch_target_field(op: CodeOp, name: &str) -> bool {
+    match op {
+        CodeOp::BrTable => name == "case",
+        op if is_block_terminator(op) => name == "target",
+        _ => false,
+    }
+}
+
+/// plan-171-F: the labels a terminator may transfer control to, in field
+/// order (a `br_table` lists each `case`, duplicates included). Empty for a
+/// non-branch and for `ret`/`branch_self`.
+pub(crate) fn branch_targets(instruction: &CodeInstruction) -> impl Iterator<Item = &Operand> {
+    let op = instruction.op;
+    instruction
+        .fields
+        .iter()
+        .filter(move |(name, _)| is_branch_target_field(op, name))
+        .map(|(_, value)| value)
 }
 
 pub(crate) fn build_cfg(instructions: &[CodeInstruction]) -> Vec<Block> {
@@ -645,10 +680,13 @@ pub(crate) fn build_cfg(instructions: &[CodeInstruction]) -> Vec<Block> {
         let last = &instructions[end - 1];
         let mut succ = Vec::new();
         if is_block_terminator(last.op) {
-            if let Some(target) = last.operand("target") {
-                // Borrow the target spelling to key the lookup — no owned String.
+            // Every destination (one `target`, or each `case` of a `br_table`,
+            // deduplicated). Borrow the spelling to key the lookup.
+            for target in branch_targets(last) {
                 if let Some(&tb) = label_block.get(target.rendered().as_ref()) {
-                    succ.push(tb);
+                    if !succ.contains(&tb) {
+                        succ.push(tb);
+                    }
                 }
             }
             if !is_unconditional_terminator(last.op) && block_index + 1 < starts.len() {

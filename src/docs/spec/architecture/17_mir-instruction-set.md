@@ -141,6 +141,21 @@ the fused op into an `slt` sequence before allocation (see the riscv64 topic).
 [[src/codegen/engine/mir/mir.rs:fused_reader_variant]]
 [[src/codegen/engine/mir/mir.rs:assert_flag_readers_fused]]
 
+The builders are not the only producer. From `-O3`, the "If-conversion
+(predication)" row (plan-171-E) turns a branch diamond or triangle whose arms are
+each one `mov` of an integer vreg or one `mov_imm` into the same register into
+the compare and a `csel` (a `cset` for a 0/1 pair), on the selected stream in
+`optimize_mir` — after selection, so after the fused-reader check, and before
+allocation. It emits the compare directly before the reader (a constant arm is
+hoisted into a fresh vreg *before* the compare), so the allocated stream
+re-lowered through the MIR fuses the pair like a builder's. It runs only where
+`Backend::has_conditional_select` is true — AArch64 and x86-64; riscv64, whose
+select is a mask sequence, keeps the branch — and never converts an arm that
+loads, stores, calls, can trap or writes the flags, or a branch other than an
+integer condition read from a `cmp`/`cmp_imm` directly before it.
+[[src/optimizer/opt2/ifconv.rs:convert]]
+[[src/arch/riscv64/backend.rs:has_conditional_select]]
+
 ### expand ops (structural)
 
 | MIR mnemonic | Meaning |
@@ -202,6 +217,7 @@ carry the same fields as the shape they rename.
 | `csel` | `dst`, `lhs`, `rhs`, `cc` | `dst = lhs` if `cc` holds, else `rhs`; fused like `cset`. Neither value may be the zero token (x86-64 has no zero register to `cmov` from) |
 | `b` | `target` | unconditional branch |
 | `branch_self` `ret` `syscall` | *(none)* | self-loop / return / OS trap |
+| `br_table` | `src`, `dst`, `dst2`, `case`… | multiway branch: jump to the `src`-th `case` label (plan-171-F). The producer bounds-checks `src` first; `dst`/`dst2` are two def-only scratch registers the backend's expansion writes. An unconditional terminator with no fall-through whose successors are every `case` — a pass reads them through `branch_targets`/`is_branch_target_field`, never the `target` field alone. Its `case` field repeats, so read fields by iteration, not `get` (which returns the first) |
 | `call` | `target` | direct call to a symbol |
 | `call_indirect` | `register` | call via a register |
 | `ldr_u64` `ldr_u32` `ldr_u16` `ldr_u8` `ldr_d` | `dst`, `base`, `offset` | load (width in the mnemonic) |
@@ -212,6 +228,12 @@ carry the same fields as the shape they rename.
 | `dc_zva` | `base` | AArch64 only: zero the `dc zva` block at `base` |
 | `rep_stosb_zero` | `base`, `src` | x86-64 only: zero `src` bytes at `base`; changes no register |
 | `cbz` `cbnz` | `register`, `target` | AArch64 only: branch if `register` is / is not zero (plan-171-B) |
+| `ldr_u64_idx` `ldr_u32_idx` `ldr_u16_idx` `ldr_u8_idx` `ldr_d_idx` | `dst`, `base`, `idx`, `scaled` | AArch64 only, formed after `finalize_frame` (plan-171-G): load from `base + (idx << (scaled ? log2(size) : 0))`; `idx`, the index register, is a read (`USE_FIELDS`) and never `sp` |
+| `str_u64_idx` `str_u32_idx` `str_u16_idx` `str_u8_idx` `str_d_idx` | `src`, `base`, `idx`, `scaled` | AArch64 only: the register-offset store |
+| `add_shift` `sub_shift` | `dst`, `lhs`, `rhs`, `kind`, `shift` | AArch64 only: `dst = lhs ± (rhs <kind> #shift)`, `kind` `lsl`/`lsr`/`asr`, `shift` 1–63; no `sp` operand |
+| `madd` | `dst`, `lhs`, `rhs`, `addend` | AArch64 only: `dst = addend + lhs*rhs` (`msub`'s counterpart) |
+| `ubfx` `sbfx` `ubfiz` `sbfiz` | `dst`, `src`, `lsb`, `width` | AArch64 only: extract `width` bits of `src` from `lsb` (zero- / sign-extended), or insert the low `width` bits at `lsb` in zero; `lsb + width` ≤ 64 |
+| `csinc` `csneg` | `dst`, `lhs`, `rhs`, `cc` | AArch64 only: `dst = cc ? lhs : rhs + 1` / `cc ? lhs : −rhs`, reading the flags like `csel` (never fused; formed on the allocated stream only) |
 | `tbz` `tbnz` | `register`, `bit`, `target` (+ `scratch` on riscv64) | branch if bit `bit` of `register` is clear / set; x86-64 and riscv64 encode it as a bit test plus a branch |
 | `fadd_d` `fsub_d` `fmul_d` `fdiv_d` `fminnm_d` `fmaxnm_d` | `dst`, `lhs`, `rhs` | binary f64 op (`fminnm_d`/`fmaxnm_d` = IEEE-number min/max: a finite operand wins over a NaN) |
 | `fmov_d_from_d` `fneg_d` `fabs_d` `fsqrt_d` `fcvt_s_from_d` `fcvt_d_from_s` `i2f` `f2i_trunc` `f2i_floor` `f2i_ceil` `f2i_nearest` `fmov_i2f` `fmov_f2i` | `dst`, `src` | unary f64 / convert / reinterpret |
@@ -246,6 +268,25 @@ the vreg-built runtime helpers, so they appear in the allocator's input and afte
 and on the final stream for the hand-written physical bodies (`combine_final`). [[src/codegen/engine/mir/mir.rs:logical_immediate_encodable]]
 [[src/optimizer/opt2/logimm.rs:combine]] [[src/optimizer/opt2/logimm.rs:combine_final]]
 [[src/codegen/engine/util/vreg_frame.rs:finalize_vreg_body_with_locals]]
+
+`smulh`/`umulh` (the high 64 bits of a signed/unsigned 64×64 product) are also
+how a division by a constant is computed. From `-O1` the Level-1 row
+"Division-by-constant lowering" replaces an `sdiv`/`udiv` whose divisor is a
+virtual register with one definition, a `mov_imm` (directly or through at most
+eight single-definition `mov`s), by a multiply-high and shifts that give the
+same truncated quotient for every dividend — `asr_imm`/`lsr_imm`/`add` for a
+power of two, `mov_imm` of the magic number, `smulh`/`umulh`, a sign or `add`
+fix-up and the shifts otherwise (Hacker's Delight §10) — in `optimize_mir` and
+in `finalize_vreg_body_with_locals`, before allocation. The divisors `0`, signed
+`-1` and `i64::MIN`, and unsigned divisors `≥ 2^63`, are never rewritten: x86-64
+`idiv` raises `#DE` on `MIN / -1` and on a zero divisor, so those stay behind
+the checks that guard them. The user operator does the same for an Integer or
+Byte `/` or `MOD` whose right operand is a literal outside `{0, -1, MIN}` and
+emits neither the zero-divisor nor the `MIN / -1` check, which cannot fire for
+it; a `MOD` keeps its `msub` against the literal. `-O0` emits `sdiv`/`udiv`
+and both checks. [[src/optimizer/opt2/divconst.rs:expand]]
+[[src/optimizer/opt2/divconst.rs:lower]]
+[[src/codegen/engine/operators/builder_numeric/binary_emit.rs:emit_integer_binary_checked]]
 
 The carry/borrow family (`addc`/`subc`) carries carry or borrow as explicit
 `carry_in`/`carry_out` or `borrow_in`/`borrow_out` operand **values** (0/1), never through a flags register;

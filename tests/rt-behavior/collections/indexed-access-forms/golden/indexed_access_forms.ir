@@ -1,0 +1,346 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "indexed_access_forms",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "bindings": [
+  { "name": "hits", "line": 11, "visibility": "public", "mutable": true, "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+  { "name": "weight", "line": 12, "visibility": "public", "mutable": true, "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "3" } }
+  ],
+  "types": [
+  {
+    "kind": "type",
+    "line": 22,
+    "visibility": "public",
+    "name": "Point",
+    "fields": [
+    { "visibility": null, "line": 23, "name": "x", "type": "Integer" },
+    { "visibility": null, "line": 24, "name": "y", "type": "Integer" },
+    { "visibility": null, "line": 25, "name": "z", "type": "Integer" },
+    { "visibility": null, "line": 26, "name": "w", "type": "Float" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "bump",
+    "line": 16,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "by", "line": 16, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "assignGlobal", "line": 17, "name": "hits", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "global", "name": "hits" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "by" }, "right": { "kind": "global", "name": "weight" } } } },
+    { "op": "assignGlobal", "line": 18, "name": "weight", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "global", "name": "weight" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "return", "line": 19, "value": { "kind": "global", "name": "hits" } }
+    ]
+  },
+  {
+    "name": "sumInts",
+    "line": 29,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 29, "type": "List OF Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 30, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 31, "mutable": false, "name": "$for_end1", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "xs" }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 31, "mutable": false, "name": "$for_step2", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 31,
+      "name": "$for_iter0",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end1" },
+      "step": { "kind": "local", "name": "$for_step2" },
+      "body": [
+      { "op": "bind", "line": 31, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter0" } },
+      { "op": "assign", "line": 32, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "xs" }, { "kind": "local", "name": "i" }] }, "right": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } } } }
+      ]
+    },
+    { "op": "return", "line": 34, "value": { "kind": "local", "name": "total" } }
+    ]
+  },
+  {
+    "name": "sumBytes",
+    "line": 37,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 37, "type": "List OF Byte", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 38, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 39, "mutable": false, "name": "$for_end4", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "xs" }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 39, "mutable": false, "name": "$for_step5", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 39,
+      "name": "$for_iter3",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end4" },
+      "step": { "kind": "local", "name": "$for_step5" },
+      "body": [
+      { "op": "bind", "line": 39, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter3" } },
+      { "op": "assign", "line": 40, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.get", "args": [{ "kind": "local", "name": "xs" }, { "kind": "local", "name": "i" }] }] }, "right": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } } } }
+      ]
+    },
+    { "op": "return", "line": 42, "value": { "kind": "local", "name": "total" } }
+    ]
+  },
+  {
+    "name": "sumFloats",
+    "line": 45,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 45, "type": "List OF Float", "default": null }
+    ],
+    "returns": "Float",
+    "body": [
+    { "op": "bind", "line": 46, "mutable": true, "name": "total", "type": "Float", "value": { "kind": "const", "type": "Float", "value": "0.0" } },
+    { "op": "bind", "line": 47, "mutable": false, "name": "$for_end7", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "xs" }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 47, "mutable": false, "name": "$for_step8", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 47,
+      "name": "$for_iter6",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end7" },
+      "step": { "kind": "local", "name": "$for_step8" },
+      "body": [
+      { "op": "bind", "line": 47, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter6" } },
+      { "op": "assign", "line": 48, "name": "total", "value": { "kind": "binary", "type": "Float", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "collections.get", "args": [{ "kind": "local", "name": "xs" }, { "kind": "local", "name": "i" }] }, "right": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }] } } } }
+      ]
+    },
+    { "op": "return", "line": 50, "value": { "kind": "local", "name": "total" } }
+    ]
+  },
+  {
+    "name": "fields",
+    "line": 53,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "ps", "line": 53, "type": "List OF Point", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 54, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "forEach",
+      "line": 55,
+      "name": "p",
+      "type": "Point",
+      "iterable": { "kind": "local", "name": "ps" },
+      "body": [
+      { "op": "assign", "line": 56, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "p" }, "member": "x" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "const", "type": "Integer", "value": "3" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "p" }, "member": "y" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "const", "type": "Integer", "value": "5" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "p" }, "member": "z" } } }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "p" }, "member": "w" }] } } }
+      ]
+    },
+    { "op": "return", "line": 58, "value": { "kind": "local", "name": "total" } }
+    ]
+  },
+  {
+    "name": "grid",
+    "line": 61,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "rows", "line": 61, "type": "List OF List OF Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 62, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 63, "mutable": false, "name": "$for_end10", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "rows" }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 63, "mutable": false, "name": "$for_step11", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 63,
+      "name": "$for_iter9",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end10" },
+      "step": { "kind": "local", "name": "$for_step11" },
+      "body": [
+      { "op": "bind", "line": 63, "mutable": false, "name": "r", "type": "Integer", "value": { "kind": "local", "name": "$for_iter9" } },
+      { "op": "bind", "line": 64, "mutable": false, "name": "$for_end13", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "call", "type": "List OF Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "rows" }, { "kind": "local", "name": "r" }] }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+      { "op": "bind", "line": 64, "mutable": false, "name": "$for_step14", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+      {
+        "op": "for",
+        "line": 64,
+        "name": "$for_iter12",
+        "type": "Integer",
+        "start": { "kind": "const", "type": "Integer", "value": "0" },
+        "end": { "kind": "local", "name": "$for_end13" },
+        "step": { "kind": "local", "name": "$for_step14" },
+        "body": [
+        { "op": "bind", "line": 64, "mutable": false, "name": "c", "type": "Integer", "value": { "kind": "local", "name": "$for_iter12" } },
+        { "op": "assign", "line": 65, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "collections.get", "args": [{ "kind": "call", "type": "List OF Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "rows" }, { "kind": "local", "name": "r" }] }, { "kind": "local", "name": "c" }] }, "right": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "7" } }, "right": { "kind": "local", "name": "c" } } } } }
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 68, "value": { "kind": "local", "name": "total" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 71,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 72, "mutable": true, "name": "ints", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 73, "mutable": true, "name": "bytes", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [] } },
+    { "op": "bind", "line": 74, "mutable": true, "name": "floats", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [] } },
+    { "op": "bind", "line": 75, "mutable": true, "name": "points", "type": "List OF Point", "value": { "kind": "list", "type": "List OF Point", "values": [] } },
+    { "op": "bind", "line": 76, "mutable": true, "name": "rows", "type": "List OF List OF Integer", "value": { "kind": "list", "type": "List OF List OF Integer", "values": [] } },
+    { "op": "bind", "line": 77, "mutable": false, "name": "$for_end16", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "40" } },
+    { "op": "bind", "line": 77, "mutable": false, "name": "$for_step17", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 77,
+      "name": "$for_iter15",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end16" },
+      "step": { "kind": "local", "name": "$for_step17" },
+      "body": [
+      { "op": "bind", "line": 77, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter15" } },
+      { "op": "assign", "line": 78, "name": "ints", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "ints" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "i" } }, "right": { "kind": "const", "type": "Integer", "value": "17" } }] } },
+      { "op": "assign", "line": 79, "name": "bytes", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "37" } }, "right": { "kind": "const", "type": "Integer", "value": "256" } }] }] } },
+      { "op": "assign", "line": 80, "name": "floats", "value": { "kind": "call", "type": "List OF Float", "target": "collections.append", "args": [{ "kind": "local", "name": "floats" }, { "kind": "binary", "type": "Float", "op": "/", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "i" }] }, "right": { "kind": "const", "type": "Float", "value": "4.0" } }] } },
+      { "op": "assign", "line": 81, "name": "points", "value": { "kind": "call", "type": "List OF Point", "target": "collections.append", "args": [{ "kind": "local", "name": "points" }, { "kind": "constructor", "type": "Point", "args": [{ "kind": "local", "name": "i" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }, "right": { "kind": "const", "type": "Integer", "value": "5" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "100" }, "right": { "kind": "local", "name": "i" } }, { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "i" }] }, "right": { "kind": "const", "type": "Float", "value": "1.5" } }] }] } }
+      ]
+    },
+    { "op": "bind", "line": 83, "mutable": false, "name": "$for_end19", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "5" } },
+    { "op": "bind", "line": 83, "mutable": false, "name": "$for_step20", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 83,
+      "name": "$for_iter18",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end19" },
+      "step": { "kind": "local", "name": "$for_step20" },
+      "body": [
+      { "op": "bind", "line": 83, "mutable": false, "name": "r", "type": "Integer", "value": { "kind": "local", "name": "$for_iter18" } },
+      { "op": "bind", "line": 84, "mutable": true, "name": "row", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+      { "op": "bind", "line": 85, "mutable": false, "name": "$for_end22", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } },
+      { "op": "bind", "line": 85, "mutable": false, "name": "$for_step23", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+      {
+        "op": "for",
+        "line": 85,
+        "name": "$for_iter21",
+        "type": "Integer",
+        "start": { "kind": "const", "type": "Integer", "value": "0" },
+        "end": { "kind": "local", "name": "$for_end22" },
+        "step": { "kind": "local", "name": "$for_step23" },
+        "body": [
+        { "op": "bind", "line": 85, "mutable": false, "name": "c", "type": "Integer", "value": { "kind": "local", "name": "$for_iter21" } },
+        { "op": "assign", "line": 86, "name": "row", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "row" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "10" } }, "right": { "kind": "local", "name": "c" } }] } }
+        ]
+      },
+      { "op": "assign", "line": 88, "name": "rows", "value": { "kind": "call", "type": "List OF List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "rows" }, { "kind": "local", "name": "row" }] } }
+      ]
+    },
+    { "op": "assign", "line": 90, "name": "ints", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.set", "args": [{ "kind": "local", "name": "ints" }, { "kind": "const", "type": "Integer", "value": "7" }, { "kind": "const", "type": "Integer", "value": "12345" }] } },
+    { "op": "assign", "line": 91, "name": "bytes", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.set", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "const", "type": "Integer", "value": "9" }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "250" }] }] } },
+    { "op": "assign", "line": 92, "name": "floats", "value": { "kind": "call", "type": "List OF Float", "target": "collections.set", "args": [{ "kind": "local", "name": "floats" }, { "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "Float", "value": "2.75" }] } },
+    { "op": "eval", "line": 93, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "sumInts", "args": [{ "kind": "local", "name": "ints" }] }] }] } },
+    { "op": "eval", "line": 94, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "sumBytes", "args": [{ "kind": "local", "name": "bytes" }] }] }] } },
+    { "op": "eval", "line": 95, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Float", "target": "sumFloats", "args": [{ "kind": "local", "name": "floats" }] }] }] } },
+    { "op": "eval", "line": 96, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "fields", "args": [{ "kind": "local", "name": "points" }] }] }] } },
+    { "op": "eval", "line": 97, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "grid", "args": [{ "kind": "local", "name": "rows" }] }] }] } },
+    { "op": "bind", "line": 98, "mutable": false, "name": "literal", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "5" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "3" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "const", "type": "Integer", "value": "1" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "Integer", "value": "40" }, { "kind": "const", "type": "Integer", "value": "9001" }] } },
+    {
+      "op": "forEach",
+      "line": 99,
+      "name": "v",
+      "type": "Integer",
+      "iterable": { "kind": "local", "name": "literal" },
+      "body": [
+      { "op": "eval", "line": 100, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "bump", "args": [{ "kind": "local", "name": "v" }] }] }] } }
+      ]
+    },
+    { "op": "return", "line": 102, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

@@ -678,7 +678,9 @@ fn coalescing_removes_a_dying_copy_at_level_one() {
 /// (registers + `sp`-relative memory) and return the memory it wrote. Covers
 /// exactly the ops the allocator and the bug-746 fixture emit; anything else is a
 /// test-author error.
-fn run_allocated_rv64(instructions: &[CodeInstruction]) -> std::collections::BTreeMap<i64, i64> {
+pub(super) fn run_allocated_rv64(
+    instructions: &[CodeInstruction],
+) -> std::collections::BTreeMap<i64, i64> {
     use std::collections::{BTreeMap, HashMap};
     let labels: HashMap<String, usize> = instructions
         .iter()
@@ -736,6 +738,21 @@ fn run_allocated_rv64(instructions: &[CodeInstruction]) -> std::collections::BTr
                 }
             }
             "b" => pc = labels[&f("target")],
+            // plan-171-F: jump to the `src`-th case; the two scratch defs are
+            // written with junk, as the encoder's expansion overwrites them.
+            "br_table" => {
+                let index = read(&regs, &f("src"));
+                let cases: Vec<String> = i
+                    .fields
+                    .iter()
+                    .filter(|(k, _)| *k == "case")
+                    .map(|(_, v)| v.render())
+                    .collect();
+                assert_ne!(f("dst"), f("dst2"), "br_table scratches must differ");
+                regs.insert(f("dst"), -1);
+                regs.insert(f("dst2"), -2);
+                pc = labels[&cases[index as usize]];
+            }
             "ret" => return mem,
             other => panic!("unmodelled op {other}"),
         }

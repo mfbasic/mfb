@@ -44,7 +44,28 @@ pub(crate) fn finalize_frame(
     instructions: &mut Vec<CodeInstruction>,
     stack_slots: &mut [CodeStackSlot],
     local_stack_size: usize,
+    callee_saved: Vec<String>,
+) -> CodeFrame {
+    finalize_frame_of(
+        instructions,
+        stack_slots,
+        local_stack_size,
+        callee_saved,
+        false,
+    )
+}
+
+/// [`finalize_frame`] for a function whose convention the machine rows may
+/// rely on: `compiled` says it is a compiled MFBASIC function (`_mfb_fn_*`,
+/// `_mfb_ifn_*`), whose callers treat the caller-saved registers as destroyed
+/// by the call, so its `ret` reads none of the allocatable caller-saved
+/// registers (`plans::reglive`; plan-171-G's combine row reads it).
+pub(crate) fn finalize_frame_of(
+    instructions: &mut Vec<CodeInstruction>,
+    stack_slots: &mut [CodeStackSlot],
+    local_stack_size: usize,
     mut callee_saved: Vec<String>,
+    compiled: bool,
 ) -> CodeFrame {
     let has_calls = instructions.iter().any(|instruction| {
         instruction.op == CodeOp::BranchLink || instruction.op == CodeOp::BranchLinkRegister
@@ -113,7 +134,7 @@ pub(crate) fn finalize_frame(
     let total_stack_size = outgoing_bytes + align(save_size + local_stack_size, 16) + call_padding;
     if total_stack_size == 0 {
         // A frameless leaf still passes through the machine finishing hook.
-        crate::optimizer::opt2::machine::finish(instructions);
+        crate::optimizer::opt2::machine::finish(instructions, compiled, &[]);
         return CodeFrame {
             stack_size: 0,
             callee_saved,
@@ -139,31 +160,62 @@ pub(crate) fn finalize_frame(
     }
 
     // The save area as the prologue writes it and every epilogue reads it back:
-    // one access per register, or — on a backend with pair access — one `stp`/`ldp`
-    // per two adjacent same-kind slots (plan-171-A). The slots themselves, and so
-    // the frame layout, are the same either way.
-    let pairs = crate::codegen::engine::mir::active_backend().supports_pair_access();
-    let accesses = save_accesses(&callee_saved, &callee_offsets, outgoing_bytes, pairs);
-    // Pre-/post-index fold: a frame small enough for the pair's imm7 whose first
-    // pair sits at the very bottom moves `sp` with that pair, `stp a, b, [sp,
-    // #-total]!` in for `sub sp, total; stp a, b, [sp]`, and `ldp a, b, [sp],
-    // #total` in for `ldp a, b, [sp]; add sp, total` (§4.3). A frame with an
-    // outgoing-argument tail has no save at offset 0, and a probing frame
-    // (`push_frame_allocation`'s page loop) keeps its own allocation.
-    let probe_page = crate::codegen::engine::mir::active_backend().stack_probe_page_bytes();
-    let fold = pairs
+    // one `str`/`ldr` per register, except the bottom two slots. On a backend
+    // with pair access, two slots of one kind at the very bottom of the frame
+    // are one `stp`/`ldp` (plan-171-A), and in a frame small enough for the
+    // pair's imm7 that pair moves `sp` too: `stp a, b, [sp, #-total]!` in for
+    // `sub sp, total; stp a, b, [sp]`, and `ldp a, b, [sp], #total` in for
+    // `ldp a, b, [sp]; add sp, total` (§4.3). Every other save stays single
+    // (bug-1113): on Apple M2 a register saved and restored through a pair
+    // access loses store-to-load forwarding, and a callee's save/restore round
+    // trip sits on its caller's critical path whenever the callee returns
+    // quickly — pairing every save made `dispatch/union` 26 % slower, while the
+    // bottom pair measured neutral. A frame with an outgoing-argument tail has
+    // no save at offset 0, and a probing frame (`push_frame_allocation`'s page
+    // loop) keeps its own allocation. The slots themselves, and so the frame
+    // layout, are the same either way.
+    let backend = crate::codegen::engine::mir::active_backend();
+    let bottom = (backend.supports_pair_access() && outgoing_bytes == 0)
+        .then(|| BottomPair::of(&callee_saved, &callee_offsets))
+        .flatten();
+    let probe_page = backend.stack_probe_page_bytes();
+    let fold = bottom.is_some()
         && total_stack_size <= MAX_FOLDED_FRAME
-        && (probe_page == 0 || total_stack_size <= probe_page)
-        && matches!(accesses.first(), Some(SaveAccess::Pair { offset: 0, .. }));
+        && (probe_page == 0 || total_stack_size <= probe_page);
+    let paired = if bottom.is_some() { 2 } else { 0 };
+    let singles = || {
+        callee_saved
+            .iter()
+            .zip(&callee_offsets)
+            .skip(paired)
+            .map(|(register, offset)| (register.as_str(), outgoing_bytes + offset))
+    };
     let mut prologue = Vec::new();
-    if fold {
-        prologue.push(accesses[0].store(-(total_stack_size as i64), abi::PairAddressing::PreIndex));
-    } else {
-        push_frame_allocation(&mut prologue, total_stack_size);
+    match &bottom {
+        Some(pair) if fold => {
+            prologue.push(pair.store(-(total_stack_size as i64), abi::PairAddressing::PreIndex))
+        }
+        Some(pair) => {
+            push_frame_allocation(&mut prologue, total_stack_size);
+            prologue.push(pair.store(0, abi::PairAddressing::Offset));
+        }
+        None => push_frame_allocation(&mut prologue, total_stack_size),
     }
-    for access in accesses.iter().skip(usize::from(fold)) {
-        prologue.push(access.save());
+    for (register, offset) in singles() {
+        prologue.push(save_callee_saved(register, offset));
     }
+    // The single saves as they are spelled in the stream, for the pairing row
+    // to leave alone.
+    let saved_slots: Vec<(String, i64)> = prologue
+        .iter()
+        .filter(|instruction| instruction.op == CodeOp::StrU64)
+        .filter_map(|instruction| {
+            Some((
+                instruction.get("src")?,
+                instruction.get("offset")?.parse().ok()?,
+            ))
+        })
+        .collect();
 
     let insert_at = if instructions
         .first()
@@ -175,18 +227,21 @@ pub(crate) fn finalize_frame(
     };
     instructions.splice(insert_at..insert_at, prologue);
 
+    let restores: Vec<(&str, usize)> = singles().collect();
     let mut rewritten = Vec::new();
     for instruction in instructions.drain(..) {
         if instruction.op == CodeOp::Ret {
-            for access in accesses.iter().skip(usize::from(fold)).rev() {
-                rewritten.push(access.restore());
+            for &(register, offset) in restores.iter().rev() {
+                rewritten.push(restore_callee_saved(register, offset));
             }
-            if fold {
-                rewritten.push(
-                    accesses[0].load(total_stack_size as i64, abi::PairAddressing::PostIndex),
-                );
-            } else {
-                rewritten.push(abi::add_stack(total_stack_size));
+            match &bottom {
+                Some(pair) if fold => rewritten
+                    .push(pair.load(total_stack_size as i64, abi::PairAddressing::PostIndex)),
+                Some(pair) => {
+                    rewritten.push(pair.load(0, abi::PairAddressing::Offset));
+                    rewritten.push(abi::add_stack(total_stack_size));
+                }
+                None => rewritten.push(abi::add_stack(total_stack_size)),
             }
             rewritten.push(instruction);
         } else {
@@ -195,7 +250,11 @@ pub(crate) fn finalize_frame(
     }
     *instructions = rewritten;
     // plan-171-A §4.4: the post-frame machine rows, on final offsets.
-    crate::optimizer::opt2::machine::finish(instructions);
+    let frame_slots: Vec<(&str, i64)> = saved_slots
+        .iter()
+        .map(|(register, offset)| (register.as_str(), *offset))
+        .collect();
+    crate::optimizer::opt2::machine::finish(instructions, compiled, &frame_slots);
 
     CodeFrame {
         stack_size: total_stack_size,
@@ -207,60 +266,42 @@ pub(crate) fn finalize_frame(
 /// `ldp`'s imm7 reaches +504 (`63 * 8`), and the frame size is a multiple of 16,
 /// so the largest folded frame is 496 bytes.
 const MAX_FOLDED_FRAME: usize = 504;
-/// The highest offset a 64-bit (`X`) pair can address (`63 * 8`).
-const MAX_X_PAIR_OFFSET: usize = 504;
-/// The highest offset a 128-bit (`Q`) pair can address (`63 * 16`).
-const MAX_Q_PAIR_OFFSET: usize = 1008;
 
-/// One access to the callee-saved area: a register on its own, or two adjacent
-/// slots of one kind (both 8-byte integer slots, or both 16-byte `q` slots) as
-/// one `stp`/`ldp` (plan-171-A). `offset` is the final `sp` offset of the
-/// first (lower) slot.
-enum SaveAccess<'a> {
-    Single {
-        register: &'a str,
-        offset: usize,
-    },
-    Pair {
-        first: &'a str,
-        second: &'a str,
-        offset: usize,
-        simd: bool,
-    },
+/// The two bottom slots of a frame, the only save-area slots written with one
+/// `stp` and read back with one `ldp` (bug-1113): both 8-byte integer slots at
+/// 0 and 8, or both 16-byte `q` slots at 0 and 16. In a small frame the pair
+/// also allocates and frees it (plan-171-A §4.3).
+struct BottomPair<'a> {
+    first: &'a str,
+    second: &'a str,
+    simd: bool,
 }
 
-impl SaveAccess<'_> {
-    fn save(&self) -> CodeInstruction {
-        match *self {
-            SaveAccess::Single { register, offset } => save_callee_saved(register, offset),
-            SaveAccess::Pair { offset, .. } => {
-                self.store(offset as i64, abi::PairAddressing::Offset)
-            }
-        }
-    }
-
-    fn restore(&self) -> CodeInstruction {
-        match *self {
-            SaveAccess::Single { register, offset } => restore_callee_saved(register, offset),
-            SaveAccess::Pair { offset, .. } => {
-                self.load(offset as i64, abi::PairAddressing::Offset)
-            }
-        }
+impl<'a> BottomPair<'a> {
+    /// The bottom pair of a save area laid out at `offsets`, if its first two
+    /// slots are of one kind and adjacent; a 64-bit FP slot never pairs.
+    fn of(callee_saved: &'a [String], offsets: &[usize]) -> Option<Self> {
+        let [first, second, ..] = callee_saved else {
+            return None;
+        };
+        let simd = is_simd128_callee_saved(first);
+        let integer = |name: &str| !is_simd128_callee_saved(name) && !is_fp_register(name);
+        let (same_kind, width) = if simd {
+            (is_simd128_callee_saved(second), 16)
+        } else {
+            (integer(first) && integer(second), 8)
+        };
+        (same_kind && offsets[0] == 0 && offsets[1] == width).then_some(BottomPair {
+            first,
+            second,
+            simd,
+        })
     }
 
     /// The pair's `stp` at `offset` in `addressing` mode.
     fn store(&self, offset: i64, addressing: abi::PairAddressing) -> CodeInstruction {
-        let SaveAccess::Pair {
-            first,
-            second,
-            simd,
-            ..
-        } = *self
-        else {
-            unreachable!("only a pair access has a pair store")
-        };
-        let (first, second) = (saved_register(first), saved_register(second));
-        if simd {
+        let (first, second) = (saved_register(self.first), saved_register(self.second));
+        if self.simd {
             abi::store_pair_q(first, second, abi::stack_pointer(), offset, addressing)
         } else {
             abi::store_pair_u64(first, second, abi::stack_pointer(), offset, addressing)
@@ -269,69 +310,13 @@ impl SaveAccess<'_> {
 
     /// The pair's `ldp` at `offset` in `addressing` mode.
     fn load(&self, offset: i64, addressing: abi::PairAddressing) -> CodeInstruction {
-        let SaveAccess::Pair {
-            first,
-            second,
-            simd,
-            ..
-        } = *self
-        else {
-            unreachable!("only a pair access has a pair load")
-        };
-        let (first, second) = (saved_register(first), saved_register(second));
-        if simd {
+        let (first, second) = (saved_register(self.first), saved_register(self.second));
+        if self.simd {
             abi::load_pair_q(first, second, abi::stack_pointer(), offset, addressing)
         } else {
             abi::load_pair_u64(first, second, abi::stack_pointer(), offset, addressing)
         }
     }
-}
-
-/// The save area's accesses in `callee_saved` order. With `pairs`, two
-/// consecutive entries become one pair when both are 8-byte integer slots or
-/// both 16-byte `q` slots, the second directly above the first, and the first
-/// within the pair form's reach; everything else — an odd tail, a kind change,
-/// a 64-bit FP slot, a slot past the reach — stays a single access.
-fn save_accesses<'a>(
-    callee_saved: &'a [String],
-    offsets: &[usize],
-    outgoing_bytes: usize,
-    pairs: bool,
-) -> Vec<SaveAccess<'a>> {
-    let mut accesses = Vec::with_capacity(callee_saved.len());
-    let mut index = 0;
-    while index < callee_saved.len() {
-        let register = callee_saved[index].as_str();
-        let offset = outgoing_bytes + offsets[index];
-        if pairs && index + 1 < callee_saved.len() {
-            let next = callee_saved[index + 1].as_str();
-            let simd = is_simd128_callee_saved(register);
-            let integer = |name: &str| !is_simd128_callee_saved(name) && !is_fp_register(name);
-            let (width, reach) = if simd {
-                (16, MAX_Q_PAIR_OFFSET)
-            } else {
-                (8, MAX_X_PAIR_OFFSET)
-            };
-            let same_kind = if simd {
-                is_simd128_callee_saved(next)
-            } else {
-                integer(register) && integer(next)
-            };
-            if same_kind && offsets[index + 1] == offsets[index] + width && offset <= reach {
-                accesses.push(SaveAccess::Pair {
-                    first: register,
-                    second: next,
-                    offset,
-                    simd,
-                });
-                index += 2;
-                continue;
-            }
-        }
-        accesses.push(SaveAccess::Single { register, offset });
-        index += 1;
-    }
-    accesses
 }
 
 /// Allocate registers for a hand-written runtime helper whose body is built with
@@ -410,6 +395,11 @@ pub(crate) fn finalize_vreg_body_with_locals(
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
+    // plan-188-A: the Level-1 division-by-constant row on the same seam — the
+    // helpers' constant divisions (the int-to-string digit loop's `udiv` by 10)
+    // become a multiply-high and shifts.
+    let lowered = crate::optimizer::opt2::divconst::lower(instructions, backend.register_model());
+    crate::optimizer::stats::count_divisions_by_constant(lowered);
     let outcome = regalloc::allocate(instructions, backend.register_model(), local_size, reserved);
     let mut stack_slots: Vec<CodeStackSlot> = outcome
         .spill_slots

@@ -373,6 +373,75 @@ pub(super) fn jmp_label(instruction: &CodeInstruction, kind: JccKind) -> Result<
     })
 }
 
+/// plan-171-F: `br_table src, dst, dst2, case…` — a fixed 20-byte dispatch,
+/// then one 5-byte `jmp rel32 case` per entry:
+///
+/// ```text
+/// lea dst2, [src + src*4 + 0]   ; 5 bytes (index × entry size)
+/// lea dst,  [rip + 8]           ; 7 bytes (the table, 8 bytes past its end)
+/// lea dst,  [dst + dst2 + 0]    ; 5 bytes
+/// jmp dst                       ; 3 bytes (REX always present)
+/// T: jmp rel32 case0; …
+/// ```
+///
+/// `lea` writes no flags, so the op is flag-free like its AArch64 and riscv64
+/// forms. `src` is read before either scratch is written, so either may alias
+/// it; the two scratches must differ. The `disp8 0` forms keep every size fixed
+/// (an `rbp`/`r13` base would otherwise need one, others not).
+pub(super) fn br_table(instruction: &CodeInstruction) -> Result<Encoded, String> {
+    let src = reg(field(instruction, "src")?)?;
+    let dst = reg(field(instruction, "dst")?)?;
+    let dst2 = reg(field(instruction, "dst2")?)?;
+    for (role, r) in [("src", src), ("dst", dst), ("dst2", dst2)] {
+        if r == 4 || is_zero_token(r) {
+            return Err(format!(
+                "x86 br_table {role} must be a general-purpose register other than rsp"
+            ));
+        }
+    }
+    if dst == dst2 {
+        return Err("x86 br_table needs two distinct scratch registers".to_string());
+    }
+    let mut bytes = vec![
+        rex(true, dst2 >= 8, src >= 8, src >= 8),
+        0x8D,
+        modrm(0b01, dst2, 0b100),
+        sib(2, src, src),
+        0,
+    ];
+    bytes.extend([
+        rex(true, dst >= 8, false, false),
+        0x8D,
+        modrm(0b00, dst, 0b101),
+    ]);
+    bytes.extend(8i32.to_le_bytes());
+    bytes.extend([
+        rex(true, dst >= 8, dst2 >= 8, dst >= 8),
+        0x8D,
+        modrm(0b01, dst, 0b100),
+        sib(0, dst2, dst),
+        0,
+    ]);
+    bytes.extend([
+        rex(false, false, false, dst >= 8),
+        0xFF,
+        modrm(0b11, 4, dst),
+    ]);
+    debug_assert_eq!(bytes.len(), 20);
+    let mut branches = Vec::new();
+    for (_, value) in instruction.fields.iter().filter(|(key, _)| *key == "case") {
+        branches.push((bytes.len() + 1, value.render()));
+        bytes.extend([0xE9, 0, 0, 0, 0]);
+    }
+    if branches.is_empty() {
+        return Err("x86 br_table has no case".to_string());
+    }
+    Ok(Encoded {
+        bytes,
+        side_effect: SideEffect::LabelBranches(branches),
+    })
+}
+
 /// plan-171-B: `tbz`/`tbnz register, #bit, label` — branch when bit `bit` of
 /// `register` is clear / set. Bits 0–30 test with `test r/m64, imm32` (REX.W F7
 /// /0 id; the immediate `1 << bit` sign-extends to itself) and `je`/`jne`; bits

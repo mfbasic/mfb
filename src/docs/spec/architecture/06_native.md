@@ -220,11 +220,25 @@ register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
 names).[[src/codegen/engine/regalloc/mod.rs:allocate]] `finalize_frame` ends — on
 its frameless path too — in the machine finishing hook, where the rows that need
-physical registers and final `sp` offsets run: on AArch64 at `-O1` and above,
-load/store pair formation merges two directly adjacent 8-byte loads or stores
+physical registers and final `sp` offsets run, in this order. First, on AArch64
+at `-O1` and above, instruction combining rewrites two adjacent instructions
+(three for a scaled index or a branch triangle) into the one the ISA has for
+them — an address computed and then dereferenced into the access's own offset
+or register index (`ldr_*_idx`), a shift feeding an add or subtract into a
+shifted operand, a multiply feeding one into `madd`/`msub`, a shift and a low
+mask (or two shifts) into `ubfx`/`sbfx`/`ubfiz`/`sbfiz`, and a branch around one
+increment or negation, a `cset` feeding an add, or a `csel` of `x+1`/`−x`
+against `x` into `csinc`/`csneg` — only where the intermediate register is dead
+by the final-stream liveness (a compiled function's `ret` reads no allocatable
+caller-saved register; any other `ret` or call reads every register) and never
+naming `sp` where register 31 is XZR. x86-64 and riscv64 never receive these
+forms (`Backend::supports_combined_forms`).
+[[src/optimizer/opt2/combine.rs:combine]] [[src/codegen/engine/mir/mir.rs:supports_combined_forms]]
+Then load/store pair formation merges two directly adjacent 8-byte loads or stores
 through one base, 8 bytes apart and within the pair's −512…504 reach, into one
 `ldp`/`stp` (never across a label, never a load into its own base or twice into
-one register; nothing is reordered).
+one register, never a save or restore of the frame's own save area — those stay
+single, `./mfb spec memory native-calling-convention`; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
 
 Every function's stream — compiled and hand-written alike — is routed through

@@ -483,7 +483,8 @@ impl<'a> Machine<'a> {
                     let value = self.reg(field(instruction, "src"));
                     self.set_reg(field(instruction, "dst"), value);
                 }
-                "add" | "sub" | "and" | "orr" | "or" | "eor" | "mul" | "udiv" | "lsl" | "lsr" => {
+                "add" | "sub" | "and" | "orr" | "or" | "eor" | "mul" | "udiv" | "sdiv" | "lsl"
+                | "lsr" | "smulh" | "umulh" => {
                     let lhs = self.reg(field(instruction, "lhs"));
                     let rhs = self.reg(field(instruction, "rhs"));
                     let value = match op {
@@ -495,13 +496,30 @@ impl<'a> Machine<'a> {
                         "mul" => lhs.wrapping_mul(rhs),
                         // AArch64 `udiv`: a zero divisor gives zero.
                         "udiv" => lhs.checked_div(rhs).unwrap_or(0),
+                        // AArch64 `sdiv`: a zero divisor gives zero, `MIN / -1` MIN.
+                        "sdiv" => (lhs as i64)
+                            .checked_div(rhs as i64)
+                            .map_or(if rhs == 0 { 0 } else { lhs }, |q| q as u64),
+                        // plan-188-A: a constant division's multiply-high.
+                        "smulh" => ((i128::from(lhs as i64) * i128::from(rhs as i64)) >> 64) as u64,
+                        "umulh" => ((u128::from(lhs) * u128::from(rhs)) >> 64) as u64,
                         "lsl" => lhs.wrapping_shl(rhs as u32),
                         _ => lhs.wrapping_shr(rhs as u32),
                     };
                     self.set_reg(field(instruction, "dst"), value);
                 }
-                "add_imm" | "sub_imm" | "lsl_imm" | "lsr_imm" | "and_imm" | "orr_imm"
-                | "eor_imm" => {
+                "msub" => {
+                    // dst = minuend - lhs * rhs
+                    let product = self
+                        .reg(field(instruction, "lhs"))
+                        .wrapping_mul(self.reg(field(instruction, "rhs")));
+                    let value = self
+                        .reg(field(instruction, "minuend"))
+                        .wrapping_sub(product);
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                "add_imm" | "sub_imm" | "lsl_imm" | "lsr_imm" | "asr_imm" | "and_imm"
+                | "orr_imm" | "eor_imm" => {
                     let src = self.reg(field(instruction, "src"));
                     // Shifts name their amount `shift`; the rest `imm`.
                     let amount = if op.ends_with("sl_imm") || op.ends_with("sr_imm") {
@@ -515,12 +533,90 @@ impl<'a> Machine<'a> {
                         "sub_imm" => src.wrapping_sub(imm),
                         "lsl_imm" => src.wrapping_shl(imm as u32),
                         "lsr_imm" => src.wrapping_shr(imm as u32),
+                        "asr_imm" => ((src as i64).wrapping_shr(imm as u32)) as u64,
                         // plan-171-C's logical immediates.
                         "orr_imm" => src | imm,
                         "eor_imm" => src ^ imm,
                         _ => src & imm,
                     };
                     self.set_reg(field(instruction, "dst"), value);
+                }
+                // plan-171-G: the AArch64 combined forms.
+                "add_shift" | "sub_shift" => {
+                    let lhs = self.reg(field(instruction, "lhs"));
+                    let rhs = self.reg(field(instruction, "rhs"));
+                    let amount = parse_int(field(instruction, "shift")) as u32;
+                    let shifted = match field(instruction, "kind") {
+                        "lsl" => rhs.wrapping_shl(amount),
+                        "lsr" => rhs.wrapping_shr(amount),
+                        "asr" => ((rhs as i64) >> amount) as u64,
+                        other => panic!("{symbol}: unknown shift kind {other}"),
+                    };
+                    let value = if op == "add_shift" {
+                        lhs.wrapping_add(shifted)
+                    } else {
+                        lhs.wrapping_sub(shifted)
+                    };
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                "madd" => {
+                    let product = self
+                        .reg(field(instruction, "lhs"))
+                        .wrapping_mul(self.reg(field(instruction, "rhs")));
+                    let value = self.reg(field(instruction, "addend")).wrapping_add(product);
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                "ubfx" | "sbfx" | "ubfiz" | "sbfiz" => {
+                    let src = self.reg(field(instruction, "src"));
+                    let lsb = parse_int(field(instruction, "lsb")) as u32;
+                    let width = parse_int(field(instruction, "width")) as u32;
+                    let (value, top) = if op.ends_with("bfx") {
+                        ((src >> lsb) << (64 - width), width)
+                    } else {
+                        (src << (64 - width), width + lsb)
+                    };
+                    // `value` holds the field in its top bits; move it down to
+                    // `[0, width)` (extract) or `[lsb, lsb + width)` (insert).
+                    let value = if op.starts_with('s') {
+                        ((value as i64) >> (64 - top)) as u64
+                    } else {
+                        value >> (64 - top)
+                    };
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                "csinc" | "csneg" => {
+                    let value = if self.holds(field(instruction, "cc"), symbol) {
+                        self.reg(field(instruction, "lhs"))
+                    } else if op == "csinc" {
+                        self.reg(field(instruction, "rhs")).wrapping_add(1)
+                    } else {
+                        self.reg(field(instruction, "rhs")).wrapping_neg()
+                    };
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                indexed if indexed.ends_with("_idx") && !indexed.contains("_d_") => {
+                    let width = match &indexed[4..indexed.len() - 4] {
+                        "u8" => 1,
+                        "u16" => 2,
+                        "u32" => 4,
+                        "u64" => 8,
+                        _ => panic!("{symbol}: unknown indexed access {instruction}"),
+                    };
+                    let scale = if field(instruction, "scaled") == "1" {
+                        (width as u64).trailing_zeros()
+                    } else {
+                        0
+                    };
+                    let address = self
+                        .reg(field(instruction, "base"))
+                        .wrapping_add(self.reg(field(instruction, "idx")) << scale);
+                    if indexed.starts_with("ldr") {
+                        let value = self.read_uint(address, width);
+                        self.set_reg(field(instruction, "dst"), value);
+                    } else {
+                        let value = self.reg(field(instruction, "src"));
+                        self.write_uint(address, width, value);
+                    }
                 }
                 "cmp" => {
                     self.flags = (

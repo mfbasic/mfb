@@ -1,0 +1,255 @@
+{
+  "project": "indexed_access_forms",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "hits", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 11 },
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "weight", "type": "Integer", "value": { "kind": "number", "value": "3" }, "line": 12 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "bump",
+      "line": 16,
+      "params": [
+      { "name": "by", "type": "Integer", "default": null, "line": 16 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "assignment", "name": "hits", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "hits" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "by" }, "right": { "kind": "identifier", "value": "weight" } } }, "line": 17 },
+      { "kind": "assignment", "name": "weight", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "weight" }, "right": { "kind": "number", "value": "1" } }, "line": 18 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "hits" }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Point",
+      "line": 22,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 23 },
+      { "visibility": null, "name": "y", "type": "Integer", "line": 24 },
+      { "visibility": null, "name": "z", "type": "Integer", "line": 25 },
+      { "visibility": null, "name": "w", "type": "Float", "line": 26 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sumInts",
+      "line": 29,
+      "params": [
+      { "name": "xs", "type": "List OF Integer", "default": null, "line": 29 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 30 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "right": { "kind": "number", "value": "1" } },
+        "step": null,
+        "line": 31,
+        "body": [
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "i" }] }, "right": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } } } }, "line": 32 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 34 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sumBytes",
+      "line": 37,
+      "params": [
+      { "name": "xs", "type": "List OF Byte", "default": null, "line": 37 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 38 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "right": { "kind": "number", "value": "1" } },
+        "step": null,
+        "line": 39,
+        "body": [
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "i" }] }] }, "right": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "3" } } } }, "line": 40 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 42 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sumFloats",
+      "line": 45,
+      "params": [
+      { "name": "xs", "type": "List OF Float", "default": null, "line": 45 }
+      ],
+      "returnType": "Float",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 46 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "right": { "kind": "number", "value": "1" } },
+        "step": null,
+        "line": 47,
+        "body": [
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "i" }] }, "right": { "kind": "call", "callee": "toFloat", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }] } } }, "line": 48 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 50 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fields",
+      "line": 53,
+      "params": [
+      { "name": "ps", "type": "List OF Point", "default": null, "line": 53 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 54 },
+      {
+        "kind": "forEach",
+        "name": "p",
+        "iterable": { "kind": "identifier", "value": "ps" },
+        "line": 55,
+        "body": [
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "x" } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "3" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "y" } } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "5" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "z" } } }, "right": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "w" }] } }, "line": 56 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 58 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "grid",
+      "line": 61,
+      "params": [
+      { "name": "rows", "type": "List OF List OF Integer", "default": null, "line": 61 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 62 },
+      {
+        "kind": "for",
+        "name": "r",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "rows" }] }, "right": { "kind": "number", "value": "1" } },
+        "step": null,
+        "line": 63,
+        "body": [
+        {
+          "kind": "for",
+          "name": "c",
+          "start": { "kind": "number", "value": "0" },
+          "end": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "rows" }, { "kind": "identifier", "value": "r" }] }] }, "right": { "kind": "number", "value": "1" } },
+          "step": null,
+          "line": 64,
+          "body": [
+          { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "rows" }, { "kind": "identifier", "value": "r" }] }, { "kind": "identifier", "value": "c" }] }, "right": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "number", "value": "7" } }, "right": { "kind": "identifier", "value": "c" } } } }, "line": 65 }
+          ]
+        }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 68 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 71,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "ints", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 72 },
+      { "kind": "binding", "mutable": true, "name": "bytes", "type": "List OF Byte", "value": { "kind": "list", "values": [] }, "line": 73 },
+      { "kind": "binding", "mutable": true, "name": "floats", "type": "List OF Float", "value": { "kind": "list", "values": [] }, "line": 74 },
+      { "kind": "binding", "mutable": true, "name": "points", "type": "List OF Point", "value": { "kind": "list", "values": [] }, "line": 75 },
+      { "kind": "binding", "mutable": true, "name": "rows", "type": "List OF List OF Integer", "value": { "kind": "list", "values": [] }, "line": 76 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "number", "value": "40" },
+        "step": null,
+        "line": 77,
+        "body": [
+        { "kind": "assignment", "name": "ints", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "ints" }, { "kind": "binary", "operator": "-", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "identifier", "value": "i" } }, "right": { "kind": "number", "value": "17" } }] }, "line": 78 },
+        { "kind": "assignment", "name": "bytes", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "bytes" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "37" } }, "right": { "kind": "number", "value": "256" } }] }] }, "line": 79 },
+        { "kind": "assignment", "name": "floats", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "floats" }, { "kind": "binary", "operator": "/", "left": { "kind": "call", "callee": "toFloat", "arguments": [{ "kind": "identifier", "value": "i" }] }, "right": { "kind": "number", "value": "4.0" } }] }, "line": 80 },
+        { "kind": "assignment", "name": "points", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "points" }, { "kind": "constructor", "type": "Point", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "identifier", "value": "i" } }, { "kind": "named", "name": "y", "value": { "kind": "binary", "operator": "-", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "2" } }, "right": { "kind": "number", "value": "5" } } }, { "kind": "named", "name": "z", "value": { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "100" }, "right": { "kind": "identifier", "value": "i" } } }, { "kind": "named", "name": "w", "value": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "toFloat", "arguments": [{ "kind": "identifier", "value": "i" }] }, "right": { "kind": "number", "value": "1.5" } } }] }] }, "line": 81 }
+        ]
+      },
+      {
+        "kind": "for",
+        "name": "r",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "number", "value": "5" },
+        "step": null,
+        "line": 83,
+        "body": [
+        { "kind": "binding", "mutable": true, "name": "row", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 84 },
+        {
+          "kind": "for",
+          "name": "c",
+          "start": { "kind": "number", "value": "0" },
+          "end": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "number", "value": "2" } },
+          "step": null,
+          "line": 85,
+          "body": [
+          { "kind": "assignment", "name": "row", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "row" }, { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "number", "value": "10" } }, "right": { "kind": "identifier", "value": "c" } }] }, "line": 86 }
+          ]
+        },
+        { "kind": "assignment", "name": "rows", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "rows" }, { "kind": "identifier", "value": "row" }] }, "line": 88 }
+        ]
+      },
+      { "kind": "assignment", "name": "ints", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "identifier", "value": "ints" }, { "kind": "number", "value": "7" }, { "kind": "number", "value": "12345" }] }, "line": 90 },
+      { "kind": "assignment", "name": "bytes", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "identifier", "value": "bytes" }, { "kind": "number", "value": "9" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "250" }] }] }, "line": 91 },
+      { "kind": "assignment", "name": "floats", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "identifier", "value": "floats" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "2.75" }] }, "line": 92 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sumInts", "arguments": [{ "kind": "identifier", "value": "ints" }] }] }] }, "line": 93 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sumBytes", "arguments": [{ "kind": "identifier", "value": "bytes" }] }] }] }, "line": 94 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sumFloats", "arguments": [{ "kind": "identifier", "value": "floats" }] }] }] }, "line": 95 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "fields", "arguments": [{ "kind": "identifier", "value": "points" }] }] }] }, "line": 96 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "grid", "arguments": [{ "kind": "identifier", "value": "rows" }] }] }] }, "line": 97 },
+      { "kind": "binding", "mutable": false, "name": "literal", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "5" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3" } }, { "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "1" }, "right": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "40" }, { "kind": "number", "value": "9001" }] }, "line": 98 },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "identifier", "value": "literal" },
+        "line": 99,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "bump", "arguments": [{ "kind": "identifier", "value": "v" }] }] }] }, "line": 100 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 102 }
+      ]
+    }
+    ]
+  }
+  ]
+}

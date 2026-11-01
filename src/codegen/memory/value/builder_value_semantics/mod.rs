@@ -209,51 +209,75 @@ impl CodeBuilder<'_> {
         })
     }
 
+    /// The key a member pattern compares: an enum member's ordinal
+    /// (`Type.Member`) or a union member's tag word (`Member`). `None` for any
+    /// other pattern (a literal or record, compared by value); `Err` for a
+    /// member pattern that does not resolve. The one resolution both `MATCH`
+    /// lowerings use: the compare chain here and the jump table
+    /// (plan-171-F, `builder_control/match_table.rs`).
+    pub(crate) fn match_member_key(&self, pattern: &NirValue) -> Option<Result<MatchKey, String>> {
+        match pattern {
+            NirValue::MemberAccess { target, member } => {
+                let NirValue::Local(type_name) = target.as_ref() else {
+                    return Some(Err(
+                        "native code enum match pattern must name enum type".to_string()
+                    ));
+                };
+                Some(
+                    self.type_model
+                        .enum_members
+                        .get(&(ParameterType::declared(type_name), member.clone()))
+                        .copied()
+                        .map(MatchKey::Enum)
+                        .ok_or_else(|| {
+                            format!(
+                                "native code enum member '{type_name}.{member}' does not resolve"
+                            )
+                        }),
+                )
+            }
+            NirValue::Local(variant) => {
+                let variant_type = ParameterType::declared(variant);
+                if !self.type_model.union_variants.contains_key(&variant_type) {
+                    return None;
+                }
+                Some(
+                    self.type_model
+                        .union_variant_tags
+                        .get(&variant_type)
+                        .copied()
+                        .map(MatchKey::Union)
+                        .ok_or_else(|| {
+                            format!("native code union variant '{variant}' does not resolve")
+                        }),
+                )
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn lower_match_compare(
         &mut self,
         matched: &ValueResult,
         pattern: &NirValue,
         label: &str,
     ) -> Result<(), String> {
-        match pattern {
-            NirValue::MemberAccess { target, member } => {
-                let NirValue::Local(type_name) = target.as_ref() else {
-                    return Err("native code enum match pattern must name enum type".to_string());
-                };
-                let ordinal = self
-                    .type_model
-                    .enum_members
-                    .get(&(ParameterType::declared(type_name), member.clone()))
-                    .copied()
-                    .ok_or_else(|| {
-                        format!("native code enum member '{type_name}.{member}' does not resolve")
-                    })?;
+        match self.match_member_key(pattern) {
+            Some(Err(message)) => return Err(message),
+            Some(Ok(MatchKey::Enum(ordinal))) => {
                 self.emit(abi::compare_immediate(
                     &matched.location,
                     &ordinal.to_string(),
                 ));
                 self.emit(abi::branch_eq(label));
             }
-            NirValue::Local(variant)
-                if self
-                    .type_model
-                    .union_variants
-                    .contains_key(&ParameterType::declared(variant)) =>
-            {
-                let tag = self
-                    .type_model
-                    .union_variant_tags
-                    .get(&ParameterType::declared(variant))
-                    .copied()
-                    .ok_or_else(|| {
-                        format!("native code union variant '{variant}' does not resolve")
-                    })?;
+            Some(Ok(MatchKey::Union(tag))) => {
                 let tag_register = self.allocate_register();
                 self.emit(abi::load_u64(&tag_register, &matched.location, 0));
                 self.emit(abi::compare_immediate(&tag_register, &tag.to_string()));
                 self.emit(abi::branch_eq(label));
             }
-            _ => {
+            None => {
                 // The pattern's bits in a GPR: the compare below stores them.
                 let pattern = self.lower_value(pattern)?;
                 let pattern = self.materialize_float(pattern)?;
@@ -301,4 +325,14 @@ impl CodeBuilder<'_> {
             // gap 4). `union_is_data` base-strips any `STATE T` suffix.
             || self.union_is_data(payload_type)
     }
+}
+
+/// plan-171-F: what a member pattern of a `MATCH` compares
+/// ([`CodeBuilder::match_member_key`]).
+#[derive(Clone, Copy)]
+pub(crate) enum MatchKey {
+    /// An enum member's ordinal.
+    Enum(usize),
+    /// A union member's tag word (the scrutinee's first word).
+    Union(usize),
 }

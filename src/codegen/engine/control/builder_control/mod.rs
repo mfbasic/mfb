@@ -23,6 +23,8 @@ mod field_replace;
 mod field_with;
 mod for_each;
 mod loops;
+mod match_table;
+pub(crate) use match_table::dispatch_fits_a_table;
 mod statement_dispatch;
 mod store_global;
 mod string_shadow;

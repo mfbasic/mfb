@@ -158,6 +158,9 @@ mir_ops!(
         Cset, Csel,
         BranchEq, BranchNe, BranchGe, BranchLt, BranchGt, BranchLe, BranchVc, BranchVs, BranchHi,
         BranchLo, BranchMi, BranchLs, Branch, BranchSelf, Ret,
+        // plan-171-F: the multiway branch (a `MATCH` jump table), one op on
+        // every backend; each encoder expands it with its table inline.
+        BrTable,
         // x86-only float-compare branches, synthesized by `select_x86` *after*
         // MIR lowering (never produced by `from_code`); listed here only so the
         // `CodeOp`→`MirOp` map stays total.
@@ -185,6 +188,13 @@ mir_ops!(
         // plan-171-B: formed only after selection, on the final stream; never
         // in MIR proper, mirrored so the exhaustive `from_code`/`to_code` hold.
         Cbz, Cbnz, Tbz, Tbnz,
+        // plan-171-G: the AArch64 combined forms, formed after `finalize_frame`
+        // by the combine row (`opt2::combine`) and only for a backend that
+        // `supports_combined_forms`; synthesized after MIR lowering (never
+        // produced by `from_code` from a builder stream), mirrored so the final
+        // stream's `route_function_through_mir` round trip is the identity.
+        LdrU64Idx, LdrU32Idx, LdrU16Idx, LdrU8Idx, LdrDIdx, StrU64Idx, StrU32Idx, StrU16Idx,
+        StrU8Idx, StrDIdx, AddShift, SubShift, Madd, Ubfx, Sbfx, Ubfiz, Sbfiz, Csinc, Csneg,
         FMovDFromD, FAddD, FSubD, FMulD, FDivD, FMinnmD, FMaxnmD, FNegD, FAbsD, FSqrtD, FCvtSFromD, FCvtDFromS, FCmpD,
         FCmpZeroD, FMaddD, FMsubD, FNmsubD, FNmaddD,
     }
@@ -801,6 +811,15 @@ pub(crate) trait Backend: Sync {
     fn supports_pair_access(&self) -> bool {
         false
     }
+    /// Whether this ISA encodes the plan-171-G combined forms (register-offset
+    /// loads/stores, shifted-operand `add`/`sub`, `madd`, the bitfield
+    /// extracts, `csinc`/`csneg`) the Level-1 combine row
+    /// (`optimizer::opt2::combine`) produces. Default `false`: the x86-64 and
+    /// riscv64 encoders refuse those ops as producer bugs. Only the AArch64
+    /// backend overrides it.
+    fn supports_combined_forms(&self) -> bool {
+        false
+    }
     /// Which compare-and-branch forms this ISA's final stream gets from the
     /// Level-1 row `optimizer::opt2::cbranch` (plan-171-B). No default: each
     /// backend states its own, so a new one cannot inherit another ISA's
@@ -813,6 +832,13 @@ pub(crate) trait Backend: Sync {
     /// first — their encoders refuse anything else rather than materialize it.
     /// No default, for the same reason as `compare_branch_forms`.
     fn logical_immediate_encodable(&self, value: u64) -> bool;
+    /// Whether this ISA selects between two registers on a flag condition in
+    /// one instruction (AArch64 `csel`, x86-64 `cmovcc`), which the Level-3
+    /// if-conversion row (`optimizer::opt2::ifconv`, plan-171-E) needs before
+    /// it replaces a branch with a select. riscv64 has none (its select is a
+    /// seven-instruction mask sequence, plan-171-D §4.3). No default, for the
+    /// same reason as `compare_branch_forms`.
+    fn has_conditional_select(&self) -> bool;
 }
 
 /// The compare-and-branch shapes a backend's final stream carries and the forms

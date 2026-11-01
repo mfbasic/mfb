@@ -1607,15 +1607,20 @@ instruction through the processor's `arch.effect`:
   (`andi sp, sp, -16`, `sub sp, sp, a5`), `sp` becomes unknown.
   [[src/debugger/riscv64/mod.rs:effect]]
 - The compiler's own AArch64 frames (`./mfb spec memory native-calling-convention`)
-  are read by the same rules: `sub sp, sp, #N` and then the saves in adjacent
-  pairs (`stp x21, x22, [sp, #off]`, with `x30` in the last pair or stored alone),
-  or, for a frame of at most 496 bytes, the allocation folded into the first pair
-  (`stp x21, x30, [sp, #-N]!`) and released by the last restore (`ldp x21, x30,
-  [sp], #N`). [[src/debugger/backtrace/tests/mod.rs:a_paired_compiled_frame_saves_lr_at_its_offset_from_the_cfa]]
+  are read by the same rules: `sub sp, sp, #N`, the bottom two saves as one pair
+  (`stp x21, x22, [sp]`), and every other save stored alone (`str x30, [sp,
+  #off]`); or, for a frame of at most 496 bytes, the allocation folded into the
+  bottom pair (`stp x21, x30, [sp, #-N]!`) and released by the last restore
+  (`ldp x21, x30, [sp], #N`). [[src/debugger/backtrace/tests/mod.rs:a_paired_compiled_frame_saves_lr_at_its_offset_from_the_cfa]]
 - The prologue is the leading run of `sp` decrements, stores through `sp` (or a
   register set from it), `add x<n>, sp, #imm` and hints. The state it leaves is
   the body's: `ret`, `br`, or `b` outside the function's extent restores it, so
   an epilogue in the middle of a function does not leak into the code after it.
+  A `MATCH` jump table (`adr; add; br`, then its `b` entries; riscv64 `auipc;
+  add; jalr`, then `jal`s) is a `br` with no known target — the body's own state
+  — followed by branches inside the function, so a frame stopped in a case
+  unwinds as in the rest of the body.
+  [[src/debugger/backtrace/tests/effects.rs:a_jump_table_dispatch_leaves_the_body_state]]
   A save of the link register or frame pointer, or the setting of the frame
   pointer, that comes after the body began but before control first leaves is
   the body's too: a compiler may schedule a prologue's saves among the first

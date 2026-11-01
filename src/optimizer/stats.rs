@@ -207,6 +207,20 @@ pub(super) static COMPARE_BRANCHES: AtomicU64 = AtomicU64::new(0);
 pub(super) static LOGICAL_IMMEDIATES: AtomicU64 = AtomicU64::new(0);
 /// plan-171-D: compare-and-set/select pairs the code generators emitted.
 pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
+/// "If-conversion (predication)" (Opt2, plan-171-E): branch diamonds and
+/// triangles with one pure move per arm turned into `cset`/`csel` by
+/// `opt2::ifconv::convert`.
+pub(super) static IF_CONVERSIONS: AtomicU64 = AtomicU64::new(0);
+/// "Division-by-constant lowering" (Opt2, plan-188-A): `sdiv`/`udiv` by a
+/// known constant turned into a multiply-high and shifts by
+/// `opt2::divconst::lower` and the user operator.
+pub(super) static DIVISIONS_BY_CONSTANT: AtomicU64 = AtomicU64::new(0);
+/// plan-171-F: `MATCH`es the code generators dispatched through a jump table.
+pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
+/// plan-171-G: "Instruction combining (machine)" (post-frame machine row):
+/// AArch64 instructions formed from two or three by `opt2::combine::combine`
+/// (its `Combined` splits them per rule family).
+pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -402,6 +416,22 @@ pub(crate) fn count_logical_immediates(fired: u64) {
 
 pub(crate) fn count_conditional_sets(fired: u64) {
     add(&CONDITIONAL_SETS, fired);
+}
+
+pub(crate) fn count_if_conversions(fired: u64) {
+    add(&IF_CONVERSIONS, fired);
+}
+
+pub(crate) fn count_divisions_by_constant(fired: u64) {
+    add(&DIVISIONS_BY_CONSTANT, fired);
+}
+
+pub(crate) fn count_jump_tables(fired: u64) {
+    add(&JUMP_TABLES, fired);
+}
+
+pub(crate) fn count_combined_forms(fired: u64) {
+    add(&COMBINED_FORMS, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

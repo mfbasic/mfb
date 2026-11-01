@@ -33,18 +33,6 @@ use crate::target::shared::regmodel::{RegClass, RegisterModel};
 use super::analysis::{self, physical_busy, ClassModel, RegRef};
 use crate::optimizer::opt2::plans::mark::removable_op as mark_removable;
 
-/// A label name not yet used in this function, derived from `base` (bug-746).
-fn fresh_label(used: &mut std::collections::HashSet<String>, base: &str) -> String {
-    let mut name = base.to_string();
-    let mut n = 0usize;
-    while used.contains(&name) {
-        n += 1;
-        name = format!("{base}_{n}");
-    }
-    used.insert(name.clone());
-    name
-}
-
 pub(crate) struct RunResult {
     pub(crate) instructions: Vec<CodeInstruction>,
     pub(crate) spill_slot_count: usize,
@@ -858,36 +846,19 @@ pub(crate) fn run(
         }
         let mut substituted =
             substitute(instruction, class, &assignment, &scratch_for, class_model); // moves `instruction` (plan-84 Phase 3)
-                                                                                    // bug-746: a conditional branch that reads a register is a block
-                                                                                    // terminator with TWO successors (only rv64's `rv.br` names registers;
-                                                                                    // every flag-reading branch has no register operand, so never evicts).
-                                                                                    // The victim restore emitted after it runs on the fall-through edge only,
-                                                                                    // so split the taken edge: branch to a fresh label that restores the
-                                                                                    // victims and then jumps to the original target.
-        let taken_edge = if !evictions.is_empty()
-            && analysis::is_block_terminator(substituted.op)
-            && !analysis::is_unconditional_terminator(substituted.op)
-        {
-            let target = substituted
-                .get("target")
-                .expect("a conditional branch names its target");
-            let taken = fresh_label(&mut label_names, &format!("ra_evict_{i}_taken"));
-            let join = fresh_label(&mut label_names, &format!("ra_evict_{i}_join"));
-            for (name, operand) in substituted.fields.iter_mut() {
-                if *name == "target" {
-                    *operand = Operand::from(taken.as_str());
-                }
-            }
-            Some((target, taken, join))
-        } else {
-            None
-        };
+                                                                                    // bug-746 / plan-171-F: the restores of an eviction around a terminator.
+        let edges =
+            super::evict_edges::split(&mut substituted, i, !evictions.is_empty(), &mut label_names);
+        let (taken_edge, table_edges) = (edges.taken, edges.table);
+        // Nothing after a `br_table` runs: its scratch defs are dead (no store)
+        // and its restores live on the case edges above.
+        let is_table = substituted.op == CodeOp::BrTable;
         out.push(substituted);
         just_stored = None;
         for &v in &def_spilled {
             // A rematerialized value is never reloaded from its slot, so the
             // store is dead.
-            if remat.contains_key(&v) {
+            if remat.contains_key(&v) || is_table {
                 continue;
             }
             let (name, pi) = scratch_for[&v];
@@ -898,8 +869,17 @@ pub(crate) fn run(
                 just_stored = Some((v, name, pi, i));
             }
         }
-        for (victim, slot) in evictions.iter().rev() {
-            out.push(model.emit_reload(class, victim, evict_base + slot * slot_bytes));
+        if !is_table {
+            for (victim, slot) in evictions.iter().rev() {
+                out.push(model.emit_reload(class, victim, evict_base + slot * slot_bytes));
+            }
+        }
+        for (target, edge) in table_edges {
+            out.push(CodeInstruction::new("label").field("name", edge));
+            for (victim, slot) in evictions.iter().rev() {
+                out.push(model.emit_reload(class, victim, evict_base + slot * slot_bytes));
+            }
+            out.push(CodeInstruction::new("b").field("target", target));
         }
         if let Some((target, taken, join)) = taken_edge {
             // Fall-through (restored above) skips the taken-edge block.

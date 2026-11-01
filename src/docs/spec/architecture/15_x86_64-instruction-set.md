@@ -233,6 +233,20 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   two operands and changes no register. DF is clear at every call boundary in both
   ABIs. [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]]
 
+- **`br_table src, dst, dst2, case…`** (plan-171-F, a dense `MATCH`): a fixed
+  20-byte dispatch and one 5-byte `jmp rel32` per entry, the table inside the
+  instruction — `lea dst2, [src + src*4 + 0]`, `lea dst, [rip + 8]` (the table
+  follows the next two instructions), `lea dst, [dst + dst2 + 0]`, `jmp dst`
+  (with a REX prefix always, so 3 bytes). Every form is `lea`, so the dispatch
+  writes no flags, like its AArch64 and riscv64 forms; the `disp8 0` forms keep the
+  size fixed whichever registers the allocator chose (an `rbp`/`r13` base needs a
+  displacement, the others do not). `src` is read before either scratch is
+  written, so either may alias it; the two scratches must differ, and none may be
+  `rsp`. Each entry is a label patch, like `b`. x86-64 has no free scratch register
+  (`INT_ALLOCATABLE` is `r10`, `r11`, `r12`, `r14`), which is why the op carries
+  two allocator-chosen ones. [[src/arch/x86_64/encode/emitter/integer.rs:br_table]]
+  [[src/arch/x86_64/encode/tests/br_table.rs:encodes_the_dispatch_and_its_entries]]
+
 ## Floating point and SIMD → xmm
 
 - **Scalar doubles (SSE2).** The AArch64 `dN` bank maps 1:1 to `xmmN` (and the

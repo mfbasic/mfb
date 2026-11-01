@@ -2,9 +2,11 @@
 //! `-ncode` dump of a program built for each target. Every plan-171 letter adds
 //! the forms it teaches the backends here.
 //!
-//! plan-171-A — AArch64 load/store pairs. A frame saves every two adjacent
-//! callee-saved slots of one kind with one `stp` and restores them with one
-//! `ldp`; x86-64 and riscv64 have no pair form and never receive one.
+//! plan-171-A — AArch64 load/store pairs. A frame saves its two bottom
+//! callee-saved slots with one `stp` and restores them with one `ldp`; every
+//! other save is a single `str`/`ldr` (bug-1113: a save/restore round trip
+//! through a pair access loses store-to-load forwarding on Apple M2). x86-64
+//! and riscv64 have no pair form and never receive one.
 //!
 //! plan-171-B — compare-and-branch forms. A compare with zero becomes `cbz`/
 //! `cbnz` (and a sign test `tbz`/`tbnz #63`) on AArch64, a single-bit test
@@ -15,6 +17,23 @@
 //! target can encode is one `and_imm`/`orr_imm`/`eor_imm` (AArch64 bitmask
 //! immediates, x86-64 sign-extended imm32, riscv64 12-bit signed); any other
 //! constant stays a `mov_imm` and the register form. At `-O0` nothing combines.
+//!
+//! plan-171-E — if-conversion. At `-O3` an `IF` whose arms each assign one
+//! integer value to the same variable is a compare and one `csel`/`cset` on
+//! AArch64 and x86-64, with no branch; at `-O1` it keeps the branch, and on
+//! riscv64 it keeps it at every level. An arm that calls or loads never
+//! converts.
+//!
+//! plan-171-G — combined forms. On AArch64 at `-O1` an address computed and
+//! then dereferenced folds into the access (register offset, or the constant
+//! offset), and shift/multiply/mask/select pairs become one instruction; none
+//! appears at `-O0` or on x86-64 and riscv64.
+//!
+//! plan-188-A — division by a constant. At `-O1` an Integer/Byte `/` or `MOD`
+//! by a literal other than `0`/`-1` is a multiply-high and shifts with no
+//! divide-by-zero or `MIN / -1` check, and the runtime's int-to-string digit
+//! loop divides by 10 the same way; at `-O0` both keep `sdiv`/`udiv` and the
+//! checks.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -54,7 +73,7 @@ fn integer_save(register: &str) -> bool {
     register == "lr" || register.starts_with('x')
 }
 
-fn frame_saves_use_stp(target: &str) {
+fn frame_saves_pair_only_the_bottom_two(target: &str) {
     let ncode = dump(target);
     let mix = functions(&ncode)
         .iter()
@@ -66,56 +85,83 @@ fn frame_saves_use_stp(target: &str) {
         8,
         "{target}: mix saves x21–x27 and lr: {saved:?}"
     );
-    assert_eq!(
-        ops(mix).filter(|op| *op == "stp").count(),
-        4,
-        "{target}: mix prologue"
-    );
-    assert!(
-        ops(mix).filter(|op| *op == "ldp").count() >= 4,
-        "{target}: mix epilogue"
-    );
 
-    // No function — compiled or runtime helper — saves two adjacent integer
-    // slots of its frame with two single stores.
+    // Every function — compiled or runtime helper: its prologue (the leading
+    // run of `sp` stores after the entry label and allocation) pairs at most
+    // the first two saved registers, and every `ldp` of two saved registers
+    // restores exactly that pair.
     for function in functions(&ncode) {
         let saved: Vec<&str> = function["frame"]["calleeSaved"]
             .as_array()
             .expect("calleeSaved")
             .iter()
             .filter_map(Value::as_str)
+            .filter(|r| integer_save(r))
             .collect();
+        let name = &function["name"];
         let instructions = function["instructions"].as_array().expect("instructions");
-        let saves = instructions.iter().map(|i| {
-            (field(i, "op") == Some("str_u64")
-                && field(i, "base") == Some("sp")
-                && field(i, "src").is_some_and(|r| saved.contains(&r) && integer_save(r)))
-            .then(|| field(i, "offset").and_then(|o| o.parse::<i64>().ok()))
-            .flatten()
-        });
-        let saves: Vec<Option<i64>> = saves.collect();
-        for (index, pair) in saves.windows(2).enumerate() {
-            if let [Some(a), Some(b)] = pair {
+        let both_saved = |i: &Value, a: &str, b: &str| {
+            field(i, "base") == Some("sp")
+                && field(i, a).is_some_and(|r| saved.contains(&r))
+                && field(i, b).is_some_and(|r| saved.contains(&r))
+        };
+        let bottom = |i: &Value, a: &str, b: &str| {
+            saved.len() >= 2 && field(i, a) == Some(saved[0]) && field(i, b) == Some(saved[1])
+        };
+        let prologue: Vec<&Value> = instructions
+            .iter()
+            .skip_while(|i| field(i, "op") == Some("label"))
+            .skip_while(|i| field(i, "op") == Some("sub_sp"))
+            .take_while(|i| matches!(field(i, "op"), Some("stp" | "str_u64" | "str_q")))
+            .collect();
+        for (index, save) in prologue.iter().enumerate() {
+            if field(save, "op") == Some("stp") && both_saved(save, "src", "src2") {
                 assert!(
-                    (a - b).abs() != 8,
-                    "{target}: {} saves adjacent slots with two `str`: {} / {}",
-                    function["name"],
-                    instructions[index],
-                    instructions[index + 1]
+                    index == 0 && bottom(save, "src", "src2"),
+                    "{target}: {name} pairs a save above the bottom two: {save}"
+                );
+            }
+        }
+        for load in instructions
+            .iter()
+            .filter(|i| field(i, "op") == Some("ldp"))
+        {
+            if both_saved(load, "dst", "dst2") {
+                assert!(
+                    bottom(load, "dst", "dst2"),
+                    "{target}: {name} restores a pair above the bottom two: {load}"
                 );
             }
         }
     }
+
+    // `mix`'s frame: x21/x22 paired, the six above single.
+    let ops: Vec<&str> = ops(mix).collect();
+    let count = |op: &str| ops.iter().filter(|o| **o == op).count();
+    let rets = count("ret");
+    assert_eq!(count("stp"), 1, "{target}: mix prologue");
+    assert_eq!(count("ldp"), rets, "{target}: one bottom `ldp` per return");
+    let single_saves = mix["instructions"]
+        .as_array()
+        .expect("instructions")
+        .iter()
+        .filter(|i| {
+            field(i, "op") == Some("str_u64")
+                && field(i, "base") == Some("sp")
+                && field(i, "src").is_some_and(|r| saved.iter().any(|s| s == r))
+        })
+        .count();
+    assert_eq!(single_saves, 6, "{target}: mix saves x23–x27 and lr singly");
 }
 
 #[test]
-fn frame_saves_use_stp_on_macos_aarch64() {
-    frame_saves_use_stp("macos-aarch64");
+fn frame_saves_pair_only_the_bottom_two_on_macos_aarch64() {
+    frame_saves_pair_only_the_bottom_two("macos-aarch64");
 }
 
 #[test]
-fn frame_saves_use_stp_on_linux_aarch64() {
-    frame_saves_use_stp("linux-aarch64");
+fn frame_saves_pair_only_the_bottom_two_on_linux_aarch64() {
+    frame_saves_pair_only_the_bottom_two("linux-aarch64");
 }
 
 #[test]
@@ -557,6 +603,345 @@ fn loop_conditions_branch_on_the_compare_without_a_select() {
                 "{target}: {} tests a cset it just set",
                 f["name"]
             );
+        }
+    }
+}
+
+/// The `tests/rt-behavior/control-flow/if-select-shapes` program.
+const IF_SELECT_SHAPES: &str =
+    include_str!("../rt-behavior/control-flow/if-select-shapes/src/main.mfb");
+
+/// The functions of `if-select-shapes` whose every `IF` is one-move arms.
+const CONVERTED: [&str; 9] = [
+    "smaller",
+    "larger",
+    "sign",
+    "bigFlag",
+    "smallFlag",
+    "equalFlag",
+    "capped",
+    "unlessEqual",
+    "byteMax",
+];
+
+fn if_select_dump(target: &str, level: &str) -> Value {
+    let project = temp_project("if_select_shapes", IF_SELECT_SHAPES);
+    let ncode = build_ncode_opt(&project, target, "if_select_shapes", level);
+    let _ = std::fs::remove_dir_all(&project);
+    ncode
+}
+
+fn selects(function: &Value) -> usize {
+    ops(function)
+        .filter(|op| matches!(*op, "csel" | "cset"))
+        .count()
+}
+
+#[test]
+fn one_move_ifs_become_selects_at_o3() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
+        let ncode = if_select_dump(target, "3");
+        for name in CONVERTED {
+            let f = function(&ncode, name, target);
+            assert_eq!(
+                selects(f),
+                1,
+                "{target}: {name}: {:?}",
+                ops(f).collect::<Vec<_>>()
+            );
+            // A non-leaf frame opens with the stack check's branch (plan-171-D
+            // Correction 6): nothing after the select branches.
+            let body = body_from(f, &|op| op == "csel" || op == "cset");
+            assert!(
+                !body.iter().any(|op| conditional_branch(op)),
+                "{target}: {name} branches after its select: {body:?}"
+            );
+        }
+        // The running minimum: its `IF` is a select; the loop keeps its exit.
+        let min = function(&ncode, "minimumOf", target);
+        assert_eq!(selects(min), 1, "{target}: minimumOf");
+        // `append`'s inline capacity `max` (`b.hi; b.eq` for `hs`) selects too.
+        let grown = function(&ncode, "grown", target);
+        assert!(selects(grown) >= 1, "{target}: grown");
+        // An arm that calls or loads (and may raise) keeps the branch, and so
+        // does a Boolean constant arm (two instructions when the row runs).
+        for name in ["withCall", "withLoad", "isBelow"] {
+            let f = function(&ncode, name, target);
+            assert_eq!(selects(f), 0, "{target}: {name}");
+        }
+    }
+}
+
+#[test]
+fn ifs_keep_their_branch_below_o3_and_on_riscv64() {
+    for (target, level) in [
+        ("macos-aarch64", "1"),
+        ("linux-x86_64", "2"),
+        ("linux-riscv64", "3"),
+    ] {
+        let ncode = if_select_dump(target, level);
+        for name in CONVERTED {
+            let f = function(&ncode, name, target);
+            assert!(
+                ops(f).any(conditional_branch),
+                "{target} -O{level}: {name} lost its branch: {:?}",
+                ops(f).collect::<Vec<_>>()
+            );
+            assert_eq!(selects(f), 0, "{target} -O{level}: {name}");
+        }
+    }
+}
+
+/// plan-171-F: the `tests/rt-behavior/control-flow/match-jump-table` program.
+const MATCH_TABLES: &str =
+    include_str!("../rt-behavior/control-flow/match-jump-table/src/main.mfb");
+
+/// plan-171-F — jump tables. Every dense `MATCH` (an enum, Integer keys with
+/// holes, a negative and a far-from-zero minimum, a union, a key in two arms)
+/// dispatches through exactly one `br_table` behind its bounds check on every
+/// target; the guarded and the sparse match keep the compare chain.
+#[test]
+fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
+    let dense = ["colorName", "small", "signed", "high", "area", "firstWins"];
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "linux-riscv64",
+        "windows-x86_64",
+    ] {
+        let project = temp_project("match_jump_table", MATCH_TABLES);
+        let ncode = build_ncode(&project, target, "match_jump_table");
+        let _ = std::fs::remove_dir_all(&project);
+        for name in dense {
+            let tables = ops(function(&ncode, name, target))
+                .filter(|op| *op == "br_table")
+                .count();
+            assert_eq!(tables, 1, "{target}: {name} dispatches through one table");
+        }
+        for name in ["guarded", "sparse"] {
+            assert!(
+                ops(function(&ncode, name, target)).all(|op| op != "br_table"),
+                "{target}: {name} keeps the compare chain"
+            );
+        }
+    }
+}
+
+/// plan-171-G: the combine row's fixtures.
+const INDEXED_ACCESS: &str =
+    include_str!("../rt-behavior/collections/indexed-access-forms/src/main.mfb");
+const BITFIELD_EXTRACT: &str =
+    include_str!("../rt-behavior/bits/bitfield-extract-forms/src/main.mfb");
+const MULTIPLY_ADD: &str = include_str!("../rt-behavior/math/multiply-add-forms/src/main.mfb");
+
+/// The combined forms (`opt2::combine`), AArch64 only.
+const COMBINED_OPS: &[&str] = &[
+    "ldr_u64_idx",
+    "ldr_u32_idx",
+    "ldr_u16_idx",
+    "ldr_u8_idx",
+    "ldr_d_idx",
+    "str_u64_idx",
+    "str_u32_idx",
+    "str_u16_idx",
+    "str_u8_idx",
+    "str_d_idx",
+    "add_shift",
+    "sub_shift",
+    "madd",
+    "ubfx",
+    "sbfx",
+    "ubfiz",
+    "sbfiz",
+    "csinc",
+    "csneg",
+];
+
+fn combined_dump(name: &str, source: &str, target: &str, level: &str) -> Value {
+    let project = temp_project(name, source);
+    let ncode = build_ncode_opt(&project, target, name, level);
+    let _ = std::fs::remove_dir_all(&project);
+    ncode
+}
+
+/// How many instructions of the whole dump are `op`.
+fn op_count(ncode: &Value, op: &str) -> usize {
+    functions(ncode)
+        .iter()
+        .map(|function| ops(function).filter(|o| *o == op).count())
+        .sum()
+}
+
+/// `add_imm t, b, #k` directly followed by a load or store through `t` — the
+/// shape the offset fold (R1) removes.
+fn unfolded_offsets(function: &Value) -> usize {
+    let instructions = function["instructions"].as_array().expect("instructions");
+    instructions
+        .windows(2)
+        .filter(|pair| {
+            field(&pair[0], "op") == Some("add_imm")
+                && field(&pair[1], "op")
+                    .is_some_and(|op| op.starts_with("ldr") || op.starts_with("str"))
+                && field(&pair[1], "base") == field(&pair[0], "dst")
+        })
+        .count()
+}
+
+/// plan-171-G — addressing. At `-O1` on AArch64 the indexed-access fixture
+/// reads and writes through register offsets, and `bump`'s globals load and
+/// store at `[base, #offset]` with no address computed first; at `-O0` and on
+/// x86-64 and riscv64 no combined form appears.
+#[test]
+fn indexed_access_forms_fold_the_address_into_the_access_on_aarch64() {
+    for target in ["macos-aarch64", "linux-aarch64"] {
+        let o1 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "1");
+        let o0 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "0");
+        assert!(
+            op_count(&o1, "ldr_u64_idx") > 0,
+            "{target}: a register-offset load"
+        );
+        assert!(
+            op_count(&o1, "str_u64_idx") > 0,
+            "{target}: a register-offset store"
+        );
+        assert!(
+            unfolded_offsets(function(&o0, "bump", target)) > 0,
+            "{target}: -O0 computes bump's global addresses"
+        );
+        assert_eq!(
+            unfolded_offsets(function(&o1, "bump", target)),
+            0,
+            "{target}: -O1 folds bump's global offsets"
+        );
+        for op in COMBINED_OPS {
+            assert_eq!(op_count(&o0, op), 0, "{target}: no {op} at -O0");
+        }
+    }
+    for target in ["linux-x86_64", "linux-riscv64"] {
+        let o1 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "1");
+        for op in COMBINED_OPS {
+            assert_eq!(op_count(&o1, op), 0, "{target}: {op} is AArch64-only");
+        }
+    }
+}
+
+/// plan-171-G — arithmetic, bitfield and select forms. At `-O1` on AArch64 the
+/// fixtures carry `add_shift`, `madd`, `ubfx`, `csinc` and `csneg`; at `-O0`
+/// and on x86-64 and riscv64 none.
+#[test]
+fn arithmetic_bitfield_and_select_forms_on_aarch64_only() {
+    for target in ["macos-aarch64", "linux-aarch64"] {
+        let bitfield = combined_dump("bitfield_extract_forms", BITFIELD_EXTRACT, target, "1");
+        let arith = combined_dump("multiply_add_forms", MULTIPLY_ADD, target, "1");
+        assert!(op_count(&bitfield, "ubfx") > 0, "{target}: ubfx");
+        for op in ["add_shift", "madd", "csinc", "csneg"] {
+            assert!(op_count(&arith, op) > 0, "{target}: {op}");
+        }
+        for (name, source) in [
+            ("bitfield_extract_forms", BITFIELD_EXTRACT),
+            ("multiply_add_forms", MULTIPLY_ADD),
+        ] {
+            let o0 = combined_dump(name, source, target, "0");
+            for op in COMBINED_OPS {
+                assert_eq!(op_count(&o0, op), 0, "{target}: {name} has no {op} at -O0");
+            }
+        }
+    }
+    for target in ["linux-x86_64", "linux-riscv64"] {
+        for (name, source) in [
+            ("bitfield_extract_forms", BITFIELD_EXTRACT),
+            ("multiply_add_forms", MULTIPLY_ADD),
+        ] {
+            let o1 = combined_dump(name, source, target, "1");
+            for op in COMBINED_OPS {
+                assert_eq!(
+                    op_count(&o1, op),
+                    0,
+                    "{target}: {name}: {op} is AArch64-only"
+                );
+            }
+        }
+    }
+}
+
+/// plan-188-A: the `tests/rt-behavior/arithmetic/integer-div-by-constant`
+/// program — 15 literal divisors, each by `/` and by `MOD`, plus a Byte pair:
+/// 32 user divisions. At `-O1` its leaf functions are inlined into `main`.
+const DIV_BY_CONSTANT: &str =
+    include_str!("../rt-behavior/arithmetic/integer-div-by-constant/src/main.mfb");
+
+fn labels<'a>(function: &'a Value) -> impl Iterator<Item = &'a str> {
+    function["instructions"]
+        .as_array()
+        .expect("instructions")
+        .iter()
+        .filter(|instruction| field(instruction, "op") == Some("label"))
+        .filter_map(|instruction| field(instruction, "name"))
+}
+
+#[test]
+fn division_by_constant() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "linux-riscv64",
+        "windows-x86_64",
+    ] {
+        for level in ["0", "1"] {
+            let project = temp_project("integer_div_by_constant", DIV_BY_CONSTANT);
+            let ncode = build_ncode_opt(&project, target, "integer_div_by_constant", level);
+            let _ = std::fs::remove_dir_all(&project);
+            let user: Vec<&Value> = functions(&ncode)
+                .iter()
+                .filter(|f| !f["name"].as_str().unwrap_or("").starts_with("runtime."))
+                .collect();
+            let count = |op: &str| -> usize {
+                user.iter()
+                    .map(|f| ops(f).filter(|o| *o == op).count())
+                    .sum()
+            };
+            let checks: usize = user
+                .iter()
+                .map(|f| {
+                    labels(f)
+                        .filter(|name| name.starts_with("div_not_min"))
+                        .count()
+                })
+                .sum();
+            let to_string = function(&ncode, "runtime.intToString", target);
+            let digit_divisions = ops(to_string).filter(|op| *op == "udiv").count();
+            if level == "0" {
+                assert_eq!(
+                    count("sdiv"),
+                    32,
+                    "{target} -O0: the user divisions stay sdiv"
+                );
+                assert_eq!(checks, 32, "{target} -O0: each keeps its MIN / -1 check");
+                assert_eq!(count("smulh"), 0, "{target} -O0");
+                assert_eq!(
+                    digit_divisions, 1,
+                    "{target} -O0: intToString divides by 10"
+                );
+            } else {
+                assert_eq!(count("sdiv"), 0, "{target} -O1: no user sdiv is left");
+                assert_eq!(checks, 0, "{target} -O1: no MIN / -1 check is left");
+                assert!(
+                    count("smulh") > 0,
+                    "{target} -O1: the user divisions multiply"
+                );
+                assert_eq!(digit_divisions, 0, "{target} -O1: intToString");
+                assert!(
+                    ops(to_string).any(|op| op == "umulh"),
+                    "{target} -O1: intToString multiplies by the reciprocal of 10"
+                );
+            }
         }
     }
 }

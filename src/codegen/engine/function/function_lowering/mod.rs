@@ -599,11 +599,12 @@ pub(crate) fn lower_function(
     let mut stack_slots = builder.stack_slots;
     let frame = {
         let _span = crate::trace::span("finalize frame");
-        finalize_frame(
+        crate::codegen::engine::util::finalize_frame_of(
             &mut instructions,
             &mut stack_slots,
             builder.stack_size,
             builder.used_callee_saved,
+            emitted_symbol.starts_with("_mfb_fn_") || emitted_symbol.starts_with("_mfb_ifn_"),
         )
     };
     crate::trace::count("machine instructions", instructions.len() as u64);

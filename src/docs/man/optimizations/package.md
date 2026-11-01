@@ -79,6 +79,10 @@ so they run at every level including `-O0`:
 - **Conditional set and select** — an integer comparison kept as a value, and
   `math::min`/`max`/`abs`/`clamp`, compute their result without a branch (the
   "Conditional set/select" row above); the program behaves the same either way.
+- **Jump tables** — a `MATCH` whose arms are four or more distinct literal,
+  enum-member or union-member keys, without `WHEN` guards, picks its arm with one
+  range check and one indexed jump instead of testing each `CASE` in turn (the
+  "Jump table generation" row above); the arm that runs is the same either way.
 - **Choosing machine instructions and assigning registers** — the backbone every
   build needs; only their optional refinements ride the dial.
 

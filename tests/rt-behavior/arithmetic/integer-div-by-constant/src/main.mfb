@@ -1,0 +1,167 @@
+IMPORT io
+' plan-188-A: Integer and Byte division and MOD by a literal divisor become a
+' multiply-high and shifts at -O1 and above, with no divide-by-zero or overflow
+' check (neither can fail for a literal other than 0 and -1). Every quotient and
+' remainder below must equal the hardware division's at every level
+' (tests/runtime/rt_regalloc_levels_agree.rs: -O0 is the oracle;
+' tests/runtime/rt_codegen_forms.rs pins the -O1 form). The dividends are held
+' in a list so nothing folds at compile time.
+FUNC div_p1(x AS Integer) AS Integer
+  RETURN x / 1
+END FUNC
+
+FUNC mod_p1(x AS Integer) AS Integer
+  RETURN x MOD 1
+END FUNC
+
+FUNC div_p2(x AS Integer) AS Integer
+  RETURN x / 2
+END FUNC
+
+FUNC mod_p2(x AS Integer) AS Integer
+  RETURN x MOD 2
+END FUNC
+
+FUNC div_p3(x AS Integer) AS Integer
+  RETURN x / 3
+END FUNC
+
+FUNC mod_p3(x AS Integer) AS Integer
+  RETURN x MOD 3
+END FUNC
+
+FUNC div_p7(x AS Integer) AS Integer
+  RETURN x / 7
+END FUNC
+
+FUNC mod_p7(x AS Integer) AS Integer
+  RETURN x MOD 7
+END FUNC
+
+FUNC div_p10(x AS Integer) AS Integer
+  RETURN x / 10
+END FUNC
+
+FUNC mod_p10(x AS Integer) AS Integer
+  RETURN x MOD 10
+END FUNC
+
+FUNC div_p16(x AS Integer) AS Integer
+  RETURN x / 16
+END FUNC
+
+FUNC mod_p16(x AS Integer) AS Integer
+  RETURN x MOD 16
+END FUNC
+
+FUNC div_p64(x AS Integer) AS Integer
+  RETURN x / 64
+END FUNC
+
+FUNC mod_p64(x AS Integer) AS Integer
+  RETURN x MOD 64
+END FUNC
+
+FUNC div_p100(x AS Integer) AS Integer
+  RETURN x / 100
+END FUNC
+
+FUNC mod_p100(x AS Integer) AS Integer
+  RETURN x MOD 100
+END FUNC
+
+FUNC div_p1000000007(x AS Integer) AS Integer
+  RETURN x / 1000000007
+END FUNC
+
+FUNC mod_p1000000007(x AS Integer) AS Integer
+  RETURN x MOD 1000000007
+END FUNC
+
+FUNC div_p9223372036854775807(x AS Integer) AS Integer
+  RETURN x / 9223372036854775807
+END FUNC
+
+FUNC mod_p9223372036854775807(x AS Integer) AS Integer
+  RETURN x MOD 9223372036854775807
+END FUNC
+
+FUNC div_n2(x AS Integer) AS Integer
+  RETURN x / -2
+END FUNC
+
+FUNC mod_n2(x AS Integer) AS Integer
+  RETURN x MOD -2
+END FUNC
+
+FUNC div_n3(x AS Integer) AS Integer
+  RETURN x / -3
+END FUNC
+
+FUNC mod_n3(x AS Integer) AS Integer
+  RETURN x MOD -3
+END FUNC
+
+FUNC div_n7(x AS Integer) AS Integer
+  RETURN x / -7
+END FUNC
+
+FUNC mod_n7(x AS Integer) AS Integer
+  RETURN x MOD -7
+END FUNC
+
+FUNC div_n16(x AS Integer) AS Integer
+  RETURN x / -16
+END FUNC
+
+FUNC mod_n16(x AS Integer) AS Integer
+  RETURN x MOD -16
+END FUNC
+
+FUNC div_n1000000007(x AS Integer) AS Integer
+  RETURN x / -1000000007
+END FUNC
+
+FUNC mod_n1000000007(x AS Integer) AS Integer
+  RETURN x MOD -1000000007
+END FUNC
+
+FUNC byteDiv3(b AS Byte) AS Integer
+  RETURN b / 3
+END FUNC
+
+FUNC byteMod7(b AS Byte) AS Integer
+  RETURN b MOD 7
+END FUNC
+
+FUNC show(label AS String, x AS Integer, q AS Integer, r AS Integer) AS Nothing
+  io::print(label & " " & toString(x) & " " & toString(q) & " " & toString(r))
+END FUNC
+
+FUNC main AS Integer
+  LET xs AS List OF Integer = [0, 1, -1, 6, -6, 7, -7, 8, -8, -9223372036854775808, 9223372036854775807, -9223372036854775807, 9223372036854775806]
+  FOR EACH x IN xs
+    show("1", x, div_p1(x), mod_p1(x))
+    show("2", x, div_p2(x), mod_p2(x))
+    show("3", x, div_p3(x), mod_p3(x))
+    show("7", x, div_p7(x), mod_p7(x))
+    show("10", x, div_p10(x), mod_p10(x))
+    show("16", x, div_p16(x), mod_p16(x))
+    show("64", x, div_p64(x), mod_p64(x))
+    show("100", x, div_p100(x), mod_p100(x))
+    show("1000000007", x, div_p1000000007(x), mod_p1000000007(x))
+    show("9223372036854775807", x, div_p9223372036854775807(x), mod_p9223372036854775807(x))
+    show("-2", x, div_n2(x), mod_n2(x))
+    show("-3", x, div_n3(x), mod_n3(x))
+    show("-7", x, div_n7(x), mod_n7(x))
+    show("-16", x, div_n16(x), mod_n16(x))
+    show("-1000000007", x, div_n1000000007(x), mod_n1000000007(x))
+  NEXT
+  MUT bytes AS String = ""
+  FOR i = 0 TO 255
+    LET b AS Byte = toByte(i)
+    bytes = bytes & toString(byteDiv3(b)) & "," & toString(byteMod7(b)) & " "
+  NEXT
+  io::print(bytes)
+  RETURN 0
+END FUNC

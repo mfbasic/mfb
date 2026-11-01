@@ -109,6 +109,21 @@ A `Match` case is a `NirMatchPattern` (`Else`, `Value(v)`, or `OneOf([v…])`),
 an optional guard value, and a body. Patterns serialize with `"kind"` of
 `else` / `value` / `oneOf`. [[src/target/shared/nir/mod.rs:NirMatchPattern]]
 
+The code generator lowers a `Match` one of two ways. When every arm is unguarded
+and each pattern is a literal `Integer`/`Byte`, an enum member (its ordinal) or a
+union member (its tag word), with at least 4 distinct keys filling at least 40 % of
+a span of at most 1024 (and `|min| ≤ 2047`), it computes the key once, rebases it
+by the smallest key, branches unsigned-above to the default — the `CASE ELSE` arm,
+or the match end — and dispatches through one `br_table` whose holes also name
+the default; each arm then follows under its own label (plan-171-F). A key named
+by two arms belongs to the first, as in source order. Every other `Match` — any
+guard, a `String`/`Float`/`Fixed`/`Money`/record scrutinee, fewer or sparser keys
+— is a chain: the scrutinee stored once, then per arm a reload, the compare and a
+branch to the next arm. Both run the same arm bodies (binds, guard, body).
+[[src/codegen/engine/control/builder_control/match_table.rs:classify_match_table]]
+[[src/codegen/engine/control/builder_control/match_table.rs:lower_match_table]]
+[[src/codegen/engine/control/builder_control/match_table.rs:lower_match_arm]]
+
 ## Value taxonomy
 
 `NirValue` is the expression vocabulary. Most variants are a structural copy of

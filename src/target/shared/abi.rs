@@ -1396,6 +1396,27 @@ pub(crate) fn branch(target: &str) -> CodeInstruction {
     CodeInstruction::new("b").field("target", target)
 }
 
+/// plan-171-F: `br_table index, scratch, scratch2, case…` — jump to the
+/// `index`-th label of `cases`. The caller has already bounds-checked `index`
+/// (`0 <= index < cases.len()`); `scratch`/`scratch2` are two fresh registers
+/// the expansion writes and nothing reads.
+#[track_caller]
+pub(crate) fn branch_table(
+    index: impl Into<Reg>,
+    scratch: impl Into<Reg>,
+    scratch2: impl Into<Reg>,
+    cases: &[String],
+) -> CodeInstruction {
+    let mut instruction = CodeInstruction::new("br_table")
+        .field("src", reg(index))
+        .field("dst", reg(scratch))
+        .field("dst2", reg(scratch2));
+    for case in cases {
+        instruction = instruction.field("case", case.as_str());
+    }
+    instruction
+}
+
 #[track_caller]
 pub(crate) fn branch_link(target: &str) -> CodeInstruction {
     CodeInstruction::new("bl").field("target", target)

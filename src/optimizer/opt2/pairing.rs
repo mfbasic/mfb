@@ -33,6 +33,12 @@
 //! completed before the second faulted. A store-release/load-acquire is a
 //! different op and never matches.
 //!
+//! One performance rule on top: an access of the frame's own save area — a
+//! callee-saved register to or from its slot, `[sp, #slot]` — stays single.
+//! `finalize_frame` writes those singly on purpose (bug-1113: on Apple M2 a
+//! save/restore round trip through a pair access loses store-to-load
+//! forwarding), so this row must not re-pair them.
+//!
 //! The merged instruction keeps the first instruction's `source` (the compiler
 //! call site, audit metadata only; plan-171-A Correction 2). It runs from
 //! [`super::machine::finish`] at the end of `finalize_frame`, on final `sp`
@@ -48,8 +54,13 @@ const LOWEST: i64 = -512;
 const HIGHEST: i64 = 504;
 
 /// Merge every legal adjacent pair in `instructions`, left to right; returns how
-/// many pairs it formed. A no-op below Level 1.
-pub(crate) fn pair_adjacent_accesses(instructions: &mut Vec<CodeInstruction>) -> u64 {
+/// many pairs it formed. A no-op below Level 1. `frame_slots` are the
+/// function's save-area slots, `(register, final sp offset)`; an access of one
+/// of them is never merged (module doc).
+pub(crate) fn pair_adjacent_accesses(
+    instructions: &mut Vec<CodeInstruction>,
+    frame_slots: &[(&str, i64)],
+) -> u64 {
     if !crate::optimizer::level_enabled(1) {
         return 0;
     }
@@ -57,7 +68,12 @@ pub(crate) fn pair_adjacent_accesses(instructions: &mut Vec<CodeInstruction>) ->
     let mut out = Vec::with_capacity(instructions.len());
     let mut stream = std::mem::take(instructions).into_iter().peekable();
     while let Some(first) = stream.next() {
-        if let Some(pair) = stream.peek().and_then(|second| merge(&first, second)) {
+        let save_area = |instruction: &CodeInstruction| is_frame_slot(instruction, frame_slots);
+        if let Some(pair) = stream
+            .peek()
+            .filter(|second| !save_area(&first) && !save_area(second))
+            .and_then(|second| merge(&first, second))
+        {
             stream.next();
             out.push(pair);
             formed += 1;
@@ -117,7 +133,10 @@ fn merge(a: &CodeInstruction, b: &CodeInstruction) -> Option<CodeInstruction> {
             (second, high.clone()),
             ("base", base.clone()),
             ("offset", Operand::from(lower.to_string().as_str())),
-            ("addressing", Operand::from("offset")),
+            (
+                "addressing",
+                Operand::from(abi::PairAddressing::Offset.spelling()),
+            ),
             ("width", Operand::from("8")),
         ],
     );
@@ -126,6 +145,27 @@ fn merge(a: &CodeInstruction, b: &CodeInstruction) -> Option<CodeInstruction> {
 }
 
 /// Whether `instruction` carries exactly `data`, `base` and `offset`.
+/// Whether `instruction` saves or restores a callee-saved register at its own
+/// save-area slot: `str`/`ldr` of that register at `[sp, #slot]`.
+fn is_frame_slot(instruction: &CodeInstruction, frame_slots: &[(&str, i64)]) -> bool {
+    let data = match instruction.op {
+        CodeOp::StrU64 => "src",
+        CodeOp::LdrU64 => "dst",
+        _ => return false,
+    };
+    let (Some(register), Some(base), Some(at)) = (
+        instruction.get(data),
+        instruction.get("base"),
+        offset(instruction),
+    ) else {
+        return false;
+    };
+    is_stack_pointer_name(&base)
+        && frame_slots
+            .iter()
+            .any(|(saved, slot)| *slot == at && *saved == register.as_str())
+}
+
 fn only_fields(instruction: &CodeInstruction, data: &str) -> bool {
     instruction.fields.len() == 3
         && instruction
@@ -140,7 +180,11 @@ fn offset(instruction: &CodeInstruction) -> Option<i64> {
 
 /// Register 31 is XZR in a pair's data fields, so `sp` can never be paired data.
 fn is_stack_pointer(register: &Operand) -> bool {
-    matches!(register.rendered().as_ref(), "sp" | "raw_sp")
+    is_stack_pointer_name(&register.rendered())
+}
+
+fn is_stack_pointer_name(name: &str) -> bool {
+    matches!(name, "sp" | "raw_sp")
 }
 
 #[cfg(test)]

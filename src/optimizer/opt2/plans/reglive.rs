@@ -30,7 +30,7 @@
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::regalloc::analysis::{
-    build_cfg, call_clobber_mask, caller_saved_mask, effect, fp_physical_index,
+    branch_targets, build_cfg, call_clobber_mask, caller_saved_mask, effect, fp_physical_index,
     int_concrete_physical_index, is_block_terminator, is_register_field, ClassModel, PhysMask,
     RegRef,
 };
@@ -117,10 +117,12 @@ pub(crate) fn analyze(
             if !is_block_terminator(last.op) {
                 return block.succ.is_empty();
             }
+            // A branch leaves when any destination is not a label here (a
+            // `br_table` names several, plan-171-F).
             !matches!(last.op, CodeOp::Ret | CodeOp::BranchSelf)
-                && !last
-                    .get("target")
-                    .is_some_and(|target| labels.contains(&target))
+                && (branch_targets(last).next().is_none()
+                    || branch_targets(last)
+                        .any(|target| !labels.contains(target.rendered().as_ref())))
         })
         .collect();
     let exit = |index: usize, live_in: &[PhysMask]| -> PhysMask {

@@ -29,7 +29,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::arch::ops::CodeOp;
-use crate::codegen::engine::mir::MirInstruction;
+use crate::codegen::engine::mir::{MirInstruction, MirOp};
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::regalloc::analysis::{
     is_def_field, is_unconditional_terminator, is_use_field, reads_destination,
@@ -339,17 +339,17 @@ fn label_indices(instructions: &[MirInstruction]) -> HashMap<String, usize> {
     label_idx
 }
 
-/// The local label an instruction may jump to, if any (every branch, fused or
-/// not, names it in a `target` field; a call's target is not a local label).
-fn branch_target(
-    instruction: &MirInstruction,
-    label_idx: &HashMap<String, usize>,
-) -> Option<usize> {
+/// The local labels an instruction may jump to (every branch, fused or not,
+/// names one in a `target` field; a `br_table` names each in a `case` field,
+/// plan-171-F; a call's target is not a local label).
+fn branch_targets(instruction: &MirInstruction, label_idx: &HashMap<String, usize>) -> Vec<usize> {
+    let table = instruction.op == MirOp::BrTable;
     instruction
         .fields
         .iter()
-        .find(|(k, _)| *k == "target")
-        .and_then(|(_, target)| label_idx.get(&target.render()).copied())
+        .filter(|(k, _)| *k == "target" || (table && *k == "case"))
+        .filter_map(|(_, target)| label_idx.get(&target.render()).copied())
+        .collect()
 }
 
 /// Every back-edge as `(header, branch)`: a branch at `branch` to a label at
@@ -359,10 +359,11 @@ fn backward_branches(instructions: &[MirInstruction]) -> Vec<(usize, usize)> {
     instructions
         .iter()
         .enumerate()
-        .filter_map(|(idx, instruction)| {
-            branch_target(instruction, &label_idx)
-                .filter(|&t| t < idx)
-                .map(|t| (t, idx))
+        .flat_map(|(idx, instruction)| {
+            branch_targets(instruction, &label_idx)
+                .into_iter()
+                .filter(move |&t| t < idx)
+                .map(move |t| (t, idx))
         })
         .collect()
 }
@@ -390,7 +391,7 @@ fn live_in_at(
             .op
             .to_code()
             .is_some_and(is_unconditional_terminator)
-            || branch_target(instruction, &label_idx).is_some()
+            || !branch_targets(instruction, &label_idx).is_empty()
     };
 
     // Blocks: a label or the instruction after a branch/return starts one.
@@ -416,8 +417,10 @@ fn live_in_at(
             let end = starts.get(b + 1).copied().unwrap_or(n);
             let tail = &instructions[end - 1];
             let mut out = Vec::new();
-            if let Some(t) = branch_target(tail, &label_idx) {
-                out.push(block_of[t]);
+            for t in branch_targets(tail, &label_idx) {
+                if !out.contains(&block_of[t]) {
+                    out.push(block_of[t]);
+                }
             }
             let falls_through = !tail.op.to_code().is_some_and(is_unconditional_terminator);
             if falls_through && b + 1 < starts.len() {

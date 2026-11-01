@@ -435,6 +435,16 @@ keeps a large function from reaching it — and duplicate label names in one
 function are rejected. [[src/arch/riscv64/encode/emitter.rs:patch_labels]]
 [[src/arch/riscv64/encode/mod.rs:encode]]
 
+A `br_table src, dst, dst2, case…` (plan-171-F, a dense `MATCH`) is `slli dst2,
+src, 2; auipc dst, 0; add dst, dst, dst2; jalr zero, 12(dst)` and then one `jal
+zero, case` per entry: the table starts 16 bytes in, 12 past the `auipc`. `src` is
+read first, so either scratch may alias it; the two must differ. Each entry is an
+ordinary `jal` label patch, and the relaxation pass treats each one as a separate
+jump (its `jal` sits at `16 + 4k`), routing a far one through an island placed
+outside the table, so the table stays contiguous.
+[[src/arch/riscv64/encode/emitter.rs:emit_br_table]]
+[[src/arch/riscv64/encode/relax.rs:jals_within]]
+
 The console build emits one executable per libc world — a glibc build and a musl
 build — since the two share every kernel struct layout the codegen bakes in;
 app (GTK) mode is not supported on this target. [[src/target/linux_riscv64/mod.rs:write_executable]]

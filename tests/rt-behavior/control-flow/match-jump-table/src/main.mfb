@@ -1,0 +1,214 @@
+IMPORT io
+
+' plan-171-F: a dense MATCH (at least 4 distinct literal keys filling at least
+' 40% of their range, no guard) dispatches through a bounds check and a jump
+' table; a guarded or sparse one keeps the compare chain. Each match below is
+' run over every key, the holes between them, both ends and values outside the
+' range on either side, so a wrong entry, a wrong rebase or a missing bounds
+' check prints a different line.
+
+ENUM Color
+  Red, Orange, Yellow, Green, Blue, Indigo, Violet, Black
+END ENUM
+
+TYPE Circle
+  r AS Integer
+END TYPE
+
+TYPE Square
+  side AS Integer
+END TYPE
+
+TYPE Rect
+  w AS Integer
+  h AS Integer
+END TYPE
+
+TYPE Tri
+  b AS Integer
+  h AS Integer
+END TYPE
+
+TYPE Dot
+  x AS Integer
+END TYPE
+
+UNION Shape
+  Circle
+  Square
+  Rect
+  Tri
+  Dot
+END UNION
+
+' Eight enum members, exhaustive, no ELSE: the table has no hole.
+FUNC colorName(c AS Color) AS String
+  MATCH c
+    CASE Color.Red
+      RETURN "red"
+    CASE Color.Orange
+      RETURN "orange"
+    CASE Color.Yellow
+      RETURN "yellow"
+    CASE Color.Green
+      RETURN "green"
+    CASE Color.Blue
+      RETURN "blue"
+    CASE Color.Indigo
+      RETURN "indigo"
+    CASE Color.Violet
+      RETURN "violet"
+    CASE Color.Black
+      RETURN "black"
+  END MATCH
+END FUNC
+
+' Integer 0..15 with holes (5, 9, 10, 13), a OneOf arm, CASE ELSE for the holes
+' and everything out of range.
+FUNC small(n AS Integer) AS String
+  MATCH n
+    CASE 0
+      RETURN "zero"
+    CASE 1, 2, 3
+      RETURN "few"
+    CASE 4
+      RETURN "four"
+    CASE 6, 7
+      RETURN "six-seven"
+    CASE 8
+      RETURN "eight"
+    CASE 11
+      RETURN "eleven"
+    CASE 12, 14
+      RETURN "twelve-fourteen"
+    CASE 15
+      RETURN "fifteen"
+    CASE ELSE
+      RETURN "else"
+  END MATCH
+END FUNC
+
+' A negative minimum: the index is rebased up, not down. The statement form:
+' each arm falls out to the match end, and the ELSE arm is empty.
+FUNC signed(n AS Integer) AS String
+  MUT out AS String = "none"
+  MATCH n
+    CASE -3
+      out = "minus-three"
+    CASE -2
+      out = "minus-two"
+    CASE -1
+      out = "minus-one"
+    CASE 1
+      out = "one"
+    CASE 2
+      out = "two"
+    CASE ELSE
+  END MATCH
+  RETURN out
+END FUNC
+
+' A positive minimum far from zero: rebased down.
+FUNC high(n AS Integer) AS String
+  MATCH n
+    CASE 1000
+      RETURN "k"
+    CASE 1001
+      RETURN "k+1"
+    CASE 1003
+      RETURN "k+3"
+    CASE 1004
+      RETURN "k+4"
+    CASE ELSE
+      RETURN "?"
+  END MATCH
+END FUNC
+
+' Five union members with binds: the tag word is the key.
+FUNC area(s AS Shape) AS Integer
+  MATCH s
+    CASE Circle(c)
+      RETURN 3 * c.r * c.r
+    CASE Square(q)
+      RETURN q.side * q.side
+    CASE Rect(r)
+      RETURN r.w * r.h
+    CASE Tri(t)
+      RETURN t.b * t.h / 2
+    CASE Dot(d)
+      RETURN d.x * 0
+  END MATCH
+END FUNC
+
+' Guarded: keeps the chain (a false guard falls to the next arm).
+FUNC guarded(n AS Integer) AS String
+  MATCH n
+    CASE 1 WHEN n > 0
+      RETURN "g1"
+    CASE 2
+      RETURN "g2"
+    CASE 3
+      RETURN "g3"
+    CASE 4
+      RETURN "g4"
+    CASE ELSE
+      RETURN "g-else"
+  END MATCH
+END FUNC
+
+' Sparse (4 keys over a span of 1000): keeps the chain.
+FUNC sparse(n AS Integer) AS String
+  MATCH n
+    CASE 0
+      RETURN "s0"
+    CASE 10
+      RETURN "s10"
+    CASE 500
+      RETURN "s500"
+    CASE 999
+      RETURN "s999"
+    CASE ELSE
+      RETURN "s-else"
+  END MATCH
+END FUNC
+
+' A key that appears in two arms belongs to the first.
+FUNC firstWins(n AS Integer) AS String
+  MATCH n
+    CASE 1, 2
+      RETURN "first"
+    CASE 2, 3
+      RETURN "second"
+    CASE 4
+      RETURN "four"
+    CASE ELSE
+      RETURN "other"
+  END MATCH
+END FUNC
+
+FUNC main AS Integer
+  LET colors AS List OF Color = [Color.Red, Color.Orange, Color.Yellow, Color.Green, Color.Blue, Color.Indigo, Color.Violet, Color.Black]
+  FOR EACH c IN colors
+    io::print(colorName(c))
+  NEXT
+  FOR n = -2 TO 18
+    io::print(toString(n) & " " & small(n) & " " & guarded(n) & " " & firstWins(n))
+  NEXT
+  io::print(small(-9223372036854775808) & " " & small(9223372036854775807) & " " & small(100))
+  FOR n = -5 TO 4
+    io::print(toString(n) & " " & signed(n))
+  NEXT
+  LET highs AS List OF Integer = [999, 1000, 1001, 1002, 1003, 1004, 1005, -1000]
+  FOR EACH n IN highs
+    io::print(toString(n) & " " & high(n))
+  NEXT
+  LET sparses AS List OF Integer = [0, 1, 10, 499, 500, 999, 1000]
+  FOR EACH n IN sparses
+    io::print(toString(n) & " " & sparse(n))
+  NEXT
+  LET shapes AS List OF Shape = [Circle[r := 2], Square[side := 3], Rect[w := 4, h := 5], Tri[b := 6, h := 7], Dot[x := 8]]
+  FOR EACH s IN shapes
+    io::print(toString(area(s)))
+  NEXT
+  RETURN 0
+END FUNC

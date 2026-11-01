@@ -1134,7 +1134,17 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
              producer emits",
             instruction.op.mnemonic()
         )),
+        // plan-171-G: the combined forms, produced only for a backend that
+        // `supports_combined_forms` (x86-64 answers `false`).
+        "ldr_u64_idx" | "ldr_u32_idx" | "ldr_u16_idx" | "ldr_u8_idx" | "ldr_d_idx"
+        | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx"
+        | "add_shift" | "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz" | "csinc"
+        | "csneg" => Err(format!(
+            "{} is AArch64-only; the combine row never produces it here",
+            instruction.op.mnemonic()
+        )),
         "tbz" | "tbnz" => bit_test_branch(instruction),
+        "br_table" => br_table(instruction),
         // Still unsupported: fcvtas_v (nearest ties-away), sshl_v, ushl_v.
         other => Err(format!("x86 encode: unsupported op {other}")),
     }

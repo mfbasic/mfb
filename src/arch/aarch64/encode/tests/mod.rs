@@ -3,7 +3,9 @@ use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::types::CodeInstruction;
 
+mod br_table;
 mod branches_image_operands;
+mod combined_forms;
 mod conditional;
 mod forms;
 mod logical_immediates;

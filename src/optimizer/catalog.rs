@@ -90,6 +90,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::STRENGTH_REDUCTION,
         },
         Row {
+            name: "Division-by-constant lowering",
+            level: 1,
+            stage: "MIR",
+            summary: "Replaces an integer division or `MOD` by a constant with a \
+                      multiply by a precomputed reciprocal and shifts, giving the \
+                      identical quotient and remainder for every value. A literal \
+                      divisor other than `0` or `-1` also drops the divide-by-zero \
+                      and overflow checks, which can never fail. A division by `0` \
+                      or `-1` is left as written, so its error still happens.",
+            counter: &stats::DIVISIONS_BY_CONSTANT,
+        },
+        Row {
             name: "Constant propagation",
             level: 2,
             stage: "MIR",
@@ -563,6 +575,35 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::CONDITIONAL_SETS,
         },
         Row {
+            name: "Jump table generation (dense MATCH)",
+            level: 0,
+            stage: "codegen",
+            summary: "Dispatches a `MATCH` on an `Integer`, `Byte`, enum or \
+                      union scrutinee through one bounds check and an indirect \
+                      jump through a table, instead of testing each `CASE` in \
+                      turn, when every arm is an unguarded literal, enum-member \
+                      or union-member pattern and at least 4 distinct keys fill \
+                      at least 40% of their range. Keys the table does not name \
+                      go to `CASE ELSE`. A guarded or sparse match, and one on \
+                      any other type, keeps the compare chain. Runs at every \
+                      level, `-O0` included.",
+            counter: &stats::JUMP_TABLES,
+        },
+        Row {
+            name: "If-conversion (predication)",
+            level: 3,
+            stage: "MIR",
+            summary: "Turns an `IF` whose branches each only assign one integer \
+                      value to the same variable (`IF a < b THEN m = a ELSE m = b`, \
+                      or a lone `IF x THEN s = 1`) into the compare and one \
+                      select, with no branch: AArch64 `csel`/`cset`, x86-64 \
+                      `cmovcc`/`setcc`. Only plain copies and constants are \
+                      converted, never a branch that loads, stores, calls or can \
+                      raise an error. Not on riscv64, whose select is several \
+                      instructions.",
+            counter: &stats::IF_CONVERSIONS,
+        },
+        Row {
             name: "Dead global elimination",
             level: 2,
             stage: "NIR",
@@ -667,6 +708,24 @@ pub(crate) fn rows() -> &'static [Row] {
                       is reordered. (Function prologues and epilogues save and \
                       restore callee-saved registers in pairs at every level.)",
             counter: &stats::LOAD_STORE_PAIRS,
+        },
+        Row {
+            name: "Instruction combining (machine)",
+            level: 1,
+            stage: "machine",
+            summary: "On AArch64, turns two adjacent instructions into the one \
+                      the processor has for the pair, when the register between \
+                      them is not used again: an address computed and then \
+                      dereferenced becomes the load or store's own offset or \
+                      register index; a shift feeding an add or subtract \
+                      becomes a shifted operand; a multiply feeding an add or \
+                      subtract becomes `madd`/`msub`; a shift and a mask \
+                      become a bitfield extract (`ubfx`, `sbfx`, `ubfiz`, \
+                      `sbfiz`); and a branch around one increment or negation, \
+                      or a select of one, becomes `csinc`/`csneg`. Only \
+                      instructions already next to each other are combined. \
+                      AArch64 only.",
+            counter: &stats::COMBINED_FORMS,
         },
         Row {
             name: "Compare-with-zero branch (cbz/cbnz) formation",

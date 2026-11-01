@@ -8,8 +8,10 @@ use super::sizing::{
 use super::*;
 use crate::codegen::engine::types::RelocIntent;
 
+mod combined;
 mod memory;
 mod scalar;
+use scalar::condition_bits;
 mod vector;
 
 // Load-Acquire / Store-Release, the "exclusive" encoding class
@@ -221,6 +223,15 @@ impl Encoder {
                 shifted_reg(field(instruction, "rhs")?)?,
             ),
             "cset" | "csel" => self.emit_conditional_set_select(instruction),
+            // plan-171-G: the combined forms (`emitter/combined.rs`).
+            "csinc" | "csneg" => self.emit_conditional_increment_negate(instruction),
+            "add_shift" | "sub_shift" => self.emit_shifted_operand(instruction),
+            "madd" => self.emit_madd(instruction),
+            "ubfx" | "sbfx" | "ubfiz" | "sbfiz" => self.emit_bitfield(instruction),
+            "ldr_u64_idx" | "ldr_u32_idx" | "ldr_u16_idx" | "ldr_u8_idx" | "ldr_d_idx"
+            | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx" => {
+                self.emit_register_offset(instruction)
+            }
             "b.eq" => self.emit_label_branch("b.eq", field(instruction, "target")?.into_owned()),
             "b.ne" => self.emit_label_branch("b.ne", field(instruction, "target")?.into_owned()),
             "b.ge" => self.emit_label_branch("b.ge", field(instruction, "target")?.into_owned()),
@@ -235,6 +246,7 @@ impl Encoder {
             "b.ls" => self.emit_label_branch("b.ls", field(instruction, "target")?.into_owned()),
             "b" => self.emit_label_branch("b", field(instruction, "target")?.into_owned()),
             "cbz" | "cbnz" | "tbz" | "tbnz" => self.emit_zero_or_bit_branch(instruction),
+            "br_table" => self.emit_br_table(instruction),
             "bl" => self.emit_bl(field(instruction, "target")?.into_owned()),
             "blr" => self.emit_blr(reg(field(instruction, "register")?)?),
             "svc" => self.emit_word(0xd400_0001),

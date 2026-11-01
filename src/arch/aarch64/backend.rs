@@ -39,12 +39,20 @@ impl Backend for Aarch64Backend {
         true
     }
 
+    fn supports_combined_forms(&self) -> bool {
+        true
+    }
+
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::Aarch64
     }
 
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         crate::arch::aarch64::encode::bitmask::encode_logical_immediate(value).is_some()
+    }
+
+    fn has_conditional_select(&self) -> bool {
+        true
     }
 }
 

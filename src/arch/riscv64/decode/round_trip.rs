@@ -172,6 +172,20 @@ fn cases() -> Vec<(String, CodeInstruction)> {
     add("b".into(), op("b", &[("target", "top")]));
     add("bl".into(), op("bl", &[("target", "f")]));
     add("blr".into(), op("blr", &[("register", "a5")]));
+    // plan-171-F: the jump-table dispatch and two entries.
+    add(
+        "br_table".into(),
+        op(
+            "br_table",
+            &[
+                ("src", "a0"),
+                ("dst", "t1"),
+                ("dst2", "t2"),
+                ("case", "top"),
+                ("case", "top"),
+            ],
+        ),
+    );
     for name in ["branch_self", "svc", "ret"] {
         add(name.into(), op(name, &[]));
     }

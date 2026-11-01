@@ -37,13 +37,16 @@ pub(crate) mod adce;
 pub(crate) mod branches;
 pub(crate) mod cbranch;
 pub(crate) mod checks;
+pub(crate) mod combine;
 pub(crate) mod constant_folding;
 pub(crate) mod constprop;
 pub(crate) mod copyprop;
 pub(crate) mod dce;
+pub(crate) mod divconst;
 pub(crate) mod dse;
 pub(crate) mod flags;
 pub(crate) mod gvn;
+pub(crate) mod ifconv;
 pub(crate) mod indvars;
 pub(crate) mod knownbits;
 pub(crate) mod licm;
@@ -64,6 +67,9 @@ pub(crate) mod stldfwd;
 pub(crate) mod tailduped;
 pub(crate) mod threading;
 pub(crate) mod uce;
+
+#[cfg(test)]
+mod br_table_tests;
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::mir::Backend;
@@ -128,9 +134,8 @@ pub(crate) fn constant_into_dst(instruction: &CodeInstruction, value: u64) -> Co
 /// Rows still to land here are the remaining CFG/dataflow ones in
 /// `planning/optimizations.md` — the alias-based broadening of store-to-load
 /// forwarding and of dead-store elimination beyond `sp` slots, and the
-/// predication family (if-conversion, select formation, memcpy/memset idioms),
-/// which needs a neutral select op and per-backend lowering rather than
-/// optimizer work.
+/// memcpy/memset idiom row, which needs a neutral bulk-copy op and
+/// per-backend lowering rather than optimizer work.
 ///
 /// The two machine peepholes are deliberately **not** here: they operate on
 /// physical registers and so stay at their post-regalloc call sites. `level` is
@@ -144,7 +149,8 @@ pub(crate) fn optimize_mir(
     let _ = level;
     let model = backend.register_model();
     // Pipeline order, each row self-guarded on its own catalog level. Folding
-    // (L1) strands dead feeders; constant propagation (L2) folds the
+    // (L1) strands dead feeders; division by a constant (L1) turns a known
+    // divisor's `sdiv`/`udiv` into a multiply-high; constant propagation (L2) folds the
     // cross-block constants the block-local folder cannot see; SCCP (L3)
     // re-runs the constant question optimistically with reachability,
     // deciding branches the pessimistic pass could not; the memory rows (L3)
@@ -162,7 +168,8 @@ pub(crate) fn optimize_mir(
     // (L3) moves work into the branch that uses it; jump threading (L3)
     // collapses hop chains; dead-store elimination (L2/L3) removes and sinks
     // stores; DCE (L2) sweeps what everything above stranded; ADCE (L3)
-    // removes the dead control structure plain DCE keeps; unreachable-block
+    // removes the dead control structure plain DCE keeps; if-conversion (L3)
+    // turns the one-move diamonds left into selects; unreachable-block
     // pruning (L2) drops what the folded branches orphaned; CFG simplification
     // (L2) tidies the leftovers and block merging (L2) fuses them back into
     // straight-line blocks.
@@ -175,6 +182,12 @@ pub(crate) fn optimize_mir(
     use crate::trace::timed;
     timed("constant folding", || {
         constant_folding::fold_constants(instructions)
+    });
+    // Division by a constant (L1) right after folding, so the value-numbering
+    // and LICM rows below see its pure multiply-high sequence.
+    timed("division by constant", || {
+        let lowered = divconst::lower(instructions, model);
+        crate::optimizer::stats::count_divisions_by_constant(lowered);
     });
     timed("constant propagation", || {
         constprop::eliminate(instructions, model)
@@ -235,6 +248,13 @@ pub(crate) fn optimize_mir(
     });
     timed("DCE (MIR)", || dce::eliminate(instructions, model));
     timed("ADCE", || adce::eliminate(instructions, model));
+    // If-conversion (L3) runs after the removal rows: promotion and copy
+    // propagation leave an arm's value as `mov t, a; mov m, t` until DCE drops
+    // the dead `mov t`, and only a one-move arm converts. The labels it strands
+    // go in UCE and CFG simplification below.
+    timed("if-conversion", || {
+        ifconv::convert(instructions, model, backend.has_conditional_select())
+    });
     timed("UCE (MIR)", || uce::eliminate(instructions));
     // CFG simplification (L2) tidies what the control-flow rows above leave —
     // no-op conditionals, jumps to returns, duplicate labels — and runs just

@@ -1,0 +1,180 @@
+IMPORT collections
+IMPORT io
+
+' plan-171-E: an `IF` whose arms each only assign one integer value to the same
+' variable becomes a compare and one select at -O3 on AArch64 and x86-64
+' (`csel`/`cset`, `cmovcc`/`setcc`; tests/runtime/rt_codegen_forms.rs pins the
+' shapes, rt_regalloc_levels_agree.rs that every level prints this). Every
+' function is called with both edges taken. `withCall` and `withLoad` have an
+' arm that calls or loads, so they keep their branch.
+
+' A diamond of two registers.
+FUNC smaller(a AS Integer, b AS Integer) AS Integer
+  MUT m AS Integer = 0
+  IF a < b THEN
+    m = a
+  ELSE
+    m = b
+  END IF
+  RETURN m
+END FUNC
+
+FUNC larger(a AS Integer, b AS Integer) AS Integer
+  MUT m AS Integer = 0
+  IF a >= b THEN
+    m = a
+  ELSE
+    m = b
+  END IF
+  RETURN m
+END FUNC
+
+' A diamond of two constants, neither 0/1 pair.
+FUNC sign(x AS Integer) AS Integer
+  MUT s AS Integer = 0
+  IF x < 0 THEN
+    s = -1
+  ELSE
+    s = 1
+  END IF
+  RETURN s
+END FUNC
+
+' A 0/1 diamond and a 0/1 triangle (`cset`), in both orders.
+FUNC bigFlag(x AS Integer) AS Integer
+  MUT f AS Integer = 0
+  IF x > 10 THEN
+    f = 1
+  END IF
+  RETURN f
+END FUNC
+
+FUNC smallFlag(x AS Integer) AS Integer
+  MUT f AS Integer = 1
+  IF x > 10 THEN
+    f = 0
+  END IF
+  RETURN f
+END FUNC
+
+FUNC equalFlag(a AS Integer, b AS Integer) AS Integer
+  MUT f AS Integer = 7
+  IF a = b THEN
+    f = 1
+  ELSE
+    f = 0
+  END IF
+  RETURN f
+END FUNC
+
+' A triangle keeping its old value on one edge; an empty THEN arm.
+FUNC capped(x AS Integer, cap AS Integer) AS Integer
+  MUT v AS Integer = x
+  IF v > cap THEN
+    v = cap
+  END IF
+  RETURN v
+END FUNC
+
+FUNC unlessEqual(a AS Integer, b AS Integer) AS Integer
+  MUT v AS Integer = 100
+  IF a = b THEN
+  ELSE
+    v = a
+  END IF
+  RETURN v
+END FUNC
+
+' An unsigned (Byte) compare.
+FUNC byteMax(a AS Byte, b AS Byte) AS Byte
+  MUT m AS Byte = a
+  IF b > a THEN
+    m = b
+  END IF
+  RETURN m
+END FUNC
+
+' A Boolean arm: `found = TRUE` reaches the row as two instructions
+' (`mov_imm t, TRUE; mov found, t`, constant folding knows only Integer
+' immediates), so it keeps its branch.
+FUNC isBelow(x AS Integer, limit AS Integer) AS Boolean
+  MUT found AS Boolean = FALSE
+  IF x < limit THEN
+    found = TRUE
+  END IF
+  RETURN found
+END FUNC
+
+' A running minimum in a loop.
+FUNC minimumOf(values AS List OF Integer) AS Integer
+  MUT best AS Integer = 9223372036854775807
+  FOR EACH v IN values
+    IF v < best THEN
+      best = v
+    END IF
+  NEXT
+  RETURN best
+END FUNC
+
+' A list grown by `append`: the inline lowering's capacity `max` is
+' `cmp; b.hi; b.eq; mov` (two branches for `hs`), also a select at -O3.
+FUNC grown(n AS Integer) AS Integer
+  MUT xs AS List OF Integer = []
+  FOR i = 1 TO n
+    xs = collections::append(xs, i * 3)
+  NEXT
+  MUT total AS Integer = 0
+  FOR EACH v IN xs
+    total = total + v
+  NEXT
+  RETURN len(xs) * 1000000 + total
+END FUNC
+
+FUNC twice(x AS Integer) AS Integer
+  RETURN x * 2
+END FUNC
+
+FUNC withCall(x AS Integer) AS Integer
+  MUT r AS Integer = 0
+  IF x > 0 THEN
+    r = twice(x)
+  ELSE
+    r = 5
+  END IF
+  RETURN r
+END FUNC
+
+FUNC withLoad(values AS List OF Integer, x AS Integer) AS Integer
+  MUT r AS Integer = 0
+  IF x > 0 THEN
+    r = collections::get(values, 0)
+  ELSE
+    r = 5
+  END IF
+  RETURN r
+END FUNC
+
+FUNC flag(b AS Boolean) AS String
+  IF b THEN
+    RETURN "T"
+  END IF
+  RETURN "F"
+END FUNC
+
+FUNC main AS Integer
+  io::print("smaller " & toString(smaller(3, 4)) & " " & toString(smaller(4, 3)) & " " & toString(smaller(-5, -5)))
+  io::print("larger " & toString(larger(3, 4)) & " " & toString(larger(4, 3)) & " " & toString(larger(-9223372036854775807, 9223372036854775807)))
+  io::print("sign " & toString(sign(-8)) & " " & toString(sign(0)) & " " & toString(sign(8)))
+  io::print("bigFlag " & toString(bigFlag(11)) & " " & toString(bigFlag(10)))
+  io::print("smallFlag " & toString(smallFlag(11)) & " " & toString(smallFlag(10)))
+  io::print("equalFlag " & toString(equalFlag(2, 2)) & " " & toString(equalFlag(2, 3)))
+  io::print("capped " & toString(capped(50, 20)) & " " & toString(capped(5, 20)))
+  io::print("unlessEqual " & toString(unlessEqual(6, 6)) & " " & toString(unlessEqual(6, 7)))
+  io::print("byteMax " & toString(byteMax(200, 100)) & " " & toString(byteMax(100, 200)))
+  io::print("isBelow " & flag(isBelow(-1, 0)) & flag(isBelow(0, 0)))
+  io::print("minimumOf " & toString(minimumOf([4, -2, 9, -7, 3])) & " " & toString(minimumOf([])))
+  io::print("grown " & toString(grown(0)) & " " & toString(grown(1)) & " " & toString(grown(100)))
+  io::print("withCall " & toString(withCall(21)) & " " & toString(withCall(-1)))
+  io::print("withLoad " & toString(withLoad([42], 1)) & " " & toString(withLoad([42], 0)))
+  RETURN 0
+END FUNC

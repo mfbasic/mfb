@@ -1,0 +1,13 @@
+IMPORT io
+
+' plan-188-A: a literal 0 divisor keeps the division and its zero check, so
+' `x / 0` still raises ErrInvalidArgument at this line (its golden was made by
+' the compiler before plan-188-A).
+FUNC main AS Integer
+  LET xs AS List OF Integer = [7, 8]
+  FOR EACH x IN xs
+    io::print(toString(x MOD 3))
+    io::print(toString(x / 0))
+  NEXT
+  RETURN 0
+END FUNC

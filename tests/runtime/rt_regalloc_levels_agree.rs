@@ -13,9 +13,17 @@
 //! is the value C and Python compute for the same loop, so -O0 itself is checked.
 //!
 //! plan-171-A adds a second program, `tests/rt-behavior/functions/frame-pair-saves`:
-//! its frames save seven callee-saved registers in `stp` pairs at every level, and
-//! from -O1 the pairing row merges body accesses too, so -O0 (frame pairs only)
-//! and -O1..-O3 (frame and body pairs) must print the same checksums.
+//! its frames save seven callee-saved registers and `lr` (the bottom two in one
+//! `stp` at every level, the rest singly since bug-1113), and from -O1 the
+//! pairing row merges body accesses too, so -O0 (frame pair only) and -O1..-O3
+//! (frame and body pairs) must print the same checksums.
+//!
+//! plan-171-E adds `tests/rt-behavior/control-flow/if-select-shapes`: its `IF`s
+//! become selects at -O3 only, and every level prints the same.
+//!
+//! plan-188-A adds `tests/rt-behavior/arithmetic/integer-div-by-constant`: its
+//! literal divisions divide by multiplication from -O1, and every level prints
+//! what the hardware division printed.
 
 #![cfg(unix)]
 
@@ -276,4 +284,249 @@ fn conditional_set_and_select_agree_at_every_level() {
             wrong.join("\n  ")
         );
     }
+}
+
+/// plan-171-E: the if-conversion fixture prints the same at every level (the
+/// row fires at -O3). Each line checked by hand against the program, and equal
+/// to the base compiler's (`40420cc96`, which keeps every branch) at -O1.
+const IF_SELECT_SHAPES: &str =
+    include_str!("../rt-behavior/control-flow/if-select-shapes/src/main.mfb");
+const IF_SELECT_SHAPES_OUTPUT: &str = "smaller 3 3 -5
+larger 4 4 9223372036854775807
+sign -1 1 1
+bigFlag 1 0
+smallFlag 0 1
+equalFlag 1 0
+capped 20 5
+unlessEqual 100 6
+byteMax 200 200
+isBelow TF
+minimumOf -7 9223372036854775807
+grown 0 1000003 100015150
+withCall 42 5
+withLoad 42 5";
+
+#[test]
+fn if_conversion_agrees_at_every_level() {
+    let project = common::temp_project("if_select_shapes_levels", IF_SELECT_SHAPES);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != IF_SELECT_SHAPES_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-E: if-select-shapes must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-F: the jump-table fixture — dense matches through `br_table`, a
+/// guarded and a sparse one through the chain. The output is the base
+/// compiler's (`40420cc96`, compare chains everywhere), each line checked by
+/// hand against the arms.
+const MATCH_TABLES: &str =
+    include_str!("../rt-behavior/control-flow/match-jump-table/src/main.mfb");
+const MATCH_TABLES_OUTPUT: &str = "red
+orange
+yellow
+green
+blue
+indigo
+violet
+black
+-2 else g-else other
+-1 else g-else other
+0 zero g-else other
+1 few g1 first
+2 few g2 first
+3 few g3 second
+4 four g4 four
+5 else g-else other
+6 six-seven g-else other
+7 six-seven g-else other
+8 eight g-else other
+9 else g-else other
+10 else g-else other
+11 eleven g-else other
+12 twelve-fourteen g-else other
+13 else g-else other
+14 twelve-fourteen g-else other
+15 fifteen g-else other
+16 else g-else other
+17 else g-else other
+18 else g-else other
+else else else
+-5 none
+-4 none
+-3 minus-three
+-2 minus-two
+-1 minus-one
+0 none
+1 one
+2 two
+3 none
+4 none
+999 ?
+1000 k
+1001 k+1
+1002 ?
+1003 k+3
+1004 k+4
+1005 ?
+-1000 ?
+0 s0
+1 s-else
+10 s10
+499 s-else
+500 s500
+999 s999
+1000 s-else
+12
+9
+20
+21
+0";
+
+#[test]
+fn match_jump_tables_agree_at_every_level() {
+    let project = common::temp_project("match_jump_table_levels", MATCH_TABLES);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != MATCH_TABLES_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-F: the match tables must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-G: the combine row's fixtures — register-offset and folded-offset
+/// accesses, bitfield extracts, `madd`/shifted operands/`csinc`/`csneg`. Each
+/// expected output is the base compiler's (`601dec65e`, no combined forms).
+const INDEXED_ACCESS: &str =
+    include_str!("../rt-behavior/collections/indexed-access-forms/src/main.mfb");
+const INDEXED_ACCESS_OUTPUT: &str = "778407
+117396
+5748.00
+22745
+32650
+15
+3
+13
+253
+63260";
+const BITFIELD_EXTRACT: &str =
+    include_str!("../rt-behavior/bits/bitfield-extract-forms/src/main.mfb");
+const BITFIELD_EXTRACT_OUTPUT: &str = "0 0 0 0 0 | 0 0 0 0 0 0
+0 0 0 0 0 | 1 1 1 1 256 65536
+1 255 2147483647 9223372036854775807 255 | 1 -1 2147483647 -1 72057594037927680 -65536
+0 0 0 127 0 | 1 -1 255 255 65280 16711680
+1 255 2147483647 9223372036854775680 255 | 0 0 2147483392 -256 72057594037862400 -16777216
+0 4 143 617283945061 1 | 1 -53 1912276171 1234567890123 316049379871488 -21394423808
+1 8 2147483533 9223371543027614814 255 | 1 -67 188156093 -987654321987 71804754531499264 236369805312
+0 255 1073741823 4611686018427387903 255 | 1 -1 2147483647 -1 72057594037927680 -65536
+1 0 1073741824 4611686018427387904 0 | 0 0 0 0 0 0
+0 85 715827882 3074457345618258602 85 | 1 85 1431655765 -3074457345618258603 24019198012642560 366503854080";
+const MULTIPLY_ADD: &str = include_str!("../rt-behavior/math/multiply-add-forms/src/main.mfb");
+const MULTIPLY_ADD_OUTPUT: &str = "2127261
+0.00 0.00
+3.75 -1.25
+-10.50 3.50
+59.97 -19.99
+3703703.67 -1234567.89";
+
+#[test]
+fn combined_forms_agree_at_every_level() {
+    let mut wrong = Vec::new();
+    for (name, source, expected) in [
+        (
+            "indexed_access_forms_levels",
+            INDEXED_ACCESS,
+            INDEXED_ACCESS_OUTPUT,
+        ),
+        (
+            "bitfield_extract_forms_levels",
+            BITFIELD_EXTRACT,
+            BITFIELD_EXTRACT_OUTPUT,
+        ),
+        (
+            "multiply_add_forms_levels",
+            MULTIPLY_ADD,
+            MULTIPLY_ADD_OUTPUT,
+        ),
+    ] {
+        let project = common::temp_project(name, source);
+        for level in ["0", "1", "2", "3"] {
+            let got = run_at(&project, level);
+            if got != expected {
+                wrong.push(format!("{name} -O{level}: {got:?}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&project);
+    }
+    assert!(
+        wrong.is_empty(),
+        "plan-171-G: the combined forms must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-188-A: Integer and Byte division and `MOD` by literal divisors (the
+/// multiply-high lowering from -O1, the hardware division at -O0). -O0 is the
+/// oracle, and it must print what the fixture's golden run printed — produced
+/// by the compiler before plan-188-A (`216819661`).
+const DIV_BY_CONSTANT: &str =
+    include_str!("../rt-behavior/arithmetic/integer-div-by-constant/src/main.mfb");
+const DIV_BY_CONSTANT_LOG: &str =
+    include_str!("../rt-behavior/arithmetic/integer-div-by-constant/golden/build.log");
+
+/// The program's output in a golden `build.log`: the lines between the `$ …out`
+/// command and its `[exit 0]`.
+fn golden_run_output(log: &str) -> String {
+    let run = log
+        .split("\n$ ")
+        .find(|section| {
+            section
+                .lines()
+                .next()
+                .is_some_and(|line| line.ends_with(".out"))
+        })
+        .expect("the golden build.log runs the program");
+    let body: Vec<&str> = run
+        .lines()
+        .skip(1)
+        .take_while(|line| *line != "[exit 0]")
+        .collect();
+    body.join("\n").trim().to_owned()
+}
+
+#[test]
+fn division_by_constant_agrees_at_every_level() {
+    let project = common::temp_project("integer_div_by_constant_levels", DIV_BY_CONSTANT);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(DIV_BY_CONSTANT_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-188-A: division by a constant must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
 }

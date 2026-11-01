@@ -57,6 +57,9 @@ enum SideEffect {
         disp_field_offset: usize,
         target: String,
     },
+    /// plan-171-F: several intra-function branches in one instruction (a
+    /// `br_table`'s entries): each `(disp_field_offset, target)` as above.
+    LabelBranches(Vec<(usize, String)>),
 }
 
 pub(super) struct Encoded {
@@ -126,6 +129,14 @@ impl Encoder {
                     disp_offset: start + disp_field_offset,
                     target,
                 });
+            }
+            SideEffect::LabelBranches(branches) => {
+                for (disp_field_offset, target) in branches {
+                    self.patches.push(LabelPatch {
+                        disp_offset: start + disp_field_offset,
+                        target,
+                    });
+                }
             }
         }
         Ok(())
