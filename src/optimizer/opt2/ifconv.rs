@@ -83,10 +83,10 @@ pub(crate) fn convert(
         .filter(|&i| {
             matches!(instructions[i].op, CodeOp::Cmp | CodeOp::CmpImm)
                 && branch_condition(instructions[i + 1].op).is_some()
-                && matches!(
+                && (matches!(
                     instructions[i + 2].op,
                     CodeOp::Mov | CodeOp::MovImm | CodeOp::Branch
-                )
+                ) || branch_condition(instructions[i + 2].op).is_some())
         })
         .collect();
     if candidates.is_empty() {
@@ -226,6 +226,9 @@ impl Labels {
 
 /// Match a diamond or triangle whose compare is at `i`.
 ///
+/// The branch is one flag branch, or two to the same label whose conditions
+/// together are one (`b.hi L; b.eq L` is `hs`).
+///
 /// The taken edge goes to label `Lt` (named by this branch alone); the arms are
 /// the instruction after the branch (`F`, run when `cc` does not hold) and the
 /// one after `Lt` (`T`), each a one-move arm or absent. The shape holds when,
@@ -248,15 +251,26 @@ fn match_shape(
     labels: &Labels,
     models: &(ClassModel, ClassModel),
 ) -> Option<Shape> {
-    let cc = branch_condition(instructions[i + 1].op)?;
+    let first = branch_condition(instructions[i + 1].op)?;
     let target = instructions[i + 1].get("target")?;
+    // `b.hi L; b.eq L` is one branch on `hs` (there is no `b.hs`): the
+    // collection lowerings' capacity `max` is written that way.
+    let second = instructions.get(i + 2).and_then(|branch| {
+        let cc = branch_condition(branch.op)?;
+        (branch.get("target")? == target).then_some(cc)
+    });
+    let (cc, branches) = match second {
+        Some(second) => (either(first, second)?, 2),
+        None => (first, 1),
+    };
+    let branch_end = i + branches;
     let taken = *labels.at.get(&target)?;
-    if taken <= i + 1 {
+    if taken <= branch_end {
         return None; // a backward branch: a loop edge, not an `IF`
     }
-    let fall = i + 2;
+    let fall = branch_end + 1;
     let f = instructions.get(fall).and_then(|instruction| arm(instruction, models));
-    let t = (labels.references.get(&target) == Some(&1))
+    let t = (labels.references.get(&target) == Some(&branches))
         .then(|| instructions.get(taken + 1).and_then(|instruction| arm(instruction, models)))
         .flatten();
     let reach = |index: usize| labels.destination(instructions, index);
@@ -299,7 +313,7 @@ fn match_shape(
     }
     let t = t?;
     if reach(fall).is_some() && reach(fall) == reach(taken + 2) {
-        return triangle(cc, t, i + 1);
+        return triangle(cc, t, branch_end);
     }
     None
 }
@@ -499,6 +513,19 @@ fn branch_condition(op: CodeOp) -> Option<CondCode> {
         CodeOp::BranchLo => CondCode::Lo,
         CodeOp::BranchHi => CondCode::Hi,
         CodeOp::BranchLs => CondCode::Ls,
+        _ => return None,
+    })
+}
+
+/// The one condition that holds exactly when `a` or `b` does, if there is one.
+fn either(a: CondCode, b: CondCode) -> Option<CondCode> {
+    use CondCode::*;
+    Some(match (a, b) {
+        (Hi, Eq) | (Eq, Hi) => Hs,
+        (Lo, Eq) | (Eq, Lo) => Ls,
+        (Gt, Eq) | (Eq, Gt) => Ge,
+        (Lt, Eq) | (Eq, Lt) => Le,
+        (Lo, Hi) | (Hi, Lo) | (Lt, Gt) | (Gt, Lt) => Ne,
         _ => return None,
     })
 }

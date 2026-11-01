@@ -620,6 +620,9 @@ fn one_move_ifs_become_selects_at_o3() {
         // The running minimum: its `IF` is a select; the loop keeps its exit.
         let min = function(&ncode, "minimumOf", target);
         assert_eq!(selects(min), 1, "{target}: minimumOf");
+        // `append`'s inline capacity `max` (`b.hi; b.eq` for `hs`) selects too.
+        let grown = function(&ncode, "grown", target);
+        assert!(selects(grown) >= 1, "{target}: grown");
         // An arm that calls or loads (and may raise) keeps the branch, and so
         // does a Boolean constant arm (two instructions when the row runs).
         for name in ["withCall", "withLoad", "isBelow"] {

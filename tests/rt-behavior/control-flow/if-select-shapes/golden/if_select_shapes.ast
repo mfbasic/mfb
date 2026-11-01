@@ -306,14 +306,50 @@
       "kind": "func",
       "visibility": "public",
       "isolated": false,
-      "name": "twice",
-      "line": 119,
+      "name": "grown",
+      "line": 121,
       "params": [
-      { "name": "x", "type": "Integer", "default": null, "line": 119 }
+      { "name": "n", "type": "Integer", "default": null, "line": 121 }
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2" } }, "line": 120 }
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 122 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "identifier", "value": "n" },
+        "step": null,
+        "line": 123,
+        "body": [
+        { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "3" } }] }, "line": 124 }
+        ]
+      },
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 126 },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 127,
+        "body": [
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "identifier", "value": "v" } }, "line": 128 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "right": { "kind": "number", "value": "1000000" } }, "right": { "kind": "identifier", "value": "total" } }, "line": 130 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "twice",
+      "line": 133,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 133 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2" } }, "line": 134 }
       ]
     },
     {
@@ -321,25 +357,25 @@
       "visibility": "public",
       "isolated": false,
       "name": "withCall",
-      "line": 123,
+      "line": 137,
       "params": [
-      { "name": "x", "type": "Integer", "default": null, "line": 123 }
+      { "name": "x", "type": "Integer", "default": null, "line": 137 }
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 124 },
+      { "kind": "binding", "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 138 },
       {
         "kind": "if",
         "condition": { "kind": "binary", "operator": ">", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } },
-        "line": 125,
+        "line": 139,
         "then": [
-        { "kind": "assignment", "name": "r", "value": { "kind": "call", "callee": "twice", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 126 }
+        { "kind": "assignment", "name": "r", "value": { "kind": "call", "callee": "twice", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 140 }
         ],
         "else": [
-        { "kind": "assignment", "name": "r", "value": { "kind": "number", "value": "5" }, "line": 128 }
+        { "kind": "assignment", "name": "r", "value": { "kind": "number", "value": "5" }, "line": 142 }
         ]
       },
-      { "kind": "return", "value": { "kind": "identifier", "value": "r" }, "line": 130 }
+      { "kind": "return", "value": { "kind": "identifier", "value": "r" }, "line": 144 }
       ]
     },
     {
@@ -347,26 +383,26 @@
       "visibility": "public",
       "isolated": false,
       "name": "withLoad",
-      "line": 133,
+      "line": 147,
       "params": [
-      { "name": "values", "type": "List OF Integer", "default": null, "line": 133 },
-      { "name": "x", "type": "Integer", "default": null, "line": 133 }
+      { "name": "values", "type": "List OF Integer", "default": null, "line": 147 },
+      { "name": "x", "type": "Integer", "default": null, "line": 147 }
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 134 },
+      { "kind": "binding", "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 148 },
       {
         "kind": "if",
         "condition": { "kind": "binary", "operator": ">", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } },
-        "line": 135,
+        "line": 149,
         "then": [
-        { "kind": "assignment", "name": "r", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "values" }, { "kind": "number", "value": "0" }] }, "line": 136 }
+        { "kind": "assignment", "name": "r", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "values" }, { "kind": "number", "value": "0" }] }, "line": 150 }
         ],
         "else": [
-        { "kind": "assignment", "name": "r", "value": { "kind": "number", "value": "5" }, "line": 138 }
+        { "kind": "assignment", "name": "r", "value": { "kind": "number", "value": "5" }, "line": 152 }
         ]
       },
-      { "kind": "return", "value": { "kind": "identifier", "value": "r" }, "line": 140 }
+      { "kind": "return", "value": { "kind": "identifier", "value": "r" }, "line": 154 }
       ]
     },
     {
@@ -374,23 +410,23 @@
       "visibility": "public",
       "isolated": false,
       "name": "flag",
-      "line": 143,
+      "line": 157,
       "params": [
-      { "name": "b", "type": "Boolean", "default": null, "line": 143 }
+      { "name": "b", "type": "Boolean", "default": null, "line": 157 }
       ],
       "returnType": "String",
       "body": [
       {
         "kind": "if",
         "condition": { "kind": "identifier", "value": "b" },
-        "line": 144,
+        "line": 158,
         "then": [
-        { "kind": "return", "value": { "kind": "string", "value": "T" }, "line": 145 }
+        { "kind": "return", "value": { "kind": "string", "value": "T" }, "line": 159 }
         ],
         "else": [
         ]
       },
-      { "kind": "return", "value": { "kind": "string", "value": "F" }, "line": 147 }
+      { "kind": "return", "value": { "kind": "string", "value": "F" }, "line": 161 }
       ]
     },
     {
@@ -398,25 +434,26 @@
       "visibility": "public",
       "isolated": false,
       "name": "main",
-      "line": 150,
+      "line": 164,
       "params": [
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "smaller " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smaller", "arguments": [{ "kind": "number", "value": "3" }, { "kind": "number", "value": "4" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smaller", "arguments": [{ "kind": "number", "value": "4" }, { "kind": "number", "value": "3" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smaller", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "5" } }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "5" } }] }] } }] }, "line": 151 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "larger " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "larger", "arguments": [{ "kind": "number", "value": "3" }, { "kind": "number", "value": "4" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "larger", "arguments": [{ "kind": "number", "value": "4" }, { "kind": "number", "value": "3" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "larger", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775807" } }, { "kind": "number", "value": "9223372036854775807" }] }] } }] }, "line": 152 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sign " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sign", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "8" } }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sign", "arguments": [{ "kind": "number", "value": "0" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sign", "arguments": [{ "kind": "number", "value": "8" }] }] } }] }, "line": 153 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "bigFlag " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "bigFlag", "arguments": [{ "kind": "number", "value": "11" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "bigFlag", "arguments": [{ "kind": "number", "value": "10" }] }] } }] }, "line": 154 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "smallFlag " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smallFlag", "arguments": [{ "kind": "number", "value": "11" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smallFlag", "arguments": [{ "kind": "number", "value": "10" }] }] } }] }, "line": 155 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "equalFlag " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "equalFlag", "arguments": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "2" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "equalFlag", "arguments": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }] } }] }, "line": 156 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "capped " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "capped", "arguments": [{ "kind": "number", "value": "50" }, { "kind": "number", "value": "20" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "capped", "arguments": [{ "kind": "number", "value": "5" }, { "kind": "number", "value": "20" }] }] } }] }, "line": 157 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unlessEqual " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "unlessEqual", "arguments": [{ "kind": "number", "value": "6" }, { "kind": "number", "value": "6" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "unlessEqual", "arguments": [{ "kind": "number", "value": "6" }, { "kind": "number", "value": "7" }] }] } }] }, "line": 158 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "byteMax " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteMax", "arguments": [{ "kind": "number", "value": "200" }, { "kind": "number", "value": "100" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteMax", "arguments": [{ "kind": "number", "value": "100" }, { "kind": "number", "value": "200" }] }] } }] }, "line": 159 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "isBelow " }, "right": { "kind": "call", "callee": "flag", "arguments": [{ "kind": "call", "callee": "isBelow", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "0" }] }] } }, "right": { "kind": "call", "callee": "flag", "arguments": [{ "kind": "call", "callee": "isBelow", "arguments": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 160 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "minimumOf " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "minimumOf", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "4" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } }, { "kind": "number", "value": "9" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } }, { "kind": "number", "value": "3" }] }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "minimumOf", "arguments": [{ "kind": "list", "values": [] }] }] } }] }, "line": 161 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "withCall " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withCall", "arguments": [{ "kind": "number", "value": "21" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withCall", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] }] } }] }, "line": 162 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "withLoad " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withLoad", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "42" }] }, { "kind": "number", "value": "1" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withLoad", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "42" }] }, { "kind": "number", "value": "0" }] }] } }] }, "line": 163 },
-      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 164 }
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "smaller " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smaller", "arguments": [{ "kind": "number", "value": "3" }, { "kind": "number", "value": "4" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smaller", "arguments": [{ "kind": "number", "value": "4" }, { "kind": "number", "value": "3" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smaller", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "5" } }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "5" } }] }] } }] }, "line": 165 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "larger " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "larger", "arguments": [{ "kind": "number", "value": "3" }, { "kind": "number", "value": "4" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "larger", "arguments": [{ "kind": "number", "value": "4" }, { "kind": "number", "value": "3" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "larger", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775807" } }, { "kind": "number", "value": "9223372036854775807" }] }] } }] }, "line": 166 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sign " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sign", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "8" } }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sign", "arguments": [{ "kind": "number", "value": "0" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sign", "arguments": [{ "kind": "number", "value": "8" }] }] } }] }, "line": 167 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "bigFlag " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "bigFlag", "arguments": [{ "kind": "number", "value": "11" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "bigFlag", "arguments": [{ "kind": "number", "value": "10" }] }] } }] }, "line": 168 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "smallFlag " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smallFlag", "arguments": [{ "kind": "number", "value": "11" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "smallFlag", "arguments": [{ "kind": "number", "value": "10" }] }] } }] }, "line": 169 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "equalFlag " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "equalFlag", "arguments": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "2" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "equalFlag", "arguments": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }] } }] }, "line": 170 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "capped " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "capped", "arguments": [{ "kind": "number", "value": "50" }, { "kind": "number", "value": "20" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "capped", "arguments": [{ "kind": "number", "value": "5" }, { "kind": "number", "value": "20" }] }] } }] }, "line": 171 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unlessEqual " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "unlessEqual", "arguments": [{ "kind": "number", "value": "6" }, { "kind": "number", "value": "6" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "unlessEqual", "arguments": [{ "kind": "number", "value": "6" }, { "kind": "number", "value": "7" }] }] } }] }, "line": 172 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "byteMax " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteMax", "arguments": [{ "kind": "number", "value": "200" }, { "kind": "number", "value": "100" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteMax", "arguments": [{ "kind": "number", "value": "100" }, { "kind": "number", "value": "200" }] }] } }] }, "line": 173 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "isBelow " }, "right": { "kind": "call", "callee": "flag", "arguments": [{ "kind": "call", "callee": "isBelow", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "0" }] }] } }, "right": { "kind": "call", "callee": "flag", "arguments": [{ "kind": "call", "callee": "isBelow", "arguments": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 174 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "minimumOf " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "minimumOf", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "4" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } }, { "kind": "number", "value": "9" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } }, { "kind": "number", "value": "3" }] }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "minimumOf", "arguments": [{ "kind": "list", "values": [] }] }] } }] }, "line": 175 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "grown " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "grown", "arguments": [{ "kind": "number", "value": "0" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "grown", "arguments": [{ "kind": "number", "value": "1" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "grown", "arguments": [{ "kind": "number", "value": "100" }] }] } }] }, "line": 176 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "withCall " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withCall", "arguments": [{ "kind": "number", "value": "21" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withCall", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] }] } }] }, "line": 177 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "withLoad " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withLoad", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "42" }] }, { "kind": "number", "value": "1" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "withLoad", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "42" }] }, { "kind": "number", "value": "0" }] }] } }] }, "line": 178 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 179 }
       ]
     }
     ]

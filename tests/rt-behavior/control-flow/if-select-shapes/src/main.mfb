@@ -116,6 +116,20 @@ FUNC minimumOf(values AS List OF Integer) AS Integer
   RETURN best
 END FUNC
 
+' A list grown by `append`: the inline lowering's capacity `max` is
+' `cmp; b.hi; b.eq; mov` (two branches for `hs`), also a select at -O3.
+FUNC grown(n AS Integer) AS Integer
+  MUT xs AS List OF Integer = []
+  FOR i = 1 TO n
+    xs = collections::append(xs, i * 3)
+  NEXT
+  MUT total AS Integer = 0
+  FOR EACH v IN xs
+    total = total + v
+  NEXT
+  RETURN len(xs) * 1000000 + total
+END FUNC
+
 FUNC twice(x AS Integer) AS Integer
   RETURN x * 2
 END FUNC
@@ -159,6 +173,7 @@ FUNC main AS Integer
   io::print("byteMax " & toString(byteMax(200, 100)) & " " & toString(byteMax(100, 200)))
   io::print("isBelow " & flag(isBelow(-1, 0)) & flag(isBelow(0, 0)))
   io::print("minimumOf " & toString(minimumOf([4, -2, 9, -7, 3])) & " " & toString(minimumOf([])))
+  io::print("grown " & toString(grown(0)) & " " & toString(grown(1)) & " " & toString(grown(100)))
   io::print("withCall " & toString(withCall(21)) & " " & toString(withCall(-1)))
   io::print("withLoad " & toString(withLoad([42], 1)) & " " & toString(withLoad([42], 0)))
   RETURN 0

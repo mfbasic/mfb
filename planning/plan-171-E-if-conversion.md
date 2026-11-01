@@ -130,11 +130,12 @@ Commit: `54140f34a`
       registers / FP move (not converted), flags live at join (not converted),
       `b.vs` and an undefined triangle register (not converted), riscv64
       backend and `-O2` (not converted; x86-64 SysV and Win64 convert), empty-arm
-      `IF`s. `cargo test --bin mfb opt2::ifconv` → 13 passed.
+      `IF`s, two branches to one label as one condition (`b.hi; b.eq` = `hs`,
+      Correction 6). `cargo test --bin mfb opt2::ifconv` → 14 passed.
 - [x] Fixture `tests/rt-behavior/control-flow/if-select-shapes` ~~built at
       `-O3` (its `project.json` sets the level)~~ (no manifest key exists,
       Correction 3; the tests below build it at `-O 3`): min/max/sign/flag/cap/
-      byte/loop-minimum patterns written as statements, both edges taken, plus
+      byte/loop-minimum/`append`-growth patterns written as statements, both edges taken, plus
       `withCall`/`withLoad`/`isBelow` controls that keep their branch. Output
       checked by hand and equal to the base compiler's at `-O1`; its `-O1`
       `.ncodesum` is the base compiler's (macos-aarch64 `48716949…` from both).
@@ -157,7 +158,7 @@ Commit: `54140f34a`
 
 Acceptance: converted at `-O3` on AArch64/x86 only; every level and target prints the same.
   Check: `cargo test --bin mfb opt2::ifconv` → pass (est. 2 min); `cargo test --release --test rt_regalloc_levels_agree` → pass (est. 6 min).
-Commit: —
+Commit: `a76ad78d6` (the row), `<next>` (Correction 6)
 
 ### Phase 3 — review sweep, docs
 
@@ -232,6 +233,15 @@ Commit: —
    and keeps its label" plus "a shared taken label with an arm is not
    converted". Measured on the fixture: without (a) and (b) `bigFlag`,
    `smallFlag`, `sign`, `capped` and `minimumOf` did not convert.
+6. **The biggest remaining group was a two-branch condition.** Classifying the
+   select shapes left in user functions after the first version (`/tmp/171e-
+   classify-rest.py` over the `-O3` census dumps, macos-aarch64): 7,054 of 7,488
+   followed a `b.hi` — `cmp; b.hi L; b.eq L; mov d, s; L:`, the inline collection
+   lowerings' capacity `max` (`append_inplace_dcap_keep_*`), which spells `hs` as
+   two branches because there is no `b.hs` op. The row now reads two flag
+   branches to one label as the single condition that is their union (`hi|eq` =
+   `hs`, `lo|eq` = `ls`, `gt|eq` = `ge`, `lt|eq` = `le`, `lo|hi` = `lt|gt` = `ne`;
+   any other pair keeps its branches). Fixture function `grown` exercises it.
 
 ## Summary
 

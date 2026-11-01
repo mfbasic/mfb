@@ -378,3 +378,44 @@ fn an_if_with_an_empty_arm_is_a_triangle() {
         ]
     );
 }
+
+/// `cmp; b.hi L; b.eq L; mov d, s; L:` — the inline collection lowerings'
+/// capacity `max`, two branches for `hs` (no `b.hs` exists).
+#[test]
+fn two_branches_to_one_label_are_one_condition() {
+    let mut stream = vec![
+        mov("%v3", "%v1"),
+        ci("cmp", &[("lhs", "%v3"), ("rhs", "%v2")]),
+        ci("b.hi", &[("target", "keep")]),
+        ci("b.eq", &[("target", "keep")]),
+        mov("%v3", "%v2"),
+        label("keep"),
+        mov("%v9", "%v3"),
+        ci("ret", &[]),
+    ];
+    run(&mut stream);
+    assert_eq!(
+        render(&stream),
+        [
+            "mov dst=%v3 src=%v1",
+            "cmp lhs=%v3 rhs=%v2",
+            "csel dst=%v3 lhs=%v2 rhs=%v3 cc=lo",
+            "mov dst=%v9 src=%v3",
+            "ret",
+        ]
+    );
+    // Two conditions with no single union (`hi` or `lt`) keep the branches.
+    let mut stream = vec![
+        mov("%v3", "%v1"),
+        ci("cmp", &[("lhs", "%v3"), ("rhs", "%v2")]),
+        ci("b.hi", &[("target", "keep")]),
+        ci("b.lt", &[("target", "keep")]),
+        mov("%v3", "%v2"),
+        label("keep"),
+        mov("%v9", "%v3"),
+        ci("ret", &[]),
+    ];
+    let before = render(&stream);
+    run(&mut stream);
+    assert_eq!(render(&stream), before);
+}

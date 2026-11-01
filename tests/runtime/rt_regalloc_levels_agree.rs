@@ -297,6 +297,7 @@ unlessEqual 100 6
 byteMax 200 200
 isBelow TF
 minimumOf -7 9223372036854775807
+grown 0 1000003 100015150
 withCall 42 5
 withLoad 42 5";
 
