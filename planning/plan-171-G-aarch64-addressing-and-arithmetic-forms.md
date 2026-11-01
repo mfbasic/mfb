@@ -148,6 +148,28 @@ which is stricter than the row's `integer_live_out`.
 | rejected: `ldur`/`stur`-only offsets | 0 | 1 | 0 | 0 |
 | rejected: shifted `adds`/`subs` | 0 | 0 | 0 | 0 |
 
+**post-F** table: the plan-171-A census corpus (57 projects, 0 failed), `macos-aarch64`,
+default `-O1`, compiler built at `601dec65e` (post-F), counted by
+`tools/ncode-census/census.py`'s `combine_*` metrics (Phase 1):
+`KEEP=/tmp/171g-census-base tools/ncode-census/ncode-census.sh /tmp/171g-base-mfb macos-aarch64 /tmp/171g-census-base.tsv`.
+The census's temporary-dead test is the prototype's straight-line scan (a call,
+`ret`, label or branch counts as a read), stricter than the row's liveness.
+
+| Rule (§4.2), post-F metric | brogue | dungeon | life | sorts | corpus (57) |
+|---|---|---|---|---|---|
+| instructions | 550436 | 942089 | 87299 | 848282 | 25829678 |
+| R1 `combine_offset_fold` | 696 | 1299 | 1 | 2091 | 20725 |
+| R2 `combine_register_offset` | 59 | 436 | 38 | 347 | 8152 |
+| R2 scaled `combine_register_offset_scaled` | 0 | 0 | 0 | 4 | 506 |
+| R3 `combine_shifted_operand` | 2030 | 915 | 17 | 848 | 26039 |
+| R4 `combine_multiply_add` | 3924 | 1979 | 171 | 1708 | 46582 |
+| R5a `combine_bitfield_extract` | 7 | 245 | 50 | 236 | 5280 |
+| R5b `combine_bitfield_shift_pair` | 0 | 0 | 0 | 84 | 2413 |
+| R6a `combine_increment_triangle` | 0 | 0 | 0 | 0 | 105 |
+| R6b `combine_negate_triangle` | 0 | 0 | 0 | 0 | 0 |
+| R6c `combine_set_add` | 0 | 0 | 0 | 0 | 0 |
+| R6d `combine_select_increment_negate` | 0 | 0 | 0 | 0 | 30 |
+
 Chains matched by both R3 and R2 (`shift; add; M [t]`, adjacency only):
 0 / 88 / 6 / 77 (same corpus, prototype variant). The sum overcounts by at
 most that. These counts are pre-A–F. C turns `mov_imm`+`and` into
@@ -298,7 +320,9 @@ stage `machine`. Its summary names the forms and says AArch64 only.
 Adds the measuring patterns and records the baseline this sub-plan's diff is
 read against. It changes no compiler code.
 
-- [ ] Add the §4.2 patterns to `tools/ncode-census/census.py` (one counter per
+- [x] Add the §4.2 patterns to `tools/ncode-census/census.py` (`combine_candidates`,
+      eleven `combine_*` metrics, README row; `python3 -I tools/ncode-census/census.py <dump>`
+      prints them) (one counter per
       rule, temporary-dead test as in the prototype below, plus R6c/R6d on
       `cset`/`csel`). Prototype that produced §2's table:
       ```python
@@ -358,8 +382,9 @@ read against. It changes no compiler code.
                   if b['op'] == 'sub' and b.get('lhs') == 'xzr' and b.get('rhs') == b.get('dst'): c['cneg-triangle'] += 1
           print(path.split('/')[-1], n, ' '.join(f'{k}={v}' for k, v in c.items()))
       ```
-- [ ] Run `tools/ncode-census/ncode-census.sh` for `macos-aarch64` on the post-F
+- [x] Run `tools/ncode-census/ncode-census.sh` for `macos-aarch64` on the post-F
       tree. Write the per-rule counts into §2 as a second table, "post-F".
+      (`ncode-census: 57 projects, 0 failed, target macos-aarch64`; table in §2.)
 
 Acceptance: §2 has the post-F table.
   Check: `grep -c 'post-F' planning/plan-171-G-*.md` → ≥ 2 (est. 20 min — corpus build).
