@@ -35,19 +35,16 @@ merged into its caller has no frame of its own and is missing from the chain.
 
 ### Reading the end of the chain
 
-The chain ends at `main` on macOS and `_main` on Linux, the program's entry.
-gdb on Linux then prints
+The chain ends at `main` on macOS and `_main` on Linux and Windows, the
+program's entry. gdb on Linux then prints
 `Backtrace stopped: previous frame identical to this frame (corrupt stack?)`.
 That only means there is nothing above the entry point: the stack is fine.
 
-### Windows: only the innermost frames
-
-On Windows gdb can name the function the program is in, and at a breakpoint
-also the function that called it. Past that, the frames are `??` with random
-addresses. Windows executables need unwind tables for a debugger to walk the
-stack further, and MFBASIC does not write them yet. To see more of the chain
-on Windows, set breakpoints in the outer functions too (`rbreak ^_mfb_fn_`)
-and watch which one stops first.
+On Windows, `set backtrace past-entry on` makes gdb carry on past `_main` into
+the two Windows functions that start every program,
+`KERNEL32!BaseThreadInitThunk` and `ntdll!RtlUserThreadStart`, and a last
+`0x0000000000000000 in ?? ()`. That last line is the end of the stack, not a
+lost frame.
 
 ## A session, step by step
 
@@ -155,30 +152,31 @@ gdb -batch `
   -ex 'break _mfb_fn_isPrime' `
   -ex 'run' `
   -ex 'bt' `
-  -ex 'frame 1' `
+  -ex 'frame 2' `
   --args examples\debug\build\debug.exe 1 1000
 
 $p = Start-Process -FilePath examples\debug\build\debug.exe -ArgumentList 3000, 20000 `
   -PassThru -WindowStyle Hidden -RedirectStandardOutput out.txt -RedirectStandardError err.txt
 Start-Sleep -Seconds 1
-gdb -batch -p $p.Id -ex 'thread apply 1 bt 1' -ex 'detach'
+gdb -batch -p $p.Id -ex 'thread apply 1 bt' -ex 'detach'
 Stop-Process -Id $p.Id
 ```
 
-At the breakpoint gdb names `isPrime` and its caller:
+The attached half prints the whole chain, as on Linux:
 
 ```
-Thread 1 hit Breakpoint 1, 0x00007ff715e123e8 in _mfb_fn_isPrime ()
-#0  0x00007ff715e123e8 in _mfb_fn_isPrime ()
-#1  0x00007ff715e12cfc in _mfb_fn_countPrimes ()
-#2  0x0000000000000000 in ?? ()
+Thread 1 (Thread 3808.0x37ec):
+#0  0x00007ff642681ffb in _mfb_fn_isPrime ()
+#1  0x00007ff6426823de in _mfb_fn_countPrimes ()
+#2  0x00007ff642682884 in _mfb_fn_runRound ()
+#3  0x00007ff642686b01 in _mfb_fn_runRounds ()
+#4  0x00007ff6426935a4 in _mfb_fn_main ()
+#5  0x00007ff642681400 in _main ()
+[Inferior 1 (process 3808) detached]
 ```
 
-Frame `#2` and any after it are noise: gdb is guessing.
-
-The attached half asks for frame `#0` only (`bt 1`), the frame Windows reports
-reliably. Attaching starts an extra thread in the program for the debugger, so
-the script names thread 1, the one running your program.
+Attaching starts an extra thread in the program for the debugger, so the script
+names thread 1, the one running your program.
 
 ## See also
 

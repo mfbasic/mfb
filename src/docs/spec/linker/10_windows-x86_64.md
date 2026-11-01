@@ -113,8 +113,19 @@ prologue instruction ends; the encoder rejects a Win64 function that moves
 change after the prologue other than an epilogue's `add rsp` directly before
 `ret`. [[src/arch/encode_plan.rs:encode_plan_with_unwind]]
 Frames are therefore fixed: the tables describe `rsp` at every instruction past
-the prologue (the encoder's own scratch `push`/`pop` inside one instruction
-aside). A runtime helper's **call window** — `sub rsp, K` … `call` … `add rsp, K`
+the prologue. An instruction the x86-64 encoder expands into a sequence that
+borrows registers (`rbit`, `umulh`/`smulh`, `udiv`/`sdiv` with an operand on
+`rax`/`rdx`, the variable shifts through `rcx`, `fcvtas_x_from_d`,
+`fcvtzs_v`/`scvtf_v`, `rep_stosb_zero`) saves them to a **scratch slot** in the
+frame, not with `push`/`pop`: `finalize_frame` reserves up to 24 bytes above the
+locals for a body holding one (giving a frameless leaf a frame of its own) and
+writes the slot's `rsp` offset into each such instruction's `scratch_slot`
+field, and the encoder saves to and restores from `[rsp+slot+8*i]`. An
+expansion that would push for want of the field is a build error naming the
+function. Every other target keeps the `push`/`pop` form.
+[[src/arch/x86_64/encode/emitter/scratch.rs:scratch_slot_bytes]]
+[[src/codegen/engine/util/vreg_frame.rs:annotate_scratch]]
+A runtime helper's **call window** — `sub rsp, K` … `call` … `add rsp, K`
 around a Windows API call, for the callee's shadow space and stack arguments or
 an out-buffer it fills — is folded into the frame by codegen: windows nest, the
 frame bottom reserves the deepest **depth sum** `W` of the windows open at once
