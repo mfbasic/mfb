@@ -121,8 +121,8 @@ pub(crate) fn lower_module_for_platform(
     })?;
     // bug-806: a module whose globals can hold a resource reserves one more
     // writable slot, just past its own globals, for the head of the instance's
-    // module-owned resource list (`resource::module_owner`), and emits the teardown
-    // that closes them. Every other program keeps its exact layout and code.
+    // module-owned resource list (`resource::module_owner`). Every other program
+    // keeps its exact layout.
     let module_resource_slots = usize::from(module.globals.iter().any(|global| {
         crate::codegen::resource::module_owner::model_type_reaches_resource(
             &type_model,
@@ -138,7 +138,10 @@ pub(crate) fn lower_module_for_platform(
             },
         );
     }
-    let module_teardown_symbol = (module_resource_slots > 0)
+    // bug-806, bug-1068: an instance that initializes module-level bindings tears
+    // them down — closes the resources they own and frees their values — so the
+    // teardown exists exactly when the global initializer does.
+    let module_teardown_symbol = (!module.globals.is_empty())
         .then_some(crate::codegen::resource::module_owner::MODULE_RESOURCE_DRAIN_SYMBOL);
     let string_symbols =
         crate::trace::timed("string symbols", || string_symbols(module, &type_model));

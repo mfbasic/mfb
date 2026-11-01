@@ -112,10 +112,9 @@ fn a_global_record_field_update_runs_in_place() {
     let (_, once, ..) = run("global_rec_n", &program(N));
     let (lines, twice, freed, live) = run("global_rec_2n", &program(2 * N));
     assert_eq!(lines, vec![format!("{} {}", 2 * N, 2 * N + 1)]);
-    // The global's own final block is live until exit (a module-level value has no
-    // scope drop; plan-142-H's global tests measure growth for the same reason):
-    // exactly one block, and nothing else.
-    assert_eq!(twice, freed + 1, "the global record leaked ({live} B live)");
+    // The global's own final block is freed by the instance teardown (bug-1068), so
+    // every block is freed and nothing else leaked.
+    assert_eq!(twice, freed, "the global record leaked ({live} B live)");
     let grow = twice.saturating_sub(once);
     assert!(
         grow < N / 8,
@@ -195,6 +194,6 @@ END FUNC
         ],
         "a global record's in-place update must keep value semantics"
     );
-    // As above: only the global's final block outlives `main`.
-    assert_eq!(alloc, free + 1, "the value cases leaked ({live} B live)");
+    // As above: the global's final block goes with the instance teardown.
+    assert_eq!(alloc, free, "the value cases leaked ({live} B live)");
 }

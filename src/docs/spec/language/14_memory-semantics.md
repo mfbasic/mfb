@@ -113,6 +113,11 @@ after every scope of the entry point has dropped, on every program exit (normal
 return, `os::exit`, or an untrapped error), or when a worker thread's entry
 function returns for that worker's own instance — and not when the storing
 function's scope exits (§15.6, "A module-level binding is the outermost scope").
+At the same teardown, after those closes, every module-level binding's value is
+dropped like an ordinary value leaving its scope, and the resources the instance
+owned are reclaimed, so nothing a module-level binding owns is still in use when the
+instance ends. The teardown drops only what the module scope owns: a value no
+binding owns any longer is not dropped there.
 [[src/codegen/resource/module_owner.rs:lower_module_resource_drain]]
 
 An ordinary value whose ownership moved out is not dropped by its former owner.

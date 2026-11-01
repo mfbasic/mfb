@@ -63,7 +63,8 @@ impl CodeBuilder<'_> {
     /// zero-scrubbed frees and 8 hash-index rebuilds, although `len(value)`
     /// bounds the result. This allocates the result ONCE, at
     /// `capacity = len(value)` with the fixed-width data region a grow to that
-    /// capacity would give (`dataCapacity = capacity * stride`, bug-621's stride)
+    /// capacity would give (`capacity * stride`, bug-621's stride, less the trailing
+    /// pad after the last entry's value, which no insert writes — bug-1138)
     /// and the `2 * capacity` bucket region, then inserts each element in list
     /// order through the in-place insert a set literal uses
     /// (`lower_map_set_in_place`). Its room check never fails, so its grow arm is
@@ -116,10 +117,18 @@ impl CodeBuilder<'_> {
         let value_align = self.collection_payload_alignment(&ParameterType::Boolean);
         let value_width = list_element_is_fixed_width(&ParameterType::Boolean)
             .expect("a Boolean is a one-byte fixed-width value");
-        let stride =
-            (width.next_multiple_of(value_align) + value_width).next_multiple_of(key_align);
+        let entry_end = width.next_multiple_of(value_align) + value_width;
+        let stride = entry_end.next_multiple_of(key_align);
+        // bug-1138: the last entry ends at its value, not at the next stride
+        // boundary — the in-place insert advances `dataLength` to the end of the
+        // value it wrote. A result holding all `n` elements therefore has
+        // `dataLength = n*stride - trailing_pad`, so that is what is reserved:
+        // the reservation a full (distinct) result fills exactly, and which the
+        // shrink step then leaves alone.
+        let trailing_pad = stride - entry_end;
+        let dcap_slot = self.allocate_stack_object("toset_dcap", 8);
 
-        // size = HEADER + n*ENTRY + n*stride + n*16 (the 2n buckets), checked.
+        // size = HEADER + n*ENTRY + dataCapacity + n*16 (the 2n buckets), checked.
         let overflow = self.label("toset_size_overflow");
         let alloc_ok = self.label("toset_alloc_ok");
         let list = self.temporary_vreg();
@@ -137,6 +146,15 @@ impl CodeBuilder<'_> {
         ));
         self.emit_checked_size_multiply(&size, &n, &scratch, &overflow);
         self.emit_fixed_width_data_capacity(&n, &part, &scratch, stride, &overflow);
+        if trailing_pad != 0 {
+            // dataCapacity = n*stride - trailing_pad when n > 0, else 0.
+            let empty = self.label("toset_dcap_empty");
+            self.emit(abi::compare_immediate(&n, "0"));
+            self.emit(abi::branch_eq(&empty));
+            self.emit(abi::subtract_immediate(&part, &part, trailing_pad));
+            self.emit(abi::label(&empty));
+        }
+        self.emit(abi::store_u64(&part, abi::stack_pointer(), dcap_slot));
         self.emit_checked_size_add(&size, &size, &part, &overflow);
         // 2n u64 buckets = n << 4 bytes; n * ENTRY did not wrap, so neither does
         // this shift, and the sum is checked.
@@ -160,21 +178,15 @@ impl CodeBuilder<'_> {
             abi::stack_pointer(),
             set_slot,
         ));
-        // Header: count 0, capacity n, dataLength 0, dataCapacity n*stride (the
-        // product checked above cannot wrap); bucketsReady and deadEntries 0.
+        // Header: count 0, capacity n, dataLength 0, dataCapacity as reserved
+        // above; bucketsReady and deadEntries 0.
         let block = self.temporary_vreg();
         let zero = self.temporary_vreg();
         let cap = self.temporary_vreg();
         let dcap = self.temporary_vreg();
-        let hdr_scratch = self.temporary_vreg();
         self.emit(abi::load_u64(&block, abi::stack_pointer(), set_slot));
         self.emit(abi::load_u64(&cap, abi::stack_pointer(), n_slot));
-        self.emit(abi::move_immediate(
-            &hdr_scratch,
-            "Integer",
-            &stride.to_string(),
-        ));
-        self.emit(abi::multiply_registers(&dcap, &cap, &hdr_scratch));
+        self.emit(abi::load_u64(&dcap, abi::stack_pointer(), dcap_slot));
         self.emit(abi::move_immediate(&zero, "Integer", "0"));
         self.emit_write_collection_header_full(&layout, &block, &zero, &cap, &zero, &dcap);
 

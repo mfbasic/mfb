@@ -433,10 +433,19 @@ typed by a union it is a member of (`handles = collections::append(handles, f)`,
 wraps it, so it has no box: it is listed under the union's `kind` with its own
 variant tag, which is the same in every union that names it.
 [[src/codegen/resource/module_owner.rs:module_leaf_kind]] The teardown
-`_mfb_module_resource_drain` pops each node and closes its record when the owner
-word is still the module token (a re-close of a closed or moved handle is the
-defined no-op); it reclaims no record or buffer, which go with the instance's
-arena. The program entry calls it on its one exit path, the worker trampoline after
+`_mfb_module_resource_drain` runs three passes (bug-1068). It pops each node and
+closes its record when the owner word is still the module token (a re-close of a
+closed or moved handle is the defined no-op), moving the node to a reclaim list.
+It then frees every module-level binding's value with the drop a store over that
+binding uses (a freeable flat value or an owned graph, its `String` capacity shadow
+included), and nulls the slot. Last, it pops the reclaim list, frees each node and,
+for a record still owned by the module token, the record's `File` buffers and
+`STATE` block and, for a kind whose scope drop frees the record
+(`resource_record_freed_at_drop`), the record, by the same descriptor an owned
+list's reclaim uses. It frees nothing else: a block that no binding and no
+module-owned record holds, such as one a function leaked, is still live at exit and
+shows in the `--debug` report. Every instance with module-level bindings has the
+teardown. The program entry calls it on its one exit path, the worker trampoline after
 the worker body returns, and the canvas graphics thread after its render loop.
 [[src/codegen/resource/module_owner.rs:emit_module_float]] [[src/codegen/resource/module_owner.rs:lower_module_resource_drain]]
 

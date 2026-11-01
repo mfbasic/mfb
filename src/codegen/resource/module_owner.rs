@@ -35,12 +35,16 @@
 //!
 //! **Teardown.** [`lower_module_resource_drain`] closes every listed resource
 //! still owned by the instance (an explicit close or a transfer already happened
-//! leaves the closed/moved flag, and the close is then the defined no-op). It
-//! reclaims nothing: the instance's arena is released with the instance. The
-//! program entry calls it on its one exit path (normal return, `os::exit`
-//! and an untrapped error all converge there); a worker's trampoline calls it
-//! after the worker body returns; the canvas graphics thread after its render
-//! loop.
+//! leaves the closed/moved flag, and the close is then the defined no-op), then
+//! frees the value of every module-level binding by the drop a store over it
+//! uses, then frees what each closed module-owned record points at and, for the
+//! kinds a scope frees, the record (bug-1068). It frees only what the module scope
+//! owns, never every live block: a block a function leaked stays live at exit,
+//! where the `--debug` report shows it. Every instance with module-level bindings
+//! has one. The program entry calls it on its one exit path (normal return,
+//! `os::exit` and an untrapped error all converge there); a worker's trampoline
+//! calls it after the worker body returns; the canvas graphics thread after its
+//! render loop.
 //!
 //! **Removing a view closes nothing.** The list holds the record, not the
 //! global's current value, so replacing or emptying the global leaves the
@@ -469,10 +473,14 @@ impl CodeBuilder<'_> {
     }
 }
 
-/// The module instance's teardown: close every resource on the instance's
-/// module-owned list (see the module doc). Clobbers the caller-saved registers
-/// like any lowered function and preserves the callee-saved ones, the arena-state
-/// register included; its callers park whatever they need across it.
+/// The module instance's teardown (see the module doc): close every resource on
+/// the instance's module-owned list, free the value every module-level binding
+/// holds, then free what each closed module-owned record points at and, for the
+/// kinds a scope frees (`resource_leaf_drop`), the record. Only what the module
+/// scope owns is released — a block some function leaked stays live (bug-1068's
+/// owner ruling). Clobbers the caller-saved registers like any lowered function
+/// and preserves the callee-saved ones, the arena-state register included; its
+/// callers park whatever they need across it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn lower_module_resource_drain(
     function_symbols: &HashMap<String, String>,
@@ -497,7 +505,7 @@ pub(crate) fn lower_module_resource_drain(
         string_symbols,
         type_model,
     );
-    builder.emit_module_resource_drain_body()?;
+    builder.emit_module_teardown_body()?;
     builder.emit(abi::return_());
     crate::codegen::engine::function::finish_helper_function(
         builder,
@@ -508,15 +516,94 @@ pub(crate) fn lower_module_resource_drain(
 }
 
 impl CodeBuilder<'_> {
-    /// The drain loop: pop each node, free it, and close its resource by its
-    /// kind's close op (a resource union by tag dispatch), when the record is
-    /// still the instance's.
-    fn emit_module_resource_drain_body(&mut self) -> Result<(), String> {
+    /// The three steps of the teardown, in the order a frame's exit runs them
+    /// (bug-1053): close the module-owned resources, free the bindings' values,
+    /// and only then free the closed records — after every drop that could still
+    /// read a record's owner word (a closure environment's, say) has run.
+    fn emit_module_teardown_body(&mut self) -> Result<(), String> {
+        let resources = self.has_module_resources();
+        let reclaim_slot = self.allocate_stack_object("module_drain_reclaim", 8);
+        self.emit(abi::store_u64(
+            abi::ZERO,
+            abi::stack_pointer(),
+            reclaim_slot,
+        ));
+        if resources {
+            self.emit_module_resource_drain_body(reclaim_slot)?;
+        }
+        self.emit_module_globals_free()?;
+        if resources {
+            self.emit_module_resource_reclaim(reclaim_slot)?;
+        }
+        Ok(())
+    }
+
+    /// bug-1068: free each module-level binding's value by the drop a store over
+    /// it uses (`lower_store_global`: the owned-value drop, for a freeable flat
+    /// value or an owned graph), then null the slot. A binding whose type owns no
+    /// block (a scalar, a resource handle, a thread) is skipped — its records go
+    /// with the module-owned list. Every global slot is zero at instance start, so
+    /// a binding whose initializer never ran reads null and frees nothing.
+    fn emit_module_globals_free(&mut self) -> Result<(), String> {
+        let mut globals: Vec<(String, GlobalValue)> = self
+            .globals
+            .iter()
+            .filter(|(name, _)| name.as_str() != MODULE_RESOURCES_GLOBAL)
+            .map(|(name, global)| (name.clone(), global.clone()))
+            .collect();
+        globals.sort_by_key(|(name, global)| (global.offset, name.clone()));
+        for (name, global) in globals {
+            let type_ = global.type_;
+            if !(self.is_freeable_flat_value(&type_) || self.owns_graph(&type_)) {
+                continue;
+            }
+            let slot = self.allocate_stack_object("module_teardown_global", 8);
+            let address = self.load_global_address(&name)?;
+            let value = self.allocate_register();
+            self.emit(abi::load_u64(&value, &address, 0));
+            self.emit(abi::store_u64(&value, abi::stack_pointer(), slot));
+            // A self-appended global `String` keeps its spare capacity in a hidden
+            // global (plan-142-H); the drop frees the whole block it describes.
+            let shadow = self.global_string_capacity(&name);
+            let capacity_slot = match &shadow {
+                Some(shadow) => {
+                    let capacity = self.allocate_stack_object("module_teardown_strcap", 8);
+                    let address = self.load_global_address(shadow)?;
+                    let spare = self.allocate_register();
+                    self.emit(abi::load_u64(&spare, address, 0));
+                    self.emit(abi::store_u64(&spare, abi::stack_pointer(), capacity));
+                    Some(capacity)
+                }
+                None => None,
+            };
+            self.emit_owned_value_drop(&OwnedValueCleanup {
+                type_,
+                stack_offset: slot,
+                capacity_slot,
+                loop_alias_slot: None,
+                result_wrapper: None,
+            })?;
+            let address = self.load_global_address(&name)?;
+            self.emit(abi::store_u64(abi::ZERO, address, 0));
+            if let Some(shadow) = &shadow {
+                let address = self.load_global_address(shadow)?;
+                self.emit(abi::store_u64(abi::ZERO, address, 0));
+            }
+        }
+        Ok(())
+    }
+
+    /// The drain loop: pop each node and close its resource by its kind's close op
+    /// (a resource union by tag dispatch), when the record is still the
+    /// instance's; the node then moves to the reclaim list in `reclaim_slot`.
+    fn emit_module_resource_drain_body(&mut self, reclaim_slot: usize) -> Result<(), String> {
         let leaves = self.module_resource_leaves();
+        let node_slot = self.allocate_stack_object("module_drain_node", 8);
         let value_slot = self.allocate_stack_object("module_drain_value", 8);
         let kind_slot = self.allocate_stack_object("module_drain_kind", 8);
         let tag_slot = self.allocate_stack_object("module_drain_tag", 8);
         let top = self.label("module_drain_loop");
+        let closed = self.label("module_drain_closed");
         let done = self.label("module_drain_done");
         self.emit(abi::label(&top));
         let head_address = self.load_global_address(MODULE_RESOURCES_GLOBAL)?;
@@ -524,25 +611,11 @@ impl CodeBuilder<'_> {
         self.emit(abi::load_u64(&node, &head_address, 0));
         self.emit(abi::compare_immediate(&node, "0"));
         self.emit(abi::branch_eq(&done));
+        self.emit(abi::store_u64(&node, abi::stack_pointer(), node_slot));
         let field = self.allocate_register();
         self.emit(abi::load_u64(&field, &node, 8));
         self.emit(abi::store_u64(&field, &head_address, 0));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(&field, &node, 0));
-        self.emit(abi::store_u64(&field, abi::stack_pointer(), value_slot));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(&field, &node, 16));
-        self.emit(abi::store_u64(&field, abi::stack_pointer(), kind_slot));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(&field, &node, 24));
-        self.emit(abi::store_u64(&field, abi::stack_pointer(), tag_slot));
-        self.emit(abi::move_register(abi::c_arg(0), &node));
-        self.emit(abi::move_immediate(
-            abi::c_arg(1),
-            "Integer",
-            &MODULE_NODE_SIZE.to_string(),
-        ));
-        self.emit_arena_free_call();
+        self.emit_module_node_fields(&node, value_slot, kind_slot, tag_slot);
         let requested = requested_kinds();
         for (kind, leaf) in leaves
             .iter()
@@ -550,19 +623,155 @@ impl CodeBuilder<'_> {
             .filter(|(kind, _)| requested.contains(kind))
         {
             let next_kind = self.label("module_drain_next_kind");
-            let current = self.allocate_register();
-            self.emit(abi::load_u64(&current, abi::stack_pointer(), kind_slot));
-            let expected = self.allocate_register();
-            self.emit(abi::move_immediate(&expected, "Integer", &kind.to_string()));
-            self.emit(abi::compare_registers(&current, &expected));
-            self.emit(abi::branch_ne(&next_kind));
-            self.emit_module_drain_close(value_slot, tag_slot, leaf, &top)?;
+            self.emit_branch_unless_kind(kind_slot, kind, &next_kind);
+            self.emit_module_drain_close(value_slot, tag_slot, leaf, &closed)?;
+            self.emit(abi::branch(&closed));
+            self.emit(abi::label(&next_kind));
+        }
+        // Closed (or not the instance's): the node waits on the reclaim list.
+        self.emit(abi::label(&closed));
+        let node = self.allocate_register();
+        self.emit(abi::load_u64(&node, abi::stack_pointer(), node_slot));
+        let previous = self.allocate_register();
+        self.emit(abi::load_u64(&previous, abi::stack_pointer(), reclaim_slot));
+        self.emit(abi::store_u64(&previous, &node, 8));
+        self.emit(abi::store_u64(&node, abi::stack_pointer(), reclaim_slot));
+        self.emit(abi::branch(&top));
+        self.emit(abi::label(&done));
+        Ok(())
+    }
+
+    /// The reclaim loop: pop each node of the reclaim list, free it, and — when its
+    /// record is still the instance's — free what the record points at and, for a
+    /// kind a scope frees, the record, exactly as an owned list's reclaim does.
+    fn emit_module_resource_reclaim(&mut self, reclaim_slot: usize) -> Result<(), String> {
+        let leaves = self.module_resource_leaves();
+        let value_slot = self.allocate_stack_object("module_reclaim_value", 8);
+        let kind_slot = self.allocate_stack_object("module_reclaim_kind", 8);
+        let tag_slot = self.allocate_stack_object("module_reclaim_tag", 8);
+        let top = self.label("module_reclaim_loop");
+        let done = self.label("module_reclaim_done");
+        self.emit(abi::label(&top));
+        let node = self.allocate_register();
+        self.emit(abi::load_u64(&node, abi::stack_pointer(), reclaim_slot));
+        self.emit(abi::compare_immediate(&node, "0"));
+        self.emit(abi::branch_eq(&done));
+        let field = self.allocate_register();
+        self.emit(abi::load_u64(&field, &node, 8));
+        self.emit(abi::store_u64(&field, abi::stack_pointer(), reclaim_slot));
+        self.emit_module_node_fields(&node, value_slot, kind_slot, tag_slot);
+        self.emit(abi::move_register(abi::c_arg(0), &node));
+        self.emit(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            &MODULE_NODE_SIZE.to_string(),
+        ));
+        self.emit_arena_free_call();
+        let record = self.allocate_register();
+        self.emit(abi::load_u64(&record, abi::stack_pointer(), value_slot));
+        self.emit(abi::compare_immediate(&record, "0"));
+        self.emit(abi::branch_eq(&top));
+        let owner = self.allocate_register();
+        self.emit(abi::load_u64(&owner, &record, RESOURCE_OFFSET_OWNER));
+        let module = self.emit_module_owner_token();
+        self.emit(abi::compare_registers(&owner, &module));
+        self.emit(abi::branch_ne(&top));
+        let requested = requested_kinds();
+        for (kind, leaf) in leaves
+            .iter()
+            .enumerate()
+            .filter(|(kind, _)| requested.contains(kind))
+        {
+            let next_kind = self.label("module_reclaim_next_kind");
+            self.emit_branch_unless_kind(kind_slot, kind, &next_kind);
+            self.emit_module_record_reclaim(value_slot, tag_slot, leaf)?;
             self.emit(abi::branch(&top));
             self.emit(abi::label(&next_kind));
         }
         self.emit(abi::branch(&top));
         self.emit(abi::label(&done));
         Ok(())
+    }
+
+    /// Copy a node's record, kind and tag words into their slots.
+    fn emit_module_node_fields(
+        &mut self,
+        node: &crate::codegen::engine::operand::VirtualRegister,
+        value_slot: usize,
+        kind_slot: usize,
+        tag_slot: usize,
+    ) {
+        for (offset, slot) in [(0, value_slot), (16, kind_slot), (24, tag_slot)] {
+            let field = self.allocate_register();
+            self.emit(abi::load_u64(&field, node, offset));
+            self.emit(abi::store_u64(&field, abi::stack_pointer(), slot));
+        }
+    }
+
+    /// Branch to `other` unless the node kind parked in `kind_slot` is `kind`.
+    fn emit_branch_unless_kind(&mut self, kind_slot: usize, kind: usize, other: &str) {
+        let current = self.allocate_register();
+        self.emit(abi::load_u64(&current, abi::stack_pointer(), kind_slot));
+        let expected = self.allocate_register();
+        self.emit(abi::move_immediate(&expected, "Integer", &kind.to_string()));
+        self.emit(abi::compare_registers(&current, &expected));
+        self.emit(abi::branch_ne(other));
+    }
+
+    /// Free what the closed, module-owned record in `record_slot` points at — its
+    /// `File` buffers and its `STATE` — and the record itself when its kind is one a
+    /// scope frees, by the leaf's drop descriptor (`resource_leaf_drop`); a union
+    /// leaf by the variant whose tag the node recorded. The helpers skip a record a
+    /// thread transfer moved.
+    fn emit_module_record_reclaim(
+        &mut self,
+        record_slot: usize,
+        tag_slot: usize,
+        leaf: &ParameterType,
+    ) -> Result<(), String> {
+        match self.resource_leaf_drop(leaf)? {
+            OwnedListDrop::Concrete {
+                state_type,
+                has_io_buffers,
+                frees_record,
+                ..
+            } => self.emit_resource_block_reclaim(
+                record_slot,
+                state_type.as_ref(),
+                has_io_buffers,
+                frees_record,
+            ),
+            OwnedListDrop::Union {
+                variants,
+                state_type,
+                io_buffer_tags,
+                record_free_tags,
+            } => {
+                let done = self.label("module_reclaim_variant_done");
+                for (tag, _) in variants {
+                    let other = self.label("module_reclaim_other_variant");
+                    let active = self.allocate_register();
+                    self.emit(abi::load_u64(&active, abi::stack_pointer(), tag_slot));
+                    let expected = self.allocate_register();
+                    self.emit(abi::move_immediate(&expected, "Integer", &tag.to_string()));
+                    self.emit(abi::compare_registers(&active, &expected));
+                    self.emit(abi::branch_ne(&other));
+                    self.emit_resource_block_reclaim(
+                        record_slot,
+                        state_type.as_ref(),
+                        io_buffer_tags.contains(&tag),
+                        record_free_tags.contains(&tag),
+                    )?;
+                    self.emit(abi::branch(&done));
+                    self.emit(abi::label(&other));
+                }
+                self.emit(abi::label(&done));
+                Ok(())
+            }
+            OwnedListDrop::Dynamic => Err(format!(
+                "module-owned resource leaf '{leaf}' has no per-kind drop (bug-843)"
+            )),
+        }
     }
 
     /// Close the record in `record_slot` when the instance still owns it, then
