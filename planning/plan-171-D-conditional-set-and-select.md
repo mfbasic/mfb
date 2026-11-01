@@ -348,7 +348,13 @@ Commit: afe5160cd
       and `cbnz` (fewer instructions); the rest are rows ≤ 0.01 ms (one
       quantization step). Remaining: a second run to confirm `replace`/`find` on a
       quiet host — run 2 was discarded (another session's build took the load to
-      19.6 then 41.4 during it).
+      19.6 then 41.4 during it). Run 3 (after Correction 11, `2d65e0ca5`): started
+      at load 2.63 with no `rustc`, but another session's build began during the
+      base side (`rustc` 1 at its end, 3 and load 13.4 at the new side's end), so
+      its geomean (−O1 0.9677, −O2 1.1376) is not a result. Its list rows ran
+      first, before the build ramped up: `list (Dynamic)` `replace` 0.960 → 0.948,
+      `drop` 0.966 → 0.900, `list (State-Fixed)` `find` 0.246 → 0.254 — the run-1
+      regressions are gone. A clean full run is left for the parent to schedule.
 
 Acceptance: those builtins and comparison values contain no branch on AArch64/x86;
 all outputs and the `abs` trap unchanged on five targets.
