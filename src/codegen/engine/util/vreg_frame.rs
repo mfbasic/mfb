@@ -175,7 +175,19 @@ pub(crate) fn finalize_frame_of(
         None
     };
     let outgoing_bytes = outgoing_bytes.max(window_bytes.unwrap_or(0));
-    let total_stack_size = outgoing_bytes + align(save_size + local_stack_size, 16) + call_padding;
+    // plan-169-C: the frame scratch slot the encoder saves borrowed registers to
+    // on a backend that keeps `sp` fixed in the body, just above the locals (and
+    // above any body access past `local_stack_size`, so it aliases nothing).
+    let scratch_bytes = scratch_slot_bytes(instructions);
+    let locals_end = if scratch_bytes == 0 {
+        local_stack_size
+    } else {
+        align(
+            local_stack_size.max(required_sp_local_bytes(instructions)),
+            8,
+        ) + scratch_bytes
+    };
+    let total_stack_size = outgoing_bytes + align(save_size + locals_end, 16) + call_padding;
     if total_stack_size == 0 {
         // A frameless leaf still passes through the machine finishing hook.
         crate::optimizer::opt2::machine::finish(instructions, compiled, &[]);
@@ -188,6 +200,7 @@ pub(crate) fn finalize_frame_of(
     // Body `sp`-relative accesses and stack-slot metadata clear both the outgoing
     // tail (frame bottom) and the callee-saved area above it.
     let body_shift = outgoing_bytes + save_size;
+    let scratch_offset = body_shift + locals_end - scratch_bytes;
     for slot in stack_slots {
         slot.offset += body_shift as i32;
     }
@@ -302,10 +315,44 @@ pub(crate) fn finalize_frame_of(
         .map(|(register, offset)| (register.as_str(), *offset))
         .collect();
     crate::optimizer::opt2::machine::finish(instructions, compiled, &frame_slots);
+    if scratch_bytes != 0 {
+        annotate_scratch(instructions, scratch_offset);
+    }
 
     CodeFrame {
         stack_size: total_stack_size,
         callee_saved,
+    }
+}
+
+/// The frame scratch `instructions` needs (plan-169-C): the most any one of its
+/// instructions' encoder expansions borrows (`Backend::scratch_slot_bytes`),
+/// rounded to whole qwords; 0 on every backend but Win64. Every such expansion
+/// is a single instruction, so they all share the one slot.
+pub(crate) fn scratch_slot_bytes(instructions: &[CodeInstruction]) -> usize {
+    let backend = crate::codegen::engine::mir::active_backend();
+    let bytes = instructions
+        .iter()
+        .map(|instruction| backend.scratch_slot_bytes(instruction.op))
+        .max()
+        .unwrap_or(0);
+    align(bytes, 8)
+}
+
+/// Point every instruction whose expansion borrows registers at the frame
+/// scratch slot at `sp + offset` (`abi::SCRATCH_FIELD`), once the frame and its
+/// offsets are final. A hand-built frame that reserves the slot itself calls
+/// this too.
+pub(crate) fn annotate_scratch(instructions: &mut [CodeInstruction], offset: usize) {
+    let backend = crate::codegen::engine::mir::active_backend();
+    for instruction in instructions.iter_mut() {
+        if backend.scratch_slot_bytes(instruction.op) != 0
+            && instruction.get(abi::SCRATCH_FIELD).is_none()
+        {
+            let annotated = std::mem::replace(instruction, CodeInstruction::new("label"))
+                .field(abi::SCRATCH_FIELD, offset.to_string());
+            *instruction = annotated;
+        }
     }
 }
 

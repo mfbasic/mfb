@@ -518,31 +518,32 @@ pub(super) fn var_shift(instruction: &CodeInstruction, digit: u8) -> Result<Enco
     // (preserved via push/pop so a live foreign value survives), then move the result
     // into rcx. (bug-284 C6 previously rejected this; the fixpoint's context-sensitive
     // colouring avoided it, but the direct-realization path (plan-85) can produce it.)
+    let spill = Spill::of(instruction)?;
     if dst == 1 {
         let scratch = free_shift_scratch(value, amount);
-        let mut bytes = vec![0x50 + scratch]; // push scratch
-                                              // mov scratch, value  (reads `value` before `mov rcx,amount` clobbers
-                                              // rcx, which matters when value aliased rcx).
+        let mut bytes = Vec::new();
+        spill.save(&mut bytes, scratch, 0);
+        // mov scratch, value  (reads `value` before `mov rcx,amount` clobbers
+        // rcx, which matters when value aliased rcx).
         bytes.extend_from_slice(&enc_mov(scratch, value));
         bytes.extend_from_slice(&enc_mov(1, amount)); // mov rcx, amount
         bytes.push(rex(true, false, false, false)); // D3 /digit : shift scratch, CL.
         bytes.push(0xD3);
         bytes.push(modrm(0b11, digit, scratch));
         bytes.extend_from_slice(&enc_mov(1, scratch)); // mov rcx, scratch (the result)
-        bytes.push(0x58 + scratch); // pop scratch
+        spill.restore(&mut bytes, scratch, 0);
         return Ok(Encoded::plain(bytes));
     }
     // `dst` is not rcx here (that case returned above), so rcx is always saved.
-    let mut bytes = vec![0x51]; // push rcx (preserve foreign/residual value)
+    let mut bytes = Vec::new();
+    spill.save(&mut bytes, 1, 0); // rcx (preserve foreign/residual value)
     bytes.extend_from_slice(&enc_mov(1, amount)); // mov rcx, amount
     if dst != value {
         if value == 1 {
             // `value` aliased rcx and was just overwritten by the count; reload
-            // the preserved copy from [rsp]. mov dst, [rsp] : REX.W 8B /r.
-            bytes.push(rex(true, dst >= 8, false, false));
-            bytes.push(0x8B);
-            bytes.push(modrm(0b00, dst, 4));
-            bytes.push(0x24); // SIB: base=rsp
+            // the preserved copy (from [rsp] in the push form). mov dst, [..] :
+            // REX.W 8B /r.
+            bytes.extend(spill.reload(dst, 0, 0, true));
         } else {
             bytes.extend_from_slice(&enc_mov(dst, value)); // mov dst, value
         }
@@ -551,7 +552,7 @@ pub(super) fn var_shift(instruction: &CodeInstruction, digit: u8) -> Result<Enco
     bytes.push(rex(true, false, false, dst >= 8));
     bytes.push(0xD3);
     bytes.push(modrm(0b11, digit, dst));
-    bytes.push(0x59); // pop rcx
+    spill.restore(&mut bytes, 1, 0); // rcx
     Ok(Encoded::plain(bytes))
 }
 
@@ -589,30 +590,30 @@ pub(super) fn var_shift_w(instruction: &CodeInstruction, digit: u8) -> Result<En
     // plan-85: a variable-shifted result may land on rcx (Win64's aligned MFB result
     // bank starts at rcx). Shift in a scratch distinct from rcx/value/amount and move
     // the result into rcx — same expansion as the 64-bit `var_shift` (see there).
+    let spill = Spill::of(instruction)?;
     if dst == 1 {
         let scratch = free_shift_scratch(value, amount);
-        let mut bytes = vec![0x50 + scratch]; // push scratch
+        let mut bytes = Vec::new();
+        spill.save(&mut bytes, scratch, 0);
         bytes.extend_from_slice(&mov32(scratch, value)); // mov escratch, evalue
         bytes.extend_from_slice(&mov32(1, amount)); // mov ecx, amount
         bytes.push(0xD3); // shift r/m32, CL
         bytes.push(modrm(0b11, digit, scratch));
         bytes.extend_from_slice(&mov32(1, scratch)); // mov ecx, escratch (result)
-        bytes.push(0x58 + scratch); // pop scratch
+        spill.restore(&mut bytes, scratch, 0);
         return Ok(Encoded::plain(bytes));
     }
     // `dst` is not rcx here (that case returned above), so rcx is always saved.
-    let mut bytes = vec![0x51]; // push rcx (preserve foreign/residual value)
+    let mut bytes = Vec::new();
+    spill.save(&mut bytes, 1, 0); // rcx (preserve foreign/residual value)
     bytes.extend_from_slice(&mov32(1, amount)); // mov ecx, amount
     if dst != value {
         if value == 1 {
             // `value` aliased rcx, now overwritten by the count; reload the
-            // preserved copy. mov r32, [rsp] : 8B /r (zero-extends to 64 bits).
-            if dst >= 8 {
-                bytes.push(rex(false, false, false, true));
-            }
-            bytes.push(0x8B);
-            bytes.push(modrm(0b00, dst, 4));
-            bytes.push(0x24); // SIB: base=rsp
+            // preserved copy. mov r32, [..] : 8B /r (zero-extends to 64 bits),
+            // REX.R for r8–r15 (`dst` is the ModRM reg field; a REX.B here would
+            // turn the `[rsp]` base into `[r12]`).
+            bytes.extend(spill.reload(dst, 0, 0, false));
         } else {
             bytes.extend_from_slice(&mov32(dst, value)); // mov edst, evalue
         }
@@ -623,7 +624,7 @@ pub(super) fn var_shift_w(instruction: &CodeInstruction, digit: u8) -> Result<En
     }
     bytes.push(0xD3);
     bytes.push(modrm(0b11, digit, dst));
-    bytes.push(0x59); // pop rcx
+    spill.restore(&mut bytes, 1, 0); // rcx
     Ok(Encoded::plain(bytes))
 }
 
@@ -666,15 +667,23 @@ pub(super) fn div_seq(instruction: &CodeInstruction, signed: bool) -> Result<Enc
                                             // the div and restore it so x0 survives. (For a non-rax dividend, `mov rax,lhs`
                                             // leaves the source register intact, so no preservation is needed.)
     let preserve_dividend = lhs == 0 && dst != 0;
+    // plan-169-C: on Win64 the saved dividend and the staged divisor live in the
+    // frame slot (qwords 0 and 1) instead of below a moved `rsp`.
+    let spill = Spill::of(instruction)?;
+    let (dividend_slot, divisor_slot) = (spill.slot_disp(0), spill.slot_disp(1));
     let mut bytes = Vec::new();
-    if preserve_dividend {
+    if preserve_dividend && dividend_slot.is_some() {
+        bytes.extend(store_rsp(0, dividend_slot.expect("checked")));
+    } else if preserve_dividend {
         bytes.extend_from_slice(&enc_alu_imm32(5, 4, 8)); // sub rsp, 8
         bytes.push(rex(true, false, false, false)); // mov [rsp], rax
         bytes.push(0x89);
         bytes.push(modrm(0b00, 0, 4));
         bytes.push(0x24);
     }
-    if rhs_aliases {
+    if let (true, Some(disp)) = (rhs_aliases, divisor_slot) {
+        bytes.extend(store_rsp(rhs, disp));
+    } else if rhs_aliases {
         // sub rsp,8 ; mov [rsp],rhs   — save the divisor before rax/rdx are set.
         bytes.extend_from_slice(&enc_alu_imm32(5, 4, 8)); // sub rsp, 8
                                                           // mov [rsp], rhs : REX.W 89 /r, modrm mod=00 rm=100 (SIB base=rsp).
@@ -690,7 +699,12 @@ pub(super) fn div_seq(instruction: &CodeInstruction, signed: bool) -> Result<Enc
     } else {
         bytes.extend_from_slice(&alu_rr(0x31, 2, 2)); // xor rdx, rdx
     }
-    if rhs_aliases {
+    if let (true, Some(disp)) = (rhs_aliases, divisor_slot) {
+        // div/idiv qword [rsp+slot]
+        bytes.push(rex(true, false, false, false));
+        bytes.push(0xF7);
+        bytes.extend(mem_rsp(ext, disp));
+    } else if rhs_aliases {
         // div/idiv qword [rsp] : F7 /ext with a [rsp] memory operand (SIB, base=rsp)
         bytes.push(rex(true, false, false, false));
         bytes.push(0xF7);
@@ -703,10 +717,12 @@ pub(super) fn div_seq(instruction: &CodeInstruction, signed: bool) -> Result<Enc
         bytes.push(modrm(0b11, ext, rhs));
     }
     bytes.extend_from_slice(&enc_mov(dst, 0)); // mov dst, rax (quotient)
-    if rhs_aliases {
+    if rhs_aliases && divisor_slot.is_none() {
         bytes.extend_from_slice(&enc_alu_imm32(0, 4, 8)); // add rsp, 8 (pop divisor)
     }
-    if preserve_dividend {
+    if let (true, Some(disp)) = (preserve_dividend, dividend_slot) {
+        bytes.extend(load_rsp(0, disp, true)); // mov rax, [rsp+slot]
+    } else if preserve_dividend {
         bytes.push(rex(true, false, false, false)); // mov rax, [rsp]
         bytes.push(0x8B);
         bytes.push(modrm(0b00, 0, 4));

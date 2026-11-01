@@ -88,3 +88,57 @@ fn no_other_backend_annotates_or_probes() {
         assert!(total > 3 * 4096);
     }
 }
+
+/// plan-169-C: a body holding an op whose x86-64 expansion borrows registers
+/// gets a frame scratch slot on Win64 — a frameless leaf a minimal frame of its
+/// own — and the op names it; no other backend reserves or annotates one.
+#[test]
+fn a_win64_body_with_a_borrowing_op_reserves_and_names_a_scratch_slot() {
+    let body = || {
+        vec![
+            CodeInstruction::new("label").field("name", "entry"),
+            CodeInstruction::new("umulh")
+                .physical_field("dst", "x9")
+                .physical_field("lhs", "x10")
+                .physical_field("rhs", "x11"),
+            CodeInstruction::new("ret"),
+        ]
+    };
+    mir::set_backend(&crate::arch::x86_64::backend::WIN64_BACKEND);
+    let mut leaf = body();
+    let frame = finalize_frame(&mut leaf, &mut [], 0, Vec::new());
+    let stream: Vec<String> = leaf.iter().map(show).collect();
+    assert_eq!(frame.stack_size, 16, "{stream:#?}");
+    assert_eq!(
+        stream,
+        [
+            "label name=entry",
+            "sub_sp imm=16 unwind=alloc",
+            "umulh dst=x9 lhs=x10 rhs=x11 scratch_slot=0",
+            "add_sp imm=16",
+            "ret",
+        ]
+    );
+    // Above the locals (and the callee-saved area and the shadow space).
+    let mut framed = body();
+    framed.insert(1, CodeInstruction::new("bl").field("target", "_callee"));
+    let frame = finalize_frame(&mut framed, &mut [], 24, vec!["r12".to_string()]);
+    let annotated = framed
+        .iter()
+        .find_map(|i| i.get(abi::SCRATCH_FIELD))
+        .expect("annotated");
+    // 32 shadow + 16 (r12, lr rounded) + 24 locals, then the slot.
+    assert_eq!(annotated, "72");
+    assert!(frame.stack_size >= 72 + 16, "{}", frame.stack_size);
+    for backend in [
+        &crate::arch::x86_64::backend::X86_64_BACKEND as &'static dyn mir::Backend,
+        &crate::arch::aarch64::backend::AARCH64_BACKEND,
+        &crate::arch::riscv64::backend::RISCV64_BACKEND,
+    ] {
+        mir::set_backend(backend);
+        let mut leaf = body();
+        let frame = finalize_frame(&mut leaf, &mut [], 0, Vec::new());
+        assert_eq!(frame.stack_size, 0);
+        assert!(leaf.iter().all(|i| i.get(abi::SCRATCH_FIELD).is_none()));
+    }
+}

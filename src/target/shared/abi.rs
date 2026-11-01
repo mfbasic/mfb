@@ -1263,6 +1263,13 @@ pub(crate) fn annotate_unwind(instruction: CodeInstruction, value: &str) -> Code
     }
 }
 
+/// plan-169-C: the instruction field holding the `sp` offset of the frame slot
+/// an encoder expansion saves the registers it borrows to, instead of pushing
+/// them (`Backend::scratch_slot_bytes`). Written by the frame finalizer on Win64
+/// only; every other target's instructions never carry it. Not `scratch`: that
+/// is a register field (riscv64's bit-test register, `regalloc::analysis`).
+pub(crate) const SCRATCH_FIELD: &str = "scratch_slot";
+
 /// [`subtract_stack`] as a prologue's frame allocation.
 #[track_caller]
 pub(crate) fn allocate_frame(imm: usize) -> CodeInstruction {
