@@ -53,7 +53,13 @@ is the only way one moves between threads.
 Like the message queue, the resource queue is bounded, and `transfer` waits up
 to `timeoutMs` milliseconds for room in it. If the queue is still full when that
 time runs out, `transfer` raises `ErrTimeout` and the handle is still open. A
-negative `timeoutMs` raises `ErrInvalidArgument`. `ErrResourceClosed` means the handle behind the thread was already closed, and `ErrResourceMoved` that it was handed to another thread with `thread::transfer`. If the calling thread is cancelled with `thread::cancel` while waiting, it raises `ErrInterrupted`. `ErrOutOfMemory` means the program ran out of memory. A negative `timeoutMs` raises `ErrInvalidArgument`, and a deadline that expires with no room raises `ErrTimeout`."#;
+negative `timeoutMs` raises `ErrInvalidArgument`. `ErrResourceClosed` means the handle behind the thread was already closed, and `ErrResourceMoved` that it was handed to another thread with `thread::transfer`. If the calling thread is cancelled with `thread::cancel` while waiting, it raises `ErrInterrupted`. `ErrOutOfMemory` means the program ran out of memory.
+
+An `fs::File` with buffering turned on (`fs::setBuffered`) has its pending bytes
+written out first, exactly as `fs::close` would, so nothing written before the
+transfer is lost; the receiving side gets the handle unbuffered. If that write
+fails, `transfer` raises `ErrWriteFailed`, nothing is handed over, and the file is
+still open and buffered on the sending side with its bytes kept."#;
 
 const EX: &str = r#"Open a file and hand it to a worker to write:
 
@@ -97,6 +103,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     "ErrResourceClosed",
                     "ErrResourceMoved",
                     "ErrTimeout",
+                    "ErrWriteFailed",
                 ],
             ),
             overload_errs(
@@ -113,6 +120,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     "ErrResourceClosed",
                     "ErrResourceMoved",
                     "ErrTimeout",
+                    "ErrWriteFailed",
                 ],
             ),
         ],

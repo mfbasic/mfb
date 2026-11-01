@@ -382,10 +382,9 @@ impl CodeBuilder<'_> {
         ));
         // Opt-in per-File output buffer (plan-14-B) is not copied across a thread
         // transfer: the buffer block lives in the sender's arena. Zero the fields so
-        // the moved handle starts unbuffered in the receiver (a buffered handle
-        // should be flushed before transfer, or its pending bytes are lost — the
-        // same opt-in trade-off as the crash caveat). For non-File resources these
-        // words are inert.
+        // the moved handle starts unbuffered in the receiver. Its pending bytes were
+        // written out before the hand-over (bug-1121, `emit_transfer_file_drain`).
+        // For non-File resources these words are inert.
         self.emit(abi::store_u64(
             abi::ZERO,
             abi::mfb_return(1),

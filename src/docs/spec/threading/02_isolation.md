@@ -65,6 +65,16 @@ moves it — the sender's binding is consumed on success and kept on failure. Th
 move rule is owned by `./mfb spec language resource-management` and §16
 (`./mfb spec language threads`).
 
+A moved `fs::File` record starts unbuffered on the receiving side: its output
+buffer (`bufPtr`, `./mfb spec memory heap-values`) lives in the sender's arena, so
+the copy zeroes the buffer words. Before the hand-over the call site therefore
+drains the sender's handle with the drain `fs::close` runs (`_mfb_rt_fs_file_drain`,
+a no-op for an unbuffered or empty handle), so no written byte is lost. A failed
+drain keeps its bytes in the buffer and makes the call fail with `ErrWriteFailed`
+before the transfer is attempted, which keeps the sender's binding as any failed
+transfer does.
+[[src/codegen/cleanup/thread/builder_thread_cleanup.rs:emit_transfer_file_drain]]
+
 ## See Also
 
 * ./mfb spec memory heap-values — the flat, pointer-free block copied across arenas

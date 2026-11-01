@@ -27,6 +27,56 @@ impl CodeBuilder<'_> {
         }
     }
 
+    /// bug-1121: a buffered `fs::File` handed over by `thread::transfer` keeps every
+    /// byte written to it. Its output buffer lives in the sender's arena and the
+    /// moved copy starts unbuffered (`copy_resource_to_current_arena`), so the
+    /// pending bytes are written out here, BEFORE the hand-over, by the same drain
+    /// `fs::close` runs (`_mfb_rt_fs_file_drain`, a no-op for an unbuffered or empty
+    /// handle). A failed drain leaves its bytes in the buffer and the handle the
+    /// sender's: the result is `ErrWriteFailed` and control goes to the returned
+    /// label, which the caller places after the transfer call so the failure takes
+    /// the ordinary failed-transfer path. `None` when the resource is not a `File`.
+    fn emit_transfer_file_drain(
+        &mut self,
+        target: &str,
+        arg_values: &[ValueResult],
+        arg_slots: &[usize],
+    ) -> Option<String> {
+        if !matches!(target, "thread.transferResource" | "thread.emitResource") {
+            return None;
+        }
+        let (Some(resource), Some(&slot)) = (arg_values.get(1), arg_slots.get(1)) else {
+            return None;
+        };
+        if !resource
+            .type_
+            .without_state()
+            .is_builtin_named("fs", "File")
+        {
+            return None;
+        }
+        let drained = self.label("thread_transfer_drained");
+        let failed = self.label("thread_transfer_drain_failed");
+        self.emit(abi::load_u64(
+            abi::return_register(),
+            abi::stack_pointer(),
+            slot,
+        ));
+        self.emit_symbol_call(FILE_DRAIN_SYMBOL);
+        self.emit(abi::compare_immediate(abi::return_register(), "0"));
+        self.emit(abi::branch_eq(&drained));
+        let symbol = self.current_symbol.clone();
+        crate::codegen::memory::data::raise_error_into(
+            &symbol,
+            "ErrWriteFailed",
+            &mut self.instructions,
+            &mut self.relocations,
+        );
+        self.emit(abi::branch(&failed));
+        self.emit(abi::label(&drained));
+        Some(failed)
+    }
+
     pub(crate) fn emit_thread_send_runtime_helper_call(
         &mut self,
         target: &str,
@@ -62,6 +112,7 @@ impl CodeBuilder<'_> {
         // A data message is copied by the helper, so its original stays owned here and
         // the statement-scope temp cleanup frees it (bug-629 Part A / bug-649).
         self.claim_moved_thread_arg_temp(target, &arg_values);
+        let drain_failed = self.emit_transfer_file_drain(target, &arg_values, &arg_slots);
 
         // plan-156-A: the helper deep-copies the message into the thread's block arena
         // under the block lock, and only once the enqueue is certain (the queue has
@@ -93,6 +144,11 @@ impl CodeBuilder<'_> {
             abi::argument_register(4)?,
         );
         self.emit_symbol_call(symbol);
+        if let Some(drain_failed) = drain_failed {
+            // A failed drain arrives here with the `ErrWriteFailed` result and the
+            // transfer never attempted, so it takes the failed-transfer path below.
+            self.emit(abi::label(&drain_failed));
+        }
 
         // An inline `TRAP` traps the raw send `Result`. On failure the sent value
         // remains owned by the caller (the former source checker restores the binding

@@ -38,8 +38,9 @@ Buffering is **off by default**: a freshly opened `File` starts with its buffere
 flag clear, so a program that never calls `fs::setBuffered` always observes
 `FALSE` here. The flag becomes `TRUE` after `fs::setBuffered(file, TRUE)` and
 returns to `FALSE` after `fs::setBuffered(file, FALSE)`. Transferring a buffered
-handle to another thread resets it to unbuffered, so the receiving thread again
-observes `FALSE`; call `fs::flush` before transferring a buffered handle.
+handle to another thread with `thread::transfer` first writes out its pending
+bytes, as `fs::close` does, and then resets it to unbuffered, so the receiving
+thread again observes `FALSE`.
 
 In the function that closed or transferred it, the compiler rejects naming the
 `File` again (build error `TYPE_USE_AFTER_MOVE`). A closed `File` reached another
