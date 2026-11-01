@@ -1,0 +1,19 @@
+$ mfb build -ast -ir tests/rt-behavior/collections/indexed-access-forms
+Wrote AST to tests/rt-behavior/collections/indexed-access-forms/indexed_access_forms.ast
+Wrote IR to tests/rt-behavior/collections/indexed-access-forms/indexed_access_forms.ir
+[exit 0]
+$ mfb build tests/rt-behavior/collections/indexed-access-forms
+Wrote executable to tests/rt-behavior/collections/indexed-access-forms/build/indexed_access_forms.out
+[exit 0]
+$ tests/rt-behavior/collections/indexed-access-forms/build/indexed_access_forms.out
+778407
+117396
+5748.00
+22745
+32650
+15
+3
+13
+253
+63260
+[exit 0]

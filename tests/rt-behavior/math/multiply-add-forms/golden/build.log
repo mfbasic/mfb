@@ -1,0 +1,15 @@
+$ mfb build -ast -ir tests/rt-behavior/math/multiply-add-forms
+Wrote AST to tests/rt-behavior/math/multiply-add-forms/multiply_add_forms.ast
+Wrote IR to tests/rt-behavior/math/multiply-add-forms/multiply_add_forms.ir
+[exit 0]
+$ mfb build tests/rt-behavior/math/multiply-add-forms
+Wrote executable to tests/rt-behavior/math/multiply-add-forms/build/multiply_add_forms.out
+[exit 0]
+$ tests/rt-behavior/math/multiply-add-forms/build/multiply_add_forms.out
+2127261
+0.00 0.00
+3.75 -1.25
+-10.50 3.50
+59.97 -19.99
+3703703.67 -1234567.89
+[exit 0]
