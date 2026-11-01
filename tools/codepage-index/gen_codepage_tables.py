@@ -79,7 +79,7 @@ CODEPAGES = [
     ("Windows1251", "windows-1251",
      "windows-1251 -- Cyrillic."),
     ("Windows1252", "windows-1252",
-     "windows-1252 -- Western European. The most common legacy web encoding."),
+     "windows-1252 -- Western European. The most common legacy web encoding; also what the labels ISO-8859-1, latin1 and US-ASCII mean in practice (the WHATWG Encoding Standard maps them here), so use this member for those labels too."),
     ("Windows1253", "windows-1253",
      "windows-1253 -- Greek. Leaves 3 high bytes undefined. Decoding one of those undefined bytes raises `ErrInvalidFormat`."),
     ("Windows1254", "windows-1254",
