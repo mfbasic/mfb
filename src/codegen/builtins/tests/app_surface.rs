@@ -156,7 +156,10 @@ fn the_canvas_surface_lowers_on_every_app_capable_backend() {
         if target.app_mode().is_none() {
             continue;
         }
-        let plan = app_code_cached(CANVAS_SURFACE, target);
+        // The lowering's output: identical code folding (plan-188-D) would
+        // drop a lowered member whose code another member already has.
+        let mode = target.app_mode().expect("app mode");
+        let plan = &crate::testutil::code_for_src_unfolded(CANVAS_SURFACE, target, mode);
         lowered += 1;
         let surface = runtime_members(plan, "runtime.canvas.");
         for member in ["createImage", "imageHandle", "destroyImage"] {

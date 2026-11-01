@@ -48,6 +48,7 @@
 use std::sync::OnceLock;
 
 pub(crate) mod catalog;
+pub(crate) mod icf;
 pub(crate) mod opt1;
 pub(crate) mod opt2;
 pub(crate) mod stats;

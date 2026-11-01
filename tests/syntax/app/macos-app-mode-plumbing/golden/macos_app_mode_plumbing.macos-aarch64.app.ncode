@@ -681,8 +681,8 @@
     { "op": "add_pageoff", "dst": "x0", "src": "x0", "symbol": "_mfb_macapp_sel_isFlipped" },
     { "op": "bl", "target": "_sel_registerName" },
     { "op": "mov", "dst": "x1", "src": "x0" },
-    { "op": "adrp", "dst": "x2", "symbol": "_mfb_macapp_term_isFlipped" },
-    { "op": "add_pageoff", "dst": "x2", "src": "x2", "symbol": "_mfb_macapp_term_isFlipped" },
+    { "op": "adrp", "dst": "x2", "symbol": "_mfb_macapp_should_terminate" },
+    { "op": "add_pageoff", "dst": "x2", "src": "x2", "symbol": "_mfb_macapp_should_terminate" },
     { "op": "adrp", "dst": "x3", "symbol": "_mfb_macapp_str_isFlippedTypes" },
     { "op": "add_pageoff", "dst": "x3", "src": "x3", "symbol": "_mfb_macapp_str_isFlippedTypes" },
     { "op": "mov", "dst": "x0", "src": "x25" },
@@ -771,8 +771,8 @@
     { "op": "add_pageoff", "dst": "x0", "src": "x0", "symbol": "_mfb_macapp_sel_acceptsFirstResponder" },
     { "op": "bl", "target": "_sel_registerName" },
     { "op": "mov", "dst": "x1", "src": "x0" },
-    { "op": "adrp", "dst": "x2", "symbol": "_mfb_macapp_term_acceptsFR" },
-    { "op": "add_pageoff", "dst": "x2", "src": "x2", "symbol": "_mfb_macapp_term_acceptsFR" },
+    { "op": "adrp", "dst": "x2", "symbol": "_mfb_macapp_should_terminate" },
+    { "op": "add_pageoff", "dst": "x2", "src": "x2", "symbol": "_mfb_macapp_should_terminate" },
     { "op": "adrp", "dst": "x3", "symbol": "_mfb_macapp_str_isFlippedTypes" },
     { "op": "add_pageoff", "dst": "x3", "src": "x3", "symbol": "_mfb_macapp_str_isFlippedTypes" },
     { "op": "mov", "dst": "x0", "src": "x25" },
@@ -1302,8 +1302,8 @@
     { "from": "_main", "to": "_mfb_macapp_sel_isFlipped", "kind": "page21", "binding": "data", "library": null },
     { "from": "_main", "to": "_mfb_macapp_sel_isFlipped", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_main", "to": "_sel_registerName", "kind": "branch26", "binding": "external", "library": "libobjc" },
-    { "from": "_main", "to": "_mfb_macapp_term_isFlipped", "kind": "page21", "binding": "data", "library": null },
-    { "from": "_main", "to": "_mfb_macapp_term_isFlipped", "kind": "pageoff12", "binding": "data", "library": null },
+    { "from": "_main", "to": "_mfb_macapp_should_terminate", "kind": "page21", "binding": "data", "library": null },
+    { "from": "_main", "to": "_mfb_macapp_should_terminate", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_main", "to": "_mfb_macapp_str_isFlippedTypes", "kind": "page21", "binding": "data", "library": null },
     { "from": "_main", "to": "_mfb_macapp_str_isFlippedTypes", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_main", "to": "_class_addMethod", "kind": "branch26", "binding": "external", "library": "libobjc" },
@@ -1374,8 +1374,8 @@
     { "from": "_main", "to": "_mfb_macapp_sel_acceptsFirstResponder", "kind": "page21", "binding": "data", "library": null },
     { "from": "_main", "to": "_mfb_macapp_sel_acceptsFirstResponder", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_main", "to": "_sel_registerName", "kind": "branch26", "binding": "external", "library": "libobjc" },
-    { "from": "_main", "to": "_mfb_macapp_term_acceptsFR", "kind": "page21", "binding": "data", "library": null },
-    { "from": "_main", "to": "_mfb_macapp_term_acceptsFR", "kind": "pageoff12", "binding": "data", "library": null },
+    { "from": "_main", "to": "_mfb_macapp_should_terminate", "kind": "page21", "binding": "data", "library": null },
+    { "from": "_main", "to": "_mfb_macapp_should_terminate", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_main", "to": "_mfb_macapp_str_isFlippedTypes", "kind": "page21", "binding": "data", "library": null },
     { "from": "_main", "to": "_mfb_macapp_str_isFlippedTypes", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_main", "to": "_class_addMethod", "kind": "branch26", "binding": "external", "library": "libobjc" },
@@ -2622,23 +2622,6 @@
     { "from": "_mfb_macapp_key_up", "to": "_mfb_macapp_inputmode_key", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_mfb_macapp_key_up", "to": "_objc_getAssociatedObject", "kind": "branch26", "binding": "external", "library": "libobjc" },
     { "from": "_mfb_macapp_key_up", "to": "_mfb_macapp_key_inject", "kind": "branch26", "binding": "internal", "library": null }
-    ]
-  },
-  {
-    "name": "macapp.term.isFlipped",
-    "symbol": "_mfb_macapp_term_isFlipped",
-    "returns": "Boolean",
-    "frame": { "stackSize": 0, "calleeSaved": [] },
-    "params": [
-    ],
-    "stackSlots": [
-    ],
-    "instructions": [
-    { "op": "label", "name": "entry" },
-    { "op": "mov_imm", "dst": "x0", "type": "Integer", "value": "1" },
-    { "op": "ret" }
-    ],
-    "relocations": [
     ]
   },
   {
@@ -5097,23 +5080,6 @@
     { "from": "_mfb_macapp_term_drawText", "to": "_mfb_macapp_sel_characterAtIndex", "kind": "pageoff12", "binding": "data", "library": null },
     { "from": "_mfb_macapp_term_drawText", "to": "_sel_registerName", "kind": "branch26", "binding": "external", "library": "libobjc" },
     { "from": "_mfb_macapp_term_drawText", "to": "_objc_msgSend", "kind": "branch26", "binding": "external", "library": "libobjc" }
-    ]
-  },
-  {
-    "name": "macapp.term.acceptsFirstResponder",
-    "symbol": "_mfb_macapp_term_acceptsFR",
-    "returns": "Boolean",
-    "frame": { "stackSize": 0, "calleeSaved": [] },
-    "params": [
-    ],
-    "stackSlots": [
-    ],
-    "instructions": [
-    { "op": "label", "name": "entry" },
-    { "op": "mov_imm", "dst": "x0", "type": "Integer", "value": "1" },
-    { "op": "ret" }
-    ],
-    "relocations": [
     ]
   },
   {
