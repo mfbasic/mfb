@@ -422,7 +422,13 @@ fn start_peer(root: &Path, peer: Peer) -> (Child, u16) {
             "-key",
             key.to_str().unwrap(),
             "-naccept",
-            "4",
+            // Accepts are not exclusively ours: the readiness handshake and the
+            // client take two, and another local process (the T3 Code app)
+            // probes each new loopback port with a plain `GET /`, a ClientHello
+            // and a silent connect (6 in 25 s, `python3 -I /tmp/spy_probe.py`),
+            // each of which spends one. A budget of 4 left two spare; 32 makes
+            // the client's connection impossible to starve.
+            "32",
         ];
         let mut child = Command::new("openssl")
             .args(&args)
