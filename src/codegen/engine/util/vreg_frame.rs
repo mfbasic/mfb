@@ -44,7 +44,28 @@ pub(crate) fn finalize_frame(
     instructions: &mut Vec<CodeInstruction>,
     stack_slots: &mut [CodeStackSlot],
     local_stack_size: usize,
+    callee_saved: Vec<String>,
+) -> CodeFrame {
+    finalize_frame_of(
+        instructions,
+        stack_slots,
+        local_stack_size,
+        callee_saved,
+        false,
+    )
+}
+
+/// [`finalize_frame`] for a function whose convention the machine rows may
+/// rely on: `compiled` says it is a compiled MFBASIC function (`_mfb_fn_*`,
+/// `_mfb_ifn_*`), whose callers treat the caller-saved registers as destroyed
+/// by the call, so its `ret` reads none of the allocatable caller-saved
+/// registers (`plans::reglive`; plan-171-G's combine row reads it).
+pub(crate) fn finalize_frame_of(
+    instructions: &mut Vec<CodeInstruction>,
+    stack_slots: &mut [CodeStackSlot],
+    local_stack_size: usize,
     mut callee_saved: Vec<String>,
+    compiled: bool,
 ) -> CodeFrame {
     let has_calls = instructions.iter().any(|instruction| {
         instruction.op == CodeOp::BranchLink || instruction.op == CodeOp::BranchLinkRegister
@@ -113,7 +134,7 @@ pub(crate) fn finalize_frame(
     let total_stack_size = outgoing_bytes + align(save_size + local_stack_size, 16) + call_padding;
     if total_stack_size == 0 {
         // A frameless leaf still passes through the machine finishing hook.
-        crate::optimizer::opt2::machine::finish(instructions);
+        crate::optimizer::opt2::machine::finish(instructions, compiled);
         return CodeFrame {
             stack_size: 0,
             callee_saved,
@@ -195,7 +216,7 @@ pub(crate) fn finalize_frame(
     }
     *instructions = rewritten;
     // plan-171-A §4.4: the post-frame machine rows, on final offsets.
-    crate::optimizer::opt2::machine::finish(instructions);
+    crate::optimizer::opt2::machine::finish(instructions, compiled);
 
     CodeFrame {
         stack_size: total_stack_size,

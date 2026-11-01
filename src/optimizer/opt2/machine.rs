@@ -18,12 +18,21 @@
 //! half of logical-immediate combining (plan-171-C), which needs every
 //! function's registers final, hand-written bodies included.
 
-use super::{cbranch, logimm, pairing};
+use super::{cbranch, combine, logimm, pairing};
 use crate::codegen::engine::types::CodeInstruction;
 
 /// Run the post-frame machine rows over one finalized function, in place.
-pub(crate) fn finish(instructions: &mut Vec<CodeInstruction>) {
-    if crate::codegen::engine::mir::active_backend().supports_pair_access() {
+/// `compiled` says it is a compiled MFBASIC function (`_mfb_fn_*`,
+/// `_mfb_ifn_*`; `reglive::analyze`'s rule for its `ret`).
+pub(crate) fn finish(instructions: &mut Vec<CodeInstruction>, compiled: bool) {
+    let backend = crate::codegen::engine::mir::active_backend();
+    // plan-171-G: combining runs first — its offset folds produce the
+    // `[b, #o]` accesses pairing merges.
+    if crate::optimizer::level_enabled(1) && backend.supports_combined_forms() {
+        let combined = combine::combine(instructions, backend.register_model(), compiled);
+        crate::optimizer::stats::count_combined_forms(combined.total());
+    }
+    if backend.supports_pair_access() {
         let formed = pairing::pair_adjacent_accesses(instructions);
         crate::optimizer::stats::count_load_store_pairs(formed);
     }

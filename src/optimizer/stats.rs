@@ -209,6 +209,10 @@ pub(super) static LOGICAL_IMMEDIATES: AtomicU64 = AtomicU64::new(0);
 pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
 /// plan-171-F: `MATCH`es the code generators dispatched through a jump table.
 pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
+/// plan-171-G: "Instruction combining (machine)" (post-frame machine row):
+/// AArch64 instructions formed from two or three by `opt2::combine::combine`
+/// (its `Combined` splits them per rule family).
+pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -408,6 +412,10 @@ pub(crate) fn count_conditional_sets(fired: u64) {
 
 pub(crate) fn count_jump_tables(fired: u64) {
     add(&JUMP_TABLES, fired);
+}
+
+pub(crate) fn count_combined_forms(fired: u64) {
+    add(&COMBINED_FORMS, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

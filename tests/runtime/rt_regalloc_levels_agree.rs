@@ -362,3 +362,74 @@ fn match_jump_tables_agree_at_every_level() {
         wrong.join("\n  ")
     );
 }
+
+/// plan-171-G: the combine row's fixtures — register-offset and folded-offset
+/// accesses, bitfield extracts, `madd`/shifted operands/`csinc`/`csneg`. Each
+/// expected output is the base compiler's (`601dec65e`, no combined forms).
+const INDEXED_ACCESS: &str =
+    include_str!("../rt-behavior/collections/indexed-access-forms/src/main.mfb");
+const INDEXED_ACCESS_OUTPUT: &str = "778407
+117396
+5748.00
+22745
+32650
+15
+3
+13
+253
+63260";
+const BITFIELD_EXTRACT: &str =
+    include_str!("../rt-behavior/bits/bitfield-extract-forms/src/main.mfb");
+const BITFIELD_EXTRACT_OUTPUT: &str = "0 0 0 0 0 | 0 0 0 0 0 0
+0 0 0 0 0 | 1 1 1 1 256 65536
+1 255 2147483647 9223372036854775807 255 | 1 -1 2147483647 -1 72057594037927680 -65536
+0 0 0 127 0 | 1 -1 255 255 65280 16711680
+1 255 2147483647 9223372036854775680 255 | 0 0 2147483392 -256 72057594037862400 -16777216
+0 4 143 617283945061 1 | 1 -53 1912276171 1234567890123 316049379871488 -21394423808
+1 8 2147483533 9223371543027614814 255 | 1 -67 188156093 -987654321987 71804754531499264 236369805312
+0 255 1073741823 4611686018427387903 255 | 1 -1 2147483647 -1 72057594037927680 -65536
+1 0 1073741824 4611686018427387904 0 | 0 0 0 0 0 0
+0 85 715827882 3074457345618258602 85 | 1 85 1431655765 -3074457345618258603 24019198012642560 366503854080";
+const MULTIPLY_ADD: &str = include_str!("../rt-behavior/math/multiply-add-forms/src/main.mfb");
+const MULTIPLY_ADD_OUTPUT: &str = "2127261
+0.00 0.00
+3.75 -1.25
+-10.50 3.50
+59.97 -19.99
+3703703.67 -1234567.89";
+
+#[test]
+fn combined_forms_agree_at_every_level() {
+    let mut wrong = Vec::new();
+    for (name, source, expected) in [
+        (
+            "indexed_access_forms_levels",
+            INDEXED_ACCESS,
+            INDEXED_ACCESS_OUTPUT,
+        ),
+        (
+            "bitfield_extract_forms_levels",
+            BITFIELD_EXTRACT,
+            BITFIELD_EXTRACT_OUTPUT,
+        ),
+        (
+            "multiply_add_forms_levels",
+            MULTIPLY_ADD,
+            MULTIPLY_ADD_OUTPUT,
+        ),
+    ] {
+        let project = common::temp_project(name, source);
+        for level in ["0", "1", "2", "3"] {
+            let got = run_at(&project, level);
+            if got != expected {
+                wrong.push(format!("{name} -O{level}: {got:?}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&project);
+    }
+    assert!(
+        wrong.is_empty(),
+        "plan-171-G: the combined forms must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}

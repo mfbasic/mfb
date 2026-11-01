@@ -1,0 +1,62 @@
+IMPORT io
+IMPORT collections
+IMPORT math
+
+' plan-171-G: on AArch64 a multiply feeding an add or subtract is one
+' `madd`/`msub`, a shift feeding one is a shifted operand, and a select of an
+' increment or a negation is `csinc`/`csneg`. Each function below is run over
+' small, large and negative inputs (and Money values) and prints a checksum, so a wrong operand
+' order, addend or condition sense prints a different number.
+
+FUNC strided(i AS Integer, stride AS Integer, base AS Integer) AS Integer
+  RETURN bits(i * stride) + base
+END FUNC
+
+FUNC bits(x AS Integer) AS Integer
+  RETURN x
+END FUNC
+
+FUNC remainderLike(a AS Integer, b AS Integer, c AS Integer) AS Integer
+  RETURN a - b * c
+END FUNC
+
+FUNC countAbove(xs AS List OF Integer, limit AS Integer) AS Integer
+  MUT count AS Integer = 0
+  FOR EACH x IN xs
+    IF x > limit THEN
+      count = count + 1
+    END IF
+  NEXT
+  RETURN count
+END FUNC
+
+FUNC negateIf(x AS Integer, flip AS Boolean) AS Integer
+  MUT v AS Integer = x
+  IF flip THEN
+    v = 0 - v
+  END IF
+  RETURN v
+END FUNC
+
+FUNC main AS Integer
+  LET xs AS List OF Integer = [0, 1, -1, 7, -7, 1000003, -1000003, 4611686018427387903, -4611686018427387904]
+  MUT total AS Integer = 0
+  FOR i = 0 TO len(xs) - 1
+    FOR j = 0 TO len(xs) - 1
+      LET a AS Integer = collections::get(xs, i) MOD 100000
+      LET b AS Integer = collections::get(xs, j) MOD 1000
+      total = total + strided(a, b, i * 8 + j)
+      total = total - remainderLike(a, b, 17)
+      total = total + math::abs(a - b)
+      total = total + negateIf(a * 3 + b, (i + j) MOD 2 = 0)
+    NEXT
+    total = total + countAbove(xs, collections::get(xs, i))
+  NEXT
+  io::print(toString(total))
+  ' Money's decimal rendering rounds with a conditional increment.
+  LET prices AS List OF Money = [0.00m, 1.25m, -3.50m, 19.99m, 1234567.89m]
+  FOR EACH p IN prices
+    io::print(toString(p * 3) & " " & toString(p - p * 2))
+  NEXT
+  RETURN 0
+END FUNC

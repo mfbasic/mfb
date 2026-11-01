@@ -15,6 +15,11 @@
 //! target can encode is one `and_imm`/`orr_imm`/`eor_imm` (AArch64 bitmask
 //! immediates, x86-64 sign-extended imm32, riscv64 12-bit signed); any other
 //! constant stays a `mov_imm` and the register form. At `-O0` nothing combines.
+//!
+//! plan-171-G — combined forms. On AArch64 at `-O1` an address computed and
+//! then dereferenced folds into the access (register offset, or the constant
+//! offset), and shift/multiply/mask/select pairs become one instruction; none
+//! appears at `-O0` or on x86-64 and riscv64.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -593,6 +598,143 @@ fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
                 ops(function(&ncode, name, target)).all(|op| op != "br_table"),
                 "{target}: {name} keeps the compare chain"
             );
+        }
+    }
+}
+
+/// plan-171-G: the combine row's fixtures.
+const INDEXED_ACCESS: &str =
+    include_str!("../rt-behavior/collections/indexed-access-forms/src/main.mfb");
+const BITFIELD_EXTRACT: &str =
+    include_str!("../rt-behavior/bits/bitfield-extract-forms/src/main.mfb");
+const MULTIPLY_ADD: &str = include_str!("../rt-behavior/math/multiply-add-forms/src/main.mfb");
+
+/// The combined forms (`opt2::combine`), AArch64 only.
+const COMBINED_OPS: &[&str] = &[
+    "ldr_u64_idx",
+    "ldr_u32_idx",
+    "ldr_u16_idx",
+    "ldr_u8_idx",
+    "ldr_d_idx",
+    "str_u64_idx",
+    "str_u32_idx",
+    "str_u16_idx",
+    "str_u8_idx",
+    "str_d_idx",
+    "add_shift",
+    "sub_shift",
+    "madd",
+    "ubfx",
+    "sbfx",
+    "ubfiz",
+    "sbfiz",
+    "csinc",
+    "csneg",
+];
+
+fn combined_dump(name: &str, source: &str, target: &str, level: &str) -> Value {
+    let project = temp_project(name, source);
+    let ncode = build_ncode_opt(&project, target, name, level);
+    let _ = std::fs::remove_dir_all(&project);
+    ncode
+}
+
+/// How many instructions of the whole dump are `op`.
+fn op_count(ncode: &Value, op: &str) -> usize {
+    functions(ncode)
+        .iter()
+        .map(|function| ops(function).filter(|o| *o == op).count())
+        .sum()
+}
+
+/// `add_imm t, b, #k` directly followed by a load or store through `t` — the
+/// shape the offset fold (R1) removes.
+fn unfolded_offsets(function: &Value) -> usize {
+    let instructions = function["instructions"].as_array().expect("instructions");
+    instructions
+        .windows(2)
+        .filter(|pair| {
+            field(&pair[0], "op") == Some("add_imm")
+                && field(&pair[1], "op")
+                    .is_some_and(|op| op.starts_with("ldr") || op.starts_with("str"))
+                && field(&pair[1], "base") == field(&pair[0], "dst")
+        })
+        .count()
+}
+
+/// plan-171-G — addressing. At `-O1` on AArch64 the indexed-access fixture
+/// reads and writes through register offsets, and `bump`'s globals load and
+/// store at `[base, #offset]` with no address computed first; at `-O0` and on
+/// x86-64 and riscv64 no combined form appears.
+#[test]
+fn indexed_access_forms_fold_the_address_into_the_access_on_aarch64() {
+    for target in ["macos-aarch64", "linux-aarch64"] {
+        let o1 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "1");
+        let o0 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "0");
+        assert!(
+            op_count(&o1, "ldr_u64_idx") > 0,
+            "{target}: a register-offset load"
+        );
+        assert!(
+            op_count(&o1, "str_u64_idx") > 0,
+            "{target}: a register-offset store"
+        );
+        assert!(
+            unfolded_offsets(function(&o0, "bump", target)) > 0,
+            "{target}: -O0 computes bump's global addresses"
+        );
+        assert_eq!(
+            unfolded_offsets(function(&o1, "bump", target)),
+            0,
+            "{target}: -O1 folds bump's global offsets"
+        );
+        for op in COMBINED_OPS {
+            assert_eq!(op_count(&o0, op), 0, "{target}: no {op} at -O0");
+        }
+    }
+    for target in ["linux-x86_64", "linux-riscv64"] {
+        let o1 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "1");
+        for op in COMBINED_OPS {
+            assert_eq!(op_count(&o1, op), 0, "{target}: {op} is AArch64-only");
+        }
+    }
+}
+
+/// plan-171-G — arithmetic, bitfield and select forms. At `-O1` on AArch64 the
+/// fixtures carry `add_shift`, `madd`, `ubfx`, `csinc` and `csneg`; at `-O0`
+/// and on x86-64 and riscv64 none.
+#[test]
+fn arithmetic_bitfield_and_select_forms_on_aarch64_only() {
+    for target in ["macos-aarch64", "linux-aarch64"] {
+        let bitfield = combined_dump("bitfield_extract_forms", BITFIELD_EXTRACT, target, "1");
+        let arith = combined_dump("multiply_add_forms", MULTIPLY_ADD, target, "1");
+        assert!(op_count(&bitfield, "ubfx") > 0, "{target}: ubfx");
+        for op in ["add_shift", "madd", "csinc", "csneg"] {
+            assert!(op_count(&arith, op) > 0, "{target}: {op}");
+        }
+        for (name, source) in [
+            ("bitfield_extract_forms", BITFIELD_EXTRACT),
+            ("multiply_add_forms", MULTIPLY_ADD),
+        ] {
+            let o0 = combined_dump(name, source, target, "0");
+            for op in COMBINED_OPS {
+                assert_eq!(op_count(&o0, op), 0, "{target}: {name} has no {op} at -O0");
+            }
+        }
+    }
+    for target in ["linux-x86_64", "linux-riscv64"] {
+        for (name, source) in [
+            ("bitfield_extract_forms", BITFIELD_EXTRACT),
+            ("multiply_add_forms", MULTIPLY_ADD),
+        ] {
+            let o1 = combined_dump(name, source, target, "1");
+            for op in COMBINED_OPS {
+                assert_eq!(
+                    op_count(&o1, op),
+                    0,
+                    "{target}: {name}: {op} is AArch64-only"
+                );
+            }
         }
     }
 }
