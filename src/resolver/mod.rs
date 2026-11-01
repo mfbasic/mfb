@@ -448,10 +448,16 @@ impl<'a> Resolver<'a> {
                         entry.insert(
                             function.name.clone(),
                             LinkFnSig {
+                                // The full declared type, `STATE` clause
+                                // included: the slot an alias's overload
+                                // identity compares (bug-1200).
                                 params: function
                                     .params
                                     .iter()
-                                    .map(|param| param.type_.clone())
+                                    .map(|param| match (&param.type_, &param.state_type) {
+                                        (Some(type_), Some(state)) => Some(type_.with_state(state)),
+                                        (type_, _) => type_.clone(),
+                                    })
                                     .collect(),
                                 param_resource: function
                                     .params
@@ -668,10 +674,13 @@ impl<'a> Resolver<'a> {
                     .map(|index| crate::intern::Symbol::intern(&format!("#{index}")))
             })
         };
+        // A parameter's slot is its full declared type, `STATE` clause included
+        // (bug-1200): `p(x AS fs::File STATE A)` and `p(x AS fs::File STATE B)`
+        // are two overloads, not one declared twice.
         let params = function
             .params
             .iter()
-            .map(|param| declared(&positional(&param.type_)))
+            .map(|param| declared(&positional(&param.signature_type())))
             .collect::<Vec<_>>();
         // The duplicate-detection key is (name, parameter types, return type): two
         // declarations collide only when all three match. Sharing name + parameter
