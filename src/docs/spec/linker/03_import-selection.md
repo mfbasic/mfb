@@ -70,7 +70,8 @@ required by a helper):
 - `io::print` / `io::write` use `write` on macOS and Linux aarch64/riscv64.
   Linux x86-64 emits a raw write syscall instead.
   [[src/target/linux_x86_64/plan.rs:ABI]]
-- `io::readLine` requires `read`, `isatty`, `tcgetattr`, `tcsetattr`.
+- `io::readLine` and `io::input` require `read`, `isatty`, `tcgetattr`, `tcsetattr`
+  (both configure the terminal for their read, bug-1114).
 - `fs` file helpers require `open`, `read`, `write`, `close`, `fsync`, `lseek`,
   and error access; Linux x86-64 uses raw syscalls for its write primitive.
 - `datetime` now/monotonic helpers require `clock_gettime`.

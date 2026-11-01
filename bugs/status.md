@@ -82,7 +82,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1114   | MED      | `io::readLine` on a terminal raises `ErrEncoding` when Backspace follows a non-ASCII character |
 | [ ]  | 971    | LOW      | the SGR mouse decoder and the key decoder accept malformed/overflowing numeric parameters |
 | [ ]  | 973    | LOW      | in an `--app` window, `io::readKey` right after `io::readLine`/`io::input` (or a canvas `readLine`) first returns the Return key's `Release`, a release whose press was never reported |
 | [ ]  | 1117   | LOW      | a flag emoji measures and draws as one terminal cell; terminals show it as two |
@@ -121,7 +120,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1119   | MED      | `IF datetime::isLeapYear(year) THEN` fails to build at -O1 ("string literal 'builtins/datetime.mfb' has no data object") |
 | [ ]  | 828    | LOW      | json::parse depth cap admits 257 nested containers when the innermost is empty |
 | [ ]  | 829    | LOW      | csv::stringify → csv::parse drops a trailing single-empty-cell row and turns a zero-cell row into a one-cell row |
 | [ ]  | 869    | LOW      | `encoding::base64Decode` accepts excess `=` padding (`"AAAA===="`, `"AA======"`) |

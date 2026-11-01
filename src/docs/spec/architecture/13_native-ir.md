@@ -152,7 +152,13 @@ name). [[src/target/shared/nir/lower.rs:lower_value]]
 (`source_file_id` / `source_file_name`) that leaf-function inlining sets on the
 nodes it moves out of another source file, and the error emission uses it for
 `ErrorLoc.filename` in place of the function's file. The `loc` is *not*
-serialized to JSON.
+serialized to JSON. (`NirOp::For` carries one too, for its increment overflow;
+`NirValue::source_loc` / `NirOp::source_loc` name every node that has one.)
+Every file these locations name gets a string data object, collected by a
+`NirVisitor` walk over the emitted functions' bodies rather than from the
+function list: a helper inlined into another file's caller and then dropped
+leaves nodes naming a file no surviving function owns (bug-1119).
+[[src/codegen/memory/data/data_objects/string_values.rs:collect_source_file_values]]
 [[src/target/shared/nir/mod.rs:NirSourceLoc]] [[src/target/shared/nir/mod.rs:source_file_id]] [[src/codegen/error/emission/builder_error_emission.rs:error_filename]]
 
 ### Traversal seam

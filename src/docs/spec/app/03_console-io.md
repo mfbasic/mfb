@@ -157,9 +157,15 @@ In the line modes the handler keeps its own line editor:
   `GDK_KEY_Return` / `GDK_KEY_KP_Enter`): write `line + '\n'` to the pipe, echo a
   newline in line-echo mode, then clear the buffer.
 - **Line modes**, Backspace/Delete (macOS `8` / `127`; Linux `GDK_KEY_BackSpace`):
-  drop the last character from the line buffer (and, in line-echo mode on macOS,
-  from the transcript text storage). The Linux transcript echo-delete is byte-
-  granular and ASCII-only (transcript echo-delete). [[src/target/linux_gtk/bootstrap.rs:emit_key_pressed_handler]]
+  drop the last character — one Unicode scalar — from the line buffer, and in
+  line-echo mode from the transcript too. Linux scans the UTF-8 buffer back to the
+  scalar's lead byte and deletes one transcript character
+  (`gtk_text_iter_backward_char`). macOS deletes one UTF-16 unit, or two when the
+  buffer ends in a low surrogate, from the `NSMutableString` and the same count
+  from the transcript text storage, so an astral character is never split (bug-1114).
+  A combining mark is its own scalar: `e` + U+0301, Backspace leaves `e`.
+  [[src/target/linux_gtk/bootstrap.rs:emit_key_pressed_handler]]
+  [[src/target/macos_aarch64/app/keys.rs:emit_last_scalar_units]]
 
 The macOS handler returns `Nothing`; the Linux handler returns `TRUE` for keys
 it consumes and `FALSE` otherwise (so window shortcuts still fire).

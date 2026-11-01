@@ -313,7 +313,7 @@ fn inline_call(
     if leaf.file != file {
         let callee_file = crate::target::shared::nir::source_file_id(&leaf.file);
         crate::target::shared::nir::visit::walk_value_mut(&mut body, &mut |node| {
-            if let Some(loc) = located(node) {
+            if let Some(loc) = node.source_loc_mut() {
                 loc.file = callee_file;
             }
         });
@@ -323,18 +323,6 @@ fn inline_call(
     // them.
     substitute(&mut body, &bound);
     Some(body)
-}
-
-/// The source location a node carries, if it can raise an error.
-fn located(node: &mut NirValue) -> Option<&mut crate::target::shared::nir::NirSourceLoc> {
-    match node {
-        NirValue::Call { loc, .. }
-        | NirValue::CallResult { loc, .. }
-        | NirValue::RuntimeCall { loc, .. }
-        | NirValue::Binary { loc, .. }
-        | NirValue::Unary { loc, .. } => Some(loc),
-        _ => None,
-    }
 }
 
 /// Replace every parameter read in `value` with its argument.

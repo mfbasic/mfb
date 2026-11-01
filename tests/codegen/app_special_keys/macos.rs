@@ -120,6 +120,9 @@ struct MacModel {
     selectors: HashMap<u64, String>,
     selector_ids: HashMap<String, u64>,
     written: Vec<u8>,
+    /// The line-mode input buffer (the `INPUT_LINE_KEY` associated
+    /// `NSMutableString`), one per model so it persists across key events.
+    line: Option<u64>,
 }
 
 impl MacModel {
@@ -130,6 +133,7 @@ impl MacModel {
             selectors: HashMap::new(),
             selector_ids: HashMap::new(),
             written: Vec::new(),
+            line: None,
         }
     }
 
@@ -170,9 +174,14 @@ impl Externals for MacModel {
                     // INPUT_MODE_RAW_NO_ECHO (2) unless a test says otherwise: the
                     // mode the key readers set.
                     "_mfb_macapp_inputmode_key" => Some(self.mode),
-                    "_mfb_macapp_inputline_key" => {
-                        Some(self.object(m, MacObject::String(Vec::new())))
-                    }
+                    "_mfb_macapp_inputline_key" => match self.line {
+                        Some(line) => Some(line),
+                        None => {
+                            let line = self.object(m, MacObject::String(Vec::new()));
+                            self.line = Some(line);
+                            Some(line)
+                        }
+                    },
                     _ => None,
                 }
             }
@@ -187,7 +196,45 @@ impl Externals for MacModel {
             "_objc_msgSend" => {
                 let receiver = m.arg(0);
                 let selector = self.selectors.get(&m.arg(1))?.clone();
+                // The `NSMutableString` edits a line-mode handler makes.
+                match selector.as_str() {
+                    "appendString:" => {
+                        let MacObject::String(text) = &self.objects[&m.arg(2)] else {
+                            panic!("-appendString: with a non-string")
+                        };
+                        let text = text.clone();
+                        let Some(MacObject::String(units)) = self.objects.get_mut(&receiver) else {
+                            panic!("-appendString: sent to a non-string")
+                        };
+                        units.extend(text);
+                        return Some(0);
+                    }
+                    "deleteCharactersInRange:" => {
+                        let (at, len) = (m.arg(2) as usize, m.arg(3) as usize);
+                        let Some(MacObject::String(units)) = self.objects.get_mut(&receiver) else {
+                            panic!("-deleteCharactersInRange: sent to a non-string")
+                        };
+                        units.drain(at..at + len);
+                        return Some(0);
+                    }
+                    "setString:" => {
+                        let MacObject::String(text) = &self.objects[&m.arg(2)] else {
+                            panic!("-setString: with a non-string")
+                        };
+                        let text = text.clone();
+                        self.objects.insert(receiver, MacObject::String(text));
+                        return Some(0);
+                    }
+                    _ => {}
+                }
                 let result = match (self.objects.get(&receiver), selector.as_str()) {
+                    (_, "stringWithUTF8String:") => {
+                        let bytes = m.read_cstr(m.arg(2));
+                        let text = String::from_utf8(bytes).expect("a UTF-8 C string");
+                        return Some(
+                            self.object(m, MacObject::String(text.encode_utf16().collect())),
+                        );
+                    }
                     (_, "sharedApplication") => {
                         return Some(self.object(m, MacObject::Application));
                     }
@@ -214,7 +261,14 @@ impl Externals for MacModel {
                         u64::from(*units.get(m.arg(2) as usize)?)
                     }
                     (Some(MacObject::String(units)), "UTF8String") => {
-                        let mut bytes = String::from_utf16(units).ok()?.into_bytes();
+                        let mut bytes = String::from_utf16(units)
+                            .unwrap_or_else(|_| {
+                                panic!(
+                                    "-UTF8String on ill-formed UTF-16 {units:x?} (half a \
+                                     surrogate pair): AppKit answers NULL"
+                                )
+                            })
+                            .into_bytes();
                         bytes.push(0);
                         let address = m.alloc(bytes.len());
                         m.write_bytes(address, &bytes);
@@ -475,6 +529,56 @@ fn macos_key_up_reports_nothing_in_line_mode_except_on_the_canvas() {
             "Left release",
             &bytes,
             want,
+        );
+    }
+}
+
+/// bug-1114: a line-mode Backspace erases the last character — one Unicode
+/// scalar — from the pending line: both UTF-16 units of an astral character
+/// (before, it deleted one unit and left half a surrogate pair), and a combining
+/// mark alone (`e` + U+0301 leaves `e`). Driven on the transcript's and the TUI
+/// view's `keyDown:` in `io::readLine`'s line mode (0), whose commit writes the
+/// line to the pipe.
+#[test]
+fn macos_line_mode_backspace_erases_one_scalar() {
+    let typed = |text: &str| MacKey {
+        characters: text.encode_utf16().collect(),
+        ignoring_modifiers: None,
+        key_code: appkit::KVK_ANSI_A,
+        modifier_flags: 0,
+        repeat: false,
+    };
+    let keys = [
+        typed("a"),
+        typed("\u{1F600}"),
+        typed("\u{7f}"),
+        typed("e"),
+        typed("\u{301}"),
+        typed("\u{7f}"),
+        typed("\r"),
+    ];
+    let line_editors: Vec<MacSurface> = mac_surfaces()
+        .into_iter()
+        .filter(|s| {
+            s.key_down == "_mfb_macapp_key_down" || s.key_down == "_mfb_macapp_term_keyDown"
+        })
+        .collect();
+    assert_eq!(line_editors.len(), 2, "the transcript and the TUI view");
+    for surface in line_editors {
+        let mut machine = Machine::new(surface.ncode);
+        let mut model = MacModel::new();
+        model.mode = 0;
+        let view = model.object(&mut machine, MacObject::View);
+        for key in &keys {
+            let event = model.event(&mut machine, key, appkit::KEY_DOWN);
+            machine.call(&surface.key_down, &[view, 0, event], &mut model);
+        }
+        assert_eq!(
+            String::from_utf8_lossy(&model.written),
+            "ae\n",
+            "macOS {} ({})",
+            surface.class,
+            surface.key_down
         );
     }
 }
