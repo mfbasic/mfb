@@ -698,6 +698,24 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::LOAD_STORE_PAIRS,
         },
         Row {
+            name: "Instruction combining (machine)",
+            level: 1,
+            stage: "machine",
+            summary: "On AArch64, turns two adjacent instructions into the one \
+                      the processor has for the pair, when the register between \
+                      them is not used again: an address computed and then \
+                      dereferenced becomes the load or store's own offset or \
+                      register index; a shift feeding an add or subtract \
+                      becomes a shifted operand; a multiply feeding an add or \
+                      subtract becomes `madd`/`msub`; a shift and a mask \
+                      become a bitfield extract (`ubfx`, `sbfx`, `ubfiz`, \
+                      `sbfiz`); and a branch around one increment or negation, \
+                      or a select of one, becomes `csinc`/`csneg`. Only \
+                      instructions already next to each other are combined. \
+                      AArch64 only.",
+            counter: &stats::COMBINED_FORMS,
+        },
+        Row {
             name: "Compare-with-zero branch (cbz/cbnz) formation",
             level: 1,
             stage: "machine",

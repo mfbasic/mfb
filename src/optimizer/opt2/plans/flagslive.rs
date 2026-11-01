@@ -59,6 +59,9 @@ pub(crate) fn reads_flags(op: CodeOp) -> bool {
                 // plan-171-D: the conditional set/select read the flags too.
                 | CodeOp::Cset
                 | CodeOp::Csel
+                // plan-171-G: and so do the conditional increment/negate.
+                | CodeOp::Csinc
+                | CodeOp::Csneg
         )
 }
 

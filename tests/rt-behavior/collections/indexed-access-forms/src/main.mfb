@@ -1,0 +1,103 @@
+IMPORT io
+IMPORT collections
+
+' plan-171-G: on AArch64 an address computed into a register and then
+' dereferenced folds into the access (`ldr x, [b, i, lsl #3]`, or `[b, #o+k]`
+' for a constant offset). Each loop below reads or writes Lists of Integer,
+' Byte and Float at every index, record fields at increasing offsets, and a
+' nested list, and prints a checksum, so a wrong base, index, scale or offset
+' prints a different number.
+
+MUT hits AS Integer = 0
+MUT weight AS Integer = 3
+
+' Globals live at fixed offsets from the globals base: each access is the
+' base plus a constant, which folds into the load or store.
+FUNC bump(by AS Integer) AS Integer
+  hits = hits + by * weight
+  weight = weight + 1
+  RETURN hits
+END FUNC
+
+TYPE Point
+  x AS Integer
+  y AS Integer
+  z AS Integer
+  w AS Float
+END TYPE
+
+FUNC sumInts(xs AS List OF Integer) AS Integer
+  MUT total AS Integer = 0
+  FOR i = 0 TO len(xs) - 1
+    total = total + collections::get(xs, i) * (i + 1)
+  NEXT
+  RETURN total
+END FUNC
+
+FUNC sumBytes(xs AS List OF Byte) AS Integer
+  MUT total AS Integer = 0
+  FOR i = 0 TO len(xs) - 1
+    total = total + toInt(collections::get(xs, i)) * (i + 3)
+  NEXT
+  RETURN total
+END FUNC
+
+FUNC sumFloats(xs AS List OF Float) AS Float
+  MUT total AS Float = 0.0
+  FOR i = 0 TO len(xs) - 1
+    total = total + collections::get(xs, i) * toFloat(i + 1)
+  NEXT
+  RETURN total
+END FUNC
+
+FUNC fields(ps AS List OF Point) AS Integer
+  MUT total AS Integer = 0
+  FOR EACH p IN ps
+    total = total + p.x + 3 * p.y + 5 * p.z + toInt(p.w)
+  NEXT
+  RETURN total
+END FUNC
+
+FUNC grid(rows AS List OF List OF Integer) AS Integer
+  MUT total AS Integer = 0
+  FOR r = 0 TO len(rows) - 1
+    FOR c = 0 TO len(collections::get(rows, r)) - 1
+      total = total + collections::get(collections::get(rows, r), c) * (r * 7 + c)
+    NEXT
+  NEXT
+  RETURN total
+END FUNC
+
+FUNC main AS Integer
+  MUT ints AS List OF Integer = []
+  MUT bytes AS List OF Byte = []
+  MUT floats AS List OF Float = []
+  MUT points AS List OF Point = []
+  MUT rows AS List OF List OF Integer = []
+  FOR i = 0 TO 40
+    ints = collections::append(ints, i * i - 17)
+    bytes = collections::append(bytes, toByte((i * 37) MOD 256))
+    floats = collections::append(floats, toFloat(i) / 4.0)
+    points = collections::append(points, Point[x := i, y := i * 2 - 5, z := 100 - i, w := toFloat(i) * 1.5])
+  NEXT
+  FOR r = 0 TO 5
+    MUT row AS List OF Integer = []
+    FOR c = 0 TO r + 2
+      row = collections::append(row, r * 10 + c)
+    NEXT
+    rows = collections::append(rows, row)
+  NEXT
+  ints = collections::set(ints, 7, 12345)
+  bytes = collections::set(bytes, 9, toByte(250))
+  floats = collections::set(floats, 3, 2.75)
+  io::print(toString(sumInts(ints)))
+  io::print(toString(sumBytes(bytes)))
+  io::print(toString(sumFloats(floats)))
+  io::print(toString(fields(points)))
+  io::print(toString(grid(rows)))
+  LET literal AS List OF Integer = [5, -3, 1 + 1, 40, 9001]
+  FOR EACH v IN literal
+    io::print(toString(bump(v)))
+  NEXT
+  RETURN 0
+END FUNC

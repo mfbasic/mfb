@@ -327,6 +327,129 @@ def select_shapes(instructions, counts):
             counts["select_diamond"] += 1
 
 
+# plan-171-G: the combine row's shapes. A register-role field of the dump is any
+# field but these (the prototype's rule); `temp_dead_after` treats anything it
+# cannot see through as a read.
+COMBINE_NONREG = ("op", "dst", "target", "name", "offset", "imm", "shift", "value", "symbol",
+                  "cc", "type", "case")
+COMBINE_LOADS = {"ldr_u64": 8, "ldr_u32": 4, "ldr_u16": 2, "ldr_u8": 1, "ldr_d": 8}
+COMBINE_STORES = {"str_u64": 8, "str_u32": 4, "str_u16": 2, "str_u8": 1, "str_d": 8}
+CALLER_SAVED_AARCH64 = {"x%d" % i for i in range(0, 19)}
+COMBINE_CONDS = {"eq", "ne", "lt", "ge", "gt", "le", "lo", "hs", "hi", "ls"}
+
+
+def reads_register(ins, register):
+    return any(v == register for k, v in ins.items() if k not in COMBINE_NONREG)
+
+
+def temp_dead_after(instructions, k, register):
+    """Whether `register` is dead after instruction k by a straight-line scan:
+    a read before a write is live; a call kills only the caller-saved set (and
+    reads everything else); `ret`, a label or any branch counts as live."""
+    for ins in instructions[k + 1:k + 41]:
+        if reads_register(ins, register):
+            return False
+        if ins.get("dst") == register:
+            return True
+        op = ins["op"]
+        if op in ("bl", "blr"):
+            return False
+        if op in ("ret", "label", "b", "br_table") or op in TERMINATORS:
+            return False
+    return False
+
+
+def low_mask_width(value):
+    v = bits64(value)
+    if v is None or v == 0 or v & (v + 1):
+        return None
+    return v.bit_length()
+
+
+def combine_candidates(instructions, counts):
+    """`combine_*` (plan-171-G section 4.2): adjacent pairs the AArch64 combine
+    row may rewrite into one instruction, each with its temporary dead after."""
+    n = len(instructions)
+    sp = ("sp", "raw_sp")
+    references = Counter()
+    for ins in instructions:
+        for key, value in ins.items():
+            if key in ("target", "case"):
+                references[value] += 1
+    for k in range(n - 1):
+        a, b = instructions[k], instructions[k + 1]
+        op, t = a["op"], a.get("dst")
+        access = b["op"] in COMBINE_LOADS or b["op"] in COMBINE_STORES
+        size = COMBINE_LOADS.get(b["op"]) or COMBINE_STORES.get(b["op"])
+        is_load = b["op"] in COMBINE_LOADS
+        if access and b.get("base") == t and t not in sp:
+            dead = (is_load and b.get("dst") == t) or temp_dead_after(instructions, k + 1, t)
+            stored_temp = not is_load and b.get("src") == t
+            offset = numeric(b.get("offset"))
+            if dead and not stored_temp and offset is not None:
+                if op in ("add_imm", "sub_imm"):
+                    imm = numeric(a.get("imm"))
+                    new = offset + imm if op == "add_imm" else offset - imm
+                    if imm is not None and 0 <= new < 4096 * size and new % size == 0:
+                        counts["combine_offset_fold"] += 1
+                if op == "add" and offset == 0 and (a.get("lhs") not in sp + ("xzr",)
+                                                    or a.get("rhs") not in sp + ("xzr",)):
+                    shift = instructions[k - 1] if k > 0 else {}
+                    scaled = (shift.get("op") == "lsl_imm"
+                              and numeric(shift.get("shift")) == size.bit_length() - 1
+                              and size > 1 and shift.get("dst") in (a.get("lhs"), a.get("rhs"))
+                              and shift.get("dst") != t
+                              and temp_dead_after(instructions, k + 1, shift.get("dst")))
+                    counts["combine_register_offset_scaled" if scaled
+                           else "combine_register_offset"] += 1
+        if op in ("lsl_imm", "lsr_imm", "asr_imm") and b["op"] in ("add", "sub"):
+            other = b.get("lhs") if b.get("rhs") == t else (b.get("rhs") if b["op"] == "add" and b.get("lhs") == t else None)
+            if other is not None and other != t and not ({b.get("dst"), other, a.get("src")} & set(sp)) \
+                    and (b.get("dst") == t or temp_dead_after(instructions, k + 1, t)):
+                counts["combine_shifted_operand"] += 1
+        if op == "mul" and b["op"] in ("add", "sub"):
+            other = b.get("lhs") if b.get("rhs") == t else (b.get("rhs") if b["op"] == "add" and b.get("lhs") == t else None)
+            if other is not None and other != t and other not in sp \
+                    and (b.get("dst") == t or temp_dead_after(instructions, k + 1, t)):
+                counts["combine_multiply_add"] += 1
+        if op in ("lsr_imm", "asr_imm") and b["op"] == "and_imm" and b.get("src") == t:
+            width, shift = low_mask_width(b.get("imm")), numeric(a.get("shift"))
+            if width is not None and shift is not None and shift + width <= 64 \
+                    and (b.get("dst") == t or temp_dead_after(instructions, k + 1, t)):
+                counts["combine_bitfield_extract"] += 1
+        if op == "lsl_imm" and b["op"] in ("lsr_imm", "asr_imm") and b.get("src") == t \
+                and (b.get("dst") == t or temp_dead_after(instructions, k + 1, t)):
+            counts["combine_bitfield_shift_pair"] += 1
+        if op.startswith("b.") and op[2:] in COMBINE_CONDS and k + 2 < n \
+                and instructions[k + 2]["op"] == "label" \
+                and instructions[k + 2].get("name") == a.get("target") \
+                and references[a.get("target")] == 1:
+            if b["op"] == "add_imm" and b.get("dst") == b.get("src") and b.get("imm") == "1":
+                counts["combine_increment_triangle"] += 1
+            if b["op"] == "sub" and b.get("lhs") == "xzr" and b.get("rhs") == b.get("dst"):
+                counts["combine_negate_triangle"] += 1
+        if op == "cset" and b["op"] == "add" and t in (b.get("lhs"), b.get("rhs")) \
+                and b.get("lhs") != b.get("rhs") \
+                and (b.get("dst") == t or temp_dead_after(instructions, k + 1, t)):
+            counts["combine_set_add"] += 1
+        if b["op"] == "csel" and b.get("cc") in COMBINE_CONDS:
+            for p, q in ((b.get("lhs"), b.get("rhs")), (b.get("rhs"), b.get("lhs"))):
+                found = False
+                for j in range(k, max(-1, k - 41), -1):
+                    d = instructions[j]
+                    if d["op"] == "label" or d["op"] in TERMINATORS:
+                        break
+                    if d.get("dst") == p:
+                        found = ((d["op"] == "add_imm" and d.get("src") == q and d.get("imm") == "1")
+                                 or (d["op"] == "sub" and d.get("lhs") == "xzr" and d.get("rhs") == q))
+                        if found and any(instructions[m].get("dst") == q for m in range(j + 1, k + 1)):
+                            found = False
+                        break
+                if found and (b.get("dst") == p or temp_dead_after(instructions, k + 1, p)):
+                    counts["combine_select_increment_negate"] += 1
+                    break
+
+
 def census_function(instructions, arch=None):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
@@ -457,6 +580,8 @@ def census_function(instructions, arch=None):
             counts["move_diamond"] += 1
     set_then_branch(instructions, counts)
     select_shapes(instructions, counts)
+    if arch == "aarch64":
+        combine_candidates(instructions, counts)
     k = 0
     while k < n - 1:
         run, register = 0, None

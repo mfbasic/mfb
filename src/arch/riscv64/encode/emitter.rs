@@ -404,6 +404,15 @@ impl Encoder {
                         | opcode,
                 )
             }
+            // plan-171-G: the combined forms, produced only for a backend that
+            // `supports_combined_forms` (riscv64 answers `false`).
+            "ldr_u64_idx" | "ldr_u32_idx" | "ldr_u16_idx" | "ldr_u8_idx" | "ldr_d_idx"
+            | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx"
+            | "add_shift" | "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz"
+            | "csinc" | "csneg" => Err(format!(
+                "{} is AArch64-only; the combine row never produces it here",
+                instruction.op.mnemonic()
+            )),
             other => Err(format!(
                 "rv64 encoder does not yet support instruction '{other}' (deferred to a later phase)"
             )),

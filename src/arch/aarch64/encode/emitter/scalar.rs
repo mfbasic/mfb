@@ -570,7 +570,7 @@ impl Encoder {
 }
 
 /// The A64 4-bit condition field of a [`crate::arch::ops::CondCode`].
-fn condition_bits(cc: crate::arch::ops::CondCode) -> u32 {
+pub(super) fn condition_bits(cc: crate::arch::ops::CondCode) -> u32 {
     use crate::arch::ops::CondCode;
     match cc {
         CondCode::Eq => 0x0,

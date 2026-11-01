@@ -89,6 +89,13 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `Cmp` | `cmp` | `lhs`,`rhs` | `0xEB00001F` | `subs xzr,Rn,Rm` |
 | `Cset` | `cset` | `dst`,`cc` | `0x9A9F07E0` | `csinc Xd,XZR,XZR,!cc`; see *Worked encodings* (plan-171-D) |
 | `Csel` | `csel` | `dst`,`lhs`,`rhs`,`cc` | `0x9A800000` | `csel Xd,Xn(lhs),Xm(rhs),cc` |
+| `Csinc` | `csinc` | `dst`,`lhs`,`rhs`,`cc` | `0x9A800400` | `dst = cc ? lhs : rhs+1`; see *Worked encodings* (plan-171-G) |
+| `Csneg` | `csneg` | `dst`,`lhs`,`rhs`,`cc` | `0xDA800400` | `dst = cc ? lhs : −rhs` |
+| `AddShift` | `add_shift` | `dst`,`lhs`,`rhs`,`kind`,`shift` | `0x8B000000` | `add Xd,Xn,Xm,<kind> #shift`; `kind` `lsl`/`lsr`/`asr` = bits[23:22] 0/1/2, `shift` 1–63 = bits[15:10] |
+| `SubShift` | `sub_shift` | `dst`,`lhs`,`rhs`,`kind`,`shift` | `0xCB000000` | as `add_shift` |
+| `Madd` | `madd` | `dst`,`lhs`,`rhs`,`addend` | `0x9B000000` | `dst = addend + lhs*rhs`; `Ra=bits[14:10]` |
+| `Ubfx` `Sbfx` | `ubfx` `sbfx` | `dst`,`src`,`lsb`,`width` | `0xD3400000` / `0x93400000` | `ubfm`/`sbfm` `immr=lsb`, `imms=lsb+width−1`; `width` ≥ 1, `lsb+width` ≤ 64 |
+| `Ubfiz` `Sbfiz` | `ubfiz` `sbfiz` | `dst`,`src`,`lsb`,`width` | `0xD3400000` / `0x93400000` | `immr=(64−lsb) mod 64`, `imms=width−1`; same ranges |
 | `BranchEq` | `b.eq` | `target` | `0x54000000` | cond=`0`; `imm19<<5`; label-patched |
 | `BranchNe` | `b.ne` | `target` | `0x54000001` | cond=`1` |
 | `BranchGe` | `b.ge` | `target` | `0x5400000A` | cond=`a` |
@@ -121,6 +128,8 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `StrU8` | `str_u8` | `src`,`base`,`offset` | `0x39000000` | scale 1 |
 | `Stp` | `stp` | `src`,`src2`,`base`,`offset`,`addressing`,`width` | `0xA9000000` X / `0xAD000000` Q | store pair; `src=Rt` (lower address), `src2=Rt2=bits[14:10]`; see *Worked encodings* |
 | `Ldp` | `ldp` | `dst`,`dst2`,`base`,`offset`,`addressing`,`width` | `0xA9400000` X / `0xAD400000` Q | load pair; `dst=Rt` (lower address), `dst2=Rt2` |
+| `LdrU64Idx` … `LdrDIdx` | `ldr_u64_idx` `ldr_u32_idx` `ldr_u16_idx` `ldr_u8_idx` `ldr_d_idx` | `dst`,`base`,`idx`,`scaled` | `0xF8606800` `0xB8606800` `0x78606800` `0x38606800` `0xFC606800` | register offset `[Xn, Xm{, lsl #log2(size)}]` (`option=011`, `S=scaled`=bit12); `Rn` may be `sp`, `idx` may not; no scaled byte form (plan-171-G) |
+| `StrU64Idx` … `StrDIdx` | `str_u64_idx` `str_u32_idx` `str_u16_idx` `str_u8_idx` `str_d_idx` | `src`,`base`,`idx`,`scaled` | `0xF8206800` `0xB8206800` `0x78206800` `0x38206800` `0xFC206800` | as the loads |
 | `MrsDczid` | `mrs_dczid` | `dst` | `0xD53B00E0` | `mrs Xt, DCZID_EL0`; the program entry's `dc zva` block-size probe (plan-183-A) |
 | `DcZva` | `dc_zva` | `base` | `0xD50B7420` | `dc zva, Xt` (`sys #3,C7,C4,#1`); the arena zero fill's block zero |
 | `Adrp` | `adrp` | `dst`,`symbol` | `0x90000000` | emits a `page21` relocation |
@@ -403,6 +412,33 @@ Both read the flags and write none; they always follow their `cmp`/`cmp_imm`
 (see `mfb spec architecture mir-instruction-set`). The words are pinned against
 Apple clang's assembler.
 [[src/arch/aarch64/encode/tests/conditional.rs:encodes_every_condition_of_cset_as_clang_does]]
+
+### Combined forms — `csinc`, shifted operands, `madd`, bitfields, register offsets
+
+The combine row (`mfb spec architecture native`) forms these after
+`finalize_frame`, on AArch64 only (plan-171-G); each is one word and refuses a
+field out of range. `csinc`/`csneg Xd, Xn, Xm, cc` are `0x9A800400`/`0xDA800400 |
+(Rm << 16) | (cond << 12) | (Rn << 5) | Rd` (`cond` as for `csel`), reading the
+flags and writing none. The shifted-register `add`/`sub` put the shift kind in
+bits[23:22] and the amount in bits[15:10]; register 31 is XZR in every field of
+these, `madd` and the bitfield forms, so an `sp`-spelled operand is refused. A
+register-offset access is `size 111 0 00 opc 1 Rm 011 S 10 Rn Rt`: `Rn` = 31 is
+the stack pointer (a stack base is legal) and `Rm` = 31 is XZR (an `sp` index is
+refused).
+[[src/arch/aarch64/encode/emitter/combined.rs:register_offset_word]]
+
+```text
+add_shift x0, x1, x2, lsr #63   0x8B000000 | (1 << 22) | (2 << 16) | (63 << 10) | (1 << 5) | 0 = 0x8B42FC20
+madd x0, x1, x2, x3             0x9B000000 | (2 << 16) | (3 << 10) | (1 << 5) | 0             = 0x9B020C20
+ubfx x0, x1, #8, #8             0xD3400000 | (8 << 16) | (15 << 10) | (1 << 5) | 0            = 0xD3483C20
+ldr_u64_idx x3, [sp, x2, lsl]   0xF8606800 | (2 << 16) | (1 << 12) | (31 << 5) | 3            = 0xF8627BE3
+csinc x0, x1, x2, lt            0x9A800400 | (2 << 16) | (11 << 12) | (1 << 5) | 0            = 0x9A82B420
+```
+
+A `ubfx` with `lsb+width` = 64 is the word of `lsr`, and an `sbfx` the word of
+`asr`; the disassembler prints the alias. The words are pinned against Apple
+clang's assembler and the decoder's spelling against lldb.
+[[src/arch/aarch64/encode/tests/combined_forms.rs:encodes_bitfield_extracts_up_to_lsb_plus_width_64]]
 
 ### `br_table` — jump-table dispatch
 

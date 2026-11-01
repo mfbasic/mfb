@@ -37,6 +37,7 @@ pub(crate) mod adce;
 pub(crate) mod branches;
 pub(crate) mod cbranch;
 pub(crate) mod checks;
+pub(crate) mod combine;
 pub(crate) mod constant_folding;
 pub(crate) mod constprop;
 pub(crate) mod copyprop;

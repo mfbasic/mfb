@@ -145,6 +145,23 @@ impl CodeInstruction {
             CodeOp::Cmp => &["lhs", "rhs"],
             CodeOp::Cset => &["dst", "cc"],
             CodeOp::Csel => &["dst", "lhs", "rhs", "cc"],
+            // plan-171-G: the AArch64 combined forms (`opt2::combine`).
+            CodeOp::Csinc | CodeOp::Csneg => &["dst", "lhs", "rhs", "cc"],
+            CodeOp::AddShift | CodeOp::SubShift => &["dst", "lhs", "rhs", "kind", "shift"],
+            CodeOp::Madd => &["dst", "lhs", "rhs", "addend"],
+            CodeOp::Ubfx | CodeOp::Sbfx | CodeOp::Ubfiz | CodeOp::Sbfiz => {
+                &["dst", "src", "lsb", "width"]
+            }
+            CodeOp::LdrU64Idx
+            | CodeOp::LdrU32Idx
+            | CodeOp::LdrU16Idx
+            | CodeOp::LdrU8Idx
+            | CodeOp::LdrDIdx => &["dst", "base", "idx", "scaled"],
+            CodeOp::StrU64Idx
+            | CodeOp::StrU32Idx
+            | CodeOp::StrU16Idx
+            | CodeOp::StrU8Idx
+            | CodeOp::StrDIdx => &["src", "base", "idx", "scaled"],
             CodeOp::BranchEq
             | CodeOp::BranchNe
             | CodeOp::BranchGe

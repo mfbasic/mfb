@@ -105,6 +105,18 @@ pub(crate) fn flag_preserving(instruction: &CodeInstruction) -> bool {
         // plan-171-D: they read the flags and write none — AArch64 `csinc`/
         // `csel`; x86-64 `setcc`, `movzx`, `mov`, `cmovcc`.
         CodeOp::Cset | CodeOp::Csel => true,
+        // plan-171-G: the AArch64 combined forms write no flags (`add`/`sub`
+        // without `S`, `madd`, UBFM/SBFM; `csinc`/`csneg` read them like `csel`).
+        // The register-offset accesses are `ldr`/`str`, below.
+        CodeOp::AddShift
+        | CodeOp::SubShift
+        | CodeOp::Madd
+        | CodeOp::Ubfx
+        | CodeOp::Sbfx
+        | CodeOp::Ubfiz
+        | CodeOp::Sbfiz
+        | CodeOp::Csinc
+        | CodeOp::Csneg => true,
         // plan-171-B: read no flags, but x86-64 encodes `tbz`/`tbnz` as
         // `test`/`bt` + `jcc`, which write EFLAGS — not portable.
         CodeOp::Cbz | CodeOp::Cbnz | CodeOp::Tbz | CodeOp::Tbnz => false,
