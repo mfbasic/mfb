@@ -338,3 +338,96 @@ PKCS#1, RSA PKCS#8, RSA-PSS, EC P-256 / P-384 / P-521 in SEC1 and PKCS#8, Ed2551
 (what works everywhere, what does not) before the implementation; the supported set is then exactly what works on
 all three (parity rule). Implementation as ruled: MFBASIC helper for classification/re-encoding; Windows key from an
 in-memory PFX (`PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`).
+
+## Measured key matrix (bs27-agent-j, 2026-10-31)
+
+Measurement only, no code changed. Every candidate key was served by each OS's own TLS server stack, called
+the way MFBASIC's listener calls it. "TLS1.2/1.3" means a client forced to that version completed the
+handshake and read the server's `pong`.
+
+Keys: `/tmp/bs27j/genkeys.sh /tmp/bs27j/keys` (openssl 3.6.2; self-signed, SAN `IP:127.0.0.1,DNS:localhost`,
+EKU serverAuth). The PKCS#1 and SEC1 files are the same key as the PKCS#8 file (`openssl rsa -traditional`,
+`openssl ec`). The SEC1 files carry `[0]` named-curve params and `[1]` pubkey (checked with `openssl asn1parse`).
+The macOS conversions are `rsa4096.p1.key` and `pss.p1.key`. `pss.p1.key` is the `-traditional` output with its
+`RSA-PSS PRIVATE KEY` label changed to `RSA PRIVATE KEY` (`openssl rsa -check` says "RSA key ok").
+Windows PFXs: `openssl pkcs12 -export -inkey <k>.p8.key -in <k>.crt -passout pass:x` (PBES2/AES-256-CBC). A
+PFX holds the key material, not the PEM encoding, so the Windows result is per key type. Each PKCS#1, SEC1 and
+PKCS#8 row shares one PFX.
+
+| key / encoding | macOS: imports as-is (`SecItemImport`, NULL fmt) | macOS: serves (after conversion) | Linux (OpenSSL 3.0.22): serves | Windows: serves, in-memory PFX (`PKCS12_NO_PERSIST_KEY`, the ruled route) | Windows control: serves, key persisted in user store | supported everywhere |
+| --- | --- | --- | --- | --- | --- | --- |
+| RSA-2048 PKCS#1 | yes (0) | yes, as-is: TLS1.2 + TLS1.3 | yes 1.2 + 1.3 | **no**: `AcquireCredentialsHandleW` `0x8009030E` SEC_E_NO_CREDENTIALS | yes 1.2 + 1.3 | only with a persisted Windows key |
+| RSA-2048 PKCS#8 | yes (0) | yes, as-is: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (same `0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| RSA-4096 PKCS#8 | yes (0) | yes, as-is (and as PKCS#1): 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| RSA-PSS PKCS#8 | no: `-25257` errSecUnknownFormat | **no**: PKCS#1 form imports and `SecIdentityCreate` succeeds, but every handshake fails `-9810` errSSLInternal (client: `write:errno=54`) | yes 1.2 + 1.3 | **no**: PFX import `0x80090005` NTE_BAD_DATA; CNG `NCryptImportKey(PKCS8_PRIVATEKEY)` `0x80090008` NTE_BAD_ALGID | no: `0x8009030D` SEC_E_UNKNOWN_CREDENTIALS | **no** |
+| EC P-256 SEC1 | yes (0) | yes, as-is: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-256 PKCS#8 | no: `-25257` | yes, as SEC1: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`; CNG PKCS#8 import ok, `ECDH_P256`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-384 SEC1 | yes (0) | yes, as-is: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-384 PKCS#8 | no: `-25257` | yes, as SEC1: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`; CNG import ok) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-521 SEC1 | yes (0) | **partial**: TLS1.2 only, and only when the client does not pick ECDSA+SHA512. TLS1.3 fails 10/10: the client reports `tls_process_cert_verify:bad signature` on `ecdsa_secp521r1_sha512` (server `-9846`). TLS1.2 with `-sigalgs ECDSA+SHA512` fails 5/5 (`tls_process_key_exchange:bad signature`) | yes 1.2 + 1.3 | **no** (`0x8009030E`) | **partial**: TLS1.3 only. TLS1.2 fails "do not possess a common algorithm" (`Get-TlsEccCurve`: curve25519, NistP256, NistP384, no P-521) | **no** (no TLS version works on both macOS and Windows) |
+| EC P-521 PKCS#8 | no: `-25257` | as P-521 SEC1 | yes 1.2 + 1.3 | **no** (`0x8009030E`; CNG import ok) | as above | **no** |
+| Ed25519 PKCS#8 | no: `-25257` | **no**: no conversion target (Security.framework has no Ed25519 `SecKey` type, see above) | yes 1.2 + 1.3 | **no**: PFX import `0x80090005`; CNG `0x80090008` | no: `0x8009030D` | **no** |
+| Ed448 PKCS#8 | no: `-25257` | **no**: no conversion target | yes 1.2 + 1.3 | **no**: PFX import `0x80090005`; CNG `0x80090008` | no: `0x8009030D` | **no** |
+
+**Supported everywhere:** nothing through the ruled Windows route. If Windows uses a persisted key (main's
+approach, which needs a loaded user profile, bug-1137), the set is RSA-2048/RSA-4096 (PKCS#1 and PKCS#8) and
+EC P-256/P-384 (SEC1, plus PKCS#8 converted to SEC1 on macOS). P-521, RSA-PSS, Ed25519 and Ed448 do not work on
+all three targets under either route.
+
+Findings that change the earlier sections:
+1. **The in-memory PFX does not serve on Windows. The coordinator's conclusion 2 above was contaminated.**
+   `pfxprobe.ps1` runs flags 0 (persisted) and then flags 32 (`EphemeralKeySet`) on the same PFX in one process.
+   .NET Framework's SslStream caches the server credential per certificate inside the process, so the flags-32
+   run reused the flags-0 credential. Evidence: `order.ps1 p256 32,32` fails twice with "No credentials are
+   available". `order.ps1 p256 0,32` serves twice. `order.ps1 p384 32,0,32` gives fail, serve, serve. In a fresh
+   process, bs26h's own `p521.pfx` with flags 32 also fails. The raw SSPI probe (no .NET, MFBASIC's
+   `SCHANNEL_CRED` v4) shows the cause: `PFXImportCertStore(0x8000)` (also `0x8200` with `PKCS12_ALWAYS_CNG_KSP`)
+   leads to `AcquireCredentialsHandleW` = `0x8009030E` for every key type. `PFXImportCertStore(0)` (persisted)
+   gives `ACH ok; ASC OK`. Measured with `test` logged in at the console (`query session`: `console test 1 Active`).
+2. **macOS signs P-521 handshakes incorrectly with SHA-512.** OpenSSL rejects the CertificateVerify or
+   ServerKeyExchange signature as "bad signature" every time. Network.framework's own client (`cli.c`) also fails
+   TLS1.3 against it, with `-9824`. Positive controls: `openssl s_server` with the same `p521.sec1.key` serves
+   TLS1.3 with `ecdsa_secp521r1_sha512` and TLS1.2 with ECDSA+SHA512, and the client verifies both.
+   `SecKeyCreateSignature` with this key verifies under `openssl dgst -verify` for SHA-256, SHA-384 and SHA-512
+   (`sign.c`, 3 runs each). So the fault is in Apple's TLS signing path, not in the key or `SecKey`. The default
+   TLS1.2 handshake works only because OpenSSL offers `ecdsa_secp256r1_sha256` first.
+3. **Windows serves P-521 only over TLS1.3. Main's Windows listener cannot serve TLS1.3 at all.** Windows
+   leaves NistP521 out of the default ECC curve list. Main's `gen_schannel_server.rs` builds a `SCHANNEL_CRED` v4
+   pinned to `SP_PROT_TLS1_2_SERVER`. With that struct and grbit 0, a TLS1.3 client fails `0x80090331`
+   SEC_E_ALGORITHM_MISMATCH for every key (`rawsspi.ps1 <k> 0 0 12288`). The SslStream runs that did negotiate
+   TLS1.3 used .NET's own credential setup.
+4. RSA-PSS (id-RSASSA-PSS SPKI) is a Linux-only key. Windows cannot load it and macOS cannot serve it.
+
+Probes and exact commands (all files outside the repo; Windows copies in `C:\Users\test\bs27j`):
+- macOS 15.8.1 (24H32) aarch64: `/tmp/bs27j/macprobe/srv.c`. It makes MFBASIC's listener calls:
+  `SecItemImport(data, NULL, NULL, NULL, 0, NULL, NULL, &items)` for the cert and the key,
+  `SecIdentityCreate(NULL, cert, key)`, `sec_identity_create`, then `nw_parameters_create_secure_tcp` with
+  `sec_protocol_options_set_local_identity`, then `nw_listener`, and writes `pong`. Build:
+  `clang -O1 -o srv srv.c -framework Security -framework Network -framework CoreFoundation`. Run:
+  `/tmp/bs27j/macprobe/all.sh > /tmp/bs27j/macprobe/result.txt`. It calls `run.sh <label> <crt> <key> <port>`,
+  which uses brew `openssl s_client -connect 127.0.0.1:<port> -tls1_2|-tls1_3 -servername localhost -ign_eof`.
+  P-521 detail: `srv p521.crt p521.sec1.key 19651 25` with 10x `s_client -tls1_3` and 5x
+  `s_client -tls1_2 -sigalgs ECDSA+SHA512|SHA384|SHA256|SHA1`. Signature control:
+  `/tmp/bs27j/macprobe/sign <sec1.pem> msg.bin <256|384|512> s.sig` checked with
+  `openssl dgst -sha<N> -verify <pub> -signature s.sig msg.bin`. Apple client: `/tmp/bs27j/macprobe/cli <port> <12|13>`.
+- Linux: `/tmp/bs27j/linprobe/srv.c`. It makes gen_openssl's calls: `TLS_server_method`,
+  `SSL_CTX_set_min_proto_version(TLS1_2)`, `SSL_CTX_use_certificate_chain_file`,
+  `SSL_CTX_use_PrivateKey_file(PEM)`, `SSL_CTX_check_private_key`, `SSL_accept`. Driver:
+  `/tmp/bs27j/linprobe/run.sh`, run as `docker run --rm -v /private/tmp/bs27j/keys:/work:ro -v /private/tmp/bs27j/linprobe:/probe:ro debian:bookworm-slim bash -c "apt-get update -qq && apt-get install -y -qq gcc libc6-dev libssl-dev openssl && /probe/run.sh"`.
+  Output is in `/tmp/bs27j/linprobe/result.txt` (24/24 `pong=1`).
+- Windows 11 10.0.26200 (box 206, plain ssh, console logon present), PowerShell 5.1 / .NET 4.8:
+  - `keyprobe.ps1 <name>`, one key per process. It runs the CNG `NCryptImportKey(PKCS8_PRIVATEKEY)` check and
+    four routes, each served by SslStream to an in-process SslStream client forced to Tls12 or Tls13: route A is
+    `EphemeralKeySet`; B is raw `PFXImportCertStore(0x8000)`; B2 is `0x8200`; P is flags 0, persisted. Run:
+    `for n in rsa2048 rsa4096 pss p256 p384 p521 ed25519 ed448; do ssh test@192.168.1.206 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\test\bs27j\keyprobe.ps1 $n"; done`.
+    Output: `/tmp/bs27j/winprobe/result.txt`.
+  - External OpenSSL client: `/tmp/bs27j/winprobe/winclient.sh <name> <32|0> <port>` starts `winserve.ps1` on 206
+    through `ssh -L <port>:127.0.0.1:<port>` and drives it with brew `openssl s_client -tls1_2/-tls1_3`. Output:
+    `/tmp/bs27j/winprobe/result-ext.txt`. The P-521 TLS1.2 "common algorithm" failure and the TLS1.3 success
+    with `ecdsa_secp521r1_sha512` come from here.
+  - Raw SSPI (MFBASIC's struct): `rawsspi.ps1 <name> <pfxflags 32768|0> <grbit 1024|0> <client 3072|12288>`.
+    Full matrix output: `/tmp/bs27j/winprobe/result-raw.txt`.
+  - Cache bisect: `order.ps1 <name> <flags,...>`. ECC curves: `powershell Get-TlsEccCurve`.
+  - Cleanup: the persisted (flags 0) raw runs and one orphaned `winserve.ps1` (killed) left key files in
+    `%APPDATA%\Microsoft\Crypto\{Keys,RSA}`. All 18 dated after 22:00 on 2026-10-31 were deleted. No scheduled
+    tasks were created.
