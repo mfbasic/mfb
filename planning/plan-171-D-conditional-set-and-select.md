@@ -355,6 +355,24 @@ Commit: afe5160cd
       first, before the build ramped up: `list (Dynamic)` `replace` 0.960 → 0.948,
       `drop` 0.966 → 0.900, `list (State-Fixed)` `find` 0.246 → 0.254 — the run-1
       regressions are gone. A clean full run is left for the parent to schedule.
+      Run 4 (parent, after the main merge and bug-1140's fix: base main's
+      `bf664e651`, new `019b364f1`): −O1 geomean 0.962 (median) / 0.965 (min)
+      over 470 rows; four rows slower on median and min — `list
+      (Record-Dynamic)` `mid` 0.789 → 1.147, `find` 0.638 → 0.895, `listchurn`
+      `prepend` 0.659 → 0.799, `parse` `csv` 1.901 → 2.13 ms. All four are code
+      placement (Correction 12): the timed functions' hot loops are the same
+      instruction words in both binaries, and moving them without changing them
+      moves the time on both compilers alike. Reproduced alone (a 4-row driver,
+      `/tmp/r171d/{base,new}.O1.out --run 50`, three interleaved pairs, load
+      3.8–4.2): `find` 0.666/0.666/0.666 → 0.916/0.917/0.889, `prepend`
+      0.656/0.654/0.657 → 0.801/0.798/0.801; `mid` 0.819 → 0.82 and `csv`
+      2.21/2.18/2.11 → 2.12/2.11/2.50 do not reproduce (their full-binary
+      difference is placement too). The one codegen defect found on the way,
+      csv's `done = FALSE` materializing its literal, is fixed (`23d44965c`).
+      A full −O1 run with the fixed compiler is not yet recorded: the host stayed
+      at load 6–85 (other sessions' builds and test suites) for the 90 minutes
+      after the fix's gates; the full binaries are built for it
+      (`/tmp/r171d/full-{base,new,fix}.O1.out`, `/tmp/r171d-tools/full.sh`).
 
 Acceptance: those builtins and comparison values contain no branch on AArch64/x86;
 all outputs and the `abs` trap unchanged on five targets.
@@ -545,6 +563,46 @@ Commit: —
     passed; `test-accept.sh` 1763 passed; 2226 verdicts identical to the base;
     2229 filtered (`integer-compare-values`, `min-max-abs-clamp-select`,
     `rt-behavior/control-flow`): 28 of 28 pass with both compilers.
+12. **Run 4's four slower rows are placement, and a Boolean literal lost its
+    immediate.** The timed copies (`test_lrd_find$own2`, `…_mid$own2`,
+    `test_listchurn_prepend$own2`, `test_parse_csv$own2`, the ones `main`
+    calls) differ from the base only in the FOR condition's step-sign diamonds,
+    now `cmp; cset` (once per outer iteration; `-ncode` diff with sp offsets
+    and label numbers masked). The hot loops — `find`'s `list_find_item_loop`
+    (27 words) and `prepend`'s `prepend_inplace_shift_data_bwloop` (13) — are
+    the same instruction words in both binaries (`otool -tvj`), and every
+    runtime helper is identical. Padding proof (`/tmp/r171d-tools/mkpad.sh`:
+    K never-taken `IF n = …` in `buildStrRange`, 52 bytes each, which is not
+    in any timed region; K = 0..63 per compiler, 128 binaries, the two loops'
+    words identical in all 128): `find` follows the loop head's address — at
+    an address ≡ 0 mod 8 it is 0.646–0.673 ms, at ≡ 4 mod 8 0.890–0.917 ms, on
+    both compilers alike (16 pads each, three interleaved rounds); the base's
+    unpadded loop happens to sit at ≡ 0, the new one at ≡ 4. `prepend` is not
+    the loop's alignment (the base is 0.628–0.694 at all 64 pads, the new
+    0.665–0.714 at 13 of 64, 0.760–0.806 at most, 1.24 at K = 54) but its
+    placement against the rest of the function: K never-taken 448-byte `IF`s
+    inside the FOR body (`mkpadin.sh`, more instructions executed per
+    iteration) make the new compiler's `prepend` 0.632–0.660 at K = 1, 2, 4–7
+    against 0.78 at K = 0 and 3 (base 0.64–0.71 throughout). So neither is a
+    slower instruction; no codegen change can move them except by moving code.
+    `mid` and `csv` do not reproduce in the 4-row driver (0.819 → 0.82,
+    2.21/2.18/2.11 → 2.12/2.11/2.50 ms) and their hot code is likewise
+    unchanged, so their full-binary difference is placement too.
+    Reading `csv`'s scan loop found a real miss: `WHILE index < count AND done
+    = FALSE` lowered `done = FALSE` to `mov z, #0; cmp done, z; cset eq` —
+    Correction 5 gave the immediate form only to an Integer/Byte against `0`.
+    A Boolean against `FALSE`/`TRUE` is now `cmp b, #0|#1; cset` with no
+    right-operand slot (`23d44965c`; `rt_codegen_forms`
+    `boolean_literal_compares_use_the_immediate_form`, RED with the pre-fix
+    compiler; `boolLiterals` in `integer-compare-values`, whose output matches
+    main's compiler). Gate: 65 diffs over 13 fixtures, each classified by op
+    counts (`cmp` → `cmp_imm`, `mov_imm` Boolean falling, riscv64 `xori #0` →
+    `xor …, zero`, `b.ne` → `cbnz` where a branch now reads `cmp_imm #0`,
+    spill traffic of the dropped slot; four fixtures frame-offset-only),
+    regenerated, then `2426 golden(s) checked, 0 diff(s)`; `test-fast.sh` ok;
+    `cargo test --bin mfb` 6313 passed; `rt_codegen_forms` 15 passed,
+    `rt_regalloc_levels_agree` 5 passed; `test-accept.sh` 1767 passed;
+    `file_size_budget` 35 passed.
 
 ## Summary
 
