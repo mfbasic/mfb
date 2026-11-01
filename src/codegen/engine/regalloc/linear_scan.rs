@@ -33,18 +33,6 @@ use crate::target::shared::regmodel::{RegClass, RegisterModel};
 use super::analysis::{self, physical_busy, ClassModel, RegRef};
 use crate::optimizer::opt2::plans::mark::removable_op as mark_removable;
 
-/// A label name not yet used in this function, derived from `base` (bug-746).
-fn fresh_label(used: &mut std::collections::HashSet<String>, base: &str) -> String {
-    let mut name = base.to_string();
-    let mut n = 0usize;
-    while used.contains(&name) {
-        n += 1;
-        name = format!("{base}_{n}");
-    }
-    used.insert(name.clone());
-    name
-}
-
 pub(crate) struct RunResult {
     pub(crate) instructions: Vec<CodeInstruction>,
     pub(crate) spill_slot_count: usize,
@@ -858,54 +846,10 @@ pub(crate) fn run(
         }
         let mut substituted =
             substitute(instruction, class, &assignment, &scratch_for, class_model); // moves `instruction` (plan-84 Phase 3)
-                                                                                    // bug-746: a conditional branch that reads a register is a block
-                                                                                    // terminator with TWO successors (only rv64's `rv.br` names registers;
-                                                                                    // every flag-reading branch has no register operand, so never evicts).
-                                                                                    // The victim restore emitted after it runs on the fall-through edge only,
-                                                                                    // so split the taken edge: branch to a fresh label that restores the
-                                                                                    // victims and then jumps to the original target.
-        let taken_edge = if !evictions.is_empty()
-            && analysis::is_block_terminator(substituted.op)
-            && !analysis::is_unconditional_terminator(substituted.op)
-        {
-            let target = substituted
-                .get("target")
-                .expect("a conditional branch names its target");
-            let taken = fresh_label(&mut label_names, &format!("ra_evict_{i}_taken"));
-            let join = fresh_label(&mut label_names, &format!("ra_evict_{i}_join"));
-            for (name, operand) in substituted.fields.iter_mut() {
-                if *name == "target" {
-                    *operand = Operand::from(taken.as_str());
-                }
-            }
-            Some((target, taken, join))
-        } else {
-            None
-        };
-        // plan-171-F: a `br_table` that reads a register can evict too, and it
-        // has no fall-through at all — the restores emitted after it never run.
-        // Route each distinct `case` through its own restoring edge block.
-        let mut table_edges: Vec<(String, String)> = Vec::new();
-        if !evictions.is_empty() && substituted.op == CodeOp::BrTable {
-            for (name, operand) in substituted.fields.iter_mut() {
-                if *name != "case" {
-                    continue;
-                }
-                let target = operand.rendered().into_owned();
-                let edge = match table_edges.iter().find(|(original, _)| *original == target) {
-                    Some((_, edge)) => edge.clone(),
-                    None => {
-                        let edge = fresh_label(
-                            &mut label_names,
-                            &format!("ra_evict_{i}_case{}", table_edges.len()),
-                        );
-                        table_edges.push((target, edge.clone()));
-                        edge
-                    }
-                };
-                *operand = Operand::from(edge.as_str());
-            }
-        }
+                                                                                    // bug-746 / plan-171-F: the restores of an eviction around a terminator.
+        let edges =
+            super::evict_edges::split(&mut substituted, i, !evictions.is_empty(), &mut label_names);
+        let (taken_edge, table_edges) = (edges.taken, edges.table);
         // Nothing after a `br_table` runs: its scratch defs are dead (no store)
         // and its restores live on the case edges above.
         let is_table = substituted.op == CodeOp::BrTable;

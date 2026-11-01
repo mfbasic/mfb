@@ -133,7 +133,12 @@ fn a_value_live_into_one_case_keeps_its_register_across_the_table() {
         label("entry"),
         int(&vreg_name(1), 77),
         int(&vreg_name(0), 2),
-        table(&vreg_name(0), &vreg_name(2), &vreg_name(3), &["c0", "c1", "c2"]),
+        table(
+            &vreg_name(0),
+            &vreg_name(2),
+            &vreg_name(3),
+            &["c0", "c1", "c2"],
+        ),
         label("c0"),
         CodeInstruction::new("ret"),
         label("c1"),

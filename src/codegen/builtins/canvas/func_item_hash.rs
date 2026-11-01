@@ -468,9 +468,22 @@ pub(super) fn emit_item_hash(
     let done = builder.label("canvas_hash_done");
     let dispatch = builder.label("canvas_hash_dispatch");
     builder.emit(abi::label(&dispatch));
-    for ((variant_tag, _), label) in hashed.iter().zip(&labels) {
-        builder.emit(abi::compare_immediate(&tag, &variant_tag.to_string()));
-        builder.emit(abi::branch_eq(label));
+    // plan-171-F Phase 4: through a table when the hashed variants' tags are
+    // dense; an unhashed tag lands on the -1 block either way.
+    let tags: Vec<i64> = hashed
+        .iter()
+        .map(|(variant_tag, _)| *variant_tag as i64)
+        .collect();
+    if crate::codegen::engine::control::builder_control::dispatch_fits_a_table(&tags) {
+        let unhashed = builder.label("canvas_hash_unhashed");
+        let arms: Vec<(i64, String)> = tags.iter().copied().zip(labels.clone()).collect();
+        builder.emit_table_dispatch(&Operand::from(tag.clone()), &arms, &unhashed);
+        builder.emit(abi::label(&unhashed));
+    } else {
+        for ((variant_tag, _), label) in hashed.iter().zip(&labels) {
+            builder.emit(abi::compare_immediate(&tag, &variant_tag.to_string()));
+            builder.emit(abi::branch_eq(label));
+        }
     }
     // Text, Group, AutoPaint -- as the item, or as a picture's shape: the MFBASIC
     // path's. -1, built as 0 - 1.

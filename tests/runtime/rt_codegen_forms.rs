@@ -560,3 +560,39 @@ fn loop_conditions_branch_on_the_compare_without_a_select() {
         }
     }
 }
+
+/// plan-171-F: the `tests/rt-behavior/control-flow/match-jump-table` program.
+const MATCH_TABLES: &str =
+    include_str!("../rt-behavior/control-flow/match-jump-table/src/main.mfb");
+
+/// plan-171-F — jump tables. Every dense `MATCH` (an enum, Integer keys with
+/// holes, a negative and a far-from-zero minimum, a union, a key in two arms)
+/// dispatches through exactly one `br_table` behind its bounds check on every
+/// target; the guarded and the sparse match keep the compare chain.
+#[test]
+fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
+    let dense = ["colorName", "small", "signed", "high", "area", "firstWins"];
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "linux-riscv64",
+        "windows-x86_64",
+    ] {
+        let project = temp_project("match_jump_table", MATCH_TABLES);
+        let ncode = build_ncode(&project, target, "match_jump_table");
+        let _ = std::fs::remove_dir_all(&project);
+        for name in dense {
+            let tables = ops(function(&ncode, name, target))
+                .filter(|op| *op == "br_table")
+                .count();
+            assert_eq!(tables, 1, "{target}: {name} dispatches through one table");
+        }
+        for name in ["guarded", "sparse"] {
+            assert!(
+                ops(function(&ncode, name, target)).all(|op| op != "br_table"),
+                "{target}: {name} keeps the compare chain"
+            );
+        }
+    }
+}

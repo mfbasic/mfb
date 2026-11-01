@@ -409,7 +409,11 @@ pub(super) fn br_table(instruction: &CodeInstruction) -> Result<Encoded, String>
         sib(2, src, src),
         0,
     ];
-    bytes.extend([rex(true, dst >= 8, false, false), 0x8D, modrm(0b00, dst, 0b101)]);
+    bytes.extend([
+        rex(true, dst >= 8, false, false),
+        0x8D,
+        modrm(0b00, dst, 0b101),
+    ]);
     bytes.extend(8i32.to_le_bytes());
     bytes.extend([
         rex(true, dst >= 8, dst2 >= 8, dst >= 8),
@@ -418,7 +422,11 @@ pub(super) fn br_table(instruction: &CodeInstruction) -> Result<Encoded, String>
         sib(0, dst2, dst),
         0,
     ]);
-    bytes.extend([rex(false, false, false, dst >= 8), 0xFF, modrm(0b11, 4, dst)]);
+    bytes.extend([
+        rex(false, false, false, dst >= 8),
+        0xFF,
+        modrm(0b11, 4, dst),
+    ]);
     debug_assert_eq!(bytes.len(), 20);
     let mut branches = Vec::new();
     for (_, value) in instruction.fields.iter().filter(|(key, _)| *key == "case") {

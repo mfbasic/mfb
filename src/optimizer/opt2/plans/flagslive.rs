@@ -28,7 +28,7 @@
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::mir::is_flag_reading_branch;
-use crate::codegen::engine::regalloc::analysis::{build_cfg, branch_targets, is_block_terminator};
+use crate::codegen::engine::regalloc::analysis::{branch_targets, build_cfg, is_block_terminator};
 use crate::codegen::engine::types::CodeInstruction;
 use std::collections::HashSet;
 

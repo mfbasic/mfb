@@ -207,6 +207,8 @@ pub(super) static COMPARE_BRANCHES: AtomicU64 = AtomicU64::new(0);
 pub(super) static LOGICAL_IMMEDIATES: AtomicU64 = AtomicU64::new(0);
 /// plan-171-D: compare-and-set/select pairs the code generators emitted.
 pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
+/// plan-171-F: `MATCH`es the code generators dispatched through a jump table.
+pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -402,6 +404,10 @@ pub(crate) fn count_logical_immediates(fired: u64) {
 
 pub(crate) fn count_conditional_sets(fired: u64) {
     add(&CONDITIONAL_SETS, fired);
+}
+
+pub(crate) fn count_jump_tables(fired: u64) {
+    add(&JUMP_TABLES, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

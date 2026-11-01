@@ -358,9 +358,11 @@ impl TypeModel {
         // bug-80: variant tags are assigned globally-canonically (keyed by variant
         // name, independent of position within any including union) by
         // recompute_canonical_variant_tags at the end, so a variant included at
-        // divergent positions in two unions dispatches consistently. MATCH lowers to
-        // `cmp tag, <value>` compares (not a dense jump table), so a sparse/reordered
-        // tag space is fine.
+        // divergent positions in two unions dispatches consistently. A MATCH on the
+        // tag either compares it per arm or, when its arms' tags are dense enough,
+        // indexes a jump table rebased by the smallest (plan-171-F,
+        // `builder_control/match_table.rs`); a sparse/reordered tag space simply
+        // fails that density test and keeps the compares, so it is fine.
         let union_variant_tags = HashMap::new();
         let mut union_variant_fields = HashMap::new();
         let mut resource_names = HashSet::new();

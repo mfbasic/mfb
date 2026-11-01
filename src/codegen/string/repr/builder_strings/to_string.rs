@@ -29,6 +29,36 @@ impl CodeBuilder<'_> {
             ));
         };
         let result = self.allocate_register();
+        // plan-171-F Phase 4: an enum of at least four members indexes a table of
+        // its names; an ordinal past the last member reads the last name, as the
+        // chain's fall-through does.
+        let ordinals: Vec<i64> = (0..members.len() as i64).collect();
+        if matches!(value.location, Operand::VReg { .. } | Operand::Phys { .. })
+            && crate::codegen::engine::control::builder_control::dispatch_fits_a_table(&ordinals)
+        {
+            let done = self.label("enum_to_string_done");
+            let labels: Vec<String> = members
+                .iter()
+                .map(|_| self.label("enum_to_string_member"))
+                .collect();
+            let arms: Vec<(i64, String)> = ordinals.iter().copied().zip(labels.clone()).collect();
+            let last_label = labels.last().cloned().unwrap_or_default();
+            self.emit_table_dispatch(&value.location, &arms, &last_label);
+            for (member, label) in members.iter().zip(&labels) {
+                self.emit(abi::label(label));
+                self.emit_load_string_constant(&result, member)?;
+                self.emit(abi::branch(&done));
+            }
+            self.emit(abi::label(&done));
+            let copied = self.copy_flat_block(&ParameterType::String, &result)?;
+            self.mark_fresh_string(Operand::from(copied));
+            return Ok(ValueResult {
+                origin: None,
+                type_: ParameterType::String,
+                location: Operand::from(copied),
+                text: format!("toString({})", value.text),
+            });
+        }
         let done = self.label("enum_to_string_done");
         for (ordinal, member) in earlier.iter().enumerate() {
             let next = self.label("enum_to_string_next");

@@ -73,11 +73,19 @@ fn threading_collapses_a_hop_per_entry() {
 fn merge_and_uce_keep_every_case_label() {
     let mut stream = dispatch();
     with_opt_level(OptLevel(3), || super::merge::merge_blocks(&mut stream));
-    assert!(labels(&stream).contains(&"c2".to_string()), "{:?}", labels(&stream));
+    assert!(
+        labels(&stream).contains(&"c2".to_string()),
+        "{:?}",
+        labels(&stream)
+    );
     assert!(labels(&stream).contains(&"hop".to_string()));
     let mut stream = dispatch();
     with_opt_level(OptLevel(3), || super::uce::eliminate(&mut stream));
-    assert_eq!(stream.len(), dispatch().len(), "every case block is reachable");
+    assert_eq!(
+        stream.len(),
+        dispatch().len(),
+        "every case block is reachable"
+    );
 }
 
 /// `c1` and `c1b` are one point; the table's reference to the dropped `c1b`

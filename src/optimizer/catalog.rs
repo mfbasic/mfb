@@ -563,6 +563,21 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::CONDITIONAL_SETS,
         },
         Row {
+            name: "Jump table generation (dense MATCH)",
+            level: 0,
+            stage: "codegen",
+            summary: "Dispatches a `MATCH` on an `Integer`, `Byte`, enum or \
+                      union scrutinee through one bounds check and an indirect \
+                      jump through a table, instead of testing each `CASE` in \
+                      turn, when every arm is an unguarded literal, enum-member \
+                      or union-member pattern and at least 4 distinct keys fill \
+                      at least 40% of their range. Keys the table does not name \
+                      go to `CASE ELSE`. A guarded or sparse match, and one on \
+                      any other type, keeps the compare chain. Runs at every \
+                      level, `-O0` included.",
+            counter: &stats::JUMP_TABLES,
+        },
+        Row {
             name: "Dead global elimination",
             level: 2,
             stage: "NIR",

@@ -277,3 +277,88 @@ fn conditional_set_and_select_agree_at_every_level() {
         );
     }
 }
+
+/// plan-171-F: the jump-table fixture — dense matches through `br_table`, a
+/// guarded and a sparse one through the chain. The output is the base
+/// compiler's (`40420cc96`, compare chains everywhere), each line checked by
+/// hand against the arms.
+const MATCH_TABLES: &str =
+    include_str!("../rt-behavior/control-flow/match-jump-table/src/main.mfb");
+const MATCH_TABLES_OUTPUT: &str = "red
+orange
+yellow
+green
+blue
+indigo
+violet
+black
+-2 else g-else other
+-1 else g-else other
+0 zero g-else other
+1 few g1 first
+2 few g2 first
+3 few g3 second
+4 four g4 four
+5 else g-else other
+6 six-seven g-else other
+7 six-seven g-else other
+8 eight g-else other
+9 else g-else other
+10 else g-else other
+11 eleven g-else other
+12 twelve-fourteen g-else other
+13 else g-else other
+14 twelve-fourteen g-else other
+15 fifteen g-else other
+16 else g-else other
+17 else g-else other
+18 else g-else other
+else else else
+-5 none
+-4 none
+-3 minus-three
+-2 minus-two
+-1 minus-one
+0 none
+1 one
+2 two
+3 none
+4 none
+999 ?
+1000 k
+1001 k+1
+1002 ?
+1003 k+3
+1004 k+4
+1005 ?
+-1000 ?
+0 s0
+1 s-else
+10 s10
+499 s-else
+500 s500
+999 s999
+1000 s-else
+12
+9
+20
+21
+0";
+
+#[test]
+fn match_jump_tables_agree_at_every_level() {
+    let project = common::temp_project("match_jump_table_levels", MATCH_TABLES);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != MATCH_TABLES_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-F: the match tables must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}

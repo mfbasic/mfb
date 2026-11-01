@@ -24,6 +24,7 @@ use crate::target::shared::regmodel::{RegClass, RegisterModel};
 pub(crate) mod analysis;
 use analysis::ClassModel;
 pub(crate) mod builder_registers;
+mod evict_edges;
 mod linear_scan;
 
 /// The sentinel prefix an integer virtual register carries in an instruction

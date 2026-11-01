@@ -47,8 +47,12 @@ fn refuses_shared_scratch_and_an_empty_table() {
         (table("a0", "zero", "t2", &["l"]), "distinct"),
         (table("a0", "t1", "t2", &[]), "no case"),
     ] {
-        let err = try_encode(vec![instruction, ci("label", &[("name", "l")]), ci("ret", &[])])
-            .unwrap_err();
+        let err = try_encode(vec![
+            instruction,
+            ci("label", &[("name", "l")]),
+            ci("ret", &[]),
+        ])
+        .unwrap_err();
         assert!(err.contains(wanted), "{err}");
     }
 }
@@ -66,8 +70,13 @@ fn a_far_case_is_relaxed_through_an_island_outside_the_table() {
     instructions.push(ci("label", &[("name", "far")]));
     instructions.push(ci("ret", &[]));
     let mut plan = plan_of(instructions);
-    let err = encode(&plan).err().expect("control: unrelaxed, the entry is out of reach");
-    assert!(err.contains("exceeds \u{00b1}1 MiB") && err.contains("'far'"), "{err}");
+    let err = encode(&plan)
+        .err()
+        .expect("control: unrelaxed, the entry is out of reach");
+    assert!(
+        err.contains("exceeds \u{00b1}1 MiB") && err.contains("'far'"),
+        "{err}"
+    );
     relax_rv64_branches(&mut plan).expect("relaxation");
     let stream = &plan.functions[0].instructions;
     let cases: Vec<String> = stream[0]
@@ -78,7 +87,11 @@ fn a_far_case_is_relaxed_through_an_island_outside_the_table() {
         .collect();
     assert_eq!(cases[0], "near", "the in-range entry is untouched");
     assert!(cases[1].starts_with("__mfb_rv_hop_"), "{cases:?}");
-    assert_eq!(stream[0].op, crate::arch::ops::CodeOp::BrTable, "the table stays one unit");
+    assert_eq!(
+        stream[0].op,
+        crate::arch::ops::CodeOp::BrTable,
+        "the table stays one unit"
+    );
     let text = encode(&plan).expect("the relaxed plan encodes").text;
     // The second entry (word 5) now reaches its island, which jumps on to `far`.
     let entry = words(&text[20..24])[0];

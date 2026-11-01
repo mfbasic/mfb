@@ -212,90 +212,63 @@ impl CodeBuilder<'_> {
                     }
                     NirOp::Match { value, cases } => {
                         let matched = self.lower_value(value)?;
-                        let matched_slot = self.allocate_stack_object("match_value", 8);
-                        // bug-845: a `d`-native `Float` scrutinee is stored from its
-                        // FP register; a GP store of it wrote some other register's
-                        // bits, so a `CASE 1.5` missed a scrutinee of `1.5`.
-                        self.store_value_at(&matched, abi::stack_pointer(), matched_slot);
-                        let end_label = self.label("match_end");
-                        for case in cases {
-                            let matched_register = self.allocate_register();
-                            self.emit(abi::load_u64(
-                                &matched_register,
-                                abi::stack_pointer(),
-                                matched_slot,
-                            ));
-                            let case_matched = ValueResult {
-                                origin: None,
-                                type_: matched.type_.clone(),
-                                location: Operand::from(matched_register),
-                                text: matched.text.clone(),
-                            };
-                            let next_label = self.label("match_next");
-                            match &case.pattern {
-                                NirMatchPattern::Else => {}
-                                NirMatchPattern::Value(pattern) => {
-                                    let case_label = self.label("match_case");
-                                    self.lower_match_compare(&case_matched, pattern, &case_label)?;
-                                    self.emit(abi::branch(&next_label));
-                                    self.emit(abi::label(&case_label));
-                                }
-                                NirMatchPattern::OneOf(patterns) => {
-                                    let case_label = self.label("match_case");
-                                    for pattern in patterns {
+                        // plan-171-F: a dense integer-keyed match dispatches
+                        // through one bounds check and a jump table.
+                        if let Some(table) = self.classify_match_table(&matched, cases) {
+                            let end_label = self.label("match_end");
+                            self.lower_match_table(&matched, cases, &table, &end_label)?;
+                            self.emit(abi::label(&end_label));
+                        } else {
+                            let matched_slot = self.allocate_stack_object("match_value", 8);
+                            // bug-845: a `d`-native `Float` scrutinee is stored from its
+                            // FP register; a GP store of it wrote some other register's
+                            // bits, so a `CASE 1.5` missed a scrutinee of `1.5`.
+                            self.store_value_at(&matched, abi::stack_pointer(), matched_slot);
+                            let end_label = self.label("match_end");
+                            for case in cases {
+                                let matched_register = self.allocate_register();
+                                self.emit(abi::load_u64(
+                                    &matched_register,
+                                    abi::stack_pointer(),
+                                    matched_slot,
+                                ));
+                                let case_matched = ValueResult {
+                                    origin: None,
+                                    type_: matched.type_.clone(),
+                                    location: Operand::from(matched_register),
+                                    text: matched.text.clone(),
+                                };
+                                let next_label = self.label("match_next");
+                                match &case.pattern {
+                                    NirMatchPattern::Else => {}
+                                    NirMatchPattern::Value(pattern) => {
+                                        let case_label = self.label("match_case");
                                         self.lower_match_compare(
                                             &case_matched,
                                             pattern,
                                             &case_label,
                                         )?;
+                                        self.emit(abi::branch(&next_label));
+                                        self.emit(abi::label(&case_label));
                                     }
-                                    self.emit(abi::branch(&next_label));
-                                    self.emit(abi::label(&case_label));
+                                    NirMatchPattern::OneOf(patterns) => {
+                                        let case_label = self.label("match_case");
+                                        for pattern in patterns {
+                                            self.lower_match_compare(
+                                                &case_matched,
+                                                pattern,
+                                                &case_label,
+                                            )?;
+                                        }
+                                        self.emit(abi::branch(&next_label));
+                                        self.emit(abi::label(&case_label));
+                                    }
                                 }
+                                self.lower_match_arm(case, Some(&next_label), &end_label)?;
+                                self.emit(abi::label(&next_label));
                             }
-                            let constants_before_case = self.local_constants();
-                            let mut case_locals = self.locals.clone();
-                            let mut body_index = 0;
-                            while let Some(NirOp::Bind {
-                                name,
-                                type_,
-                                value: Some(NirValue::UnionExtract { .. }),
-                                ..
-                            }) = case.body.get(body_index)
-                            {
-                                let bind = &case.body[body_index..body_index + 1];
-                                self.lower_ops(bind)?;
-                                if let Some(local) = self.locals.get(name).cloned() {
-                                    case_locals.insert(
-                                        name.clone(),
-                                        LocalValue {
-                                            type_: type_.clone(),
-                                            stack_offset: local.stack_offset,
-                                            constant: local.constant,
-                                            by_ref: local.by_ref,
-                                        },
-                                    );
-                                }
-                                body_index += 1;
-                            }
-                            if let Some(guard) = &case.guard {
-                                let saved_locals = self.locals.clone();
-                                self.locals = case_locals.clone();
-                                let guard_value = self.lower_value(guard)?;
-                                self.emit(abi::compare_immediate(&guard_value.location, "0"));
-                                self.emit(
-                                    abi::branch_eq(&next_label).field("reason", "matchGuardFalse"),
-                                );
-                                self.locals = saved_locals;
-                            }
-                            self.lower_ops(&case.body[body_index..])?;
-                            if !self.current_block_returns() {
-                                self.emit(abi::branch(&end_label));
-                            }
-                            self.restore_local_constants(&constants_before_case);
-                            self.emit(abi::label(&next_label));
+                            self.emit(abi::label(&end_label));
                         }
-                        self.emit(abi::label(&end_label));
                         self.clear_local_constants();
                     }
                     NirOp::While {
