@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: MEDIUM
 Class: Performance regression (from bug-1009, bug-staging-25)
 
-Status: Open
+Status: Fixed
 Regression Test: `tests/runtime/rt_set_insert_cost.rs:to_set_and_map_values_allocate_their_result_once` (red at main bf664e651, green at 51325db61)
 
 Found by the full-suite record of main bf664e651 (`~/.cache/mfb-full-suite/runs/bf664e651096.result`),
@@ -92,3 +92,21 @@ and reloads it for the header instead of the multiply. Fixtures:
 package/example golden calling `collections::toSet` over a fixed-width element (Boolean/Byte keys
 have no trailing pad, stride 2; they get only the new slot). Runtime output is unchanged
 (`--artifact collections` green).
+
+## Round 2 (coordinator 2026-10-31): duplicate half settled by the ruling — closed
+
+The coordinator ruled the duplicate half NOT blocked: the owner's reserve-then-shrink ruling
+(2026-10-18, `bugs/completed/bug-1009-*.md` Cause note) allows "an in-place trim OR one tight
+copy-and-free", and the arena cannot trim in place (measured above), so for a duplicate-heavy
+`toSet` the tight copy-and-free IS the ruled behaviour: two allocations per call (the reservation,
+then the tight copy; the reservation is freed). No `arena_shrink` primitive was added.
+
+bug-769 G1's `to_set_duplicates` "1 allocation per call" expectation predates that ruling
+(`git log -S to_set_duplicates`: d4e5e0317, 2026-09-30, bug-769's RED tests) and is disproved by
+it; only that case's expectation changed, to 2 per call. `to_set_distinct` and `map_values` stay at
+1, and the distinct case is what the round-1 fix restored (the reservation is now exactly full, so
+the shrink step copies nothing).
+
+Status: Fixed. Regression Test:
+`tests/runtime/rt_set_insert_cost.rs:to_set_and_map_values_allocate_their_result_once` (distinct 1,
+duplicates 2, map_values 1 per call).

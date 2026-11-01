@@ -7,7 +7,9 @@
 //! insert). `mapValues` grew the same way to an exactly known size.
 //!
 //! `to_set_and_map_values_allocate_their_result_once`: under `--debug`, `R` more
-//! calls add exactly `R` arena allocations.
+//! calls add exactly `R` arena allocations — `2R` for a duplicate-heavy `toSet`, whose
+//! input-sized reservation is followed by one tight copy-and-free (reserve then shrink,
+//! owner ruling 2026-10-18, bug-1009; the arena cannot trim a block in place).
 //!
 //! `to_set_costs_within_4x_a_probe_hit_add`: in-process timing, best of seven,
 //! `toSet` per element at N = 300 against a same-binary control — an `add` of an
@@ -77,25 +79,29 @@ FUNC buildM(n AS Integer) AS Map OF Integer TO Integer
 END FUNC
 ";
 
-/// `(name, setup, call)`: `call` adds one result's checksum to `acc`.
-const ALLOC_CASES: &[(&str, &str, &str)] = &[
+/// `(name, setup, call, allocations per call)`: `call` adds one result's checksum to
+/// `acc`.
+const ALLOC_CASES: &[(&str, &str, &str, u32)] = &[
     (
         "to_set_distinct",
         "LET xs AS List OF Integer = buildL(300, 1)",
         "LET s AS Set OF Integer = collections::toSet(xs)
     acc = acc + len(s)",
+        1,
     ),
     (
         "to_set_duplicates",
         "LET xs AS List OF Integer = buildL(300, 3)",
         "LET s AS Set OF Integer = collections::toSet(xs)
     acc = acc + len(s)",
+        2,
     ),
     (
         "map_values",
         "LET m AS Map OF Integer TO Integer = buildM(300)",
         "LET r AS Map OF Integer TO Integer = collections::mapValues(m, LAMBDA(v AS Integer) -> v * 2)
     acc = acc + len(r) + collections::getOr(r, 7 * 299, 0)",
+        1,
     ),
 ];
 
@@ -125,7 +131,7 @@ fn to_set_and_map_values_allocate_their_result_once() {
             .unwrap_or_else(|| panic!("no arena.0.alloc_calls in\n{report}"))
     };
     let mut failures = Vec::new();
-    for (name, setup, call) in ALLOC_CASES {
+    for (name, setup, call, want) in ALLOC_CASES {
         let (text_a, a) = run_program(
             &format!("b769_{name}_10"),
             &alloc_program(setup, call, 10),
@@ -147,9 +153,10 @@ fn to_set_and_map_values_allocate_their_result_once() {
             continue;
         }
         let per_call = (count(&b) - count(&a)) as f64 / 10.0;
-        if per_call > 1.0 {
+        if per_call > f64::from(*want) {
             failures.push(format!(
-                "{name}: {per_call} arena allocations per call (want 1: the result, once)"
+                "{name}: {per_call} arena allocations per call (want {want}: the result, once, \
+                 plus one tight copy when a duplicate-heavy result shrinks)"
             ));
         }
     }
