@@ -431,3 +431,18 @@ Probes and exact commands (all files outside the repo; Windows copies in `C:\Use
   - Cleanup: the persisted (flags 0) raw runs and one orphaned `winserve.ps1` (killed) left key files in
     `%APPDATA%\Microsoft\Crypto\{Keys,RSA}`. All 18 dated after 22:00 on 2026-10-31 were deleted. No scheduled
     tasks were created.
+
+## Owner ruling (2026-10-31, after the measured matrix) - the phase-8 implementation brief
+
+- Supported on every target: RSA (PKCS#1 and PKCS#8, any size) and EC P-256 / P-384 (SEC1 and PKCS#8; macOS imports
+  PKCS#8 after re-encoding to SEC1 with the `[0]` curve parameters).
+- P-521, RSA-PSS, Ed25519 and Ed448 raise `ErrUnsupported` ("not supported") at `tls::listen` / `http::serverSSL`
+  on every target, and the error's message names the key types that DO work. This replaces the 2026-10-18 ruling's
+  `ErrInvalidArgument` for Ed25519. Decided once from the key's structure/OID before any platform import.
+- Windows key path: the in-memory PFX route serves nothing (measured above; the coordinator's earlier result was
+  .NET credential caching). The only route that serves is a key stored in the user's key store, which needs a loaded
+  profile (bug-1137, documented). Implementation: a per-listen key, deleted at close (bs25-agent-b's approach),
+  with no key left behind on a failed listen.
+- Classification and re-encoding as an MFBASIC (source-bodied) tls helper (2026-10-31 ruling stands).
+- Spec (`mfb spec stdlib transports`) and man (`tls::listen`, `http::serverSSL`) list exactly the supported set,
+  the refused set with `ErrUnsupported`, and the Windows logged-in-profile requirement (1137).
