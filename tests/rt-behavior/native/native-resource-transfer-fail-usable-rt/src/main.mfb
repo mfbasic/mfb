@@ -26,6 +26,14 @@
 ' cap-1 outbound resource queue stays full after the one fill transfer. Every
 ' later `transfer(t, f, 0)` then fails immediately with ErrTimeout, which is what
 ' makes all 50 iterations take the failure path.
+'
+' bug-1134: the worker traps its own `ErrInterrupted`. `main` returns while the
+' worker still waits, so dropping `t` cancels and detaches it, and the program then
+' exits. An untrapped `ErrInterrupted` is a failed worker, which writes its report
+' at failure time (`mfb spec language error-model` §8.7) — before or after the
+' process exits, as the scheduler decides, so the golden would assert a race. The
+' trap keeps stderr deterministic; the release still runs whenever the worker gets
+' there first, closing the unaccepted `fill` through its `LINK` close op.
 IMPORT io
 IMPORT thread
 
@@ -56,6 +64,9 @@ END LINK
 ISOLATED FUNC blockNeverAccept(t AS ThreadWorker OF String RES Db TO Integer, seed AS String) AS Integer
   LET s AS String = thread::receive(t, 60000)
   RETURN 0
+  TRAP(err)
+    RETURN 0
+  END TRAP
 END FUNC
 
 FUNC main AS Integer
