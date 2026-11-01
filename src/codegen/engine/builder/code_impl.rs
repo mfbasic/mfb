@@ -156,12 +156,12 @@ impl CodeInstruction {
             | CodeOp::LdrU32Idx
             | CodeOp::LdrU16Idx
             | CodeOp::LdrU8Idx
-            | CodeOp::LdrDIdx => &["dst", "base", "index", "scaled"],
+            | CodeOp::LdrDIdx => &["dst", "base", "idx", "scaled"],
             CodeOp::StrU64Idx
             | CodeOp::StrU32Idx
             | CodeOp::StrU16Idx
             | CodeOp::StrU8Idx
-            | CodeOp::StrDIdx => &["src", "base", "index", "scaled"],
+            | CodeOp::StrDIdx => &["src", "base", "idx", "scaled"],
             CodeOp::BranchEq
             | CodeOp::BranchNe
             | CodeOp::BranchGe

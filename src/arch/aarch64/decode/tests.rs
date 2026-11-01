@@ -242,7 +242,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("dst", "x3"),
                 ("base", "sp"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "1"),
             ],
             vec!["ldr    x3, [sp, x2, lsl #3]"],
@@ -252,7 +252,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("dst", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "1"),
             ],
             vec!["ldr    w3, [x1, x2, lsl #2]"],
@@ -262,7 +262,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("dst", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "0"),
             ],
             vec!["ldrh   w3, [x1, x2]"],
@@ -272,7 +272,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("dst", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "0"),
             ],
             vec!["ldrb   w3, [x1, x2]"],
@@ -282,7 +282,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("dst", "d3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "1"),
             ],
             vec!["ldr    d3, [x1, x2, lsl #3]"],
@@ -292,7 +292,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("src", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "0"),
             ],
             vec!["str    x3, [x1, x2]"],
@@ -302,7 +302,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("src", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "0"),
             ],
             vec!["str    w3, [x1, x2]"],
@@ -312,7 +312,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("src", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "1"),
             ],
             vec!["strh   w3, [x1, x2, lsl #1]"],
@@ -322,7 +322,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("src", "x3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "0"),
             ],
             vec!["strb   w3, [x1, x2]"],
@@ -332,7 +332,7 @@ fn table() -> Vec<Case> {
             vec![
                 ("src", "d3"),
                 ("base", "x1"),
-                ("index", "x2"),
+                ("idx", "x2"),
                 ("scaled", "1"),
             ],
             vec!["str    d3, [x1, x2, lsl #3]"],

@@ -70,7 +70,7 @@ impl Encoder {
         };
         let rt = u32::from(shifted_reg(field(instruction, data)?)?);
         let rn = u32::from(reg(field(instruction, "base")?)?);
-        let index = field(instruction, "index")?;
+        let index = field(instruction, "idx")?;
         if is_stack_pointer(&index) {
             return Err(format!(
                 "AArch64 {}: the index cannot be the stack pointer (register 31 is \

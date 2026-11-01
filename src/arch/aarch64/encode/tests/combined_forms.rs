@@ -4,7 +4,7 @@
 
 use super::*;
 
-const REGISTER_FIELDS: &[&str] = &["dst", "src", "base", "index", "lhs", "rhs", "addend"];
+const REGISTER_FIELDS: &[&str] = &["dst", "src", "base", "idx", "lhs", "rhs", "addend"];
 
 fn form(op: &str, fields: &[(&'static str, &str)]) -> CodeInstruction {
     let mut instruction = CodeInstruction::new(op);
@@ -41,7 +41,7 @@ fn access(op: &str, data: &'static str, base: &str, index: &str, scaled: &str) -
         &[
             (data, if op.contains("_d_") { "d3" } else { "x3" }),
             ("base", base),
-            ("index", index),
+            ("idx", index),
             ("scaled", scaled),
         ],
     )
@@ -83,7 +83,7 @@ fn a_register_offset_base_may_be_sp_and_its_index_may_not() {
         &[
             ("dst", "x3"),
             ("base", "x1"),
-            ("index", "sp"),
+            ("idx", "sp"),
             ("scaled", "0"),
         ],
     );
@@ -94,7 +94,7 @@ fn a_register_offset_base_may_be_sp_and_its_index_may_not() {
         &[
             ("src", "x3"),
             ("base", "x1"),
-            ("index", "x2"),
+            ("idx", "x2"),
             ("scaled", "1")
         ]
     )
@@ -104,7 +104,7 @@ fn a_register_offset_base_may_be_sp_and_its_index_may_not() {
         &[
             ("dst", "x3"),
             ("base", "x1"),
-            ("index", "x2"),
+            ("idx", "x2"),
             ("scaled", "3")
         ]
     )

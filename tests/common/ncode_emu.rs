@@ -590,7 +590,7 @@ impl<'a> Machine<'a> {
                     };
                     let address = self
                         .reg(field(instruction, "base"))
-                        .wrapping_add(self.reg(field(instruction, "index")) << scale);
+                        .wrapping_add(self.reg(field(instruction, "idx")) << scale);
                     if indexed.starts_with("ldr") {
                         let value = self.read_uint(address, width);
                         self.set_reg(field(instruction, "dst"), value);

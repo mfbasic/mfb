@@ -199,9 +199,9 @@ pub(crate) enum CodeOp {
     /// plan-171-G: AArch64-only combined forms, produced only after
     /// `finalize_frame` by the Level-1 combine row (`optimizer::opt2::combine`)
     /// and only for a backend that `supports_combined_forms`. Register-offset
-    /// loads/stores `ldr_*_idx dst, [base, index{, lsl #log2(size)}]` /
-    /// `str_*_idx src, [base, index{, lsl}]` (fields `dst`/`src`, `base`,
-    /// `index`, `scaled` 0/1); `add_shift`/`sub_shift dst = lhs ± (rhs <kind>
+    /// loads/stores `ldr_*_idx dst, [base, idx{, lsl #log2(size)}]` /
+    /// `str_*_idx src, [base, idx{, lsl}]` (fields `dst`/`src`, `base`,
+    /// `idx` — the index register; `index` is `umov`'s lane — and `scaled` 0/1); `add_shift`/`sub_shift dst = lhs ± (rhs <kind>
     /// #shift)` (`kind` lsl/lsr/asr, `shift` 1–63); `madd dst = addend +
     /// lhs*rhs`; `ubfx`/`sbfx`/`ubfiz`/`sbfiz dst, src, #lsb, #width`;
     /// `csinc dst = cc ? lhs : rhs+1`, `csneg dst = cc ? lhs : -rhs` (`cc` read
