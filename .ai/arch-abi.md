@@ -745,13 +745,22 @@ twice and gdb stopped at `_main` with return address `0x0`
 **The Win64 frame is fixed (plan-169-B).** A `subtract_stack(K)` … `add_stack(K)`
 call window in a Win64 body is folded into the frame (`vreg_frame/call_windows.rs`):
 `finalize_frame` for the frames it builds, `lower_module_for_platform` (after the MIR
-round-trip) for hand-built ones. Interior accesses are rebased `d → d + W − S`, so
-author a window exactly as before (offsets relative to the window's own `rsp`), but
-keep it **simple** — one size, a multiple of 16, nested in instruction order, no
-branch into or out of it, no `ret` inside, no outgoing-argument sentinel inside —
-or the encoder rejects the function ("moves the stack pointer in its body"). A
-depth-0 call's stack arguments (`[rsp+0x20..]`, resolved sentinels) are not shifted;
-the window bytes share the frame bottom with them. The encoder's scratch pushes are
+round-trip) for hand-built ones. Each window gets a fixed base at the frame bottom —
+the height of the windows nested inside it (0 for a window that encloses none) — and
+its interior accesses are rebased `d → base + d`, so author a window exactly as before
+(offsets relative to the window's own `rsp`), but keep it **simple** — one size, a
+multiple of 16, nested in instruction order, no branch into or out of it, no `ret`
+inside, no outgoing-argument sentinel inside, no access past the open windows — or the
+encoder rejects the function ("moves the stack pointer in its body"). **Never nest a
+window inside a window larger than 0x20 that also makes a call of its own**: folded,
+the outer window sits above the inner one, its call runs with `rsp` at the frame
+bottom, and its stack arguments at `[rsp+0x20..]` would be read from the wrong bytes
+(box 206, plan-169-B Correction 6: every `fs::` helper with a 7-argument `CreateFileW`
+failed when a shallower window was moved up instead). The pass refuses that shape; an
+outer window's own `[0x00..0x20)` is already shadow space, so call inside it directly
+(`emit_mkstemps` → `emit_bcrypt_gen_random`). A depth-0 call's stack arguments
+(`[rsp+0x20..]`, resolved sentinels) are not shifted; the window bytes share the frame
+bottom with them. The encoder's scratch pushes are
 plan-169-C's.
 
 ### PE trailing sections must chain

@@ -118,15 +118,20 @@ aside). A runtime helper's **call window** — `sub rsp, K` … `call` … `add 
 around a Windows API call, for the callee's shadow space and stack arguments or
 an out-buffer it fills — is folded into the frame by codegen: windows nest, the
 frame bottom reserves the deepest **depth sum** `W` of the windows open at once
-(shared with the outgoing stack-argument area), and an `rsp`-relative access made
-under depth sum `S` at offset `d` is re-addressed `d + W − S`, so each window's
-bytes keep their stacked layout and a callee at the deepest point sees its shadow
-space at `[rsp+0..0x20)` as before. A frame `finalize_frame` builds grows its
-bottom; a hand-built one (the program entry, the thread trampoline) grows its
-last allocation by `W` and moves its other `rsp`-relative accesses up by `W`. A
-window that is not provably simple (one size, properly nested, no branch across
-its boundary, no `ret` inside, a multiple of 16) is left in place for the encoder
-to reject. [[src/codegen/engine/util/vreg_frame/call_windows.rs:hoist]]
+(shared with the outgoing stack-argument area), and each window gets a fixed base
+there, the height of the windows nested inside it, so a window encloses its
+inner windows from directly above and a window that encloses none sits at
+`rsp+0`. An `rsp`-relative access at offset `d` inside window `w` is
+re-addressed `base(w) + d`; a callee called directly inside a window that
+encloses none finds its shadow space and stack arguments at `[rsp+0..)` as
+before. A frame `finalize_frame` builds grows its bottom; a hand-built one (the
+program entry, the thread trampoline) grows its last allocation by `W` and
+moves its other `rsp`-relative accesses up by `W`. A window that is not
+provably simple (one size, properly nested, no branch across its boundary, no
+`ret` inside, a multiple of 16, every interior access inside the open windows,
+and no call made directly inside a window larger than the 0x20 shadow space
+that also encloses others, whose stack arguments would leave `[rsp+0x20..]`) is
+left in place for the encoder to reject. [[src/codegen/engine/util/vreg_frame/call_windows.rs:hoist]]
 [[src/codegen/engine/util/vreg_frame/call_windows.rs:hoist_hand_built]]
 `.xdata` holds one 4-byte-aligned `UNWIND_INFO` per such function: version 1, no
 flags, no frame register, `SizeOfProlog` the end of the last prologue step, and

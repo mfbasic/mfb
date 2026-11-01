@@ -119,10 +119,17 @@ A Win64-only pass in `finalize_frame`, run before the frame size is fixed:
    This covers `rsp` address arithmetic too (`mov rcx, rsp; add rcx, X`), which
    `adjust_stack_instruction_offsets` already rewrites; it now needs the
    per-instruction `S`.
-4. A call inside a shallower window now runs with `rsp` `W − S` bytes lower than
+4. ~~A call inside a shallower window now runs with `rsp` `W − S` bytes lower than
    before. The callee still finds its shadow space at `[rsp+0..0x20)` and its
    stack arguments where the caller stored them (the stores are rewritten by the
-   same rule), so the call contract holds. `W` is a multiple of 16 when every
+   same rule), so the call contract holds.~~ **False (Correction 6):** the
+   stores move up by `W − S` but the callee reads `[rsp+0x20..]` of the new,
+   lower `rsp`. As built, each window `w` has a fixed base `B(w)` = the height of
+   the windows nested inside it (0 when none), interior accesses map `d → B(w) + d`
+   (past `K_w` into the enclosing window at `d − K_w`), so a window that encloses
+   none sits at `rsp+0` and its calls keep their contract; a window larger than
+   0x20 that both encloses windows and calls directly is refused. `W` is still
+   the deepest depth sum. `W` is a multiple of 16 when every
    `K` is (step 5), so alignment holds.
 5. Refuse (§Design uncertainty) any window with `K % 16 ≠ 0`: deleting it changes
    call-site alignment. Rewrite those at source (e.g. `emit_finish`'s 0x28 frame
@@ -184,7 +191,7 @@ error naming the function) any window it cannot prove simple.
 
 Acceptance: both lists recorded, each entry with its source site. **MET** (above).
   Check: the analysis test prints the lists (est. 5 min).
-Commit: (this commit; hash in the next)
+Commit: 426bb9050
 
 ### Phase 2: The pass
 
@@ -194,13 +201,20 @@ Commit: (this commit; hash in the next)
       `W` (the deepest depth sum) and proves every window simple; `finalize_frame`
       makes the frame bottom `max(outgoing tail, W)`, shifts the body as before
       (which skips window interiors), then `hoist` deletes the pairs and rebases
-      each interior access `d → d + W − S` (a bare `mov reg, rsp` becomes
-      `add reg, rsp, W − S`). Gated on `Backend::emits_unwind_annotations` (Win64
+      each interior access `d → B(w) + d` (§3 step 4 as corrected; a bare
+      `mov reg, rsp` becomes `add reg, rsp, B(w)` when `B(w) > 0`). Gated on `Backend::emits_unwind_annotations` (Win64
       only). The refusal is the encoder's (Correction 3): an unprovable window is
       left in place and the encoder's guard (next task) fails the build naming the
       function.
 - [x] Rewrite at source every non-simple window and hand-built frame from Phase 1.
-      No window is non-simple. The three hand-built frames are folded by the same
+      One shape is refused under the corrected layout (Correction 6):
+      `fs::writeTextAtomic`/`writeBytesAtomic`'s 0x60 `emit_mkstemps` window
+      enclosed `emit_random_bytes`'s 0x20 shadow window and also called
+      `CreateFileW` with three stack arguments. Rewritten at source
+      (`win_x86_64/code.rs`): `emit_mkstemps` calls `BCryptGenRandom` directly
+      through the new `emit_bcrypt_gen_random`, since its window's `[0x00..0x20)`
+      is already shadow space; `emit_random_bytes` keeps its own window around the
+      same helper. The three hand-built frames are folded by the same
       pass rather than rewritten one by one (Correction 4):
       `call_windows::hoist_hand_built`, run over every function in
       `lower_module_for_platform` after the MIR round-trip on Win64, grows the
@@ -224,10 +238,12 @@ Commit: (this commit; hash in the next)
       the buffer after the inner window closes; assert `W` is the depth sum and
       the buffer does not overlap `[rsp+0..0x20)`), and both refusals (an
       unprovable window; a `K % 16 ≠ 0` window).
-      `src/codegen/engine/util/vreg_frame/tests/call_windows.rs` (7 tests: the
-      forms above, a hand-built frame, other backends untouched) and
+      `src/codegen/engine/util/vreg_frame/tests/call_windows.rs` (8 tests: the
+      forms above — the two-window test now pins the 0x30 window's fifth argument
+      at `[rsp+0x20]` under a 0x60 frame bottom — the refusal of Correction 6's
+      shape, a hand-built frame, other backends untouched) and
       `src/arch/x86_64/encode/tests/unwind.rs:win64_rejects_a_stack_pointer_move_in_the_body`;
-      `cargo test --bin mfb -- call_windows win64_rejects vreg_frame` → 30 passed.
+      `cargo test --bin mfb -- call_windows win64_rejects vreg_frame` → 31 passed.
 
 Acceptance: no Windows function keeps a `sub rsp` window. **MET.**
   Check: `p169-windows.py` (plan-169-A Appendix) over a fresh Windows census → `('sub', 'call') 0`,
@@ -235,8 +251,11 @@ Acceptance: no Windows function keeps a `sub rsp` window. **MET.**
   `.exe`s (`/tmp/169b/exebuild.sh`): no window of any kind (`distinct functions
   with a window spanning a call: 0`, no `('sub', …)` or `('push', …)` row); the
   same probe over the base compiler's `.exe`s prints `('sub', 'call') 239`. In
-  `.ncode`, `audit.py` over the 62 new dumps → `windows: {}`.
-Commit: (this commit; hash in the next)
+  `.ncode`, `audit.py` over the 62 new dumps → `windows: {}` (re-run after
+  Correction 6's fix: still `windows: {}`, and `/tmp/169b/exebuild.sh` → 89
+  built, no "moves the stack pointer" error).
+Commit: 426bb9050 (pass, guard, tests); goldens cf6046857; Correction 6 fix in
+the commit after them (hash recorded in the next)
 
 ### Phase 3: Behavior on Windows
 

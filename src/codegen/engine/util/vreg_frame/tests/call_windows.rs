@@ -100,39 +100,61 @@ fn a_window_folds_into_the_frame_bottom_and_its_accesses_keep_their_offsets() {
 }
 
 #[test]
-fn a_shallower_window_moves_up_by_the_depth_difference() {
-    // Two windows of different K: W = 0x40, so the 0x20 window's accesses move
-    // up by 0x20 (below K, at K) and the 0x40 window's stay; `rsp` arithmetic
-    // (`add_imm`, a bare `mov reg, rsp`) follows the same rule; a body access
-    // outside both windows clears the whole frame bottom and the save area.
-    let (_, stream) = finalized(vec![
-        abi::subtract_stack(0x20),
-        abi::store_u64(abi::mfb_arg(0), sp(), 0x8),
-        abi::add_immediate(abi::mfb_arg(1), sp(), 0x20),
+fn a_window_in_a_deeper_frame_bottom_still_sits_at_rsp() {
+    // Two windows of different K, one after the other: W = 0x60, and each sits
+    // at the frame bottom, so the 0x30 window's fifth argument stays at
+    // [rsp+0x20] where its callee reads it (bug found on box 206: rebasing a
+    // shallower window by W - S moved it to [rsp+0x50] and every `fs::` helper
+    // with a 7-argument `CreateFileW` window failed). `rsp` arithmetic
+    // (`add_imm` to the window's end, a bare `mov reg, rsp`) stays put; a body
+    // access outside both windows clears the whole frame bottom and the save
+    // area.
+    let (total, stream) = finalized(vec![
+        abi::subtract_stack(0x30),
+        abi::store_u64(abi::mfb_arg(0), sp(), 0x20),
+        abi::add_immediate(abi::mfb_arg(1), sp(), 0x30),
         abi::move_register(abi::mfb_arg(2), sp()),
         call(),
-        abi::add_stack(0x20),
-        abi::subtract_stack(0x40),
-        abi::store_u64(abi::mfb_arg(0), sp(), 0x38),
-        abi::move_register(abi::mfb_arg(2), sp()),
+        abi::add_stack(0x30),
+        abi::subtract_stack(0x60),
+        abi::store_u64(abi::mfb_arg(0), sp(), 0x58),
         call(),
-        abi::add_stack(0x40),
+        abi::add_stack(0x60),
         abi::load_u64(abi::mfb_arg(3), sp(), 0),
     ]);
+    assert_eq!(total, 0x60 + 16 + 8, "{stream:#?}");
     assert_eq!(
         body(&stream),
         [
-            "str_u64 src=%argMFB0 base=sp offset=40",
-            "add_imm dst=%argMFB1 src=sp imm=64",
-            "add_imm dst=%argMFB2 src=sp imm=32",
-            "bl target=_callee",
-            "str_u64 src=%argMFB0 base=sp offset=56",
+            "str_u64 src=%argMFB0 base=sp offset=32",
+            "add_imm dst=%argMFB1 src=sp imm=48",
             "mov dst=%argMFB2 src=sp",
             "bl target=_callee",
-            // 0x40 bottom + 16-byte save area (the link register).
-            "ldr_u64 dst=%argMFB3 base=sp offset=80",
+            "str_u64 src=%argMFB0 base=sp offset=88",
+            "bl target=_callee",
+            // 0x60 bottom + 16-byte save area (the link register).
+            "ldr_u64 dst=%argMFB3 base=sp offset=112",
         ],
         "{stream:#?}"
+    );
+}
+
+#[test]
+fn a_window_that_nests_windows_and_calls_with_room_for_arguments_is_refused() {
+    // Folded above its nested window, a 0x30 window's call would find its
+    // fifth argument 0x20 bytes too high.
+    let (_, stream) = finalized(vec![
+        abi::subtract_stack(0x30),
+        abi::subtract_stack(0x20),
+        call(),
+        abi::add_stack(0x20),
+        abi::store_u64(abi::mfb_arg(0), sp(), 0x20),
+        call(),
+        abi::add_stack(0x30),
+    ]);
+    assert!(
+        stream.iter().any(|i| i == "sub_sp imm=48"),
+        "the windows stay: {stream:#?}"
     );
 }
 
@@ -150,7 +172,8 @@ fn nested_windows_reserve_their_depth_sum_and_keep_the_buffer_out_of_the_shadow(
         abi::load_u64(abi::mfb_arg(0), sp(), 0),
         abi::add_stack(16),
     ]);
-    // W is the depth sum 0x30, not the largest K.
+    // W is the depth sum 0x30, not the largest K: the inner window at the
+    // bottom, the buffer folded directly above it.
     assert_eq!(total, 0x30 + 16 + 8, "{stream:#?}");
     // The buffer sits at [rsp+0x20..0x30), clear of the callee's [rsp+0..0x20).
     assert_eq!(

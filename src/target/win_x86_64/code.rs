@@ -1069,6 +1069,44 @@ pub(crate) fn lower_module_mir(
 
 pub(crate) struct Platform;
 
+/// `BCryptGenRandom(NULL, buf, len, BCRYPT_USE_SYSTEM_PREFERRED_RNG)` with the
+/// buffer in the neutral `x0` and the length in `x1`, its NTSTATUS staged into
+/// the MFB result register. The caller provides the 0x20-byte shadow space
+/// ([`Platform::emit_random_bytes`] opens a window for it; `emit_mkstemps` is
+/// already inside one).
+fn emit_bcrypt_gen_random(
+    from: &str,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) {
+    const BCRYPT: &str = "bcrypt.dll";
+    const BCRYPT_USE_SYSTEM_PREFERRED_RNG: &str = "2";
+    instructions.extend([
+        // Shuffle (buf x0→pbBuffer, len x1→cbBuffer) in an order that needs no
+        // scratch: copy len up to ARG[2] before ARG[1] is overwritten, then buf
+        // into ARG[1], then NULL into ARG[0]. The SCRATCH pool must not be used —
+        // callee-saved on Win64.
+        abi::move_register(abi::c_arg(2), abi::c_arg(1)), // cbBuffer = len
+        abi::move_register(abi::c_arg(1), abi::c_arg(0)), // pbBuffer = buf
+        abi::move_immediate(abi::c_arg(0), "Integer", "0"), // hAlgorithm = NULL
+        abi::move_immediate(abi::c_arg(3), "Integer", BCRYPT_USE_SYSTEM_PREFERRED_RNG),
+    ]);
+    call_external(from, "BCryptGenRandom", BCRYPT, instructions, relocations);
+    // Stage the NTSTATUS into the MFB result. `call_external` does not, and on
+    // Win64 `c_return(0)` is `rax` while `return_register()` is `rcx` — so
+    // without this the shared callers read whatever `BCryptGenRandom` left in
+    // `rcx`. They DO read it: `gen_temp_file`'s `fs::createTempFile` sign-extends
+    // it and takes the error path on a negative value, so a garbage `rcx` decided
+    // at random whether the call "failed". Measured on box 2230:
+    // `fs::createTempFile` raised `7-702-0002 ErrWriteFailed` every time.
+    //
+    // The comment that used to sit here — "the NTSTATUS return is ignored" — was
+    // true of this emitter and false of its callers. An NTSTATUS is negative on
+    // failure and `>= 0` on success, which is exactly the convention the shared
+    // check applies, so staging it needs no translation.
+    instructions.push(abi::move_register(abi::return_register(), abi::c_return(0)));
+}
+
 /// Push an external `kernel32`-style call whose reloc names the DLL directly
 /// (the trait methods that need it carry no `platform_imports`, exactly like the
 /// macOS `_exit`/import path). The x86 encoder additionally auto-relocates any
@@ -3180,7 +3218,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
     fn emit_mkstemps(
         &self,
         from: &str,
-        platform_imports: &HashMap<String, String>,
+        _platform_imports: &HashMap<String, String>,
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Result<(), String> {
@@ -3231,7 +3269,11 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
             abi::add_immediate(abi::mfb_arg(0), abi::stack_pointer(), RAND),
             abi::move_immediate(abi::mfb_arg(1), "Integer", "6"),
         ]);
-        self.emit_random_bytes(from, platform_imports, instructions, relocations)?;
+        // No shadow window of its own (plan-169-B): this window's [0x00..0x20) is
+        // already the callee's shadow space, and a window nested inside one that
+        // also stages stack arguments (CreateFileW below) cannot be folded into a
+        // fixed Win64 frame.
+        emit_bcrypt_gen_random(from, instructions, relocations);
         instructions.extend([
             abi::move_immediate(abi::mfb_arg(0), "Integer", "0"), // i
             abi::label(&fill_loop),
@@ -3329,9 +3371,8 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         // cbBuffer, dwFlags) takes 4 Win64 args (rcx/rdx/r8/r9), so shuffle:
         // hAlgorithm=NULL, pbBuffer=buf, cbBuffer=len,
         // dwFlags=BCRYPT_USE_SYSTEM_PREFERRED_RNG (0x02). The NTSTATUS is staged into
-        // the MFB result register below, because the shared callers check it.
-        const BCRYPT: &str = "bcrypt.dll";
-        const BCRYPT_USE_SYSTEM_PREFERRED_RNG: &str = "2";
+        // the MFB result register (`emit_bcrypt_gen_random`), because the shared
+        // callers check it.
         // **The frame is the whole point of this emitter.** Win64 makes the CALLER
         // reserve 32 bytes of shadow space, which the callee is free to spill its four
         // register arguments into — and those bytes sit *above* the caller's `rsp`, in
@@ -3352,30 +3393,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         // measured, an empty value-less `main` console build faulted with it and
         // ran clean with this.
         instructions.push(abi::subtract_stack(SHADOW_FRAME));
-        instructions.extend([
-            // Shuffle (buf x0→pbBuffer, len x1→cbBuffer) in an order that needs no
-            // scratch: copy len up to ARG[2] before ARG[1] is overwritten, then buf
-            // into ARG[1], then NULL into ARG[0]. The SCRATCH pool must not be used —
-            // callee-saved on Win64.
-            abi::move_register(abi::c_arg(2), abi::c_arg(1)), // cbBuffer = len
-            abi::move_register(abi::c_arg(1), abi::c_arg(0)), // pbBuffer = buf
-            abi::move_immediate(abi::c_arg(0), "Integer", "0"), // hAlgorithm = NULL
-            abi::move_immediate(abi::c_arg(3), "Integer", BCRYPT_USE_SYSTEM_PREFERRED_RNG),
-        ]);
-        call_external(from, "BCryptGenRandom", BCRYPT, instructions, relocations);
-        // Stage the NTSTATUS into the MFB result. `call_external` does not, and on
-        // Win64 `c_return(0)` is `rax` while `return_register()` is `rcx` — so
-        // without this the shared callers read whatever `BCryptGenRandom` left in
-        // `rcx`. They DO read it: `gen_temp_file`'s `fs::createTempFile` sign-extends
-        // it and takes the error path on a negative value, so a garbage `rcx` decided
-        // at random whether the call "failed". Measured on box 2230:
-        // `fs::createTempFile` raised `7-702-0002 ErrWriteFailed` every time.
-        //
-        // The comment that used to sit here — "the NTSTATUS return is ignored" — was
-        // true of this emitter and false of its callers. An NTSTATUS is negative on
-        // failure and `>= 0` on success, which is exactly the convention the shared
-        // check applies, so staging it needs no translation.
-        instructions.push(abi::move_register(abi::return_register(), abi::c_return(0)));
+        emit_bcrypt_gen_random(from, instructions, relocations);
         instructions.push(abi::add_stack(SHADOW_FRAME));
         Ok(())
     }
