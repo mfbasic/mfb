@@ -154,23 +154,54 @@ Commit: `54140f34a`
 - [ ] Runtime: macOS acceptance; 2223 and 2227 `linux-runtime-proof.sh` for the
       fixture (`FILTER=if-select-shapes`); Windows run on box 206.
 - [ ] Benchmark (macOS host): `run.sh 10` compares `mfb-O3` rows against
-      `benchmark/language/baseline/mfb-O3.log`.
+      `benchmark/language/baseline/mfb-O3.log`. — deferred to the parent's batch
+      gate (owner directive 2026-10-31).
 
 Acceptance: converted at `-O3` on AArch64/x86 only; every level and target prints the same.
   Check: `cargo test --bin mfb opt2::ifconv` → pass (est. 2 min); `cargo test --release --test rt_regalloc_levels_agree` → pass (est. 6 min).
-Commit: `a76ad78d6` (the row), `<next>` (Correction 6)
+Commit: `a76ad78d6` (the row), `cb41f8f07` (Correction 6)
 
 ### Phase 3 — review sweep, docs
 
-- [ ] Census diff at `-O3`; for remaining two-move diamonds, record why
-      (multi-instruction arm, shared join, live flags).
+- [x] Census diff at `-O3`; for remaining two-move diamonds, record why
+      (multi-instruction arm, shared join, live flags). `ncode-census.sh
+      /tmp/171e-new-mfb <target> <out.tsv> -O 3` (the compiler at `cb41f8f07`),
+      `census.py --diff` against the §2 baselines:
+      macos-aarch64 25,254,367 → 25,195,330 instructions (−59,037, −0.23 %),
+      `csel` 229 → 20,231, `cset` 15,574 → 15,794, `select_triangle` 21,061 →
+      3,765, `select_diamond` 5,325 → 4,759, `b.hi` −18,001, `b.eq` −17,681,
+      `mov` −18,742, `ldr_u64` −1,757; linux-x86_64 30,280,585 → 30,224,790
+      (−55,795, −0.18 %), `csel` +19,997, `cset` +220, `select_triangle`
+      11,475 → 1,961, `select_diamond` 402 → 120, but `ldr_u64` +1,891 and
+      `str_u64` +226 (Correction 7). Why the rest remain (`/tmp/171e-classify-
+      rest.py` over the dumps, a shape in a `_mfb_fn_*` function or not):
+      macos-aarch64 8,090 in functions that are not `_mfb_fn_*` (hand-written
+      runtime helpers the row never sees, and builder-made helpers), 358 behind
+      a float compare (`fcmp_d`/`fcmp_zero_d`), 1 Boolean-constant arm (two
+      instructions when the row runs: `mov_imm t, TRUE; mov d, t`, constant
+      folding's domain is Integer only), 75 other (an arm that was more than one
+      instruction before allocation, or a triangle whose old value the block
+      does not show); none with live flags at the join and none for a shared
+      join (the row converts those, Correction 5). linux-x86_64: 2,065 not
+      `_mfb_fn_*`, 1 Boolean, 15 other (its float branches are `x86.j*`, which
+      the metric does not count).
+- [x] `planning/optimizations.md` rows "If-conversion", "Select/cmov formation" →
+      `Y` with landing notes (Imp count 78/10/4 → 80/8/4, the file's own `awk`);
+      `mfb man optimizations` shows the row (`target/release/mfb man
+      optimizations | grep -c 'If-conversion'` → 1).
+- [x] `mfb spec architecture mir-instruction-set` (or the optimizer's owning topic
+      named by `mfb spec architecture --all | grep -n 'optimize_mir'`): the row —
+      a paragraph after the set/select one in `17_mir-instruction-set.md`
+      (`optimize_mir`'s only spec topic), citing `ifconv.rs:convert` and
+      `has_conditional_select`.
 - [ ] `planning/optimizations.md` rows "If-conversion", "Select/cmov formation" →
       `Y` with landing notes; `mfb man optimizations` shows the row.
 - [ ] `mfb spec architecture mir-instruction-set` (or the optimizer's owning topic
       named by `mfb spec architecture --all | grep -n 'optimize_mir'`): the row.
 
 Acceptance: docs render. Check: `target/release/mfb man optimizations | grep -c 'If-conversion'` → 1 (est. 1 min).
-Commit: —
+  Measured: 1.
+Commit: `<next>`
 
 ## Validation Plan
 
@@ -178,6 +209,10 @@ Commit: —
 - Runtime proof: Phase 2's targets (riscv64 unaffected — row disabled; its
   goldens must not move).
 - Final gate (once): full `cargo test --no-fail-fast` to a log; `EXIT=0` (est. 60–90 min).
+  — deferred to the parent's batch gate (owner directive 2026-10-31: no
+  `cargo test --workspace`/`test-full.sh` here). This plan's gates instead:
+  `test-fast.sh` (with the three targeted `--test`s), `cargo test --bin mfb`,
+  `artifact-gate.sh … all`, full `test-accept.sh` (Corrections 8).
 
 ## Open Decisions
 
@@ -242,6 +277,21 @@ Commit: —
    branches to one label as the single condition that is their union (`hi|eq` =
    `hs`, `lo|eq` = `ls`, `gt|eq` = `ge`, `lt|eq` = `le`, `lo|hi` = `lt|gt` = `ne`;
    any other pair keeps its branches). Fixture function `grown` exercises it.
+7. **On x86-64 a select costs registers a branch does not.** `csel d, a, b`
+   keeps `a`, `b` and `d` live at once where the diamond's `mov d, a` could
+   coalesce; with x86-64's small allocatable pool that shows as spill traffic:
+   `ldr_u64` +1,891 and `str_u64` +226 in the linux-x86_64 `-O3` census against
+   −55,795 instructions overall (the probe `minOf` saves and restores `r12` for
+   its `csel` destination). The pool is plan-171-I's subject; this row does not
+   change it. macos-aarch64 has no such cost (`ldr_u64` −1,757).
+8. **Extra `-O3` runtime differential.** Because every golden builds at `-O1`, no
+   gate here runs `-O3` code except the two targeted tests. Every
+   `tests/rt-behavior` fixture with a `.run` golden (758) was built at `-O 3` with
+   the base and the new compiler and run on macOS (`/tmp/171e-o3/run.sh`, 20 s
+   alarm, stdout + exit compared): 756 identical; the 2 others are the harness
+   (`libsnd-open-file-info-rt` fails to build with both — vendor dylib not
+   copied; `project-entry-args-runtime` prints its own executable path, which
+   differs between the two scratch dirs).
 
 ## Summary
 

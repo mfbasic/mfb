@@ -141,6 +141,21 @@ the fused op into an `slt` sequence before allocation (see the riscv64 topic).
 [[src/codegen/engine/mir/mir.rs:fused_reader_variant]]
 [[src/codegen/engine/mir/mir.rs:assert_flag_readers_fused]]
 
+The builders are not the only producer. From `-O3`, the "If-conversion
+(predication)" row (plan-171-E) turns a branch diamond or triangle whose arms are
+each one `mov` of an integer vreg or one `mov_imm` into the same register into
+the compare and a `csel` (a `cset` for a 0/1 pair), on the selected stream in
+`optimize_mir` — after selection, so after the fused-reader check, and before
+allocation. It emits the compare directly before the reader (a constant arm is
+hoisted into a fresh vreg *before* the compare), so the allocated stream
+re-lowered through the MIR fuses the pair like a builder's. It runs only where
+`Backend::has_conditional_select` is true — AArch64 and x86-64; riscv64, whose
+select is a mask sequence, keeps the branch — and never converts an arm that
+loads, stores, calls, can trap or writes the flags, or a branch other than an
+integer condition read from a `cmp`/`cmp_imm` directly before it.
+[[src/optimizer/opt2/ifconv.rs:convert]]
+[[src/arch/riscv64/backend.rs:has_conditional_select]]
+
 ### expand ops (structural)
 
 | MIR mnemonic | Meaning |

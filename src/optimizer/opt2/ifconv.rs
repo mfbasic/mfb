@@ -269,9 +269,15 @@ fn match_shape(
         return None; // a backward branch: a loop edge, not an `IF`
     }
     let fall = branch_end + 1;
-    let f = instructions.get(fall).and_then(|instruction| arm(instruction, models));
+    let f = instructions
+        .get(fall)
+        .and_then(|instruction| arm(instruction, models));
     let t = (labels.references.get(&target) == Some(&branches))
-        .then(|| instructions.get(taken + 1).and_then(|instruction| arm(instruction, models)))
+        .then(|| {
+            instructions
+                .get(taken + 1)
+                .and_then(|instruction| arm(instruction, models))
+        })
         .flatten();
     let reach = |index: usize| labels.destination(instructions, index);
     let triangle = |cc: CondCode, (dst, value): (Operand, Arm), last: usize| -> Option<Shape> {

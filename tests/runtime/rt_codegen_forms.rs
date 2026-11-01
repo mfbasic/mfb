@@ -608,7 +608,12 @@ fn one_move_ifs_become_selects_at_o3() {
         let ncode = if_select_dump(target, "3");
         for name in CONVERTED {
             let f = function(&ncode, name, target);
-            assert_eq!(selects(f), 1, "{target}: {name}: {:?}", ops(f).collect::<Vec<_>>());
+            assert_eq!(
+                selects(f),
+                1,
+                "{target}: {name}: {:?}",
+                ops(f).collect::<Vec<_>>()
+            );
             // A non-leaf frame opens with the stack check's branch (plan-171-D
             // Correction 6): nothing after the select branches.
             let body = body_from(f, &|op| op == "csel" || op == "cset");

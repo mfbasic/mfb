@@ -106,7 +106,9 @@ fn unchanged(stream: Vec<CodeInstruction>, level: u8, backend: &dyn Backend) {
     run_on(&mut after, level, backend);
     assert_eq!(render(&after), render(&tidied));
     assert!(
-        after.iter().all(|inst| !matches!(inst.op, CodeOp::Csel | CodeOp::Cset)),
+        after
+            .iter()
+            .all(|inst| !matches!(inst.op, CodeOp::Csel | CodeOp::Cset)),
         "{:?}",
         render(&after)
     );
@@ -149,7 +151,10 @@ fn zero_one_arms_become_a_cset() {
     // then (cc false) = 1, else (cc true) = 0: `%v3 = %v1 < %v2`.
     let mut stream = diamond(mov_imm("%v3", "1"), mov_imm("%v3", "0"));
     run(&mut stream);
-    assert_eq!(&render(&stream)[..2], ["cmp lhs=%v1 rhs=%v2", "cset dst=%v3 cc=lt"]);
+    assert_eq!(
+        &render(&stream)[..2],
+        ["cmp lhs=%v1 rhs=%v2", "cset dst=%v3 cc=lt"]
+    );
     // The triangle reads its prior 0 from the block: `%v3 = %v1 < %v2`, and
     // the `cset` leaves that `mov_imm` dead, so it goes.
     let mut stream = triangle(mov_imm("%v3", "0"), mov_imm("%v3", "1"));
@@ -213,7 +218,10 @@ fn a_shared_join_converts_and_keeps_its_label() {
 fn a_threaded_join_still_matches() {
     let mut stream = vec![
         label("head"),
-        ci("ldr_u64", &[("dst", "%v1"), ("base", "%v5"), ("offset", "0")]),
+        ci(
+            "ldr_u64",
+            &[("dst", "%v1"), ("base", "%v5"), ("offset", "0")],
+        ),
         ci("cmp", &[("lhs", "%v1"), ("rhs", "%v3")]),
         ci("b.ge", &[("target", "else")]),
         mov("%v3", "%v1"),
