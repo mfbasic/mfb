@@ -79,29 +79,19 @@ impl CodeBuilder<'_> {
     /// `lower_match_compare` tests (an enum ordinal, a union tag, the integer
     /// itself) — or `None` for any pattern the table cannot dispatch on.
     fn match_table_key(&self, matched: &ValueResult, pattern: &NirValue) -> Option<(KeyKind, i64)> {
+        use crate::codegen::memory::value::builder_value_semantics::MatchKey;
+        match self.match_member_key(pattern) {
+            Some(Ok(MatchKey::Enum(ordinal))) => {
+                return Some((KeyKind::Enum, i64::try_from(ordinal).ok()?))
+            }
+            Some(Ok(MatchKey::Union(tag))) => {
+                return Some((KeyKind::Union, i64::try_from(tag).ok()?))
+            }
+            // An unresolved member keeps the chain, which reports it.
+            Some(Err(_)) => return None,
+            None => {}
+        }
         match pattern {
-            NirValue::MemberAccess { target, member } => {
-                let NirValue::Local(type_name) = target.as_ref() else {
-                    return None;
-                };
-                let ordinal = self
-                    .type_model
-                    .enum_members
-                    .get(&(ParameterType::declared(type_name), member.clone()))?;
-                Some((KeyKind::Enum, i64::try_from(*ordinal).ok()?))
-            }
-            NirValue::Local(variant)
-                if self
-                    .type_model
-                    .union_variants
-                    .contains_key(&ParameterType::declared(variant)) =>
-            {
-                let tag = self
-                    .type_model
-                    .union_variant_tags
-                    .get(&ParameterType::declared(variant))?;
-                Some((KeyKind::Union, i64::try_from(*tag).ok()?))
-            }
             NirValue::Const { type_, value }
                 if matches!(matched.type_, ParameterType::Integer | ParameterType::Byte)
                     && matches!(type_, ParameterType::Integer | ParameterType::Byte) =>
