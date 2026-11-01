@@ -363,49 +363,35 @@ fn client_method_with_crlf_is_rejected_before_connecting() {
     let exe = common::build_project(&project);
 
     // The peer answers anything it receives, so a client that DOES connect
-    // completes normally and the test can inspect what reached the wire.
-    let peer = std::thread::spawn(move || {
-        listener
-            .set_nonblocking(true)
-            .expect("nonblocking listener");
-        let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
-            match listener.accept() {
-                Ok((mut conn, _)) => {
-                    let _ = conn.set_read_timeout(Some(Duration::from_secs(2)));
-                    let mut got = Vec::new();
-                    let mut buf = [0u8; 4096];
-                    while !got.windows(4).any(|w| w == b"\r\n\r\n") {
-                        match conn.read(&mut buf) {
-                            Ok(0) => break,
-                            Ok(n) => got.extend_from_slice(&buf[..n]),
-                            Err(_) => break,
-                        }
-                    }
-                    let _ = conn.write_all(
-                        b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                    );
-                    return Some(got);
-                }
-                Err(err) if err.kind() == ErrorKind::WouldBlock => {
-                    if Instant::now() > deadline {
-                        return None;
-                    }
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(err) => panic!("peer accept: {err}"),
-            }
-        }
+    // completes normally and the test can inspect what reached the wire. It
+    // accepts for the life of the test and records every connection's head:
+    // another local process (the T3 Code app) probes new loopback ports, which
+    // must neither take the client's accept nor count as the client's bytes.
+    // The head is recorded before the reply, so by the time a connecting client
+    // has finished, its head is in `heads`.
+    let heads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Vec<u8>>::new()));
+    let recorded = std::sync::Arc::clone(&heads);
+    let _peer = common::loopback_peer::serve_until_client(listener, move |mut conn| {
+        let got = common::loopback_peer::read_head(&mut conn, Duration::from_secs(2));
+        recorded.lock().expect("heads lock").push(got);
+        let _ =
+            conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        None::<()>
     });
 
     let out = Command::new(&exe).output().expect("run client");
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-    // Unblock the peer if the client never connected (the fixed behaviour).
-    let _ = TcpStream::connect(("127.0.0.1", port));
-    let got = peer.join().expect("peer thread");
     let _ = std::fs::remove_dir_all(&project);
 
-    let wire = got.map(|g| String::from_utf8_lossy(&g).into_owned());
+    let wire = Some(
+        heads
+            .lock()
+            .expect("heads lock")
+            .iter()
+            .map(|g| String::from_utf8_lossy(g).into_owned())
+            .collect::<Vec<_>>()
+            .join("\n--\n"),
+    );
     assert!(
         !wire.as_deref().unwrap_or("").contains("X-INJECTED"),
         "the CRLF method reached the wire and injected a header:\n{wire:?}"
