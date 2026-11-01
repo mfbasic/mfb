@@ -11,6 +11,8 @@ pub(super) struct ModuleLayout {
     pub(super) global_initializer_symbol: Option<String>,
     pub(super) globals_base: usize,
     pub(super) link_count: usize,
+    /// bug-1134: the `LINK` and `FREE` pointer slots, `link_count` + one per `FREE`.
+    pub(super) link_slot_count: usize,
     pub(super) uses_term: bool,
     pub(super) uses_net: bool,
     pub(super) uses_rng: bool,
@@ -637,6 +639,7 @@ pub(super) fn plan_arena_layout(
         global_initializer_symbol,
         globals_base,
         link_count,
+        link_slot_count,
         uses_term,
         uses_net,
         uses_rng,

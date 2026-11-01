@@ -183,7 +183,7 @@ fn the_thread_control_block_helpers_refuse_an_undeclared_import() {
             STARTS_A_THREAD,
             "thread block arena create",
             &move |imports, platform| {
-                lower_thread_block_arena_create(debug, imports, platform).map(|f| vec![f])
+                lower_thread_block_arena_create(debug, 0..0, imports, platform).map(|f| vec![f])
             },
         );
         refused += refuses_each_missing_import_in(
