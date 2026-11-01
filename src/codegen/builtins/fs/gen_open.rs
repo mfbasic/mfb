@@ -1007,8 +1007,8 @@ pub(crate) fn lower_fs_open_within_helper(
         // inside each verify hook.
         let within_refuse = format!("{symbol}_win_within_refuse");
         instructions.extend([
-            abi::move_register(abi::c_arg(0), &fd),
-            abi::move_register(abi::c_arg(1), &c_path),
+            abi::move_register(abi::c_arg(0), fd),
+            abi::move_register(abi::c_arg(1), c_path),
         ]);
         platform.emit_verify_nofollow(
             symbol,
