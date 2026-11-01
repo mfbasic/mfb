@@ -4522,6 +4522,54 @@ mod c_result_tests {
         }
     }
 
+    /// bug-1143: the `fs` open helpers read the handle from `c_return(0)` (`rax`),
+    /// and `emit_create_file_w` frees its path buffer after `CreateFileW`, through
+    /// `_mfb_arena_free`, whose x86 `udiv`/`mul` stage through `rax`. So after the
+    /// LAST call in each open seam, `c_return(0)` must be reloaded; before the fix
+    /// every Windows `fs::openFile` handed a stale `rax` on as its handle
+    /// (`fs::size` failed `77020001` on box 206).
+    #[test]
+    fn windows_open_seams_reload_the_handle_into_c_return_after_the_free() {
+        type Seam = fn(
+            &Platform,
+            &str,
+            &HashMap<String, String>,
+            &mut Vec<CodeInstruction>,
+            &mut Vec<CodeRelocation>,
+        ) -> Result<(), String>;
+        let seams: [(&str, Seam); 2] = [
+            ("emit_open_file", Platform::emit_open_file),
+            (
+                "emit_open_delete_on_close_file",
+                Platform::emit_open_delete_on_close_file,
+            ),
+        ];
+        let rax = abi::c_return(0).to_string();
+        for (name, emit) in seams {
+            let (mut instructions, mut relocations) = (Vec::new(), Vec::new());
+            emit(
+                &Platform,
+                "t",
+                &HashMap::new(),
+                &mut instructions,
+                &mut relocations,
+            )
+            .expect("seam emits");
+            let last_call = instructions
+                .iter()
+                .rposition(|ins| matches!(ins.op.mnemonic(), "bl" | "blr"))
+                .expect("an open seam calls");
+            let reloaded = instructions[last_call + 1..].iter().any(|ins| {
+                ins.op.mnemonic() == "ldr_u64" && ins.get("dst").as_deref() == Some(rax.as_str())
+            });
+            assert!(
+                reloaded,
+                "{name}: c_return(0) is not reloaded after its last call, so the open \
+                 helper reads a clobbered rax as the HANDLE (bug-1143)"
+            );
+        }
+    }
+
     /// Emit one seam and report the largest stack reservation it makes before its
     /// first external call.
     fn shadow_before_first_call(
