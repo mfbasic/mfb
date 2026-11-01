@@ -118,6 +118,24 @@ const EDGE_FLOATS: usize = 5;
 
 // ---- Float arithmetic, in the MFBASIC builders' own operations ----------------------
 
+/// The item's kind dispatch: `tag` to each kind's label, any other tag to
+/// `default` — a compare chain, or a jump table when the kinds' tags are dense
+/// (plan-171-F Phase 4, `CodeBuilder::emit_tag_dispatch`).
+fn emit_kind_dispatch<A, B>(
+    builder: &mut CodeBuilder,
+    tag: &VirtualRegister,
+    kinds: &[(A, usize, B)],
+    labels: &[String],
+    default: &str,
+) {
+    let arms: Vec<(i64, String)> = kinds
+        .iter()
+        .zip(labels)
+        .map(|((_, kind_tag, _), label)| (*kind_tag as i64, label.clone()))
+        .collect();
+    builder.emit_tag_dispatch(&Operand::from(tag.clone()), &arms, default);
+}
+
 fn fconst(builder: &mut CodeBuilder, value: f64) -> VirtualRegister {
     let dst = builder.temporary_fp_vreg();
     let scratch = builder.temporary_vreg();
@@ -290,11 +308,7 @@ pub(super) fn emit_record_size(
         .iter()
         .map(|_| builder.label("canvas_geo_size_kind"))
         .collect();
-    for ((_, kind_tag, _), label) in kinds.iter().zip(&size_labels) {
-        builder.emit(abi::compare_immediate(&tag, &kind_tag.to_string()));
-        builder.emit(abi::branch_eq(label));
-    }
-    builder.emit(abi::branch(&unsupported));
+    emit_kind_dispatch(builder, &tag, &kinds, &size_labels, &unsupported);
     for ((kind, _, record), label) in kinds.iter().zip(&size_labels) {
         builder.emit(abi::label(label));
         let paint = builder.temporary_vreg();
@@ -533,11 +547,7 @@ pub(super) fn emit_fill_record(
         .iter()
         .map(|_| builder.label("canvas_geo_fill_kind"))
         .collect();
-    for ((_, kind_tag, _), label) in kinds.iter().zip(&fill_labels) {
-        builder.emit(abi::compare_immediate(&tag, &kind_tag.to_string()));
-        builder.emit(abi::branch_eq(label));
-    }
-    builder.emit(abi::branch(&done));
+    emit_kind_dispatch(builder, &tag, &kinds, &fill_labels, &done);
     for ((kind, _, record), label) in kinds.iter().zip(&fill_labels) {
         builder.emit(abi::label(label));
         let paint = builder.temporary_vreg();
@@ -625,11 +635,7 @@ pub(super) fn emit_refresh_record(
         .iter()
         .map(|_| builder.label("canvas_geo_refresh_kind"))
         .collect();
-    for ((_, kind_tag, _), label) in kinds.iter().zip(&labels) {
-        builder.emit(abi::compare_immediate(&tag, &kind_tag.to_string()));
-        builder.emit(abi::branch_eq(label));
-    }
-    builder.emit(abi::branch(declined));
+    emit_kind_dispatch(builder, &tag, &kinds, &labels, declined);
     for ((kind, _, record), label) in kinds.iter().zip(&labels) {
         builder.emit(abi::label(label));
         if *kind == Kind::PolyLine {

@@ -28,7 +28,7 @@
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::mir::is_flag_reading_branch;
-use crate::codegen::engine::regalloc::analysis::{build_cfg, is_block_terminator};
+use crate::codegen::engine::regalloc::analysis::{branch_targets, build_cfg, is_block_terminator};
 use crate::codegen::engine::types::CodeInstruction;
 use std::collections::HashSet;
 
@@ -95,10 +95,12 @@ pub(crate) fn dead_after(instructions: &[CodeInstruction]) -> Vec<bool> {
                 // Falling off the end of the stream: unknown code follows.
                 return block.succ.is_empty();
             }
+            // A branch leaves when any destination is not a label here (a
+            // `br_table` names several, plan-171-F).
             !matches!(last.op, CodeOp::Ret | CodeOp::BranchSelf)
-                && !last
-                    .get("target")
-                    .is_some_and(|target| labels.contains(&target))
+                && (branch_targets(last).next().is_none()
+                    || branch_targets(last)
+                        .any(|target| !labels.contains(target.rendered().as_ref())))
         })
         .collect();
     let exit_live = |index: usize, live_in: &[bool]| {

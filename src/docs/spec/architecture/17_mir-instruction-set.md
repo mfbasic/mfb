@@ -202,6 +202,7 @@ carry the same fields as the shape they rename.
 | `csel` | `dst`, `lhs`, `rhs`, `cc` | `dst = lhs` if `cc` holds, else `rhs`; fused like `cset`. Neither value may be the zero token (x86-64 has no zero register to `cmov` from) |
 | `b` | `target` | unconditional branch |
 | `branch_self` `ret` `syscall` | *(none)* | self-loop / return / OS trap |
+| `br_table` | `src`, `dst`, `dst2`, `case`… | multiway branch: jump to the `src`-th `case` label (plan-171-F). The producer bounds-checks `src` first; `dst`/`dst2` are two def-only scratch registers the backend's expansion writes. An unconditional terminator with no fall-through whose successors are every `case` — a pass reads them through `branch_targets`/`is_branch_target_field`, never the `target` field alone. Its `case` field repeats, so read fields by iteration, not `get` (which returns the first) |
 | `call` | `target` | direct call to a symbol |
 | `call_indirect` | `register` | call via a register |
 | `ldr_u64` `ldr_u32` `ldr_u16` `ldr_u8` `ldr_d` | `dst`, `base`, `offset` | load (width in the mnemonic) |

@@ -235,6 +235,7 @@ impl Encoder {
             "b.ls" => self.emit_label_branch("b.ls", field(instruction, "target")?.into_owned()),
             "b" => self.emit_label_branch("b", field(instruction, "target")?.into_owned()),
             "cbz" | "cbnz" | "tbz" | "tbnz" => self.emit_zero_or_bit_branch(instruction),
+            "br_table" => self.emit_br_table(instruction),
             "bl" => self.emit_bl(field(instruction, "target")?.into_owned()),
             "blr" => self.emit_blr(reg(field(instruction, "register")?)?),
             "svc" => self.emit_word(0xd400_0001),

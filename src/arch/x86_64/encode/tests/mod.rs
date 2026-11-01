@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use super::{encode, operand, EncodedSection, EncodedSymbol};
 
 mod bit_branches;
+mod br_table;
 mod conditional;
 mod float_v128_and_ranges;
 mod image_and_coverage;

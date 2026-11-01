@@ -36,6 +36,7 @@
 
 use crate::codegen::collection::layout::*;
 use crate::codegen::engine::builder::*;
+use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::types::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::arena::builder_arena_transfer::PayloadEdgeShape;
@@ -506,11 +507,13 @@ impl CodeBuilder<'_> {
         self.emit(abi::store_u64(base, abi::stack_pointer(), base_slot));
         self.emit(abi::load_u64(&tag, abi::stack_pointer(), base_slot));
         self.emit(abi::load_u64(&tag, &tag, 0));
-        for ((_, variant_tag, _), label) in variants.iter().zip(&labels) {
-            self.emit(abi::compare_immediate(&tag, &variant_tag.to_string()));
-            self.emit(abi::branch_eq(label));
-        }
-        self.emit(abi::branch(&done));
+        // plan-171-F Phase 4: a jump table when the variants' tags are dense.
+        let arms: Vec<(i64, String)> = variants
+            .iter()
+            .zip(&labels)
+            .map(|((_, variant_tag, _), label)| (*variant_tag as i64, label.clone()))
+            .collect();
+        self.emit_tag_dispatch(&Operand::from(tag.clone()), &arms, &done);
         for ((variant, _, _), label) in variants.iter().zip(&labels) {
             self.emit(abi::label(label));
             let inner = self.temporary_vreg();
@@ -721,12 +724,14 @@ pub(crate) fn lower_graph_drop_walker(
     builder.emit(abi::branch_eq(&pop));
     let kind = builder.temporary_vreg();
     builder.emit(abi::load_u64(&kind, sp, kind_slot));
-    for ((index, _), label) in droppable.iter().zip(&arm_labels) {
-        builder.emit(abi::compare_immediate(&kind, &index.to_string()));
-        builder.emit(abi::branch_eq(label));
-    }
     // Only a resource-bearing kind has no arm, and no droppable block pushes one.
-    builder.emit(abi::branch(&pop));
+    // A dense kind table dispatches through a jump table (plan-171-F Phase 4).
+    let arms: Vec<(i64, String)> = droppable
+        .iter()
+        .zip(&arm_labels)
+        .map(|((index, _), label)| (*index as i64, label.clone()))
+        .collect();
+    builder.emit_tag_dispatch(&Operand::from(kind.clone()), &arms, &pop);
     for ((_, type_), label) in droppable.iter().zip(&arm_labels) {
         builder.emit(abi::label(label));
         if builder.emit_graph_drop_edges(type_, pointer_slot)? {

@@ -1616,6 +1616,11 @@ instruction through the processor's `arch.effect`:
   register set from it), `add x<n>, sp, #imm` and hints. The state it leaves is
   the body's: `ret`, `br`, or `b` outside the function's extent restores it, so
   an epilogue in the middle of a function does not leak into the code after it.
+  A `MATCH` jump table (`adr; add; br`, then its `b` entries; riscv64 `auipc;
+  add; jalr`, then `jal`s) is a `br` with no known target — the body's own state
+  — followed by branches inside the function, so a frame stopped in a case
+  unwinds as in the rest of the body.
+  [[src/debugger/backtrace/tests/effects.rs:a_jump_table_dispatch_leaves_the_body_state]]
   A save of the link register or frame pointer, or the setting of the frame
   pointer, that comes after the body began but before control first leaves is
   the body's too: a compiler may schedule a prologue's saves among the first

@@ -7,6 +7,7 @@ use crate::codegen::engine::types::NativeCodePlan;
 use crate::target::NativeBuildMode;
 
 mod bit_branches;
+mod br_table;
 mod emitter_and_rvv;
 mod encoder;
 mod logical_immediates;

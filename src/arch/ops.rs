@@ -136,6 +136,18 @@ pub(crate) enum CodeOp {
     BranchLink,
     BranchLinkRegister,
     BranchSelf,
+    /// plan-171-F: multiway branch — `br_table src, dst, dst2, case…` jumps to
+    /// the `src`-th `case` label (fields `src` the index, read; `dst`/`dst2`
+    /// two def-only scratch registers the expansion writes; one `case` field
+    /// per entry, in index order). The producer guarantees `0 <= src < count`
+    /// (a bounds check branches to the default first). Each backend encodes it
+    /// as one fixed-size unit whose table of unconditional jumps is part of the
+    /// instruction: AArch64 `adr; add …, lsl #2; br; b case…`, x86-64
+    /// `lea; lea [rip]; lea; jmp r; jmp rel32 case…`, riscv64 `slli; auipc;
+    /// add; jalr; jal case…`. No data object, no relocation; writes no flags. An
+    /// unconditional block terminator whose successors are every `case`
+    /// (`regalloc::analysis::branch_targets`).
+    BrTable,
     Svc,
     Ret,
     LdrU64,
@@ -393,6 +405,7 @@ impl CodeOp {
             CodeOp::BranchLink => "bl",
             CodeOp::BranchLinkRegister => "blr",
             CodeOp::BranchSelf => "branch_self",
+            CodeOp::BrTable => "br_table",
             CodeOp::Svc => "svc",
             CodeOp::Ret => "ret",
             CodeOp::LdrU64 => "ldr_u64",
@@ -571,6 +584,7 @@ impl CodeOp {
             "bl" => Ok(CodeOp::BranchLink),
             "blr" => Ok(CodeOp::BranchLinkRegister),
             "branch_self" => Ok(CodeOp::BranchSelf),
+            "br_table" => Ok(CodeOp::BrTable),
             "svc" => Ok(CodeOp::Svc),
             "ret" => Ok(CodeOp::Ret),
             "ldr_u64" => Ok(CodeOp::LdrU64),
@@ -881,6 +895,7 @@ mod tests {
             CodeOp::BranchLink,
             CodeOp::BranchLinkRegister,
             CodeOp::BranchSelf,
+            CodeOp::BrTable,
             CodeOp::Svc,
             CodeOp::Ret,
             CodeOp::LdrU64,

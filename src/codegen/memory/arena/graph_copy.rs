@@ -48,6 +48,7 @@
 
 use crate::codegen::collection::layout::type_participates_in_cycle;
 use crate::codegen::engine::builder::*;
+use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::target::shared::abi;
@@ -285,13 +286,15 @@ pub(crate) fn lower_graph_copy_walker(
     builder.emit(abi::branch_eq(&null_edge));
     let kind = builder.temporary_vreg();
     builder.emit(abi::load_u64(&kind, sp, kind_slot));
-    for (index, label) in kind_labels.iter().enumerate() {
-        builder.emit(abi::compare_immediate(&kind, &index.to_string()));
-        builder.emit(abi::branch_eq(label));
-    }
     // Every pushed kind comes from the same table the chain was built from, and a shim
-    // passes only its own index, so no other value reaches here.
-    builder.emit(abi::branch(&null_edge));
+    // passes only its own index, so no other value reaches the default. A dense kind
+    // table dispatches through a jump table (plan-171-F Phase 4).
+    let arms: Vec<(i64, String)> = kind_labels
+        .iter()
+        .enumerate()
+        .map(|(index, label)| (index as i64, label.clone()))
+        .collect();
+    builder.emit_tag_dispatch(&Operand::from(kind.clone()), &arms, &null_edge);
     for ((_, type_), label) in kinds.iter().zip(&kind_labels) {
         builder.emit(abi::label(label));
         let source = builder.allocate_register();
