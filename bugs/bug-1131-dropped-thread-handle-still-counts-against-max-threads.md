@@ -73,3 +73,29 @@ Phase 1: find where `thread::start` checks the cap and where the count is releas
   value (or a debug hook that delays thread exit), looped past `maxThreads`.
 - Full `cargo test --workspace --no-fail-fast`.
 - Spec: `mfb spec` thread topic if the slot-release rule is not already stated.
+
+## Fix agent G (bug-staging-26): STOPPED — the spec lets a dropped handle leave a RUNNING worker holding its place
+
+Per the Cause note's stop condition. The language and threading specs both say a dropped handle
+detaches a still-running worker, and that the worker keeps its place against `maxThreads` until it
+finishes:
+
+- `mfb spec language threads` (§16): "A thread holds its place from `thread::start` until it has
+  finished and its `Thread` value has been dropped." … "Dropping a running `Thread` handle requests
+  cancellation and detaches the worker." … "The drop cancels a running worker and detaches it (it
+  finishes on its own), or joins a completed one."
+- `mfb spec threading control-block`: "A thread therefore holds its place against
+  `options.maxThreads` from `thread::start` until it has finished and its parent view has been
+  dropped." … "the drop joins a `COMPLETED` worker and detaches a `RUNNING` one (after cancelling
+  it)".
+- `mfb spec threading queue-semantics`: "Dropping a running parent view requests cancellation and
+  detaches its OS worker."
+
+The `COMPLETED` path is already synchronous: the worker gives up its reference in the same critical
+section that publishes `COMPLETED`, so a drop that sees `COMPLETED` is the last release and frees
+the slices before it returns. The only window is a drop that finds the worker `RUNNING` (b695's
+`work` not yet finished under load): the spec says that worker legitimately holds its slice pair
+until it finishes. Making the close wait for the worker's final act would change "detaches" into
+"joins" for a running worker — a contract change the owner must rule on (options: the drop joins a
+cancelled running worker; or the cap counts open handles and a detached worker's slices come from
+elsewhere; or b695's loop is a program the spec says may fail under load). No code changed.
