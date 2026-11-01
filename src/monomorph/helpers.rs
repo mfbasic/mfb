@@ -445,21 +445,31 @@ pub(super) fn param_types_eq(a: &HirFunction, b: &HirFunction) -> bool {
             .all(|(x, y)| x.type_ == y.type_)
 }
 
-/// Whether a function's parameter types exactly match an argument-type list (the
-/// same exact-match rule ordinary overload resolution uses).
 /// Whether a candidate overload's declared parameter types match a call's
 /// argument types exactly, position for position.
 ///
 /// plan-106-A: compares [`ParameterType`]s structurally. An un-annotated
 /// parameter ([`ParameterType::Unknown`]) matches nothing, exactly as the
 /// previous `opt_type_name(..) == Some(actual)` form did by yielding `None`.
+///
+/// A resource argument matches modulo its `STATE` clause
+/// ([`resource_base_eq`](crate::codegen::registry::resource_base_eq)), the
+/// relation a non-overloaded call and a template's declared leaf use: whether
+/// the clause agrees with the parameter's is the verifier's rule
+/// (`check_argument_state_agreement`), checked once the member is chosen. An
+/// overload set's members cannot differ by `STATE` alone (the resolver reports
+/// that as a duplicate), so this never makes a call ambiguous (bug-1060).
 pub(super) fn params_match(function: &HirFunction, arg_types: &[ParameterType]) -> bool {
     function.params.len() == arg_types.len()
         && function
             .params
             .iter()
             .zip(arg_types.iter())
-            .all(|(param, actual)| opt_type(&param.type_).as_ref() == Some(actual))
+            .all(|(param, actual)| {
+                opt_type(&param.type_).is_some_and(|declared| {
+                    crate::codegen::registry::resource_base_eq(&declared, actual)
+                })
+            })
 }
 
 pub(super) fn sanitize_type_name(value: &str) -> String {

@@ -172,8 +172,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1136   | MED      | a generic record's by-field constructor infers its type arguments by position: `Duo[second := "x", first := 7]` infers `Duo OF (String, Integer)` and fails |
 | [ ]  | 1038   | MED      | an imported return-type overload set cannot be selected by the expected type (`TYPE_OVERLOAD_AMBIGUOUS`) |
 | [ ]  | 1039   | MED      | a template call whose argument is a direct imported-package call infers `T` as `Unknown` |
-| [ ]  | 1060   | MED      | a direct call of an overloaded FUNC whose matching overload takes a `STATE` parameter fails with `SYMBOL_UNKNOWN_IDENTIFIER: Callable `p` is not a top-level function` |
-| [ ]  | 1061   | MED      | a generic `FUNC bump OF T(x AS fs::File STATE Cur, v AS T)` cannot be called: `cannot infer template arguments from fs.File STATE Cur` (near 1032) |
 | [ ]  | 836    | LOW      | a call that matches no user overload reports `SYMBOL_UNKNOWN_IDENTIFIER: Callable `f` is not a top-level function` |
 | [ ]  | 870    | LOW      | a return-type overload (`encoding::utf8Encode`) loses its expected type under an inline TRAP |
 | [ ]  | 1032   | LOW      | a generic `FUNC gen OF T(x AS T STATE Cur)` called with a `fs::File STATE Cur` argument is rejected; the instantiation carries the clause twice (NEEDS AN OWNER DECISION: is `T STATE S` on a generic parameter legal at all?) |

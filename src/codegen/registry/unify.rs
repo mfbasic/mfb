@@ -225,7 +225,10 @@ pub(super) fn unify_with_kinds(
 ///   and lenient modes over the registry's nominal spellings), and `RES` is
 ///   transparent: a variable binds the unmarked type.
 /// * `Template`: a `FUNC f OF T` — a user's, or a built-in package's MFBASIC body.
-///   Its leaves are declared types and match by identity. A variable keeps an
+///   Its leaves are declared types and match by identity, a resource argument's
+///   `STATE` clause aside ([`resource_base_eq`]: the clause's agreement with a
+///   `STATE` parameter is the verifier's, exactly as for a non-generic call,
+///   bug-1061). A variable keeps an
 ///   argument's `RES` marker, because the instantiation's body is built from the
 ///   binding (`List OF RES fs.File` instantiates `T = RES fs.File`, bug-752); a
 ///   re-occurrence agrees modulo the marker and the marked binding is kept. And an
@@ -819,10 +822,11 @@ fn unify_at(
             _,
         ) => false,
         // Scalar or nominal leaf: a registry signature's matching modes, a template's
-        // declared type by identity ([`Generic`]).
+        // declared type by identity modulo the argument's `STATE` clause
+        // ([`Generic`], [`resource_base_eq`]).
         (leaf, _) => match at.generic {
             Generic::Builtin => leaf_matches(leaf, concrete, strict),
-            Generic::Template => leaf == concrete,
+            Generic::Template => resource_base_eq(leaf, concrete),
         },
     }
 }
@@ -851,10 +855,18 @@ fn thread_slot_unifies(
 }
 
 /// STATE/ownership-agnostic type equality (bug-427): two resource types with the same
-/// base name (a
-/// trailing `STATE T` clause stripped) are compatible, and every non-resource type
-/// reduces to plain `==` (`base_resource_name` is the identity there).
-fn resource_base_eq(a: &ParameterType, b: &ParameterType) -> bool {
+/// base name (a trailing `STATE T` clause stripped) are compatible, and every
+/// non-resource type reduces to plain `==` (`base_resource_name` is the identity
+/// there).
+///
+/// This is how a call argument meets a declared CONCRETE parameter type wherever
+/// the front end matches by identity — a registry resource parameter, a template's
+/// declared leaf ([`Generic::Template`]), an overload member's parameter
+/// (`monomorph::helpers::params_match`) — as the verifier's own argument check
+/// compares resource bases (`check_call_argument_types`). Whether the argument's
+/// clause agrees with a `STATE S` parameter is one rule, checked once, by the
+/// verifier (`check_argument_state_agreement`, bug-1060, bug-1061).
+pub(crate) fn resource_base_eq(a: &ParameterType, b: &ParameterType) -> bool {
     if a == b {
         return true;
     }
