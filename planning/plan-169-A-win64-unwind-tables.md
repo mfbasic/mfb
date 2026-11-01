@@ -489,22 +489,73 @@ Commit: COMMIT_P12
 
 ### Phase 4: Proof on Windows, docs
 
-- [ ] Box 206: `gdb -batch -ex 'break _mfb_fn_isPrime' -ex run -ex bt` on the
+- [x] Box 206: `gdb -batch -ex 'break _mfb_fn_isPrime' -ex run -ex bt` on the
       `--debug -O0` example → frames `isPrime`, `countPrimes`, `runRound`,
       `runRounds`, `main`, `_main`, then only `kernel32`/`ntdll` frames
       (`BaseThreadInitThunk`, `RtlUserThreadStart`), no `??`. Record the
-      transcript.
-- [ ] Box 206: the same at a breakpoint in a runtime helper reached through a
+      transcript. gdb stops a walk at the PE entry unless `set backtrace
+      past-entry on`, so the proof sets it. Transcript (2026-11-01, `debug.exe`
+      built `--debug -O0` at 5250f3e80's code, gdb 17.2):
+      ```
+      #0  0x00007ff637011dd3 in _mfb_fn_isPrime ()
+      #1  0x00007ff637012440 in _mfb_fn_countPrimes ()
+      #2  0x00007ff6370128e6 in _mfb_fn_runRound ()
+      #3  0x00007ff637016b63 in _mfb_fn_runRounds ()
+      #4  0x00007ff637023446 in _mfb_fn_main ()
+      #5  0x00007ff637011438 in _main ()
+      #6  0x00007ffba877dda7 in KERNEL32!BaseThreadInitThunk () from C:\Windows\System32\kernel32.dll
+      #7  0x00007ffba8cdee4c in ntdll!RtlUserThreadStart () from C:\Windows\SYSTEM32\ntdll.dll
+      #8  0x0000000000000000 in ?? ()
+      ```
+      `#8` is the null return address that ends every Windows thread's stack, not
+      an unwind failure: a w64devkit-gcc C program on the same box prints the same
+      `0x0000000000000000 in ?? ()` after `ntdll!RtlUserThreadStart` (its frames
+      `leaf`, `main`, `__tmainCRTStartup`, `mainCRTStartup`,
+      `BaseThreadInitThunk`, `RtlUserThreadStart`, then `0x0`). The base compiler
+      (92976e289) gives `#2 0x00000000816c0040 in ?? ()` and ten more `??`. The
+      first attempt with the tables reached `_main` and then read a `0x0` return
+      address: the entry's stray `add rsp, 16` (Correction 6), fixed in 91671ee62.
+      A second walker, dbghelp `StackWalk64` (the Windows x64 unwinder over
+      `.pdata`/`.xdata`) from a w64devkit-gcc debugger (`walk.c`: CreateProcess
+      under DEBUG_ONLY_THIS_PROCESS, int3 after `isPrime`'s prologue, walk at the
+      breakpoint exception) gives `debug_new+0x1dd3, +0x2440, +0x28e6, +0x6b63,
+      +0x13446, +0x1438, kernel32!BaseThreadInitThunk+0x17,
+      ntdll!RtlUserThreadStart+0x2c` (the same frames as gdb); for the base
+      `.exe` it stops at frame #1 `??+0x5fa4fffab8 (no .pdata entry)`.
+- [x] Box 206: the same at a breakpoint in a runtime helper reached through a
       hand-built frame (`_mfb_rt_thread_trampoline` via `debug 1 1000 1`): the
       chain reaches the trampoline, then only `kernel32`/`ntdll` frames, no `??`.
-- [ ] `src/docs/spec/linker/10_windows-x86_64.md`: data directory `[3]`, the
+      `gdb … -ex "run 1 1000 1"` with the breakpoint at `isPrime` stops on thread
+      5: `isPrime`, `countPrimes`, `runRound`, `roundWorker`,
+      `_mfb_rt_thread_trampoline`, `KERNEL32!BaseThreadInitThunk`,
+      `ntdll!RtlUserThreadStart`, then the terminating `0x0`. `StackWalk64` on the
+      same stop: `+0x1dd3, +0x2440, +0x28e6, +0x29fa, +0x3a93d,
+      kernel32!BaseThreadInitThunk+0x17, ntdll!RtlUserThreadStart+0x2c`.
+- [x] `src/docs/spec/linker/10_windows-x86_64.md`: data directory `[3]`, the
       `.pdata`/`.xdata` sections and their order, the probe sentence (§4.1).
+      Also `memory/06_native-calling-convention.md`'s probe sentence and
+      `.ai/arch-abi.md` (the Win64 probe section and a new "Every Win64 frame
+      must describe its prologue" entry).
+- [x] Added: `bash scripts/man-debug-examples.sh target/release/mfb windows` →
+      `8 passed, 0 failed` (2026-11-01, Prerequisite 3 re-run on the new code).
+- [x] Added: rt-behavior fixtures base vs new on box 206. The 10 rt-behavior
+      fixtures with a Windows golden plus every `rt-behavior/{thread,threads,
+      regex,regalloc}` fixture (49 built; `thread-link-worker-rt` builds with
+      neither compiler on this host), each run with empty stdin, stdout+stderr
+      hashed with `Thread: 0x…` normalized as `test-accept.sh` does, exit code
+      compared: 46 identical on the first pass; the other three
+      (`bug221_transfer_accept_named_args`, `func_thread_transfer_valid`,
+      `thread-dual-cancel`) alternate between the same two outputs under the
+      base compiler as well (5–6 reruns each), a pre-existing race, not a
+      difference.
 
 `mfb man debug backtraces` is not changed here: its Windows caveat stays true
 for stops inside mid-body windows until C, which rewrites the page.
 
 Acceptance: the breakpoint backtrace on Windows reaches `_main` (or the thread
 trampoline) and continues only through system-DLL frames, with no `??`.
+**MET** (transcripts above; the one `0x0` after `RtlUserThreadStart` is the
+end of every Windows stack, shown identically for a gcc-built program).
   Check: the 206 transcript above (est. 3 min).
 Commit: —
 
