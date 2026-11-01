@@ -247,7 +247,7 @@ the chain unchanged.
 
 Acceptance: §2 has no UNMEASURED. Check: `grep -c UNMEASURED planning/plan-171-F-*.md` → 1 or 0 (only the allocator property, owned by Phase 2) (est. 20 min).
   Result: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-F-*.md | grep -c UNMEASURED` → 0.
-Commit: (this commit; see Phase 2's)
+Commit: `df2dada71`
 
 ### Phase 2 — `br_table` primitive (no producer; byte-identical)
 
@@ -330,62 +330,109 @@ emitted byte changes.
   debugger::backtrace ops:: mir::` → 914 passed, 0 failed. The byte-identity half
   is proven by the one end-of-plan gate (parent directive): every diff it shows is
   classified to a `br_table` the producers of Phases 3–4 emit (Correction 1).
-Commit: —
+Commit: `df2dada71`
 
 ### Phase 3 — `MATCH` lowering
 
-- [ ] `builder_control.rs` `NirOp::Match`: classification + table path (§4.4).
-- [ ] Update the comment in `validation.rs:module_tables` (tags may now be
+- [x] `builder_control.rs` `NirOp::Match`: classification + table path (§4.4).
+      `builder_control/match_table.rs` (`classify_match_table`,
+      `lower_match_table`, and `lower_match_arm`, the arm body both paths share);
+      the `Match` arm in `statement_dispatch.rs` picks the path and keeps the
+      chain's emission order unchanged. Extra eligibility rules: Correction 6.
+      Counted by the Level-0 catalog row "Jump table generation (dense MATCH)"
+      (`optimizer::stats::JUMP_TABLES`).
+- [x] Update the comment in `validation.rs:module_tables` (tags may now be
       table-dispatched; sparse tag spaces simply fail the density test).
-- [ ] Fixtures: `tests/rt-behavior/control-flow/match-jump-table` (dense enum 8 members,
+- [x] Fixtures: `tests/rt-behavior/control-flow/match-jump-table` (dense enum 8 members,
       Integer 0..15 with holes, union of 5 members with binds, `CASE ELSE`,
       `OneOf` arms, the first and last key, out-of-range keys to `ELSE`,
       negative `min`); a guarded match and a sparse Integer match in the same
-      fixture that must still take the chain.
-- [ ] `rt_codegen_forms`: `br_table` present for the dense matches on all three
+      fixture that must still take the chain. Plus a far-from-zero minimum
+      (1000…1004) and a key in two arms (the first wins). Its output with the
+      start compiler (`/tmp/171f-base-mfb`, chains everywhere) and the new one at
+      `-O0`…`-O3` is identical (`diff` → no output), 60 lines, each checked by hand.
+- [x] `rt_codegen_forms`: `br_table` present for the dense matches on all three
       targets' dumps and absent for the guarded/sparse ones.
-- [ ] `rt_regalloc_levels_agree`: add the fixture.
-- [ ] Golden re-baseline (all targets, predicted set from Phase 1).
-- [ ] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206.
-- [ ] Benchmark (macOS host): `interp` (`vm`, `vm_loop`) and `dispatch` rows vs.
+      `dense_matches_dispatch_through_a_jump_table_on_every_target` (all five
+      targets: one table in each of the six dense functions, none in the two
+      others).
+- [x] `rt_regalloc_levels_agree`: add the fixture.
+      `match_jump_tables_agree_at_every_level` (the start compiler's output).
+- [x] Golden re-baseline (all targets, predicted set from Phase 1). The byte-identity
+      fixtures with an eligible match are `encoding` (`Codepage`, 29 keys),
+      `json` (`Json`, 6) and `regex` (`#regex_Node` and friends), plus
+      `syntax/app/app-mouse-surface` (the canvas runtime) — 19 goldens, each
+      classified (gate record below), so no dense match had to be added to
+      `byte-identity/general`.
+- [~] Runtime: macOS acceptance; 2223, 2227, 2229 `linux-runtime-proof.sh`; box 206.
+      macOS acceptance: see the gate record below. The four box proofs are
+      deferred to the parent's batch gate (owner directive 2026-10-31). Every
+      non-macOS executable was checked here only by `-ncode`, the encoder unit
+      tests and a disassembly of the fixture's linux-x86_64 and linux-riscv64
+      ELFs (`objdump -d`: the `lea; lea [rip+8]; lea; jmp r11` and `slli; auipc;
+      add; jalr 12(t4)` dispatches, each entry landing on a case); linux-aarch64,
+      linux-x86_64 (glibc/musl), linux-riscv64 and windows-x86_64 need the run.
+- [~] Benchmark (macOS host): `interp` (`vm`, `vm_loop`) and `dispatch` rows vs.
       `benchmark/language/baseline/mfb-O1.log`; if a row regresses, tune thresholds (Open
-      Decision 1) and record the numbers.
+      Decision 1) and record the numbers. Deferred to the parent's batch gate
+      (owner directive 2026-10-31).
 
 Acceptance: dense matches dispatch through `br_table` on every target; outputs unchanged.
   Check: `cargo test --release --test rt_codegen_forms match` → pass (est. 3 min); runtime proofs → 0 mismatches (est. 25–60 min each).
-Commit: —
+  Result: `cargo test --release --test rt_codegen_forms --test rt_regalloc_levels_agree`
+  → 16 + 6 passed. Runtime proofs: macOS only (test-accept, gate record); the
+  Linux/Windows boxes are the parent's.
+Commit: `ea44e5efa`, `b30551bb4`; goldens `84ca34e87`
 
 ### Phase 4 — review sweep
 
-- [ ] Census diff; list remaining compare chains ≥ `MIN_CASES` long by function;
+- [x] Census diff; list remaining compare chains ≥ `MIN_CASES` long by function;
       for those in `src/codegen/builtins/**`, `src/codegen/runtime/**`,
       `src/codegen/string/**` (hand-written dispatch on a kind/tag word — e.g.
       error-code or type-tag switches), convert to `br_table` where keys are
       dense constants and every target is a label in the same function. "Makes
       sense" = ≥ `MIN_CASES` arms on a path the benchmark or acceptance suite
       executes; a chain whose first arm takes almost every hit stays a chain
-      (record which).
-- [ ] Golden re-baseline for sweep diffs.
+      (record which). Converted through two builder helpers
+      (`CodeBuilder::emit_table_dispatch`, `emit_tag_dispatch`, the `MATCH`
+      thresholds; a chain that stays a chain keeps its labels): the enum
+      `toString` name lookup (≥ 4 members), the three canvas `geo_build` kind
+      dispatches, the canvas item-hash variant dispatch, and the recursive-value
+      walkers' kind/variant dispatches in `memory/arena/graph_{drop,copy}.rs`
+      (outside the three listed trees, but the same hand-written runtime class,
+      run per node of every recursive drop/copy). The remaining long chains
+      (`census.py --top match_chains 40` over the Phase 1 dumps) are explained in
+      Correction 7. The census `--diff` itself is the parent's (owner directive
+      2026-10-31).
+- [x] Golden re-baseline for sweep diffs. In the same regeneration as Phase 3
+      (`84ca34e87`): the sweep moved `json` 1 → 10 and `regex` 5 → 12 tables (the
+      graph walkers), nothing else in the gated set.
 
 Acceptance: every remaining long chain is converted or explained in Corrections.
   Check: census `--diff` pasted (est. 20 min).
-Commit: —
+  Result: converted or explained (Correction 7); the census `--diff` is deferred
+  to the parent's batch gate (owner directive 2026-10-31).
+Commit: `ea44e5efa`
 
 ### Phase 5 — spec and docs
 
-- [ ] `mfb spec architecture` topics: `aarch64-instruction-set`, `x86_64-…`,
+- [x] `mfb spec architecture` topics: `aarch64-instruction-set`, `x86_64-…`,
       `riscv64-…` (the `br_table` encodings), `mir-instruction-set` (multiway
       terminator, scratch fields), `native-ir` or wherever `MATCH` lowering is
-      described (`mfb spec architecture --all | grep -n 'MATCH'`).
-- [ ] `mfb spec tooling debugger`: backtrace through a table dispatch.
-- [ ] `planning/optimizations.md` rows "Jump table generation" → `Y`, "Switch
-      lowering strategies" → note sparse remains open.
-- [ ] `.ai/codegen-invariants.md`: "a branch op's successors come from
+      described (`mfb spec architecture --all | grep -n 'MATCH'`). The `MATCH`
+      lowering paragraph is in `native-ir` (§ after the `Match` case shape); the
+      AArch64 topic also carries the `adr` and PAC/BTI decisions.
+- [x] `mfb spec tooling debugger`: backtrace through a table dispatch.
+- [x] `planning/optimizations.md` rows "Jump table generation" → `Y`, "Switch
+      lowering strategies" → note sparse remains open. Count sentence re-run:
+      79 `Y`, 11 `~`, 4 `D` of 193 (its `awk`).
+- [x] `.ai/codegen-invariants.md`: "a branch op's successors come from
       `branch_targets`; a new branch op must be added there and to
-      `is_block_terminator`".
+      `is_block_terminator`". Plus the repeated-`case` `get(name)` trap.
 
 Acceptance: specs render. Check: `cargo test --bin mfb spec` → pass (est. 2 min).
-Commit: —
+  Result: `cargo test --bin mfb -- spec man catalog` → 482 passed.
+Commit: `547375d94`
 
 ## Validation Plan
 
@@ -408,10 +455,93 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Run beside plan-171-E, gated once.** The parent ran E and F in parallel
+   worktrees from `40420cc96` (the E prerequisite is ordering only — no F task
+   reads E's output) and directed one gate at the end. So Phase 2's
+   "byte-identical" check is the end gate's classification: every diff against
+   the start compiler is a `br_table` a Phase 3/4 producer emitted (gate record
+   below); nothing changed in a program without one. `cargo test --workspace`,
+   the box proofs, the census and the benchmark are the parent's batch gate.
+2. **The allocator property held only for registers.** A def-only scratch at
+   a `br_table` gets a register free there (its interval is the one
+   instruction), but the rewrite then placed (a) the store of a spilled def and
+   (b) the restore of an evicted victim *after* the terminator — fine after a
+   conditional branch's fall-through (bug-746 split the taken edge), never run
+   after a `br_table`. (a) was dead code; (b) would have left the victim
+   clobbered on every case. Fixed: no store after a table, and one restoring
+   edge block per distinct case (`regalloc/evict_edges.rs`, split out of
+   `linear_scan.rs`, which the change took to 1015 code lines).
+3. **Phase 1 measured at the lowering, not on the dump.** A `MATCH` chain is
+   `ldr; cmp_imm; b.eq; b next` per arm, which the census's `match_chains`
+   (adjacent `cmp_imm; b.eq` on one register) never matches: 1714 with and
+   without the 224 tables. The classifier was run with an uncommitted
+   `eprintln` (one line per lowered `MATCH`) over the census corpus.
+4. **The §1 encodings were adjusted.** x86-64: §1's `add d, d2` writes EFLAGS;
+   it is `lea d, [d + d2]`, so the op is flag-free on every target (the flags
+   availability row may then carry a fact across it), and every memory form
+   takes a `disp8 0` so the size is fixed whatever registers are chosen (an
+   `rbp`/`r13` base needs one); 20 + 5n bytes. riscv64: §1 wrote `d` (`auipc`)
+   before reading `src` (`slli`), so `slli` goes first and the `jalr` offset is
+   12. AArch64: `adr` writes before `add` reads `src`, so the scratch is `dst2`
+   when `dst` is `src`.
+5. **Two label censuses read only the first `case`.** `opt2::merge` and
+   `opt2::uce` collected every field's value with `get(name)`, which returns the
+   first field of that name; with a repeated field that drops every later value,
+   so the case labels after the first looked unreferenced. Fixed to read each
+   field's own value; `br_table_tests.rs` pins it. `simplifycfg`'s duplicate-label
+   aliasing retargeted only `target` fields and would have left a table naming
+   a deleted label. All three were found by the Phase 2 audit, before any
+   producer existed.
+6. **Eligibility is narrower than §1 in four checked ways.** The span is at most
+   1024 (`MAX_SPAN`; the table is code, and `span - 1` fits every `cmp`
+   immediate), `|min| ≤ 2047` (the rebase is one `sub_imm`/`add_imm`, riscv64's
+   12-bit `addi` the narrowest), the scrutinee must already be in a register
+   (a constant scrutinee keeps the chain), and `CASE ELSE` must be last and
+   unguarded. An `Integer`/`Byte` match always has a `CASE ELSE`
+   (`TYPE_MATCH_NOT_EXHAUSTIVE`), so the "default is the match end" path is taken
+   only by exhaustive enum/union matches, where it is unreachable.
+7. **The long chains that stay chains** (`census.py --top match_chains 40` over
+   the Phase 1 dumps): `_mfb_rt_input_decode` (22-compare runs) is
+   `src/codegen/io/input/decode`'s `Dec::lookup`, a key → value map (each arm
+   loads a constant and joins), run once per input event and on no benchmark
+   path — its form would be a data table, not a jump table; the 3–4-compare runs
+   in `#json_arrayIndex`, `test_string_unibig`/`unicode`, `strings` `main`,
+   `display.clip` and the like are the inlined grapheme-break class tests, whose
+   arms all branch to ONE label (set membership — the bit-test cluster of Open
+   Decision 2), or have fewer than 4 arms.
+
+### Gate record (2026-11-01, final compiler `b30551bb4`)
+
+- `bash scripts/artifact-gate.sh <mfb> all`, before regeneration: 26 diffs over 5
+  fixtures (`encoding`, `json`, `regex` × 5 targets; `app-mouse-surface` × 4 app
+  targets; the new fixture's empty goldens). Each classified with
+  `/tmp/171d-tools/classify.sh /tmp/171f-base-mfb <new> <fixture> <target>`:
+  `br_table +N`, `b.hi +N`, the chain's compares/branches/labels/reloads down,
+  `sub_imm` for a rebase, and the dropped match slot's frame/spill traffic —
+  nothing else (the goldens commit lists them). After
+  `regen-native-goldens.sh` + `sync-goldens.sh match-jump-table`: `1733 tests,
+  1939 build(s), 2433 golden(s) checked, 0 diff(s)`.
+- `bash scripts/test-accept.sh <mfb> /tmp/171f-accept`: 1768 ran, 1 mismatch —
+  `rt-behavior/tcp/bug185_accept_timeout` (`acceptTimedOut=FALSE`): a tcp timing
+  fixture with no `br_table`, byte-identical `-ncode`, 5/5 runs and a lone
+  `test-accept.sh … bug185_accept_timeout` rerun pass; another worktree's
+  (`bs27`) `test-accept.sh` was running at the time.
+- `bash scripts/test-fast.sh` → ok (fmt, check, build, skips, tests).
+- `cargo test --bin mfb` → 6330 passed, 0 failed.
+- `cargo test --release --test rt_codegen_forms --test rt_regalloc_levels_agree`
+  → 16 + 6 passed; `cargo test --test file_size_budget` → 35 passed, no file over.
+- Deferred to the parent's batch gate (owner directive 2026-10-31): `cargo test
+  --workspace`, the box runtime proofs (2223, 2227, 2229, 206), the census, the
+  benchmark.
 
 ## Summary
 
 The work is mostly making every CFG consumer N-way-aware, landed before any
 producer exists. `adr` ships only as part of the table dispatch; PAC/BTI are
 out of scope with the facts a future hardening plan needs.
+
+**Landed** (`df2dada71`..): `br_table` at every layer with its table inline on
+all three backends; 224 of the corpus's 545 `MATCH` lowerings and the runtime's
+dense enum-name, canvas and graph-walker dispatches go through it. Outputs
+unchanged on macOS (acceptance, levels-agree at `-O0`…`-O3`); the other
+targets' executables await the parent's box run.
