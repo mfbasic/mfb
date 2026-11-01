@@ -91,3 +91,9 @@ Conclusions:
    `PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`) served all four. Attaching an `NCryptImportKey` handle does not.
 3. Windows serves RSA, P-256, P-384 and P-521; Ed25519 and RSA-PSS do not import. So P-521 is in the parity set if
    macOS and Linux serve it (Linux did at main; macOS not yet measured).
+
+## Owner ruling (2026-10-31)
+
+Document it: a Windows TLS server (`tls::listen`, `http::serverSSL`) needs the user's profile loaded (an interactive
+logon exists); the error says so. Close as a Windows limitation; no key-import change can fix it (measured, see above).
+Lands with bug-864's Windows key path.

@@ -329,3 +329,12 @@ Conclusions:
    `PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`) served all four. Attaching an `NCryptImportKey` handle does not.
 3. Windows serves RSA, P-256, P-384 and P-521; Ed25519 and RSA-PSS do not import. So P-521 is in the parity set if
    macOS and Linux serve it (Linux did at main; macOS not yet measured).
+
+## Owner ruling (2026-10-31): measure first
+
+Phase 8 starts with a MEASUREMENT step, no code: every candidate key type served by each OS's own TLS stack on
+macOS (Security/Network.framework), Linux (OpenSSL) and Windows (Schannel, box 206 with the console logon): RSA
+PKCS#1, RSA PKCS#8, RSA-PSS, EC P-256 / P-384 / P-521 in SEC1 and PKCS#8, Ed25519, Ed448. The owner sees the table
+(what works everywhere, what does not) before the implementation; the supported set is then exactly what works on
+all three (parity rule). Implementation as ruled: MFBASIC helper for classification/re-encoding; Windows key from an
+in-memory PFX (`PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`).

@@ -99,3 +99,10 @@ until it finishes. Making the close wait for the worker's final act would change
 "joins" for a running worker — a contract change the owner must rule on (options: the drop joins a
 cancelled running worker; or the cap counts open handles and a detached worker's slices come from
 elsewhere; or b695's loop is a program the spec says may fail under load). No code changed.
+
+## Owner ruling (2026-10-31)
+
+Keep the spec: dropping a running `Thread` handle detaches the worker, which keeps its `maxThreads` place until it
+finishes (language §16; threading control-block). No language change. The bug is the TEST: `b695_thread_pool`
+(`tests/runtime/rt_scope_drop_leaks/loops_and_condition_temps.rs`) must wait for each thread before dropping it, so it
+never exceeds the cap at any load. Fix the test only (and any sibling test with the same start-drop shape).
