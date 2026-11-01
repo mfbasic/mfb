@@ -53,13 +53,18 @@ type Counts = (usize, usize, usize);
 /// Copy the package's `codegen_cover` byte-identity fixture into a scratch
 /// directory and dump its code plan. The fixture is copied rather than built in
 /// place because `-ncode` writes its dump beside `project.json`.
-fn cover_plan(package: &str, target: &str) -> Value {
+fn cover_plan(package: &str, target: &str, level: &str) -> Value {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/byte-identity")
         .join(package);
-    let project = common::temp_project(&format!("b574_cover_{package}_{target}"), "");
+    let project = common::temp_project(&format!("b574_cover_{package}_{target}_O{level}"), "");
     copy_tree(&fixture, &project);
-    let plan = common::build_ncode(&project, target, &format!("{package}_codegen_cover_rt"));
+    let plan = common::build_ncode_opt(
+        &project,
+        target,
+        &format!("{package}_codegen_cover_rt"),
+        level,
+    );
     let _ = std::fs::remove_dir_all(&project);
     plan
 }
@@ -198,7 +203,25 @@ fn assert_package(package: &str, expected: &[(&str, Counts)]) {
 
 /// [`assert_package`] against one named backend target.
 fn assert_package_for(package: &str, target: &str, expected: &[(&str, Counts)]) {
-    let actual = helper_counts(&cover_plan(package, target), package);
+    // plan-188-D: at `-O1` identical code folding removes a helper whose code
+    // equals another's (`fs::open` and its sibling, an audio close pair, the TLS
+    // `localAddress` twins), so the classified SET is read at `-O0`, which never
+    // folds, and each helper's counts at `-O1` (the shipped code), falling back
+    // to `-O0` only for a helper folded away there - its code is the survivor's.
+    let shipped = helper_counts(&cover_plan(package, target, "1"), package);
+    let unfolded = helper_counts(&cover_plan(package, target, "0"), package);
+    let actual: BTreeMap<String, Counts> = unfolded
+        .iter()
+        .map(|(symbol, counts)| (symbol.clone(), *shipped.get(symbol).unwrap_or(counts)))
+        .collect();
+    assert!(
+        shipped.keys().all(|symbol| unfolded.contains_key(symbol)),
+        "`{package}` has a helper at -O1 that -O0 does not emit: {:?}",
+        shipped
+            .keys()
+            .filter(|s| !unfolded.contains_key(*s))
+            .collect::<Vec<_>>()
+    );
     let expected: BTreeMap<String, Counts> = expected
         .iter()
         .map(|(symbol, counts)| ((*symbol).to_string(), *counts))
