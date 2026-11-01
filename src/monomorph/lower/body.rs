@@ -748,7 +748,7 @@ impl<'a> Monomorphizer<'a> {
                 column,
             } => HirExpression::Binary {
                 left: Box::new(self.lower_expression(left, substitutions, context, None, line)),
-                operator: operator.clone(),
+                operator: *operator,
                 right: Box::new(self.lower_expression(right, substitutions, context, None, line)),
                 line: *op_line,
                 column: *column,
@@ -759,7 +759,7 @@ impl<'a> Monomorphizer<'a> {
                 line: op_line,
                 column,
             } => HirExpression::Unary {
-                operator: operator.clone(),
+                operator: *operator,
                 operand: Box::new(self.lower_expression(
                     operand,
                     substitutions,

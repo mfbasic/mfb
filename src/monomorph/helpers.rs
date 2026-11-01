@@ -56,10 +56,10 @@ pub(super) fn call_arg_value(argument: &HirCallArg) -> &HirExpression {
     }
 }
 
-pub(super) fn constructor_arg_field_type<'a>(
+pub(super) fn constructor_arg_field_type(
     argument: &HirConstructorArg,
     index: usize,
-    fields: Option<&'a [HirTypeField]>,
+    fields: Option<&[HirTypeField]>,
 ) -> Option<ParameterType> {
     let fields = fields?;
     match argument {
