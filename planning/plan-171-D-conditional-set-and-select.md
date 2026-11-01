@@ -517,6 +517,28 @@ Commit: —
     `4e6bee924`. The runtime proofs found two pre-existing races: bug-1133
     (fixture, fixed) and bug-1134 (exit with a worker blocked in `receive`,
     filed, MED).
+11. **A fresh comparison value under `AND`/`OR`/`DO … UNTIL` was materialized
+    and then tested** (parent review of the `find` row). Only
+    `emit_branch_unless` (IF/WHILE) fused the new `cmp; cset R` tail; the
+    short-circuit `AND`/`OR` left operand and the `DO … UNTIL` condition emitted
+    `cmp_imm R, 0; b.ne|b.eq` on it, which the cbranch row turned into `cset R;
+    cbnz|cbz R` — a regression against the base's diamond+`cbnz` only in shape,
+    but a `cmp; b.cc` missed. New census metric `set_then_branch` (a 0/1 set
+    directly tested against zero to branch): 9,424 on macos-aarch64 at
+    `7f475ca68` (7,914 under `AND`, 1,506 under `OR`, 3 `DO … UNTIL`, 1 `IF`).
+    Fixed in `2d65e0ca5` (`CodeBuilder::emit_branch_if`/`emit_branch_on`). At the
+    final compiler (`ncode-census.sh <mfb> <target>`): `set_then_branch` 1 on
+    each of macos-aarch64, linux-aarch64 and linux-x86_64, 0 on riscv64; the one
+    is `canvas::autoTimeout`'s `IF`, whose condition reached the branch through a
+    copy the optimizer later removed (the emit-time tail was `cset R; mov C, R`).
+    Census against the `f5eb4b557` baselines now: macos-aarch64 25,959,859 →
+    25,818,641 (−141,218, −0.54 %), `cset` 11,037; linux-aarch64 −141,110;
+    linux-x86_64 −149,878; linux-riscv64 −16,548. Gates after the fix
+    (`2d65e0ca5`): artifact-gate all 90 diffs classified (cset → branch only) and
+    regenerated, then `0 diff(s)`; `test-fast.sh` ok; `cargo test --bin mfb` 6299
+    passed; `test-accept.sh` 1763 passed; 2226 verdicts identical to the base;
+    2229 filtered (`integer-compare-values`, `min-max-abs-clamp-select`,
+    `rt-behavior/control-flow`): 28 of 28 pass with both compilers.
 
 ## Summary
 
