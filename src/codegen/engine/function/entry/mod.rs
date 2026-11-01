@@ -610,6 +610,23 @@ pub(crate) fn lower_program_entry(
         abi::move_register(abi::c_arg(0), abi::SCRATCH[17]),
         abi::move_register(abi::c_arg(1), abi::SCRATCH[18]),
     ]);
+    // plan-15 §4.5: subscribe the main thread to the stdin broadcast log at the
+    // current frontier (fill == 0 here), so a single-threaded program reads stdin
+    // with no `thread::openStdIn` call and stays byte-identical to a direct reader.
+    // Runs once the arena is live and BEFORE the closure, `LINK` and global
+    // initializers, which are the first user code: a global initializer that
+    // reads stdin (`LET FIRST AS String = io::readLine()`) is the main thread's
+    // read, so the main thread must already be subscribed (bug-901). Still
+    // single-threaded here — no thread exists before `main` — so the log's lazy
+    // setup needs no lock. Clobbers the caller-saved registers, as every
+    // initializer `bl` below does; argc/argv survive in the callee-saved
+    // SCRATCH[17]/SCRATCH[18] the args materialization reads. Workers subscribe
+    // explicitly via `thread::openStdIn(worker)`.
+    if subscribe_stdin {
+        instructions.push(abi::move_register(abi::c_arg(0), ARENA_STATE_REGISTER));
+        instructions.push(abi::branch_link(STDIN_SUBSCRIBE_SYMBOL));
+        relocations.push(internal_branch(entry_symbol, STDIN_SUBSCRIBE_SYMBOL));
+    }
     // Populate the static closure descriptors (bug-78): write each no-capture
     // function value's `code` word with `&func`. Runs once, before `main` and
     // before any thread is spawned, and cannot fail — no tag check.
@@ -660,18 +677,6 @@ pub(crate) fn lower_program_entry(
             abi::compare_immediate(RESULT_TAG_REGISTER, RESULT_OK_TAG),
             abi::branch_ne(error_label),
         ]);
-    }
-    // plan-15 §4.5: subscribe the main thread to the stdin broadcast log at the
-    // current frontier (fill == 0 here), so a single-threaded program reads stdin
-    // with no `thread::openStdIn` call and stays byte-identical to a direct reader.
-    // Runs after the global/link initializers (so the log's lazy setup is
-    // single-threaded) and before the entry call; clobbers x0–x17, but the args
-    // materialization below re-derives x0 from the frame. Workers subscribe
-    // explicitly via `thread::openStdIn(worker)`.
-    if subscribe_stdin {
-        instructions.push(abi::move_register(abi::c_arg(0), ARENA_STATE_REGISTER));
-        instructions.push(abi::branch_link(STDIN_SUBSCRIBE_SYMBOL));
-        relocations.push(internal_branch(entry_symbol, STDIN_SUBSCRIBE_SYMBOL));
     }
     if language_entry_accepts_args {
         // The args region sits at the top of the entry frame (above the

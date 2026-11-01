@@ -1690,6 +1690,10 @@ name = "rt_state_parameter_calls"
 path = "tests/runtime/rt_state_parameter_calls.rs"
 
 [[test]]
+name = "rt_global_init_reads_stdin"
+path = "tests/runtime/rt_global_init_reads_stdin.rs"
+
+[[test]]
 name = "rt_opaque_builtin_field_access"
 path = "tests/runtime/rt_opaque_builtin_field_access.rs"
 
