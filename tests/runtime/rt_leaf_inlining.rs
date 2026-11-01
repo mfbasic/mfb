@@ -184,3 +184,34 @@ fn the_call_is_gone_at_level_one() {
         "an inline-TRAPped call is the desugar's CallResult and stays a call"
     );
 }
+
+/// bug-1119: a builtin package helper inlined into the caller and then dropped
+/// (`datetime::isLeapYear` in an `IF` condition) leaves code whose error
+/// locations name the helper's file, `builtins/datetime.mfb`. That file's
+/// string still needs a data object; at -O1 the build failed with "native code
+/// string literal 'builtins/datetime.mfb' has no data object while lowering if".
+#[test]
+fn an_inlined_away_builtin_helper_builds_at_every_level() {
+    let project = temp_project(
+        "leaf_inlining_builtin_helper",
+        "\
+IMPORT datetime\n\
+IMPORT io\n\
+\n\
+FUNC main() AS Nothing\n\
+  LET year AS Integer = 2024\n\
+  MUT days AS Integer = 28\n\
+  IF datetime::isLeapYear(year) THEN\n\
+    days = 29\n\
+  END IF\n\
+  io::print(toString(days))\n\
+END FUNC\n",
+    );
+    for level in 0..=3 {
+        assert_eq!(
+            run(&project, level),
+            (0, "29\n".to_string()),
+            "-O{level} prints 29"
+        );
+    }
+}

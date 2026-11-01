@@ -430,6 +430,44 @@ pub(crate) struct NirSourceLoc {
     pub(crate) file: u32,
 }
 
+impl NirValue {
+    /// The source location this node carries, if it is one that can raise an
+    /// error (the nodes whose `ErrorLoc` names a file).
+    pub(crate) fn source_loc(&self) -> Option<&NirSourceLoc> {
+        match self {
+            NirValue::Call { loc, .. }
+            | NirValue::CallResult { loc, .. }
+            | NirValue::RuntimeCall { loc, .. }
+            | NirValue::Binary { loc, .. }
+            | NirValue::Unary { loc, .. } => Some(loc),
+            _ => None,
+        }
+    }
+
+    /// [`NirValue::source_loc`], mutably.
+    pub(crate) fn source_loc_mut(&mut self) -> Option<&mut NirSourceLoc> {
+        match self {
+            NirValue::Call { loc, .. }
+            | NirValue::CallResult { loc, .. }
+            | NirValue::RuntimeCall { loc, .. }
+            | NirValue::Binary { loc, .. }
+            | NirValue::Unary { loc, .. } => Some(loc),
+            _ => None,
+        }
+    }
+}
+
+impl NirOp {
+    /// The source location this op carries, if it is one that can raise an
+    /// error (a `FOR` header's increment overflow).
+    pub(crate) fn source_loc(&self) -> Option<&NirSourceLoc> {
+        match self {
+            NirOp::For { loc, .. } => Some(loc),
+            _ => None,
+        }
+    }
+}
+
 /// Process-wide interned source paths for [`NirSourceLoc::file`]. Ids start at
 /// 1; the ids themselves never reach any output, only the paths they resolve to.
 fn source_files() -> &'static std::sync::Mutex<Vec<String>> {

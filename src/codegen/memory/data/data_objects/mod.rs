@@ -191,13 +191,9 @@ pub(crate) fn string_symbols(
     for function in &module.functions {
         collect_string_values_from_function(function, &mut values, &fields);
     }
-    // Source file paths back `ErrorLoc.filename` for errors that originate in
-    // each function; emit them as string constants so the origin can load them.
-    for function in &module.functions {
-        if !function.file.is_empty() {
-            push_string_value(&mut values, function.file.clone());
-        }
-    }
+    // Source file paths back `ErrorLoc.filename`: emit every file the code
+    // names as a string constant so an error's origin can load it (bug-1119).
+    collect_source_file_values(module, &mut values);
     for value in [
         err_msg("ErrInvalidArgument"),
         err_msg("ErrOverflow"),
