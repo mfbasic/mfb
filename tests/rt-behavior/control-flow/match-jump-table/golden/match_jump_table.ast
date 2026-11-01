@@ -1,0 +1,703 @@
+{
+  "project": "match_jump_table",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "enum",
+      "visibility": "public",
+      "name": "Color",
+      "line": 10,
+      "members": [
+      { "name": "Red", "line": 11 },
+      { "name": "Orange", "line": 11 },
+      { "name": "Yellow", "line": 11 },
+      { "name": "Green", "line": 11 },
+      { "name": "Blue", "line": 11 },
+      { "name": "Indigo", "line": 11 },
+      { "name": "Violet", "line": 11 },
+      { "name": "Black", "line": 11 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Circle",
+      "line": 14,
+      "fields": [
+      { "visibility": null, "name": "r", "type": "Integer", "line": 15 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Square",
+      "line": 18,
+      "fields": [
+      { "visibility": null, "name": "side", "type": "Integer", "line": 19 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Rect",
+      "line": 22,
+      "fields": [
+      { "visibility": null, "name": "w", "type": "Integer", "line": 23 },
+      { "visibility": null, "name": "h", "type": "Integer", "line": 24 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Tri",
+      "line": 27,
+      "fields": [
+      { "visibility": null, "name": "b", "type": "Integer", "line": 28 },
+      { "visibility": null, "name": "h", "type": "Integer", "line": 29 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Dot",
+      "line": 32,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 33 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Shape",
+      "line": 36,
+      "includes": [],
+      "variants": [
+      { "name": "Circle", "line": 37 },
+      { "name": "Square", "line": 38 },
+      { "name": "Rect", "line": 39 },
+      { "name": "Tri", "line": 40 },
+      { "name": "Dot", "line": 41 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "colorName",
+      "line": 45,
+      "params": [
+      { "name": "c", "type": "Color", "default": null, "line": 45 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "c" },
+        "line": 46,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Red" } },
+          "guard": null,
+          "line": 47,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "red" }, "line": 48 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Orange" } },
+          "guard": null,
+          "line": 49,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "orange" }, "line": 50 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Yellow" } },
+          "guard": null,
+          "line": 51,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "yellow" }, "line": 52 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Green" } },
+          "guard": null,
+          "line": 53,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "green" }, "line": 54 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Blue" } },
+          "guard": null,
+          "line": 55,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "blue" }, "line": 56 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Indigo" } },
+          "guard": null,
+          "line": 57,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "indigo" }, "line": 58 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Violet" } },
+          "guard": null,
+          "line": 59,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "violet" }, "line": 60 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Black" } },
+          "guard": null,
+          "line": 61,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "black" }, "line": 62 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "small",
+      "line": 68,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 68 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 69,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "0" } },
+          "guard": null,
+          "line": 70,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "zero" }, "line": 71 }
+          ]
+        },
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] },
+          "guard": null,
+          "line": 72,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "few" }, "line": 73 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "4" } },
+          "guard": null,
+          "line": 74,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "four" }, "line": 75 }
+          ]
+        },
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "6" }, { "kind": "number", "value": "7" }] },
+          "guard": null,
+          "line": 76,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "six-seven" }, "line": 77 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "8" } },
+          "guard": null,
+          "line": 78,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "eight" }, "line": 79 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "11" } },
+          "guard": null,
+          "line": 80,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "eleven" }, "line": 81 }
+          ]
+        },
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "12" }, { "kind": "number", "value": "14" }] },
+          "guard": null,
+          "line": 82,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "twelve-fourteen" }, "line": 83 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "15" } },
+          "guard": null,
+          "line": 84,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "fifteen" }, "line": 85 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 86,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "else" }, "line": 87 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "signed",
+      "line": 93,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 93 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "none" }, "line": 94 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 95,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3" } } },
+          "guard": null,
+          "line": 96,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "string", "value": "minus-three" }, "line": 97 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } } },
+          "guard": null,
+          "line": 98,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "string", "value": "minus-two" }, "line": 99 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } } },
+          "guard": null,
+          "line": 100,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "string", "value": "minus-one" }, "line": 101 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "1" } },
+          "guard": null,
+          "line": 102,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "string", "value": "one" }, "line": 103 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "2" } },
+          "guard": null,
+          "line": 104,
+          "body": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "string", "value": "two" }, "line": 105 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 106,
+          "body": [
+          ]
+        }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 108 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "high",
+      "line": 112,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 112 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 113,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "1000" } },
+          "guard": null,
+          "line": 114,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "k" }, "line": 115 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "1001" } },
+          "guard": null,
+          "line": 116,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "k+1" }, "line": 117 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "1003" } },
+          "guard": null,
+          "line": 118,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "k+3" }, "line": 119 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "1004" } },
+          "guard": null,
+          "line": 120,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "k+4" }, "line": 121 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 122,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "?" }, "line": 123 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "area",
+      "line": 128,
+      "params": [
+      { "name": "s", "type": "Shape", "default": null, "line": 128 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "s" },
+        "line": 129,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Circle", "binding": "c" },
+          "guard": null,
+          "line": 130,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "3" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "r" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "r" } }, "line": 131 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Square", "binding": "q" },
+          "guard": null,
+          "line": 132,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "side" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "side" } }, "line": 133 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Rect", "binding": "r" },
+          "guard": null,
+          "line": 134,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "w" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "h" } }, "line": 135 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Tri", "binding": "t" },
+          "guard": null,
+          "line": 136,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "b" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "h" } }, "right": { "kind": "number", "value": "2" } }, "line": 137 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Dot", "binding": "d" },
+          "guard": null,
+          "line": 138,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "d" }, "member": "x" }, "right": { "kind": "number", "value": "0" } }, "line": 139 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "guarded",
+      "line": 144,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 144 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 145,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "1" } },
+          "guard": { "kind": "binary", "operator": ">", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "0" } },
+          "line": 146,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "g1" }, "line": 147 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "2" } },
+          "guard": null,
+          "line": 148,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "g2" }, "line": 149 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "3" } },
+          "guard": null,
+          "line": 150,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "g3" }, "line": 151 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "4" } },
+          "guard": null,
+          "line": 152,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "g4" }, "line": 153 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 154,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "g-else" }, "line": 155 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sparse",
+      "line": 160,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 160 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 161,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "0" } },
+          "guard": null,
+          "line": 162,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "s0" }, "line": 163 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "10" } },
+          "guard": null,
+          "line": 164,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "s10" }, "line": 165 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "500" } },
+          "guard": null,
+          "line": 166,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "s500" }, "line": 167 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "999" } },
+          "guard": null,
+          "line": 168,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "s999" }, "line": 169 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 170,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "s-else" }, "line": 171 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "firstWins",
+      "line": 176,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 176 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 177,
+        "cases": [
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }] },
+          "guard": null,
+          "line": 178,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "first" }, "line": 179 }
+          ]
+        },
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] },
+          "guard": null,
+          "line": 180,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "second" }, "line": 181 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "4" } },
+          "guard": null,
+          "line": 182,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "four" }, "line": 183 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 184,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "other" }, "line": 185 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 189,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "colors", "type": "List OF Color", "value": { "kind": "list", "values": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Red" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Orange" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Yellow" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Green" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Blue" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Indigo" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Violet" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Black" }] }, "line": 190 },
+      {
+        "kind": "forEach",
+        "name": "c",
+        "iterable": { "kind": "identifier", "value": "colors" },
+        "line": 191,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "colorName", "arguments": [{ "kind": "identifier", "value": "c" }] }] }, "line": 192 }
+        ]
+      },
+      {
+        "kind": "for",
+        "name": "n",
+        "start": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } },
+        "end": { "kind": "number", "value": "18" },
+        "step": null,
+        "line": 194,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "n" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "small", "arguments": [{ "kind": "identifier", "value": "n" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "guarded", "arguments": [{ "kind": "identifier", "value": "n" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "firstWins", "arguments": [{ "kind": "identifier", "value": "n" }] } }] }, "line": 195 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "small", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775808" } }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "small", "arguments": [{ "kind": "number", "value": "9223372036854775807" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "small", "arguments": [{ "kind": "number", "value": "100" }] } }] }, "line": 197 },
+      {
+        "kind": "for",
+        "name": "n",
+        "start": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "5" } },
+        "end": { "kind": "number", "value": "4" },
+        "step": null,
+        "line": 198,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "n" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "signed", "arguments": [{ "kind": "identifier", "value": "n" }] } }] }, "line": 199 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "highs", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "999" }, { "kind": "number", "value": "1000" }, { "kind": "number", "value": "1001" }, { "kind": "number", "value": "1002" }, { "kind": "number", "value": "1003" }, { "kind": "number", "value": "1004" }, { "kind": "number", "value": "1005" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1000" } }] }, "line": 201 },
+      {
+        "kind": "forEach",
+        "name": "n",
+        "iterable": { "kind": "identifier", "value": "highs" },
+        "line": 202,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "n" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "high", "arguments": [{ "kind": "identifier", "value": "n" }] } }] }, "line": 203 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "sparses", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "10" }, { "kind": "number", "value": "499" }, { "kind": "number", "value": "500" }, { "kind": "number", "value": "999" }, { "kind": "number", "value": "1000" }] }, "line": 205 },
+      {
+        "kind": "forEach",
+        "name": "n",
+        "iterable": { "kind": "identifier", "value": "sparses" },
+        "line": 206,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "n" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "sparse", "arguments": [{ "kind": "identifier", "value": "n" }] } }] }, "line": 207 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "shapes", "type": "List OF Shape", "value": { "kind": "list", "values": [{ "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "named", "name": "r", "value": { "kind": "number", "value": "2" } }] }, { "kind": "constructor", "type": "Square", "arguments": [{ "kind": "named", "name": "side", "value": { "kind": "number", "value": "3" } }] }, { "kind": "constructor", "type": "Rect", "arguments": [{ "kind": "named", "name": "w", "value": { "kind": "number", "value": "4" } }, { "kind": "named", "name": "h", "value": { "kind": "number", "value": "5" } }] }, { "kind": "constructor", "type": "Tri", "arguments": [{ "kind": "named", "name": "b", "value": { "kind": "number", "value": "6" } }, { "kind": "named", "name": "h", "value": { "kind": "number", "value": "7" } }] }, { "kind": "constructor", "type": "Dot", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "8" } }] }] }, "line": 209 },
+      {
+        "kind": "forEach",
+        "name": "s",
+        "iterable": { "kind": "identifier", "value": "shapes" },
+        "line": 210,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "area", "arguments": [{ "kind": "identifier", "value": "s" }] }] }] }, "line": 211 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 213 }
+      ]
+    }
+    ]
+  }
+  ]
+}
