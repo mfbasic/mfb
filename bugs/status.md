@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-27)
+## Phases (bug-staging-28)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -40,11 +40,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   serves (measured). Redo in phase 7, together with 1137 (same Windows key import: use an ephemeral key).
 * Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
 * Phase 7: 1138, 1107 + 1068, 1114, 1119 - on main (edd13ef4e).
-* **Phase 8 (bug-staging-27, list fixed 2026-10-31):** 1131 (owner: fix the test, keep the spec), 864 + 1137 (owner:
-  measure every key type on all three platforms first, report the table; 1137 documented as a Windows limitation),
-  1120, 1121, 1124. Nothing else joins it.
-  Owner 2026-10-31 (unprompted): 1147 (HIGH, Windows file handles) and 1124 (448 -> ErrAccessDenied) rejoin phase 8.
-* Phase 9 (next): the next MED rows in table order (1115, 1038, 1039, 1136, ...).
+* Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
+* **Phase 9 (bug-staging-28, list fixed 2026-11-01):** 1146, 1115, 1136, 1038 + 1039, 1060 + 1061 (each pair: likely one cause).
+  Nothing else joins it.
+* Phase 10 (next): the next MED rows in table order (848, 849, 920, 875, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

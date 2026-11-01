@@ -15,6 +15,13 @@ first and passing the binding works.
 
 **Correct behavior:** `T` is `pA.Thing`; the program prints `a11`.
 
+
+## Cause (coordinator, bug-staging-28)
+
+- Rule: a template call infers `T` from each argument's type, whatever expression produced it; a direct imported-package call's type is its declared return type (`pA.Thing`), as it is when bound to a `LET` first.
+- Where: template inference sees the argument `pA::make()` as `Unknown` (instantiation `ident$Unknown`): the imported call's return type is not resolved at the point the binder reads argument types (likely the argument is typed before imported signatures are consulted).
+- Fix: type the argument through the same imported-call typing a `LET` initializer gets before binding; no special case for "call argument" vs "binding". Likely shares the imported-call typing path with bug-1038.
+
 ## Failing Reproduction
 
 Measured 2026-10-10 with main's compiler (`/tmp/main-dbg-target/release/mfb`, main at

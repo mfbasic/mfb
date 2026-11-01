@@ -12,6 +12,13 @@ Regression Test: (proposed) a runtime fixture over the program expecting stdout 
 
 **Correct behavior:** the program builds; `p(f)` selects the `STATE Cur` overload and the program prints `7` then `1`.
 
+
+## Cause (coordinator, bug-staging-28)
+
+- Rule: an overload set is one name; a direct call selects among ALL its members by argument types, a `STATE`-qualified parameter type included (the same type relation a non-overloaded call uses).
+- Where: `src/resolver/resolution/body.rs` reports "Callable `p` is not a top-level function" when `function_visible_in_file(file, "p")` is false, so the overload whose parameter is `fs::File STATE Cur` is not found under the set's name at the call site (while `apply(p)`, value position, works). Trace why the STATE overload is not visible under `p` (guess: its registered key carries the STATE spelling).
+- Fix together with bug-1061 if the cause is shared (a `STATE` parameter type not compared structurally); restore the rule where the set is registered/looked up, no STATE-specific special case at the call site.
+
 ## Failing Reproduction
 
 Measured 2026-10-11 on macOS aarch64 with main's compiler (`/tmp/main-dbg-target/release/mfb`, main at b6bf0327b) and with the batch 22 staging compiler (8592e4505): `mfb build -q --debug`, run with `N=<n>`, reading the `arena.0.*` counters the program prints to stderr at exit (`N=<n> SRC=<dir> /tmp/bs22/bin/probe.sh <mfb> <name>`). `/tmp/g933/data.txt` is a 6-byte file ("hello\n"). The result is the same on both compilers unless a line says otherwise.

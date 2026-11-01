@@ -14,6 +14,13 @@ annotated binding selects one. From an importer the same call is `TYPE_OVERLOAD_
 **Correct behavior:** the binding's annotation selects the overload, as it does for a
 same-project call; the importer prints `text TRUE`.
 
+
+## Cause (coordinator, bug-staging-28)
+
+- Rule: an expected type selects among return-type overloads the same way for an imported overload set as for a same-project one (the importer's `LET s AS String = rp::pick(1)` picks the `String` overload).
+- Where: the imported-overload resolution path (the `TYPE_OVERLOAD_AMBIGUOUS` "matches N imported overloads" report) decides on argument types only and never consults the expected type the same-project path uses.
+- Fix: imported sets go through the same selection (arguments, then expected type) as local sets: one selection function, not a parallel imported variant.
+
 ## Failing Reproduction
 
 Measured 2026-10-10 with main's compiler (`/tmp/main-dbg-target/release/mfb`, main at

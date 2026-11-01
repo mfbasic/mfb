@@ -10,6 +10,13 @@ Regression Test: (proposed) a TLS 1.3-only client against `tls::listen` and a TL
 
 Found by bs27-agent-j while measuring bug-864's key matrix; checked against the source by the bug-staging-27 coordinator.
 
+
+## Cause (coordinator, bug-staging-28)
+
+- Rule: TLS behaves the same on every target (owner's parity rule): Windows negotiates TLS 1.3 like macOS and Linux, client and server.
+- Where: `src/codegen/builtins/tls/gen_schannel.rs` / `gen_schannel_impl.rs` build the legacy `SCHANNEL_CRED` (`SCHANNEL_CRED_VERSION` 4) for `AcquireCredentialsHandleW`, which Windows caps at TLS 1.2.
+- Fix: build `SCH_CREDENTIALS` (`SCH_CREDENTIALS_VERSION`, `TLS_PARAMETERS`) for both the listener and the connector, one shared builder; nothing else about the handshake changes. Prove on box 206 with a TLS 1.3-only peer each way.
+
 ## Failing Reproduction
 
 Box 206 (Windows 11), raw SSPI probe making MFBASIC's own credential calls

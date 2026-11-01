@@ -22,6 +22,13 @@ References:
 
 - Found by plan-125-D Phase 6, finding `astrings-overview` 1.
 
+
+## Cause (coordinator, bug-staging-28)
+
+- Rule: `AttributedString` is an opaque built-in with no user-visible fields (`mfb man astrings`; plan-89-A); any field access on it is the located diagnostic a field access on a non-record value gets.
+- Where: the opacity is enforced only at construction (`src/ir/verify/compat.rs`, the `AttributedString` arm refusing `AttributedString[...]`); the field-access check treats it as a record with fields, so `a.text` passes and `a.foo` reaches lowering.
+- Fix: one "opaque built-in" predicate that both the constructor check and the field-access check ask, replacing the constructor's name arm; no second name test at the field-access site.
+
 ## Failing Reproduction
 
 ```
