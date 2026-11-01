@@ -39,8 +39,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   and refused P-521 etc. Owner ruled 2026-10-31 (doc): MFBASIC helper, supported set = what every target
   serves (measured). Redo in phase 7, together with 1137 (same Windows key import: use an ephemeral key).
 * Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
-* **Phase 7 (bug-staging-26, list fixed 2026-10-31):** 1138 (phase 6's regression, first), 1114, 1119, 864 + 1137 (one fix;
-  owner 2026-10-31 rulings in 864's doc), 1107 + 1068 (one fix: same cause, measured), 1131. Nothing else joins it.
+* **Phase 7 (bug-staging-26, list fixed 2026-10-31):** 1138 (phase 6's regression, first), 1114, 1119, 1107 + 1068 (one fix: same cause, measured), 1131. Nothing else joins it.
+  864 + 1137 left phase 7 (2026-10-31): Schannel did not serve from an ephemeral key over ssh (measured);
+  waits for the owner and a console logon on box 206 (their docs).
 * Phase 8 (next): the next MED rows in table order (1120, 1121, 1124, 1115, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 

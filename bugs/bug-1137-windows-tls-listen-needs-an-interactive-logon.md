@@ -46,3 +46,23 @@ Fix direction: import the key as an EPHEMERAL CNG key (`NCryptImportKey` with no
 blob) and attach the handle to the certificate context (`CERT_NCRYPT_KEY_HANDLE_PROP_ID` /
 `CERT_KEY_CONTEXT_PROP_ID`), so no key store is touched, for RSA and EC alike; nothing to delete at
 close. Confirm Schannel accepts the ephemeral key on 206 over ssh.
+
+## bs26-agent-h (2026-10-31): the ephemeral-key fix does not serve; out of phase 7, waits for the owner
+
+Measured on box 206 over plain ssh (probe `/tmp/bs26h/winprobe/probe.ps1`, keys from `/tmp/bs26h/genkeys.sh`;
+server handshake against an in-process client), no code changed:
+
+| key setup | result |
+| --- | --- |
+| ephemeral CNG key (RSA-2048, P-256, P-384, P-521) via `CERT_NCRYPT_KEY_HANDLE_PROP_ID` | import OK; server `SEC_E_NO_CREDENTIALS` |
+| same via `CERT_KEY_CONTEXT_PROP_ID` (`CERT_NCRYPT_KEY_SPEC`) | same |
+| same with export allowed | same |
+| PFX with `EphemeralKeySet` | same |
+| PFX with defaults (persisted user key, main's approach) | "credentials supplied to the package were not recognized" |
+| Ed25519, RSA-PSS PKCS#8 | `NCryptImportKey` refuses: `NTE_BAD_ALGID` |
+
+No positive control yet: 206 has no console logon (`query session`: "No session exists"), so whether an
+ephemeral key serves in an interactive logon, or only a persisted one does, is unknown. Owner questions:
+(1) a console logon on 206 for the positive control; (2) if only a persisted key serves, Windows `tls::listen`
+needs a logon with a loaded user profile: document it as an OS limit, or another mechanism; (3) whether 864's
+macOS/Linux half may land before the Windows measurement fixes the parity set.
