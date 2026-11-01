@@ -745,6 +745,10 @@ name = "rt_reserved_result_shrinks"
 path = "tests/runtime/rt_reserved_result_shrinks.rs"
 
 [[test]]
+name = "rt_module_teardown_frees"
+path = "tests/runtime/rt_module_teardown_frees.rs"
+
+[[test]]
 name = "rt_map_literal_collision_frees"
 path = "tests/runtime/rt_map_literal_collision_frees.rs"
 

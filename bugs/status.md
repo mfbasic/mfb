@@ -130,7 +130,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 864    | MED      | `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS |
 | [ ]  | 1137   | MED      | Windows `tls::listen` fails with ErrTlsFailed for every key (RSA included) outside an interactive logon: the key goes into a persisted user key store an ssh or service logon cannot open (fix with 864's Windows half) |
-| [ ]  | 1107   | MED      | a program that calls `crypto::seal` and `crypto::open` ends with 4,592 bytes live (13 blocks: 378 allocs / 365 frees at main `9494e20a3`) |
 | [ ]  | 871    | LOW      | `crypto::hmac(crypto::Hash.SHA1, key, "text")` reports CRYPTO_SHA1_INSECURE — the String-data overload misses the sound-use exemption |
 | [ ]  | 1133   | LOW      | Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks (256 KiB + LocalAlloc per listen) |
 
@@ -201,7 +200,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 875    | MED      | calling a non-function top-level binding is not `SYMBOL_NOT_CALLABLE` — statement form dies in the linker |
 | [ ]  | 901    | MED      | a module-level initializer that reads stdin fails with `ErrInvalidContext` — the main thread is subscribed only after global initialization |
-| [ ]  | 1068   | MED      | the heap values of module-level bindings (lists, strings, resource records, `STATE` payloads) are not freed at exit; owner ruled they are held until exit and must then be freed by the teardown (only what the module scope owns, never everything live), because the free overwrites the memory |
 | [ ]  | 903    | LOW      | a user `FUNC __mfb_init_globals_<project>` collides with the compiler's global initializer — unlocated internal error |
 
 ## Inline TRAP and runtime errors

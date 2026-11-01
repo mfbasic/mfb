@@ -3,9 +3,13 @@
 //! result to exactly what it holds (`mfb spec memory collections`, *Capacity Headroom
 //! and Growth*). Nothing input-sized outlives the call.
 //!
-//! Each case stores the builder's result in a module-level `MUT`, which is still live
-//! when the `--debug` report is written, while the input is a `main` local, freed by
-//! then. So the report's `arena.0.live_bytes` is exactly the bytes the result retains.
+//! Each case builds its input in a helper, `fill`, and stores the builder's result in
+//! a module-level `MUT`; when `fill` returns only the result is live. `main` then
+//! allocates one `PROBE`-byte string, larger than anything a builder call holds at its
+//! peak, so the run's `arena.0.peak_live_bytes` is the probe plus exactly the bytes the
+//! result retains (and the same few bytes in every program). The result cannot be read
+//! from the exit's `live_bytes`: the instance teardown frees a module-level binding's
+//! value before the report is written (bug-1068).
 //! Every case is paired with a control: the same builder over an input whose bound is
 //! already exact (an input with no duplicates to collapse, no overlap, nothing to
 //! reject, payloads no longer than the results), which gives a result holding the same
@@ -24,19 +28,30 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-/// `(stdout, live bytes at exit)` of one `--debug` run.
+/// `(stdout, peak live bytes)` of one `--debug` run.
 fn run(name: &str, source: &str) -> (String, u64) {
     let exe = common::debug_report::build_debug(name, source);
     let (stdout, stderr) = common::debug_report::run_ok(name, &exe);
     let lines = common::debug_report::arena_lines(name, &stderr);
-    let live = common::debug_report::counter(name, &lines, 0, "live_bytes");
-    (stdout.trim().to_string(), live)
+    let peak = common::debug_report::counter(name, &lines, 0, "peak_live_bytes");
+    (stdout.trim().to_string(), peak)
 }
 
+/// The probe `main` allocates once the result is all that is live: 64 MiB, several
+/// times the most any case holds while it builds (the duplicate-heavy `toSet` holds
+/// its 100,000-element input and its reservation, about 9 MB).
+const PROBE: u64 = 64 << 20;
+
 /// One program: `decl` is the module-level result, `body` builds the input and
-/// assigns the result inside `main`.
+/// assigns the result inside `fill`; `main` calls `fill`, then allocates the probe.
+/// The probe's length is tested so the string is built, and prints nothing.
 fn program(imports: &str, decl: &str, helpers: &str, body: &str) -> String {
-    format!("{imports}\n{decl}\n{helpers}\nFUNC main() AS Integer\n{body}\n  RETURN 0\nEND FUNC\n")
+    format!(
+        "{imports}\n{decl}\n{helpers}\nFUNC fill() AS Nothing\n{body}\nEND FUNC\n\n\
+         FUNC main() AS Integer\n  fill()\n  \
+         LET probe AS String = strings::repeat(\"p\", {PROBE})\n  \
+         IF len(probe) <> {PROBE} THEN\n    io::print(\"probe\")\n  END IF\n  RETURN 0\nEND FUNC\n"
+    )
 }
 
 /// The case and its control retain the same bytes and print the same thing.
@@ -47,8 +62,8 @@ fn assert_same_retained(name: &str, case: (String, u64), control: (String, u64))
     );
     assert_eq!(
         case.1, control.1,
-        "{name}: the result retains {} bytes after the call, but the same elements in \
-         an exactly full block retain {} — the input-sized reservation outlived the call",
+        "{name}: with the probe live the peak is {} bytes, but with the same elements in \
+         an exactly full block it is {} — the input-sized reservation outlived the call",
         case.1, control.1
     );
 }

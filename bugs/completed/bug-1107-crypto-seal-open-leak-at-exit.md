@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness (memory leak)
 
-Status: Open
+Status: Fixed
 Regression Test: none yet (a `--debug` run whose report shows `arena.0.live_bytes 0`)
 
 Found by bs24-agent-f while fixing bug-863, reproduced by the bug-staging-24 coordinator,
@@ -41,3 +41,11 @@ END FUNC
 `arena.0.alloc_calls 434`, `arena.0.free_calls 421`, `arena.0.live_bytes 4592`,
 `arena.0.peak_live_bytes 6400`. A program that only prints: 0 / 0 / `live_bytes 0`.
 Which of the 13 unfreed blocks belong to `seal`, `open` or `randomBytes` is not yet traced.
+
+## Fix (bs26 fix agent G, with bug-1068)
+
+Status: Fixed by bug-1068's teardown (see `bugs/completed/bug-1068-*.md`): the 13 blocks are
+`crypto`'s module-level tables (`#CRYPTO_K256` … `#CRYPTO_ED448_B`, read from `mfb build --nir`),
+now freed at instance teardown. The reproduction program now ends `alloc_calls 378`,
+`free_calls 378`, `live_bytes 0`; `crypto::randomInt(1, 6)` alone 134 / 134 / 0
+(`/tmp/g1068/probe.sh`). Regression Test: `tests/runtime/rt_module_teardown_frees.rs:the_crypto_packages_tables_are_freed_at_exit`.

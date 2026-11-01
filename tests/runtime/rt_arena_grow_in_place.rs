@@ -8,8 +8,15 @@
 //! growth step holds two copies: the peak live bytes are the final ones plus whatever
 //! the program itself holds at once.
 //!
-//! The collection is a top-level variable, so it is still live when the `--debug`
-//! report is written, and the report's `live_bytes` is its final size.
+//! The collection is a top-level variable, so it is still live when the loop ends;
+//! the instance teardown frees it before the `--debug` report is written (bug-1068),
+//! so its final size is not the report's `live_bytes`. Each program therefore runs
+//! twice: as written, and with a `probe`-byte string allocated after the loop, while
+//! the collection is still live. The second run's peak is at least the final size
+//! plus the probe, and it is ABOVE the first run's peak exactly when no growth step
+//! held more than the probe (plus the few bytes the program otherwise holds) beyond
+//! the final size — the bound each test asserts — and then it is the final size plus
+//! the probe and those few bytes.
 //!
 //! Set `MFB_TEST_REMOTE` to run the programs on another box (`tests/common/remote.rs`).
 
@@ -28,6 +35,35 @@ fn counters(name: &str, source: &str, names: &[&str]) -> Vec<u64> {
         .iter()
         .map(|counter| common::debug_report::counter(name, &lines, 0, counter))
         .collect()
+}
+
+/// `source` with a `probe`-byte string allocated before its closing `io::print`, and
+/// its length tested so the string is built; prints nothing more.
+fn with_probe(source: &str, probe: u64) -> String {
+    let probed = source
+        .replacen("IMPORT io\n", "IMPORT io\nIMPORT strings\n", 1)
+        .replacen(
+            "  io::print(",
+            &format!(
+                "  LET probe AS String = strings::repeat(\"p\", {probe})\n  \
+                 IF len(probe) <> {probe} THEN\n    io::print(\"probe\")\n  END IF\n  io::print("
+            ),
+            1,
+        );
+    assert_ne!(probed, source, "the probe was not inserted");
+    probed
+}
+
+/// The run of `source` as written (`names`' counters, `peak_live_bytes` first), then
+/// the peak of the run with a `probe`-byte string allocated after the loop.
+fn probed_counters(name: &str, source: &str, names: &[&str], probe: u64) -> (Vec<u64>, u64) {
+    let plain = counters(name, source, names);
+    let probed = counters(
+        &format!("{name}_probe"),
+        &with_probe(source, probe),
+        &["peak_live_bytes"],
+    );
+    (plain, probed[0])
 }
 
 const MIB: u64 = 1 << 20;
@@ -72,18 +108,17 @@ END FUNC
 #[test]
 fn a_list_of_records_moves_into_the_huge_region_once_and_then_grows_in_place() {
     let record = 200_000 * 8;
-    let [final_live, peak, crossings, hits] = counters(
+    let bound = 2 * record + MIB;
+    let (plain, probed_peak) = probed_counters(
         "arena_grow_records",
         RECORDS,
-        &[
-            "live_bytes",
-            "peak_live_bytes",
-            "hit_huge_frontier",
-            "extend_hits",
-        ],
-    )[..] else {
+        &["peak_live_bytes", "hit_huge_frontier", "extend_hits"],
+        bound,
+    );
+    let [peak, crossings, hits] = plain[..] else {
         unreachable!()
     };
+    let final_live = probed_peak.saturating_sub(bound);
     assert!(
         final_live > 41 * record,
         "the list's final size {final_live} cannot hold its 41 records"
@@ -97,9 +132,11 @@ fn a_list_of_records_moves_into_the_huge_region_once_and_then_grows_in_place() {
         "no growth step extended in place ({hits} extend hits)"
     );
     assert!(
-        peak <= final_live + 2 * record + MIB,
-        "peak live {peak} exceeds the final {final_live} by more than the two records \
-         `day` holds at once and 1 MiB — a growth step held two copies of the list"
+        probed_peak > peak,
+        "peak live {peak} is not below the final size plus {bound} (the peak with that \
+         probe allocated after the loop is {probed_peak}): it exceeds the final size by more \
+         than the two records `day` holds at once and 1 MiB — a growth step held two copies \
+         of the list"
     );
 }
 
@@ -126,19 +163,21 @@ END FUNC
 
 #[test]
 fn a_huge_list_grows_in_place_at_every_step_after_the_tier_crossing() {
-    let [final_live, peak, crossings, hits, calls] = counters(
+    let (plain, probed_peak) = probed_counters(
         "arena_grow_floats",
         FLOATS,
         &[
-            "live_bytes",
             "peak_live_bytes",
             "hit_huge_frontier",
             "extend_hits",
             "extend_calls",
         ],
-    )[..] else {
+        COMMIT_STEP,
+    );
+    let [peak, crossings, hits, calls] = plain[..] else {
         unreachable!()
     };
+    let final_live = probed_peak.saturating_sub(COMMIT_STEP);
     assert!(
         final_live >= 256 * MIB,
         "the list's final size {final_live} cannot hold 2^25 floats"
@@ -153,8 +192,9 @@ fn a_huge_list_grows_in_place_at_every_step_after_the_tier_crossing() {
         "{hits} of {calls} growth steps extended in place; every huge step should"
     );
     assert!(
-        peak <= final_live + COMMIT_STEP,
-        "peak live {peak} exceeds the final {final_live} by more than one commit step — \
-         a huge growth step held two copies of the list"
+        probed_peak > peak,
+        "peak live {peak} is not below the final size plus one commit step (the peak with \
+         that probe allocated after the loop is {probed_peak}) — a huge growth step held two \
+         copies of the list"
     );
 }
