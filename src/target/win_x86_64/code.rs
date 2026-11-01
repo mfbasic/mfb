@@ -734,6 +734,16 @@ fn emit_create_file_w(
     emit_free_marshal_slot(from, MARSHAL_WBUF_SLOT, instructions, relocations);
     instructions.extend([
         abi::load_u64(abi::return_register(), abi::stack_pointer(), PACKED_SLOT),
+        // The doc above promises the HANDLE in `c_return(0)` too, and the `fs` open
+        // helpers read it there (`sign_extend_word(…, c_return(0))`, the POSIX
+        // `open` result's register). The free just above runs `_mfb_arena_free`,
+        // whose x86 `udiv`/`mul` stage through `rax`, so `rax` no longer holds what
+        // `CreateFileW` returned: every Windows `fs::openFile` handed a stale value
+        // on as its handle (the first `fs::size`/`readAll` failed, and
+        // `openFileNoFollow`/`openWithin` refused every path with
+        // `ErrAccessDenied` because `GetFinalPathNameByHandleW` rejected it).
+        // Reload it from the slot as well. Found under bug-1124 on box 206.
+        abi::load_u64(abi::c_return(0), abi::stack_pointer(), PACKED_SLOT),
         abi::add_stack(FRAME),
     ]);
 }
