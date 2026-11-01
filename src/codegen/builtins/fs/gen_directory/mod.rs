@@ -408,10 +408,10 @@ pub(crate) fn lower_fs_path_operation_helper(
             &mut instructions,
             platform.family(),
             symbol,
-            &len,
-            &dst,
-            &index,
-            &byte,
+            len,
+            dst,
+            index,
+            byte,
         );
     }
     instructions.extend([abi::move_register(abi::return_register(), &alloc)]);
