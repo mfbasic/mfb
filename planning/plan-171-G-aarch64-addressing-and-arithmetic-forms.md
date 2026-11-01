@@ -392,20 +392,27 @@ Commit: —
 
 ### Phase 2 — ops, encoders, decoder rows, roles (byte-identical)
 
-- [ ] `src/arch/ops.rs`, `mir.rs` mirror group, `analysis.rs:USE_FIELDS += index`,
+- [x] `src/arch/ops.rs`, `mir.rs` mirror group, `analysis.rs:USE_FIELDS += index`,
       `mark.rs:flag_preserving`, B's flags-reader list (`csinc`, `csneg`),
-      `Backend::supports_combined_forms` with its three impls.
-- [ ] AArch64 encoder arms and sizing for every §4.1 op (`emitter/mod.rs`
-      dispatch; memory forms in `emitter/memory.rs`; the rest in
-      `emitter/scalar.rs`), each rejecting out-of-range fields with an error.
-- [ ] x86-64 and riscv64 encoder arms returning the AArch64-only error (§4.1).
-- [ ] `decode/tests.rs`: round-trip rows for every new mnemonic. Extend
+      `Backend::supports_combined_forms` with its three impls (a `false`
+      default plus the AArch64 override, as `supports_pair_access`; Correction 2).
+      Also `code_impl.rs:validate`'s field lists.
+- [x] AArch64 encoder arms and sizing for every §4.1 op (`emitter/mod.rs`
+      dispatch; all five families in one new `emitter/combined.rs`, Correction 2;
+      sizing is the emitter's own), each rejecting out-of-range fields with an error.
+- [x] x86-64 and riscv64 encoder arms returning the AArch64-only error (§4.1).
+- [x] `decode/tests.rs`: round-trip rows for every new mnemonic. Extend
       `tools/oracles/aarch64-decode`'s word list with one word per form, and
-      run it against lldb.
-- [ ] Tests (test-only files, AGENTS.md size rule):
+      run it against lldb. (19 rows; 21 words appended to
+      `src/arch/aarch64/decode/lldb_words.txt` from `lldb-corpus.sh` over a
+      clang-linked `.long` host, lldb-1703.0.236.103: `decodes_words_as_lldb_does`
+      → 1 passed.)
+- [x] Tests (test-only files, AGENTS.md size rule):
       `src/arch/aarch64/encode/tests/combined_forms.rs`: every op at its field
       boundaries (shift 1/63, `lsb`+`width` = 64, `scaled` 0/1 per size, `sp`
       base accepted / `sp` index rejected, `sp` in a shifted operand rejected).
+      Oracle words: `clang -c -arch arm64` + `objdump -d`. `cargo test --bin mfb
+      aarch64::encode::tests::combined_forms` → 6 passed; `aarch64::decode` → 16 passed.
 
 Acceptance: every new encoding round-trips and matches lldb; no emitted byte changes.
   Check: `cargo test --bin mfb aarch64::encode aarch64::decode` → pass (est. 5 min);

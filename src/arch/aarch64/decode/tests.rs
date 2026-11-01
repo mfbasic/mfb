@@ -174,6 +174,169 @@ fn table() -> Vec<Case> {
             vec![("dst", "x3"), ("lhs", "x4"), ("rhs", "xzr"), ("cc", "hi")],
             vec!["csel   x3, x4, xzr, hi"],
         ),
+        // plan-171-G: the combined forms (`emitter/combined.rs`).
+        (
+            "csinc",
+            vec![("dst", "x0"), ("lhs", "x1"), ("rhs", "x2"), ("cc", "lt")],
+            vec!["csinc  x0, x1, x2, lt"],
+        ),
+        (
+            "csneg",
+            vec![("dst", "x0"), ("lhs", "x1"), ("rhs", "x2"), ("cc", "ge")],
+            vec!["csneg  x0, x1, x2, ge"],
+        ),
+        (
+            "add_shift",
+            vec![
+                ("dst", "x0"),
+                ("lhs", "x1"),
+                ("rhs", "x2"),
+                ("kind", "lsl"),
+                ("shift", "3"),
+            ],
+            vec!["add    x0, x1, x2, lsl #3"],
+        ),
+        (
+            "sub_shift",
+            vec![
+                ("dst", "x0"),
+                ("lhs", "x1"),
+                ("rhs", "x2"),
+                ("kind", "asr"),
+                ("shift", "63"),
+            ],
+            vec!["sub    x0, x1, x2, asr #63"],
+        ),
+        (
+            "madd",
+            vec![
+                ("dst", "x0"),
+                ("lhs", "x1"),
+                ("rhs", "x2"),
+                ("addend", "x3"),
+            ],
+            vec!["madd   x0, x1, x2, x3"],
+        ),
+        (
+            "ubfx",
+            vec![("dst", "x0"), ("src", "x1"), ("lsb", "8"), ("width", "8")],
+            vec!["ubfx   x0, x1, #8, #8"],
+        ),
+        (
+            "sbfx",
+            vec![("dst", "x0"), ("src", "x1"), ("lsb", "3"), ("width", "31")],
+            vec!["sbfx   x0, x1, #3, #31"],
+        ),
+        (
+            "ubfiz",
+            vec![("dst", "x0"), ("src", "x1"), ("lsb", "8"), ("width", "48")],
+            vec!["ubfiz  x0, x1, #8, #48"],
+        ),
+        (
+            "sbfiz",
+            vec![("dst", "x0"), ("src", "x1"), ("lsb", "62"), ("width", "1")],
+            vec!["sbfiz  x0, x1, #62, #1"],
+        ),
+        (
+            "ldr_u64_idx",
+            vec![
+                ("dst", "x3"),
+                ("base", "sp"),
+                ("index", "x2"),
+                ("scaled", "1"),
+            ],
+            vec!["ldr    x3, [sp, x2, lsl #3]"],
+        ),
+        (
+            "ldr_u32_idx",
+            vec![
+                ("dst", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "1"),
+            ],
+            vec!["ldr    w3, [x1, x2, lsl #2]"],
+        ),
+        (
+            "ldr_u16_idx",
+            vec![
+                ("dst", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "0"),
+            ],
+            vec!["ldrh   w3, [x1, x2]"],
+        ),
+        (
+            "ldr_u8_idx",
+            vec![
+                ("dst", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "0"),
+            ],
+            vec!["ldrb   w3, [x1, x2]"],
+        ),
+        (
+            "ldr_d_idx",
+            vec![
+                ("dst", "d3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "1"),
+            ],
+            vec!["ldr    d3, [x1, x2, lsl #3]"],
+        ),
+        (
+            "str_u64_idx",
+            vec![
+                ("src", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "0"),
+            ],
+            vec!["str    x3, [x1, x2]"],
+        ),
+        (
+            "str_u32_idx",
+            vec![
+                ("src", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "0"),
+            ],
+            vec!["str    w3, [x1, x2]"],
+        ),
+        (
+            "str_u16_idx",
+            vec![
+                ("src", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "1"),
+            ],
+            vec!["strh   w3, [x1, x2, lsl #1]"],
+        ),
+        (
+            "str_u8_idx",
+            vec![
+                ("src", "x3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "0"),
+            ],
+            vec!["strb   w3, [x1, x2]"],
+        ),
+        (
+            "str_d_idx",
+            vec![
+                ("src", "d3"),
+                ("base", "x1"),
+                ("index", "x2"),
+                ("scaled", "1"),
+            ],
+            vec!["str    d3, [x1, x2, lsl #3]"],
+        ),
         ("mul", three("x0", "x1", "x2"), vec!["mul    x0, x1, x2"]),
         ("smulh", three("x0", "x1", "x2"), vec!["smulh  x0, x1, x2"]),
         ("umulh", three("x0", "x1", "x2"), vec!["umulh  x0, x1, x2"]),

@@ -70,9 +70,11 @@ const DEF_FIELDS: &[&str] = &["dst", "dst2", "carry_out", "borrow_out", "scratch
 
 /// Fields that name a register the instruction *reads*. `carry_in`/`borrow_in`
 /// are the explicit-carry input of `add_carry`/`sub_borrow`; `src2` is the second
-/// source of an `stp` (plan-171-A).
+/// source of an `stp` (plan-171-A); `index` is the register offset of a
+/// plan-171-G `ldr_*_idx`/`str_*_idx`.
 const USE_FIELDS: &[&str] = &[
     "src",
+    "index",
     "src2",
     "lhs",
     "rhs",

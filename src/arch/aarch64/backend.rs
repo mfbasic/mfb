@@ -39,6 +39,10 @@ impl Backend for Aarch64Backend {
         true
     }
 
+    fn supports_combined_forms(&self) -> bool {
+        true
+    }
+
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::Aarch64
     }
