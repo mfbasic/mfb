@@ -81,6 +81,11 @@ const SECPKG_ATTR_REMOTE_CERT_CONTEXT: &str = "83";
 // CertVerifyCertificateChainPolicy: CERT_CHAIN_POLICY_SSL = 4.
 const CERT_CHAIN_POLICY_SSL: &str = "4";
 const USP_NAME: &str = "Microsoft Unified Security Protocol Provider";
+// bug-864: the CNG key storage provider a `tls::listen` server key is stored in, and
+// the `NCryptImportKey` blob type for a PKCS#8 `PrivateKeyInfo`
+// (`MS_KEY_STORAGE_PROVIDER`, `NCRYPT_PKCS8_PRIVATE_KEY_BLOB` in ncrypt.h).
+const MS_KSP_NAME: &str = "Microsoft Software Key Storage Provider";
+const NCRYPT_PKCS8_BLOB: &str = "PKCS8_PRIVATEKEY";
 // Max TLS record; the ciphertext receive buffer.
 const RECV_CAP: usize = 0x4400;
 
@@ -178,11 +183,23 @@ fn wide_cstr(symbol: &str, text: &str) -> CodeDataObject {
     }
 }
 
-/// Read-only wide strings the Schannel helpers reference (the SSPI package name).
-/// The server helpers add no data objects (their CryptoAPI calls use integer
-/// struct-type selectors and a NULL provider name).
-pub(crate) fn data_objects() -> Vec<CodeDataObject> {
-    vec![wide_cstr(&sym(USP_NAME), USP_NAME)]
+/// Read-only data the Schannel helpers reference: the SSPI package name, and for a
+/// server (`tls::listen`) the CNG provider and blob-type names its key import passes
+/// and the key-store failure message (bug-864, bug-1137). Server-only data is gated
+/// so a client-only program keeps its exact data section.
+pub(crate) fn data_objects(server: bool) -> Vec<CodeDataObject> {
+    let mut objects = vec![wide_cstr(&sym(USP_NAME), USP_NAME)];
+    if server {
+        objects.extend([
+            wide_cstr(&sym(MS_KSP_NAME), MS_KSP_NAME),
+            wide_cstr(&sym(NCRYPT_PKCS8_BLOB), NCRYPT_PKCS8_BLOB),
+            crate::codegen::memory::data::data_objects::string_data_object(
+                KEYSTORE_MESSAGE_SYMBOL,
+                KEYSTORE_MESSAGE.to_string(),
+            ),
+        ]);
+    }
+    objects
 }
 
 fn wide_addr(

@@ -324,7 +324,7 @@ pub(crate) const RUNTIME_CALLS: &[&str] = &[
     "net.pingAddr",
     "tls.connect",
     "tls.connectAddr",
-    "tls.listen",
+    "tls.listenKey",
     "tls.accept",
     "tls.read",
     "tls.write",

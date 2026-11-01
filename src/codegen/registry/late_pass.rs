@@ -181,11 +181,18 @@ fn late_pass_files(
     if !pkg.is_imported_by(view) {
         return Ok(Vec::new());
     }
-    let mut files = vec![crate::ast::parse_source_internal(
-        std::path::Path::new(label),
-        doc,
-        &pkg.get_mfb(),
-    )?];
+    // A package whose whole source is gated (`tls`: no records, no member bodies)
+    // renders an empty companion; skip it, exactly as the generic pass does
+    // (`Registry::synthetic_files`), so the late pass adds only its opened helpers.
+    let companion = pkg.get_mfb();
+    let mut files = Vec::new();
+    if !companion.is_empty() {
+        files.push(crate::ast::parse_source_internal(
+            std::path::Path::new(label),
+            doc,
+            &companion,
+        )?);
+    }
     for helper in pkg.helpers() {
         let (Some(body), HelperGate::WhenUsed(names)) = (helper.body, &helper.gate) else {
             continue;

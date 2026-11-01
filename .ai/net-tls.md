@@ -333,3 +333,36 @@ byte in its reason or a header name/value into a built-in 500 BEFORE
 `__http_serializeHead`, whose own FAIL is only the fail-closed backstop. HTAB is
 allowed in a value/reason (RFC 9110 field whitespace); everything else below
 0x20, and DEL, is not.
+
+## The TLS server key is decided in MFBASIC; each backend only imports it
+
+`tls::listen` is a `Body::Rewrite` onto `__tls_listen` (`tls/helper_server_key.rs`,
+a `HelperGate::WhenUsed(&["listen"])` chunk), which reads the key file, classifies it
+(RSA, or EC on P-256/P-384; everything else `ErrUnsupported`), and calls the internal
+native `tls::listenKey(host, port, certPath, keyKind, pkcs8, legacy, backlog)`.
+`keyKind` 0 means "not a readable key": the native raises the old `ErrTlsFailed` at
+the import point, so the port check still runs first (`rt_port_out_of_range` pins
+`ErrAddressInvalid` for a bad port with missing key files). Traps:
+
+- **Never decide supportedness from a platform import.** That is how one PEM came
+  to serve on Linux and fail on macOS (bug-864). Add a key type in the MFBASIC
+  classifier, for every target at once, and only after measuring it serves on all
+  three (the matrix is in the bug-864 doc under `bugs/completed/`).
+- **`SecItemImport` (NULL format) reads DER RSA PKCS#1 and PKCS#8 and SEC1-with-`[0]`,
+  and refuses EC PKCS#8 and the PKCS#8 inner `ECPrivateKey` (no `[0]`)** — -25257.
+  macOS gets the `legacy` form for that reason.
+- **Schannel serves only a key stored in the user's key store.** An ephemeral CNG
+  handle (either association property) and an in-memory PFX (`PKCS12_NO_PERSIST_KEY`)
+  both fail `AcquireCredentialsHandleW` with `SEC_E_NO_CREDENTIALS` — measured on
+  box 206. A .NET `SslStream` probe that seems to show otherwise is reusing a
+  credential it cached per certificate earlier in the same process: probe one route
+  per process. So the listener imports a NAMED CNG key (`M`+pid+WORK-address, unique
+  per user store) and must delete it at `closeListener` and on every failure after
+  the import, or the user's `%APPDATA%\Microsoft\Crypto\Keys` fills up. The store
+  needs the user's profile loaded (bug-1137), which no key-import change avoids.
+- **The `listen` gate opens through other packages' source too.** `http::serverSSL`'s
+  injected body calls `tls::listen`, so `tls` has a late pass after `http`
+  (`resolver::augment_project`); without it every http program fails with
+  `NIR call target '#tls_listen' does not resolve`. The gate matches the bare name,
+  so a program importing `tls` that calls `tcp::listen` (and every `http` program,
+  through `http::server`'s body) carries the classifier too.

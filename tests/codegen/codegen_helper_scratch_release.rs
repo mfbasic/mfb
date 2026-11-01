@@ -455,8 +455,9 @@ fn every_udp_helper_releases_the_host_it_marshalled() {
 /// `getaddrinfo` and the SNI/validation name for `SSL_set1_host` — two scratch
 /// blocks; the `snihost` and `sni` arms are the two exclusive halves of one choice
 /// writing one slot, so they share the second. Their other two allocations are the
-/// `Socket` record and its result envelope. `listen` marshals the host, the
-/// certificate path and the key path — three. `accept`, `read`, `localAddress`,
+/// `Socket` record and its result envelope. `listen` marshals the host and the
+/// certificate path — two (bug-864: the key is no longer a path the helper opens; it
+/// arrives as a byte list, so `listenKey` is 3/2/2 where `listen` was 4/3/3). `accept`, `read`, `localAddress`,
 /// `localAddressListener` allocate only results.
 const TLS_HELPERS_OPENSSL: &[(&str, Counts)] = &[
     ("_mfb_rt_tls_tls_accept", (1, 0, 0)),
@@ -464,7 +465,7 @@ const TLS_HELPERS_OPENSSL: &[(&str, Counts)] = &[
     ("_mfb_rt_tls_tls_closeListener", (0, 0, 0)),
     ("_mfb_rt_tls_tls_connect", (4, 2, 2)),
     ("_mfb_rt_tls_tls_connectAddr", (4, 2, 2)),
-    ("_mfb_rt_tls_tls_listen", (4, 3, 3)),
+    ("_mfb_rt_tls_tls_listenKey", (3, 2, 2)),
     ("_mfb_rt_tls_tls_localAddress", (3, 2, 0)),
     ("_mfb_rt_tls_tls_localAddressListener", (3, 2, 0)),
     ("_mfb_rt_tls_tls_poll", (0, 0, 0)),
@@ -549,7 +550,9 @@ const TLS_HELPERS_NETWORK_FRAMEWORK: &[(&str, Counts)] = &[
     // above the table.
     // bug-984: +1 alloc (the bind-all host copy), +3 guarded scratch releases
     // (both PEM buffers, and the host block on the exits that built no listener).
-    ("_mfb_rt_tls_tls_listen", (8, 7, 5)),
+    // bug-864: -2 allocs, -2 guarded releases: the key path C string and the key
+    // PEM buffer are gone (the key arrives as a byte list; `listen` -> `listenKey`).
+    ("_mfb_rt_tls_tls_listenKey", (6, 5, 3)),
     ("_mfb_rt_tls_tls_localAddress", (3, 2, 0)),
     // plan-132: `emit_address_from_host_and_port` allocates the scratch host
     // `String` and the record, and frees the scratch once the record holds it.
@@ -576,7 +579,9 @@ const TLS_HELPERS_SCHANNEL: &[(&str, Counts)] = &[
     // record after releasing the SSPI handles and the socket: 1 + 3 + 3 frees.
     ("_mfb_rt_tls_tls_connect", (5, 8, 1)),
     ("_mfb_rt_tls_tls_connectAddr", (5, 8, 1)),
-    ("_mfb_rt_tls_tls_listen", (9, 1, 1)),
+    // bug-864: -3 allocs (the key path's wide copy, its PEM buffer and its DER
+    // buffer): the key arrives as a byte list (`listen` -> `listenKey`).
+    ("_mfb_rt_tls_tls_listenKey", (6, 1, 1)),
     ("_mfb_rt_tls_tls_localAddress", (3, 2, 0)),
     ("_mfb_rt_tls_tls_localAddressListener", (3, 2, 0)),
     ("_mfb_rt_tls_tls_poll", (0, 0, 0)),
@@ -739,9 +744,10 @@ fn every_tls_marshalling_site_is_handed_a_scratch() {
             sites.push((entry.clone(), index + 1, window.contains("scratch")));
         }
     }
+    // bug-864: 12 -> 11, the OpenSSL listener's key-path site is gone.
     assert_eq!(
         sites.len(),
-        12,
+        11,
         "the number of `tls` C-string marshalling sites changed. A NEW one is a new \
          leak unless it is handed a `HelperScratch` whose owner the enclosing helper \
          decides, and its helper's row in the three tables above must move (bug-575)"

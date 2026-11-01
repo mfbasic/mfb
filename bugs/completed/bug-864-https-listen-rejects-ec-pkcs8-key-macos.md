@@ -1,13 +1,12 @@
 # bug-864: `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS
 
-Last updated: 2026-10-05
+Last updated: 2026-10-31
 Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness (owner-confirmed: add EC + Ed25519 PKCS#8 support, unwrap on macOS)
 
-Status: Open
-Coordinator note: repro measured by the review agent only; the coordinator did not re-run it.
-Regression Test: tests/rt-behavior/tls/tls-listen-ec-key-rt (to add, macOS)
+Status: Fixed (bug-staging-27, bs27-agent-l; with bug-1137)
+Regression Test: tests/net/rt_tls_listen_key_formats.rs (macOS + Linux); Windows proven on box 206 (below)
 
 ## Cause (coordinator, bug-staging-24)
 
@@ -446,3 +445,104 @@ Probes and exact commands (all files outside the repo; Windows copies in `C:\Use
 - Classification and re-encoding as an MFBASIC (source-bodied) tls helper (2026-10-31 ruling stands).
 - Spec (`mfb spec stdlib transports`) and man (`tls::listen`, `http::serverSSL`) list exactly the supported set,
   the refused set with `ErrUnsupported`, and the Windows logged-in-profile requirement (1137).
+
+## Fix (bs27-agent-l, bug-staging-27, 2026-10-31)
+
+As ruled. One decision, in MFBASIC, before any platform import:
+
+- `tls::listen` is now a `Body::Rewrite` onto `__tls_listen`
+  (`src/codegen/builtins/tls/helper_server_key.rs`, a `WhenUsed(&["listen"])` helper chunk,
+  ~400 lines of MFBASIC). It reads the key file (`fs::readBytes`, trapped: unreadable → kind 0),
+  finds the first PEM block whose label ends in `PRIVATE KEY`, base64-decodes it, walks the DER,
+  normalizes PKCS#1/SEC1 to a PKCS#8 `PrivateKeyInfo`, and decides from the algorithm OID (and EC
+  curve OID): 1 = RSA, 2 = EC P-256/P-384, -1 = anything else → `FAIL error(77050007, "TLS server
+  key type not supported (<keyPath>); supported: RSA (PKCS#1 or PKCS#8), EC P-256 or P-384 (SEC1
+  or PKCS#8)")`. Any other `... PRIVATE KEY` label (DSA, OpenSSH) is refused the same way. An
+  encrypted key, no key block, malformed DER, or SEC1 without its curve is kind 0.
+- It calls the new internal native `tls::listenKey(host, port, certPath, keyKind, pkcs8, legacy,
+  backlog)`. kind 0 raises today's `ErrTlsFailed` at the key-import point, so the port check and
+  the certificate load still come first (`rt_port_out_of_range` still sees `ErrAddressInvalid`).
+- macOS: `SecItemImport` of `legacy` (PKCS#1 / SEC1-with-`[0]` DER; measured with a C probe:
+  RSA PKCS#1 and PKCS#8 DER and SEC1 DER import, EC PKCS#8 DER is -25257). Linux:
+  `SSL_CTX_use_PrivateKey_ASN1(EVP_PKEY_RSA|EVP_PKEY_EC, ctx, legacy)`. Windows: one path for RSA
+  and EC — `NCryptImportKey(PKCS8_PRIVATEKEY)` as a named key in the Microsoft Software KSP,
+  `CERT_KEY_PROV_INFO` (CNG), the CryptoAPI RSA-only path deleted; `closeListener` and every
+  failure after the import delete the key (`NCryptDeleteKey`); the key name is `M` + pid + WORK
+  address (the old CryptoAPI container name was the address alone, which two processes of one user
+  could share — and the old code pre-deleted a container of that name before creating it). A
+  key-store failure (`NCryptOpenStorageProvider`/`NCryptImportKey`) raises `ErrTlsFailed` with the
+  bug-1137 message.
+- `http::serverSSL` calls `tls::listen` from http's injected source, which the generic injection
+  pass cannot see, so `tls` got a late pass after `http` (`resolver::augment_project`); the late
+  pass now skips an empty companion as the generic pass already did.
+- The re-encodings were checked byte-for-byte against OpenSSL: `/tmp/bs27l/proto` (a standalone
+  copy of the classifier) over 24 key files; PKCS#8, PKCS#1 and SEC1 outputs `cmp`-identical to
+  `openssl pkcs8 -topk8 -outform DER`, `openssl rsa -traditional -outform DER`,
+  `openssl ec -outform DER` (RSA-2048/4096, P-256, P-384, CRLF line endings, EC PARAMETERS first,
+  cert+key in one file, SEC1 without the public key).
+
+### Measured
+
+- macOS 15 aarch64, `tests/net/rt_tls_listen_key_formats.rs` (9 tests; Python `ssl` client):
+  RED with main's compiler (`MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test --release
+  --test rt_tls_listen_key_formats`): 8 of 9 fail — EC PKCS#8 `77070008`, every refused type not
+  `77050007`, and the certificate file passed as the key was ACCEPTED by listen (it failed only at
+  the handshake). GREEN with this tree: 9/9 (`cargo test --release --test
+  rt_tls_listen_key_formats`, and inside `scripts/test-fast.sh`).
+- Linux, local Docker (`/tmp/bs27l/linux/run.sh`, debian:bookworm-slim, OpenSSL 3.0.22; the same
+  server cross-built with `--target linux-aarch64` / `linux-x86_64`, glibc): RSA-2048 PKCS#8 and
+  PKCS#1, P-256 and P-384 in PKCS#8 and SEC1 all SERVED over TLS 1.3; P-521 (PKCS#8 and SEC1),
+  Ed25519, Ed448, RSA-PSS all `listen ERR 77050007` with the message; encrypted, garbage, missing,
+  cert-as-key `77070008`. Identical on aarch64 and x86_64 (amd64 emulation). Main's build served
+  all four refused types, and an encrypted key made it stop at OpenSSL's terminal
+  `Enter PEM pass phrase:` prompt instead of raising.
+- Windows 11, box 206, ONE run over plain ssh with `test` logged in at the console
+  (`powershell -File C:\Users\test\bs27l\run.ps1`; script `/tmp/bs27l/win/run.ps1`, output
+  `/tmp/bs27l/win/result.txt`; in-process `SslStream` client): RSA-2048 PKCS#8 and PKCS#1,
+  RSA-4096, P-256 and P-384 in PKCS#8 and SEC1 all SERVED (TLS 1.2 — bug-1142); P-521 (both),
+  Ed25519, Ed448, RSA-PSS `77050007` with the message; encrypted, garbage, missing `77070008`.
+  Files under `%APPDATA%\Microsoft\Crypto` (recursive count): 1 → 2 while each listener was open,
+  back to 1 after every close and after every failed listen; 1 at the start and the end. A
+  mismatched pair (RSA cert, P-256 key) listened, failed at accept, and left nothing. Main's build
+  on the same run: RSA served, every EC key `77070008`, and its failed RSA-PSS listen leaked one
+  CryptoAPI container (`RSA\<sid>\a2cecd...`, removed by the script). Not exercised at run time: a
+  listen that fails AFTER the key import (no input produced one); that path is pinned by
+  `gen_schannel_tests::listen_imports_every_key_as_one_named_cng_pkcs8_key` (both failure exits
+  call `NCryptDeleteKey`). The exe measured predates the last commit's import gating (CNG imports
+  declared only for `listenKey`/`closeListener`); the rebuilt exe differs only in `.idata` and the
+  27 import thunks / 60 calls to them (`llvm-objdump -d`, same 35,723 lines).
+
+### Behaviour changes beyond the EC fix (all inside the ruling)
+
+- macOS now refuses a key file with no private key at listen (`ErrTlsFailed`), as Linux and
+  Windows already did; before, it listened and failed at the first accept.
+- Linux no longer blocks on a terminal passphrase prompt for an encrypted key; it raises
+  `ErrTlsFailed` as documented.
+- An unsupported key with an out-of-range port raises `ErrUnsupported` (the key is classified
+  first); an unreadable key with a bad port still raises `ErrAddressInvalid`.
+- Size: a program that imports `tls` and calls `tls::listen` or `tcp::listen`, or imports `http`,
+  carries the classifier (the gate matches the bare name `listen`, and `http::server`'s body calls
+  `tcp::listen`): `/tmp/bs27l/http` (serverSSL) 100,504 B with main's compiler, 166,680 B here
+  (macos-aarch64; sizes move in 16,512-byte blocks). A `tls::connect`-only program: 83,668 B both.
+
+### Goldens expected to move (not regenerated here)
+
+- `.ir` of every fixture that imports `tls` and calls a `listen`, or imports `http` (the injected
+  `#tls_*` functions, and TRAP-temporary renumbering): measured by `build_replay` in
+  `scripts/test-fast.sh` — rt-behavior/http/{func_http_response_valid, http-tcp-transport-rt},
+  rt-behavior/packages/http-process-coexist-rt, rt-behavior/tls/{tls-timeout-convention-rt,
+  tls-write-after-read-closed-raises-rt, tls-write-peer-closed-raises-rt},
+  syntax/http/http_async_stream_valid, syntax/resources/resource-state-qualified-import-valid,
+  syntax/threads/func_thread_start_self_http_fanout, syntax/tls/{accept_valid, close_valid,
+  listen_valid}.
+- `tests/byte-identity/{tls,http}`: `.ir` and all five `.ncode` (linux-aarch64, linux-riscv64,
+  linux-x86_64, macos-aarch64, windows-x86_64) — `scripts/artifact-gate.sh target/release/mfb tls`
+  and `... http`, 6 diffs each. Cause: the helper `_mfb_rt_tls_tls_listen` is now
+  `_mfb_rt_tls_tls_listenKey` with a new body on every backend, plus the injected MFBASIC.
+- Any other fixture with the same import shape, and their `.ncodesum`s, on the full gate.
+- Windows: every tls program's import table loses `CryptDecodeObjectEx` and the advapi32
+  `CryptAcquireContextW`/`CryptImportKey`/`CryptDestroyKey`/`CryptReleaseContext` (they were in
+  the list every `tls.*` call declares, and nothing uses them now); a program with
+  `tls.listenKey`/`tls.closeListener` gains the ncrypt.dll `NCrypt*` imports and
+  `GetCurrentProcessId`. Otherwise a tls client-only program's code and data should not move on
+  any target (the server data objects are gated on the server helpers).

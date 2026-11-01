@@ -69,3 +69,11 @@ release. `lower_tls_listen` never calls `LocalFree`.
 
 - `lower_tls_listen` (Schannel) — this bug.
 - macOS listener — fixed by bug-984. OpenSSL listener — reads by path, unaffected.
+
+## Note (bs27-agent-l, bug-staging-27): half of this is gone
+
+bug-864 removed the Windows listener's key-file read: the key now arrives as a byte list from
+`__tls_listen`, and the CryptoAPI decode (`CryptDecodeObjectEx` with `CRYPT_DECODE_ALLOC_FLAG`, the
+`PKINFO`/`KBLOB` blocks) no longer exists. What remains is the certificate: its 64 KiB PEM buffer and
+64 KiB DER buffer per listen (`emit_read_file` / `emit_pem_to_der` in `lower_tls_listen`), plus the
+wide path copy. `codegen_helper_scratch_release`'s Schannel `listenKey` row is now (6, 1, 1).
