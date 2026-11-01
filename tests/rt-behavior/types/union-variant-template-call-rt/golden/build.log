@@ -1,0 +1,17 @@
+$ mfb build -ast -ir tests/rt-behavior/types/union-variant-template-call-rt
+Wrote AST to tests/rt-behavior/types/union-variant-template-call-rt/union_variant_template_call_rt.ast
+Wrote IR to tests/rt-behavior/types/union-variant-template-call-rt/union_variant_template_call_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/types/union-variant-template-call-rt
+Wrote executable to tests/rt-behavior/types/union-variant-template-call-rt/build/union_variant_template_call_rt.out
+[exit 0]
+$ tests/rt-behavior/types/union-variant-template-call-rt/build/union_variant_template_call_rt.out
+pick: [circle 1.00] [square 2.00]
+both: [circle 1.00] [square 3.00] [square 4.00]
+merge a: circle 5.00
+merge b: square 7.00
+merge c: square 8.00
+addAll 1
+reduce 3 last 6
+reduceRight 3 first 6
+[exit 0]

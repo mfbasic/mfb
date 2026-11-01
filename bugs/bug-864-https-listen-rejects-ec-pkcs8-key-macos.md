@@ -17,7 +17,37 @@ Regression Test: tests/rt-behavior/tls/tls-listen-ec-key-rt (to add, macOS)
 - Where: `src/codegen/builtins/tls/gen_macos/server.rs:emit_import_pem_item` calls `SecItemImport` with a NULL format (rejects EC/Ed25519 PKCS#8, measured); Windows imports `PKCS_RSA_PRIVATE_KEY` into `PROV_RSA_AES` only.
 - Fix: one PKCS#8 key-loading step per platform before import: decode `PrivateKeyInfo`, read the algorithm OID, and hand the platform the key in the form it imports (macOS: SEC1 `ECPrivateKey` for id-ecPublicKey, Ed25519 as the platform requires; Windows: the CNG/NCrypt key blob for EC); RSA unchanged.
 
-## Blocker (bs24-agent-f, 2026-10-18): Ed25519 needs an owner decision on the error
+## Owner rulings (2026-10-31) - for the phase-7 redo
+
+- Implementation: the key classification and re-encoding may be written as an MFBASIC (source-bodied)
+  helper; maintainability and quality decide, speed is not a concern here. Prefer it over ~1,000 lines
+  of hand-emitted machine IR.
+- Parity (restated): any key type that is supported must work the same on every target. The supported
+  set is whatever all three targets can serve, MEASURED on each; only a key type some target cannot
+  serve is refused, with `ErrInvalidArgument`, on all of them. So P-521 is supported if macOS, Linux and
+  Windows all serve it; bs25-agent-b's blanket refusal of P-521 is not the rule. Ed25519 stays refused
+  (macOS and Windows cannot serve it).
+- Windows: the failures over ssh are NOT the box. Main's own listener fails every key, RSA included,
+  outside an interactive logon, because it stores the key in a persisted user key store (bug-1137,
+  measured on 206). Fix 864's Windows half and 1137 as one change: an ephemeral CNG key bound to the
+  certificate context, proven on 206 over plain ssh (no console session needed).
+
+## Coordinator (bug-staging-25, 2026-10-31): out of phase 6, waits for the owner
+
+bs25-agent-b's fix is on branch `bs25-agent-b` (commits 1e1645ad8, 02922a79b, 09529efc1; not merged).
+It follows the Cause (one classifier from the PKCS#8 OID, shared by every backend; macOS re-encodes
+SEC1 with `[0]`; Windows imports EC through CNG) and is green on macOS (8/8
+`rt_tls_listen_key_formats`) and Linux (Docker). Stopped at review on two points:
+1. Size: about 1,500 non-test lines, mostly a PEM base64 decoder and DER walker/builder hand-emitted as
+   machine IR (`gen_server_key.rs`, 967 lines). An alternative to weigh: the classification and
+   re-encoding as a source-bodied tls helper (builtins can carry MFBASIC bodies, e.g.
+   `__encoding_base64Value`), not measured.
+2. Contract: it also refuses P-521, Ed448, X25519, DSA and RSA-PSS with `ErrInvalidArgument`; Linux
+   serves P-521 (and Ed25519) at main today. The rulings settle only Ed25519.
+Windows: the box-206 run refused Ed25519/P-521 correctly but every listen, RSA included, failed with
+77070008 over ssh (guess: no access to the user key store from an ssh logon); not yet proven.
+
+, 2026-10-18): Ed25519 needs an owner decision on the error
 
 Ed25519 cannot be a TLS server key on macOS or on Windows, so the parity rule says it
 is rejected on all three targets "with one consistent error". Which error is not

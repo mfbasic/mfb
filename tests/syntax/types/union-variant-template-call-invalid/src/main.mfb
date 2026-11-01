@@ -1,0 +1,37 @@
+IMPORT collections
+
+' bug-1022: the refused orders. A collection argument fixes `T`, and `T` is never
+' widened to make a later argument fit: a union never fits a member bucket.
+
+TYPE Square
+  side AS Float
+END TYPE
+
+TYPE Circle
+  r AS Float
+END TYPE
+
+UNION Shape
+  Square
+  Circle
+END UNION
+
+FUNC pick OF T(x AS T, xs AS List OF T) AS Integer
+  RETURN len(xs)
+END FUNC
+
+FUNC both OF T(a AS List OF T, b AS List OF T) AS Integer
+  RETURN len(a) + len(b)
+END FUNC
+
+FUNC main AS Integer
+  LET aShape AS Shape = Circle[r := 1.0]
+  LET shapes AS List OF Shape = [Circle[r := 1.0]]
+  LET squares = [Square[side := 3.0]]
+  LET shapeMap AS Map OF String TO Shape = Map OF String TO Shape { "a" := Circle[r := 5.0] }
+  LET squareMap = Map OF String TO Square { "b" := Square[side := 7.0] }
+  LET a = pick(aShape, squares)
+  LET b = both(squares, shapes)
+  LET c = collections::merge(squareMap, shapeMap, TRUE)
+  RETURN 0
+END FUNC

@@ -210,7 +210,10 @@ pub(super) fn lower_inline_trap(
     // inline `TRAP` still traps a *call* — a scrutinee that is only an operator
     // is rejected exactly as before.
     let root_operator_raises = chain_can_fail
-        && matches!(&root, IrValue::Binary { .. } | IrValue::Unary { .. })
+        && matches!(
+            &root,
+            IrValue::Binary { .. } | IrValue::Unary { .. } | IrValue::MapLiteral { .. }
+        )
         && !is_conditional_root(&root)
         && trap_hoist_kind(
             &root,

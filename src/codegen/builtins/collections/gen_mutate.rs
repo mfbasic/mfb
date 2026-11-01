@@ -185,9 +185,10 @@ impl CodeBuilder<'_> {
     /// output is a subset of its input) and any transform whose outputs are no
     /// larger than its inputs, without a data regrow either. A larger transform
     /// output still regrows its data region correctly (the reservation is a lower
-    /// bound, never a cap). The reserved headroom is unobservable and tightened
-    /// away when the value is copied out (shrink-to-fit), so the produced list is
-    /// value-identical to the geometric-growth build it replaces.
+    /// bound, never a cap). The source only BOUNDS the result, so each caller
+    /// shrinks it to exactly what it holds before returning
+    /// (`emit_shrink_collection_to_fit`, bug-1011): nothing source-sized outlives
+    /// the call.
     pub(crate) fn lower_reserved_list(
         &mut self,
         output_type: &ParameterType,

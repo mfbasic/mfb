@@ -276,6 +276,7 @@ fn rejects_when_guard_non_boolean() {
 #[test]
 fn rejects_constructor_requires_record_for_union() {
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Shape"),
         args: vec![],
     })];
@@ -289,6 +290,7 @@ fn rejects_constructor_requires_record_for_union() {
 #[test]
 fn rejects_constructor_requires_record_for_enum() {
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Color"),
         args: vec![],
     })];
@@ -302,6 +304,7 @@ fn rejects_constructor_requires_record_for_enum() {
 #[test]
 fn rejects_constructor_arity() {
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Point"),
         args: vec![int_const("1")],
     })];
@@ -315,6 +318,7 @@ fn rejects_constructor_arity() {
 #[test]
 fn rejects_constructor_argument_mismatch() {
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Point"),
         args: vec![const_of("String", "a"), int_const("2")],
     })];
@@ -328,6 +332,7 @@ fn rejects_constructor_argument_mismatch() {
 #[test]
 fn accepts_valid_constructor() {
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Point"),
         args: vec![int_const("1"), int_const("2")],
     })];
@@ -339,6 +344,7 @@ fn accepts_valid_constructor() {
 #[test]
 fn accepts_construct_user_record_named_ok() {
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Ok"),
         args: vec![int_const("1")],
     })];

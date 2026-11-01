@@ -214,6 +214,7 @@ pub(crate) fn lower_transform(
         )?;
         builder.advance_collection_loop(cursor_slot, remaining_slot, &loop_label, &element_type);
         builder.emit(abi::label(&done));
+        builder.emit_shrink_collection_to_fit(&output_list_type, output_slot)?;
         let result = builder.allocate_register();
         builder.emit(abi::load_u64(&result, abi::stack_pointer(), output_slot));
         // The evaluated body byte-copied each source element into the output, so
@@ -317,6 +318,9 @@ pub(crate) fn lower_transform(
     }
     builder.advance_collection_loop(cursor_slot, remaining_slot, &loop_label, &element_type);
     builder.emit(abi::label(&done));
+    // Reserve then shrink (bug-1011): the entry table is exact, but the results'
+    // payloads may be shorter (or, after a data grow, longer) than the source's.
+    builder.emit_shrink_collection_to_fit(&output_list_type, output_slot)?;
     let result = builder.allocate_register();
     builder.emit(abi::load_u64(&result, abi::stack_pointer(), output_slot));
     Ok(ValueResult {

@@ -10,6 +10,7 @@ use crate::types::ParameterType;
 
 mod access;
 mod construct;
+mod map_literal;
 mod payload_copy;
 mod records;
 mod type_predicates;

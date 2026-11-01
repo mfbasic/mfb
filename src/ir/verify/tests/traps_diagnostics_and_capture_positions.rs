@@ -315,6 +315,7 @@ fn rejects_construct_private_type_cross_file() {
     // Type declared in other.mfb, constructed from src/main.mfb.
     let ty = private_record("Secret", "src/other.mfb", &[("x", "Integer")]);
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Secret"),
         args: vec![int_const("1")],
     })];
@@ -329,6 +330,7 @@ fn rejects_construct_hidden_field_cross_file() {
     ty.file = "src/other.mfb".to_string();
     ty.fields[1].visibility = Some("private".to_string());
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("Widget"),
         args: vec![int_const("1"), int_const("2")],
     })];
@@ -355,6 +357,7 @@ fn rejects_member_access_hidden_field() {
 fn rejects_read_only_record_constructor() {
     // Constructing a MapEntry (read-only builtin record).
     let body = vec![ret(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: crate::types::ParameterType::parse("MapEntry OF String TO Integer"),
         args: vec![],
     })];

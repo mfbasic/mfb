@@ -218,6 +218,9 @@ pub(crate) fn lower_filter(
     builder.free_collection_loop_item(item_slot, &element_type)?;
     builder.advance_collection_loop(cursor_slot, remaining_slot, &loop_label, &element_type);
     builder.emit(abi::label(&done));
+    // Reserve then shrink (bug-1011): the kept elements may fill far less than
+    // the source-sized reservation; none of it outlives the call.
+    builder.emit_shrink_collection_to_fit(&collection.type_, output_slot)?;
     let result = builder.allocate_register();
     builder.emit(abi::load_u64(&result, abi::stack_pointer(), output_slot));
     Ok(ValueResult {

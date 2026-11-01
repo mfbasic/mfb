@@ -561,11 +561,6 @@ impl<'a> Monomorphizer<'a> {
                         unreachable!();
                     };
                     let mut inferred = HashMap::new();
-                    let param_set: std::collections::HashSet<crate::intern::Symbol> = template
-                        .template_params
-                        .iter()
-                        .map(|param| crate::intern::Symbol::intern(param))
-                        .collect();
                     let fields = match template.kind {
                         TypeDeclKind::Type => template.fields.clone(),
                         // A union is never built by its own name — a member
@@ -584,11 +579,33 @@ impl<'a> Monomorphizer<'a> {
                         }
                         TypeDeclKind::Enum => Vec::new(),
                     };
-                    for (field, argument) in fields.iter().zip(lowered_args.iter()) {
-                        if let Some(actual) =
-                            self.expression_type(constructor_arg_value(argument), context)
-                        {
-                            unify_type(&field.type_, &actual, &param_set, &mut inferred);
+                    let mut views: Vec<(ParameterType, ParameterType)> = fields
+                        .iter()
+                        .zip(lowered_args.iter())
+                        .filter_map(|(field, argument)| {
+                            let actual =
+                                self.expression_type(constructor_arg_value(argument), context)?;
+                            Some((field.type_.clone(), actual))
+                        })
+                        .collect();
+                    // The fields bind like a call's parameters (bug-1022). An argument
+                    // that fits no field is left for the constructor check to report,
+                    // and the others still bind: drop it and bind the rest.
+                    loop {
+                        let pairs: Vec<(&ParameterType, &ParameterType)> = views
+                            .iter()
+                            .map(|(field, actual)| (field, actual))
+                            .collect();
+                        match bind_template_arguments(
+                            &template.template_params,
+                            &pairs,
+                            self,
+                            &mut inferred,
+                        ) {
+                            Ok(()) => break,
+                            Err(index) => {
+                                views.remove(index);
+                            }
                         }
                     }
                     let args = template

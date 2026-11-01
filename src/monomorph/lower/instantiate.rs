@@ -292,7 +292,7 @@ impl<'a> Monomorphizer<'a> {
                 return None;
             }
             1 => applicable.pop()?,
-            _ => match Self::most_specific(&templates, &applicable, arg_types.len()) {
+            _ => match self.most_specific(&templates, &applicable, arg_types.len()) {
                 Some(chosen) => applicable.swap_remove(chosen),
                 None => {
                     self.report(
@@ -406,29 +406,26 @@ impl<'a> Monomorphizer<'a> {
         {
             return Err(TemplateBindFailure::TooFewArguments);
         }
-        let param_symbols: HashSet<crate::intern::Symbol> = template
-            .template_params
+        // An absent (`Unknown`) parameter annotation contributes no pattern.
+        // plan-111-B: `template_view` is structural, so the actual type goes in and
+        // comes back as a type.
+        let views: Vec<(&ParameterType, ParameterType)> = template
+            .params
             .iter()
-            .map(|param| crate::intern::Symbol::intern(param))
+            .zip(arg_types.iter())
+            .filter(|(param, _)| !matches!(param.type_, ParameterType::Unknown))
+            .map(|(param, actual)| (&param.type_, self.template_view(actual)))
             .collect();
+        let pairs: Vec<(&ParameterType, &ParameterType)> = views
+            .iter()
+            .map(|(pattern, actual)| (*pattern, actual))
+            .collect();
+        // bug-1022: the one generic binding rule builtin calls use.
         let mut substitutions: HashMap<crate::intern::Symbol, ParameterType> = HashMap::new();
-        for (param, actual) in template.params.iter().zip(arg_types.iter()) {
-            // An absent (`Unknown`) parameter annotation contributes no pattern —
-            // mirrors the old `opt_type_name(..) else continue`.
-            if matches!(param.type_, ParameterType::Unknown) {
-                continue;
-            }
-            // plan-111-B: `template_view` is structural, so the actual type
-            // goes in and comes back as a type.
-            let actual_view = self.template_view(actual);
-            if !unify_type(
-                &param.type_,
-                &actual_view,
-                &param_symbols,
-                &mut substitutions,
-            ) {
-                return Err(TemplateBindFailure::Mismatch(actual_view));
-            }
+        if let Err(index) =
+            bind_template_arguments(&template.template_params, &pairs, self, &mut substitutions)
+        {
+            return Err(TemplateBindFailure::Mismatch(views[index].1.clone()));
         }
         // plan-111-B: the bound arguments stay TYPES. They render once, for the
         // mangled symbol and the instantiation key — both symbols, which is a
@@ -502,22 +499,22 @@ impl<'a> Monomorphizer<'a> {
     /// first `arity` parameters — every call `a` accepts, `b` accepts too. `None`
     /// when no single template is strictly the most specific.
     fn most_specific(
+        &self,
         templates: &[(HirFunction, String)],
         applicable: &[(usize, Vec<ParameterType>)],
         arity: usize,
     ) -> Option<usize> {
+        // `b` binds `a`'s parameter types by the same rule a call binds `b` by
+        // (bug-1022), so "every call `a` accepts, `b` accepts too" holds under it.
         let at_least_as_specific = |a: &HirFunction, b: &HirFunction| {
-            let symbols: HashSet<crate::intern::Symbol> = b
-                .template_params
+            let pairs: Vec<(&ParameterType, &ParameterType)> = b
+                .params
                 .iter()
-                .map(|param| crate::intern::Symbol::intern(param))
-                .collect();
-            let mut substitutions = HashMap::new();
-            a.params
-                .iter()
-                .zip(b.params.iter())
+                .zip(a.params.iter())
                 .take(arity)
-                .all(|(pa, pb)| unify_type(&pb.type_, &pa.type_, &symbols, &mut substitutions))
+                .map(|(pb, pa)| (&pb.type_, &pa.type_))
+                .collect();
+            bind_template_arguments(&b.template_params, &pairs, self, &mut HashMap::new()).is_ok()
         };
         let mut chosen = None;
         for (position, (index, _)) in applicable.iter().enumerate() {

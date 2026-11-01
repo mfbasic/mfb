@@ -70,11 +70,15 @@ impl TypeEnv {
                 self.check_thread_boundary_sendability(target, args, value, locals);
                 self.check_call_result_type(target, value, args, locals);
             }
-            IrValue::Constructor { type_, args } => {
+            IrValue::Constructor {
+                type_,
+                args,
+                omitted,
+            } => {
                 for arg in args {
                     self.check_value_depth(arg, locals, depth + 1);
                 }
-                self.check_constructor(type_, args, locals);
+                self.check_constructor(type_, args, omitted, locals);
             }
             IrValue::UnionWrap {
                 union_type,
@@ -272,9 +276,10 @@ impl TypeEnv {
                 self.check_map_key_comparable(type_);
                 // A map never holds two entries with equal keys: a literal that
                 // names the same constant key twice is refused (bug-847, owner
-                // decision 2026-10-05). Keys that are not constants are not judged
+                // decision 2026-10-05) — the same VALUE, however it is spelled
+                // (`1.0` and `1.00`). Keys that are not constants are not judged
                 // here.
-                let mut seen: HashSet<(bool, ParameterType, String)> = HashSet::new();
+                let mut seen: HashSet<crate::ir::map_keys::MapKeyIdentity> = HashSet::new();
                 for (k, _) in entries {
                     if let Some(key) = constant_key(k) {
                         if !seen.insert(key) {
@@ -1290,28 +1295,11 @@ impl TypeEnv {
     // ===========================================================================
 }
 
-/// The identity of a map-literal key that is a compile-time constant: `(negated,
-/// type, canonical text)`. A key is a constant when it is a literal, or the
-/// negation of a numeric literal (`-3`); anything else has no identity before run
-/// time and is `None`. `Float` keys compare bitwise, so `-0.0` stays distinct from
-/// `0.0`; for every other numeric type negating zero is zero.
-fn constant_key(key: &IrValue) -> Option<(bool, ParameterType, String)> {
-    match key {
-        IrValue::Const { type_, value } => Some((false, type_.clone(), value.clone())),
-        IrValue::Unary {
-            op: UnaryOp::Negate,
-            operand,
-            ..
-        } => match operand.as_ref() {
-            IrValue::Const { type_, value } => {
-                let zero = value.chars().all(|c| matches!(c, '0' | '.'));
-                let negated = !(zero && *type_ != ParameterType::Float);
-                Some((negated, type_.clone(), value.clone()))
-            }
-            _ => None,
-        },
-        _ => None,
-    }
+/// The identity of a map-literal key that is a compile-time constant, `None` for
+/// any other key — the one definition in `ir::map_keys`: the key's value under
+/// the map's key equality (`Float` bitwise), not its spelling.
+fn constant_key(key: &IrValue) -> Option<crate::ir::map_keys::MapKeyIdentity> {
+    crate::ir::map_keys::constant_map_key(key.map_key_form())
 }
 
 /// How a constant map key reads in a diagnostic: the source spelling of the value.

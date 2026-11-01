@@ -1,0 +1,81 @@
+IMPORT io
+IMPORT collections
+
+' bug-1022: a template call follows the builtin generic rules. The final
+' destination is the bucket: a collection argument fixes `T`, a member of a union
+' `T` fits it (a bare value is wrapped, a collection of members is converted), and
+' an empty `[]` fixes nothing.
+
+TYPE Square
+  side AS Float
+END TYPE
+
+TYPE Circle
+  r AS Float
+END TYPE
+
+UNION Shape
+  Square
+  Circle
+END UNION
+
+FUNC describe(s AS Shape) AS String
+  MUT out AS String = ""
+  MATCH s
+    CASE Square(q)
+      out = "square " & toString(q.side)
+    CASE Circle(c)
+      out = "circle " & toString(c.r)
+  END MATCH
+  RETURN out
+END FUNC
+
+FUNC show(label AS String, xs AS List OF Shape) AS Nothing
+  MUT line AS String = label & ":"
+  FOR EACH s IN xs
+    line = line & " [" & describe(s) & "]"
+  NEXT
+  io::print(line)
+END FUNC
+
+' The collection fixes `T = Shape`; the bare `Square` is wrapped into it.
+FUNC pick OF T(x AS T, xs AS List OF T) AS List OF T
+  RETURN collections::append(xs, x)
+END FUNC
+
+' The first collection fixes `T = Shape`; the later `List OF Square` converts.
+FUNC both OF T(a AS List OF T, b AS List OF T) AS List OF T
+  RETURN collections::append(a, b)
+END FUNC
+
+' An empty `[]` fixes nothing: `T` comes from the other argument.
+FUNC addAll OF T(a AS List OF T, b AS List OF T) AS Integer
+  RETURN len(a) * 10 + len(b)
+END FUNC
+
+' The accumulator the callback declares is the bucket: `[]` fixes nothing, so
+' `U = List OF Integer` comes from `grow`, and the result has that type.
+FUNC grow(acc AS List OF Integer, x AS Integer) AS List OF Integer
+  RETURN collections::append(acc, x * 2)
+END FUNC
+
+FUNC main AS Integer
+  LET aSquare = Square[side := 2.0]
+  LET shapes AS List OF Shape = [Circle[r := 1.0]]
+  LET squares = [Square[side := 3.0], Square[side := 4.0]]
+  show("pick", pick(aSquare, shapes))
+  show("both", both(shapes, squares))
+  LET shapeMap AS Map OF String TO Shape = Map OF String TO Shape { "a" := Circle[r := 5.0], "b" := Circle[r := 6.0] }
+  LET squareMap = Map OF String TO Square { "b" := Square[side := 7.0], "c" := Square[side := 8.0] }
+  LET merged = collections::merge(shapeMap, squareMap, TRUE)
+  FOR EACH key IN collections::sort(collections::keys(merged))
+    io::print("merge " & key & ": " & describe(collections::get(merged, key)))
+  NEXT
+  io::print("addAll " & toString(addAll([], shapes)))
+  LET xs AS List OF Integer = [1, 2, 3]
+  LET folded = collections::reduce(xs, [], grow)
+  io::print("reduce " & toString(len(folded)) & " last " & toString(collections::get(folded, 2)))
+  LET foldedRight = collections::reduceRight(xs, [], grow)
+  io::print("reduceRight " & toString(len(foldedRight)) & " first " & toString(collections::get(foldedRight, 0)))
+  RETURN 0
+END FUNC

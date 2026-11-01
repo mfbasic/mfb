@@ -873,6 +873,7 @@ fn member_access_annotated_against_its_field_type_is_rejected() {
             "acct",
             "Account",
             Some(IrValue::Constructor {
+                omitted: Vec::new(),
                 type_: crate::types::ParameterType::parse("Account"),
                 args: vec![int_const("1")],
             }),

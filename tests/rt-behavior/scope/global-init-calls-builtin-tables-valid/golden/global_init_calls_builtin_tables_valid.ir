@@ -8491,7 +8491,7 @@
       ]
     },
     { "op": "bind", "line": 2211, "mutable": false, "name": "sat", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1000000000000" } },
-    { "op": "bind", "line": 2213, "mutable": true, "name": "fe", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Unknown", "target": "collections.repeat", "args": [{ "kind": "list", "type": "List OF Integer", "values": [] }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "const", "type": "Integer", "value": "2" }, "right": { "kind": "local", "name": "ops" } }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "bind", "line": 2213, "mutable": true, "name": "fe", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.repeat", "args": [{ "kind": "list", "type": "List OF Integer", "values": [] }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "const", "type": "Integer", "value": "2" }, "right": { "kind": "local", "name": "ops" } }, { "kind": "const", "type": "Integer", "value": "0" }] } },
     { "op": "bind", "line": 2214, "mutable": true, "name": "o", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "ops" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
     {
       "op": "while",
@@ -9592,7 +9592,7 @@
     ],
     "returns": "List OF Boolean",
     "body": [
-    { "op": "bind", "line": 2651, "mutable": true, "name": "bits", "type": "List OF Boolean", "value": { "kind": "call", "type": "List OF Unknown", "target": "collections.repeat", "args": [{ "kind": "list", "type": "List OF Boolean", "values": [] }, { "kind": "const", "type": "Boolean", "value": "false" }, { "kind": "const", "type": "Integer", "value": "128" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "bind", "line": 2651, "mutable": true, "name": "bits", "type": "List OF Boolean", "value": { "kind": "call", "type": "List OF Boolean", "target": "collections.repeat", "args": [{ "kind": "list", "type": "List OF Boolean", "values": [] }, { "kind": "const", "type": "Boolean", "value": "false" }, { "kind": "const", "type": "Integer", "value": "128" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
     {
       "op": "forEach",
       "line": 2652,

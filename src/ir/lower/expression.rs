@@ -63,6 +63,7 @@ pub(super) fn registry_record_constant(name: &str) -> Option<IrValue> {
             _ => return None,
         };
     Some(IrValue::Constructor {
+        omitted: Vec::new(),
         type_: type_name,
         args: components
             .iter()
@@ -855,9 +856,12 @@ fn lower_expression_unwrapped(
                 .or_else(|| context.type_index.records.get(constructor_type))
                 .or_else(|| context.type_index.variant_fields.get(&canonical_type))
                 .or_else(|| context.type_index.variant_fields.get(constructor_type));
+            let (args, omitted) =
+                lower_constructor_args(&canonical_type, arguments, fields, locals, context);
             IrValue::Constructor {
                 type_: canonical_type.clone(),
-                args: lower_constructor_args(&canonical_type, arguments, fields, locals, context),
+                args,
+                omitted,
             }
         }
         HirExpression::WithUpdate { target, updates } => {

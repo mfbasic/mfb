@@ -167,7 +167,9 @@ impl CodeBuilder<'_> {
     /// benchmark case). Presizes a copy of `a` to hold `a`+`b`, then bulk-inserts
     /// `b`'s entries in place (no grow). `preferB == TRUE` means b overwrites a on
     /// a shared key, which is exactly `set_in_place`'s overwrite-or-append, so no
-    /// `hasKey` probe is needed. Other shapes (non-const/false preferB, String
+    /// `hasKey` probe is needed. A colliding key consumes none of the
+    /// reservation, so the result is shrunk to what it holds before it returns
+    /// (`emit_shrink_collection_to_fit`, bug-1010). Other shapes (non-const/false preferB, String
     /// value, non-String key) fall through to the `.mfb` `__collections_merge`.
     pub(crate) fn lower_collection_merge_call(
         &mut self,
@@ -313,6 +315,9 @@ impl CodeBuilder<'_> {
         self.emit(abi::store_u64(&i2, abi::stack_pointer(), i_slot));
         self.emit(abi::branch(&loop_l));
         self.emit(abi::label(&done_l));
+        // Reserve then shrink (bug-1010): a key of `b` already in `a` overwrites
+        // in place and leaves its reserved entry and key bytes unused.
+        self.emit_shrink_collection_to_fit(&map_type, result_slot)?;
         let result = self.allocate_register();
         self.emit(abi::load_u64(&result, abi::stack_pointer(), result_slot));
         Ok(ValueResult {

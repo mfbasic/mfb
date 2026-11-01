@@ -169,7 +169,7 @@ serialize inline (the `to_json` indent argument is ignored for values).
 | `call` | `Call` | `target`, `args` (value array) |
 | `callResult` | `CallResult` | `target`, `args` |
 | `checked` | `Checked` | `type` (the success type), `observe` (present, as `false`, only for a capture-only node), `value` |
-| `constructor` | `Constructor` | `type`, `args` |
+| `constructor` | `Constructor` | `type`, `args`, and `omitted` (the indices into `args` of the fields a by-field constructor leaves out) **only** when it leaves some out |
 | `unionWrap` | `UnionWrap` | `union`, `member`, `value` |
 | `unionExtract` | `UnionExtract` | `type`, `value` |
 | `resultIsOk` | `ResultIsOk` | `value` |

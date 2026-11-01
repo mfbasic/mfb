@@ -168,17 +168,23 @@ impl TypeEnv {
             .collect();
 
         let mut closure_counts: HashMap<String, HashSet<usize>> = HashMap::new();
+        let mut field_default_functions: HashMap<String, Vec<(ParameterType, u32)>> =
+            HashMap::new();
+        let mut visit = |value: &IrValue| {
+            collect_closures(value, &mut closure_counts);
+            collect_field_default_functions(value, &mut field_default_functions);
+        };
         for function in &project.functions {
             for param in &function.params {
                 if let Some(default) = &param.default {
-                    collect_closures(default, &mut closure_counts);
+                    visit(default);
                 }
             }
-            collect_closures_ops(&function.body, &mut closure_counts);
+            visit_ops_values(&function.body, &mut visit);
         }
         for binding in &project.bindings {
             if let Some(value) = &binding.value {
-                collect_closures(value, &mut closure_counts);
+                visit(value);
             }
         }
 
@@ -194,6 +200,7 @@ impl TypeEnv {
             resource_sendable,
             link_spans: crate::ir::LinkSpans::default(),
             closure_counts,
+            field_default_functions,
             field_types,
             record_field_lists,
             record_decls,
@@ -249,6 +256,27 @@ impl TypeEnv {
             file: self.current_file.borrow().clone(),
             line: self.current_line.get(),
         });
+    }
+
+    /// bug-1108: whether a binding of `type_` with no initializer, in the function
+    /// being checked, is the compiler's own default for a field a by-field
+    /// constructor leaves out. True only when every left-out slot that calls this
+    /// function is a field of exactly `type_`: the constructor already answered
+    /// for that field's defaultability (`check_constructor`), so the binding must
+    /// not meet the user-binding rules a second time. The function is found through
+    /// the constructor's `omitted` slots, never by its name.
+    pub(super) fn is_field_default_binding(&self, type_: &ParameterType) -> bool {
+        let function = self.current_function.borrow();
+        self.field_default_functions
+            .get(function.as_str())
+            .is_some_and(|slots| {
+                slots.iter().all(|(record, index)| {
+                    self.record_field_lists
+                        .get(record)
+                        .and_then(|fields| fields.get(*index as usize))
+                        .is_some_and(|(_, field_type)| field_type == type_)
+                })
+            })
     }
 
     /// The captured-slot bound for a closure-body function, or `None` when the

@@ -769,6 +769,13 @@ struct TypeEnv {
     /// `Closure` sites that target it. A single count means the closure shape is
     /// known; zero or multiple distinct counts leaves it ambiguous (skip).
     closure_counts: HashMap<String, HashSet<usize>>,
+    /// bug-1108: function name → every (constructor type, field index) whose
+    /// left-out slot (`IrValue::Constructor::omitted`) calls it — the functions
+    /// lowering synthesizes to produce a left-out field's default. Their binding is
+    /// the compiler's own: the constructor answers for the field's defaultability,
+    /// so the binding never meets the user-binding rules (see
+    /// [`TypeEnv::is_field_default_binding`]).
+    field_default_functions: HashMap<String, Vec<(ParameterType, u32)>>,
     /// Record type name → (member name → declared member type), for chained
     /// member-access type inference.
     field_types: HashMap<ParameterType, HashMap<String, ParameterType>>,
@@ -1218,6 +1225,30 @@ fn collect_closures(value: &IrValue, out: &mut HashMap<String, HashSet<usize>>) 
     });
 }
 
+/// Record, for every by-field constructor in `value`, the function each left-out
+/// slot calls (bug-1108; see `TypeEnv::field_default_functions`).
+fn collect_field_default_functions(
+    value: &IrValue,
+    out: &mut HashMap<String, Vec<(ParameterType, u32)>>,
+) {
+    crate::ir::value::visit_value(value, &mut |v| {
+        if let IrValue::Constructor {
+            type_,
+            args,
+            omitted,
+        } = v
+        {
+            for index in omitted {
+                if let Some(IrValue::Call { target, .. }) = args.get(*index as usize) {
+                    out.entry(target.clone())
+                        .or_default()
+                        .push((type_.clone(), *index));
+                }
+            }
+        }
+    });
+}
+
 /// Whether one of `op`'s OWN values (not a nested body's) contains a `Closure`
 /// node — the trigger for snapshotting local mutability before the op's
 /// values are checked (see `TypeEnv::current_muts`).
@@ -1263,18 +1294,21 @@ fn op_carries_closure(op: &IrOp) -> bool {
     }
 }
 
-fn collect_closures_ops(ops: &[IrOp], out: &mut HashMap<String, HashSet<usize>>) {
+/// Call `visit` on every value an op tree holds (each op's own values and, through
+/// nested bodies, theirs) — the top-level values only; `visit` descends into each
+/// through [`visit_value`](crate::ir::value::visit_value) itself.
+fn visit_ops_values(ops: &[IrOp], visit: &mut impl FnMut(&IrValue)) {
     for op in ops {
         match op {
-            IrOp::Bind { value: Some(v), .. } => collect_closures(v, out),
+            IrOp::Bind { value: Some(v), .. } => visit(v),
             IrOp::Bind { value: None, .. } => {}
             IrOp::Assign { value, .. }
             | IrOp::AssignGlobal { value, .. }
             | IrOp::StateAssign { value, .. }
             | IrOp::Eval { value, .. }
             | IrOp::ExitProgram { code: value, .. }
-            | IrOp::Fail { error: value, .. } => collect_closures(value, out),
-            IrOp::Return { value: Some(v), .. } => collect_closures(v, out),
+            | IrOp::Fail { error: value, .. } => visit(value),
+            IrOp::Return { value: Some(v), .. } => visit(v),
             IrOp::Return { value: None, .. } => {}
             IrOp::ExitLoop { .. } | IrOp::ContinueLoop { .. } => {}
             IrOp::If {
@@ -1283,33 +1317,33 @@ fn collect_closures_ops(ops: &[IrOp], out: &mut HashMap<String, HashSet<usize>>)
                 else_body,
                 ..
             } => {
-                collect_closures(condition, out);
-                collect_closures_ops(then_body, out);
-                collect_closures_ops(else_body, out);
+                visit(condition);
+                visit_ops_values(then_body, visit);
+                visit_ops_values(else_body, visit);
             }
             IrOp::Match { value, cases, .. } => {
-                collect_closures(value, out);
+                visit(value);
                 for case in cases {
                     match &case.pattern {
                         super::IrMatchPattern::Else => {}
-                        super::IrMatchPattern::Value(v) => collect_closures(v, out),
+                        super::IrMatchPattern::Value(v) => visit(v),
                         super::IrMatchPattern::OneOf(vs) => {
                             for v in vs {
-                                collect_closures(v, out);
+                                visit(v);
                             }
                         }
                     }
                     if let Some(guard) = &case.guard {
-                        collect_closures(guard, out);
+                        visit(guard);
                     }
-                    collect_closures_ops(&case.body, out);
+                    visit_ops_values(&case.body, visit);
                 }
             }
             IrOp::While {
                 condition, body, ..
             } => {
-                collect_closures(condition, out);
-                collect_closures_ops(body, out);
+                visit(condition);
+                visit_ops_values(body, visit);
             }
             IrOp::For {
                 start,
@@ -1318,22 +1352,22 @@ fn collect_closures_ops(ops: &[IrOp], out: &mut HashMap<String, HashSet<usize>>)
                 body,
                 ..
             } => {
-                collect_closures(start, out);
-                collect_closures(end, out);
-                collect_closures(step, out);
-                collect_closures_ops(body, out);
+                visit(start);
+                visit(end);
+                visit(step);
+                visit_ops_values(body, visit);
             }
             IrOp::DoUntil {
                 body, condition, ..
             } => {
-                collect_closures_ops(body, out);
-                collect_closures(condition, out);
+                visit_ops_values(body, visit);
+                visit(condition);
             }
             IrOp::ForEach { iterable, body, .. } => {
-                collect_closures(iterable, out);
-                collect_closures_ops(body, out);
+                visit(iterable);
+                visit_ops_values(body, visit);
             }
-            IrOp::Trap { body, .. } => collect_closures_ops(body, out),
+            IrOp::Trap { body, .. } => visit_ops_values(body, visit),
         }
     }
 }

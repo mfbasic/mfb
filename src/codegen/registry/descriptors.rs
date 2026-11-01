@@ -555,44 +555,64 @@ impl RegistryFunction {
         strict: bool,
         kinds: &dyn TypeKinds,
     ) -> Option<Selection<'_>> {
-        for implementation in &self.implementations {
+        let binds = |implementation: &Implementation| {
             let required = implementation
                 .params
                 .iter()
                 .filter(|param| matches!(param.default, DefaultValue::None))
                 .count();
             if call.args.len() < required || call.args.len() > implementation.params.len() {
-                continue;
+                return None;
             }
-
             let mut bindings = BTreeMap::new();
             let pinned = RefCell::new(BTreeSet::new());
-            let unifies = implementation
+            let pairs: Vec<(&ParameterType, &ParameterType)> = implementation
                 .params
                 .iter()
                 .zip(call.args.iter())
-                .all(|(param, arg)| {
-                    unify_with_kinds(&param.ty, arg, &mut bindings, strict, kinds, &pinned)
-                });
-            if !unifies {
+                .map(|(param, arg)| (&param.ty, arg))
+                .collect();
+            bind_arguments(
+                &pairs,
+                &mut bindings,
+                strict,
+                kinds,
+                &pinned,
+                Generic::Builtin,
+            )
+            .ok()
+            .map(|()| bindings)
+        };
+        for (index, implementation) in self.implementations.iter().enumerate() {
+            let Some(bindings) = binds(implementation) else {
                 continue;
-            }
-
+            };
             if let Some(return_type) = substitute(&implementation.return_type, &bindings) {
-                // bug-989: an `Arg(n)` return echoes the caller's n-th argument type.
-                // If that argument is accepted only by CONVERSION to its union form
-                // (a variant collection where the parameter resolved to the union's),
-                // the call returns the converted collection, so its type is the
-                // parameter's, not the argument's. No collections member reaches
-                // this today — a collection parameter is the bucket and fixes its
-                // variable — but echoing the argument there would mistype the call.
+                // An `Arg(n)` return is "the type of argument n". An argument fitted
+                // into its parameter's bucket HAS the bucket type (bug-1022, the owner's
+                // "the final destination is the bucket"), so where argument n was
+                // fitted — converted to a union form (bug-989), or an empty `[]` given
+                // the type the other arguments fixed (`reduce(xs, [], grow)`) — the
+                // return is the instantiated parameter type. Otherwise the argument is
+                // echoed verbatim, so its `RES`/`STATE` spelling survives.
+                //
+                // The bucket is only known when this is the one overload the call
+                // binds: `append([], ["a", "b"])` binds both the item form (a list of
+                // lists) and the concatenating form, so which bucket the `[]` goes into
+                // is decided later, by the call's expected type (bug-550); until then
+                // the call keeps the argument's own type.
                 let return_type = match return_type {
                     ParameterType::Arg(n) => implementation
                         .params
                         .get(n)
                         .and_then(|param| substitute(&param.ty, &bindings))
                         .zip(call.args.get(n))
-                        .filter(|(param, arg)| converts_to_union_form(kinds, arg, param))
+                        .filter(|(param, arg)| is_fitted_into(kinds, arg, param))
+                        .filter(|_| {
+                            self.implementations[index + 1..]
+                                .iter()
+                                .all(|other| binds(other).is_none())
+                        })
                         .map_or(ParameterType::Arg(n), |(param, _)| param),
                     other => other,
                 };

@@ -7,6 +7,26 @@ use crate::types::ParameterType;
 
 mod refinement;
 
+/// bug-1022 deleted monomorph's own unifier: a template binds by the one generic
+/// rule builtin calls use. These cases assert that rule on one argument at a time,
+/// with `params` as the template's parameters and `substitutions` as what earlier
+/// arguments bound.
+fn unify_type(
+    pattern: &ParameterType,
+    actual: &ParameterType,
+    params: &std::collections::HashSet<crate::intern::Symbol>,
+    substitutions: &mut HashMap<crate::intern::Symbol, ParameterType>,
+) -> bool {
+    let params: Vec<String> = params.iter().map(|p| p.resolve().to_string()).collect();
+    bind_template_arguments(
+        &params,
+        &[(pattern, actual)],
+        &crate::codegen::builtins::NoTypeKinds,
+        substitutions,
+    )
+    .is_ok()
+}
+
 fn subs(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs
         .iter()

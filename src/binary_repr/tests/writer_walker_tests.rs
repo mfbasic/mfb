@@ -57,6 +57,7 @@ fn every_value() -> Vec<IrValue> {
             type_: crate::types::ParameterType::parse("fs.File"),
         },
         IrValue::Constructor {
+            omitted: Vec::new(),
             type_: crate::types::ParameterType::parse("fs.File"),
             args: vec![file_local()],
         },
@@ -324,6 +325,7 @@ fn every_plain_value() -> Vec<IrValue> {
             type_: crate::types::ParameterType::parse("Integer"),
         },
         IrValue::Constructor {
+            omitted: Vec::new(),
             type_: crate::types::ParameterType::parse("Integer"),
             args: vec![plain_local()],
         },

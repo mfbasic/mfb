@@ -1,5 +1,7 @@
 use super::*;
 
+mod live_in;
+
 fn map(pairs: &[(&str, usize)]) -> HashMap<String, usize> {
     pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()
 }
@@ -203,14 +205,28 @@ fn slots_are_reused_across_disjoint_live_ranges() {
     assert_eq!(peak(&slots), 3, "but only three slots are live at once");
 }
 
+/// The loop tests' four sources, each loaded before the loop: a value no `v128`
+/// op writes has no lanes in its slot to carry (bug-1112's reaching-definition
+/// rule), so a loop-carried value is one that is defined.
+fn loads_before_the_loop() -> Vec<MirInstruction> {
+    use crate::codegen::engine::mir::MirOp;
+    ["%f1", "%f2", "%f4", "%f5"]
+        .iter()
+        .map(|v| mir(MirOp::LdrQ, &[("dst", v), ("base", "a0"), ("offset", "0")]))
+        .collect()
+}
+
 #[test]
 fn loop_carried_values_never_share_a_slot() {
     use crate::codegen::engine::mir::MirOp;
-    // The same two ops inside a loop (a backward branch to `top`): a value
-    // defined late could be read early on the next iteration, so live ranges
-    // are extended across the whole loop and no slot is recycled within it —
-    // otherwise a loop-carried value would be silently clobbered.
-    let inst = vec![
+    // The same two ops inside a loop (a backward branch to `top`): the four
+    // sources are loaded before the loop and read before anything in the body
+    // writes them, so they are live at `top` and their ranges span the whole
+    // loop — no slot of theirs is recycled within it, or a loop-carried value
+    // would be silently clobbered. The two destinations are written and never
+    // read (bug-1112): not live at the header, so they may share one slot.
+    let mut inst = loads_before_the_loop();
+    inst.extend([
         mir(MirOp::Label, &[("name", "top")]),
         mir(
             MirOp::FAddV,
@@ -224,14 +240,16 @@ fn loop_carried_values_never_share_a_slot() {
             MirOp::BranchEq,
             &[("lhs", "a0"), ("rhs", "a1"), ("target", "top")],
         ),
-    ];
+    ]);
     let slots = build_slot_map(&inst);
     assert_eq!(slots.len(), 6);
-    assert_eq!(
-        peak(&slots),
-        6,
-        "loop extension keeps all six values distinct"
-    );
+    let carried = ["%f1", "%f2", "%f4", "%f5"];
+    for (i, a) in carried.iter().enumerate() {
+        for b in carried.iter().skip(i + 1).chain(&["%f0", "%f3"]) {
+            assert_ne!(slots[*a], slots[*b], "{a} is live at the header");
+        }
+    }
+    assert_eq!(peak(&slots), 5, "only the never-read destinations share");
 }
 
 /// plan-32-C: `build_vreg_map` reproduces the slot map's liveness as physical
@@ -263,8 +281,10 @@ fn vreg_map_reuse_loop_distinctness_and_overflow() {
         "registers come from the v1..=v30 allocatable pool"
     );
 
-    // Loop-carried: the same ops inside a loop keep all six distinct.
-    let looped = vec![
+    // Loop-carried: the same ops inside a loop keep the four sources (live at
+    // the header) distinct; the two never-read destinations share (bug-1112).
+    let mut looped = loads_before_the_loop();
+    looped.extend([
         mir(MirOp::Label, &[("name", "top")]),
         mir(
             MirOp::FAddV,
@@ -278,14 +298,25 @@ fn vreg_map_reuse_loop_distinctness_and_overflow() {
             MirOp::BranchEq,
             &[("lhs", "a0"), ("rhs", "a1"), ("target", "top")],
         ),
-    ];
+    ]);
     let looped_regs = build_vreg_map(&looped).expect("six fits the pool");
     let looped_distinct: HashSet<u8> = looped_regs.values().copied().collect();
     assert_eq!(
         looped_distinct.len(),
-        6,
-        "loop extension keeps all six distinct"
+        5,
+        "loop extension keeps the four live-in sources distinct"
     );
+    for (i, a) in ["%f1", "%f2", "%f4", "%f5"].iter().enumerate() {
+        for b in ["%f1", "%f2", "%f4", "%f5", "%f0", "%f3"]
+            .iter()
+            .skip(i + 1)
+        {
+            assert_ne!(
+                looped_regs[*a], looped_regs[*b],
+                "{a} is live at the header"
+            );
+        }
+    }
 
     // Overflow: N values all live at once (loaded, then all stored). 30 fits
     // the pool; 31 exceeds it and falls back to scalar-only (`None`).

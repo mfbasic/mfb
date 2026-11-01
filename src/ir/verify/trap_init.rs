@@ -264,8 +264,11 @@ impl Census<'_> {
             IrValue::ListLiteral { values, .. } | IrValue::SetLiteral { values, .. } => {
                 any(&mut values.iter())
             }
+            // bug-847: a literal whose keys can collide raises `ErrInvalidArgument`.
             IrValue::MapLiteral { entries, .. } => {
-                any(&mut entries.iter().flat_map(|(key, value)| [key, value]))
+                crate::ir::map_keys::map_literal_keys_can_collide(
+                    entries.iter().map(|(key, _)| key.map_key_form()),
+                ) || any(&mut entries.iter().flat_map(|(key, value)| [key, value]))
             }
             IrValue::Binary {
                 op,

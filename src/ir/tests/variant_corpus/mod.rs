@@ -102,8 +102,23 @@ fn every_value() -> Vec<IrValue> {
             type_: crate::types::ParameterType::parse("Integer"),
         },
         IrValue::Constructor {
+            omitted: Vec::new(),
             type_: crate::types::ParameterType::parse("Point"),
             args: vec![c("Integer", "1"), c("Integer", "2")],
+        },
+        // bug-1108: a by-field constructor that leaves a field out (its own tag).
+        IrValue::Constructor {
+            omitted: vec![1],
+            type_: crate::types::ParameterType::parse("Point"),
+            args: vec![
+                c("Integer", "1"),
+                IrValue::Call {
+                    target: "$default".to_string(),
+                    args: vec![],
+                    loc: loc(),
+                    type_: crate::types::ParameterType::parse("Integer"),
+                },
+            ],
         },
         IrValue::UnionWrap {
             union_type: crate::types::ParameterType::parse("Shape"),

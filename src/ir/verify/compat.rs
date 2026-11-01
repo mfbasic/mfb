@@ -898,14 +898,17 @@ impl TypeEnv {
     /// name must be a record TYPE (`TYPE_CONSTRUCTOR_REQUIRES_RECORD`), the
     /// argument count must equal the field count exactly
     /// (`TYPE_CONSTRUCTOR_ARITY_MISMATCH`; lowering has already supplied every
-    /// field a by-field constructor leaves out, bug-1021), and each argument
+    /// field a by-field constructor leaves out, bug-1021), each argument
     /// must be compatible with its positional field
-    /// (`TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH`). Lowering reorders named
-    /// arguments into field order, so positional checking covers both forms.
+    /// (`TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH`), and a field left out (`omitted`)
+    /// must have a type with a default (`TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD`,
+    /// reported here at the constructor and naming the field — bug-1108). Lowering reorders named arguments into field order,
+    /// so positional checking covers both forms.
     pub(super) fn check_constructor(
         &self,
         type_: &ParameterType,
         args: &[IrValue],
+        omitted: &[u32],
         locals: &HashMap<String, ParameterType>,
     ) {
         // plan-111-B: `IrValue::Constructor` already carries a `ParameterType`
@@ -996,6 +999,19 @@ impl TypeEnv {
                     fields.len()
                 ),
             );
+        }
+        for index in omitted {
+            let Some((field_name, field_type)) = fields.get(*index as usize) else {
+                continue;
+            };
+            if !self.is_defaultable(field_type, &mut HashSet::new()) {
+                self.emit(
+                    "TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD",
+                    format!(
+                        "constructor `{type_name}[...]` leaves out field `{field_name}`, whose type `{field_type}` has no default; name it"
+                    ),
+                );
+            }
         }
         for (index, arg) in args.iter().enumerate() {
             let Some((field_name, field_type)) = fields.get(index) else {

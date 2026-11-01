@@ -389,6 +389,33 @@ pub(crate) enum NirValue {
     },
 }
 
+impl NirValue {
+    /// This node as a map-literal key, for `ir::map_keys` (bug-847): the NIR
+    /// twin of `IrValue::map_key_form` — a `Const` is a literal, a `Negate` of a
+    /// `Const` a negated literal, anything else computed.
+    pub(crate) fn map_key_form(&self) -> crate::ir::map_keys::MapKeyForm<'_> {
+        use crate::ir::map_keys::MapKeyForm;
+        match self {
+            NirValue::Const { type_, value } => MapKeyForm::Literal {
+                type_,
+                text: value.as_str().into(),
+            },
+            NirValue::Unary {
+                op: UnaryOp::Negate,
+                operand,
+                ..
+            } => match operand.as_ref() {
+                NirValue::Const { type_, value } => MapKeyForm::NegatedLiteral {
+                    type_,
+                    text: value.as_str().into(),
+                },
+                _ => MapKeyForm::Computed,
+            },
+            _ => MapKeyForm::Computed,
+        }
+    }
+}
+
 /// Source location (line/column) attached to NIR nodes that can originate a
 /// runtime error. The file is the owning function's ([`NirFunction::file`])
 /// unless `file` names another one.

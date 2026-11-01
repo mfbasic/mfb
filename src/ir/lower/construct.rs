@@ -6,6 +6,7 @@ use super::*;
 /// Build an `ErrorLoc` record value for a compile-time source location.
 fn error_loc_value(file: &str, loc: IrSourceLoc) -> IrValue {
     IrValue::Constructor {
+        omitted: Vec::new(),
         type_: ParameterType::named("ErrorLoc"),
         args: vec![
             IrValue::Const {
@@ -32,6 +33,7 @@ pub(super) fn build_error_value(
     loc: IrSourceLoc,
 ) -> IrValue {
     IrValue::Constructor {
+        omitted: Vec::new(),
         type_: ParameterType::named("Error"),
         args: vec![code, message, error_loc_value(file, loc)],
     }
@@ -283,18 +285,23 @@ fn union_converter(
     name
 }
 
+/// The constructor's arguments in field order, and the indices of the fields a
+/// by-field constructor leaves out (each filled with its type's default; bug-1021).
+/// The verifier refuses a left-out field whose type has no default at the
+/// constructor, naming the field (bug-1108), so lowering records which they are.
 pub(super) fn lower_constructor_args(
     record_type: &ParameterType,
     arguments: &[HirConstructorArg],
     fields: Option<&Vec<IrField>>,
     locals: &HashMap<String, ParameterType>,
     context: &mut LowerContext<'_>,
-) -> Vec<IrValue> {
+) -> (Vec<IrValue>, Vec<u32>) {
     let Some(fields) = fields else {
-        return arguments
+        let args = arguments
             .iter()
             .map(|argument| lower_expression(constructor_arg_value(argument), locals, context))
             .collect();
+        return (args, Vec::new());
     };
     // A by-field constructor names at least one field: `Ck[]` names none, so it is the
     // zero-argument positional form and keeps its arity check (owner's rule covers a
@@ -309,37 +316,39 @@ pub(super) fn lower_constructor_args(
         // holds. That only applies when every name written IS a field: a stray name
         // keeps today's diagnostics (the arity and argument mismatches), not a
         // silent default for the field it was meant to be. A field with no default
-        // is refused by the uninitialized-`MUT` rule on the synthesized default).
+        // is refused at the constructor by the verifier, which reads `omitted`).
         let names_a_field = |name: &str| fields.iter().any(|field| field.name == name);
         let every_name_is_a_field = arguments.iter().all(|argument| match argument {
             HirConstructorArg::Named { name, .. } => names_a_field(name),
             HirConstructorArg::Positional(_) => false,
         });
-        return fields
-            .iter()
-            .filter_map(|field| {
-                let named = arguments.iter().find_map(|argument| match argument {
-                    HirConstructorArg::Named { name, value, .. } if name == &field.name => {
-                        Some(value)
-                    }
-                    _ => None,
-                });
-                match named {
-                    Some(value) => Some(lower_expression_with_expected(
-                        value,
-                        Some(&field.type_),
-                        locals,
-                        context,
-                    )),
-                    None if every_name_is_a_field => {
-                        Some(omitted_field_default(record_type, field, context))
-                    }
-                    None => None,
+        let mut args = Vec::with_capacity(fields.len());
+        let mut omitted = Vec::new();
+        for field in fields {
+            let named = arguments.iter().find_map(|argument| match argument {
+                HirConstructorArg::Named { name, value, .. } if name == &field.name => Some(value),
+                _ => None,
+            });
+            match named {
+                Some(value) => args.push(lower_expression_with_expected(
+                    value,
+                    Some(&field.type_),
+                    locals,
+                    context,
+                )),
+                None if every_name_is_a_field => {
+                    // `args.len()` is this field's index: every field before it
+                    // pushed exactly one argument (the stray-name case never
+                    // reaches here).
+                    omitted.push(args.len() as u32);
+                    args.push(omitted_field_default(record_type, field, context));
                 }
-            })
-            .collect();
+                None => {}
+            }
+        }
+        return (args, omitted);
     }
-    arguments
+    let args = arguments
         .iter()
         .enumerate()
         .map(|(index, argument)| {
@@ -351,16 +360,19 @@ pub(super) fn lower_constructor_args(
                 context,
             )
         })
-        .collect()
+        .collect();
+    (args, Vec::new())
 }
 
 /// bug-1021: the value of a field a by-field constructor leaves out — the default of
 /// its type, exactly what an uninitialized `MUT x AS T` holds. There is ONE
 /// definition of that default, the one codegen materializes for a binding with no
 /// initializer, so this does not restate it: it calls a synthesized function whose
-/// whole body is `MUT <field> AS T` and `RETURN <field>`. A type with no default is
-/// refused by the ordinary uninitialized-`MUT` rule (`TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE`)
-/// on that binding, which carries the field's name.
+/// whole body is `MUT <field> AS T` and `RETURN <field>`. That binding is the
+/// compiler's own: a type with no default is refused at the constructor, naming the
+/// field (`TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE`, bug-1108), and the verifier keeps
+/// this binding out of the user-binding rules (it finds this function through the
+/// constructor's `omitted` slot, never by its name).
 fn omitted_field_default(
     record_type: &ParameterType,
     field: &IrField,

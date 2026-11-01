@@ -570,7 +570,7 @@ fn lower_value(value: &IrValue) -> NirValue {
                 loc,
             }
         }
-        IrValue::Constructor { type_, args } => NirValue::Constructor {
+        IrValue::Constructor { type_, args, .. } => NirValue::Constructor {
             type_: type_.clone(),
             args: args.iter().map(lower_value).collect(),
         },

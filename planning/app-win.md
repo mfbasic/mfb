@@ -73,25 +73,24 @@ The `macos` object is not read on Windows.
     - For the Store, it's the `CN=…` string Partner Center shows.
     - Not present: use a `CN=PUBLISHER` placeholder and show a post-compile
       message. This breaks signing, and that is intended.
-* `version` → `Identity/@Version` is `<major>.<minor>.<patch + build>.0`
+* `version` → `Identity/@Version` is `<major>.<minor>.<patch>.0`
     - Example: `{ "major": 1, "minor": 2, "patch": 3, "build": 40 }` →
-      `1.2.43.0`.
+      `1.2.3.0`.
     - The fourth part must be `0`. Microsoft: "the last (fourth) section of the
       version number is reserved for Store use and must be left as 0 when you build
       your package … The other sections must be set to an integer between 0 and
       65535 (except for the first section, which cannot be 0)."
       ([package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements))
-      So `build` is carried in the third part instead.
+      So `build` is not in the package version.
     - The Store and Windows updates require each package version to be higher
-      than the last. `patch + build` always is: within one `major.minor`, `patch`
-      never goes down and `build` goes up on every upload. When `major` or `minor`
-      rises, that part already makes the version higher.
-    - This matches macOS, where `build` is also the number that goes up per upload
-      (`CFBundleVersion`).
+      than the last, so a new Windows upload needs a higher `major.minor.patch`;
+      raising only `build` is not enough. `sign.bat` prints this every time it
+      runs, and the man page says it.
     - The `.exe` `VS_VERSIONINFO` file version is `major.minor.patch.build`
       (Explorer's Details tab).
-    - `major` of 0, `minor` over 65535, or `patch + build` over 65535:
-      post-compile message. The package is still written; only the Store rejects it.
+    - Each field is already limited to 0–65535 by project.json validation
+      (`planning/app.md`). `major` of 0: post-compile message on Windows builds.
+      The package is still written; `makeappx` or the install may refuse it.
 
 ## AppxManifest.xml
 
@@ -108,7 +107,7 @@ The app is packaged as a full-trust desktop app (`runFullTrust`, entry point
 
   <Identity Name="{bundleId}"
             Publisher="{publisher}"
-            Version="{major}.{minor}.{patch + build}.0"
+            Version="{major}.{minor}.{patch}.0"
             ProcessorArchitecture="x64" />
 
   <Properties>
@@ -179,8 +178,10 @@ program, packages included.
   ([capability declarations](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)).
   So they are listed for the Store and Windows privacy settings, and the app still
   reaches the network and the file system the way the plain `.exe` does.
-* `macos.microphoneUsageDescription` has no Windows equivalent. Windows shows its own
-  microphone privacy prompt, so no mic post-compile message on Windows.
+* `macos.microphoneUsageDescription` has no Windows equivalent, so no mic
+  post-compile message on Windows. Whether Windows prompts, and when, depends on
+  the user's privacy settings; the plan promises only that the capability is
+  declared. Check the actual behavior on a packaged install.
 * Export compliance: there is no manifest key. Partner Center asks about it
   during submission.
 
@@ -236,6 +237,13 @@ where signtool >nul 2>nul || (
   exit /b 1
 )
 
+findstr /c:"CN=PUBLISHER" "%CONTENT%\AppxManifest.xml" >nul && (
+  echo windows.publisher is not set in project.json: set it to your certificate's subject 1>&2
+  exit /b 1
+)
+
+echo note: a new Windows upload needs a higher major.minor.patch than the last one; raising only build is not enough
+
 rem Pack. /o overwrites an existing package. The hash must match signtool's /fd.
 makeappx pack /o /h SHA256 /d "%CONTENT%" /p "%PKG%" || exit /b 1
 
@@ -258,8 +266,10 @@ endlocal
 * The certificate's subject must equal `windows.publisher`, or signing fails.
 * One script, not two as on macOS. The Store re-signs whatever it receives ("The
   Microsoft Store will automatically re-sign your MSIX/AppX packages with a
-  Microsoft certificate"), so the same `.msix` works for both sideloading and
-  Store upload.
+  Microsoft certificate"). That one `.msix` is accepted for both sideloading and
+  Store upload is a claim to **test before landing**: upload one to Partner
+  Center and record what it requires of the certificate and the identity. If it
+  needs more, `sign.bat` changes and this section says what.
 
 ## Post-compile messages (Windows)
 
@@ -267,8 +277,7 @@ Same queue and the same rules as `planning/app.md`: display text only, no codes,
 printed last, never stops the build.
 
 * `windows.publisher` missing: `CN=PUBLISHER` placeholder used, signing will fail.
-* `version.major` is 0, `minor` is over 65535, or `patch + build` is over 65535:
-  the Store will reject the package.
+* `version.major` is 0: Windows does not allow it.
 * `bundleId` (sanitized) longer than 50 characters.
 * `bundleId` not set: the Store needs the package name Partner Center reserved.
 
@@ -285,11 +294,23 @@ printed last, never stops the build.
       `.msix` will install.
     - installing the Windows SDK for `makeappx` and `signtool`, and running
       `sign.bat` from a Developer Command Prompt
-    - how `version` maps: the package version is `major.minor.(patch + build).0`
-      (first part not 0, each part ≤ 65535), so raising `build` is enough for a
-      new upload; the `.exe` file version is `major.minor.patch.build`
+    - how `version` maps: the package version is `major.minor.patch.0` (`major`
+      not 0), so a new upload needs a higher `major.minor.patch`; the `.exe` file
+      version is `major.minor.patch.build`
     - capabilities are declarations for a full-trust app, not a sandbox
     - uploading the `.msix` in Partner Center
+
+## Acceptance tests
+
+* The generated `AppxManifest.xml` validates against the Windows SDK schema
+  (`makeappx pack` with validation on).
+* On a real Windows machine: `sign.bat` packs and signs; the `.msix` installs,
+  launches, finds its resources through `os::appResourcePath`, and updates
+  in place from a package with a higher `patch`.
+* `sign.bat` stops with its message when `windows.publisher` is the placeholder.
+* One package uploads to Partner Center (the claim in "sign.bat" above).
+* The 3–50 character package-name limit is checked against the schema
+  (`ST_PackageName`), and the message threshold follows it.
 
 ## Spec topics to update (same change, Hard Completion Gate)
 

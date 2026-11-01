@@ -741,6 +741,14 @@ name = "rt_merge_fast_path_frees"
 path = "tests/runtime/rt_merge_fast_path_frees.rs"
 
 [[test]]
+name = "rt_reserved_result_shrinks"
+path = "tests/runtime/rt_reserved_result_shrinks.rs"
+
+[[test]]
+name = "rt_map_literal_collision_frees"
+path = "tests/runtime/rt_map_literal_collision_frees.rs"
+
+[[test]]
 name = "rt_reduce_collection_accumulator_frees"
 path = "tests/runtime/rt_reduce_collection_accumulator_frees.rs"
 

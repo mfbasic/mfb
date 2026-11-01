@@ -547,6 +547,15 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Error,
         message: "expression nesting is too deep",
     },
+    // bug-1108: a by-field constructor that leaves out a field whose type has no
+    // default. Its own rule, not `TYPE_MUT_REQUIRES_DEFAULTABLE_TYPE`, which is
+    // about an uninitialized `MUT` binding (owner ruling 2026-10-31).
+    Rule {
+        code: "2-203-0150",
+        name: "TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD",
+        severity: Severity::Error,
+        message: "a constructor leaves out a field whose type has no default",
+    },
     // 2-203-0102 (TYPE_INLINE_TRAP_ON_INLINED_BUILTIN) retired in plan-26-C: every
     // inline-lowered builtin is now trappable (raw-supported or infallible), so an
     // inline TRAP is legal on all of them. The code is now reused for

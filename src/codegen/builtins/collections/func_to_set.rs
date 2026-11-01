@@ -73,15 +73,12 @@ impl CodeBuilder<'_> {
     /// that, so the result leaves with a built, valid index.
     ///
     /// The result is the `.mfb` body's: the same entries in first-occurrence
-    /// order, the same `count`, the same data offsets. Only `capacity` and
-    /// `dataCapacity` differ, and they are not observable (`mfb spec memory
-    /// collections`, *Capacity Headroom and Growth*: "an implementation tuning
-    /// detail"). `capacity` is `len(value)`: tight when the list is distinct
-    /// (the `.mfb` body left up to 2x geometric headroom there), and the input
-    /// bound when duplicates collapse — the upper-bounded-builder shape the spec
-    /// gives transform/filter outputs. Shrinking that slack would cost a second
-    /// allocation per call; a copy of the result is shrink-to-fit anyway.
-    /// `value` is only read.
+    /// order, the same `count`, the same data offsets. `len(value)` only BOUNDS
+    /// the result, so before returning it is shrunk to exactly what it holds
+    /// (`emit_shrink_collection_to_fit`, bug-1009; `mfb spec memory collections`,
+    /// *Capacity Headroom and Growth*): a distinct list fills the reservation and
+    /// pays nothing more, while a duplicate-heavy one is copied tight once and the
+    /// input-sized block freed. `value` is only read.
     pub(crate) fn lower_collection_to_set_call(
         &mut self,
         args: &[NirValue],
@@ -237,6 +234,8 @@ impl CodeBuilder<'_> {
         self.emit(abi::store_u64(&index, abi::stack_pointer(), i_slot));
         self.emit(abi::branch(&top));
         self.emit(abi::label(&done));
+        // Reserve then shrink (bug-1009): repeated elements leave slots unused.
+        self.emit_shrink_collection_to_fit(&set_type, set_slot)?;
         let result = self.allocate_register();
         self.emit(abi::load_u64(&result, abi::stack_pointer(), set_slot));
         Ok(ValueResult {

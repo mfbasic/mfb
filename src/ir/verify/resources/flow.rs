@@ -150,6 +150,12 @@ impl TypeEnv {
                     && is_total_literal_negation(*op, type_);
                 raises |= unary_operator_can_raise(*op, type_) && !literal;
             }
+            // bug-847: a literal whose keys can collide raises `ErrInvalidArgument`.
+            IrValue::MapLiteral { entries, .. } => {
+                raises |= crate::ir::map_keys::map_literal_keys_can_collide(
+                    entries.iter().map(|(key, _)| key.map_key_form()),
+                );
+            }
             _ => {}
         });
         raises
