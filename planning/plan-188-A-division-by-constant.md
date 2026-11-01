@@ -451,18 +451,22 @@ Commit: —
 
 ### Phase 3 — docs, benchmark, catalog
 
-- [ ] `mfb spec architecture native` (the MIR-optimization paragraph): division by
+- [x] `mfb spec architecture native` (the MIR-optimization paragraph): division by
       a constant is lowered at `-O1`+; `mfb spec architecture mir-instruction-set`
-      if it lists the rows. Follow `.ai/specifications.md`.
-- [ ] `planning/optimizations.md`: the two rows' `Imp` → `Y` with the landing note
+      if it lists the rows. Follow `.ai/specifications.md`. Done in
+      `mir-instruction-set` only (Corrections 8).
+- [x] `planning/optimizations.md`: the two rows' `Imp` → `Y` with the landing note
       (row text in this plan's report), measured fire counts from
-      `mfb build -O1 -v examples/brogue` and `benchmark/language/mfb`.
-- [ ] `.ai/codegen-invariants.md`: one entry — "a constant divisor's checks are
+      `mfb build -O1 -v examples/brogue` and `benchmark/language/mfb`. Done: 63 and
+      250 (`… -v | grep Division-by-constant`; the benchmark after building its
+      `workers` package as `run.sh` does); count sentence 81 → 83 `Y` (its `awk`).
+- [x] `.ai/codegen-invariants.md`: one entry — "a constant divisor's checks are
       decided at the operator, the quotient at MIR; `-1`, `0`, `MIN` stay `sdiv`
       because x86 `idiv` traps".
-- [ ] Benchmark (macOS host): `./benchmark/language/run.sh 10` before/after with
+- [~] Benchmark (macOS host): `./benchmark/language/run.sh 10` before/after with
       `rank.py`; record `dispatch/union`, the `list`/`elem` hash rows and
-      `math`/`vector` rows in Corrections. No baseline regeneration.
+      `math`/`vector` rows in Corrections. No baseline regeneration. Deferred to the
+      parent's batch gate (owner directive 2026-10-31).
 
 Acceptance: the man page renders the row and the spec cites it.
   Check: `target/release/mfb man optimizations | grep -c 'Division-by-constant'` → 1
