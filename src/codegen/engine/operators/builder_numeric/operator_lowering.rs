@@ -149,6 +149,19 @@ impl CodeBuilder<'_> {
         // they are lowered (and `left`/`right` are shadowed by their ValueResults).
         let elide_overflow = (op == BinaryOp::Subtract && self.integer_sub_elidable(left, right))
             || (op == BinaryOp::Add && self.integer_add_elidable(left, right));
+        // plan-188-A: a literal Integer/Byte divisor, read from the NIR before
+        // it is lowered — `emit_integer_binary_checked` drops the checks it
+        // cannot fire and divides by multiplication (Level 1).
+        let constant_divisor = match right {
+            NirValue::Const { type_, value }
+                if matches!(op, BinaryOp::Divide | BinaryOp::IntDiv | BinaryOp::Mod)
+                    && matches!(type_, ParameterType::Integer | ParameterType::Byte)
+                    && crate::optimizer::level_enabled(1) =>
+            {
+                value.parse::<i64>().ok()
+            }
+            _ => None,
+        };
         let left = self.lower_value(left)?;
         // `d`-native float fast path (plan-01 float-dnative): when the operation
         // yields a `Float`, both operands are consumed directly in the FP domain
@@ -246,6 +259,7 @@ impl CodeBuilder<'_> {
                     &register,
                     result_type == ParameterType::Byte,
                     elide_overflow,
+                    constant_divisor,
                 )?;
             }
             ParameterType::Fixed => {

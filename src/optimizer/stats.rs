@@ -211,6 +211,10 @@ pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
 /// triangles with one pure move per arm turned into `cset`/`csel` by
 /// `opt2::ifconv::convert`.
 pub(super) static IF_CONVERSIONS: AtomicU64 = AtomicU64::new(0);
+/// "Division-by-constant lowering" (Opt2, plan-188-A): `sdiv`/`udiv` by a
+/// known constant turned into a multiply-high and shifts by
+/// `opt2::divconst::lower` and the user operator.
+pub(super) static DIVISIONS_BY_CONSTANT: AtomicU64 = AtomicU64::new(0);
 /// plan-171-F: `MATCH`es the code generators dispatched through a jump table.
 pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
 /// plan-171-G: "Instruction combining (machine)" (post-frame machine row):
@@ -416,6 +420,10 @@ pub(crate) fn count_conditional_sets(fired: u64) {
 
 pub(crate) fn count_if_conversions(fired: u64) {
     add(&IF_CONVERSIONS, fired);
+}
+
+pub(crate) fn count_divisions_by_constant(fired: u64) {
+    add(&DIVISIONS_BY_CONSTANT, fired);
 }
 
 pub(crate) fn count_jump_tables(fired: u64) {

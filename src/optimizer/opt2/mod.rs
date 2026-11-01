@@ -42,6 +42,7 @@ pub(crate) mod constant_folding;
 pub(crate) mod constprop;
 pub(crate) mod copyprop;
 pub(crate) mod dce;
+pub(crate) mod divconst;
 pub(crate) mod dse;
 pub(crate) mod flags;
 pub(crate) mod gvn;
@@ -148,7 +149,8 @@ pub(crate) fn optimize_mir(
     let _ = level;
     let model = backend.register_model();
     // Pipeline order, each row self-guarded on its own catalog level. Folding
-    // (L1) strands dead feeders; constant propagation (L2) folds the
+    // (L1) strands dead feeders; division by a constant (L1) turns a known
+    // divisor's `sdiv`/`udiv` into a multiply-high; constant propagation (L2) folds the
     // cross-block constants the block-local folder cannot see; SCCP (L3)
     // re-runs the constant question optimistically with reachability,
     // deciding branches the pessimistic pass could not; the memory rows (L3)
@@ -180,6 +182,12 @@ pub(crate) fn optimize_mir(
     use crate::trace::timed;
     timed("constant folding", || {
         constant_folding::fold_constants(instructions)
+    });
+    // Division by a constant (L1) right after folding, so the value-numbering
+    // and LICM rows below see its pure multiply-high sequence.
+    timed("division by constant", || {
+        let lowered = divconst::lower(instructions, model);
+        crate::optimizer::stats::count_divisions_by_constant(lowered);
     });
     timed("constant propagation", || {
         constprop::eliminate(instructions, model)

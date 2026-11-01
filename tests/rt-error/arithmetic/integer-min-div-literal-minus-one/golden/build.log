@@ -1,0 +1,17 @@
+$ mfb build -ast -ir tests/rt-error/arithmetic/integer-min-div-literal-minus-one
+Wrote AST to tests/rt-error/arithmetic/integer-min-div-literal-minus-one/integer_min_div_literal_minus_one.ast
+Wrote IR to tests/rt-error/arithmetic/integer-min-div-literal-minus-one/integer_min_div_literal_minus_one.ir
+[exit 0]
+$ mfb build tests/rt-error/arithmetic/integer-min-div-literal-minus-one
+Wrote executable to tests/rt-error/arithmetic/integer-min-div-literal-minus-one/build/integer_min_div_literal_minus_one.out
+[exit 0]
+$ tests/rt-error/arithmetic/integer-min-div-literal-minus-one/build/integer_min_div_literal_minus_one.out
+2
+-9
+-2305843009213693952
+Thread:   0x00000000
+Error:    7-705-0010
+Message:  Arithmetic overflow or numeric conversion outside the destination range.
+Location: src/main.mfb:10:26
+
+[exit 255]

@@ -269,6 +269,25 @@ and on the final stream for the hand-written physical bodies (`combine_final`). 
 [[src/optimizer/opt2/logimm.rs:combine]] [[src/optimizer/opt2/logimm.rs:combine_final]]
 [[src/codegen/engine/util/vreg_frame.rs:finalize_vreg_body_with_locals]]
 
+`smulh`/`umulh` (the high 64 bits of a signed/unsigned 64×64 product) are also
+how a division by a constant is computed. From `-O1` the Level-1 row
+"Division-by-constant lowering" replaces an `sdiv`/`udiv` whose divisor is a
+virtual register with one definition, a `mov_imm` (directly or through at most
+eight single-definition `mov`s), by a multiply-high and shifts that give the
+same truncated quotient for every dividend — `asr_imm`/`lsr_imm`/`add` for a
+power of two, `mov_imm` of the magic number, `smulh`/`umulh`, a sign or `add`
+fix-up and the shifts otherwise (Hacker's Delight §10) — in `optimize_mir` and
+in `finalize_vreg_body_with_locals`, before allocation. The divisors `0`, signed
+`-1` and `i64::MIN`, and unsigned divisors `≥ 2^63`, are never rewritten: x86-64
+`idiv` raises `#DE` on `MIN / -1` and on a zero divisor, so those stay behind
+the checks that guard them. The user operator does the same for an Integer or
+Byte `/` or `MOD` whose right operand is a literal outside `{0, -1, MIN}` and
+emits neither the zero-divisor nor the `MIN / -1` check, which cannot fire for
+it; a `MOD` keeps its `msub` against the literal. `-O0` emits `sdiv`/`udiv`
+and both checks. [[src/optimizer/opt2/divconst.rs:expand]]
+[[src/optimizer/opt2/divconst.rs:lower]]
+[[src/codegen/engine/operators/builder_numeric/binary_emit.rs:emit_integer_binary_checked]]
+
 The carry/borrow family (`addc`/`subc`) carries carry or borrow as explicit
 `carry_in`/`carry_out` or `borrow_in`/`borrow_out` operand **values** (0/1), never through a flags register;
 `carry_in`/`carry_out` may be `xzr` (no carry-in / carry-out discarded). Each

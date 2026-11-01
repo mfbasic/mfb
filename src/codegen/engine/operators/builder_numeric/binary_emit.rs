@@ -12,7 +12,7 @@ impl CodeBuilder<'_> {
         dst: impl Into<abi::Reg>,
         byte_result: bool,
     ) -> Result<(), String> {
-        self.emit_integer_binary_checked(op, left, right, dst, byte_result, false)
+        self.emit_integer_binary_checked(op, left, right, dst, byte_result, false, None)
     }
 
     /// As [`Self::emit_integer_binary`], but when `elide_overflow` is set the
@@ -28,8 +28,50 @@ impl CodeBuilder<'_> {
         dst: impl Into<abi::Reg>,
         byte_result: bool,
         elide_overflow: bool,
+        constant_divisor: Option<i64>,
     ) -> Result<(), String> {
         let dst = dst.into();
+        // plan-188-A: a literal divisor other than `0`, `-1` and `MIN` can fire
+        // neither the zero-divisor check (`right = 0`) nor the overflow check
+        // (`left = MIN ∧ right = -1`), so both go and the quotient is the
+        // multiply-high sequence. `MIN` keeps the general path only because
+        // `divconst::expand` declines it (it is the one magnitude with no
+        // positive counterpart); its checks could not fire either.
+        if let (BinaryOp::Divide | BinaryOp::IntDiv | BinaryOp::Mod, Some(c)) = (
+            op,
+            constant_divisor.filter(|c| !matches!(*c, 0 | -1 | i64::MIN)),
+        ) {
+            let quotient: Operand = if op == BinaryOp::Mod {
+                Operand::from(self.allocate_register())
+            } else {
+                Operand::from(&dst)
+            };
+            let origin = abi::signed_divide_registers(&quotient, &left.location, &right.location);
+            let mut mint = || Operand::from(self.allocate_register());
+            let sequence = crate::optimizer::opt2::divconst::expand(
+                true,
+                &quotient,
+                &left.location,
+                c as u64,
+                &origin,
+                &mut mint,
+            )
+            .expect("expand handles every divisor but 0, -1 and MIN");
+            for instruction in sequence {
+                self.emit(instruction);
+            }
+            if op == BinaryOp::Mod {
+                // `right` holds the literal divisor.
+                self.emit(abi::multiply_subtract_registers(
+                    dst,
+                    &quotient,
+                    &right.location,
+                    &left.location,
+                ));
+            }
+            crate::optimizer::stats::count_divisions_by_constant(1);
+            return Ok(());
+        }
         match op {
             BinaryOp::Add => {
                 if elide_overflow && !byte_result {

@@ -483,7 +483,8 @@ impl<'a> Machine<'a> {
                     let value = self.reg(field(instruction, "src"));
                     self.set_reg(field(instruction, "dst"), value);
                 }
-                "add" | "sub" | "and" | "orr" | "or" | "eor" | "mul" | "udiv" | "lsl" | "lsr" => {
+                "add" | "sub" | "and" | "orr" | "or" | "eor" | "mul" | "udiv" | "sdiv" | "lsl"
+                | "lsr" | "smulh" | "umulh" => {
                     let lhs = self.reg(field(instruction, "lhs"));
                     let rhs = self.reg(field(instruction, "rhs"));
                     let value = match op {
@@ -495,13 +496,30 @@ impl<'a> Machine<'a> {
                         "mul" => lhs.wrapping_mul(rhs),
                         // AArch64 `udiv`: a zero divisor gives zero.
                         "udiv" => lhs.checked_div(rhs).unwrap_or(0),
+                        // AArch64 `sdiv`: a zero divisor gives zero, `MIN / -1` MIN.
+                        "sdiv" => (lhs as i64)
+                            .checked_div(rhs as i64)
+                            .map_or(if rhs == 0 { 0 } else { lhs }, |q| q as u64),
+                        // plan-188-A: a constant division's multiply-high.
+                        "smulh" => ((i128::from(lhs as i64) * i128::from(rhs as i64)) >> 64) as u64,
+                        "umulh" => ((u128::from(lhs) * u128::from(rhs)) >> 64) as u64,
                         "lsl" => lhs.wrapping_shl(rhs as u32),
                         _ => lhs.wrapping_shr(rhs as u32),
                     };
                     self.set_reg(field(instruction, "dst"), value);
                 }
-                "add_imm" | "sub_imm" | "lsl_imm" | "lsr_imm" | "and_imm" | "orr_imm"
-                | "eor_imm" => {
+                "msub" => {
+                    // dst = minuend - lhs * rhs
+                    let product = self
+                        .reg(field(instruction, "lhs"))
+                        .wrapping_mul(self.reg(field(instruction, "rhs")));
+                    let value = self
+                        .reg(field(instruction, "minuend"))
+                        .wrapping_sub(product);
+                    self.set_reg(field(instruction, "dst"), value);
+                }
+                "add_imm" | "sub_imm" | "lsl_imm" | "lsr_imm" | "asr_imm" | "and_imm"
+                | "orr_imm" | "eor_imm" => {
                     let src = self.reg(field(instruction, "src"));
                     // Shifts name their amount `shift`; the rest `imm`.
                     let amount = if op.ends_with("sl_imm") || op.ends_with("sr_imm") {
@@ -515,6 +533,7 @@ impl<'a> Machine<'a> {
                         "sub_imm" => src.wrapping_sub(imm),
                         "lsl_imm" => src.wrapping_shl(imm as u32),
                         "lsr_imm" => src.wrapping_shr(imm as u32),
+                        "asr_imm" => ((src as i64).wrapping_shr(imm as u32)) as u64,
                         // plan-171-C's logical immediates.
                         "orr_imm" => src | imm,
                         "eor_imm" => src ^ imm,
