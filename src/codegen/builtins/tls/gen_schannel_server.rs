@@ -16,7 +16,7 @@ const X509_PKCS7_ENCODING: &str = "65537";
 // Persisted across accept() calls: the server credential, the cert context, and
 // the CNG key/provider handles (the key deleted and both freed at closeListener).
 mod stl {
-    pub const SC_CRED: usize = 0; // SCHANNEL_CRED (0x60)
+    pub const SC_CRED: usize = 0; // SCH_CREDENTIALS (72; 96-byte slot)
     pub const CERTPTR: usize = 96; // PCCERT_CONTEXT (paCred points here) (8)
     pub const CRED: usize = 104; // CredHandle (16)
     pub const EXPIRY: usize = 120; // TimeStamp (8)
@@ -32,7 +32,8 @@ mod stl {
     pub const NDESC: usize = 176; // NCryptBufferDesc { ulVersion, cBuffers, pBuffers } (16)
     pub const KEYNAME: usize = 192; // wide key name "M"+hex(pid)+hex(WORK ptr)+NUL (56)
     pub const KPI: usize = 248; // CRYPT_KEY_PROV_INFO (48)
-    pub const SIZE: usize = 296;
+    pub const TLS_PARAMS: usize = 296; // bug-1146: the credential's TLS_PARAMETERS (40)
+    pub const SIZE: usize = 336;
 }
 
 /// The key name's UTF-16 byte count with its NUL: 'M', 8 hex digits of the process
@@ -519,26 +520,17 @@ pub(crate) fn lower_tls_listen(
         &mut vregs,
     )?;
 
-    // SCHANNEL_CRED { dwVersion=4; cCreds=1; paCred=&WORK.CERTPTR; dwFlags=STRONG_CRYPTO }.
+    // bug-1146: SCH_CREDENTIALS { cCreds=1; paCred=&WORK.CERTPTR; dwFlags=STRONG_CRYPTO }
+    // + TLS_PARAMETERS (below TLS 1.2 disabled), into the zeroed WORK block. TLS 1.3
+    // is offered; plan-66-F's TLS 1.2 pin (a CryptoAPI key cannot sign RSA-PSS) has
+    // no reason left since bug-864 made the key a CNG key.
     ins.extend([
-        abi::load_u64(&v18, abi::stack_pointer(), WORK),
-        abi::move_immediate(&v9, "Integer", SCHANNEL_CRED_VERSION),
-        abi::store_u32(&v9, &v18, stl::SC_CRED),
-        abi::move_immediate(&v9, "Integer", "1"),
-        abi::store_u32(&v9, &v18, stl::SC_CRED + 4),
-        abi::add_immediate(&v9, &v18, stl::CERTPTR),
-        abi::store_u64(&v9, &v18, stl::SC_CRED + 8),
-        // grbitEnabledProtocols = SP_PROT_TLS1_2_SERVER (0x400). plan-66-F pinned TLS
-        // 1.2 when the key was a legacy CryptoAPI key, which cannot sign RSA-PSS. The
-        // key is a CNG key now (bug-864), but this legacy SCHANNEL_CRED never
-        // negotiates TLS 1.3 anyway: that is bug-1146, a separate change.
-        abi::move_immediate(&v9, "Integer", "1024"),
-        abi::store_u32(&v9, &v18, stl::SC_CRED + 56),
-        abi::move_immediate(&v9, "Integer", "4194304"), // SCH_USE_STRONG_CRYPTO 0x400000
-        abi::store_u32(&v9, &v18, stl::SC_CRED + 72),
+        abi::load_u64(v18, abi::stack_pointer(), WORK),
+        abi::move_immediate(v9, "Integer", SCH_USE_STRONG_CRYPTO),
     ]);
+    emit_sch_credentials(&v18, stl::SC_CRED, stl::TLS_PARAMS, Some(stl::CERTPTR), &v9, &mut ins, &mut vregs);
     // AcquireCredentialsHandleW(NULL, USP_NAME, SECPKG_CRED_INBOUND, NULL,
-    //   &SCHANNEL_CRED, NULL, NULL, &WORK.CRED, &WORK.EXPIRY)
+    //   &SCH_CREDENTIALS, NULL, NULL, &WORK.CRED, &WORK.EXPIRY)
     ins.push(abi::move_immediate(abi::return_register(), "Integer", "0"));
     wide_addr(symbol, abi::c_arg(1), USP_NAME, &mut ins, &mut rel);
     ins.extend([

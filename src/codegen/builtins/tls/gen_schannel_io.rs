@@ -101,7 +101,7 @@ fn emit_verify_hostname(
  vregs: &mut Vregs) -> Result<(), String> {
     let v8 = vregs.next();
     let v9 = vregs.next();
-    // Scratch structs live in the ARENA at STATE + st::SC_CRED (the SCHANNEL_CRED /
+    // Scratch structs live in the ARENA at STATE + st::SC_CRED (the SCH_CREDENTIALS /
     // SecBuffer area is idle post-handshake), so no manual sub_sp is needed and every
     // pointer is absolute — a `[sp+off+FRAME]` read at DEPTH 1 would be body_shift off
     // (finalize_frame only shifts depth-0 accesses), which corrupted a return address

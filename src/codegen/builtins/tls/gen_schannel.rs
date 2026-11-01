@@ -37,7 +37,6 @@ const CRYPT32: &str = "crypt32.dll";
 
 // --- Schannel / SSPI constants (values from sspi.h / schannel.h) ------------
 const SECPKG_CRED_OUTBOUND: &str = "2";
-const SCHANNEL_CRED_VERSION: &str = "4";
 // SCH_CRED_AUTO_CRED_VALIDATION (0x20) | SCH_USE_STRONG_CRYPTO (0x400000).
 const SCH_CRED_FLAGS: &str = "4194336";
 // bug-477 `allowSelfSigned`: SCH_CRED_MANUAL_CRED_VALIDATION (0x8) |
@@ -111,7 +110,7 @@ mod st {
                                     // plain vreg carried across the subtract can spill and reload `body_shift` off —
                                     // exactly what corrupted an ISC output pointer into a NULL return (RIP=0). These
                                     // fields are live only during connect/close, before RECV is ever touched.
-    pub const SC_CRED: usize = 72; // SCHANNEL_CRED (0x60)
+    pub const SC_CRED: usize = 72; // SCH_CREDENTIALS (72; 96-byte scratch slot)
     pub const OUTBUF: usize = 168; // out SecBuffer[1] (16)
     pub const OUTDESC: usize = 184; // out SecBufferDesc (16)
     pub const INBUF: usize = 200; // in SecBuffer[2] (32)
@@ -125,6 +124,9 @@ mod st {
                                    // `recv` there would block until the peer's FIN. Inside the zeroed header
                                    // (0..RECV) on both the connect and the accept path, so it starts at 0.
     pub const PEER_CLOSED: usize = 264;
+    // bug-1146: the connect credential's one TLS_PARAMETERS (40), live only until
+    // AcquireCredentialsHandleW returns. Inside the zeroed header (0..RECV).
+    pub const TLS_PARAMS: usize = 272;
     pub const RECV: usize = 320; // ciphertext receive buffer (RECV_CAP)
     pub const LEFT: usize = 320 + super::RECV_CAP; // decrypted plaintext buffer
     pub const SIZE: usize = 320 + super::RECV_CAP + super::RECV_CAP;
@@ -135,6 +137,81 @@ mod st {
 /// the block is arena-allocated, so a thread transfer must copy it into the
 /// receiver's arena rather than alias the sender's.
 pub(crate) const SOCKET_BLOCK_SIZE: usize = st::SIZE;
+
+// --- the Schannel credential (bug-1146) -------------------------------------
+// Both `tls::connect` and `tls::listen` hand `AcquireCredentialsHandleW` an
+// `SCH_CREDENTIALS`, not the legacy `SCHANNEL_CRED` (version 4): Schannel caps a
+// legacy credential at TLS 1.2 (measured on box 206: a TLS 1.3-only client failed
+// the server handshake 0x80090331), and offers TLS 1.3 only through this one.
+//
+// x86-64 layout (schannel.h `_SCH_CREDENTIALS`):
+//   +0 dwVersion (u32, SCH_CREDENTIALS_VERSION 5)  +4 dwCredFormat (u32)
+//   +8 cCreds (u32)  [+12 pad]  +16 paCred (PCCERT_CONTEXT*)  +24 hRootStore
+//   +32 cMappers (u32)  [+36 pad]  +40 aphMappers  +48 dwSessionLifespan (u32)
+//   +52 dwFlags (u32)  +56 cTlsParameters (u32)  [+60 pad]  +64 pTlsParameters
+//   size 72.
+// `_TLS_PARAMETERS`:
+//   +0 cAlpnIds (u32)  [+4 pad]  +8 rgstrAlpnIds  +16 grbitDisabledProtocols (u32)
+//   +20 cDisabledCrypto (u32)  +24 pDisabledCrypto  +32 dwFlags (u32)  [+36 pad]
+//   size 40.
+mod sch {
+    pub const VERSION: usize = 0;
+    pub const C_CREDS: usize = 8;
+    pub const PA_CRED: usize = 16;
+    pub const FLAGS: usize = 52;
+    pub const C_TLS_PARAMETERS: usize = 56;
+    pub const P_TLS_PARAMETERS: usize = 64;
+    pub const SIZE: usize = 72;
+    pub const TLSP_DISABLED_PROTOCOLS: usize = 16;
+    pub const TLSP_SIZE: usize = 40;
+}
+const SCH_CREDENTIALS_VERSION: &str = "5";
+// SP_PROT_PCT1 | SSL2 | SSL3 | TLS1_0 | TLS1_1, server and client bits (0x3FF):
+// every protocol below TLS 1.2 -- the floor `mfb spec stdlib transports` states for
+// every backend (Linux: OpenSSL's SET_MIN_PROTO_VERSION). TLS 1.2, TLS 1.3 and
+// anything later stay on.
+const SP_PROT_BELOW_TLS1_2: &str = "1023";
+// SCH_USE_STRONG_CRYPTO (0x400000).
+const SCH_USE_STRONG_CRYPTO: &str = "4194304";
+const _: () = assert!(sch::SIZE <= 96 && st::TLS_PARAMS + sch::TLSP_SIZE <= st::RECV);
+
+/// Write an `SCH_CREDENTIALS` at `base + cred` and its one `TLS_PARAMETERS` at
+/// `base + params`, into memory the caller has already zeroed (so every field
+/// left at zero -- dwCredFormat, hRootStore, the mappers, the session lifespan,
+/// ALPN, disabled crypto -- is the system default). `flags` holds dwFlags.
+/// `cert_ptr`, for a server, is the offset of the `PCCERT_CONTEXT` that `paCred`
+/// points at (cCreds = 1); a client presents no certificate. The one builder for
+/// both directions, so connect and listen cannot drift apart again.
+fn emit_sch_credentials(
+    base: &crate::codegen::engine::operand::VirtualRegister,
+    cred: usize,
+    params: usize,
+    cert_ptr: Option<usize>,
+    flags: &crate::codegen::engine::operand::VirtualRegister,
+    ins: &mut Vec<CodeInstruction>,
+    vregs: &mut Vregs,
+) {
+    let t = vregs.next();
+    ins.extend([
+        abi::store_u32(flags, base, cred + sch::FLAGS),
+        abi::move_immediate(t, "Integer", SCH_CREDENTIALS_VERSION),
+        abi::store_u32(t, base, cred + sch::VERSION),
+        abi::move_immediate(t, "Integer", "1"),
+        abi::store_u32(t, base, cred + sch::C_TLS_PARAMETERS),
+        abi::add_immediate(t, base, params),
+        abi::store_u64(t, base, cred + sch::P_TLS_PARAMETERS),
+        abi::move_immediate(t, "Integer", SP_PROT_BELOW_TLS1_2),
+        abi::store_u32(t, base, params + sch::TLSP_DISABLED_PROTOCOLS),
+    ]);
+    if let Some(cert_ptr) = cert_ptr {
+        ins.extend([
+            abi::move_immediate(t, "Integer", "1"),
+            abi::store_u32(t, base, cred + sch::C_CREDS),
+            abi::add_immediate(t, base, cert_ptr),
+            abi::store_u64(t, base, cred + sch::PA_CRED),
+        ]);
+    }
+}
 
 /// Emit `compare(status, SEC_E_INCOMPLETE_MESSAGE); branch_eq(target)`. The status
 /// constant is `0x80090318` (negative as i32); the encoder rejects the negative
