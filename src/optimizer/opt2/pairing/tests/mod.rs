@@ -29,7 +29,7 @@ fn show(instruction: &CodeInstruction) -> String {
 }
 
 fn paired(mut instructions: Vec<CodeInstruction>) -> (u64, Vec<String>) {
-    let formed = pair_adjacent_accesses(&mut instructions);
+    let formed = pair_adjacent_accesses(&mut instructions, &[]);
     (formed, instructions.iter().map(show).collect())
 }
 
@@ -138,7 +138,7 @@ fn a_run_pairs_greedily_from_the_left() {
 fn the_pair_keeps_the_first_access_s_source() {
     let first = store("x1", "x9", 0);
     let mut instructions = vec![first.clone(), store("x2", "x9", 8)];
-    pair_adjacent_accesses(&mut instructions);
+    pair_adjacent_accesses(&mut instructions, &[]);
     assert_eq!(instructions[0].source, first.source);
 }
 
@@ -148,5 +148,30 @@ fn level_zero_forms_no_pair() {
         let (formed, stream) = paired(vec![store("x1", "x9", 0), store("x2", "x9", 8)]);
         assert_eq!(formed, 0);
         assert_eq!(stream.len(), 2);
+    });
+}
+
+/// bug-1113: a save or restore of the frame's own save area — the saved
+/// register at its slot, through `sp` — is never merged, with a neighbour of
+/// either kind; the same offsets with another register, or through another
+/// base, still pair.
+#[test]
+fn a_save_area_access_is_never_merged() {
+    with_opt_level(OptLevel(1), || {
+        let slots = [("x23", 16), ("x24", 24), ("lr", 32)];
+        let pair = |mut instructions: Vec<CodeInstruction>| {
+            let formed = pair_adjacent_accesses(&mut instructions, &slots);
+            (formed, instructions.iter().map(show).collect::<Vec<_>>())
+        };
+        let (formed, _) = pair(vec![store("x23", "sp", 16), store("x24", "sp", 24)]);
+        assert_eq!(formed, 0, "two saves");
+        let (formed, _) = pair(vec![load("x24", "sp", 24), load("x23", "sp", 16)]);
+        assert_eq!(formed, 0, "two restores");
+        let (formed, _) = pair(vec![store("lr", "sp", 32), store("x9", "sp", 40)]);
+        assert_eq!(formed, 0, "a save beside a body store");
+        let (formed, stream) = pair(vec![store("x9", "sp", 16), store("x10", "sp", 24)]);
+        assert_eq!(formed, 1, "{stream:?}");
+        let (formed, stream) = pair(vec![store("x23", "x9", 16), store("x24", "x9", 24)]);
+        assert_eq!(formed, 1, "{stream:?}");
     });
 }

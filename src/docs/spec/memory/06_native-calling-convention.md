@@ -368,19 +368,24 @@ restores the saved registers in reverse order, releases the frame, and returns.
 [[src/codegen/engine/util/vreg_frame.rs:finalize_frame]]
 [[src/codegen/engine/util/vreg_frame.rs:push_frame_allocation]]
 
-On AArch64 — the one backend with pair access — the save area is written and
-read in pairs, at every optimization level: walking the save set in order, two
-consecutive entries whose slots are adjacent and of one kind (two 8-byte integer
-slots, or two 16-byte SIMD slots) are saved with one `stp` and restored with one
-`ldp`, provided the lower slot is within the pair's reach (`sp + 504` for X
-registers, `sp + 1008` for Q); an odd tail, a change of kind, or a slot past the
-reach keeps its single store and load. A frame of at most 496 bytes with no
-outgoing-argument tail, whose first save is a pair, allocates with that pair —
-`stp a, b, [sp, #-total]!` in place of `sub sp, sp, #total` — and every return
-releases it with the matching `ldp a, b, [sp], #total`. The slot offsets, the
-layout above and the recorded frame size are the same either way; restores run
-in reverse order of the pairs. x86-64 and riscv64 keep one access per register.
-[[src/codegen/engine/util/vreg_frame.rs:save_accesses]]
+On AArch64 — the one backend with pair access — the save area is written with
+one store and read with one load per register, at every optimization level,
+except its two bottom slots: when the first two entries of the save set are
+adjacent slots of one kind (two 8-byte integer slots, or two 16-byte SIMD
+slots) at `sp + 0`, which needs a frame with no outgoing-argument tail, they are
+saved with one `stp` and restored with one `ldp`. A frame of at most 496 bytes
+allocates with that pair — `stp a, b, [sp, #-total]!` in place of
+`sub sp, sp, #total` — and every return releases it with the matching
+`ldp a, b, [sp], #total`; a larger frame keeps its `sub`/`add` and pairs at
+`[sp]`. No other save or restore is a pair access, and the Level-1 pairing row
+(`./mfb spec architecture native`) leaves them single: on Apple M2 a register
+saved and restored through a pair access loses store-to-load forwarding, and a
+callee's save/restore round trip is on its caller's critical path whenever the
+callee returns quickly (bug-1113). The slot offsets, the layout above and the
+recorded frame size are the same either way; restores run in reverse order.
+x86-64 and riscv64 keep one access per register.
+[[src/codegen/engine/util/vreg_frame.rs:BottomPair]]
+[[src/optimizer/opt2/pairing.rs:is_frame_slot]]
 [[src/codegen/engine/mir/mir.rs:supports_pair_access]]
 
 The callee-saved set the convention preserves is **`x19..x28`**

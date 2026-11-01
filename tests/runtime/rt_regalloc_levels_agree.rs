@@ -13,9 +13,10 @@
 //! is the value C and Python compute for the same loop, so -O0 itself is checked.
 //!
 //! plan-171-A adds a second program, `tests/rt-behavior/functions/frame-pair-saves`:
-//! its frames save seven callee-saved registers in `stp` pairs at every level, and
-//! from -O1 the pairing row merges body accesses too, so -O0 (frame pairs only)
-//! and -O1..-O3 (frame and body pairs) must print the same checksums.
+//! its frames save seven callee-saved registers and `lr` (the bottom two in one
+//! `stp` at every level, the rest singly since bug-1113), and from -O1 the
+//! pairing row merges body accesses too, so -O0 (frame pair only) and -O1..-O3
+//! (frame and body pairs) must print the same checksums.
 //!
 //! plan-171-E adds `tests/rt-behavior/control-flow/if-select-shapes`: its `IF`s
 //! become selects at -O3 only, and every level prints the same.
