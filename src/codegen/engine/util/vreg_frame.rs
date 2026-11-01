@@ -410,6 +410,11 @@ pub(crate) fn finalize_vreg_body_with_locals(
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
+    // plan-188-A: the Level-1 division-by-constant row on the same seam — the
+    // helpers' constant divisions (the int-to-string digit loop's `udiv` by 10)
+    // become a multiply-high and shifts.
+    let lowered = crate::optimizer::opt2::divconst::lower(instructions, backend.register_model());
+    crate::optimizer::stats::count_divisions_by_constant(lowered);
     let outcome = regalloc::allocate(instructions, backend.register_model(), local_size, reserved);
     let mut stack_slots: Vec<CodeStackSlot> = outcome
         .spill_slots

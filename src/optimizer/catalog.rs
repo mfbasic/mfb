@@ -90,6 +90,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::STRENGTH_REDUCTION,
         },
         Row {
+            name: "Division-by-constant lowering",
+            level: 1,
+            stage: "MIR",
+            summary: "Replaces an integer division or `MOD` by a constant with a \
+                      multiply by a precomputed reciprocal and shifts, giving the \
+                      identical quotient and remainder for every value. A literal \
+                      divisor other than `0` or `-1` also drops the divide-by-zero \
+                      and overflow checks, which can never fail. A division by `0` \
+                      or `-1` is left as written, so its error still happens.",
+            counter: &stats::DIVISIONS_BY_CONSTANT,
+        },
+        Row {
             name: "Constant propagation",
             level: 2,
             stage: "MIR",
