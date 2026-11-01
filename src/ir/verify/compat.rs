@@ -920,13 +920,13 @@ impl TypeEnv {
         // plan-111-C re-keys.
         let type_name = type_.name();
         let type_name = type_name.as_ref();
-        // `AttributedString` is an opaque built-in with no user-visible fields
-        // (plan-89-A): it is created with `astrings::fromString(text)`, never
-        // with `AttributedString[...]` (the source checker's arm, plan-107-D).
-        if type_.is_named("AttributedString") {
+        // An opaque built-in has no user-visible fields (plan-89-A): it is
+        // created through its package (`astrings::fromString(text)`), never with
+        // `T[...]` (the source checker's arm, plan-107-D).
+        if is_opaque_builtin(type_) {
             self.emit(
                 "TYPE_READ_ONLY_RECORD_CONSTRUCTOR",
-                "`AttributedString` is an opaque built-in type and cannot be constructed; use `astrings::fromString(text)` to create one.".to_string(),
+                format!("`{type_name}` is an opaque built-in type and cannot be constructed; use `astrings::fromString(text)` to create one."),
             );
             return;
         }
