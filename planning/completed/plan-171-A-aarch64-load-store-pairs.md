@@ -834,6 +834,11 @@ Commit: 56fad9ca2
    as an open trade-off for the owner: a selective rule ("don't pair a save
    whose register carries a value across a call") would need the
    allocator's liveness at frame time.
+   **Resolved by bug-1113 (2026-11-01):** no liveness needed. Only the
+   frame's two bottom slots stay paired (with the `sp` fold), every other save
+   is single, and the body row leaves them single. `dispatch/union` is now
+   below base (12.45 vs 12.98 ms), and the benchmark geomean against
+   all-pairs is 1.0007; numbers in `bugs/completed/bug-1113-*`.
 14. **Pre-existing doc drift fixed on the way:** `bugs/status.md` had no row for
    `bug-1109` (its own check printed `['1109']` at `89a4dce2c`); added beside
    the new `bug-1112` row (Correction 3's panic).

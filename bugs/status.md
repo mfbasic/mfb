@@ -239,7 +239,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
 | [ ]  | 1106   | MED      | the native encoder accepts a floating-point register as the source of an integer store (`str_u64` with `d0`) and stores another register's bits |
 | [ ]  | 1110   | MED      | every `FOR` loop re-tests the sign of a constant `STEP` on each iteration (27 instructions an iteration where about 11 do the work, all targets, -O1 to -O3): the test is built after opt1, and opt2 does not fold a branch on a Boolean immediate |
-| [ ]  | 1113   | MED      | plan-171-A's paired callee-saved saves (`stp`/`ldp`) slow `dispatch/union` 13.0 → 15.1 ms (+16 %) on Apple M2: the `x23` save/restore round trip on the recursion's critical path loses store-to-load forwarding (net benchmark still −2.4 %) |
 | [ ]  | 930    | LOW      | the `.mir` dump documented as "target-neutral" contains the runtime helpers, which are hand-written per architecture with physical register names |
 | [ ]  | 1080   | LOW      | a defaulted record updated with `WITH` costs about 27 KB of machine code a statement (the program is right; the executable is large and slower to build) |
 
@@ -312,6 +311,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
+| [ ]  | 1145   | LOW      | `src/arch/aarch64/decode/tests.rs` has 1078 non-comment lines, over the 1000-line test-file budget (`file_size_budget` prints `1 over`; grown by plan-171-F/G) |
 
 ## Spec and man drift
 
