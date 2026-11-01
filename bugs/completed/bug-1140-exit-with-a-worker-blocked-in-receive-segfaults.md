@@ -1,4 +1,4 @@
-# bug-1134: a program that returns from `main` while a worker waits in `thread::receive` can print the worker's interrupt and segfault
+# bug-1140: a program that returns from `main` while a worker waits in `thread::receive` can print the worker's interrupt and segfault
 
 Last updated: 2026-10-31
 Effort: small (<1h)
@@ -8,7 +8,7 @@ Class: Correctness
 Status: Fixed
 Regression Test: `tests/runtime/rt_thread_unaccepted_link_resource_release.rs` (deterministic,
 both release orders); `tests/rt-behavior/native/native-resource-transfer-fail-usable-rt` under
-load (`bugs/repro/bug-1134/stress.sh`)
+load (`bugs/repro/bug-1140/stress.sh`)
 
 ## STATUS: FIXED (57718d3b1)
 
@@ -44,7 +44,7 @@ ends is up to the scheduler, and the fixture's golden asserted one outcome. The 
 now traps its worker's `ErrInterrupted` (57718d3b1TURE, with the 4-point proof); the
 contract itself is an owner question, not changed here.
 
-**Measured** (`bugs/repro/bug-1134/stress.sh` shape, 8 at once x 5 rounds, run as
+**Measured** (`bugs/repro/bug-1140/stress.sh` shape, 8 at once x 5 rounds, run as
 `stress.sh <exe> 5 8` on each box; "bad" = nonzero exit):
 
 | box | pre-fix compiler | fixed compiler | fixed compiler, edited fixture |
@@ -72,7 +72,7 @@ Location: src/main.mfb:57:21
 Segmentation fault (exit 139)
 ```
 
-**Measured**, 8 copies at once × 5 rounds (`bugs/repro/bug-1134/stress.sh`, the
+**Measured**, 8 copies at once × 5 rounds (`bugs/repro/bug-1140/stress.sh`, the
 fixture's executable as `/tmp/nr-base` / `/tmp/nr-new`):
 
 | box | base `f5eb4b557` | plan-171-D |
