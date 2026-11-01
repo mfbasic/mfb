@@ -384,7 +384,7 @@ at most 255 bytes. **MET** (2026-11-01):
   `*.windows-x86_64.ncodesum` goldens of fixtures with a frame > 4096; for each,
   objdump one function and confirm the only change is the probe (est. 5 min). Re-pin
   only those sums, with the proof in the commit (AGENTS.md golden rule).
-Commit: COMMIT_P12
+Commit: 63ffca98c (phases 1-3), 5250f3e80 (probe scratch from the backend), 6dc8658bd (size budget); goldens 2aa1d68e0
 
 ### Phase 2: Annotations and encoder records
 
@@ -456,7 +456,7 @@ encoder `push`/`pop` scratch (plan-169-C's scope).
   Check: a test in `src/arch/x86_64/encode/tests.rs` that encodes a
   multi-function plan (small frame, xmm saves, 3-page frame) and asserts each
   record (est. 3 min). (`win64_records_every_framed_prologue_with_its_byte_offsets`.)
-Commit: COMMIT_P12
+Commit: 63ffca98c, 5250f3e80; goldens 2aa1d68e0
 
 ### Phase 3: `.pdata` / `.xdata`
 
@@ -485,7 +485,7 @@ Acceptance: llvm's decoder agrees with the records.
   `isPrime` → `0x17: UOP_SaveNonVol R14 [0x0028]`, `0x0f: UOP_SaveNonVol R12
   [0x0020]`, `0x07: UOP_AllocLarge 31`; `_main` → `0x0e: UOP_AllocLarge 500`,
   `0x07: UOP_AllocSmall 8`.
-Commit: COMMIT_P12
+Commit: 63ffca98c
 
 ### Phase 4: Proof on Windows, docs
 
@@ -557,7 +557,7 @@ trampoline) and continues only through system-DLL frames, with no `??`.
 **MET** (transcripts above; the one `0x0` after `RtlUserThreadStart` is the
 end of every Windows stack, shown identically for a gcc-built program).
   Check: the 206 transcript above (est. 3 min).
-Commit: —
+Commit: 1de0b74b8 (docs, transcripts); entry fix 91671ee62
 
 ## Validation Plan
 
@@ -567,6 +567,33 @@ Commit: —
   diffs confined to Windows goldens, each root-caused).
 - Doc sync: Phase 4.
 - Final gate: in plan-169-C.
+
+Gate record (2026-11-01, at 6dc8658bd's code):
+
+- [x] `bash scripts/test-fast.sh --test codegen_win64_entry_stack_balance --test
+      codegen_win64_entry_seed_scratch --test codegen_win64_app_resource_path
+      --test codegen_win64_fp_callee_saved --test codegen_win64_host_paths --test
+      codegen_canvas_thread_entry_saves_rbp --test codegen_thread_c_return_x86_64
+      --test app_special_keys --test cli_process_windows_build --test
+      cli_win_app_term_fidelity --test cli_windows_console_utf8 --test
+      cli_windows_winsock_startup --test rt_codegen_forms --test
+      rt_regalloc_levels_agree --test file_size_budget` → `test-fast: ok` (fmt,
+      check, build, skips, tests; `cargo test --bin mfb` part: 6374 passed, 0
+      failed). The first run (at 91671ee62) failed 33 unit tests and
+      `architecture_guards`; fixed in 5250f3e80. After 6dc8658bd: `cargo fmt
+      --all -- --check` clean, `cargo test --bin mfb thread` 185 passed,
+      `file_size_budget` 35 passed (its one over-budget file,
+      `src/arch/aarch64/decode/tests.rs` 1078, is pre-existing at 92976e289).
+- [x] `bash scripts/artifact-gate.sh target/release/mfb all` → `1740 tests, 1971
+      build(s), 2472 golden(s) checked, 0 diff(s)`.
+- [x] `bash scripts/test-accept.sh target/release/mfb /tmp/169a/accept-out` →
+      `acceptance tests passed (1775 test(s) ran)`.
+- [x] Box 206: Phase 1 brogue run, Phase 4 gdb/StackWalk64 transcripts, the
+      rt-behavior base-vs-new run (Phase 4), `man-debug-examples.sh … windows` 8/0.
+- [~] Census (`p169-census.sh` re-run): deferred to the parent's batch gate
+      (owner directive 2026-10-31).
+- [~] Benchmark: deferred to the parent's batch gate (owner directive
+      2026-10-31).
 
 ## Open Decisions
 
