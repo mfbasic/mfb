@@ -130,7 +130,10 @@ fn entry_layout(entry: &[Value]) -> (String, usize, usize, usize) {
 /// Every arena-relative offset the stdin reader materializes as
 /// `mov_imm <r>, K ; … ; add <r>, <arena>, <r>` (the past-`addi`-range access
 /// shape). Register-allocator spills/reloads may sit between the two, so the
-/// `add` is looked for within a short window rather than adjacently.
+/// `add` is looked for within a short window rather than adjacently — but only
+/// while `<r>` still holds `K`: an instruction that redefines `<r>` first ends
+/// the window (plan-171-D: `min(avail, 4096)` became `mov_imm r, 4096; cmp;
+/// csel`, and the next `mov_imm r, 3736; add r, <arena>, r` landed inside it).
 fn stdin_arena_offsets(reader: &[Value], arena_reg: &str) -> Vec<usize> {
     let mut offsets = Vec::new();
     for (i, inst) in reader.iter().enumerate() {
@@ -146,8 +149,14 @@ fn stdin_arena_offsets(reader: &[Value], arena_reg: &str) -> Vec<usize> {
                 && ((n["lhs"].as_str() == Some(arena_reg) && n["rhs"].as_str() == Some(dst))
                     || (n["rhs"].as_str() == Some(arena_reg) && n["lhs"].as_str() == Some(dst)))
         };
-        if reader[i + 1..].iter().take(8).any(is_arena_add) {
-            offsets.push(k);
+        for next in reader[i + 1..].iter().take(8) {
+            if is_arena_add(next) {
+                offsets.push(k);
+                break;
+            }
+            if next["dst"].as_str() == Some(dst) {
+                break;
+            }
         }
     }
     offsets.sort_unstable();
