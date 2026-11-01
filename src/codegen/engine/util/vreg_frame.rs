@@ -7,12 +7,15 @@ use crate::codegen::engine::regalloc;
 use crate::codegen::engine::types::*;
 use crate::target::shared::abi;
 /// Emit the prologue's frame allocation: one `sub sp, total` on a target whose
-/// stack is addressable without cooperation, or a page-by-page probing sequence
-/// on one that grows its stack a guard page at a time (Windows — see
-/// `Backend::stack_probe_page_bytes`).
+/// stack is addressable without cooperation, or a probe loop followed by that
+/// same single `sub sp, total` on one that grows its stack a guard page at a time
+/// (Windows — see `Backend::stack_probe_page_bytes`).
 ///
-/// The probing form subtracts one page and writes a zero at the new `sp` for each
-/// whole page of the frame, then subtracts the remainder. Every probe address
+/// The probe (plan-169-A §4.1) walks `r11` down from `sp` one page at a time and
+/// writes a zero at each page, `r10` counting the whole pages, **without moving
+/// `sp`**; the frame is then allocated by the one `sub`. Pages are touched in
+/// descending order, so each access lands on the guard page directly below the
+/// committed region and the stack grows exactly as before. Every probe address
 /// lies inside the frame being allocated (`total - i*page >= 0`) and is dead at
 /// this point — the callee-saved stores, the spill area, and the outgoing-argument
 /// tail are all written afterwards — so zeroing it changes nothing. The trailing
@@ -20,25 +23,52 @@ use crate::target::shared::abi;
 /// body access below it can only ever land on the immediately next page, which is
 /// the single-page step the guard is designed to absorb.
 ///
+/// The loop keeps the prologue a constant size whatever the frame size, so the
+/// Win64 unwind tables can describe it (`UNWIND_INFO`'s prologue is at most 255
+/// bytes); a page-by-page `sub sp` sequence grew 19 bytes per page. `r10` and
+/// `r11` carry no value into any function (plan-169-A Phase 1: no Windows
+/// function reads either before writing it), and the probe's frame is one page
+/// or more, so neither is live at the entry of any function that probes.
+///
 /// A frame of one page or less can never skip the guard, so it keeps the single
 /// `sub sp` — which is every frame in the runtime helpers and the overwhelming
-/// majority of lowered functions, leaving them byte-identical.
+/// majority of lowered functions.
 fn push_frame_allocation(prologue: &mut Vec<CodeInstruction>, total_stack_size: usize) {
-    let page = crate::codegen::engine::mir::active_backend().stack_probe_page_bytes();
-    if page == 0 || total_stack_size <= page {
-        prologue.push(abi::subtract_stack(total_stack_size));
-        return;
+    let backend = crate::codegen::engine::mir::active_backend();
+    let page = backend.stack_probe_page_bytes();
+    if page != 0 && total_stack_size > page {
+        let (cursor, pages) = backend
+            .stack_probe_scratch()
+            .expect("a backend that probes its stack names the probe's scratch registers");
+        let (cursor, pages) = (abi::Reg::physical(cursor), abi::Reg::physical(pages));
+        let probe = [
+            abi::move_register(cursor, abi::stack_pointer()),
+            abi::move_immediate(
+                pages,
+                abi::IMMEDIATE_CLASS_INTEGER,
+                &(total_stack_size / page).to_string(),
+            ),
+            abi::label(STACK_PROBE_LABEL),
+            abi::subtract_immediate(cursor, cursor, page),
+            abi::store_u64(abi::ZERO, cursor, 0),
+            abi::subtract_immediate(pages, pages, 1),
+            abi::compare_immediate(pages, "0"),
+            abi::branch_ne(STACK_PROBE_LABEL),
+        ];
+        // The probe moves no `sp`; its `probe` marker only tells the encoder's
+        // unannotated-prologue guard that the prologue run continues through it.
+        prologue.extend(
+            probe
+                .into_iter()
+                .map(|instruction| abi::annotate_unwind(instruction, abi::UNWIND_PROBE)),
+        );
     }
-    let whole_pages = total_stack_size / page;
-    for _ in 0..whole_pages {
-        prologue.push(abi::subtract_stack(page));
-        prologue.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), 0));
-    }
-    let remainder = total_stack_size - whole_pages * page;
-    if remainder != 0 {
-        prologue.push(abi::subtract_stack(remainder));
-    }
+    prologue.push(abi::allocate_frame(total_stack_size));
 }
+
+/// The probe loop's label. One per function: `finalize_frame` builds one
+/// prologue, and the encoder keeps a label table per function.
+const STACK_PROBE_LABEL: &str = "frame_stack_probe";
 
 pub(crate) fn finalize_frame(
     instructions: &mut Vec<CodeInstruction>,
@@ -202,7 +232,7 @@ pub(crate) fn finalize_frame_of(
         None => push_frame_allocation(&mut prologue, total_stack_size),
     }
     for (register, offset) in singles() {
-        prologue.push(save_callee_saved(register, offset));
+        prologue.push(abi::save_nonvolatile(save_callee_saved(register, offset)));
     }
     // The single saves as they are spelled in the stream, for the pairing row
     // to leave alone.

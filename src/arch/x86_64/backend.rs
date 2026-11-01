@@ -108,6 +108,16 @@ impl Backend for Win64Backend {
         WIN64_STACK_PROBE_PAGE
     }
 
+    fn emits_unwind_annotations(&self) -> bool {
+        true
+    }
+
+    /// `r11` walks the pages, `r10` counts them: both caller-saved, allocatable,
+    /// and never read before written at any function entry (plan-169-A Phase 1).
+    fn stack_probe_scratch(&self) -> Option<(&'static str, &'static str)> {
+        Some(("r11", "r10"))
+    }
+
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
     }

@@ -262,6 +262,18 @@ pub(crate) fn lower_module_for_platform(
     crate::trace::timed("bind relocation libraries", || {
         bind_deferred_relocation_libraries(&mut code_functions, &platform_imports)
     })?;
+    // plan-188-D: fold functions whose finished code is identical, after the
+    // last function is assembled and its relocation libraries are bound (the
+    // library is part of the fold key), before the plan is built — so the
+    // `-ncode` dump, `validate` and every later stage see the folded plan.
+    // `--debug` and `-O0` fold nothing.
+    crate::trace::timed("identical code folding", || {
+        crate::optimizer::icf::fold(
+            &mut code_functions,
+            module.entry.as_ref().map(|_| "_main"),
+            module.debug.enabled,
+        )
+    });
 
     let plan = NativeCodePlan {
         target: module.target.clone(),

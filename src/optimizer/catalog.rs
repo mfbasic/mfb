@@ -743,6 +743,18 @@ pub(crate) fn rows() -> &'static [Row] {
                       zero as `test r, r` at every level.)",
             counter: &stats::COMPARE_BRANCHES,
         },
+        Row {
+            name: "Identical code folding",
+            level: 1,
+            stage: "codegen",
+            summary: "Keeps one copy of functions whose finished machine code \
+                      is identical (the same instructions, frame and referenced \
+                      symbols) and points every call and reference at that \
+                      copy, making the program smaller. A `--debug` build \
+                      folds nothing, so every function keeps its own name in \
+                      the debugger.",
+            counter: &stats::IDENTICAL_FUNCTIONS_FOLDED,
+        },
     ];
     ROWS
 }

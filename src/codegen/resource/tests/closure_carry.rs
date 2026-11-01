@@ -338,7 +338,9 @@ fn every_closure_carry_shape_lowers_on_every_backend() {
 #[test]
 fn a_capturing_closure_closes_its_resource_from_its_environment_routine() {
     let fixture = fixture_src("closure-capture-resource-append-rt");
-    let plan = plan(&fixture);
+    // One routine per closure is what the lowering emits; identical code
+    // folding (plan-188-D) then keeps one of each identical set.
+    let plan = &crate::testutil::code_for_src_unfolded(&fixture, CodeTarget::LinuxX86_64, Console);
     let envs = environments(plan);
     assert!(
         envs.len() >= 5,

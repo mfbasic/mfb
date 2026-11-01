@@ -1650,6 +1650,16 @@ the current thread's frame 0, `<function>` named as `dis` names it
 omitted when 0; a frame no image names prints only its address.
 [[src/debugger/backtrace/mod.rs:lines]]
 
+At `-O1` and above, a build without `--debug` keeps one copy of functions
+whose finished code is identical ("Identical code folding", `./mfb spec
+architecture native`): a call to a removed copy runs the surviving one, so a
+frame in it is a frame of the survivor and unwinds exactly as the removed copy
+would have, its code being the same. Such a build names none of the program's
+own functions anyway (the note under "The prompt"). A `--debug` build folds
+nothing, so every function keeps its own symbol and a frame is always named by
+the function its source called.
+[[src/optimizer/icf.rs:fold]]
+
 ### `restart`
 
 `restart` asks the backend to start the program again (an attached program

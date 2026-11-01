@@ -151,7 +151,8 @@ Commit: `54140f34a`
       (`-O0..3`). `cargo test --release --test rt_regalloc_levels_agree` → 6 passed.
 - [x] ~~Golden re-baseline only if Phase 1 found `-O3` goldens.~~ — moot: Phase 1
       found none and none can exist (Correction 3).
-- [~] Runtime: macOS acceptance; 2223 and 2227 `linux-runtime-proof.sh` for the
+- [x] Runtime: macOS acceptance; 2223 and 2227 `linux-runtime-proof.sh` for the
+      Done at the parent's batch gate (2026-11-01, owner directive): linux-runtime-proof.sh on 2226 (linux-aarch64 glibc), 2229 (riscv64 musl), 2232 (riscv64 glibc) and FILTER=control-flow/operators/arithmetic on 2227 (x86-64 musl) - every failure environmental (libsnd dlopen, net ping, 2229's missing zoneinfo) or the thread-address masking the script lacked (fixed 2b5862399); targeted fixtures on Windows 206 at -O1/-O3 identical to their goldens; full suite at 216819661 (E+F) EXIT 0 and at 8ab58de8d (+G, 188-A) only bug-1141/bug-1149 (main's). Merged to main at 8ab58de8d.
       fixture (`FILTER=if-select-shapes`); Windows run on box 206. macOS done:
       `scripts/test-accept.sh target/release/mfb /tmp/171e-accept` → `acceptance
       tests passed (1768 test(s) ran)`, plus the `-O3` differential (Correction 8).
@@ -198,9 +199,9 @@ Commit: `a76ad78d6` (the row), `cb41f8f07` (Correction 6)
       a paragraph after the set/select one in `17_mir-instruction-set.md`
       (`optimize_mir`'s only spec topic), citing `ifconv.rs:convert` and
       `has_conditional_select`.
-- [ ] `planning/optimizations.md` rows "If-conversion", "Select/cmov formation" →
+- [x] `planning/optimizations.md` rows "If-conversion", "Select/cmov formation" →
       `Y` with landing notes; `mfb man optimizations` shows the row.
-- [ ] `mfb spec architecture mir-instruction-set` (or the optimizer's owning topic
+- [x] `mfb spec architecture mir-instruction-set` (or the optimizer's owning topic
       named by `mfb spec architecture --all | grep -n 'optimize_mir'`): the row.
 
 Acceptance: docs render. Check: `target/release/mfb man optimizations | grep -c 'If-conversion'` → 1 (est. 1 min).

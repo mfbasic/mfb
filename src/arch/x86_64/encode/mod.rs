@@ -61,3 +61,10 @@ use emitter::Encoder;
 pub(crate) fn encode(plan: &NativeCodePlan) -> Result<EncodedImage, String> {
     crate::arch::encode_plan::encode_plan::<Encoder>(plan, "x86_64")
 }
+
+/// [`encode`] for Win64: also records every function's annotated prologue into
+/// [`EncodedImage::unwind`] for the PE writer's unwind tables, and rejects a
+/// prologue the tables could not describe (plan-169-A §4.3).
+pub(crate) fn encode_win64(plan: &NativeCodePlan) -> Result<EncodedImage, String> {
+    crate::arch::encode_plan::encode_plan_with_unwind::<Encoder>(plan, "x86_64", true)
+}

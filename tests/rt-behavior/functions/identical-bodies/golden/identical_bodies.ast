@@ -1,0 +1,95 @@
+{
+  "project": "identical_bodies",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "verdict",
+      "line": 10,
+      "params": [
+      { "name": "flag", "type": "Boolean", "default": null, "line": 10 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "identifier", "value": "flag" },
+        "line": 11,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "yes" }, "line": 12 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "string", "value": "no" }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "ruling",
+      "line": 17,
+      "params": [
+      { "name": "flag", "type": "Boolean", "default": null, "line": 17 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "identifier", "value": "flag" },
+        "line": 18,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "yes" }, "line": 19 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "string", "value": "no" }, "line": 21 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "apply",
+      "line": 24,
+      "params": [
+      { "name": "f", "type": "FUNC(Boolean) AS String", "default": null, "line": 24 },
+      { "name": "flag", "type": "Boolean", "default": null, "line": 24 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "f", "arguments": [{ "kind": "identifier", "value": "flag" }] }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 28,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "verdict", "arguments": [{ "kind": "boolean", "value": true }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "verdict", "arguments": [{ "kind": "boolean", "value": false }] } }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "ruling", "arguments": [{ "kind": "boolean", "value": true }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "ruling", "arguments": [{ "kind": "boolean", "value": false }] } }] }, "line": 30 },
+      { "kind": "binding", "mutable": false, "name": "first", "type": "FUNC(Boolean) AS String", "value": { "kind": "identifier", "value": "verdict" }, "line": 31 },
+      { "kind": "binding", "mutable": false, "name": "second", "type": "FUNC(Boolean) AS String", "value": { "kind": "identifier", "value": "ruling" }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "first", "arguments": [{ "kind": "boolean", "value": true }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "second", "arguments": [{ "kind": "boolean", "value": false }] } }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "apply", "arguments": [{ "kind": "identifier", "value": "ruling" }, { "kind": "boolean", "value": true }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "apply", "arguments": [{ "kind": "identifier", "value": "verdict" }, { "kind": "boolean", "value": false }] } }] }, "line": 34 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 35 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -49,6 +49,7 @@ fn image(text: Vec<u8>, entry: &str, signing_metadata: Option<ExecutableSigning>
         signing_metadata,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     }
 }
 

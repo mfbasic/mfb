@@ -133,6 +133,7 @@ fn rejects_initializer_without_text_symbol() {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let dir = tempfile::tempdir().unwrap();
     let error = write_executable(dir.path(), "init", &image)
@@ -183,6 +184,7 @@ fn runs_initializer_before_entry_without_imports() {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let dir = std::env::temp_dir().join(format!("mfb_modinit_{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
@@ -253,6 +255,7 @@ fn runs_initializer_before_entry_with_imports() {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let dir = std::env::temp_dir().join(format!("mfb_modinit_imp_{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
@@ -291,6 +294,7 @@ fn writes_mfb_sign_section_to_mach_o() {
         )),
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let dir = tempfile::tempdir().unwrap();
     let path = write_executable(dir.path(), "signed", &image).expect("link signed mach-o");
@@ -393,6 +397,7 @@ fn provenance_note_coexists_with_the_mfb_sign_segment() {
         )),
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     };
     let dir = tempfile::tempdir().unwrap();
     let path = write_executable(dir.path(), "noted-signed", &image).expect("link signed mach-o");
@@ -458,6 +463,7 @@ fn noted_mach_o_verifies_and_runs() {
             signing_metadata: metadata,
             rpaths: Vec::new(),
             debug_symbols: false,
+            unwind: Vec::new(),
         };
         let dir = tempfile::tempdir().unwrap();
         let path = write_executable(dir.path(), name, &image).expect("link mach-o");
@@ -860,6 +866,7 @@ fn library_ordinal_rejects_absent_library() {
         signing_metadata: None,
         rpaths: Vec::new(),
         debug_symbols: false,
+        unwind: Vec::new(),
     })
     .unwrap();
     assert_eq!(library_ordinal(&libraries, "libSystem").unwrap(), 1);

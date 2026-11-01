@@ -1357,10 +1357,11 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
                 crate::codegen::error::constants::ARENA_STATE_REGISTER,
                 crate::codegen::error::constants::ARENA_START_TIME_OFFSET,
             ),
-            // Balance the buffer reservation (matching the default's
-            // `subtract_stack(16)`/`add_stack(16)` contract) so the entry's stack
-            // pointer is unchanged across the seed.
-            abi::add_stack(16),
+            // The buffer stays allocated: the entry frees it with the
+            // `add_stack(16)` after its console and network setup, exactly as
+            // the default's contract says. Freeing it here as well left `rsp` 16
+            // bytes above `_main`'s frame for the rest of the program — every
+            // caller of `main` invisible to a stack walk (plan-169-A).
         ]);
         Ok(())
     }

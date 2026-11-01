@@ -68,7 +68,7 @@ pub(crate) fn lower_program_entry(
     // returns (it `ExitProcess`/`exit`s), so the lost 8 bytes are never reclaimed
     // and no incoming stack argument is disturbed (Windows delivers none).
     if platform.entry_stack_misaligned_on_entry() {
-        instructions.push(abi::subtract_stack(8));
+        instructions.push(abi::allocate_frame(8));
     }
     // Where argc/argv live on arrival. The platform answer describes the RAW
     // process entry; an entry reached as a call gets them in registers on every
@@ -209,7 +209,7 @@ pub(crate) fn lower_program_entry(
         0
     };
     instructions.extend([
-        abi::subtract_stack(entry_stack_size + shadow + call_parity),
+        abi::allocate_frame(entry_stack_size + shadow + call_parity),
         abi::add_immediate(ARENA_STATE_REGISTER, abi::stack_pointer(), shadow),
         // Zero the whole arena state with a loop (allocator-04): the entry
         // frame is live stack, NOT zero-filled, and this initializer must stay

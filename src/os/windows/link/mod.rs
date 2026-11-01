@@ -17,6 +17,8 @@
 mod pe;
 // plan-66-K: the `.rsrc` resource section (icon + DPI manifest + version info).
 mod rsrc;
+// plan-169-A: the `.xdata`/`.pdata` unwind tables.
+mod unwind;
 // plan-66-J: the message-loop ↔ worker spike (test-only), proving the app-mode
 // premise before the full Win32 floor is built.
 #[cfg(test)]
@@ -312,6 +314,10 @@ pub(crate) fn write_executable(
     // gets no data directory — this is MFBASIC's own provenance blob, not
     // Authenticode. Unsigned builds omit it and stay byte-identical to before.
     let has_sign = image.signing_metadata.is_some();
+    // plan-169-A: the unwind tables, `.xdata` then `.pdata`, after `.reloc` —
+    // present whenever any function moves `rsp` (every real program).
+    let unwind_tables = unwind::UnwindTables::build(image)?;
+    let has_unwind = unwind_tables.is_some();
 
     // Count sections to size the headers, then lay out RVAs/file offsets. The
     // `.reloc` base-relocation section (bug-504) and the `.mfbnote` provenance
@@ -323,6 +329,7 @@ pub(crate) fn write_executable(
         + has_idata as usize
         + has_rsrc as usize
         + 1
+        + 2 * has_unwind as usize
         + 1
         + has_sign as usize;
     let headers = size_of_headers(section_count);
@@ -434,15 +441,33 @@ pub(crate) fn write_executable(
     };
     let reloc_bytes = build_reloc(&[], text_rva);
 
-    // bug-433: the unconditional `.mfbnote` provenance section follows `.reloc`,
-    // so its size affects no earlier RVA and it carries no data-directory entry.
-    // Body is the same owner+descriptor framing the ELF `PT_NOTE`/Mach-O `LC_NOTE`
-    // use, so a reader can locate `MFBasic\0` and read the 16-byte descriptor in
-    // any of the three formats.
-    let (mfbnote_rva, mfbnote_file) = (
+    // plan-169-A: `.xdata` then `.pdata` chain off `.reloc` (Open Decision 2:
+    // separate sections, so `.rdata`'s layout and every data symbol's RVA stay
+    // put).
+    let mut chain = (
         align_up(reloc_rva + reloc_bytes.len() as u32, SECTION_ALIGNMENT),
         align_up(reloc_file + reloc_bytes.len() as u32, FILE_ALIGNMENT),
     );
+    let unwind_sections = unwind_tables.as_ref().map(|tables| {
+        let xdata_at = chain;
+        let pdata_at = (
+            align_up(xdata_at.0 + tables.xdata.len() as u32, SECTION_ALIGNMENT),
+            align_up(xdata_at.1 + tables.xdata.len() as u32, FILE_ALIGNMENT),
+        );
+        let pdata = tables.pdata(text_rva, xdata_at.0);
+        chain = (
+            align_up(pdata_at.0 + pdata.len() as u32, SECTION_ALIGNMENT),
+            align_up(pdata_at.1 + pdata.len() as u32, FILE_ALIGNMENT),
+        );
+        (xdata_at, pdata_at, pdata)
+    });
+
+    // bug-433: the unconditional `.mfbnote` provenance section follows `.reloc`
+    // (and the unwind tables), so its size affects no earlier RVA and it carries
+    // no data-directory entry. Body is the same owner+descriptor framing the ELF
+    // `PT_NOTE`/Mach-O `LC_NOTE` use, so a reader can locate `MFBasic\0` and read
+    // the 16-byte descriptor in any of the three formats.
+    let (mfbnote_rva, mfbnote_file) = chain;
     let mut mfbnote_bytes = Vec::with_capacity(MFB_NOTE_OWNER.len() + mfb_note_descriptor().len());
     mfbnote_bytes.extend_from_slice(MFB_NOTE_OWNER);
     mfbnote_bytes.extend_from_slice(&mfb_note_descriptor());
@@ -515,6 +540,29 @@ pub(crate) fn write_executable(
         file_offset: reloc_file,
         bytes: &reloc_bytes,
     });
+    // plan-169-A: `.xdata` (the `UNWIND_INFO`s) and `.pdata` (the
+    // `RUNTIME_FUNCTION`s) + data directory [3] Exception pointing at `.pdata`.
+    if let (Some(tables), Some(((xdata_rva, xdata_file), (pdata_rva, pdata_file), pdata))) =
+        (&unwind_tables, &unwind_sections)
+    {
+        sections.push(Section {
+            name: section_name(".xdata"),
+            characteristics: SCN_RDATA,
+            virtual_address: *xdata_rva,
+            virtual_size: tables.xdata.len() as u32,
+            file_offset: *xdata_file,
+            bytes: &tables.xdata,
+        });
+        dirs.exception = (*pdata_rva, pdata.len() as u32);
+        sections.push(Section {
+            name: section_name(".pdata"),
+            characteristics: SCN_RDATA,
+            virtual_address: *pdata_rva,
+            virtual_size: pdata.len() as u32,
+            file_offset: *pdata_file,
+            bytes: pdata,
+        });
+    }
     // bug-433: `.mfbnote` — unconditional, no data directory. `.mfbnote` is exactly
     // 8 chars, fitting PE's 8-byte section-name field with no truncation.
     sections.push(Section {
