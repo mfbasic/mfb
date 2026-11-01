@@ -43,7 +43,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 8 (bug-staging-27, list fixed 2026-10-31):** 1131 (owner: fix the test, keep the spec), 864 + 1137 (owner:
   measure every key type on all three platforms first, report the table; 1137 documented as a Windows limitation),
   1120, 1121, 1124. Nothing else joins it.
-* Phase 9 (next): the next MED rows in table order (1115, 1038, 1039, 1136, ...).
+  1124 left phase 8 (2026-10-31): its Windows link row cannot be shown (a junction `test` makes is "untrusted", error
+  448, and opens through it fail ErrReadFailed); owner question: map 448 to ErrAccessDenied? Needs 1143 first.
+* Phase 9 (next): 1143 (HIGH), then the next MED rows in table order (1115, 1038, 1039, 1136, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -154,6 +156,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1124   | MED      | Windows `fs::openWithin` follows a symbolic link that stays inside `root` (other hosts refuse any link) |
+| [ ]  | 1143   | HIGH     | every Windows `fs::openFile` / `openFileNoFollow` / `openWithin` hands back a stale value instead of the file handle (since bug-696): `fs::size` fails 77020001 |
 | [ ]  | 892    | LOW      | fs::readAll / fs::readAllBytes raise ErrReadFailed after fs::seek past end of file |
 | [ ]  | 893    | LOW      | fs::canonicalPath / fs::isWithin accept "file/" and "file/.." on macOS but raise ErrInvalidPath on Linux |
 | [ ]  | 1122   | LOW      | `fs::isWithin`'s `child` parameter is aliased `parent`, the opposite of what it names |

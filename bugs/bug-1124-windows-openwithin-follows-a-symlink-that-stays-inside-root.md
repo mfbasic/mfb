@@ -31,3 +31,11 @@ References:
 - Where: `src/codegen/builtins/fs/gen_open.rs:lower_fs_open_within_helper`'s Windows arm does a plain open and then `emit_verify_within` (`src/target/win_x86_64/code.rs`), which only checks the final path is still under root.
 - Fix: the Windows arm refuses a reparse point at every component the way Windows `openFileNoFollow` already does (`src/target/win_x86_64/plan.rs`): reuse that check, do not write a second one. Pair with bug-1120's Windows reparse-point test.
 
+## Coordinator (bug-staging-27, 2026-10-31): out of phase 8
+
+bs27-agent-k's fix (branch `bs27-agent-k`, commits ae4b97b11, 8c3b423c1; reuses `emit_verify_nofollow`, keeps the
+containment check for `\`-separated `..`) is unmerged. On box 206 the refusal row could not be shown: `mklink /D` needs a
+privilege `test` lacks, and a junction `test` creates is refused by this Windows build as an untrusted mount point
+(`ERROR_UNTRUSTED_MOUNT_POINT`, 448), so every open through it fails `ErrReadFailed` (77020001) before the check runs.
+Owner question: should 448 map to `ErrAccessDenied` (the shared host-error table, every `fs` member)? Depends on
+bug-1143 (Windows opens returned a stale handle), which lands first.
