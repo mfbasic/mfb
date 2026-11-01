@@ -14,7 +14,7 @@ const X509_PKCS7_ENCODING: &str = "65537";
 
 // --- listener persistent state (arena block pointed at by listener record+16) ---
 // Persisted across accept() calls: the server credential, the cert context, and
-// the CNG key/provider handles (freed at closeListener).
+// the CNG key/provider handles (the key deleted and both freed at closeListener).
 mod stl {
     pub const SC_CRED: usize = 0; // SCHANNEL_CRED (0x60)
     pub const CERTPTR: usize = 96; // PCCERT_CONTEXT (paCred points here) (8)
@@ -22,16 +22,31 @@ mod stl {
     pub const EXPIRY: usize = 120; // TimeStamp (8)
     pub const CBBIN: usize = 128; // CryptStringToBinaryA cbBinary (u32, reused)
     pub const BYTESRD: usize = 136; // ReadFile lpNumberOfBytesRead (u32, reused)
-    pub const PKINFO: usize = 144; // CRYPT_PRIVATE_KEY_INFO* (LocalAlloc'd)
-    pub const CBPK: usize = 152; // its size (out)
-    pub const KBLOB: usize = 160; // CAPI PRIVATEKEYBLOB* (LocalAlloc'd)
-    pub const CBKB: usize = 168; // its size (out)
-    pub const HPROV: usize = 176; // HCRYPTPROV (named keyset container)
-    pub const HKEY: usize = 184; // HCRYPTKEY (imported private key)
-    pub const CONTNAME: usize = 192; // wide container name "M"+hex(WORK ptr) (48)
-    pub const KPI: usize = 240; // CRYPT_KEY_PROV_INFO (48)
-    pub const SIZE: usize = 288;
+    // bug-864: the server key is a NAMED CNG key in the user's software key storage
+    // provider (Schannel reaches a CNG key only by name: an ephemeral handle, through
+    // either association property, yields SEC_E_NO_CREDENTIALS -- measured, see the
+    // bug doc). NKEY != 0 means the key exists in the store and must be deleted.
+    pub const NPROV: usize = 144; // NCRYPT_PROV_HANDLE
+    pub const NKEY: usize = 152; // NCRYPT_KEY_HANDLE
+    pub const NBUF: usize = 160; // NCryptBuffer { cbBuffer, BufferType, pvBuffer } (16)
+    pub const NDESC: usize = 176; // NCryptBufferDesc { ulVersion, cBuffers, pBuffers } (16)
+    pub const KEYNAME: usize = 192; // wide key name "M"+hex(pid)+hex(WORK ptr)+NUL (56)
+    pub const KPI: usize = 248; // CRYPT_KEY_PROV_INFO (48)
+    pub const SIZE: usize = 296;
 }
+
+/// The key name's UTF-16 byte count with its NUL: 'M', 8 hex digits of the process
+/// id, 16 of the WORK block's address, NUL. The name is unique per listener in this
+/// process (the WORK address) and across processes (the pid): the store is per USER,
+/// so two servers of one user share it, and an address alone could name -- and with
+/// `NCRYPT_OVERWRITE_KEY_FLAG`, replace -- another process's live key.
+const KEYNAME_BYTES: usize = (1 + 8 + 16 + 1) * 2;
+const _: () = assert!(stl::KEYNAME + KEYNAME_BYTES <= stl::KPI);
+
+// bug-864: NCryptImportKey's key-name parameter (`NCRYPTBUFFER_PKCS_KEY_NAME`) and
+// `NCRYPT_OVERWRITE_KEY_FLAG` (ncrypt.h / bcrypt.h).
+const NCRYPTBUFFER_PKCS_KEY_NAME: &str = "45";
+const NCRYPT_OVERWRITE_KEY_FLAG: &str = "128";
 
 /// The size of the arena WORK block a `tls::Listener`'s
 /// `TLS_SCHANNEL_OFFSET_BLOCK` points at, re-exported for the registry's
@@ -207,51 +222,72 @@ fn emit_pem_to_der(
     Ok(())
 }
 
-/// Build a unique wide (UTF-16LE) key-container name at WORK.CONTNAME: 'M'
-/// followed by the 16 hex digits of the WORK arena pointer (distinct per
-/// listener) and a NUL. No external calls, so plain vregs are fine.
-fn emit_container_name(symbol: &str, work_off: usize, ins: &mut Vec<CodeInstruction>, vregs: &mut Vregs) {
-    let v18 = vregs.next();
-    let v11 = vregs.next();
-    let v9 = vregs.next();
-    let v13 = vregs.next();
-    let v12 = vregs.next();
-    let v14 = vregs.next();
-    let v15 = vregs.next();
-    let loop_l = format!("{symbol}_cn_loop");
-    let digit_l = format!("{symbol}_cn_digit");
-    let emit_l = format!("{symbol}_cn_emit");
-    let done_l = format!("{symbol}_cn_done");
+/// Build the listener's unique wide (UTF-16LE) key name at WORK.KEYNAME: 'M', the 8
+/// hex digits of the process id at frame `pid_off`, the 16 hex digits of the WORK
+/// arena pointer, and a NUL (see [`KEYNAME_BYTES`]). No external calls, so plain
+/// vregs are fine.
+fn emit_key_name(symbol: &str, work_off: usize, pid_off: usize, ins: &mut Vec<CodeInstruction>, vregs: &mut Vregs) {
+    let base = vregs.next();
+    let cursor = vregs.next();
+    let value = vregs.next();
     ins.extend([
-        abi::load_u64(&v18, abi::stack_pointer(), work_off), // block base
-        abi::move_register(&v11, &v18),                    // hexify the ptr value
-        abi::move_immediate(&v9, "Integer", "77"),           // 'M'
-        abi::store_u16(&v9, &v18, stl::CONTNAME),
-        abi::add_immediate(&v13, &v18, stl::CONTNAME + 2), // dst cursor
-        abi::move_immediate(&v12, "Integer", "0"),           // i
+        abi::load_u64(base, abi::stack_pointer(), work_off),
+        abi::move_immediate(value, "Integer", "77"), // 'M'
+        abi::store_u16(value, base, stl::KEYNAME),
+        abi::add_immediate(cursor, base, stl::KEYNAME + 2),
+        // The pid is a DWORD: its 8 digits are the top 8 nibbles once shifted up 32.
+        abi::load_u64(value, abi::stack_pointer(), pid_off),
+        abi::shift_left_immediate(value, value, 32),
+    ]);
+    emit_hex_digits(symbol, "pid", &value, &cursor, 8, ins, vregs);
+    ins.push(abi::move_register(value, base));
+    emit_hex_digits(symbol, "work", &value, &cursor, 16, ins, vregs);
+    ins.push(abi::store_u16(abi::ZERO, cursor, 0)); // NUL terminator
+}
+
+/// Write the top `count` nibbles of `value` as uppercase UTF-16 hex digits at
+/// `cursor`, advancing it. Consumes `value`.
+fn emit_hex_digits(
+    symbol: &str,
+    tag: &str,
+    value: &crate::codegen::engine::operand::VirtualRegister,
+    cursor: &crate::codegen::engine::operand::VirtualRegister,
+    count: usize,
+    ins: &mut Vec<CodeInstruction>,
+    vregs: &mut Vregs,
+) {
+    let i = vregs.next();
+    let nibble = vregs.next();
+    let digit = vregs.next();
+    let loop_l = format!("{symbol}_kn_{tag}_loop");
+    let digit_l = format!("{symbol}_kn_{tag}_digit");
+    let emit_l = format!("{symbol}_kn_{tag}_emit");
+    let done_l = format!("{symbol}_kn_{tag}_done");
+    ins.extend([
+        abi::move_immediate(i, "Integer", "0"),
         abi::label(&loop_l),
-        abi::compare_immediate(&v12, "16"),
+        abi::compare_immediate(i, &count.to_string()),
         abi::branch_eq(&done_l),
-        abi::shift_right_immediate(&v14, &v11, 60),        // top nibble
-        abi::compare_immediate(&v14, "10"),
+        abi::shift_right_immediate(nibble, value, 60), // top nibble
+        abi::compare_immediate(nibble, "10"),
         abi::branch_lt(&digit_l),
-        abi::add_immediate(&v15, &v14, 55),                // 'A' - 10
+        abi::add_immediate(digit, nibble, 55), // 'A' - 10
         abi::branch(&emit_l),
         abi::label(&digit_l),
-        abi::add_immediate(&v15, &v14, 48),                // '0'
+        abi::add_immediate(digit, nibble, 48), // '0'
         abi::label(&emit_l),
-        abi::store_u16(&v15, &v13, 0),
-        abi::add_immediate(&v13, &v13, 2),
-        abi::shift_left_immediate(&v11, &v11, 4),
-        abi::add_immediate(&v12, &v12, 1),
+        abi::store_u16(digit, cursor, 0),
+        abi::add_immediate(cursor, cursor, 2),
+        abi::shift_left_immediate(value, value, 4),
+        abi::add_immediate(i, i, 1),
         abi::branch(&loop_l),
         abi::label(&done_l),
-        abi::store_u16(abi::ZERO, &v13, 0),                  // NUL terminator
     ]);
 }
 
 // ---------------------------------------------------------------------------
-// tls.listen(host, port, certPath, keyPath, backlog) -> Listener
+// tls.listenKey(host, port, certPath, keyKind, pkcs8, legacy, backlog) -> Listener
+// (the native half of tls::listen; bug-864)
 // ---------------------------------------------------------------------------
 pub(crate) fn lower_tls_listen(
     symbol: &str,
@@ -267,7 +303,9 @@ pub(crate) fn lower_tls_listen(
     const HOST: usize = 8;
     const PORT: usize = 16;
     const CERT: usize = 24;
-    const KEY: usize = 32;
+    // bug-864: `keyKind` (0 = not a readable key) and the PKCS#8 key list
+    // `__tls_listen` built -- the blob `NCryptImportKey` reads for RSA and EC alike.
+    const KIND: usize = 32;
     const BACKLOG: usize = 40;
     const HINTS: usize = 48; // 48..96
     const RES: usize = 96;
@@ -281,15 +319,14 @@ pub(crate) fn lower_tls_listen(
     const HFILE: usize = 160;
     const DERBUF: usize = 168;
     const DERLEN: usize = 176;
-    // bug-461: the RSAPrivateKey DER the PKCS_RSA_PRIVATE_KEY decode reads. Both
-    // key encodings stage it here so they join at one call: for PKCS#8 it is the
-    // PrivateKey OCTET STRING inside the decoded CRYPT_PRIVATE_KEY_INFO, for
-    // PKCS#1 it is the file's own DER.
-    const KEYPTR: usize = 184;
-    const KEYLEN: usize = 192;
+    const P8PTR: usize = 184; // the PKCS#8 list's bytes
+    const P8LEN: usize = 192; // and their count
     const SERVICE: usize = 200; // getaddrinfo service: NULL, or &SERVICE_STR
     const SERVICE_STR: usize = 208; // the C string "0" for the bind-all path
+    const PKCS8: usize = 216; // the `pkcs8` key `List OF Byte`
+    const PID: usize = 224; // GetCurrentProcessId, for the key name
     const FRAME_SIZE: usize = 0x100;
+    const _: () = assert!(PID + 8 <= FRAME_SIZE);
 
     let addr_off = platform.addrinfo_addr_offset();
     let null_host = format!("{symbol}_null_host");
@@ -299,8 +336,7 @@ pub(crate) fn lower_tls_listen(
     let op_fail = format!("{symbol}_op_fail");
     let tls_fail_fd = format!("{symbol}_tls_fail_fd");
     let alloc_fail = format!("{symbol}_alloc_fail");
-    let key_pkcs1 = format!("{symbol}_key_pkcs1");
-    let key_decoded = format!("{symbol}_key_decoded");
+    let keystore_fail_fd = format!("{symbol}_keystore_fail_fd");
     let done = format!("{symbol}_done");
 
     let mut ins: Vec<CodeInstruction> = Vec::new();
@@ -314,8 +350,12 @@ pub(crate) fn lower_tls_listen(
         abi::store_u64(abi::return_register(), abi::stack_pointer(), HOST),
         abi::store_u64(abi::c_arg(1), abi::stack_pointer(), PORT),
         abi::store_u64(abi::c_arg(2), abi::stack_pointer(), CERT),
-        abi::store_u64(abi::c_arg(3), abi::stack_pointer(), KEY),
-        abi::store_u64(abi::c_arg(4), abi::stack_pointer(), BACKLOG),
+        abi::store_u64(abi::c_arg(3), abi::stack_pointer(), KIND),
+        abi::store_u64(abi::c_arg(4), abi::stack_pointer(), PKCS8),
+        abi::store_u64(abi::c_arg(6), abi::stack_pointer(), BACKLOG),
+        // bug-864: the failure exits read WORK to delete a stored key; they are
+        // reachable before the block exists (its alloc can fail), so it starts NULL.
+        abi::store_u64(abi::ZERO, abi::stack_pointer(), WORK),
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid (the `resolve_fail`
     // arm), refused before getaddrinfo/socket exactly as tcp::listen does.
@@ -456,139 +496,28 @@ pub(crate) fn lower_tls_listen(
         abi::store_u64(abi::return_register(), &v10, stl::CERTPTR),
     ]);
 
-    // key: PEM file -> DER, then legacy-CAPI import into an ephemeral
-    // provider. A software-KSP CNG ephemeral key is not reachable by Schannel's
-    // credential path (both CNG association forms yield SEC_E_NO_CREDENTIALS); the
-    // classic CryptImportKey-into-VERIFYCONTEXT + CERT_KEY_CONTEXT recipe is.
-    emit_read_file(symbol, "key", KEY, WIDE, HFILE, PEMBUF, PEMLEN, WORK, &tls_fail_fd, &tls_fail_fd, imports, platform, &mut ins, &mut rel, &mut vregs)?;
-    emit_pem_to_der(symbol, PEMBUF, PEMLEN, DERBUF, DERLEN, WORK, &tls_fail_fd, &tls_fail_fd, imports, platform, &mut ins, &mut rel, &mut vregs)?;
-    // CryptDecodeObjectEx(X509|PKCS7, PKCS_PRIVATE_KEY_INFO=44, der, cb,
-    //   CRYPT_DECODE_ALLOC_FLAG, NULL, &WORK.PKINFO, &WORK.CBPK) — unwrap PKCS#8.
-    //
-    // bug-461: this is a TRY, not a requirement. A PKCS#8 key
-    // (`-----BEGIN PRIVATE KEY-----`) decodes and its inner RSAPrivateKey is the
-    // OCTET STRING at PrivateKey; a traditional PKCS#1 key
-    // (`-----BEGIN RSA PRIVATE KEY-----`, what `openssl rsa -traditional` writes)
-    // does not decode as PrivateKeyInfo at all, and its DER already IS the
-    // RSAPrivateKey. Failing the call on a FALSE here rejected every PKCS#1 key
-    // with `7-707-0008`, a message that names neither the key nor its encoding --
-    // and made Windows the one backend with no PEM that also works on macOS and
-    // OpenSSL, both of which take either form.
+    // bug-864: the key. `keyKind` 0 is a file `__tls_listen` could not read as a key,
+    // which fails here, where importing it would have, exactly as it always did.
     ins.extend([
-        abi::move_immediate(abi::return_register(), "Integer", X509_PKCS7_ENCODING),
-        abi::move_immediate(abi::c_arg(1), "Integer", "44"), // PKCS_PRIVATE_KEY_INFO
-        abi::load_u64(abi::c_arg(2), abi::stack_pointer(), DERBUF),
-        abi::load_u64(abi::c_arg(3), abi::stack_pointer(), DERLEN),
-        abi::move_immediate(abi::c_arg(4), "Integer", "32768"), // CRYPT_DECODE_ALLOC_FLAG
-        abi::move_immediate(abi::c_arg(5), "Integer", "0"),
-        abi::load_u64(&v10, abi::stack_pointer(), WORK),
-        abi::add_immediate(abi::c_arg(6), &v10, stl::PKINFO),
-        abi::add_immediate(abi::c_arg(7), &v10, stl::CBPK),
-    ]);
-    win_call(symbol, "CryptDecodeObjectEx", 8, false, imports, platform, &mut ins, &mut rel)?;
-    ins.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_eq(&key_pkcs1), // BOOL FALSE -> not PKCS#8; treat as PKCS#1
-        // PKCS#8: the RSAPrivateKey is `pkInfo->PrivateKey` {cbData@32, pbData@40}.
-        abi::load_u64(&v10, abi::stack_pointer(), WORK),
-        abi::load_u64(&v11, &v10, stl::PKINFO), // CRYPT_PRIVATE_KEY_INFO*
-        abi::load_u64(&v18, &v11, 40),
-        abi::store_u64(&v18, abi::stack_pointer(), KEYPTR),
-        abi::load_u32(&v18, &v11, 32),
-        abi::store_u64(&v18, abi::stack_pointer(), KEYLEN),
-        abi::branch(&key_decoded),
-        // PKCS#1: the file's own DER already is the RSAPrivateKey. WORK.PKINFO
-        // stays NULL, which nothing later reads -- the RSA decode below takes its
-        // source from the staged slots, not from PKINFO.
-        abi::label(&key_pkcs1),
-        abi::load_u64(&v18, abi::stack_pointer(), DERBUF),
-        abi::store_u64(&v18, abi::stack_pointer(), KEYPTR),
-        abi::load_u64(&v18, abi::stack_pointer(), DERLEN),
-        abi::store_u64(&v18, abi::stack_pointer(), KEYLEN),
-        abi::label(&key_decoded),
-    ]);
-    // CryptDecodeObjectEx(X509|PKCS7, PKCS_RSA_PRIVATE_KEY=43, <staged RSA DER>,
-    //   CRYPT_DECODE_ALLOC_FLAG, NULL, &WORK.KBLOB, &WORK.CBKB). A genuinely
-    //   malformed key fails HERE, on either path.
-    ins.extend([
-        abi::load_u64(&v10, abi::stack_pointer(), WORK),
-        abi::move_immediate(abi::return_register(), "Integer", X509_PKCS7_ENCODING),
-        abi::move_immediate(abi::c_arg(1), "Integer", "43"), // PKCS_RSA_PRIVATE_KEY
-        abi::load_u64(abi::c_arg(2), abi::stack_pointer(), KEYPTR),
-        abi::load_u64(abi::c_arg(3), abi::stack_pointer(), KEYLEN),
-        abi::move_immediate(abi::c_arg(4), "Integer", "32768"),
-        abi::move_immediate(abi::c_arg(5), "Integer", "0"),
-        abi::add_immediate(abi::c_arg(6), &v10, stl::KBLOB),
-        abi::add_immediate(abi::c_arg(7), &v10, stl::CBKB),
-    ]);
-    win_call(symbol, "CryptDecodeObjectEx", 8, false, imports, platform, &mut ins, &mut rel)?;
-    ins.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
+        abi::load_u64(v9, abi::stack_pointer(), KIND),
+        abi::compare_immediate(v9, "0"),
         abi::branch_eq(&tls_fail_fd),
     ]);
-    // Build a unique wide container name "M"+hex(WORK ptr) at WORK.CONTNAME. A CNG
-    // ephemeral key / VERIFYCONTEXT-imported key is not retrievable by Schannel; a
-    // named keyset container makes CryptGetUserKey(AT_KEYEXCHANGE) find the imported
-    // key, which is what CERT_KEY_PROV_INFO drives.
-    emit_container_name(symbol, WORK, &mut ins, &mut vregs);
-    // Delete any stale keyset of this name (best effort), then create it fresh.
-    for (flag, check) in [("16", false), ("8", true)] {
-        // CryptAcquireContextW(&HPROV, CONTNAME, NULL, PROV_RSA_AES, flag)
-        ins.extend([
-            abi::load_u64(&v10, abi::stack_pointer(), WORK),
-            abi::add_immediate(abi::return_register(), &v10, stl::HPROV),
-            abi::add_immediate(abi::c_arg(1), &v10, stl::CONTNAME),
-            abi::move_immediate(abi::c_arg(2), "Integer", "0"),
-            abi::move_immediate(abi::c_arg(3), "Integer", "24"), // PROV_RSA_AES
-            abi::move_immediate(abi::c_arg(4), "Integer", flag), // 16=DELETEKEYSET, 8=NEWKEYSET
-        ]);
-        win_call(symbol, "CryptAcquireContextW", 5, false, imports, platform, &mut ins, &mut rel)?;
-        if check {
-            ins.extend([
-                abi::compare_immediate(abi::return_register(), "0"),
-                abi::branch_eq(&tls_fail_fd),
-            ]);
-        }
-    }
-    // CryptImportKey(hProv, blob, cbBlob, 0, 0, &WORK.HKEY) — persists as the
-    // container's AT_KEYEXCHANGE key pair (the blob algid is CALG_RSA_KEYX).
-    ins.extend([
-        abi::load_u64(&v10, abi::stack_pointer(), WORK),
-        abi::load_u64(abi::return_register(), &v10, stl::HPROV),
-        abi::load_u64(abi::c_arg(1), &v10, stl::KBLOB),
-        abi::load_u32(abi::c_arg(2), &v10, stl::CBKB),
-        abi::move_immediate(abi::c_arg(3), "Integer", "0"),
-        abi::move_immediate(abi::c_arg(4), "Integer", "0"),
-        abi::add_immediate(abi::c_arg(5), &v10, stl::HKEY),
-    ]);
-    win_call(symbol, "CryptImportKey", 6, false, imports, platform, &mut ins, &mut rel)?;
-    ins.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_eq(&tls_fail_fd),
-    ]);
-    // CRYPT_KEY_PROV_INFO { pwszContainerName=&CONTNAME; pwszProvName=NULL;
-    //   dwProvType=PROV_RSA_AES; dwFlags=0; cProvParam=0; rgProvParam=NULL;
-    //   dwKeySpec=AT_KEYEXCHANGE }. The rest of the struct is zero from the block init.
-    ins.extend([
-        abi::load_u64(&v10, abi::stack_pointer(), WORK),
-        abi::add_immediate(&v9, &v10, stl::CONTNAME),
-        abi::store_u64(&v9, &v10, stl::KPI),
-        abi::store_u64(abi::ZERO, &v10, stl::KPI + 8),
-        abi::move_immediate(&v9, "Integer", "24"),
-        abi::store_u32(&v9, &v10, stl::KPI + 16),
-        abi::move_immediate(&v9, "Integer", "1"),
-        abi::store_u32(&v9, &v10, stl::KPI + 40),
-        // CertSetCertificateContextProperty(cert, CERT_KEY_PROV_INFO_PROP_ID=2, 0, &kpi)
-        abi::load_u64(abi::return_register(), &v10, stl::CERTPTR),
-        abi::move_immediate(abi::c_arg(1), "Integer", "2"),
-        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
-        abi::add_immediate(abi::c_arg(3), &v10, stl::KPI),
-    ]);
-    win_call(symbol, "CertSetCertificateContextProperty", 4, false, imports, platform, &mut ins, &mut rel)?;
-    ins.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_eq(&tls_fail_fd), // BOOL FALSE
-    ]);
+    emit_store_server_key(
+        symbol,
+        WORK,
+        PKCS8,
+        P8PTR,
+        P8LEN,
+        PID,
+        &tls_fail_fd,
+        &keystore_fail_fd,
+        imports,
+        platform,
+        &mut ins,
+        &mut rel,
+        &mut vregs,
+    )?;
 
     // SCHANNEL_CRED { dwVersion=4; cCreds=1; paCred=&WORK.CERTPTR; dwFlags=STRONG_CRYPTO }.
     ins.extend([
@@ -599,11 +528,10 @@ pub(crate) fn lower_tls_listen(
         abi::store_u32(&v9, &v18, stl::SC_CRED + 4),
         abi::add_immediate(&v9, &v18, stl::CERTPTR),
         abi::store_u64(&v9, &v18, stl::SC_CRED + 8),
-        // grbitEnabledProtocols = SP_PROT_TLS1_2_SERVER (0x400). The server key is a
-        // legacy CryptoAPI key (CryptImportKey/PROV_RSA_AES); TLS 1.3 requires RSA-PSS
-        // signing, which a CAPI key cannot do, so AcceptSecurityContext fails on the
-        // first ClientHello (proven with openssl s_client: server writes 0 bytes).
-        // Pinning TLS 1.2 lets the CAPI key sign with PKCS#1 v1.5. plan-66-F.
+        // grbitEnabledProtocols = SP_PROT_TLS1_2_SERVER (0x400). plan-66-F pinned TLS
+        // 1.2 when the key was a legacy CryptoAPI key, which cannot sign RSA-PSS. The
+        // key is a CNG key now (bug-864), but this legacy SCHANNEL_CRED never
+        // negotiates TLS 1.3 anyway: that is bug-1146, a separate change.
         abi::move_immediate(&v9, "Integer", "1024"),
         abi::store_u32(&v9, &v18, stl::SC_CRED + 56),
         abi::move_immediate(&v9, "Integer", "4194304"), // SCH_USE_STRONG_CRYPTO 0x400000
@@ -657,11 +585,22 @@ pub(crate) fn lower_tls_listen(
     ]);
 
     // Error paths.
-    // Credential-build failure with the listen fd open: close it, report ErrTlsFailed.
+    // Credential-build failure with the listen fd open: delete a key already stored
+    // (bug-864: it lives in the user's key store, not in this process, so a failed
+    // listen would leave one behind per attempt), close the fd, report ErrTlsFailed.
     ins.push(abi::label(&tls_fail_fd));
+    emit_listen_fail_key_cleanup(symbol, "tls", WORK, imports, platform, &mut ins, &mut rel, &mut vregs)?;
     ins.push(abi::load_u64(abi::return_register(), abi::stack_pointer(), FD));
     platform.emit_external_call("closesocket", symbol, imports, &mut ins, &mut rel)?;
     emit_fail(symbol, "ErrTlsFailed", &mut ins, &mut rel, &done);
+    // bug-1137: the user's key store could not be opened or written. Schannel serves
+    // only a stored key, and the store needs the user's profile loaded; the error
+    // says so (`KEYSTORE_MESSAGE`).
+    ins.push(abi::label(&keystore_fail_fd));
+    emit_listen_fail_key_cleanup(symbol, "ks", WORK, imports, platform, &mut ins, &mut rel, &mut vregs)?;
+    ins.push(abi::load_u64(abi::return_register(), abi::stack_pointer(), FD));
+    platform.emit_external_call("closesocket", symbol, imports, &mut ins, &mut rel)?;
+    emit_fail_keystore(symbol, &mut ins, &mut rel, &done);
     // bind/listen failure: close the fd, ErrNetworkFailed.
     ins.push(abi::label(&op_fail));
     ins.push(abi::load_u64(abi::return_register(), abi::stack_pointer(), FD));
@@ -680,4 +619,185 @@ pub(crate) fn lower_tls_listen(
     emit_helper_scratch_release(symbol, &[host_scratch], &mut vregs, &mut ins, &mut rel);
     ins.push(abi::return_());
     Ok((ins, rel, FRAME_SIZE))
+}
+
+/// bug-1137: the message a key-store failure raises `ErrTlsFailed` with, in place of
+/// the generic TLS one: a Windows TLS server needs the user's profile loaded.
+pub(crate) const KEYSTORE_MESSAGE: &str = "TLS server key could not be stored in the user's \
+     key store: a Windows TLS server (tls::listen, http::serverSSL) needs the user's \
+     profile loaded, so it must run as a logged-in user.";
+/// Its `mfb.string.v1` data object (see `gen_schannel::data_objects`).
+pub(crate) const KEYSTORE_MESSAGE_SYMBOL: &str = "_mfb_tls_str_keystore";
+
+/// [`emit_fail`] for `ErrTlsFailed` with [`KEYSTORE_MESSAGE`] as the message.
+fn emit_fail_keystore(
+    symbol: &str,
+    ins: &mut Vec<CodeInstruction>,
+    rel: &mut Vec<CodeRelocation>,
+    done: &str,
+) {
+    let (code, _) = crate::codegen::registry::runtime_error_emission("ErrTlsFailed")
+        .expect("ErrTlsFailed is an errorCode constant");
+    ins.extend([
+        abi::move_immediate(RESULT_VALUE_REGISTER, "Integer", code),
+        abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_ERR_TAG),
+    ]);
+    crate::codegen::memory::data::data_objects::push_error_message_address(
+        symbol,
+        KEYSTORE_MESSAGE_SYMBOL,
+        ins,
+        rel,
+    );
+    ins.push(abi::branch(done));
+}
+
+/// bug-864: store the server key -- RSA or EC alike -- in the user's key store and bind
+/// it to the certificate. `pkcs8_off` holds the PKCS#8 key list.
+///
+/// The key is imported as a NAMED, persisted key in the Microsoft Software Key Storage
+/// Provider under WORK.KEYNAME, and CERT_KEY_PROV_INFO names that provider and key
+/// (`dwProvType` 0 = CNG). That is the only key Schannel serves (measured on box 206:
+/// an ephemeral CNG handle and an in-memory PFX key both fail
+/// `AcquireCredentialsHandleW` with SEC_E_NO_CREDENTIALS). closeListener deletes it,
+/// and so does every failed listen after this point (`emit_listen_fail_key_cleanup`).
+///
+/// Opening the provider or importing the key failing is the key store refusing (no
+/// loaded profile, bug-1137): `keystore_fail`. Anything else is `fail`.
+#[allow(clippy::too_many_arguments)]
+fn emit_store_server_key(
+    symbol: &str,
+    work_off: usize,
+    pkcs8_off: usize,
+    p8_off: usize,
+    p8_len_off: usize,
+    pid_off: usize,
+    fail: &str,
+    keystore_fail: &str,
+    imports: &HashMap<String, String>,
+    platform: &dyn CodegenPlatform,
+    ins: &mut Vec<CodeInstruction>,
+    rel: &mut Vec<CodeRelocation>,
+    vregs: &mut Vregs,
+) -> Result<(), String> {
+    let view = [vregs.next(), vregs.next(), vregs.next(), vregs.next(), vregs.next(), vregs.next()];
+    ins.push(abi::load_u64(view[0], abi::stack_pointer(), pkcs8_off));
+    push_write_payload_view(
+        ins, false, view[0], view[1], view[2], view[3], view[4], view[5], p8_len_off, p8_off, fail,
+    );
+    win_call(symbol, "GetCurrentProcessId", 0, false, imports, platform, ins, rel)?;
+    ins.push(abi::store_u64(abi::return_register(), abi::stack_pointer(), pid_off));
+    emit_key_name(symbol, work_off, pid_off, ins, vregs);
+    let v9 = vregs.next();
+    let v10 = vregs.next();
+    // NCryptOpenStorageProvider(&WORK.NPROV, MS_KEY_STORAGE_PROVIDER, 0) == ERROR_SUCCESS
+    ins.extend([
+        abi::load_u64(v10, abi::stack_pointer(), work_off),
+        abi::add_immediate(abi::return_register(), v10, stl::NPROV),
+    ]);
+    wide_addr(symbol, abi::c_arg(1), MS_KSP_NAME, ins, rel);
+    ins.push(abi::move_immediate(abi::c_arg(2), "Integer", "0"));
+    win_call(symbol, "NCryptOpenStorageProvider", 3, true, imports, platform, ins, rel)?;
+    ins.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_ne(keystore_fail),
+        // NCryptBuffer { cbBuffer = KEYNAME bytes, BufferType = PKCS_KEY_NAME,
+        //   pvBuffer = &WORK.KEYNAME }; NCryptBufferDesc { 0, 1, &NBUF }.
+        abi::load_u64(v10, abi::stack_pointer(), work_off),
+        abi::move_immediate(v9, "Integer", &KEYNAME_BYTES.to_string()),
+        abi::store_u32(v9, v10, stl::NBUF),
+        abi::move_immediate(v9, "Integer", NCRYPTBUFFER_PKCS_KEY_NAME),
+        abi::store_u32(v9, v10, stl::NBUF + 4),
+        abi::add_immediate(v9, v10, stl::KEYNAME),
+        abi::store_u64(v9, v10, stl::NBUF + 8),
+        abi::store_u32(abi::ZERO, v10, stl::NDESC),
+        abi::move_immediate(v9, "Integer", "1"),
+        abi::store_u32(v9, v10, stl::NDESC + 4),
+        abi::add_immediate(v9, v10, stl::NBUF),
+        abi::store_u64(v9, v10, stl::NDESC + 8),
+        // NCryptImportKey(hProv, 0, L"PKCS8_PRIVATEKEY", &NDESC, &WORK.NKEY, blob, cb,
+        //   NCRYPT_OVERWRITE_KEY_FLAG) == ERROR_SUCCESS. Named, so the import itself
+        //   persists and finalizes it.
+        abi::load_u64(abi::return_register(), v10, stl::NPROV),
+        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
+    ]);
+    wide_addr(symbol, abi::c_arg(2), NCRYPT_PKCS8_BLOB, ins, rel);
+    ins.extend([
+        abi::load_u64(v10, abi::stack_pointer(), work_off),
+        abi::add_immediate(abi::c_arg(3), v10, stl::NDESC),
+        abi::add_immediate(abi::c_arg(4), v10, stl::NKEY),
+        abi::load_u64(abi::c_arg(5), abi::stack_pointer(), p8_off),
+        abi::load_u64(abi::c_arg(6), abi::stack_pointer(), p8_len_off),
+        abi::move_immediate(abi::c_arg(7), "Integer", NCRYPT_OVERWRITE_KEY_FLAG),
+    ]);
+    win_call(symbol, "NCryptImportKey", 8, true, imports, platform, ins, rel)?;
+    ins.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_ne(keystore_fail),
+    ]);
+    // CRYPT_KEY_PROV_INFO { pwszContainerName=&KEYNAME;
+    //   pwszProvName=MS_KEY_STORAGE_PROVIDER; dwProvType=0 (CNG); dwFlags=0;
+    //   cProvParam=0; rgProvParam=NULL; dwKeySpec=0 }. The block init zeroed the rest.
+    ins.extend([
+        abi::load_u64(v10, abi::stack_pointer(), work_off),
+        abi::add_immediate(v9, v10, stl::KEYNAME),
+        abi::store_u64(v9, v10, stl::KPI),
+    ]);
+    wide_addr(symbol, v9, MS_KSP_NAME, ins, rel);
+    ins.extend([
+        abi::load_u64(v10, abi::stack_pointer(), work_off),
+        abi::store_u64(v9, v10, stl::KPI + 8),
+        // CertSetCertificateContextProperty(cert, CERT_KEY_PROV_INFO_PROP_ID=2, 0, &kpi)
+        abi::load_u64(abi::return_register(), v10, stl::CERTPTR),
+        abi::move_immediate(abi::c_arg(1), "Integer", "2"),
+        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
+        abi::add_immediate(abi::c_arg(3), v10, stl::KPI),
+    ]);
+    win_call(symbol, "CertSetCertificateContextProperty", 4, false, imports, platform, ins, rel)?;
+    ins.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_eq(fail), // BOOL FALSE
+    ]);
+    Ok(())
+}
+
+/// bug-864: undo a stored server key when `tls::listen` fails after storing it (a later
+/// CertSetCertificateContextProperty or AcquireCredentialsHandleW failure). Mirrors
+/// closeListener's teardown, each step guarded on the handle it needs:
+/// `NCryptDeleteKey` (which also frees the handle) when the import succeeded, then
+/// `NCryptFreeObject` on the provider when it was opened. WORK itself is NULL until it
+/// is allocated, which skips everything. `tag` keeps the labels of each emission apart.
+#[allow(clippy::too_many_arguments)]
+fn emit_listen_fail_key_cleanup(
+    symbol: &str,
+    tag: &str,
+    work_off: usize,
+    imports: &HashMap<String, String>,
+    platform: &dyn CodegenPlatform,
+    ins: &mut Vec<CodeInstruction>,
+    rel: &mut Vec<CodeRelocation>,
+    vregs: &mut Vregs,
+) -> Result<(), String> {
+    let v9 = vregs.next();
+    let done = format!("{symbol}_{tag}_fk_done");
+    let no_nkey = format!("{symbol}_{tag}_fk_no_nkey");
+    ins.extend([
+        abi::load_u64(v9, abi::stack_pointer(), work_off),
+        abi::compare_immediate(v9, "0"),
+        abi::branch_eq(&done),
+        abi::load_u64(abi::return_register(), v9, stl::NKEY),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_eq(&no_nkey),
+        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
+    ]);
+    win_call(symbol, "NCryptDeleteKey", 2, true, imports, platform, ins, rel)?;
+    ins.extend([
+        abi::label(&no_nkey),
+        abi::load_u64(v9, abi::stack_pointer(), work_off),
+        abi::load_u64(abi::return_register(), v9, stl::NPROV),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_eq(&done),
+    ]);
+    win_call(symbol, "NCryptFreeObject", 1, true, imports, platform, ins, rel)?;
+    ins.push(abi::label(&done));
+    Ok(())
 }

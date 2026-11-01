@@ -48,7 +48,8 @@ does there; a filter that refuses that call with a permission error instead
 raises `ErrAccessDenied`.
 
 A `relPath` is therefore refused when it is absolute, contains a `..` component,
-or traverses a symbolic link at any component. `relPath` is always interpreted
+or traverses a symbolic link at any component, even a link whose target is
+itself inside `root`. On Windows a directory junction counts as a symbolic link. `relPath` is always interpreted
 relative to `root`, never to the process working directory. A `.` component is
 passed through unchanged; only an exact `..` component is rejected, so `..b` and
 `...` are ordinary names. A `relPath` that names a directory, including `.`,

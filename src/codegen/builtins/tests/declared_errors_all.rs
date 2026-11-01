@@ -660,13 +660,29 @@ const THREAD_PROPAGATING: &[(&str, Propagating)] = &[
     ),
 ];
 
+/// bug-1121: `thread::transfer` of an `fs::File` drains the handle's output
+/// buffer at the CALL SITE (`emit_transfer_file_drain` in
+/// `cleanup/thread/builder_thread_cleanup.rs`), before the transfer helper this
+/// sweep lowers, and a failed drain raises `ErrWriteFailed` there. The helper
+/// body is resource-type-blind, so the raise is real but outside what the sweep
+/// measures.
+const THREAD_DECLARED_EXTRA: &[(&str, &str, &str)] = &[(
+    "transfer",
+    "ErrWriteFailed",
+    "call-site File drain, builder_thread_cleanup.rs::emit_transfer_file_drain",
+)];
+
 #[test]
 fn every_thread_member_declares_exactly_the_errors_its_lowering_raises() {
-    assert_package_declares_exactly_the_errors_its_lowering_raises(
+    assert_package_declares_exactly_the_errors_its_lowering_raises_on(
         "thread",
         THREAD_RAISES_NOTHING,
         THREAD_PROPAGATING,
         NONE_U,
+        NONE_U,
+        THREAD_DECLARED_EXTRA,
+        &[],
+        &[],
         1,
     );
 }

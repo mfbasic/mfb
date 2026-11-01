@@ -1388,7 +1388,7 @@ impl plan::NativePlanPlatform for Platform {
                 // bug-623 D: plus `calloc`/`free`, which carry the Network.framework
                 // ctx blocks on the C heap (`gen_macos::CTX_SIZE`).
                 let mut symbols = vec!["_dlopen", "_dlsym", "___error", "_calloc", "_free"];
-                if call == "tls.listen" {
+                if call == "tls.listenKey" {
                     symbols.extend(["_open", "_read", "_lseek", "_close"]);
                     // bug-885: `inet_pton` checks whether `host` is already a
                     // numeric IPv4 literal; if not, it is resolved with

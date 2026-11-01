@@ -37,33 +37,70 @@ fn read_rejects_nonpositive_maxbytes() {
     reads_reject_invalid_maxbytes();
 }
 
-// bug-461: the Schannel `tls::listen` accepted only a PKCS#8 private key.
+// bug-461 pinned that the Schannel listener accepted a PKCS#1 key as well as PKCS#8,
+// by the labels of its CryptoAPI fallback (`key_pkcs1` / `key_decoded`). bug-864
+// moved the decision out of every backend: `__tls_listen` (MFBASIC) reads either
+// encoding and hands `listenKey` one PKCS#8 `PrivateKeyInfo` for RSA and EC alike,
+// so the Windows half of bug-461's contract is now "one import, of the PKCS#8 blob,
+// whatever the file's encoding" -- pinned here. The encoding side is proven at run
+// time by `tests/net/rt_tls_listen_key_formats.rs` (PKCS#1 and PKCS#8 served), and
+// the Windows handshake on box 206 (bug doc).
 //
-// The key load unwrapped PKCS#8 (`CryptDecodeObjectEx(PKCS_PRIVATE_KEY_INFO=44)`)
-// and jumped to the shared failure exit when that returned FALSE -- which is
-// exactly what a traditional PKCS#1 `-----BEGIN RSA PRIVATE KEY-----` does. That
-// is the form `openssl rsa -traditional` emits, and the resulting `7-707-0008`
-// says nothing about key encoding. macOS and the OpenSSL backend both accept
-// either form, so this was the one platform where a portable PEM did not exist.
-//
-// The fallback is control flow, so it is pinned by its labels: the PKCS#8 unwrap
-// must branch to a PKCS#1 path rather than to failure, and both must join at one
-// `PKCS_RSA_PRIVATE_KEY` decode. Execution proof is Windows-only (box 2230).
+// bug-864 also requires that the stored key is never left behind: every failure
+// exit after the import deletes it (`NCryptDeleteKey`), and a key-store refusal
+// raises the bug-1137 message rather than the generic one.
 #[test]
-fn listen_accepts_a_pkcs1_key_not_only_pkcs8() {
+fn listen_imports_every_key_as_one_named_cng_pkcs8_key() {
     mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
     let imports = HashMap::new();
-    let (ins, _rel, _slots) =
+    let (ins, rel, _slots) =
         lower_tls_listen("t_listen", &imports, &TestPlatform).expect("lower schannel tls::listen");
-    let has_label = |name: &str| ins.iter().any(|i| i.get("name").as_deref() == Some(name));
+    let calls = |name: &str| {
+        let target = format!("_{name}");
+        ins.iter()
+            .filter(|i| i.get("target").as_deref() == Some(target.as_str()))
+            .count()
+    };
+    assert_eq!(
+        calls("NCryptImportKey"),
+        1,
+        "one key import, for every key type"
+    );
+    for gone in [
+        "CryptDecodeObjectEx",
+        "CryptImportKey",
+        "CryptAcquireContextW",
+    ] {
+        assert_eq!(
+            calls(gone),
+            0,
+            "{gone}: the CryptoAPI RSA-only key path is gone"
+        );
+    }
     assert!(
-        has_label("t_listen_key_pkcs1"),
-        "the PKCS#8 unwrap must fall back to treating the DER as PKCS#1 rather than \
-         failing the call (bug-461)"
+        rel.iter().any(|r| r.to == sym(NCRYPT_PKCS8_BLOB)),
+        "the import must name the PKCS#8 blob type"
+    );
+    // One cleanup per failure exit that can follow the import (the generic
+    // ErrTlsFailed exit and the key-store exit).
+    assert_eq!(
+        calls("NCryptDeleteKey"),
+        2,
+        "every failed listen deletes a stored key"
     );
     assert!(
-        has_label("t_listen_key_decoded"),
-        "both key encodings must join at one PKCS_RSA_PRIVATE_KEY decode (bug-461)"
+        rel.iter().any(|r| r.to == KEYSTORE_MESSAGE_SYMBOL),
+        "bug-1137: a key-store refusal raises the profile message"
+    );
+    let (close, _rel, _slots) =
+        lower_tls_close_listener("t_close", &imports, &TestPlatform).expect("lower closeListener");
+    assert_eq!(
+        close
+            .iter()
+            .filter(|i| i.get("target").as_deref() == Some("_NCryptDeleteKey"))
+            .count(),
+        1,
+        "closeListener deletes the listener's stored key"
     );
 }
 

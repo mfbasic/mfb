@@ -280,10 +280,11 @@ pub(super) fn module_data_objects(
                 );
             }
             // The Windows TLS data objects are the Schannel package-name wide
-            // string (plan-47-J).
+            // string (plan-47-J), plus the server key import's (bug-864).
             PlatformFamily::Windows => {
-                let _ = tls_server;
-                data_objects.extend(crate::codegen::builtins::tls::gen_schannel::data_objects());
+                data_objects.extend(crate::codegen::builtins::tls::gen_schannel::data_objects(
+                    tls_server,
+                ));
             }
         }
     }

@@ -911,6 +911,11 @@ fn a_return_from_a_while_with_a_condition_temp_frees_every_block() {
 /// fix none of these was ever closed: each iteration leaked the record (and the open
 /// descriptor, or the running worker). Growth 0 between 50 and 100 iterations means
 /// every one of them was dropped, since the record is freed only after its close.
+///
+/// Each thread shape waits for its worker before the handle drops (bug-1131): a dropped
+/// RUNNING handle detaches its worker, which keeps its `maxThreads` place until it
+/// finishes (`mfb spec language threads` §16), so a start-and-drop loop of 100 against
+/// the default cap of 10 may legitimately fail under load.
 #[cfg(unix)]
 #[test]
 fn a_resource_temporary_in_a_container_is_closed() {
@@ -941,7 +946,7 @@ FUNC main() AS Nothing\n  MUT total AS Integer = 0\n  MUT i AS Integer = 0\n  WH
     let thread_shapes = [
         (
             "b695_thread_pool",
-            "    MUT pool AS List OF RES Thread OF Integer TO Integer = []\n    pool = collections::append(pool, thread::start(work, 1))\n    total = total + len(pool)\n",
+            "    MUT pool AS List OF RES Thread OF Integer TO Integer = []\n    pool = collections::append(pool, thread::start(work, 1))\n    FOR EACH t IN pool\n      total = total + thread::waitFor(t)\n    NEXT\n",
         ),
         (
             "b695_thread_record",

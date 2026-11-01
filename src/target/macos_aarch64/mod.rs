@@ -316,7 +316,7 @@ impl NativeBackend for Backend {
                 "net.pingAddr",
                 "tls.connect",
                 "tls.connectAddr",
-                "tls.listen",
+                "tls.listenKey",
                 "tls.accept",
                 "tls.read",
                 "tls.write",

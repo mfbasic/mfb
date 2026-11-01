@@ -272,8 +272,20 @@ fn every_tls_member_declares_the_errors_its_lowering_raises() {
                     "ErrTlsFailed",
                 ],
             ),
+            // bug-864 (owner ruling 2026-10-31): a key of an unsupported type raises
+            // ErrUnsupported, decided by `__tls_listen` before `listenKey` runs.
             (
                 "listen(String, Integer, String, String, Integer)",
+                &[
+                    "ErrAddressInvalid",
+                    "ErrNetworkFailed",
+                    "ErrOutOfMemory",
+                    "ErrTlsFailed",
+                    "ErrUnsupported",
+                ],
+            ),
+            (
+                "listenKey(String, Integer, String, Integer, List OF Byte, List OF Byte, Integer)",
                 &[
                     "ErrAddressInvalid",
                     "ErrNetworkFailed",

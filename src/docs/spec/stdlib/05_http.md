@@ -278,7 +278,11 @@ A program binds a listener and drives its own accept loop:
 
 `http::server` returns the `tcp::Listener` directly (no wrapper resource);
 `http::serverSSL` returns a `tls::Listener` owning the bound socket and the
-loaded PEM certificate + key, and works on both Linux and macOS.
+loaded PEM certificate + key, and works on Linux, macOS and Windows. It is
+`tls::listen` with its arguments reordered, so it accepts exactly the server keys
+`tls::listen` does and raises `ErrUnsupported` for any other key type; see
+`./mfb spec stdlib transports` (TLS specifics), which also states the Windows
+logged-in-profile requirement.
 `http::handleRequest` is overloaded by listener type — both feed one shared
 parse/match/dispatch/emit core — and accepts one connection per call. Once a
 connection is accepted, it is crash-proof: a failing handler becomes a `500`

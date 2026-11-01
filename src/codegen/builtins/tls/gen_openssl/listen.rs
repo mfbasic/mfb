@@ -4,8 +4,13 @@
 use super::*;
 
 // ---------------------------------------------------------------------------
-// tls.listen
+// tls.listenKey (the native half of tls::listen; bug-864)
 // ---------------------------------------------------------------------------
+
+/// `EVP_PKEY_RSA` / `EVP_PKEY_EC` (`openssl/evp.h`, the `NID_rsaEncryption` /
+/// `NID_X9_62_id_ecPublicKey` values; stable across OpenSSL 1.1 and 3).
+const EVP_PKEY_RSA: &str = "6";
+const EVP_PKEY_EC: &str = "408";
 
 pub(crate) fn lower_tls_listen_openssl(
     symbol: &str,
@@ -20,20 +25,25 @@ pub(crate) fn lower_tls_listen_openssl(
     const HOST_OFFSET: usize = 8;
     const PORT_OFFSET: usize = 16;
     const CERT_OFFSET: usize = 24;
-    const KEY_OFFSET: usize = 32;
+    // bug-864: `keyKind` (0 = not a readable key) and the `legacy` key list: PKCS#1
+    // or SEC1-with-[0] DER from `__tls_listen`, which OpenSSL decodes by key type.
+    const KIND_OFFSET: usize = 32;
     const BACKLOG_OFFSET: usize = 40;
     const RES_OFFSET: usize = 48; // addrinfo*
     const FD_OFFSET: usize = 56;
     const HOSTCSTR_OFFSET: usize = 64;
     const ONE_OFFSET: usize = 72; // SO_REUSEADDR option value
     const CERTCSTR_OFFSET: usize = 80;
-    const KEYCSTR_OFFSET: usize = 88;
+    const LEGACY_OFFSET: usize = 88;
     const HANDLE_OFFSET: usize = 96;
     const FNPTR_OFFSET: usize = 104;
     const CTX_OFFSET: usize = 112;
     const HINTS_OFFSET: usize = 128; // 128..176
     const SERVICE_OFFSET: usize = 176; // getaddrinfo service: NULL, or &SERVICE_STR
     const SERVICE_STR_OFFSET: usize = 184; // the C string "0" for the bind-all path
+    const KEYPTR_OFFSET: usize = 192; // the `legacy` list's bytes
+    const KEYLEN_OFFSET: usize = 200; // and their count
+    const _: () = assert!(KEYLEN_OFFSET + 8 <= FRAME_SIZE);
 
     let null_host = format!("{symbol}_null_host");
     let resolved = format!("{symbol}_resolved");
@@ -51,23 +61,25 @@ pub(crate) fn lower_tls_listen_openssl(
     let mut instructions: Vec<CodeInstruction> = Vec::new();
     let mut relocations = Vec::new();
 
-    // bug-575: the host, the certificate path and the key path are all copied into
-    // arena C-strings for `getaddrinfo` / `SSL_CTX_use_*_file`, and none of them is
-    // handed back — `tls::listen` leaked all three. The host scratch in particular
+    // bug-575: the host and the certificate path are copied into arena C-strings
+    // for `getaddrinfo` / `SSL_CTX_use_certificate_chain_file`, and neither was
+    // handed back — `tls::listen` leaked them (and the key path, before bug-864 made
+    // the key a byte list). The host scratch in particular
     // MUST be declared here rather than at its `emit_cstring`: the empty-host
     // bind-all path branches to `null_host` and jumps straight past the marshalling,
     // so the release at `done` would otherwise free an undefined vreg.
     let host_scratch = HelperScratch::declare(&mut vregs, &mut instructions);
     let cert_scratch = HelperScratch::declare(&mut vregs, &mut instructions);
-    let key_scratch = HelperScratch::declare(&mut vregs, &mut instructions);
 
-    // x0 = host; x1 = port; x2 = certPath; x3 = keyPath; x4 = backlog.
+    // x0 = host; x1 = port; x2 = certPath; x3 = keyKind; x4 = pkcs8 (Windows');
+    // x5 = legacy; x6 = backlog.
     instructions.extend([
         abi::store_u64(abi::return_register(), abi::stack_pointer(), HOST_OFFSET),
         abi::store_u64(abi::c_arg(1), abi::stack_pointer(), PORT_OFFSET),
         abi::store_u64(abi::c_arg(2), abi::stack_pointer(), CERT_OFFSET),
-        abi::store_u64(abi::c_arg(3), abi::stack_pointer(), KEY_OFFSET),
-        abi::store_u64(abi::c_arg(4), abi::stack_pointer(), BACKLOG_OFFSET),
+        abi::store_u64(abi::c_arg(3), abi::stack_pointer(), KIND_OFFSET),
+        abi::store_u64(abi::c_arg(5), abi::stack_pointer(), LEGACY_OFFSET),
+        abi::store_u64(abi::c_arg(6), abi::stack_pointer(), BACKLOG_OFFSET),
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid (the `resolve_fail`
     // arm), refused before getaddrinfo/socket exactly as tcp::listen does.
@@ -247,17 +259,6 @@ pub(crate) fn lower_tls_listen_openssl(
         &mut relocations,
         &mut vregs,
     );
-    emit_cstring(
-        symbol,
-        "key",
-        KEY_OFFSET,
-        KEYCSTR_OFFSET,
-        &alloc_fail_fd,
-        &key_scratch,
-        &mut instructions,
-        &mut relocations,
-        &mut vregs,
-    );
     emit_dlopen_libssl(
         &mut EmitCtx {
             symbol,
@@ -360,7 +361,39 @@ pub(crate) fn lower_tls_listen_openssl(
         abi::compare_immediate(abi::c_return(0), "1"),
         abi::branch_ne(&ctx_fail),
     ]);
-    // SSL_CTX_use_PrivateKey_file(ctx, keyCstr, SSL_FILETYPE_PEM = 1) == 1
+    // bug-864: the key. `keyKind` 0 is a file `__tls_listen` could not read as a key,
+    // which fails here, where loading it would have, exactly as it always did.
+    // Otherwise SSL_CTX_use_PrivateKey_ASN1(EVP_PKEY_RSA | EVP_PKEY_EC, ctx, der,
+    // len) == 1 over the `legacy` list: the key in its algorithm's own structure,
+    // which that call decodes by type.
+    let key_rsa = format!("{symbol}_key_rsa");
+    let key_typed = format!("{symbol}_key_typed");
+    let view = [
+        vregs.next(),
+        vregs.next(),
+        vregs.next(),
+        vregs.next(),
+        vregs.next(),
+    ];
+    instructions.extend([
+        abi::load_u64(view[0], abi::stack_pointer(), KIND_OFFSET),
+        abi::compare_immediate(view[0], "0"),
+        abi::branch_eq(&ctx_fail),
+        abi::load_u64(view[0], abi::stack_pointer(), LEGACY_OFFSET),
+    ]);
+    crate::codegen::memory::marshal::write_payload::push_write_payload_view(
+        &mut instructions,
+        false,
+        view[0],
+        view[1],
+        view[2],
+        view[3],
+        view[4],
+        v11,
+        KEYLEN_OFFSET,
+        KEYPTR_OFFSET,
+        &ctx_fail,
+    );
     emit_dlsym(
         &mut EmitCtx {
             symbol,
@@ -370,14 +403,25 @@ pub(crate) fn lower_tls_listen_openssl(
             relocations: &mut relocations,
         },
         HANDLE_OFFSET,
-        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_PrivateKey_ASN1",
         FNPTR_OFFSET,
         &ctx_fail,
     )?;
     instructions.extend([
-        abi::load_u64(abi::return_register(), abi::stack_pointer(), CTX_OFFSET),
-        abi::load_u64(abi::c_arg(1), abi::stack_pointer(), KEYCSTR_OFFSET),
-        abi::move_immediate(abi::c_arg(2), "Integer", "1"),
+        abi::load_u64(v10, abi::stack_pointer(), KIND_OFFSET),
+        abi::compare_immediate(
+            v10,
+            crate::codegen::builtins::tls::func_listen::KEY_KIND_RSA,
+        ),
+        abi::branch_eq(&key_rsa),
+        abi::move_immediate(abi::return_register(), "Integer", EVP_PKEY_EC),
+        abi::branch(&key_typed),
+        abi::label(&key_rsa),
+        abi::move_immediate(abi::return_register(), "Integer", EVP_PKEY_RSA),
+        abi::label(&key_typed),
+        abi::load_u64(abi::c_arg(1), abi::stack_pointer(), CTX_OFFSET),
+        abi::load_u64(abi::c_arg(2), abi::stack_pointer(), KEYPTR_OFFSET),
+        abi::load_u64(abi::c_arg(3), abi::stack_pointer(), KEYLEN_OFFSET),
         abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
         abi::branch_link_register(&v9),
         abi::compare_immediate(abi::c_return(0), "1"),
@@ -569,7 +613,7 @@ pub(crate) fn lower_tls_listen_openssl(
     instructions.push(abi::label(&done));
     emit_helper_scratch_release(
         symbol,
-        &[host_scratch, cert_scratch, key_scratch],
+        &[host_scratch, cert_scratch],
         &mut vregs,
         &mut instructions,
         &mut relocations,

@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-26)
+## Phases (bug-staging-27)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -39,12 +39,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   and refused P-521 etc. Owner ruled 2026-10-31 (doc): MFBASIC helper, supported set = what every target
   serves (measured). Redo in phase 7, together with 1137 (same Windows key import: use an ephemeral key).
 * Phase 6: 1112, 1108, 1009 + 1010 + 1011, 847, 1022 - on main (bf664e651).
-* **Phase 7 (bug-staging-26, list fixed 2026-10-31):** 1138 (phase 6's regression, first), 1114, 1119, 1107 + 1068 (one fix: same cause, measured), 1131. Nothing else joins it.
-  1131 left phase 7 (2026-10-31): the spec says a dropped running handle detaches and keeps its place until it
-  finishes (language §16; threading control-block); the bug asks the opposite. Waits for the owner.
-  864 + 1137 left phase 7 (2026-10-31): Schannel did not serve from an ephemeral key over ssh (measured);
-  waits for the owner and a console logon on box 206 (their docs).
-* Phase 8 (next): the next MED rows in table order (1120, 1121, 1124, 1115, ...).
+* Phase 7: 1138, 1107 + 1068, 1114, 1119 - on main (edd13ef4e).
+* **Phase 8 (bug-staging-27, list fixed 2026-10-31):** 1131 (owner: fix the test, keep the spec), 864 + 1137 (owner:
+  measure every key type on all three platforms first, report the table; 1137 documented as a Windows limitation),
+  1120, 1121, 1124. Nothing else joins it.
+  Owner 2026-10-31 (unprompted): 1147 (HIGH, Windows file handles) and 1124 (448 -> ErrAccessDenied) rejoin phase 8.
+* Phase 9 (next): the next MED rows in table order (1115, 1038, 1039, 1136, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -128,8 +128,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 864    | MED      | `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS |
-| [ ]  | 1137   | MED      | Windows `tls::listen` fails with ErrTlsFailed for every key (RSA included) outside an interactive logon: the key goes into a persisted user key store an ssh or service logon cannot open (fix with 864's Windows half) |
 | [ ]  | 871    | LOW      | `crypto::hmac(crypto::Hash.SHA1, key, "text")` reports CRYPTO_SHA1_INSECURE — the String-data overload misses the sound-use exemption |
 | [ ]  | 1133   | LOW      | Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks (256 KiB + LocalAlloc per listen) |
 
@@ -140,8 +138,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 980    | SECURITY | the HTTP chunked decoder accepts framing llhttp (and RFC 9112) rejects (builds on 859's rule) |
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
-| [ ]  | 1131   | MED      | a dropped `RES Thread` handle can still count against `maxThreads`: start-drop-start in a loop fails `7-705-0029` under load (flaky `rt_scope_drop_leaks` b695_thread_pool) |
 | [ ]  | 1141   | LOW      | `tls_accept_bounds_the_whole_handshake` can lose its one `tls::accept` to another local process probing new loopback ports (flake: 77070008 vs 77050008) |
+| [ ]  | 1146   | MED      | Windows TLS uses the legacy `SCHANNEL_CRED`, so `tls::listen` (measured) and `tls::connect` (code) never negotiate TLS 1.3; macOS and Linux do |
 | [ ]  | 865    | LOW      | http server emits the handler's stale reason phrase (`418 OK` from the spec's own teapot example) and any status integer verbatim (`HTTP/1.1 -5 OK`, `1000`, `0`) |
 | [ ]  | 866    | LOW      | `http` route `:name` binds an empty segment — `/t/:id` matches `/t//` with `id = ""` |
 | [ ]  | 867    | LOW      | the http server's 8 KiB-line and 100-field caps are enforced only after the head is complete |
@@ -154,9 +152,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1120   | MED      | `fs::deleteDirectory` goes through a directory symbolic link: `link/` removes the target dir; Windows removes the link |
-| [ ]  | 1121   | MED      | `thread::transfer` of a buffered `fs::File` drops the bytes still in its buffer |
-| [ ]  | 1124   | MED      | Windows `fs::openWithin` follows a symbolic link that stays inside `root` (other hosts refuse any link) |
 | [ ]  | 892    | LOW      | fs::readAll / fs::readAllBytes raise ErrReadFailed after fs::seek past end of file |
 | [ ]  | 893    | LOW      | fs::canonicalPath / fs::isWithin accept "file/" and "file/.." on macOS but raise ErrInvalidPath on Linux |
 | [ ]  | 1122   | LOW      | `fs::isWithin`'s `child` parameter is aliased `parent`, the opposite of what it names |
@@ -307,7 +302,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1059   | MED      | two GPU text tests in `rt_canvas_font` fail with main's compiler on the development Mac (6 of 6 runs on 2026-10-11; they passed in the batch 20 gate hours earlier, 5 of 5 times on 2026-10-12, and all 61 tests pass at main `9494e20a3` on 2026-10-31; cause not traced; the same two tests as bug-1024, closed in `bugs/completed/`) |
-| [ ]  | 1139   | LOW      | `rt_http_close_delimited_body` fails all five tests intermittently: the client cannot connect to the test's own loopback listener (fails on 51325db61 too) |
+| [ ]  | 1148   | LOW      | acceptance fixture `bug185_accept_timeout` fails when a local port probe connects to its listener (1/20 on main fbda50c37) |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
 | [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |

@@ -30,9 +30,13 @@ into the two `sin_port` bytes of the resolved address, so a `port` outside
 `certPath` and `keyPath` are filesystem paths to PEM files: the certificate
 chain (leaf certificate first, then any intermediates) and the matching private
 key. The pair is loaded once, when the listener is created, into a server TLS
-context that every accepted connection reuses. On Linux the context is an
+context that every accepted connection reuses. The key may be RSA (PKCS#8 or
+PKCS#1) or EC on P-256 or P-384 (PKCS#8 or SEC1), on every platform; any other
+key type raises `ErrUnsupported`, exactly as `tls::listen` does (`mfb man tls
+listen` has the details, including why Windows needs the program to run as a
+logged-in user). On Linux the context is an
 OpenSSL `SSL_CTX` built from `TLS_server_method`, loaded with
-`SSL_CTX_use_certificate_chain_file` and `SSL_CTX_use_PrivateKey_file` and
+`SSL_CTX_use_certificate_chain_file` and `SSL_CTX_use_PrivateKey_ASN1` and
 cross-checked with `SSL_CTX_check_private_key`; the minimum protocol version is
 pinned to TLS 1.2, and a failure to pin it is itself an error rather than a
 silent downgrade. On macOS the PEM pair is imported through Security.framework
@@ -61,8 +65,9 @@ closes the connection. The server is single-threaded and blocking: one request i
 served at a time, in the caller's loop.
 
 An unusable `host`/`port` combination raises `ErrAddressInvalid`; a socket-level
-failure raises `ErrNetworkFailed`; a TLS setup failure (such as an unreadable or
-invalid certificate/key file) raises `ErrTlsFailed`. `ErrOutOfMemory` means the
+failure raises `ErrNetworkFailed`; a key of an unsupported type raises
+`ErrUnsupported`; a TLS setup failure (such as an unreadable or invalid
+certificate/key file) raises `ErrTlsFailed`. `ErrOutOfMemory` means the
 program ran out of memory."#;
 
 const EX: &str = r#"An HTTPS server sharing the same route list and loop shape as a plaintext one:
@@ -122,7 +127,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 super::fill("backlog", "Optional pending-connection queue hint passed to `listen()`. Defaults to `128`. Ignored on macOS, where Network.framework manages its own queue.", ParameterType::Integer, "128"),
             ],
             return_type: ParameterType::named(super::TLS_LISTENER_TYPE),
-            errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed"],
+            errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed", "ErrUnsupported"],
             body: Body::mfb(BODY, "__http_serverSSL"),
         }],
     });

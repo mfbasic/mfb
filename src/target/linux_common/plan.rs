@@ -820,7 +820,11 @@ impl LinuxPlan<'_> {
                 ];
                 if matches!(
                     call,
-                    "tls.connect" | "tls.close" | "tls.listen" | "tls.accept" | "tls.closeListener"
+                    "tls.connect"
+                        | "tls.close"
+                        | "tls.listenKey"
+                        | "tls.accept"
+                        | "tls.closeListener"
                 ) {
                     imports.push(self.libc_import("close", required_by));
                 }
@@ -860,7 +864,7 @@ impl LinuxPlan<'_> {
                         imports.push(self.libc_import(base, required_by));
                     }
                 }
-                if call == "tls.listen" {
+                if call == "tls.listenKey" {
                     // Resolve, bind, and listen the server socket
                     // (SO_REUSEADDR via setsockopt), mirroring net::listenTcp.
                     for base in [

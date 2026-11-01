@@ -614,9 +614,10 @@ pub(crate) fn lower_fs_open_within_helper(
     let linux = match platform.family() {
         PlatformFamily::Linux => true,
         PlatformFamily::MacOS => false,
-        // Windows reuses the lexical realpath (GetFullPathNameW) + plain-open flow;
-        // the symlink-escape refusal is enforced AFTER the open by
-        // `emit_verify_within` (plan-66-E), so it takes the non-Linux path here.
+        // Windows reuses the realpath + plain-open flow; the reparse-point and
+        // containment refusals are enforced AFTER the open by
+        // `emit_verify_nofollow` and `emit_verify_within` (plan-66-E, bug-1124),
+        // so it takes the non-Linux path here.
         PlatformFamily::Windows => false,
     };
     let windows = platform.family() == PlatformFamily::Windows;
@@ -991,11 +992,33 @@ pub(crate) fn lower_fs_open_within_helper(
         &done,
     )?;
     if windows {
-        // plan-66-E: the join opened, but CreateFileW may have followed a reparse
-        // point out of `root`. Verify containment against the root's own resolved
-        // path and refuse (ErrAccessDenied) on escape. `fd`/`root_cstr` are spilled
-        // vregs and survive the arena_alloc inside the verify hook.
+        // plan-66-E: the join opened, but CreateFileW follows reparse points. Two
+        // checks, both refusing with ErrAccessDenied:
+        // * bug-1124: a reparse point (symbolic link or junction) at ANY component
+        //   of the join is refused, even one that stays inside `root` — the same
+        //   whole-path check `openFileNoFollow` makes (`emit_verify_nofollow`: the
+        //   handle's final path must equal the join's lexical full path). The root
+        //   is already resolved, so only `relPath`'s components can differ.
+        // * containment: the handle's final path stays under the root's own
+        //   resolved path (`emit_verify_within`). This also catches a `relPath`
+        //   whose `\`-separated `..` the `/`-only component scan above passes and
+        //   the lexical full path collapses.
+        // `fd`/`c_path`/`root_cstr` are spilled vregs and survive the arena_alloc
+        // inside each verify hook.
+        let within_refuse = format!("{symbol}_win_within_refuse");
         instructions.extend([
+            abi::move_register(abi::c_arg(0), fd),
+            abi::move_register(abi::c_arg(1), c_path),
+        ]);
+        platform.emit_verify_nofollow(
+            symbol,
+            platform_imports,
+            &mut instructions,
+            &mut relocations,
+        )?;
+        instructions.extend([
+            abi::compare_immediate(abi::return_register(), "0"),
+            abi::branch_ne(&within_refuse),
             abi::move_register(abi::c_arg(0), &fd),
             abi::move_register(abi::c_arg(1), &root_cstr),
         ]);
@@ -1008,6 +1031,7 @@ pub(crate) fn lower_fs_open_within_helper(
         instructions.extend([
             abi::compare_immediate(abi::return_register(), "0"),
             abi::branch_eq(&within_ok),
+            abi::label(&within_refuse),
             abi::move_register(abi::return_register(), &fd),
         ]);
         platform.emit_close_file(

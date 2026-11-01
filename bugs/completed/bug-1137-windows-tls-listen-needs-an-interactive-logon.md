@@ -5,8 +5,8 @@ Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness (Windows TLS server)
 
-Status: Open
-Regression Test: (proposed) the bug-864 key-format matrix (`tests/net/rt_tls_listen_key_formats.rs`) run on box 206 over plain ssh
+Status: Fixed (documented as a Windows limitation; bug-staging-27, bs27-agent-l, with bug-864)
+Regression Test: `gen_schannel_tests::listen_imports_every_key_as_one_named_cng_pkcs8_key` (the key-store failure raises the profile message); the bug-864 matrix on box 206
 
 Found by the bug-staging-25 coordinator while trying to prove bug-864 on box 206. Same place
 as bug-864's Windows half: fix them together (one key-import change).
@@ -91,3 +91,29 @@ Conclusions:
    `PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`) served all four. Attaching an `NCryptImportKey` handle does not.
 3. Windows serves RSA, P-256, P-384 and P-521; Ed25519 and RSA-PSS do not import. So P-521 is in the parity set if
    macOS and Linux serve it (Linux did at main; macOS not yet measured).
+
+## Owner ruling (2026-10-31)
+
+Document it: a Windows TLS server (`tls::listen`, `http::serverSSL`) needs the user's profile loaded (an interactive
+logon exists); the error says so. Close as a Windows limitation; no key-import change can fix it (measured, see above).
+Lands with bug-864's Windows key path.
+
+## Fix (bs27-agent-l, bug-staging-27, 2026-10-31)
+
+As ruled: documented, and the error says so. No key-import change can avoid the requirement
+(measured above and in bug-864's matrix: Schannel serves only a key in the user's key store).
+
+- The Windows listener now stores the key — RSA and EC alike — as a named CNG key in the user's
+  Microsoft Software Key Storage Provider (bug-864). When opening the provider
+  (`NCryptOpenStorageProvider`) or importing the key (`NCryptImportKey`) fails, `tls::listen` (and
+  `http::serverSSL`) raise `ErrTlsFailed` with the message `TLS server key could not be stored in the
+  user's key store: a Windows TLS server (tls::listen, http::serverSSL) needs the user's profile
+  loaded, so it must run as a logged-in user.` instead of the generic TLS message
+  (`gen_schannel_server.rs`: `KEYSTORE_MESSAGE`, `emit_fail_keystore`; the string is a server-only
+  data object in `gen_schannel::data_objects`). The key is deleted on that exit too.
+- `mfb spec stdlib transports` (TLS specifics) and `mfb man tls listen` / `mfb man http serverSSL`
+  state the requirement; `mfb spec stdlib http` links it.
+- Measured: box 206 over plain ssh with `test` logged in at the console — every supported key serves
+  (bug-864's run). NOT measured: the message itself at run time. It needs a session with no loaded
+  profile, and 206 has the console logon, so the one box run could not produce one. The exit is
+  pinned by the unit test above (its relocation to the message's data object).

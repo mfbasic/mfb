@@ -1,13 +1,12 @@
 # bug-864: `tls::listen` / `http::serverSSL` fail with ErrTlsFailed for an EC (P-256) PKCS#8 key on macOS
 
-Last updated: 2026-10-05
+Last updated: 2026-10-31
 Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness (owner-confirmed: add EC + Ed25519 PKCS#8 support, unwrap on macOS)
 
-Status: Open
-Coordinator note: repro measured by the review agent only; the coordinator did not re-run it.
-Regression Test: tests/rt-behavior/tls/tls-listen-ec-key-rt (to add, macOS)
+Status: Fixed (bug-staging-27, bs27-agent-l; with bug-1137)
+Regression Test: tests/net/rt_tls_listen_key_formats.rs (macOS + Linux); Windows proven on box 206 (below)
 
 ## Cause (coordinator, bug-staging-24)
 
@@ -329,3 +328,221 @@ Conclusions:
    `PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`) served all four. Attaching an `NCryptImportKey` handle does not.
 3. Windows serves RSA, P-256, P-384 and P-521; Ed25519 and RSA-PSS do not import. So P-521 is in the parity set if
    macOS and Linux serve it (Linux did at main; macOS not yet measured).
+
+## Owner ruling (2026-10-31): measure first
+
+Phase 8 starts with a MEASUREMENT step, no code: every candidate key type served by each OS's own TLS stack on
+macOS (Security/Network.framework), Linux (OpenSSL) and Windows (Schannel, box 206 with the console logon): RSA
+PKCS#1, RSA PKCS#8, RSA-PSS, EC P-256 / P-384 / P-521 in SEC1 and PKCS#8, Ed25519, Ed448. The owner sees the table
+(what works everywhere, what does not) before the implementation; the supported set is then exactly what works on
+all three (parity rule). Implementation as ruled: MFBASIC helper for classification/re-encoding; Windows key from an
+in-memory PFX (`PFXImportCertStore` + `PKCS12_NO_PERSIST_KEY`).
+
+## Measured key matrix (bs27-agent-j, 2026-10-31)
+
+Measurement only, no code changed. Every candidate key was served by each OS's own TLS server stack, called
+the way MFBASIC's listener calls it. "TLS1.2/1.3" means a client forced to that version completed the
+handshake and read the server's `pong`.
+
+Keys: `/tmp/bs27j/genkeys.sh /tmp/bs27j/keys` (openssl 3.6.2; self-signed, SAN `IP:127.0.0.1,DNS:localhost`,
+EKU serverAuth). The PKCS#1 and SEC1 files are the same key as the PKCS#8 file (`openssl rsa -traditional`,
+`openssl ec`). The SEC1 files carry `[0]` named-curve params and `[1]` pubkey (checked with `openssl asn1parse`).
+The macOS conversions are `rsa4096.p1.key` and `pss.p1.key`. `pss.p1.key` is the `-traditional` output with its
+`RSA-PSS PRIVATE KEY` label changed to `RSA PRIVATE KEY` (`openssl rsa -check` says "RSA key ok").
+Windows PFXs: `openssl pkcs12 -export -inkey <k>.p8.key -in <k>.crt -passout pass:x` (PBES2/AES-256-CBC). A
+PFX holds the key material, not the PEM encoding, so the Windows result is per key type. Each PKCS#1, SEC1 and
+PKCS#8 row shares one PFX.
+
+| key / encoding | macOS: imports as-is (`SecItemImport`, NULL fmt) | macOS: serves (after conversion) | Linux (OpenSSL 3.0.22): serves | Windows: serves, in-memory PFX (`PKCS12_NO_PERSIST_KEY`, the ruled route) | Windows control: serves, key persisted in user store | supported everywhere |
+| --- | --- | --- | --- | --- | --- | --- |
+| RSA-2048 PKCS#1 | yes (0) | yes, as-is: TLS1.2 + TLS1.3 | yes 1.2 + 1.3 | **no**: `AcquireCredentialsHandleW` `0x8009030E` SEC_E_NO_CREDENTIALS | yes 1.2 + 1.3 | only with a persisted Windows key |
+| RSA-2048 PKCS#8 | yes (0) | yes, as-is: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (same `0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| RSA-4096 PKCS#8 | yes (0) | yes, as-is (and as PKCS#1): 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| RSA-PSS PKCS#8 | no: `-25257` errSecUnknownFormat | **no**: PKCS#1 form imports and `SecIdentityCreate` succeeds, but every handshake fails `-9810` errSSLInternal (client: `write:errno=54`) | yes 1.2 + 1.3 | **no**: PFX import `0x80090005` NTE_BAD_DATA; CNG `NCryptImportKey(PKCS8_PRIVATEKEY)` `0x80090008` NTE_BAD_ALGID | no: `0x8009030D` SEC_E_UNKNOWN_CREDENTIALS | **no** |
+| EC P-256 SEC1 | yes (0) | yes, as-is: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-256 PKCS#8 | no: `-25257` | yes, as SEC1: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`; CNG PKCS#8 import ok, `ECDH_P256`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-384 SEC1 | yes (0) | yes, as-is: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-384 PKCS#8 | no: `-25257` | yes, as SEC1: 1.2 + 1.3 | yes 1.2 + 1.3 | **no** (`0x8009030E`; CNG import ok) | yes 1.2 + 1.3 | only with a persisted Windows key |
+| EC P-521 SEC1 | yes (0) | **partial**: TLS1.2 only, and only when the client does not pick ECDSA+SHA512. TLS1.3 fails 10/10: the client reports `tls_process_cert_verify:bad signature` on `ecdsa_secp521r1_sha512` (server `-9846`). TLS1.2 with `-sigalgs ECDSA+SHA512` fails 5/5 (`tls_process_key_exchange:bad signature`) | yes 1.2 + 1.3 | **no** (`0x8009030E`) | **partial**: TLS1.3 only. TLS1.2 fails "do not possess a common algorithm" (`Get-TlsEccCurve`: curve25519, NistP256, NistP384, no P-521) | **no** (no TLS version works on both macOS and Windows) |
+| EC P-521 PKCS#8 | no: `-25257` | as P-521 SEC1 | yes 1.2 + 1.3 | **no** (`0x8009030E`; CNG import ok) | as above | **no** |
+| Ed25519 PKCS#8 | no: `-25257` | **no**: no conversion target (Security.framework has no Ed25519 `SecKey` type, see above) | yes 1.2 + 1.3 | **no**: PFX import `0x80090005`; CNG `0x80090008` | no: `0x8009030D` | **no** |
+| Ed448 PKCS#8 | no: `-25257` | **no**: no conversion target | yes 1.2 + 1.3 | **no**: PFX import `0x80090005`; CNG `0x80090008` | no: `0x8009030D` | **no** |
+
+**Supported everywhere:** nothing through the ruled Windows route. If Windows uses a persisted key (main's
+approach, which needs a loaded user profile, bug-1137), the set is RSA-2048/RSA-4096 (PKCS#1 and PKCS#8) and
+EC P-256/P-384 (SEC1, plus PKCS#8 converted to SEC1 on macOS). P-521, RSA-PSS, Ed25519 and Ed448 do not work on
+all three targets under either route.
+
+Findings that change the earlier sections:
+1. **The in-memory PFX does not serve on Windows. The coordinator's conclusion 2 above was contaminated.**
+   `pfxprobe.ps1` runs flags 0 (persisted) and then flags 32 (`EphemeralKeySet`) on the same PFX in one process.
+   .NET Framework's SslStream caches the server credential per certificate inside the process, so the flags-32
+   run reused the flags-0 credential. Evidence: `order.ps1 p256 32,32` fails twice with "No credentials are
+   available". `order.ps1 p256 0,32` serves twice. `order.ps1 p384 32,0,32` gives fail, serve, serve. In a fresh
+   process, bs26h's own `p521.pfx` with flags 32 also fails. The raw SSPI probe (no .NET, MFBASIC's
+   `SCHANNEL_CRED` v4) shows the cause: `PFXImportCertStore(0x8000)` (also `0x8200` with `PKCS12_ALWAYS_CNG_KSP`)
+   leads to `AcquireCredentialsHandleW` = `0x8009030E` for every key type. `PFXImportCertStore(0)` (persisted)
+   gives `ACH ok; ASC OK`. Measured with `test` logged in at the console (`query session`: `console test 1 Active`).
+2. **macOS signs P-521 handshakes incorrectly with SHA-512.** OpenSSL rejects the CertificateVerify or
+   ServerKeyExchange signature as "bad signature" every time. Network.framework's own client (`cli.c`) also fails
+   TLS1.3 against it, with `-9824`. Positive controls: `openssl s_server` with the same `p521.sec1.key` serves
+   TLS1.3 with `ecdsa_secp521r1_sha512` and TLS1.2 with ECDSA+SHA512, and the client verifies both.
+   `SecKeyCreateSignature` with this key verifies under `openssl dgst -verify` for SHA-256, SHA-384 and SHA-512
+   (`sign.c`, 3 runs each). So the fault is in Apple's TLS signing path, not in the key or `SecKey`. The default
+   TLS1.2 handshake works only because OpenSSL offers `ecdsa_secp256r1_sha256` first.
+3. **Windows serves P-521 only over TLS1.3. Main's Windows listener cannot serve TLS1.3 at all.** Windows
+   leaves NistP521 out of the default ECC curve list. Main's `gen_schannel_server.rs` builds a `SCHANNEL_CRED` v4
+   pinned to `SP_PROT_TLS1_2_SERVER`. With that struct and grbit 0, a TLS1.3 client fails `0x80090331`
+   SEC_E_ALGORITHM_MISMATCH for every key (`rawsspi.ps1 <k> 0 0 12288`). The SslStream runs that did negotiate
+   TLS1.3 used .NET's own credential setup.
+4. RSA-PSS (id-RSASSA-PSS SPKI) is a Linux-only key. Windows cannot load it and macOS cannot serve it.
+
+Probes and exact commands (all files outside the repo; Windows copies in `C:\Users\test\bs27j`):
+- macOS 15.8.1 (24H32) aarch64: `/tmp/bs27j/macprobe/srv.c`. It makes MFBASIC's listener calls:
+  `SecItemImport(data, NULL, NULL, NULL, 0, NULL, NULL, &items)` for the cert and the key,
+  `SecIdentityCreate(NULL, cert, key)`, `sec_identity_create`, then `nw_parameters_create_secure_tcp` with
+  `sec_protocol_options_set_local_identity`, then `nw_listener`, and writes `pong`. Build:
+  `clang -O1 -o srv srv.c -framework Security -framework Network -framework CoreFoundation`. Run:
+  `/tmp/bs27j/macprobe/all.sh > /tmp/bs27j/macprobe/result.txt`. It calls `run.sh <label> <crt> <key> <port>`,
+  which uses brew `openssl s_client -connect 127.0.0.1:<port> -tls1_2|-tls1_3 -servername localhost -ign_eof`.
+  P-521 detail: `srv p521.crt p521.sec1.key 19651 25` with 10x `s_client -tls1_3` and 5x
+  `s_client -tls1_2 -sigalgs ECDSA+SHA512|SHA384|SHA256|SHA1`. Signature control:
+  `/tmp/bs27j/macprobe/sign <sec1.pem> msg.bin <256|384|512> s.sig` checked with
+  `openssl dgst -sha<N> -verify <pub> -signature s.sig msg.bin`. Apple client: `/tmp/bs27j/macprobe/cli <port> <12|13>`.
+- Linux: `/tmp/bs27j/linprobe/srv.c`. It makes gen_openssl's calls: `TLS_server_method`,
+  `SSL_CTX_set_min_proto_version(TLS1_2)`, `SSL_CTX_use_certificate_chain_file`,
+  `SSL_CTX_use_PrivateKey_file(PEM)`, `SSL_CTX_check_private_key`, `SSL_accept`. Driver:
+  `/tmp/bs27j/linprobe/run.sh`, run as `docker run --rm -v /private/tmp/bs27j/keys:/work:ro -v /private/tmp/bs27j/linprobe:/probe:ro debian:bookworm-slim bash -c "apt-get update -qq && apt-get install -y -qq gcc libc6-dev libssl-dev openssl && /probe/run.sh"`.
+  Output is in `/tmp/bs27j/linprobe/result.txt` (24/24 `pong=1`).
+- Windows 11 10.0.26200 (box 206, plain ssh, console logon present), PowerShell 5.1 / .NET 4.8:
+  - `keyprobe.ps1 <name>`, one key per process. It runs the CNG `NCryptImportKey(PKCS8_PRIVATEKEY)` check and
+    four routes, each served by SslStream to an in-process SslStream client forced to Tls12 or Tls13: route A is
+    `EphemeralKeySet`; B is raw `PFXImportCertStore(0x8000)`; B2 is `0x8200`; P is flags 0, persisted. Run:
+    `for n in rsa2048 rsa4096 pss p256 p384 p521 ed25519 ed448; do ssh test@192.168.1.206 "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\test\bs27j\keyprobe.ps1 $n"; done`.
+    Output: `/tmp/bs27j/winprobe/result.txt`.
+  - External OpenSSL client: `/tmp/bs27j/winprobe/winclient.sh <name> <32|0> <port>` starts `winserve.ps1` on 206
+    through `ssh -L <port>:127.0.0.1:<port>` and drives it with brew `openssl s_client -tls1_2/-tls1_3`. Output:
+    `/tmp/bs27j/winprobe/result-ext.txt`. The P-521 TLS1.2 "common algorithm" failure and the TLS1.3 success
+    with `ecdsa_secp521r1_sha512` come from here.
+  - Raw SSPI (MFBASIC's struct): `rawsspi.ps1 <name> <pfxflags 32768|0> <grbit 1024|0> <client 3072|12288>`.
+    Full matrix output: `/tmp/bs27j/winprobe/result-raw.txt`.
+  - Cache bisect: `order.ps1 <name> <flags,...>`. ECC curves: `powershell Get-TlsEccCurve`.
+  - Cleanup: the persisted (flags 0) raw runs and one orphaned `winserve.ps1` (killed) left key files in
+    `%APPDATA%\Microsoft\Crypto\{Keys,RSA}`. All 18 dated after 22:00 on 2026-10-31 were deleted. No scheduled
+    tasks were created.
+
+## Owner ruling (2026-10-31, after the measured matrix) - the phase-8 implementation brief
+
+- Supported on every target: RSA (PKCS#1 and PKCS#8, any size) and EC P-256 / P-384 (SEC1 and PKCS#8; macOS imports
+  PKCS#8 after re-encoding to SEC1 with the `[0]` curve parameters).
+- P-521, RSA-PSS, Ed25519 and Ed448 raise `ErrUnsupported` ("not supported") at `tls::listen` / `http::serverSSL`
+  on every target, and the error's message names the key types that DO work. This replaces the 2026-10-18 ruling's
+  `ErrInvalidArgument` for Ed25519. Decided once from the key's structure/OID before any platform import.
+- Windows key path: the in-memory PFX route serves nothing (measured above; the coordinator's earlier result was
+  .NET credential caching). The only route that serves is a key stored in the user's key store, which needs a loaded
+  profile (bug-1137, documented). Implementation: a per-listen key, deleted at close (bs25-agent-b's approach),
+  with no key left behind on a failed listen.
+- Classification and re-encoding as an MFBASIC (source-bodied) tls helper (2026-10-31 ruling stands).
+- Spec (`mfb spec stdlib transports`) and man (`tls::listen`, `http::serverSSL`) list exactly the supported set,
+  the refused set with `ErrUnsupported`, and the Windows logged-in-profile requirement (1137).
+
+## Fix (bs27-agent-l, bug-staging-27, 2026-10-31)
+
+As ruled. One decision, in MFBASIC, before any platform import:
+
+- `tls::listen` is now a `Body::Rewrite` onto `__tls_listen`
+  (`src/codegen/builtins/tls/helper_server_key.rs`, a `WhenUsed(&["listen"])` helper chunk,
+  ~400 lines of MFBASIC). It reads the key file (`fs::readBytes`, trapped: unreadable → kind 0),
+  finds the first PEM block whose label ends in `PRIVATE KEY`, base64-decodes it, walks the DER,
+  normalizes PKCS#1/SEC1 to a PKCS#8 `PrivateKeyInfo`, and decides from the algorithm OID (and EC
+  curve OID): 1 = RSA, 2 = EC P-256/P-384, -1 = anything else → `FAIL error(77050007, "TLS server
+  key type not supported (<keyPath>); supported: RSA (PKCS#1 or PKCS#8), EC P-256 or P-384 (SEC1
+  or PKCS#8)")`. Any other `... PRIVATE KEY` label (DSA, OpenSSH) is refused the same way. An
+  encrypted key, no key block, malformed DER, or SEC1 without its curve is kind 0.
+- It calls the new internal native `tls::listenKey(host, port, certPath, keyKind, pkcs8, legacy,
+  backlog)`. kind 0 raises today's `ErrTlsFailed` at the key-import point, so the port check and
+  the certificate load still come first (`rt_port_out_of_range` still sees `ErrAddressInvalid`).
+- macOS: `SecItemImport` of `legacy` (PKCS#1 / SEC1-with-`[0]` DER; measured with a C probe:
+  RSA PKCS#1 and PKCS#8 DER and SEC1 DER import, EC PKCS#8 DER is -25257). Linux:
+  `SSL_CTX_use_PrivateKey_ASN1(EVP_PKEY_RSA|EVP_PKEY_EC, ctx, legacy)`. Windows: one path for RSA
+  and EC — `NCryptImportKey(PKCS8_PRIVATEKEY)` as a named key in the Microsoft Software KSP,
+  `CERT_KEY_PROV_INFO` (CNG), the CryptoAPI RSA-only path deleted; `closeListener` and every
+  failure after the import delete the key (`NCryptDeleteKey`); the key name is `M` + pid + WORK
+  address (the old CryptoAPI container name was the address alone, which two processes of one user
+  could share — and the old code pre-deleted a container of that name before creating it). A
+  key-store failure (`NCryptOpenStorageProvider`/`NCryptImportKey`) raises `ErrTlsFailed` with the
+  bug-1137 message.
+- `http::serverSSL` calls `tls::listen` from http's injected source, which the generic injection
+  pass cannot see, so `tls` got a late pass after `http` (`resolver::augment_project`); the late
+  pass now skips an empty companion as the generic pass already did.
+- The re-encodings were checked byte-for-byte against OpenSSL: `/tmp/bs27l/proto` (a standalone
+  copy of the classifier) over 24 key files; PKCS#8, PKCS#1 and SEC1 outputs `cmp`-identical to
+  `openssl pkcs8 -topk8 -outform DER`, `openssl rsa -traditional -outform DER`,
+  `openssl ec -outform DER` (RSA-2048/4096, P-256, P-384, CRLF line endings, EC PARAMETERS first,
+  cert+key in one file, SEC1 without the public key).
+
+### Measured
+
+- macOS 15 aarch64, `tests/net/rt_tls_listen_key_formats.rs` (9 tests; Python `ssl` client):
+  RED with main's compiler (`MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test --release
+  --test rt_tls_listen_key_formats`): 8 of 9 fail — EC PKCS#8 `77070008`, every refused type not
+  `77050007`, and the certificate file passed as the key was ACCEPTED by listen (it failed only at
+  the handshake). GREEN with this tree: 9/9 (`cargo test --release --test
+  rt_tls_listen_key_formats`, and inside `scripts/test-fast.sh`).
+- Linux, local Docker (`/tmp/bs27l/linux/run.sh`, debian:bookworm-slim, OpenSSL 3.0.22; the same
+  server cross-built with `--target linux-aarch64` / `linux-x86_64`, glibc): RSA-2048 PKCS#8 and
+  PKCS#1, P-256 and P-384 in PKCS#8 and SEC1 all SERVED over TLS 1.3; P-521 (PKCS#8 and SEC1),
+  Ed25519, Ed448, RSA-PSS all `listen ERR 77050007` with the message; encrypted, garbage, missing,
+  cert-as-key `77070008`. Identical on aarch64 and x86_64 (amd64 emulation). Main's build served
+  all four refused types, and an encrypted key made it stop at OpenSSL's terminal
+  `Enter PEM pass phrase:` prompt instead of raising.
+- Windows 11, box 206, ONE run over plain ssh with `test` logged in at the console
+  (`powershell -File C:\Users\test\bs27l\run.ps1`; script `/tmp/bs27l/win/run.ps1`, output
+  `/tmp/bs27l/win/result.txt`; in-process `SslStream` client): RSA-2048 PKCS#8 and PKCS#1,
+  RSA-4096, P-256 and P-384 in PKCS#8 and SEC1 all SERVED (TLS 1.2 — bug-1146); P-521 (both),
+  Ed25519, Ed448, RSA-PSS `77050007` with the message; encrypted, garbage, missing `77070008`.
+  Files under `%APPDATA%\Microsoft\Crypto` (recursive count): 1 → 2 while each listener was open,
+  back to 1 after every close and after every failed listen; 1 at the start and the end. A
+  mismatched pair (RSA cert, P-256 key) listened, failed at accept, and left nothing. Main's build
+  on the same run: RSA served, every EC key `77070008`, and its failed RSA-PSS listen leaked one
+  CryptoAPI container (`RSA\<sid>\a2cecd...`, removed by the script). Not exercised at run time: a
+  listen that fails AFTER the key import (no input produced one); that path is pinned by
+  `gen_schannel_tests::listen_imports_every_key_as_one_named_cng_pkcs8_key` (both failure exits
+  call `NCryptDeleteKey`). The exe measured predates the last commit's import gating (CNG imports
+  declared only for `listenKey`/`closeListener`); the rebuilt exe differs only in `.idata` and the
+  27 import thunks / 60 calls to them (`llvm-objdump -d`, same 35,723 lines).
+
+### Behaviour changes beyond the EC fix (all inside the ruling)
+
+- macOS now refuses a key file with no private key at listen (`ErrTlsFailed`), as Linux and
+  Windows already did; before, it listened and failed at the first accept.
+- Linux no longer blocks on a terminal passphrase prompt for an encrypted key; it raises
+  `ErrTlsFailed` as documented.
+- An unsupported key with an out-of-range port raises `ErrUnsupported` (the key is classified
+  first); an unreadable key with a bad port still raises `ErrAddressInvalid`.
+- Size: a program that imports `tls` and calls `tls::listen` or `tcp::listen`, or imports `http`,
+  carries the classifier (the gate matches the bare name `listen`, and `http::server`'s body calls
+  `tcp::listen`): `/tmp/bs27l/http` (serverSSL) 100,504 B with main's compiler, 166,680 B here
+  (macos-aarch64; sizes move in 16,512-byte blocks). A `tls::connect`-only program: 83,668 B both.
+
+### Goldens expected to move (not regenerated here)
+
+- `.ir` of every fixture that imports `tls` and calls a `listen`, or imports `http` (the injected
+  `#tls_*` functions, and TRAP-temporary renumbering): measured by `build_replay` in
+  `scripts/test-fast.sh` — rt-behavior/http/{func_http_response_valid, http-tcp-transport-rt},
+  rt-behavior/packages/http-process-coexist-rt, rt-behavior/tls/{tls-timeout-convention-rt,
+  tls-write-after-read-closed-raises-rt, tls-write-peer-closed-raises-rt},
+  syntax/http/http_async_stream_valid, syntax/resources/resource-state-qualified-import-valid,
+  syntax/threads/func_thread_start_self_http_fanout, syntax/tls/{accept_valid, close_valid,
+  listen_valid}.
+- `tests/byte-identity/{tls,http}`: `.ir` and all five `.ncode` (linux-aarch64, linux-riscv64,
+  linux-x86_64, macos-aarch64, windows-x86_64) — `scripts/artifact-gate.sh target/release/mfb tls`
+  and `... http`, 6 diffs each. Cause: the helper `_mfb_rt_tls_tls_listen` is now
+  `_mfb_rt_tls_tls_listenKey` with a new body on every backend, plus the injected MFBASIC.
+- Any other fixture with the same import shape, and their `.ncodesum`s, on the full gate.
+- Windows: every tls program's import table loses `CryptDecodeObjectEx` and the advapi32
+  `CryptAcquireContextW`/`CryptImportKey`/`CryptDestroyKey`/`CryptReleaseContext` (they were in
+  the list every `tls.*` call declares, and nothing uses them now); a program with
+  `tls.listenKey`/`tls.closeListener` gains the ncrypt.dll `NCrypt*` imports and
+  `GetCurrentProcessId`. Otherwise a tls client-only program's code and data should not move on
+  any target (the server data objects are gated on the server helpers).

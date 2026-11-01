@@ -39,13 +39,32 @@ client reporting a bad certificate signature. Measured on macOS aarch64: listen
 succeeds, accept raises `7-707-0008`, and `openssl s_client` reports
 `tls_process_cert_verify: bad signature`.
 
-The key may be in either PEM encoding, on every platform: PKCS#8
-(`-----BEGIN PRIVATE KEY-----`, what a modern `openssl req` or `openssl genpkey`
-writes) or the traditional PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`, what
-`openssl rsa -traditional` writes). One file therefore serves every target, and
-no conversion step is needed to move a server between them. The key must be
-unencrypted: a passphrase-protected PEM has no way to be unlocked here and raises
-`ErrTlsFailed`.
+**Supported keys, the same on every platform:** RSA of any size, and EC on the
+P-256 or P-384 curve. Either may be in PKCS#8 (`-----BEGIN PRIVATE KEY-----`, what
+a modern `openssl req` or `openssl genpkey` writes); RSA may also be traditional
+PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`, what `openssl rsa -traditional`
+writes) and EC may also be SEC1 (`-----BEGIN EC PRIVATE KEY-----`, what
+`openssl ec` and `openssl ecparam -genkey` write; an `EC PARAMETERS` block before
+the key is skipped). One file therefore serves every target, and no conversion step
+is needed to move a server between them.
+
+**Every other key type is refused**, with `ErrUnsupported`, on every platform:
+P-521, RSA-PSS, Ed25519, Ed448, DSA and the rest. The error's message names the key file
+and the supported set. These keys are refused because macOS and Windows cannot
+both serve them. Linux could, but refuses them too, so that a server that starts
+on one platform starts on all of them.
+
+A file that is not a readable key at all raises `ErrTlsFailed`: one that is
+missing, holds no private key (a certificate, say), or is not valid PEM. So does
+a passphrase-protected key, because there is no way to unlock it here: the key
+must be unencrypted.
+
+**On Windows the program must run as a logged-in user.** The server's key is
+kept in the user's key store while the listener is open, and removed when it
+closes. The key store needs the user's profile loaded, which a logged-in session
+provides. A program started some other way, such as a service with no loaded
+profile or an ssh session while the user is not logged in, cannot listen.
+`tls::listen` then raises `ErrTlsFailed` with a message that says so.
 
 The `Listener` holds the server's TLS settings and every accepted `Socket`
 shares them: closing an accepted socket leaves them intact,
@@ -121,7 +140,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "keyPath",
-                    desc: "Filesystem path to an unencrypted PEM file holding the private key matching the leaf certificate. Either PKCS#8 (`BEGIN PRIVATE KEY`) or traditional PKCS#1 (`BEGIN RSA PRIVATE KEY`) encoding, on every platform.",
+                    desc: "Filesystem path to an unencrypted PEM file holding the private key matching the leaf certificate: RSA (PKCS#8 `BEGIN PRIVATE KEY` or PKCS#1 `BEGIN RSA PRIVATE KEY`) or EC on P-256 or P-384 (PKCS#8 or SEC1 `BEGIN EC PRIVATE KEY`), on every platform. Any other key type raises `ErrUnsupported`.",
                     aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,
@@ -141,8 +160,88 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
             ],
             return_type: ParameterType::named(super::TLS_LISTENER_TYPE_ID),
+            errors: vec![
+                "ErrAddressInvalid",
+                "ErrNetworkFailed",
+                "ErrOutOfMemory",
+                "ErrTlsFailed",
+                "ErrUnsupported",
+            ],
+            // bug-864: the key is read and classified in MFBASIC
+            // (`helper_server_key`), which then calls `listenKey` below.
+            body: Body::Rewrite("__tls_listen"),
+        }],
+    });
+    pkg.add_function(RegistryFunction {
+        name: "listenKey",
+        intro: "Bind a local port and load a server identity from an already-classified key.",
+        desc: "The native half of `tls::listen` (bug-864): `__tls_listen` reads the key \
+               file, decides whether it is a supported server key and re-encodes it; this \
+               binds, loads the certificate, and imports the key into the OS TLS stack. \
+               Internal: it decides nothing about the key beyond `keyKind = 0`, which \
+               raises `ErrTlsFailed` where the key import would have.",
+        example: "",
+        expected_arguments: None,
+        internal_only: true,
+        implementations: vec![Implementation {
+            params: vec![
+                Parameter {
+                    name: "host",
+                    desc: "As `tls::listen`.",
+                    aliases: &[],
+                    ty: ParameterType::String,
+                    default: DefaultValue::None,
+                },
+                Parameter {
+                    name: "port",
+                    desc: "As `tls::listen`.",
+                    aliases: &[],
+                    ty: ParameterType::Integer,
+                    default: DefaultValue::None,
+                },
+                Parameter {
+                    name: "certPath",
+                    desc: "As `tls::listen`.",
+                    aliases: &[],
+                    ty: ParameterType::String,
+                    default: DefaultValue::None,
+                },
+                Parameter {
+                    name: "keyKind",
+                    desc: "`KEY_KIND_RSA` (1), `KEY_KIND_EC` (2), or 0 for a file that is not a readable key.",
+                    aliases: &[],
+                    ty: ParameterType::Integer,
+                    default: DefaultValue::None,
+                },
+                Parameter {
+                    name: "pkcs8",
+                    desc: "The key as a PKCS#8 `PrivateKeyInfo` (DER).",
+                    aliases: &[],
+                    ty: ParameterType::list_of(ParameterType::Byte),
+                    default: DefaultValue::None,
+                },
+                Parameter {
+                    name: "legacy",
+                    desc: "The key in its algorithm's own structure (DER): PKCS#1 for RSA, SEC1 with its `[0]` curve for EC.",
+                    aliases: &[],
+                    ty: ParameterType::list_of(ParameterType::Byte),
+                    default: DefaultValue::None,
+                },
+                Parameter {
+                    name: "backlog",
+                    desc: "As `tls::listen`.",
+                    aliases: &[],
+                    ty: ParameterType::Integer,
+                    default: DefaultValue::None,
+                },
+            ],
+            return_type: ParameterType::named(super::TLS_LISTENER_TYPE_ID),
             errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed"],
             body: Body::abi_function(lower_listen),
         }],
     });
 }
+
+/// `listenKey`'s `keyKind` for an RSA key, as `__tls_keyKind` returns it (2 is EC; 0 is
+/// a file that is not a readable key). Only OpenSSL needs to tell the two apart.
+pub(crate) const KEY_KIND_RSA: &str = "1";

@@ -171,11 +171,11 @@ pub fn helper_for_call(name: &str) -> Option<RuntimeHelper> {
         // `abi_function` member keeps its owning package's family when it has one
         // (plan-101: `io` stays `Io`), else the shared `Abi` family (crypto).
         //
-        // Every member of `app`, `io`, `thread` and `tls`, and the calls IR
-        // lowering synthesizes for them (`thread.transferResource` & co.,
-        // `tls.closeListener`), is an `abi_function` and takes this arm, so
-        // those families need no arm of their own below
-        // (`target::tests::runtime_helpers` pins each member's family).
+        // Every member of `app`, `io` and `thread`, every `tls` member but
+        // `listen`, and the calls IR lowering synthesizes for them
+        // (`thread.transferResource` & co., `tls.closeListener`), is an
+        // `abi_function` and takes this arm (`target::tests::runtime_helpers` pins
+        // each member's family).
         Some(abi_function_family(name))
     } else if crate::codegen::builtins::general::is_general_call(name) {
         Some(RuntimeHelper::General)
@@ -188,6 +188,11 @@ pub fn helper_for_call(name: &str) -> Option<RuntimeHelper> {
         // descriptor members, so `owning_package` yields `None` for them — they are
         // code-layer-only (`CODE_LAYER_ONLY_CALLS`) and must not classify here.
         Some(RuntimeHelper::Net)
+    } else if crate::codegen::registry::registry().owning_package(name) == Some("tls") {
+        // bug-864: `tls.listen` is a source rewrite onto `__tls_listen`, which calls
+        // the `tls.listenKey` runtime helper; like `net`'s source members it keeps
+        // its package's family.
+        Some(RuntimeHelper::Tls)
     } else if crate::codegen::registry::registry().owning_package(name) == Some("os") {
         Some(RuntimeHelper::Os)
     } else if crate::codegen::registry::registry().owning_package(name) == Some("process")

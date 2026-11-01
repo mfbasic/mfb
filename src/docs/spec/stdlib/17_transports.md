@@ -215,8 +215,67 @@ plus a handshake and a peer identity.
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.
-* **The key may be PKCS#8 or PKCS#1**, on every platform, unencrypted. One PEM
-  therefore serves every target.
+* **The supported server keys are the same on every target**: RSA, any modulus
+  size, as PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`) or PKCS#8
+  (`-----BEGIN PRIVATE KEY-----`); and EC on P-256 or P-384, as SEC1
+  (`-----BEGIN EC PRIVATE KEY-----`, naming its curve in the `[0]` parameters) or
+  PKCS#8. The key is unencrypted PEM; the first block whose label ends in
+  `PRIVATE KEY` is used, so an `EC PARAMETERS` block before it is skipped. One PEM
+  therefore serves every target. `tls::listen` decides this once, from the key's
+  structure (the PEM label names PKCS#8, PKCS#1 or SEC1; for PKCS#8 the
+  `AlgorithmIdentifier` OID, and for EC its curve OID, decide the type), in
+  MFBASIC, before any platform import, then hands the native listener the key both
+  as a PKCS#8 `PrivateKeyInfo` and in its algorithm's own structure (PKCS#1, or SEC1
+  with the `[0]` curve).
+  [[src/codegen/builtins/tls/helper_server_key.rs:BODY]]
+  [[src/codegen/builtins/tls/func_listen.rs:register]]
+* **Every other key type raises `ErrUnsupported`** at `tls::listen` (and so at
+  `http::serverSSL`), on every target: P-521, RSA-PSS, Ed25519, Ed448, any other
+  PKCS#8 algorithm or SEC1 curve, and any other `… PRIVATE KEY` label (`DSA PRIVATE
+  KEY`, `OPENSSH PRIVATE KEY`). The message names the key file and the supported
+  set: `TLS server key type not supported (<keyPath>); supported: RSA (PKCS#1 or
+  PKCS#8), EC P-256 or P-384 (SEC1 or PKCS#8)`. The refused types are the ones no
+  TLS version serves on all three platforms: Schannel cannot load an RSA-PSS or
+  EdDSA key and Security.framework has no EdDSA key type; Network.framework's
+  server signs a P-521 handshake that clients reject whenever ECDSA with SHA-512 is
+  negotiated (every TLS 1.3 handshake), while Schannel serves P-521 only over TLS
+  1.3, so a P-521 key has no TLS version that works on both. Linux's OpenSSL serves
+  all four, and refuses them only for parity.
+* **A file that is not a readable key raises `ErrTlsFailed`**, as it always has: a
+  missing or unreadable file, one with no private-key PEM block (a certificate, for
+  instance), an encrypted key (`ENCRYPTED PRIVATE KEY`, or a legacy `Proc-Type:
+  4,ENCRYPTED` header — no passphrase can be supplied), malformed DER, or a SEC1 key
+  without its curve. It is raised where the key import would fail, after the port
+  check and the certificate load, so `ErrAddressInvalid` for an out-of-range port
+  still wins.
+* **Each backend imports the key it is handed, and decides nothing.** macOS passes
+  the PKCS#1 / SEC1-with-`[0]` DER to `SecItemImport` with no format hint (it reads
+  RSA PKCS#1 and PKCS#8 and SEC1 DER, and refuses an EC PKCS#8 key and a SEC1 key
+  without its curve). Linux passes the same DER to `SSL_CTX_use_PrivateKey_ASN1` as
+  `EVP_PKEY_RSA` or `EVP_PKEY_EC`. Windows imports the PKCS#8 blob with
+  `NCryptImportKey` as a named key in the Microsoft Software Key Storage Provider
+  — the user's key store — and binds it to the certificate with
+  `CERT_KEY_PROV_INFO`; the name is `M` followed by the process id and the
+  listener's state-block address in hex, so no two listeners of one user share it.
+  `tls::close` on the listener deletes the key (`NCryptDeleteKey`), and so does
+  every failure after the import. A key in the store is the only kind Schannel
+  serves: an ephemeral CNG key attached to the certificate, and a key imported
+  from an in-memory PFX without persisting it, both fail `AcquireCredentialsHandle`
+  with `SEC_E_NO_CREDENTIALS`.
+  [[src/codegen/builtins/tls/gen_macos/server/listen/mod.rs:lower_tls_listen_macos]]
+  [[src/codegen/builtins/tls/gen_openssl/listen.rs:lower_tls_listen_openssl]]
+  [[src/codegen/builtins/tls/gen_schannel_server.rs:emit_store_server_key]]
+  [[src/codegen/builtins/tls/gen_schannel_server.rs:emit_listen_fail_key_cleanup]]
+  [[src/codegen/builtins/tls/gen_schannel_accept.rs:lower_tls_close_listener]]
+* **On Windows a TLS server needs the user's profile loaded.** The user key store
+  is available only while the user's profile is loaded, which a logged-in session
+  of that user provides. A program running without one — a service account with no
+  loaded profile, or an ssh logon while the user is not logged in — cannot store the
+  key, and `tls::listen` raises `ErrTlsFailed` with the message `TLS server key
+  could not be stored in the user's key store: a Windows TLS server (tls::listen,
+  http::serverSSL) needs the user's profile loaded, so it must run as a logged-in
+  user.` (raised when opening the key storage provider or importing the key fails).
+  [[src/codegen/builtins/tls/gen_schannel_server.rs:KEYSTORE_MESSAGE]]
 * **`tls::accept`'s `timeoutMs` bounds two steps, each by the full value.** The
   wait for an inbound connection is bounded by `timeoutMs`; once a connection
   is taken, its handshake is bounded by `timeoutMs` again, measured from that

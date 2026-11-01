@@ -963,6 +963,10 @@ name = "rt_tls_listen_host_validation"
 path = "tests/net/rt_tls_listen_host_validation.rs"
 
 [[test]]
+name = "rt_tls_listen_key_formats"
+path = "tests/net/rt_tls_listen_key_formats.rs"
+
+[[test]]
 name = "rt_tls_listener_close_frees"
 path = "tests/net/rt_tls_listener_close_frees.rs"
 
@@ -1047,6 +1051,10 @@ path = "tests/runtime/rt_fs_closed_handle_guards.rs"
 [[test]]
 name = "rt_fs_host_error_classification"
 path = "tests/runtime/rt_fs_host_error_classification.rs"
+
+[[test]]
+name = "rt_fs_link_refusals"
+path = "tests/runtime/rt_fs_link_refusals.rs"
 
 [[test]]
 name = "rt_moved_handle_guards"
@@ -1219,6 +1227,10 @@ path = "tests/runtime/rt_resource_union_reclaim.rs"
 [[test]]
 name = "rt_thread_transfer_trap_fail_drop"
 path = "tests/runtime/rt_thread_transfer_trap_fail_drop.rs"
+
+[[test]]
+name = "rt_thread_transfer_buffered_file"
+path = "tests/runtime/rt_thread_transfer_buffered_file.rs"
 
 [[test]]
 name = "rt_nothing_func_value_position"

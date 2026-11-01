@@ -590,7 +590,7 @@ pub(crate) fn string_symbols(
         module,
         &[
             "tls.connect",
-            "tls.listen",
+            "tls.listenKey",
             "tls.accept",
             "tls.read",
             "tls.write",

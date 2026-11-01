@@ -734,6 +734,16 @@ fn emit_create_file_w(
     emit_free_marshal_slot(from, MARSHAL_WBUF_SLOT, instructions, relocations);
     instructions.extend([
         abi::load_u64(abi::return_register(), abi::stack_pointer(), PACKED_SLOT),
+        // The doc above promises the HANDLE in `c_return(0)` too, and the `fs` open
+        // helpers read it there (`sign_extend_word(…, c_return(0))`, the POSIX
+        // `open` result's register). The free just above runs `_mfb_arena_free`,
+        // whose x86 `udiv`/`mul` stage through `rax`, so `rax` no longer holds what
+        // `CreateFileW` returned: every Windows `fs::openFile` handed a stale value
+        // on as its handle (the first `fs::size`/`readAll` failed, and
+        // `openFileNoFollow`/`openWithin` refused every path with
+        // `ErrAccessDenied` because `GetFinalPathNameByHandleW` rejected it).
+        // Reload it from the slot as well. Found under bug-1124 on box 206.
+        abi::load_u64(abi::c_return(0), abi::stack_pointer(), PACKED_SLOT),
         abi::add_stack(FRAME),
     ]);
 }
@@ -773,6 +783,59 @@ fn emit_marshal_path(
         instructions,
         relocations,
     );
+}
+
+/// bug-1120: `fs::deleteDirectory` never removes a symbolic link or junction. Windows
+/// `RemoveDirectoryW` removes a directory reparse point ITSELF, so the entry the path
+/// names is examined first: `GetFileAttributesW` reports the attributes of the last
+/// named entry without following it, and an entry carrying
+/// `FILE_ATTRIBUTE_REPARSE_POINT` (0x400; a symbolic link or a junction) is refused
+/// with the last error set to `ERROR_DIRECTORY` (267), which the shared mapping
+/// reports as `ErrInvalidPath`, exactly as a POSIX `rmdir` of a link reports
+/// `ENOTDIR`. The return register is 1 and control goes to `done`; the caller's
+/// frees and the error tail run as for a refused `RemoveDirectoryW`. A path that
+/// names nothing (`INVALID_FILE_ATTRIBUTES`, bit 31) falls through, so
+/// `RemoveDirectoryW` reports why. Trailing separators were stripped by the shared
+/// helper (`lower_fs_path_operation_helper`), so the last named entry is the one
+/// examined. Expects the marshalled UTF-16 path at `MARSHAL_WBUF_SLOT`.
+fn emit_rmdir_reparse_refusal(
+    from: &str,
+    done: &str,
+    n: usize,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) {
+    let not_link = format!("{from}_rmdir_not_link_{n}");
+    instructions.push(abi::load_u64(
+        abi::mfb_arg(0),
+        abi::stack_pointer(),
+        MARSHAL_WBUF_SLOT,
+    ));
+    call_external(
+        from,
+        "GetFileAttributesW",
+        KERNEL32,
+        instructions,
+        relocations,
+    );
+    instructions.extend([
+        // The DWORD is a C result (`rax`): bit 31 set is INVALID_FILE_ATTRIBUTES.
+        abi::shift_right_immediate(abi::mfb_arg(1), abi::c_return(0), 31),
+        abi::compare_immediate(abi::mfb_arg(1), "0"),
+        abi::branch_ne(&not_link),
+        abi::shift_right_immediate(abi::mfb_arg(1), abi::c_return(0), 10),
+        abi::move_immediate(abi::mfb_arg(2), "Integer", "1"),
+        abi::and_registers(abi::mfb_arg(1), abi::mfb_arg(1), abi::mfb_arg(2)),
+        abi::compare_immediate(abi::mfb_arg(1), "0"),
+        abi::branch_eq(&not_link),
+        abi::move_immediate(abi::c_arg(0), "Integer", "267"), // ERROR_DIRECTORY
+    ]);
+    call_external(from, "SetLastError", KERNEL32, instructions, relocations);
+    instructions.extend([
+        abi::move_immediate(abi::return_register(), "Integer", "1"), // failure
+        abi::branch(done),
+        abi::label(&not_link),
+    ]);
 }
 
 /// Emit `GetFinalPathNameByHandleW(hFile=[handle_slot], lpszFilePath=[outbuf_slot],
@@ -2771,6 +2834,9 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         let done = format!("{from}_fsop_done_{n}");
         instructions.push(abi::subtract_stack(MARSHAL_FRAME));
         emit_marshal_path(from, 0, instructions, relocations);
+        if matches!(operation, FsPathOperation::Rmdir) {
+            emit_rmdir_reparse_refusal(from, &done, n, instructions, relocations);
+        }
         instructions.push(abi::load_u64(
             abi::mfb_arg(0),
             abi::stack_pointer(),
@@ -4452,6 +4518,54 @@ mod c_result_tests {
                 "{name} promises its result in abi::return_register() but never moves \
                  abi::c_return(0) there — the caller will read whatever the aligned \
                  bank happened to hold (plan-85 split the two)"
+            );
+        }
+    }
+
+    /// bug-1147: the `fs` open helpers read the handle from `c_return(0)` (`rax`),
+    /// and `emit_create_file_w` frees its path buffer after `CreateFileW`, through
+    /// `_mfb_arena_free`, whose x86 `udiv`/`mul` stage through `rax`. So after the
+    /// LAST call in each open seam, `c_return(0)` must be reloaded; before the fix
+    /// every Windows `fs::openFile` handed a stale `rax` on as its handle
+    /// (`fs::size` failed `77020001` on box 206).
+    #[test]
+    fn windows_open_seams_reload_the_handle_into_c_return_after_the_free() {
+        type Seam = fn(
+            &Platform,
+            &str,
+            &HashMap<String, String>,
+            &mut Vec<CodeInstruction>,
+            &mut Vec<CodeRelocation>,
+        ) -> Result<(), String>;
+        let seams: [(&str, Seam); 2] = [
+            ("emit_open_file", Platform::emit_open_file),
+            (
+                "emit_open_delete_on_close_file",
+                Platform::emit_open_delete_on_close_file,
+            ),
+        ];
+        let rax = abi::c_return(0).to_string();
+        for (name, emit) in seams {
+            let (mut instructions, mut relocations) = (Vec::new(), Vec::new());
+            emit(
+                &Platform,
+                "t",
+                &HashMap::new(),
+                &mut instructions,
+                &mut relocations,
+            )
+            .expect("seam emits");
+            let last_call = instructions
+                .iter()
+                .rposition(|ins| matches!(ins.op.mnemonic(), "bl" | "blr"))
+                .expect("an open seam calls");
+            let reloaded = instructions[last_call + 1..].iter().any(|ins| {
+                ins.op.mnemonic() == "ldr_u64" && ins.get("dst").as_deref() == Some(rax.as_str())
+            });
+            assert!(
+                reloaded,
+                "{name}: c_return(0) is not reloaded after its last call, so the open \
+                 helper reads a clobbered rax as the HANDLE (bug-1147)"
             );
         }
     }

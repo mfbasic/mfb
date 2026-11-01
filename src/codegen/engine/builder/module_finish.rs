@@ -785,5 +785,20 @@ pub(crate) fn add_relocation_gated_data_objects(
         data_objects.push(crate::codegen::memory::data::powers_of_ten_data_object());
     }
 
+    // bug-1124: the message the Windows `fs` host-error mapping raises
+    // `ErrAccessDenied` with for `ERROR_UNTRUSTED_MOUNT_POINT`. Same relocation
+    // gate: only a program whose code can raise it carries it.
+    let uses_untrusted_mount = code_functions.iter().any(|function| {
+        function.relocations.iter().any(|relocation| {
+            relocation.to
+                == crate::codegen::builtins::fs::gen_shared::FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL
+        })
+    });
+    if uses_untrusted_mount {
+        data_objects.push(
+            crate::codegen::builtins::fs::gen_shared::fs_untrusted_mount_message_data_object(),
+        );
+    }
+
     Ok(())
 }

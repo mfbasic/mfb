@@ -52,9 +52,9 @@ by this setting.
 Because buffered output is held in memory until it is drained, a hard crash
 (`SIGSEGV`, `SIGKILL`, or an abort) can lose bytes that were written but not yet
 flushed. Flush or close a buffered handle to make its data durable, and leave
-buffering off (the default) when partial-output-on-crash durability matters. A
-buffered handle should also be flushed before it is transferred to another
-thread, which resets it to unbuffered.
+buffering off (the default) when partial-output-on-crash durability matters.
+`thread::transfer` writes out a buffered handle's pending bytes before it hands
+the handle over, and the receiving thread gets it unbuffered.
 
 Turning buffering off drains the pending bytes first. If that write fails the
 call raises `ErrWriteFailed` and the handle stays buffered with its bytes still

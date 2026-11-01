@@ -19,10 +19,20 @@ The host's code is POSIX `errno` on Linux and macOS and `GetLastError` on Window
 | a directory where a file is required | `EISDIR`, `EPERM` from `unlink` (classified), a read-only open that succeeds (checked) | `ERROR_ACCESS_DENIED` (classified) | `ErrInvalidPath` |
 | a name too long | `ENAMETOOLONG` | `ERROR_PATH_NOT_FOUND` (classified), `ERROR_FILENAME_EXCED_RANGE` | `ErrInvalidPath` |
 | an unusable name | `EILSEQ` | `ERROR_INVALID_NAME` | `ErrInvalidPath` |
+| a junction the host will not traverse (Redirection Guard) | | `ERROR_UNTRUSTED_MOUNT_POINT` | `ErrAccessDenied`, with its own message |
 | a loop of symbolic links | `ELOOP` | `ERROR_CANT_RESOLVE_FILENAME` | `ErrInvalidPath` (`ErrAccessDenied` for a no-follow open) |
 | an entry already there, on a create | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` | `ErrAlreadyExists` |
 | a non-empty directory, on `rmdir` | `ENOTEMPTY`, `EEXIST` | `ERROR_DIR_NOT_EMPTY` | `ErrResourceBusy` |
 | anything else | | | `ErrReadFailed` for a read or lookup, `ErrWriteFailed` for a write |
+
+Windows answers `ERROR_UNTRUSTED_MOUNT_POINT` (448) when a path passes through a
+junction its Redirection Guard does not trust (on Windows 11, one an unprivileged
+user made), before the call returns, so every member reports it, including those
+that would otherwise follow a link. The error carries the message
+"Filesystem access was denied: the path passes through an untrusted mount point."
+in place of the registered one; its string is emitted only into a program whose
+code can raise it.
+[[src/codegen/builtins/fs/gen_shared.rs:FS_UNTRUSTED_MOUNT_MESSAGE]]
 
 The mapping emits only the arms the failed call can reach, chosen by the operation
 (`FsHostOp`): "already exists" only for a create, "not empty" only for `rmdir`,
@@ -61,6 +71,29 @@ nearest existing ancestor is not a directory), or *other*.
 
 The helper is emitted once per program, when a member that calls it is used.
 [[src/codegen/builtins/fs/gen_classify.rs:CLASSIFYING_MEMBERS]]
+
+## Links
+
+The members that promise not to act through a symbolic link keep the promise for
+every spelling of the path and on every host; on Windows any reparse point (a
+symbolic link or a junction) counts as a link.
+
+* `deleteDirectory` decides on the last named entry. Trailing separators are
+  stripped from its path before the host sees it (never the first byte, and on
+  Windows never a separator right after a drive colon), so `rmdir("link/")` cannot
+  resolve the link and remove its target. A POSIX `rmdir` of the link then fails
+  `ENOTDIR`; on Windows, whose `RemoveDirectoryW` removes a reparse point itself,
+  `GetFileAttributesW` examines the entry first and a `FILE_ATTRIBUTE_REPARSE_POINT`
+  is refused as `ERROR_DIRECTORY`. Both map to `ErrInvalidPath` and remove nothing.
+  [[src/codegen/builtins/fs/gen_directory/mod.rs:emit_strip_trailing_separators]]
+  [[src/target/win_x86_64/code.rs:emit_rmdir_reparse_refusal]]
+* `openWithin` on Windows refuses a reparse point at any component of the join
+  with `ErrAccessDenied`, even one whose target stays inside `root`, using the
+  check `openFileNoFollow` makes there (the handle's final path must equal the
+  join's lexical full path), and then checks the handle's final path is under
+  the root's. POSIX hosts refuse the link at open time (`O_NOFOLLOW_ANY`,
+  `openat2` `RESOLVE_NO_SYMLINKS`).
+  [[src/codegen/builtins/fs/gen_open.rs:lower_fs_open_within_helper]]
 
 ## See Also
 
