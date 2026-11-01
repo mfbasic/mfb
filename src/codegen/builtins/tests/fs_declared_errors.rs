@@ -173,6 +173,8 @@ fn host_codes(family: PlatformFamily, reason: &str) -> Option<&'static [&'static
         // ERROR_INVALID_NAME, ERROR_FILENAME_EXCED_RANGE, ERROR_DIRECTORY,
         // ERROR_CANT_RESOLVE_FILENAME
         (PlatformFamily::Windows, "invalid_path") => &["123", "206", "267", "1921"],
+        // ERROR_UNTRUSTED_MOUNT_POINT (bug-1124)
+        (PlatformFamily::Windows, "untrusted_mount") => &["448"],
         // ENOENT
         (_, "path_not_found") => &["2"],
         // EACCES, EPERM, and ELOOP from a no-follow open
@@ -264,4 +266,87 @@ fn every_fs_errno_mapping_compares_the_platforms_own_host_codes() {
         wrong.len(),
         wrong.join("\n  ")
     );
+}
+
+/// On Windows every `fs` host-error mapping sends `ERROR_UNTRUSTED_MOUNT_POINT`
+/// (448) to `ErrAccessDenied`, with its own message.
+///
+/// bug-1124 (owner ruling 2026-10-31): Redirection Guard refuses to traverse a
+/// junction an unprivileged user made with 448, before any no-follow check runs.
+/// It fell through to the `ErrReadFailed`/`ErrWriteFailed` fallback, so
+/// `openWithin` and `openFileNoFollow` through such a junction broke their
+/// documented `ErrAccessDenied`.
+#[test]
+fn windows_fs_mappings_send_an_untrusted_mount_point_to_access_denied() {
+    use crate::codegen::builtins::fs::gen_shared::FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL;
+    let package = registry().resolve_package("fs").expect("fs package");
+    let windows = crate::target::win_x86_64::code::Platform;
+    let access_denied = crate::codegen::registry::runtime_error("ErrAccessDenied")
+        .expect("ErrAccessDenied")
+        .0
+        .to_string();
+    let (mut mapped, mut wrong) = (0usize, Vec::new());
+    for function in package.functions() {
+        for implementation in function.implementations() {
+            let Ok((instructions, relocations)) =
+                lower_body("fs", function, implementation, &windows)
+            else {
+                continue;
+            };
+            let maps = |code: &str| {
+                instructions.windows(2).find_map(|pair| {
+                    let target = pair[1].get("target")?;
+                    (pair[0].op.mnemonic() == "cmp_imm"
+                        && pair[0].get("rhs").as_deref() == Some(code)
+                        && pair[1].op.mnemonic() == "b.eq"
+                        && target.contains("_errno_"))
+                    .then_some(target)
+                })
+            };
+            // A body without the shared mapping (no ERROR_FILE_NOT_FOUND arm) is
+            // not this test's concern.
+            if maps("2").is_none() {
+                continue;
+            }
+            mapped += 1;
+            let name = &function.name;
+            let Some(target) = maps("448") else {
+                wrong.push(format!("fs::{name}: 448 has no arm"));
+                continue;
+            };
+            // The arm's tail: the label, then the code, the tag, the message.
+            let tail: Vec<_> = instructions
+                .iter()
+                .skip_while(|ins| {
+                    !(ins.op.mnemonic() == "label"
+                        && ins.get("name").as_deref() == Some(target.as_str()))
+                })
+                .take(5)
+                .collect();
+            let raises_access_denied = tail
+                .iter()
+                .any(|ins| ins.get("value").as_deref() == Some(access_denied.as_str()));
+            let loads_message = tail
+                .iter()
+                .any(|ins| ins.get("symbol").as_deref() == Some(FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL));
+            if !raises_access_denied || !loads_message {
+                wrong.push(format!(
+                    "fs::{name}: 448's arm `{target}` does not raise ErrAccessDenied \
+                     with {FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL}: {:?}",
+                    tail.iter().map(|ins| ins.op.mnemonic()).collect::<Vec<_>>()
+                ));
+            }
+            if !relocations
+                .iter()
+                .any(|relocation| relocation.to == FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL)
+            {
+                wrong.push(format!("fs::{name}: no relocation to the 448 message"));
+            }
+        }
+    }
+    assert!(
+        mapped >= 20,
+        "only {mapped} Windows mappings found; the scan has broken"
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

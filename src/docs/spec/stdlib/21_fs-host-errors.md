@@ -19,10 +19,20 @@ The host's code is POSIX `errno` on Linux and macOS and `GetLastError` on Window
 | a directory where a file is required | `EISDIR`, `EPERM` from `unlink` (classified), a read-only open that succeeds (checked) | `ERROR_ACCESS_DENIED` (classified) | `ErrInvalidPath` |
 | a name too long | `ENAMETOOLONG` | `ERROR_PATH_NOT_FOUND` (classified), `ERROR_FILENAME_EXCED_RANGE` | `ErrInvalidPath` |
 | an unusable name | `EILSEQ` | `ERROR_INVALID_NAME` | `ErrInvalidPath` |
+| a junction the host will not traverse (Redirection Guard) | | `ERROR_UNTRUSTED_MOUNT_POINT` | `ErrAccessDenied`, with its own message |
 | a loop of symbolic links | `ELOOP` | `ERROR_CANT_RESOLVE_FILENAME` | `ErrInvalidPath` (`ErrAccessDenied` for a no-follow open) |
 | an entry already there, on a create | `EEXIST` | `ERROR_FILE_EXISTS`, `ERROR_ALREADY_EXISTS` | `ErrAlreadyExists` |
 | a non-empty directory, on `rmdir` | `ENOTEMPTY`, `EEXIST` | `ERROR_DIR_NOT_EMPTY` | `ErrResourceBusy` |
 | anything else | | | `ErrReadFailed` for a read or lookup, `ErrWriteFailed` for a write |
+
+Windows answers `ERROR_UNTRUSTED_MOUNT_POINT` (448) when a path passes through a
+junction its Redirection Guard does not trust (on Windows 11, one an unprivileged
+user made), before the call returns, so every member reports it, including those
+that would otherwise follow a link. The error carries the message
+"Filesystem access was denied: the path passes through an untrusted mount point."
+in place of the registered one; its string is emitted only into a program whose
+code can raise it.
+[[src/codegen/builtins/fs/gen_shared.rs:FS_UNTRUSTED_MOUNT_MESSAGE]]
 
 The mapping emits only the arms the failed call can reach, chosen by the operation
 (`FsHostOp`): "already exists" only for a create, "not empty" only for `rmdir`,

@@ -2,6 +2,9 @@
 
 use super::gen_classify::{FS_PATH_CLASS_SYMBOL, PATH_CLASS_DIRECTORY, PATH_CLASS_UNUSABLE};
 use crate::codegen::engine::types::*;
+use crate::codegen::error::constants::{
+    RESULT_ERR_TAG, RESULT_TAG_REGISTER, RESULT_VALUE_REGISTER,
+};
 use crate::codegen::memory::data::*;
 use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;
@@ -177,6 +180,24 @@ pub(crate) enum FsFallback<'a> {
     },
 }
 
+/// The message a Windows `ERROR_UNTRUSTED_MOUNT_POINT` (448) raises
+/// `ErrAccessDenied` with, in place of the registered one (bug-1124, owner ruling
+/// 2026-10-31): Redirection Guard refuses to traverse a junction an unprivileged
+/// user made, so the refusal names the junction rather than a permission.
+pub(crate) const FS_UNTRUSTED_MOUNT_MESSAGE: &str =
+    "Filesystem access was denied: the path passes through an untrusted mount point.";
+/// Its `mfb.string.v1` data object, emitted when a function relocates against it
+/// ([`fs_untrusted_mount_message_data_object`]).
+pub(crate) const FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL: &str = "_mfb_fs_str_untrusted_mount";
+
+/// The data object behind [`FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL`].
+pub(crate) fn fs_untrusted_mount_message_data_object() -> CodeDataObject {
+    crate::codegen::memory::data::data_objects::string_data_object(
+        FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL,
+        FS_UNTRUSTED_MOUNT_MESSAGE.to_string(),
+    )
+}
+
 /// The one host-error mapping every path-taking `fs` member uses (bug-701), so a
 /// condition reports the same `errorCode` whichever member met it and whichever
 /// host it ran on:
@@ -185,7 +206,9 @@ pub(crate) enum FsFallback<'a> {
 /// * a path that cannot name anything — a file used as a directory, an over-long
 ///   name, an unusable byte sequence, a link loop — or a directory where a file is
 ///   required, or a file where a directory is → `ErrInvalidPath`;
-/// * a refusal → `ErrAccessDenied` (a no-follow open's final-link `ELOOP` too);
+/// * a refusal → `ErrAccessDenied` (a no-follow open's final-link `ELOOP` too,
+///   and Windows `ERROR_UNTRUSTED_MOUNT_POINT`, with
+///   [`FS_UNTRUSTED_MOUNT_MESSAGE`]);
 /// * an existing entry on a create → `ErrAlreadyExists`; a non-empty directory on
 ///   `rmdir` → `ErrResourceBusy`;
 /// * anything else → `ErrReadFailed` for a read or lookup, `ErrWriteFailed` for a
@@ -222,6 +245,7 @@ pub(crate) fn emit_fs_host_error_mapping(
     let invalid_path = label("invalid_path");
     let classify_missing = label("classify_missing");
     let classify_directory = label("classify_directory");
+    let untrusted_mount = label("untrusted_mount");
     let fallback_label = label("fallback");
     let mut arms: Vec<(&str, &String)> = Vec::new();
     let mut classify_missing_used = false;
@@ -252,6 +276,7 @@ pub(crate) fn emit_fs_host_error_mapping(
             arms.push(("206", &invalid_path)); // ERROR_FILENAME_EXCED_RANGE
             arms.push(("267", &invalid_path)); // ERROR_DIRECTORY
             arms.push(("1921", &invalid_path)); // ERROR_CANT_RESOLVE_FILENAME
+            arms.push(("448", &untrusted_mount)); // ERROR_UNTRUSTED_MOUNT_POINT (Redirection Guard)
         }
         _ => {
             // errno values are per-OS, not per-arch.
@@ -375,6 +400,22 @@ pub(crate) fn emit_fs_host_error_mapping(
     }
     if used(&not_empty) {
         tail(instructions, relocations, &not_empty, "ErrResourceBusy");
+    }
+    if used(&untrusted_mount) {
+        let (code, _) = crate::codegen::registry::runtime_error_emission("ErrAccessDenied")
+            .expect("ErrAccessDenied is an errorCode constant");
+        instructions.extend([
+            abi::label(&untrusted_mount),
+            abi::move_immediate(RESULT_VALUE_REGISTER, "Integer", code),
+            abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_ERR_TAG),
+        ]);
+        crate::codegen::memory::data::data_objects::push_error_message_address(
+            symbol,
+            FS_UNTRUSTED_MOUNT_MESSAGE_SYMBOL,
+            instructions,
+            relocations,
+        );
+        instructions.push(abi::branch(done));
     }
     match fallback {
         FsFallback::Read => tail(instructions, relocations, &fallback_label, "ErrReadFailed"),
