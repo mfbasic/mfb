@@ -108,6 +108,7 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `BranchLink` | `bl` | `target` | `0x94000000` | emits a `branch26` relocation, not a label patch |
 | `BranchLinkRegister` | `blr` | `register` | `0xD63F0000` | `Rn=bits[9:5]` |
 | `BranchSelf` | `branch_self` | — | `0x14000000` | `b .` (offset 0); self-loop |
+| `BrTable` | `br_table` | `src`,`dst`,`dst2`,`case`… | `0x10000060` | `adr; add …, lsl #2; br` + one `b` per `case`; see *Worked encodings* (plan-171-F) |
 | `Svc` | `svc` | — | `0xD4000001` | `svc #0` |
 | `Ret` | `ret` | — | `0xD65F03C0` | `ret x30` |
 | `LdrU64` | `ldr_u64` | `dst`,`base`,`offset` | `0xF9400000` | scale 8; `imm12=off/8`; multi-word fallback |
@@ -402,6 +403,35 @@ Both read the flags and write none; they always follow their `cmp`/`cmp_imm`
 (see `mfb spec architecture mir-instruction-set`). The words are pinned against
 Apple clang's assembler.
 [[src/arch/aarch64/encode/tests/conditional.rs:encodes_every_condition_of_cset_as_clang_does]]
+
+### `br_table` — jump-table dispatch
+
+A dense `MATCH` (see `mfb spec architecture native-ir`) ends in one
+`br_table src, dst, dst2, case…`, and the table is part of the instruction:
+three dispatch words, then one `b case` per entry, so the stream holds no data
+and no unlabeled code (plan-171-F). The scratch `t` is `dst`, or `dst2` when the
+allocator gave `dst` the index's own register, because `adr` writes `t` before
+`add` reads `src`. `adr`'s offset is always 12 (the table follows the `br`);
+each entry is an ordinary `b` label patch (±128 MiB, never relaxed). The
+sequence writes no flags. [[src/arch/aarch64/encode/emitter/memory.rs:emit_br_table]]
+
+```text
+adr  x9, T                   ; 0x10000000 | (immlo 0 << 29) | (immhi 3 << 5) | 9 = 0x10000069
+add  x9, x9, x0, lsl #2      ; 0x8B000000 | (0 << 16) | (2 << 10) | (9 << 5) | 9 = 0x8B000929
+br   x9                      ; 0xD61F0000 | (9 << 5)                          = 0xD61F0120
+T: b case0; b case1; …       ; 0x14000000 | imm26, patched
+```
+
+The size is `12 + 4 × entries`. Pinned against Apple clang's assembler.
+[[src/arch/aarch64/encode/tests/br_table.rs:encodes_the_dispatch_and_its_entries]]
+
+`adr` appears nowhere else: an `adr` for a symbol address (in place of `adrp;
+add :lo12:`) would need the target within ±1 MiB, which for a cross-function or
+data symbol is known only at link time — a new `ADR_PREL_LO21` relocation in
+every linker plus a fallback. PAC/BTI are not emitted (macOS user processes run
+plain arm64, and `mfb` writes no `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` note); a
+hardening change would need `bti j` at every `br_table` case label, since each
+is an indirect-branch target.
 
 ### `umulh` — single-word data op
 
