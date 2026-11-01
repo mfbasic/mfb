@@ -34,10 +34,13 @@ use crate::target::shared::abi;
 /// `sub sp` — which is every frame in the runtime helpers and the overwhelming
 /// majority of lowered functions.
 fn push_frame_allocation(prologue: &mut Vec<CodeInstruction>, total_stack_size: usize) {
-    let page = crate::codegen::engine::mir::active_backend().stack_probe_page_bytes();
+    let backend = crate::codegen::engine::mir::active_backend();
+    let page = backend.stack_probe_page_bytes();
     if page != 0 && total_stack_size > page {
-        let cursor = abi::Reg::physical("r11");
-        let pages = abi::Reg::physical("r10");
+        let (cursor, pages) = backend
+            .stack_probe_scratch()
+            .expect("a backend that probes its stack names the probe's scratch registers");
+        let (cursor, pages) = (abi::Reg::physical(cursor), abi::Reg::physical(pages));
         let probe = [
             abi::move_register(cursor, abi::stack_pointer()),
             abi::move_immediate(

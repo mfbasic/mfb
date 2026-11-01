@@ -1254,7 +1254,9 @@ pub(crate) const UNWIND_PROBE: &str = "probe";
 /// Mark `instruction` as a prologue step `value` (an [`UNWIND_FIELD`] value),
 /// when the active backend describes prologues for its unwind tables.
 pub(crate) fn annotate_unwind(instruction: CodeInstruction, value: &str) -> CodeInstruction {
-    if crate::codegen::engine::mir::active_backend().emits_unwind_annotations() {
+    if crate::codegen::engine::mir::try_active_backend()
+        .is_some_and(|backend| backend.emits_unwind_annotations())
+    {
         instruction.field(UNWIND_FIELD, value)
     } else {
         instruction

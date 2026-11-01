@@ -811,6 +811,13 @@ pub(crate) trait Backend: Sync {
     fn emits_unwind_annotations(&self) -> bool {
         false
     }
+    /// The two scratch registers the stack probe walks and counts with (cursor,
+    /// page counter) on a backend whose [`Self::stack_probe_page_bytes`] is
+    /// non-zero; `None` elsewhere. They must carry no value into any function
+    /// (plan-169-A Phase 1).
+    fn stack_probe_scratch(&self) -> Option<(&'static str, &'static str)> {
+        None
+    }
     /// Whether this ISA has a two-register load/store (`stp`/`ldp`) the shared
     /// frame builder and the pairing row may produce (plan-171-A). Default
     /// `false`: x86-64 has no two-register store and RV64GC no pair access, so
@@ -882,6 +889,14 @@ pub(crate) fn set_backend(backend: &'static dyn Backend) {
 /// The active backend. Panics if lowering ran without [`set_backend`] — every
 /// real entry point installs it; the unit tests that exercise the round trip
 /// call [`select_aarch64`](crate::arch::aarch64::select::select_aarch64) directly instead of going through dispatch.
+/// The active backend, or `None` outside lowering: an emitter unit test that
+/// builds a hand-written function without installing a backend. Only the
+/// unwind annotation helpers ask (`abi::annotate_unwind`): with no backend,
+/// no target is being lowered and none annotates.
+pub(crate) fn try_active_backend() -> Option<&'static dyn Backend> {
+    ACTIVE_BACKEND.with(|cell| cell.get())
+}
+
 pub(crate) fn active_backend() -> &'static dyn Backend {
     ACTIVE_BACKEND
         .with(|cell| cell.get())
