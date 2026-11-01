@@ -43,9 +43,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 8 (bug-staging-27, list fixed 2026-10-31):** 1131 (owner: fix the test, keep the spec), 864 + 1137 (owner:
   measure every key type on all three platforms first, report the table; 1137 documented as a Windows limitation),
   1120, 1121, 1124. Nothing else joins it.
-  1124 left phase 8 (2026-10-31): its Windows link row cannot be shown (a junction `test` makes is "untrusted", error
-  448, and opens through it fail ErrReadFailed); owner question: map 448 to ErrAccessDenied? Needs 1143 first.
-* Phase 9 (next): 1143 (HIGH), then the next MED rows in table order (1115, 1038, 1039, 1136, ...).
+  Owner 2026-10-31 (unprompted): 1143 (HIGH, Windows file handles) and 1124 (448 -> ErrAccessDenied) rejoin phase 8.
+* Phase 9 (next): the next MED rows in table order (1115, 1038, 1039, 1136, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
