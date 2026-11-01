@@ -42,13 +42,14 @@ const EX: &str = r#"Exit with status 3 from a helper, without returning to the c
 IMPORT os
 IMPORT io
 
-FUNC fail(reason AS String) AS Nothing
+FUNC giveUp(reason AS String) AS Nothing
   io::print(reason)
   os::exit(3)
 END FUNC
 
 FUNC main AS Integer
-  fail("bad configuration")
+  giveUp("bad configuration")
+  RETURN 0   ' never reached: only a plain `os::exit(...)` statement ends a path without `RETURN`
 END FUNC
 ```"#;
 
