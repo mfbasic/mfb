@@ -453,6 +453,32 @@ fn rejects_package_constant_not_callable() {
     expect_rule(&project(vec![f], vec![]), "SYMBOL_NOT_CALLABLE");
 }
 
+/// bug-875: a module-level binding is asked the same callable question as a
+/// local one, so a non-FUNC global is SYMBOL_NOT_CALLABLE (it reached codegen as
+/// a call to a symbol that does not exist), and a FUNC one stays callable.
+#[test]
+fn a_module_level_binding_is_callable_only_when_it_holds_a_function() {
+    let call = |target: &str| {
+        let body = vec![IrOp::Eval {
+            value: IrValue::Call {
+                target: target.to_string(),
+                args: vec![int_const("3")],
+                type_: crate::types::ParameterType::parse("Unknown"),
+                loc: IrSourceLoc::default(),
+            },
+            loc: IrSourceLoc::default(),
+        }];
+        let mut p = project(vec![func_returns("run", "Nothing", vec![], body)], vec![]);
+        p.bindings = vec![
+            binding("a", "Integer", Some(int_const("1")), false, false),
+            binding("f", "FUNC(Integer) AS Integer", None, false, true),
+        ];
+        rules(&p)
+    };
+    assert!(call("a").iter().any(|r| r == "SYMBOL_NOT_CALLABLE"));
+    assert!(!call("f").iter().any(|r| r == "SYMBOL_NOT_CALLABLE"));
+}
+
 #[test]
 fn rejects_calling_non_function_local() {
     let body = vec![

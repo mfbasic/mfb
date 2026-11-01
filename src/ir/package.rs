@@ -44,9 +44,16 @@ pub fn prefix_package_symbols(
     });
     for function in &mut pir.functions {
         function.name = format!("{prefix}.{}", function.name);
+        function.package = prefix.clone();
     }
     for binding in &mut pir.bindings {
         binding.name = format!("{prefix}.{}", binding.name);
+        binding.package = prefix.clone();
+    }
+    // bug-848: every declaration the package compiled is homed in it, so the
+    // verifier can tell its files from the importer's (`IrType::package`).
+    for type_decl in &mut pir.types {
+        type_decl.package = prefix.clone();
     }
     if let Some(entry) = &mut pir.entry {
         entry.name = format!("{prefix}.{}", entry.name);

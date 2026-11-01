@@ -38,6 +38,7 @@ fn source_type_payload_encodes_enum_members_with_ordinals() {
     let mut strings = StringPool::new();
     let mut types = TypeTable::new();
     let enum_type = IrType {
+        package: String::new(),
         kind: "enum".to_string(),
         visibility: "export".to_string(),
         name: "Color".to_string(),
@@ -66,6 +67,7 @@ fn source_type_payload_encodes_enum_members_with_ordinals() {
 #[test]
 fn concrete_union_variants_flattens_included_unions() {
     let base = IrType {
+        package: String::new(),
         kind: "union".to_string(),
         visibility: "export".to_string(),
         name: "Base".to_string(),
@@ -82,6 +84,7 @@ fn concrete_union_variants_flattens_included_unions() {
         file: String::new(),
     };
     let derived = IrType {
+        package: String::new(),
         kind: "union".to_string(),
         visibility: "export".to_string(),
         name: "Derived".to_string(),
@@ -117,6 +120,7 @@ fn union_with_includes_round_trips_variants_through_encode() {
     let mut project = empty_project("uni");
     project.types = vec![
         IrType {
+            package: String::new(),
             kind: "union".to_string(),
             visibility: "public".to_string(),
             name: "Base".to_string(),
@@ -133,6 +137,7 @@ fn union_with_includes_round_trips_variants_through_encode() {
             file: String::new(),
         },
         IrType {
+            package: String::new(),
             kind: "union".to_string(),
             visibility: "export".to_string(),
             name: "Derived".to_string(),
@@ -311,4 +316,32 @@ fn read_binary_repr_package_reports_missing_required_sections() {
         b
     })]);
     assert!(read_binary_repr_package(&bytes).is_err());
+}
+
+/// bug-848: a `PUBLIC` field reaches the `.mfp` type table as Public (2). The
+/// writer had arms for a `"package"` spelling no producer emits, so the
+/// `"public"` the lowering writes fell to 0 and decoded as Export.
+#[test]
+fn field_payload_encodes_each_visibility_the_lowering_writes() {
+    for (spelling, decoded) in [
+        (None, BinaryReprTypeVisibility::Export),
+        (Some("private"), BinaryReprTypeVisibility::Private),
+        (Some("public"), BinaryReprTypeVisibility::Public),
+        (Some("export"), BinaryReprTypeVisibility::Export),
+    ] {
+        let mut strings = StringPool::new();
+        let mut types = TypeTable::new();
+        let field = IrField {
+            visibility: spelling.map(str::to_string),
+            name: "f".to_string(),
+            type_: crate::types::ParameterType::Integer,
+            loc: loc(),
+        };
+        let mut payload = Vec::new();
+        put_field_payload(&mut strings, &mut types, &mut payload, &field);
+        let names = type_entry_names(&types, &strings.values).expect("names");
+        let mut offset = 0;
+        let row = decode_type_field(&payload, &mut offset, &names, &strings.values).unwrap();
+        assert!(row.visibility == decoded, "{spelling:?}");
+    }
 }

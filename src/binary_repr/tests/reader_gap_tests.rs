@@ -325,6 +325,7 @@ fn abi_serializer_walks_composite_field_types() {
         loc: loc(),
     };
     project.types = vec![IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Bag".to_string(),

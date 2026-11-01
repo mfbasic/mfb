@@ -419,6 +419,7 @@ fn encode_binding(out: &mut Vec<u8>, b: &IrBinding) {
 
 fn decode_binding(r: &mut IrReader) -> Result<IrBinding, String> {
     Ok(IrBinding {
+        package: String::new(),
         name: r.string()?,
         visibility: r.string()?,
         mutable: r.bool()?,
@@ -482,6 +483,7 @@ fn encode_type(out: &mut Vec<u8>, t: &IrType) {
 
 fn decode_type(r: &mut IrReader) -> Result<IrType, String> {
     Ok(IrType {
+        package: String::new(),
         kind: r.string()?,
         visibility: r.string()?,
         name: r.string()?,
@@ -548,6 +550,7 @@ fn encode_function(out: &mut Vec<u8>, f: &IrFunction) {
 
 fn decode_function(r: &mut IrReader) -> Result<IrFunction, String> {
     Ok(IrFunction {
+        package: String::new(),
         name: r.string()?,
         visibility: r.string()?,
         kind: r.string()?,

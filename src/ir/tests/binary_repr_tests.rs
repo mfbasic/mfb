@@ -103,6 +103,7 @@ fn binary_repr_rejects_bad_version() {
 
 fn fn_named(name: &str, body: Vec<IrOp>) -> IrFunction {
     IrFunction {
+        package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
         // bug-342 C3: on-contract kind is `func`/`sub`, not `function`.
@@ -251,6 +252,7 @@ fn package_bindings_initialize_dependencies_first() {
     use std::collections::HashSet;
     fn binding(name: &str) -> crate::ir::IrBinding {
         crate::ir::IrBinding {
+            package: String::new(),
             name: name.to_string(),
             visibility: "public".to_string(),
             mutable: false,
@@ -324,6 +326,7 @@ fn package_bindings_initialize_dependencies_first() {
 fn builtin_bindings_initialize_first() {
     fn binding(name: &str) -> crate::ir::IrBinding {
         crate::ir::IrBinding {
+            package: String::new(),
             name: name.to_string(),
             visibility: "public".to_string(),
             mutable: false,
@@ -376,6 +379,7 @@ fn builtin_bindings_initialize_first() {
 fn a_package_s_builtin_bindings_initialize_first() {
     fn binding(name: &str) -> crate::ir::IrBinding {
         crate::ir::IrBinding {
+            package: String::new(),
             name: name.to_string(),
             visibility: "public".to_string(),
             mutable: false,
@@ -633,6 +637,7 @@ fn json_binding_and_param_null_value_and_default() {
     // covering the `unwrap_or_else` "null" arms.
     let mut project = project_named("nulls", vec![fn_named("main", vec![])]);
     project.bindings.push(IrBinding {
+        package: String::new(),
         name: "g".to_string(),
         visibility: "public".to_string(),
         mutable: true,

@@ -187,6 +187,12 @@ because a callable type preserves no parameter names. Calling the value does
 not perform another overload selection.
 [[src/ir/shape/calls.rs:check_call_shape]]
 
+A call through a binding — a local, a parameter, or a module-level `LET`/`MUT` —
+is a call through a function value when the binding's type is `FUNC(...)`. A
+binding of any other known type is not callable: the call is `SYMBOL_NOT_CALLABLE`
+at its line, in statement and expression position alike, as is calling a package
+constant (`math::pi()`). [[src/ir/verify/calls.rs:check_binding_call]]
+
 A declared native `LINK` member can be used as an MFBASIC function value and
 passed to an MFBASIC callback parameter. Its callable type is the declared
 MFBASIC wrapper signature; invocation routes through the generated marshaling

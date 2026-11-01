@@ -22,6 +22,7 @@ impl TypeEnv {
     pub(super) fn check_type_declarations(&self, project: &IrProject) {
         for ty in &project.types {
             self.current_file.replace(ty.file.clone());
+            self.current_package.replace(ty.package.clone());
             self.current_line.set(ty.loc.line);
             match ty.kind.as_str() {
                 "type" | "record" => {

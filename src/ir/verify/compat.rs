@@ -960,10 +960,11 @@ impl TypeEnv {
             }
             return;
         }
-        // A private type (or one with hidden fields) may only be constructed
-        // from its declaring file (the former source checker's TYPE_MEMBER_NOT_VISIBLE arms).
-        if let Some((file, visibility)) = self.type_decl_info.get(type_) {
-            if visibility == "private" && !file.is_empty() && *file != *self.current_file.borrow() {
+        // A constructor needs its type visible from here, and every field of it
+        // (the same question a read and a `WITH` ask, bug-848): code that cannot
+        // see a field cannot set it, positionally or by name.
+        if let Some(home) = self.type_homes.get(type_) {
+            if !self.visible_from_here(home, home.visibility) {
                 self.emit(
                     "TYPE_MEMBER_NOT_VISIBLE",
                     format!("Constructor `{type_name}` is not visible from this file."),
@@ -971,21 +972,22 @@ impl TypeEnv {
                 return;
             }
         }
-        if let Some(private) = self.private_fields.get(type_) {
-            if self
-                .type_decl_info
-                .get(type_)
-                .is_some_and(|(file, _)| !file.is_empty() && *file != *self.current_file.borrow())
-            {
-                for field in private {
-                    self.emit(
-                        "TYPE_MEMBER_NOT_VISIBLE",
-                        format!(
-                            "Constructor `{type_name}` cannot set hidden field `{field}` from this file."
-                        ),
-                    );
-                }
-            }
+        let hidden: Vec<String> = self
+            .record_field_lists
+            .get(type_)
+            .into_iter()
+            .flatten()
+            .map(|(field, _)| field)
+            .filter(|field| self.hidden_from_here(type_, field))
+            .cloned()
+            .collect();
+        for field in hidden {
+            self.emit(
+                "TYPE_MEMBER_NOT_VISIBLE",
+                format!(
+                    "Constructor `{type_name}` cannot set hidden field `{field}` from this file."
+                ),
+            );
         }
         let Some(fields) = self.record_field_lists.get(type_) else {
             return;

@@ -43,6 +43,7 @@
 //! package decoder — is verified before any native code is emitted.
 
 use super::{IrField, IrFunction, IrOp, IrProject, IrType, IrValue};
+use crate::ast::Visibility;
 use crate::codegen::builtins;
 use crate::operators::{BinaryOp, UnaryOp};
 use crate::types::ParameterType;
@@ -286,6 +287,7 @@ fn collect_diagnostics_with(
     let env = env;
     for function in &project.functions {
         env.current_file.replace(function.file.clone());
+        env.current_package.replace(function.package.clone());
         // A hidden default function belongs to the function whose parameter
         // default it computes.
         let site_owner =
@@ -543,6 +545,7 @@ fn collect_diagnostics_with(
     env.current_sites.replace(Vec::new());
     for binding in &project.bindings {
         env.current_file.replace(binding.file.clone());
+        env.current_package.replace(binding.package.clone());
         env.current_line.set(binding.loc.line);
         let binding_type = &binding.type_;
         if binding.explicit_type {
@@ -883,12 +886,27 @@ struct TypeEnv {
     /// This set is that provenance, and it is what makes
     /// `TYPE_STATE_OPAQUE_NARROWING` expressible.
     current_opaque_params: RefCell<HashSet<String>>,
-    /// Type name → (declaring file, declared visibility) for cross-file
-    /// visibility checks (private = same file only).
-    type_decl_info: HashMap<ParameterType, (String, String)>,
-    /// Type name → its explicitly `private` fields (same-file only; other
-    /// fields are at least package-visible).
-    private_fields: HashMap<ParameterType, HashSet<String>>,
+    /// Each declared type's home and visibility, for the one visibility
+    /// question (`visible_from_here`): a constructor needs the type visible.
+    type_homes: HashMap<ParameterType, TypeHome>,
+    /// bug-848/849: each record's fields that are NOT `EXPORT`, with their
+    /// effective visibility (declared, else the type's default). A field absent
+    /// here is visible wherever its type is. Read, constructor and `WITH` all ask
+    /// `hidden_from_here`, which consults this and `type_homes`.
+    field_visibility: HashMap<ParameterType, HashMap<String, Visibility>>,
+    /// Package identity (`IrFunction::package`) of the declaration being
+    /// checked: with `current_file`, the coordinate `visible_from_here` compares.
+    current_package: RefCell<String>,
+}
+
+/// Where a declared type lives and how far it is visible (bug-848). The home is
+/// the PAIR (package, file): a package's `src/main.mfb` is not the importer's.
+struct TypeHome {
+    /// `IrType::package`: empty for the project being built.
+    package: String,
+    /// `IrType::file`: empty when the declaration has no source file.
+    file: String,
+    visibility: Visibility,
 }
 
 /// The result type a binary operator produces from its operand types, or `None`

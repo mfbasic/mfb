@@ -186,6 +186,17 @@ impl TypeEnv {
                             format!("WITH update sets field `{}` more than once.", update.field),
                         );
                     }
+                    // A field the updating code cannot see cannot be set by
+                    // `WITH` either (bug-849): the question a read asks.
+                    if self.hidden_from_here(&base, &update.field) {
+                        self.emit(
+                            "TYPE_MEMBER_NOT_VISIBLE",
+                            format!(
+                                "`WITH` cannot set hidden field `{}` of `{base_name}` from this file.",
+                                update.field
+                            ),
+                        );
+                    }
                     let Some(expected) = fields.and_then(|f| f.get(&update.field)) else {
                         continue;
                     };
@@ -727,11 +738,11 @@ impl TypeEnv {
         if sound_hash_selector {
             return;
         }
-        let Some((owner_file, _)) = self.type_decl_info.get(&ParameterType::declared(enum_name))
-        else {
+        let Some(home) = self.type_homes.get(&ParameterType::declared(enum_name)) else {
             return;
         };
-        let Some(import_name) = owner_file
+        let Some(import_name) = home
+            .file
             .strip_prefix("builtins/")
             .and_then(|file| file.strip_suffix(".mfb"))
         else {
@@ -922,19 +933,22 @@ impl TypeEnv {
         }
     }
 
-    /// Whether `member` of `type_name` is explicitly private and the current
-    /// file is not the type's declaring file (the former source checker's `visible_from`).
+    /// Whether field `member` of `type_` is hidden from the declaration being
+    /// checked: the field-visibility question every access path asks — a `.`
+    /// read, a constructor and a `WITH` update (bugs 848, 849). A field that is
+    /// not `EXPORT` is seen only from its type's package (`PUBLIC`) or file
+    /// (`PRIVATE`), by `visible_from_here`.
     pub(super) fn hidden_from_here(&self, type_: &ParameterType, member: &str) -> bool {
-        if !self
-            .private_fields
+        let Some(visibility) = self
+            .field_visibility
             .get(type_)
-            .is_some_and(|p| p.contains(member))
-        {
+            .and_then(|fields| fields.get(member))
+        else {
             return false;
-        }
-        self.type_decl_info
+        };
+        self.type_homes
             .get(type_)
-            .is_some_and(|(file, _)| !file.is_empty() && *file != *self.current_file.borrow())
+            .is_some_and(|home| !self.visible_from_here(home, *visibility))
     }
 
     // ===========================================================================
