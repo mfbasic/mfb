@@ -77,6 +77,13 @@ symbolic link or a junction) counts as a link.
   is refused as `ERROR_DIRECTORY`. Both map to `ErrInvalidPath` and remove nothing.
   [[src/codegen/builtins/fs/gen_directory/mod.rs:emit_strip_trailing_separators]]
   [[src/target/win_x86_64/code.rs:emit_rmdir_reparse_refusal]]
+* `openWithin` on Windows refuses a reparse point at any component of the join
+  with `ErrAccessDenied`, even one whose target stays inside `root`, using the
+  check `openFileNoFollow` makes there (the handle's final path must equal the
+  join's lexical full path), and then checks the handle's final path is under
+  the root's. POSIX hosts refuse the link at open time (`O_NOFOLLOW_ANY`,
+  `openat2` `RESOLVE_NO_SYMLINKS`).
+  [[src/codegen/builtins/fs/gen_open.rs:lower_fs_open_within_helper]]
 
 ## See Also
 

@@ -501,8 +501,9 @@ impl NativePlanPlatform for Platform {
             ],
             // plan-66-E: openWithin canonicalizes the root (realpath = CreateFileW →
             // GetFinalPathNameByHandleW → WideCharToMultiByte, bug-694 C6), joins
-            // relPath, opens, then
-            // emit_verify_within opens the root as a directory
+            // relPath, opens, then refuses a reparse point at any component with
+            // openFileNoFollow's own check (emit_verify_nofollow, GetFullPathNameW;
+            // bug-1124), and emit_verify_within opens the root as a directory
             // (FILE_FLAG_BACKUP_SEMANTICS) and checks the opened handle's resolved
             // final path stays under the root's resolved final path.
             "fs.openWithin" => vec![
@@ -510,6 +511,7 @@ impl NativePlanPlatform for Platform {
                 import("WideCharToMultiByte", KERNEL32, required_by),
                 import("CreateFileW", KERNEL32, required_by),
                 import("CloseHandle", KERNEL32, required_by),
+                import("GetFullPathNameW", KERNEL32, required_by),
                 import("GetFinalPathNameByHandleW", KERNEL32, required_by),
                 import("GetLastError", KERNEL32, required_by),
             ],

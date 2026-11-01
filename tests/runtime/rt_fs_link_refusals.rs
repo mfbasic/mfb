@@ -1,4 +1,4 @@
-//! Regression tests for bug-1120: the `fs` members that promise never to
+//! Regression tests for bug-1120 and bug-1124: the `fs` members that promise never to
 //! act through a symbolic link keep that promise for every spelling of the path.
 //!
 //! bug-1120: `fs::deleteDirectory(link & "/")` on macOS removed the link's TARGET and
@@ -11,6 +11,11 @@
 //! The Windows row (a junction) was run on the Windows box by hand (see the bug
 //! doc), because creating a link there needs `mklink`, which this harness does not
 //! drive.
+//!
+//! bug-1124 (Windows) made `fs::openWithin` refuse a reparse point that stays inside
+//! `root`; the POSIX hosts already refused it. The row here pins that parity on the
+//! host `cargo test` runs on; the bug doc records what the Windows box could and
+//! could not show.
 
 #![cfg(unix)]
 
@@ -21,6 +26,8 @@ use std::fs;
 
 /// `ErrInvalidPath`, `7-703-0002`.
 const INVALID_PATH: &str = "77030002";
+/// `ErrAccessDenied`, `7-703-0003`.
+const ACCESS_DENIED: &str = "77030003";
 
 /// One `FUNC` per call: run it under a `TRAP` and print `label: ok` or the code.
 fn program(rows: &[(&str, &str, String)]) -> String {
@@ -97,5 +104,39 @@ fn delete_directory_never_removes_through_a_directory_link() {
     assert!(
         real_gone,
         "a real directory spelled with a trailing separator survived"
+    );
+}
+
+#[test]
+fn open_within_refuses_a_link_that_stays_inside_root() {
+    let dir = std::env::temp_dir().join(format!("mfb_bug1124_{}", common::unique_nonce()));
+    fs::create_dir_all(dir.join("inner")).expect("create inner dir");
+    fs::write(dir.join("inner").join("f.txt"), "x").expect("write fixture");
+    std::os::unix::fs::symlink("inner", dir.join("alias")).expect("symlink");
+    let root = common::mfb_path_literal(&dir);
+    let rows = vec![
+        (
+            "plain",
+            "res",
+            format!(r#"fs::openWithin("{root}", "inner/f.txt")"#),
+        ),
+        (
+            "through link",
+            "res",
+            format!(r#"fs::openWithin("{root}", "alias/f.txt")"#),
+        ),
+    ];
+    let project = common::temp_project("bug1124_open_within_link", &program(&rows));
+    let executable = common::build_project(&project);
+    let output = common::run_with_stdin(&executable, b"");
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&project);
+    assert_eq!(
+        output.lines().collect::<Vec<_>>(),
+        vec![
+            "plain: ok".to_string(),
+            format!("through link: {ACCESS_DENIED}"),
+        ],
+        "a relPath through a link inside root is refused"
     );
 }
