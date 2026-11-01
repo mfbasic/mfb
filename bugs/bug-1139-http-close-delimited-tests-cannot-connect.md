@@ -28,3 +28,10 @@ for i in $(seq 1 10); do cargo test --test rt_http_close_delimited_body 2>&1 | g
 
 Not traced. Candidates: the client resolves or connects differently from the listener (address family),
 or another local process takes the ephemeral port window (compare bug-1132).
+
+## Fix in flight (2026-10-31)
+
+Fixed by session mfb-e2 on `worktree-opts` at 006b9e794 (peers accept for the life of the test via
+`tests/common/loopback_peer.rs`; the client requests `/b858` so a port probe's `GET /` is not mistaken for it).
+Close this doc against 006b9e794 once the plan-171-D merge reaches main. The same harness fix covers the
+TLS port-probe flake, which main will renumber to bug-1141 (from 1132).
