@@ -1059,7 +1059,7 @@ fn lower_expression_unwrapped(
                 };
             }
             IrValue::Binary {
-                op: operator.clone(),
+                op: *operator,
                 left: Box::new(lower_expression(left, locals, context)),
                 right: Box::new(lower_expression(right, locals, context)),
                 type_: result_type.clone(),
@@ -1159,7 +1159,7 @@ fn lower_expression_unwrapped(
                 }
             }
             IrValue::Unary {
-                op: operator.clone(),
+                op: *operator,
                 operand: Box::new(lowered_operand),
                 type_: result_type.clone(),
                 loc: IrSourceLoc {

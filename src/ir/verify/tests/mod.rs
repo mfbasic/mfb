@@ -134,7 +134,7 @@ fn record_typed(name: &str, fields: &[(&str, &str)]) -> IrType {
             .map(|(n, t)| IrField {
                 visibility: None,
                 name: (*n).to_string(),
-                type_: crate::types::ParameterType::parse(*t),
+                type_: crate::types::ParameterType::parse(t),
                 loc: IrSourceLoc::default(),
             })
             .collect(),
