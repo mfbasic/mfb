@@ -14,7 +14,8 @@
 //! decoder is more lenient than LLVM about an encoding's should-be-zero fields,
 //! and the extensions the decoder does not know (SVE, SME, MTE, FEAT_LUT, ...).
 
-use super::{decode, lldb_rows};
+use super::decode;
+use super::words::lldb_rows;
 
 /// Every row of `listing` the decoder does not spell as lldb does.
 fn disagreements(listing: &str) -> Vec<String> {

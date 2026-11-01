@@ -23,8 +23,14 @@ use crate::codegen::engine::types::CodeInstruction;
 
 /// Run the post-frame machine rows over one finalized function, in place.
 /// `compiled` says it is a compiled MFBASIC function (`_mfb_fn_*`,
-/// `_mfb_ifn_*`; `reglive::analyze`'s rule for its `ret`).
-pub(crate) fn finish(instructions: &mut Vec<CodeInstruction>, compiled: bool) {
+/// `_mfb_ifn_*`; `reglive::analyze`'s rule for its `ret`). `frame_slots` are
+/// its save-area slots, `(register, final sp offset)`, which pairing leaves
+/// single (bug-1113); empty for a frameless leaf.
+pub(crate) fn finish(
+    instructions: &mut Vec<CodeInstruction>,
+    compiled: bool,
+    frame_slots: &[(&str, i64)],
+) {
     let backend = crate::codegen::engine::mir::active_backend();
     // plan-171-G: combining runs first — its offset folds produce the
     // `[b, #o]` accesses pairing merges.
@@ -33,7 +39,7 @@ pub(crate) fn finish(instructions: &mut Vec<CodeInstruction>, compiled: bool) {
         crate::optimizer::stats::count_combined_forms(combined.total());
     }
     if backend.supports_pair_access() {
-        let formed = pairing::pair_adjacent_accesses(instructions);
+        let formed = pairing::pair_adjacent_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_load_store_pairs(formed);
     }
 }

@@ -2,9 +2,11 @@
 //! `-ncode` dump of a program built for each target. Every plan-171 letter adds
 //! the forms it teaches the backends here.
 //!
-//! plan-171-A — AArch64 load/store pairs. A frame saves every two adjacent
-//! callee-saved slots of one kind with one `stp` and restores them with one
-//! `ldp`; x86-64 and riscv64 have no pair form and never receive one.
+//! plan-171-A — AArch64 load/store pairs. A frame saves its two bottom
+//! callee-saved slots with one `stp` and restores them with one `ldp`; every
+//! other save is a single `str`/`ldr` (bug-1113: a save/restore round trip
+//! through a pair access loses store-to-load forwarding on Apple M2). x86-64
+//! and riscv64 have no pair form and never receive one.
 //!
 //! plan-171-B — compare-and-branch forms. A compare with zero becomes `cbz`/
 //! `cbnz` (and a sign test `tbz`/`tbnz #63`) on AArch64, a single-bit test
@@ -71,7 +73,7 @@ fn integer_save(register: &str) -> bool {
     register == "lr" || register.starts_with('x')
 }
 
-fn frame_saves_use_stp(target: &str) {
+fn frame_saves_pair_only_the_bottom_two(target: &str) {
     let ncode = dump(target);
     let mix = functions(&ncode)
         .iter()
@@ -83,56 +85,83 @@ fn frame_saves_use_stp(target: &str) {
         8,
         "{target}: mix saves x21–x27 and lr: {saved:?}"
     );
-    assert_eq!(
-        ops(mix).filter(|op| *op == "stp").count(),
-        4,
-        "{target}: mix prologue"
-    );
-    assert!(
-        ops(mix).filter(|op| *op == "ldp").count() >= 4,
-        "{target}: mix epilogue"
-    );
 
-    // No function — compiled or runtime helper — saves two adjacent integer
-    // slots of its frame with two single stores.
+    // Every function — compiled or runtime helper: its prologue (the leading
+    // run of `sp` stores after the entry label and allocation) pairs at most
+    // the first two saved registers, and every `ldp` of two saved registers
+    // restores exactly that pair.
     for function in functions(&ncode) {
         let saved: Vec<&str> = function["frame"]["calleeSaved"]
             .as_array()
             .expect("calleeSaved")
             .iter()
             .filter_map(Value::as_str)
+            .filter(|r| integer_save(r))
             .collect();
+        let name = &function["name"];
         let instructions = function["instructions"].as_array().expect("instructions");
-        let saves = instructions.iter().map(|i| {
-            (field(i, "op") == Some("str_u64")
-                && field(i, "base") == Some("sp")
-                && field(i, "src").is_some_and(|r| saved.contains(&r) && integer_save(r)))
-            .then(|| field(i, "offset").and_then(|o| o.parse::<i64>().ok()))
-            .flatten()
-        });
-        let saves: Vec<Option<i64>> = saves.collect();
-        for (index, pair) in saves.windows(2).enumerate() {
-            if let [Some(a), Some(b)] = pair {
+        let both_saved = |i: &Value, a: &str, b: &str| {
+            field(i, "base") == Some("sp")
+                && field(i, a).is_some_and(|r| saved.contains(&r))
+                && field(i, b).is_some_and(|r| saved.contains(&r))
+        };
+        let bottom = |i: &Value, a: &str, b: &str| {
+            saved.len() >= 2 && field(i, a) == Some(saved[0]) && field(i, b) == Some(saved[1])
+        };
+        let prologue: Vec<&Value> = instructions
+            .iter()
+            .skip_while(|i| field(i, "op") == Some("label"))
+            .skip_while(|i| field(i, "op") == Some("sub_sp"))
+            .take_while(|i| matches!(field(i, "op"), Some("stp" | "str_u64" | "str_q")))
+            .collect();
+        for (index, save) in prologue.iter().enumerate() {
+            if field(save, "op") == Some("stp") && both_saved(save, "src", "src2") {
                 assert!(
-                    (a - b).abs() != 8,
-                    "{target}: {} saves adjacent slots with two `str`: {} / {}",
-                    function["name"],
-                    instructions[index],
-                    instructions[index + 1]
+                    index == 0 && bottom(save, "src", "src2"),
+                    "{target}: {name} pairs a save above the bottom two: {save}"
+                );
+            }
+        }
+        for load in instructions
+            .iter()
+            .filter(|i| field(i, "op") == Some("ldp"))
+        {
+            if both_saved(load, "dst", "dst2") {
+                assert!(
+                    bottom(load, "dst", "dst2"),
+                    "{target}: {name} restores a pair above the bottom two: {load}"
                 );
             }
         }
     }
+
+    // `mix`'s frame: x21/x22 paired, the six above single.
+    let ops: Vec<&str> = ops(mix).collect();
+    let count = |op: &str| ops.iter().filter(|o| **o == op).count();
+    let rets = count("ret");
+    assert_eq!(count("stp"), 1, "{target}: mix prologue");
+    assert_eq!(count("ldp"), rets, "{target}: one bottom `ldp` per return");
+    let single_saves = mix["instructions"]
+        .as_array()
+        .expect("instructions")
+        .iter()
+        .filter(|i| {
+            field(i, "op") == Some("str_u64")
+                && field(i, "base") == Some("sp")
+                && field(i, "src").is_some_and(|r| saved.iter().any(|s| s == r))
+        })
+        .count();
+    assert_eq!(single_saves, 6, "{target}: mix saves x23–x27 and lr singly");
 }
 
 #[test]
-fn frame_saves_use_stp_on_macos_aarch64() {
-    frame_saves_use_stp("macos-aarch64");
+fn frame_saves_pair_only_the_bottom_two_on_macos_aarch64() {
+    frame_saves_pair_only_the_bottom_two("macos-aarch64");
 }
 
 #[test]
-fn frame_saves_use_stp_on_linux_aarch64() {
-    frame_saves_use_stp("linux-aarch64");
+fn frame_saves_pair_only_the_bottom_two_on_linux_aarch64() {
+    frame_saves_pair_only_the_bottom_two("linux-aarch64");
 }
 
 #[test]

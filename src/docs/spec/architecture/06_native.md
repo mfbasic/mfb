@@ -237,7 +237,8 @@ forms (`Backend::supports_combined_forms`).
 Then load/store pair formation merges two directly adjacent 8-byte loads or stores
 through one base, 8 bytes apart and within the pair's −512…504 reach, into one
 `ldp`/`stp` (never across a label, never a load into its own base or twice into
-one register; nothing is reordered).
+one register, never a save or restore of the frame's own save area — those stay
+single, `./mfb spec memory native-calling-convention`; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
 
 Every function's stream — compiled and hand-written alike — is routed through
