@@ -21,7 +21,7 @@ alternating runs), while the rest of the benchmark keeps the pairing gain
 
 References:
 
-- `planning/plan-171-A-aarch64-load-store-pairs.md` Correction 13 (the measurement
+- `planning/completed/plan-171-A-aarch64-load-store-pairs.md` Correction 13 (the measurement
   and the isolation below are quoted from it), Phase 3.
 - Owner decision 2026-10-26: merge plan-171-A as is, file this bug, fix it in step 3
   of the optimizations effort (`.claude/worktrees/opts`, `tmp/opt-plan.md`).

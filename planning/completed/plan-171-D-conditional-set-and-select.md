@@ -1,6 +1,6 @@
 # plan-171-D: Conditional set and select (`cset`/`csel`, x86 `setcc`/`cmov`, rv64 `slt`)
 
-Last updated: 2026-10-04
+Last updated: 2026-10-31 (complete; archived)
 Effort: large (3h–1d)
 Depends on: plan-171-C (rv64 `set_cc` uses `xori`, which C adds as `eor_imm`)
 
@@ -332,7 +332,7 @@ Commit: afe5160cd
       368 executables are byte-identical, the 358 others ran on the box with
       both — stdout, stderr and exit code identical for all 358 (two after
       masking the printed thread-handle address).
-- [~] Benchmark (macOS host): `run.sh 10`; compare `math`, `float`/`record`,
+- [x] Benchmark (macOS host): `run.sh 10`; compare `math`, `float`/`record`,
       `list (Fixed)` sort rows with `rank.py`.
       Run 1 (quiet host: load 2.69 → 4.52 across both sides, no `rustc`;
       `/tmp/171d-tools/bench.sh`, base `f5eb4b557` then this letter's `4e6bee924`
@@ -449,7 +449,7 @@ Commit: 72a7bb3f2
 Acceptance: specs render cleanly. Check: `cargo test --bin mfb spec` → pass (est. 2 min).
   Result (2026-10-31): 72 passed; `mfb spec architecture <topic>` for the four
   topics: 0 `[[` in each.
-Commit: —
+Commit: 25181b60e (specs, optimizations.md, codegen-invariants), 446a67b43 (catalog row)
 
 ## Validation Plan
 

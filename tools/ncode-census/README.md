@@ -1,6 +1,6 @@
 # ncode-census
 
-The measuring instrument of plan-171 (`planning/plan-171-A-aarch64-load-store-pairs.md`):
+The measuring instrument of plan-171 (`planning/completed/plan-171-A-aarch64-load-store-pairs.md`):
 per-pattern instruction counts over the `mfb build -ncode` dumps of a fixed corpus, so
 every plan-171 letter quotes its before/after numbers from one tool. Not a gate; nothing
 in `cargo test` runs it. Python 3 and bash, stdlib only.
