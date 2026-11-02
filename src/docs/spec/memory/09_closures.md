@@ -89,12 +89,15 @@ On AArch64, the reserved register **x28**, the realization of
 
 `CLOSURE_ENV_REGISTER` is the neutral `%closure_env` role token,
 realized per ISA at selection — AArch64 `x28`, x86-64 `r13`, riscv64 `s10`. Each
-`RegisterModel` returns that register from `closure_env()` and **excludes it from
-`INT_ALLOCATABLE`** (the mirror of `arena_base`'s exclusion), so the linear-scan
-allocator can never color a body virtual register onto it. Without that exclusion
-the allocator could place a closure call's freshly-loaded `code` pointer into the
-env register, and the `mov %closure_env, <env>` below would overwrite the code
-pointer before the indirect call jumped through it.
+`RegisterModel` returns that register from `closure_env()`. AArch64 and riscv64
+**exclude it from `INT_ALLOCATABLE`** (the mirror of `arena_base`'s exclusion), so
+the linear-scan allocator can never color a body virtual register onto it. Without
+that exclusion the allocator could place a closure call's freshly-loaded `code`
+pointer into the env register, and the `mov %closure_env, <env>` below would
+overwrite the code pointer before the indirect call jumped through it. x86-64
+allocates `r13` (plan-171-I): there the indirect call reads the env register like
+an argument, so the allocator keeps it busy from the env write to the call and
+the `code` pointer cannot land on it (`./mfb spec architecture native`).
 [[src/target/shared/regmodel.rs:closure_env]]
 
 x28 is established by the **caller** at the call site, not by the callee prologue.

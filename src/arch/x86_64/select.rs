@@ -18,7 +18,7 @@ use crate::codegen::engine::types::CodeInstruction;
 
 /// Map residual AArch64 scratch `xN` (N ≥ 9) to an x86 GPR (encoding-only; see
 /// the call site). Avoids `r14` (zero), `r15` (arena_base), and `rsp`.
-fn map_scratch_register(n: usize) -> &'static str {
+pub(crate) fn map_scratch_register(n: usize) -> &'static str {
     // rax and rdx are excluded: `mul`/`imul`/`div`/`idiv`/`cqo` use them
     // *implicitly* (dividend/quotient in rax, high-half/remainder in rdx), so a
     // long-lived scratch value mapped there would be silently destroyed across a
@@ -95,7 +95,7 @@ pub(crate) const CALL_ARGS_WIN64: &[&str] = &["rcx", "rdx", "r8", "r9", "rdi", "
 /// C ABI returns in, identical on SysV and Win64. `%retC` keeps `rax` — the one
 /// register MFB's aligned convention does *not* claim — so a genuine C boundary is
 /// the sole `rax`-bearing site.
-const C_RETS: &[&str] = &["rax", "rdx"];
+pub(crate) const C_RETS: &[&str] = &["rax", "rdx"];
 
 /// Realize a **convention-explicit** ABI token (plan-85-A `Operand::Abi`) to its
 /// final **aligned** x86-64 register under `abi`, by a direct table lookup — the

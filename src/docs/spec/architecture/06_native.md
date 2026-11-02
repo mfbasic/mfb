@@ -454,6 +454,29 @@ retargeted to a fresh label that restores the victim and jumps to the original
 target. No flag-reading branch has a register operand, so no other target ever
 evicts around a terminator.[[src/codegen/engine/regalloc/linear_scan.rs:run]]
 [[src/codegen/engine/regalloc/linear_scan.rs:fresh_label]]
+
+A call and a `ret` name no argument or result operand, so an argument register
+looks free between its setup and the call. A target whose register model sets
+`models_call_argument_reads` (x86-64, SysV and Win64) adds what is implicit to
+the allocator's physical liveness: a forward reaching-definitions pass over the
+model's `call_argument_registers` (the internal argument and result bank, the
+syscall arguments and the closure environment) makes every `bl`/`blr`/`svc`, and
+the last instruction of every block that leaves the function, read the argument
+registers whose definitions reach it. At entry the function's own parameters
+reach (a helper of unknown arity: every parameter register and the closure
+environment), plus any argument register the body reads before writing. A call
+kills what it destroys — a `bl`/`blr` the caller-saved registers that are not
+also callee-saved, a `svc` only `syscall_clobbers` (`rax rcx r11`) — so a result
+read after a call is busy only from the call; the kill marks nothing busy at the
+call itself, and the clobber constraint for a value live across a call is
+unchanged. A callee-saved argument register (`rbp`, `r13`) survives a call, so its
+definition keeps reaching later calls. That is what lets x86-64 keep its argument
+registers in the allocatable pool (`./mfb spec architecture
+x86_64-instruction-set`). The allocator also reads a hand-built helper's neutral
+register tokens (allocated before selection) at the register each realizes to
+(`token_physical_index`). AArch64 and riscv64 do not set the flag; their
+liveness is unchanged.[[src/codegen/engine/regalloc/call_reads.rs:CallReads]]
+[[src/target/shared/regmodel.rs:models_call_argument_reads]]
 ### The CodegenPlatform Seam
 
 The shared code generator is OS-independent.[[src/codegen/engine/builder/mod.rs]]

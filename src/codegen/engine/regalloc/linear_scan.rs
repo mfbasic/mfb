@@ -70,7 +70,11 @@ pub(crate) fn run(
         .collect();
     let live = analysis::analyze(&instructions, class_model, &effects, call_reads);
     // bug-994: read off the INPUT stream, before the rewrite renames anything.
-    let fixed_callee_saved = if class_model.is_fp {
+    // plan-171-I: where argument registers are pooled, the integer class
+    // counts too — a callee-saved pool register written by name (`rbp` staged
+    // as the 8th argument, `r13` as a closure's environment, Win64 `rsi`/`rdi`)
+    // would otherwise reach the caller changed while it holds a value there.
+    let fixed_callee_saved = if class_model.is_fp || model.models_call_argument_reads() {
         fixed_callee_saved_writes(model, class, class_model, &instructions)
     } else {
         Vec::new()
@@ -1045,7 +1049,8 @@ pub(crate) fn run(
     // callee-saved, so on AArch64 (`d6`), RISC-V (`ft6`) and SysV (`xmm6`, all
     // caller-saved) nothing is added and their frames are unchanged. FP only: the
     // integer precolors include `rbp` as Win64/SysV internal argument 8, a
-    // separate convention (bug-698/bug-774).
+    // separate convention (bug-698/bug-774) — except on a target that pools
+    // its argument registers (plan-171-I, above).
     for phys in &fixed_callee_saved {
         if !extra_callee_saved.iter().any(|s| s == phys) {
             extra_callee_saved.push(phys.to_string());
@@ -1115,7 +1120,13 @@ fn fixed_callee_saved_writes(
                 continue;
             }
             let rendered = value.rendered();
-            let name = if rendered.starts_with("%fscratch") || rendered.starts_with("%vscratch") {
+            // An integer token (a hand-built helper's `%local0`, `%argMFB7`, …)
+            // is matched by its realization's index, like the FP scratch.
+            let int_token = !class_model.is_fp && rendered.starts_with('%');
+            let name = if int_token
+                || rendered.starts_with("%fscratch")
+                || rendered.starts_with("%vscratch")
+            {
                 let index = (class_model.physical_index)(&rendered);
                 names
                     .iter()

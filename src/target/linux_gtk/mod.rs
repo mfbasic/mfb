@@ -1022,11 +1022,14 @@ pub(crate) fn finalize_x86_app_function(instructions: &mut Vec<CodeInstruction>)
     let backend = mir::active_backend();
     *instructions = backend.select(neutral);
     let spill_base = inner_frame + X86_WRAP_BYTES;
+    // The bracket saves rbx/r12/r13/r14 only, and this allocation's own
+    // callee-saved list is not consulted, so `rbp` (pooled since plan-171-I)
+    // must not be handed out here: the body keeps it as its own `LOCAL[0]`.
     let outcome = regalloc::allocate(
         instructions,
         backend.register_model(),
         spill_base,
-        &[],
+        &["rbp"],
         None,
     );
     let spill_bytes = outcome.spill_slots.len() * backend.register_model().spill_slot_bytes();

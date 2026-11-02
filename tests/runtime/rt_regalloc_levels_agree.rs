@@ -28,6 +28,9 @@
 //! plan-171-H adds `tests/rt-behavior/functions/many-exits` and
 //! `tests/rt-error/functions/many-exits-uncaught`: their exits share one tail
 //! from -O1, and every level prints the same, each raise naming its own site.
+//!
+//! plan-171-I adds `tests/rt-behavior/functions/x86-pool-pressure`, the program
+//! that leans on every argument-register window of the x86-64 pool.
 
 #![cfg(unix)]
 
@@ -584,6 +587,31 @@ fn an_uncaught_raise_through_a_shared_exit_names_its_own_site_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-171-H: the raise at line 19 must report it; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-I: the x86-64 pool-pressure fixture — an 8-argument call, closures
+/// in a loop, a variable shift, a division and a multiply-high among many live
+/// locals, and a file write — prints what Python computes at every level.
+const X86_POOL_PRESSURE: &str =
+    include_str!("../rt-behavior/functions/x86-pool-pressure/src/main.mfb");
+const X86_POOL_PRESSURE_OUTPUT: &str = "52081086\n1515 1339";
+
+#[test]
+fn pool_pressure_agrees_at_every_level() {
+    let project = common::temp_project("x86_pool_pressure_levels", X86_POOL_PRESSURE);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != X86_POOL_PRESSURE_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-I: x86-pool-pressure must print {X86_POOL_PRESSURE_OUTPUT:?} at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

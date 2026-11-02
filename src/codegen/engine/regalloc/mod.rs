@@ -221,7 +221,9 @@ pub(crate) fn class_models(model: &dyn RegisterModel) -> (ClassModel, ClassModel
     let int_physical_index = if is_aarch64 {
         analysis::int_physical_index
     } else {
-        analysis::int_physical_index_non_aarch64
+        model
+            .token_physical_index()
+            .unwrap_or(analysis::int_physical_index_non_aarch64)
     };
     let int_model = ClassModel {
         class: RegClass::Int,

@@ -190,6 +190,16 @@ pub(crate) trait RegisterModel {
     fn syscall_clobbers(&self) -> &'static [&'static str] {
         &[]
     }
+
+    /// The integer physical-index function the allocator uses on this target
+    /// when a stream may still carry neutral register tokens (a hand-built
+    /// helper is allocated before selection): it maps each token to the index
+    /// of the register selection will realize it as, so the allocator sees the
+    /// helper's fixed registers. `None` keeps the class's default, which reads
+    /// concrete names only.
+    fn token_physical_index(&self) -> Option<fn(&str) -> Option<u32>> {
+        None
+    }
 }
 
 #[cfg(test)]
