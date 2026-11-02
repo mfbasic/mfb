@@ -130,18 +130,19 @@ fn many_handlers_source(handlers: usize) -> String {
     source
 }
 
-/// Run `mfb build -q` on `project` and return the compiler's own peak resident
-/// set in bytes: `wait4` fills `ru_maxrss` for the one child it reaps (bytes on
+/// Run `mfb build -q` (plus `extra`) on `project` and return the compiler's own
+/// peak resident set in bytes: `wait4` fills `ru_maxrss` for the one child it reaps (bytes on
 /// macOS, kibibytes on Linux).
 #[cfg(unix)]
 // The child IS reaped, by the `wait4` below: `Child::wait` cannot return the
 // reaped child's `rusage`, and clippy does not see a `libc` wait.
 #[allow(clippy::zombie_processes)]
-fn build_peak_rss(project: &Path) -> u64 {
+fn build_peak_rss(project: &Path, extra: &[&str]) -> u64 {
     use std::os::unix::process::ExitStatusExt;
     let child = Command::new(mfb_exe())
         .arg("build")
         .arg("-q")
+        .args(extra)
         .arg(project)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -167,26 +168,78 @@ fn build_peak_rss(project: &Path) -> u64 {
     }
 }
 
-/// bug-860: compile memory does not grow with `blocks × promotable slots`.
+/// bug-860, bug-1035: compile memory does not grow with `blocks × promotable
+/// slots`, nor with the square of the function's fallible statements.
 ///
 /// Promotion's read-before-written check kept three bit matrices of that shape,
-/// and a function whose every exit path repeats its cleanup has both counts
-/// growing with the square of its statement count. This program, 100 handlers,
-/// took 4.04 GB to build before the fix (17.98 GB at 150 handlers, and the
-/// compiler was killed at 458); it takes about 0.53 GB after, which is what the
-/// 732,000 instructions of `main` cost everywhere else in the compiler. The
-/// bound sits between the two, a factor of 2.7 from each, and is a peak
-/// resident-set size, so machine load cannot move it.
+/// and a function whose every exit path repeated its cleanup had both counts
+/// growing with the square of its statement count: 100 handlers took 4.04 GB to
+/// build before bug-860 (17.98 GB at 150 handlers, and the compiler was killed
+/// at 458). After it, 150 handlers still took 1.66 GB at the default `-O1`,
+/// because `main` was 1,487,587 instructions; with each cleanup emitted once
+/// (bug-1035) it is 82,684, and the build peaks at about 133 MB. The bound is
+/// the bug's goal, 1 GB, and is a peak resident-set size, so machine load cannot
+/// move it.
 #[cfg(unix)]
 #[test]
 fn many_inline_trap_handlers_build_in_bounded_memory() {
-    const BOUND: u64 = 1_500 * 1024 * 1024;
-    let project = temp_project("promotion_memory_bound", &many_handlers_source(100));
-    let peak = build_peak_rss(&project);
+    const BOUND: u64 = 1024 * 1024 * 1024;
+    let project = temp_project("promotion_memory_bound", &many_handlers_source(150));
+    let peak = build_peak_rss(&project, &[]);
     assert!(
         peak < BOUND,
-        "building 100 inline-TRAP handlers in one function peaked at {} MB, bound {} MB",
+        "building 150 inline-TRAP handlers in one function peaked at {} MB, bound {} MB",
         peak / (1024 * 1024),
         BOUND / (1024 * 1024)
     );
+}
+
+/// The instruction count of `main` in the `-ncode` dump of the
+/// [`many_handlers_source`] program with `handlers` binds, for `target` at `-O<level>`.
+fn handlers_main_instructions(handlers: usize, level: u8, target: &str) -> usize {
+    let project = temp_project(
+        &format!("cleanup_tail_{handlers}_{level}_{target}"),
+        &many_handlers_source(handlers),
+    );
+    build(&project, level, &["-q", "-ncode", "-target", target]);
+    let dump = std::fs::read_dir(&project)
+        .expect("project dir")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "ncode"))
+        .expect("an .ncode dump");
+    let json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dump).expect("read dump")).expect("json");
+    json["functions"]
+        .as_array()
+        .expect("functions")
+        .iter()
+        .find(|f| f["name"] == "main")
+        .expect("main")["instructions"]
+        .as_array()
+        .expect("instructions")
+        .len()
+}
+
+/// bug-1035: a scope's cleanup is emitted once, and every error exit from inside it
+/// branches to it, so `main`'s code grows linearly with its fallible statements.
+///
+/// Each bind's error exits used to repeat the drop of every `String` bound before
+/// it: `66 n² + 718 n` instructions, so doubling `n` from 20 to 40 added 3.5 times
+/// what doubling it from 10 to 20 did. Linear growth adds twice as much. Checked at
+/// `-O0` and on riscv64, where no later row shares the copies (plan-171-H's
+/// `shared_exit` runs at `-O1`+ on AArch64 and x86-64 only).
+#[test]
+fn cleanup_tails_grow_linearly_with_fallible_statements() {
+    for (level, target) in [(0, "macos-aarch64"), (1, "linux-riscv64")] {
+        let [small, medium, large] =
+            [10, 20, 40].map(|handlers| handlers_main_instructions(handlers, level, target));
+        let (first, second) = (medium - small, large - medium);
+        assert!(
+            second * 10 <= first * 22,
+            "-O{level} {target}: main grows {small} -> {medium} -> {large} instructions \
+             for 10 -> 20 -> 40 handlers; the second step adds {second}, more than 2.2 \
+             times the first ({first})"
+        );
+    }
 }

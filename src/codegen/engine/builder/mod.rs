@@ -340,13 +340,14 @@ pub(crate) struct CodeBuilder<'a> {
     /// pending result at all, so a comparison there would read a stale slot.
     pub(crate) escaping_value_slot: Option<usize>,
     /// bug-695: the shared error-return landing pads of the function being lowered,
-    /// keyed by the cleanup-stack prefix each one drops, mapped to the pad's label.
-    /// An inline raise that leaves the function branches to the pad for the whole
-    /// active stack; the pad drops the innermost cleanup and continues into the pad
-    /// for the next-shorter prefix, and the empty prefix's pad reloads the parked
-    /// `Result` and returns. One pad per distinct prefix instead of the whole walk
-    /// at every raise site ([`Self::emit_inline_error_exit`]).
-    pub(crate) error_return_pads: HashMap<Vec<ErrorReturnPadEntry>, String>,
+    /// keyed by the pad each continues into and the cleanup it drops
+    /// ([`ErrorReturnPadKey`]), mapped to the pad's label. An error exit that leaves
+    /// the function branches to the pad for the whole active stack; the pad drops
+    /// the innermost cleanup and continues into the pad for the next-shorter prefix,
+    /// and the empty prefix's pad reloads the parked `Result` and returns. One pad
+    /// per distinct prefix instead of the whole walk at every exit (bug-1035,
+    /// `CodeBuilder::emit_call_error_exit`).
+    pub(crate) error_return_pads: HashMap<ErrorReturnPadKey, String>,
     /// bug-695: the pads' code, emitted when first requested (so each drop reads the
     /// builder state of the point that needed it) but held back and appended after
     /// the body by [`Self::append_error_return_pads`], deepest prefix first. That
@@ -1428,6 +1429,12 @@ pub(crate) struct ErrorReturnPadEntry {
     pub(crate) cleanup: ActiveCleanup,
     pub(crate) local_slot: Option<usize>,
 }
+
+/// bug-1035: an error-return landing pad's key — the label of the pad it continues
+/// into and the one cleanup it drops (`None`, `None` for the empty stack's pad,
+/// which returns). Two cleanup stacks reach the same pad exactly when their whole
+/// prefixes agree.
+pub(crate) type ErrorReturnPadKey = (Option<String>, Option<ErrorReturnPadEntry>);
 
 /// bug-695: one error-return landing pad awaiting placement after the body.
 pub(crate) struct ErrorReturnPad {

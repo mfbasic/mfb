@@ -85,13 +85,19 @@ failed. A failing call does it at the call site. [[src/codegen/engine/control/bu
 So does an inline raise (a failing conversion, a division by zero, an overflow,
 a bounds check), unless an inline `TRAP` on that builtin captures it. [[src/codegen/error/emission/builder_error_emission.rs:emit_error_register_return]]
 
-Inline raise sites are dense, so their return route does not repeat the walk
-at every site. The site stores `x0`–`x3` in the function's pending-result
-slots and frees its own statement's temporaries. It then branches to a
-landing pad shared by every site with the same cleanup stack. The pad for
-`[c0..ck]` drops `ck` and continues into the pad for `[c0..ck-1]`. The empty
-stack's pad reloads the registers and returns. So a function emits one drop
-per distinct cleanup-stack prefix. [[src/codegen/engine/control/builder_exits.rs:emit_inline_error_exit]]
+A scope's cleanup is emitted once, and every error exit from inside it reaches
+it: an error exit that returns to the caller does not repeat the walk. The
+exit — a failing call, an inline raise, a `FAIL`, an `os::exit` — stores
+`x0`–`x3` in the function's pending-result slots and frees its own statement's
+temporaries. It then branches to a landing pad shared by every exit with the
+same cleanup stack. The pad for `[c0..ck]` drops `ck` and continues into the
+pad for `[c0..ck-1]`. The empty stack's pad reloads the registers and returns.
+So a function emits one drop per distinct cleanup-stack prefix, and its code
+grows linearly with its fallible statements; each exit drops in the same
+order, innermost first, as a walk at the site would. A `RETURN` keeps its own
+walk: it is the exit a call takes when it succeeds, and a branch there would
+be taken on every call. [[src/codegen/engine/control/builder_exits.rs:emit_error_return_through_pad]]
+[[src/codegen/engine/control/builder_exits.rs:emit_call_error_exit]]
 The pads are placed after the function body, deepest prefix first, so every
 branch into a pad and between pads is forward. A backward branch would read as
 a loop to the live-range analyses. [[src/codegen/engine/control/builder_exits.rs:append_error_return_pads]]
