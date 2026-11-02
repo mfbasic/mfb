@@ -803,29 +803,36 @@ fn checked_size_adds_agree_at_every_level() {
 /// plan-188-C: block layout fires from -O1 — branches around a lone jump
 /// invert and cold exits move to the function's tail. These two programs
 /// (an `IF` ladder, and the loop shapes the optimizer rows rewrite) print
-/// their committed goldens at every level.
+/// their committed outputs (each fixture's `golden/build.log`) at every level.
+const CONTROL_FLOW_IF_OUTPUT: &str = "28";
+const LOOP_SHAPES_OUTPUT: &str = "trap=3
+dountil=20
+unswitch-true=10
+unswitch-false=4
+redundant=116
+chain=zero!one!two!many!
+masked=77";
+
 #[test]
 fn block_layout_agrees_at_every_level() {
     let fixtures = [
         (
             "control_flow_if",
             include_str!("../rt-behavior/control-flow/control-flow-if/src/main.mfb"),
-            include_str!("../rt-behavior/control-flow/control-flow-if/golden/control_flow_if.run"),
+            CONTROL_FLOW_IF_OUTPUT,
         ),
         (
             "optimizer_loop_shapes_rt",
             include_str!("../rt-behavior/control-flow/optimizer-loop-shapes-rt/src/main.mfb"),
-            include_str!(
-                "../rt-behavior/control-flow/optimizer-loop-shapes-rt/golden/optimizer_loop_shapes_rt.run"
-            ),
+            LOOP_SHAPES_OUTPUT,
         ),
     ];
     let mut wrong = Vec::new();
-    for (name, source, golden) in fixtures {
+    for (name, source, expected) in fixtures {
         let project = common::temp_project(&format!("{name}_layout_levels"), source);
         for level in ["0", "1", "2", "3"] {
             let got = run_at(&project, level);
-            if got != golden.trim() {
+            if got != expected {
                 wrong.push(format!("{name} -O{level}: {got:?}"));
             }
         }
