@@ -45,9 +45,12 @@ fn a_compiled_call_reads_arguments_but_not_the_pool() {
     assert!(!live_after(&stream, 1, "x9"));
 }
 
-/// The allocator-built error helpers read their arguments, not the pool.
+/// The allocator-built error helpers read their arguments, not the pool
+/// (AArch64 and x86-64, where plan-171-H moved the raise order; riscv64 keeps
+/// treating them as reading everything).
 #[test]
 fn an_error_helper_call_reads_arguments_but_not_the_pool() {
+    crate::codegen::engine::mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
     for target in [
         "_mfb_make_error_result",
         "_mfb_rt_park_error",

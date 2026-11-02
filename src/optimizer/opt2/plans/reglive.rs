@@ -47,6 +47,9 @@ use std::collections::HashSet;
 /// call to one reads every register outside the pool. Without this every
 /// raise path read every register and kept a dead pool temporary live into
 /// it (plan-171-H: a raise no longer happens to overwrite one first).
+///
+/// Applied where plan-171-H moved the raise order (the backends with the
+/// shared-exit row), so riscv64's output stays as it was (owner scope).
 const POOL_CLEAN_HELPERS: [&str; 3] = [
     crate::codegen::error::constants::MAKE_ERROR_RESULT_SYMBOL,
     crate::codegen::error::constants::PARK_ERROR_SYMBOL,
@@ -215,7 +218,7 @@ fn masks(
             let target = instruction.get("target").unwrap_or_default();
             used |= if target.starts_with("_mfb_fn_")
                 || target.starts_with("_mfb_ifn_")
-                || POOL_CLEAN_HELPERS.contains(&target.as_str())
+                || (POOL_CLEAN_HELPERS.contains(&target.as_str()) && raise_order_moved())
             {
                 !pool
             } else {
@@ -232,6 +235,15 @@ fn masks(
         _ => {}
     }
     (def, used, unknown)
+}
+
+/// Whether the active backend loads a raise's code after its location
+/// (`emit_error_code_return`), so no pool temporary is written on the way to
+/// the error helpers.
+fn raise_order_moved() -> bool {
+    crate::codegen::engine::mir::try_active_backend()
+        .and_then(|backend| backend.shared_exit_min_length())
+        .is_some()
 }
 
 #[cfg(test)]
