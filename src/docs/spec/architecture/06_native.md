@@ -253,16 +253,17 @@ depth is the deepest node another tail passes, at least
 `jmp rel32` is as long as `add rsp, imm8; ret`). Each node's kept copy is the
 tail through it with the greatest share depth, then the latest end. Another
 tail leaves for the kept copy only where the branch costs its path nothing that
-matters, since a rewritten run pays a taken branch each time it runs. If its
-last share-depth instructions hold a call or directly follow one (a raise's
-`bl _mfb_make_error_result; bl _mfb_rt_park_error; <epilogue>`), they become
-`b shared_exit_<n>` to a label put in front of the kept copy's instruction at
-that depth. If a conditional branch directly in front of them skips exactly
-them, to a label directly after them (a failed call's propagation, `cbz x0,
-call_ok; <epilogue>; call_ok:`), that branch is inverted to target the label
-and the run goes, so the path that does not exit falls through. Every other
-run stays in place, so a success exit (result moves and the epilogue, behind
-no call) keeps its own copy. Rounds repeat until one shares nothing, each new
+matters, since a rewritten run pays a taken branch each time it runs. A label
+`shared_exit_<n>` goes in front of the kept copy's instruction at the share
+depth. If a conditional branch directly in front of the tail's last
+share-depth instructions skips exactly them, to a label directly after them (a
+failed call's propagation, `cbz x0, call_ok; <epilogue>; call_ok:`), that
+branch is inverted to target `shared_exit_<n>` and the run goes, so the path
+that does not exit falls through. Otherwise, if they hold a call or directly
+follow one (a raise's `bl _mfb_make_error_result; bl _mfb_rt_park_error;
+<epilogue>`), they become `b shared_exit_<n>`. Every other run stays in place,
+so a success exit (result moves and the epilogue, behind no call) keeps its
+own copy. Rounds repeat until one shares nothing, each new
 label cutting its copy's tail. Equal text does the
 same thing from the same state wherever it sits — every operand is a register,
 an immediate, a slot of the one frame, or a symbol or label resolved by name —
