@@ -306,30 +306,57 @@ Commit: `a9489a79b`
 
 Acceptance: every expansion is correct on every new pool register.
   Check: `cargo test --bin mfb x86_64::encode` → pass (est. 3 min).
-Commit: —
+Commit: `3fce041a0`
 
 ### Phase 3 — the pools
 
-- [ ] `regmodel.rs`: the §4.2 lists, rewritten comments, and the regmodel tests
-      updated as §4.2 states.
-- [ ] Census: re-run the §2 table's command on `sorts` for `linux-x86_64` and
+- [x] `regmodel.rs`: the §4.2 lists, rewritten comments, and the regmodel tests
+      updated as §4.2 states (four-point proof in the commit). Win64 orders
+      its preserved `rsi rdi` after the volatile five (Corrections 7).
+- [x] Discovered: the allocator could not see a hand-built helper's register
+      tokens on x86 (Corrections 8): `RegisterModel::token_physical_index`.
+- [x] Discovered: a callee-saved pool register written by name must be saved
+      (Corrections 9): `fixed_callee_saved_writes` covers the integer class
+      where call reads are modeled; `finalize_x86_app_function` reserves `rbp`.
+- [x] Census: re-run the §2 table's command on `sorts` for `linux-x86_64` and
       `windows-x86_64`; record instructions, `rsp` loads/stores and `mov`s in
-      Corrections.
-- [ ] rt fixture `tests/rt-behavior/functions/x86-pool-pressure` (valid): it
+      Corrections (Corrections 10; `python3 /tmp/171i/census.py` over the
+      `-ncode` dumps). The four-program corpus census and the benchmark:
+      deferred to the parent's batch gate (owner directive 2026-10-31).
+- [x] rt fixture `tests/rt-behavior/functions/x86-pool-pressure` (valid): it
       has an 8-parameter function (passes `rax`/`rbp`), closures called in
       loops (`r13`), calls between which many locals stay live, a variable
       shift, a divide and a high multiply in the same expressions, and a
       syscall-backed builtin (`os::` file write) amid live locals. It prints a
-      checksum.
-- [ ] `rt_regalloc_levels_agree`: add the fixture.
-- [ ] Golden re-baseline (`linux-x86_64`, `windows-x86_64` only), following
-      plan-171-A Phase 3's procedure.
-- [ ] Runtime: `bash scripts/linux-runtime-proof.sh target/release/mfb 2227 linux-x86_64`
+      checksum. Done (`fs::writeText`/`readText`); a Python model of the program
+      prints the same `52081086` / `1515 1339`. Its `linux-x86_64` `-ncode`
+      uses each of the seven new registers as an ALU operand in the user
+      functions (`rbp` 2, `r13` 4, `rcx` 30, `rsi` 58, `rdi` 99, `r8` 42,
+      `r9` 25 instructions).
+- [x] `rt_regalloc_levels_agree`: add the fixture
+      (`pool_pressure_agrees_at_every_level`).
+- [x] Golden re-baseline (`linux-x86_64`, `windows-x86_64` only), following
+      plan-171-A Phase 3's procedure: `artifact-gate.sh all` → `84 diff(s)`,
+      42 `linux-x86_64` + 42 `windows-x86_64` `.ncodesum`, none on another
+      target; each classified against the start compiler (Corrections 11),
+      then regenerated.
+- [~] Runtime: `bash scripts/linux-runtime-proof.sh target/release/mfb 2227 linux-x86_64`
       (musl) and `… 2228 linux-x86_64` (glibc); Windows box 206: the
       acceptance runnable fixtures and plan-169-C's attach-and-backtrace
-      check on an `-O1` build.
-- [ ] Size: `ls -l` of the four corpus programs' `linux-x86_64` builds,
-      before and after, in Corrections. `benchmark/language/run.sh` runs on
+      check on an `-O1` build. Done: 2227 over the register-heavy groups
+      (`FILTER=rt-behavior/<g>/` for functions, arithmetic, math,
+      control-flow, money, crypto, collections → 35+17+21+28+11+17+74 = 203
+      passed, 0 failed); box 206: all 738 runnable rt-behavior fixtures built
+      by base and new, run on the box, 737 identical and the 738th
+      (`project-entry-args-runtime`) differs only in printing its own
+      `base\`/`new\` path; 20 of 20 gdb attaches to `examples/debug`
+      (`--debug -O1`) reach `_main` through `countPrimes`/`runRound`/
+      `runRounds`/`main`, which save `rdi rsi`/`r13 rbp rdi`/`rbp rdi`/`r13
+      rbp rdi rsi`, and StackWalk64 at `+0x1ac3` gives the same chain.
+      Remaining: the full 2227 corpus and 2228 (glibc), deferred to the
+      parent's batch gate (owner directive 2026-10-31).
+- [x] Size: `ls -l` of the four corpus programs' `linux-x86_64` builds,
+      before and after, in Corrections (Corrections 10). `benchmark/language/run.sh` runs on
       the local host only (its README), so there is no x86 timing run here.
 
 Acceptance: 11-register pools on both x86 targets; outputs unchanged on every
@@ -340,16 +367,21 @@ Commit: —
 
 ### Phase 4 — spec and docs
 
-- [ ] `mfb spec architecture x86_64-instruction-set` (or the register-model
+- [x] `mfb spec architecture x86_64-instruction-set` (or the register-model
       topic): the pool, the reserved registers and why. `mir-instruction-set`
-      / the allocator topic: calls read reaching argument registers.
-- [ ] `.ai/arch-abi.md` x86-64 section: "argument and closure-env registers are
+      / the allocator topic: calls read reaching argument registers. Done in
+      `architecture/15_x86_64-instruction-set.md` (Register model, the
+      Rosetta sweep), `architecture/06_native.md` (Register Allocation) and
+      `memory/09_closures.md` (`r13` is allocatable on x86-64); they landed
+      with Phase 3's commit.
+- [x] `.ai/arch-abi.md` x86-64 section: "argument and closure-env registers are
       allocatable; the allocator keeps them busy from setup to call by
       reaching definitions. `rax`/`rdx`/`rbx`/`r15` stay reserved, each with its
       reason".
 
 Acceptance: specs render.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min).
+  Result: `73 passed; 0 failed`.
 Commit: —
 
 ## Validation Plan
@@ -428,6 +460,54 @@ Commit: —
    whenever `rhs` dies at the instruction. Fixed in Phase 2's commit:
    `cmp lhs, rhs` (CF = borrow), `not dst`, `lea dst, [lhs+dst+1]`; the
    discarded-borrow form keeps its bytes.
+7. **Win64's pool order.** §4.2 gives both pools one list; "caller-saved
+   first" puts Win64's preserved `rsi`/`rdi` behind `r8`/`r9` there, since
+   each costs a frame save.
+8. **Helpers are allocated with their tokens in place** (missing from §2).
+   `finalize_vreg_helper` bodies reach `regalloc::allocate` before selection,
+   and on x86 `int_physical_index_non_aarch64` returns `None` for every
+   `%`-token, so a staged `%argC0` or a `%scratch1` was invisible: with `rdi`
+   pooled a helper's vreg could have taken the argument's register.
+   `RegisterModel::token_physical_index` (x86 SysV/Win64) maps each token to
+   the register `select_x86` realizes it as (unit test
+   `tokens_index_as_their_realization`).
+9. **ABI-staged callee-saved writes** (missing from §3, which says
+   `used_callee_saved` covers `rbp`/`r13`). It covers *colored* ones only;
+   `.ai/arch-abi.md` records that an 8-argument call's `rbp` was never saved.
+   With `rbp`/`r13` (and Win64 `rsi`/`rdi`) holding values across calls, a
+   callee that stages one by name would hand its caller a changed register.
+   `fixed_callee_saved_writes` now reads the integer class too where call
+   reads are modeled. `finalize_x86_app_function`'s bracket ignores
+   `extra_callee_saved` and saves `rbx r12 r13 r14`, so it reserves `rbp`.
+10. **Census and size** (start compiler `22f4ee1e8` vs this plan; `sorts`
+    `-O1` `-ncode`, `python3 /tmp/171i/census.py`):
+
+    | target | instructions | `rsp` loads/stores | `mov` |
+    |---|---|---|---|
+    | `linux-x86_64` before | 816,925 | 246,903 | 96,887 |
+    | `linux-x86_64` after | 677,464 (−17.1%) | 113,537 (−54.0%) | 91,017 |
+    | `windows-x86_64` before | 822,692 | 248,609 | 96,915 |
+    | `windows-x86_64` after | 693,271 (−15.7%) | 124,786 (−49.8%) | 91,627 |
+
+    (§2's 1,169,823 was measured before plans 171-A..H.) Executable sizes,
+    `linux-x86_64` (`stat -f %z`; `life`/`brogue` `.out`, `sorts`/`fractals`
+    musl AppImage): life 811,008 → 724,992; brogue 4,431,872 → 3,145,728;
+    sorts 8,047,096 → 6,953,464; fractals 7,322,104 → 6,375,928. The
+    Windows rt-behavior exes: 116 MB → 101 MB (`du -sh`).
+11. **Gate classification.** All 84 diffs are x86 (`grep '^DIFF'
+    /tmp/171i/gate1.log` → 42 `linux-x86_64`, 42 `windows-x86_64`).
+    `/tmp/171d-tools/classify.sh` per diff (`/tmp/171i/classify.txt`):
+    `ldr_u64`/`str_u64`/`mov` fall everywhere. Ops that rise somewhere:
+    `tbz` (37 dumps), `mov_imm` 9, `add_imm`/`and_imm`/`b.eq`/`bl` 5, others
+    ≤4. Localized in `byte-identity/audio` `linux-x86_64`: `bl` +1 is
+    `_mfb_rt_drop_owned_string` in `mmlExpand`, where two error tails that
+    were one shared exit before now differ in their registers (171-H's row
+    shares fewer); `eor` +1 in `mmlFrames` is one more `eor` on new registers
+    after the same reshuffle. Both are the allocation changing, as intended.
+    `tbz` rises where a tested value now stays in a register: in
+    `byte-identity/bits` `windows-x86_64` it is `tbz +1` with `and_imm`,
+    `cmp_imm`, `b.eq` each −1, the plan-171-B fold firing once more.
+    AArch64 and riscv64: 0 diffs, so the gated liveness left them alone.
 
 ## Summary
 
