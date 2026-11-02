@@ -36,9 +36,11 @@
 //! checks.
 //!
 //! plan-171-H — shared function exits. At `-O1` on AArch64 and x86-64 a
-//! function whose exits end alike keeps one copy of the tail and every other
-//! exit branches to it (`b shared_exit_N`); at `-O0`, and on riscv64 at every
-//! level, each `RETURN` keeps its own epilogue.
+//! function's error exits that end alike keep one copy of the tail and every
+//! other branches to it (`b shared_exit_N`, or the propagation test inverted
+//! to it); its success exits keep their own epilogue, `fib`'s base case
+//! included (Correction 11). At `-O0`, and on riscv64 at every level, each
+//! exit keeps its own epilogue.
 //!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
@@ -996,7 +998,8 @@ fn identical_code_folding() {
 }
 
 /// The `tests/rt-behavior/functions/many-exits` program: `pick` has eight
-/// `RETURN`s on eight paths.
+/// `RETURN`s on eight paths, `risky` raises from six sites and returns from
+/// six.
 const MANY_EXITS: &str = include_str!("../rt-behavior/functions/many-exits/src/main.mfb");
 
 fn many_exits_dump(target: &str, level: &str) -> Value {
@@ -1006,42 +1009,117 @@ fn many_exits_dump(target: &str, level: &str) -> Value {
     ncode
 }
 
-/// `function`'s `ret`s and its branches to a shared exit.
-fn exits(function: &Value) -> (usize, usize) {
+/// `function`'s `ret`s, its `b`s to a shared exit, and its conditional
+/// branches to one (an inverted propagation test).
+fn exits(function: &Value) -> (usize, usize, usize) {
     let instructions = function["instructions"].as_array().expect("instructions");
-    let rets = instructions
-        .iter()
-        .filter(|i| field(i, "op") == Some("ret"))
-        .count();
-    let shared = instructions
-        .iter()
-        .filter(|i| field(i, "op") == Some("b"))
-        .filter(|i| field(i, "target").is_some_and(|t| t.starts_with("shared_exit_")))
-        .count();
-    (rets, shared)
+    let count = |keep: &dyn Fn(&Value) -> bool| instructions.iter().filter(|i| keep(i)).count();
+    let shared = |i: &Value| field(i, "target").is_some_and(|t| t.starts_with("shared_exit_"));
+    (
+        count(&|i| field(i, "op") == Some("ret")),
+        count(&|i| field(i, "op") == Some("b") && shared(i)),
+        count(&|i| field(i, "op") != Some("b") && shared(i)),
+    )
 }
+
+const SHARING_TARGETS: [&str; 4] = [
+    "macos-aarch64",
+    "linux-aarch64",
+    "linux-x86_64",
+    "windows-x86_64",
+];
 
 #[test]
 fn shared_exits() {
-    for target in [
-        "macos-aarch64",
-        "linux-aarch64",
-        "linux-x86_64",
-        "windows-x86_64",
-    ] {
+    for target in SHARING_TARGETS {
         let shared = many_exits_dump(target, "1");
-        let (rets, branches) = exits(function(&shared, "pick", target));
-        assert_eq!(rets, 1, "{target}: -O1 keeps one copy of `pick`'s exit");
-        assert!(branches >= 7, "{target}: {branches} branches to it");
+        assert_eq!(
+            exits(function(&shared, "pick", target)),
+            (8, 0, 0),
+            "{target}: -O1 keeps each of `pick`'s success exits"
+        );
+        let (rets, branches, _) = exits(function(&shared, "risky", target));
+        assert_eq!(rets, 6, "{target}: `risky`'s raises share their exit");
+        assert!(branches >= 6, "{target}: {branches} branches to it");
         let unshared = many_exits_dump(target, "0");
         assert_eq!(
             exits(function(&unshared, "pick", target)),
-            (8, 0),
+            (8, 0, 0),
             "{target}: -O0 keeps every epilogue"
         );
+        assert_eq!(exits(function(&unshared, "risky", target)).1, 0);
     }
     let riscv = many_exits_dump("linux-riscv64", "1");
     for f in functions(&riscv) {
-        assert_eq!(exits(f).1, 0, "linux-riscv64: {} shares an exit", f["name"]);
+        let (_, branches, tests) = exits(f);
+        assert_eq!(
+            branches + tests,
+            0,
+            "linux-riscv64: {} shares an exit",
+            f["name"]
+        );
     }
+}
+
+const FIB: &str = "IMPORT io
+
+FUNC fib(n AS Integer) AS Integer
+  IF n < 2 THEN RETURN n
+  RETURN fib(n - 1) + fib(n - 2)
+END FUNC
+
+FUNC main AS Integer
+  io::print(toString(fib(20)))
+  RETURN 0
+END FUNC
+";
+
+/// `fib`'s base case runs on every other call: its `RETURN` keeps its own
+/// epilogue (a `b` to a shared copy cost `fib(35)` 21 %, plan-171-H
+/// Correction 11), as does the last `RETURN`; each recursive call's failure
+/// test branches straight to the shared exit, so the path that goes on falls
+/// through.
+#[test]
+fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
+    let project = temp_project("fib_exits", FIB);
+    for target in SHARING_TARGETS {
+        let ncode = build_ncode_opt(&project, target, "fib_exits", "1");
+        let fib = function(&ncode, "fib", target);
+        let instructions = fib["instructions"].as_array().expect("instructions");
+        let ops: Vec<&str> = instructions.iter().filter_map(|i| field(i, "op")).collect();
+        let label_at = |prefix: &str| {
+            instructions.iter().position(|i| {
+                field(i, "op") == Some("label")
+                    && field(i, "name").is_some_and(|name| name.starts_with(prefix))
+            })
+        };
+        // The base case: from the `IF`'s branch to its `else` label.
+        let test = instructions
+            .iter()
+            .position(|i| field(i, "target").is_some_and(|t| t.starts_with("if_else_")))
+            .expect("the IF's branch");
+        let base = &ops[test + 1..label_at("if_else_").expect("the else label")];
+        assert_eq!(base.last(), Some(&"ret"), "{target}: base case {base:?}");
+        assert!(!base.contains(&"b"), "{target}: base case {base:?}");
+        // The last return: from the second call's `call_ok` label to the next.
+        let last = instructions
+            .iter()
+            .rposition(|i| {
+                field(i, "op") == Some("label")
+                    && field(i, "name").is_some_and(|name| name.starts_with("call_ok_"))
+            })
+            .expect("the second call's label");
+        let next = (last + 1..ops.len())
+            .find(|&k| ops[k] == "label")
+            .expect("a later label");
+        let tail = &ops[last + 1..next];
+        assert_eq!(tail.last(), Some(&"ret"), "{target}: last return {tail:?}");
+        assert!(!tail.contains(&"b"), "{target}: last return {tail:?}");
+        let (_, _, tests) = exits(fib);
+        assert_eq!(
+            tests, 2,
+            "{target}: both calls' failure tests branch to the shared exit"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&project);
 }

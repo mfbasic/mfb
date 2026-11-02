@@ -587,3 +587,53 @@ fn an_uncaught_raise_through_a_shared_exit_names_its_own_site_at_every_level() {
         wrong.join("\n  ")
     );
 }
+
+/// plan-171-H Correction 11: a failed call's propagation is the inverted test
+/// (`cbnz x0, shared_exit_N`) at `-O1`+. A raise five frames down returns
+/// through five of them to the `TRAP`, which names the raising site; the run
+/// that does not fail falls through every test.
+const PROPAGATES: &str = "IMPORT io
+
+FUNC down(n AS Integer, d AS Integer) AS Integer
+  IF n = 0 THEN RETURN 100 / d
+  RETURN down(n - 1, d) + 1
+END FUNC
+
+FUNC tryDown(n AS Integer, d AS Integer) AS Nothing
+  LET r = down(n, d)
+  io::print(\"down \" & toString(n) & \" = \" & toString(r))
+  RETURN
+  TRAP(e)
+    io::print(\"down \" & toString(n) & \" code \" & toString(e.code) & \" at \" & toString(e.source.line) & \":\" & toString(e.source.char))
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  tryDown(5, 4)
+  tryDown(5, 0)
+  tryDown(0, 0)
+  RETURN 0
+END FUNC
+";
+
+#[test]
+fn a_failure_propagates_through_inverted_tests_at_every_level() {
+    let project = common::temp_project("propagates_levels", PROPAGATES);
+    let expected = "down 5 = 30\ndown 5 code 77050002 at 4:28\ndown 0 code 77050002 at 4:28\n";
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let exe = common::build_project_opt(&project, level);
+        let run = Command::new(&exe).output().expect("run program");
+        let stdout = String::from_utf8_lossy(&run.stdout);
+        if !run.status.success() || stdout != expected {
+            wrong.push(format!("-O{level}: {:?} {stdout:?}", run.status.code()));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-H: the propagated raise must reach the TRAP; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
