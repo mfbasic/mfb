@@ -36,6 +36,10 @@ left out instead (`Pt[x := 1, z := 3]`) the refusal is
 `TYPE_CONSTRUCTOR_ARITY_MISMATCH: Constructor `Pt` has 1 argument(s), expected 2.`, which
 does not name `z` either.
 
+A committed golden already pins the hole: `tests/syntax/canvas/canvas_paint_transform_removed_invalid`
+says its `canvas::Ellipse[…, angle := 0.5, …]` line (plan-172-C removed `Ellipse.angle`) is
+"refused BY NAME", but its golden has no diagnostic for that line.
+
 ## Cause
 
 `ir::lower::construct::lower_constructor_args` (bug-1021): when some name is not a field it
