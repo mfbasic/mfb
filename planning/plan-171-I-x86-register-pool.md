@@ -363,7 +363,8 @@ Acceptance: 11-register pools on both x86 targets; outputs unchanged on every
 x86 runtime proof.
   Check: `linux-runtime-proof.sh … 2227` and `… 2228` → 0 mismatches (est. 60–120 min each, emulated — the only Linux x86 execution);
   box 206 fixtures and backtrace check → pass (est. 30 min — the only Win64 execution).
-Commit: —
+Commit: `ffc7deb57` (pools, fixture, spec topics), `d9ec35ed7` (goldens),
+`0498b94cc` (bit-test reader, Corrections 12)
 
 ### Phase 4 — spec and docs
 
@@ -382,7 +383,7 @@ Commit: —
 Acceptance: specs render.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min).
   Result: `73 passed; 0 failed`.
-Commit: —
+Commit: `e4c6e9175` (`.ai/arch-abi.md`; the spec topics are in `ffc7deb57`)
 
 ## Validation Plan
 
@@ -396,6 +397,8 @@ Commit: —
   x86 goldens).
 - Doc sync: Phase 4.
 - Final gate (once, after Phase 4): `cargo test --no-fail-fast > /tmp/171i.log 2>&1; echo EXIT=$?` → `EXIT=0`, `grep -c '^failures:' /tmp/171i.log` → 0 (est. 60–90 min).
+  Replaced for this run by the owner's gate list (Corrections 12); the
+  workspace suite is deferred to the parent's batch gate.
 
 ## Decisions (owner, 2026-10-21)
 
@@ -508,6 +511,22 @@ Commit: —
     `byte-identity/bits` `windows-x86_64` it is `tbz +1` with `and_imm`,
     `cmp_imm`, `b.eq` each −1, the plan-171-B fold firing once more.
     AArch64 and riscv64: 0 diffs, so the gated liveness left them alone.
+12. **Final gates (once, on `0498b94cc`'s tree).** `bash scripts/artifact-gate.sh
+    target/release/mfb all` → `0 diff(s)` (2480 goldens) after regeneration;
+    `bash scripts/test-fast.sh --test rt_codegen_forms --test
+    rt_regalloc_levels_agree --test codegen_win64_{fp_callee_saved,
+    entry_seed_scratch,entry_stack_balance,app_resource_path,host_paths}
+    --test rt_foreign_entry_callee_saved --test rt_runtime_helper_callee_saved
+    --test file_size_budget --test scripts_index_is_complete` → `test-fast: ok`
+    (its bin run 6449 passed / 17 skip-listed; earlier full `cargo test --bin
+    mfb` → `6466 passed; 0 failed`); `bash scripts/test-accept.sh
+    target/release/mfb /tmp/171i/accept` → `1781 test(s) ran`, passed. The
+    first test-fast run failed `bit_tests_use_test_or_bt_on_x86_64_and_no_cbz_reaches_it`:
+    windows-x86_64 now also forms bit 63's `tbz` (its mask register is dead
+    after the test with the new allocation); the reader allows bit 63, with
+    the four-point proof in `0498b94cc`. Deferred to the parent's batch gate
+    (owner directive 2026-10-31): the workspace suite, the full 2227 corpus,
+    2228, the corpus census and the benchmark.
 
 ## Summary
 
