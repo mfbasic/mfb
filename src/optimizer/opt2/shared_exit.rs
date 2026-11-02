@@ -39,6 +39,9 @@
 //! message, line and column are loaded by the instructions in front of the
 //! shared part, so the shared `bl _mfb_make_error_result` receives each site's
 //! own location (`Location:` stays exact).
+//! Inverting a skipping test (`b.cc L; <run>; L:` → `b.!cc shared_exit_N;
+//! L:`) is the same argument: the test reads the same flags or register, the
+//! taken side still reaches `L`, and the other side runs the same text.
 //!
 //! **Which copy stays.** The tails of one function form a trie keyed on
 //! instruction text read backward from the `ret`. A tail's *share depth* `D` is
@@ -52,6 +55,15 @@
 //! own fall-through predecessor; the new labels are reached only by the new
 //! branches.
 //!
+//! **Which tails leave** ([`exit_shape`], plan-171-H Correction 11). A
+//! rewritten tail pays a taken branch each time it runs, so only a run where
+//! that costs its path nothing that matters is rewritten: one that holds or
+//! directly follows a call (a raise, cold; next to a call a branch is noise),
+//! or one that the conditional branch in front of it exactly skips (a failed
+//! call's propagation), where the test is inverted to the shared copy and the
+//! run and its branch both go. A success exit — result moves and the epilogue,
+//! behind no call — keeps its copy.
+//!
 //! **What a tail never holds**: an instruction carrying a Win64 unwind
 //! annotation (a prologue step, plan-169-A), an `sub sp`, or a pre-index
 //! access (an AArch64 frame allocation), so no prologue instruction is ever
@@ -63,6 +75,7 @@
 //! have fixed every exit's final text.
 
 use crate::arch::ops::CodeOp;
+use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::regalloc::analysis::is_unconditional_terminator;
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::abi;
@@ -182,10 +195,12 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
         }
     }
     // Instruction index → the label in front of it; first instruction of a
-    // rewritten tail → its branch; rewritten indices dropped.
+    // rewritten tail → its branch; a skip-over test → its inverted form;
+    // rewritten indices dropped.
     let mut labels: HashMap<usize, String> = HashMap::new();
     let mut node_labels: HashMap<usize, String> = HashMap::new();
     let mut branches: HashMap<usize, String> = HashMap::new();
+    let mut inverted: HashMap<usize, (CodeOp, String)> = HashMap::new();
     let mut dropped = vec![false; instructions.len()];
     let mut rewritten = 0;
     for (which, tail) in tails.iter().enumerate() {
@@ -197,6 +212,11 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
         if keeper == which {
             continue;
         }
+        let start = tail.end + 1 - tail.depth;
+        let shape = match exit_shape(instructions, start, tail.end) {
+            Some(shape) => shape,
+            None => continue,
+        };
         let label = node_labels
             .entry(node)
             .or_insert_with(|| {
@@ -205,8 +225,14 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
             })
             .clone();
         labels.insert(tails[keeper].end + 1 - tail.depth, label.clone());
-        let start = tail.end + 1 - tail.depth;
-        branches.insert(start, label);
+        match shape {
+            Shape::Branch => {
+                branches.insert(start, label);
+            }
+            Shape::SkippedBy(op) => {
+                inverted.insert(start - 1, (op, label));
+            }
+        }
         for flag in &mut dropped[start..=tail.end] {
             *flag = true;
         }
@@ -226,11 +252,118 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
             branch.source = instruction.source;
             instructions.push(branch);
         }
-        if !dropped[index] {
+        if let Some((op, label)) = inverted.remove(&index) {
+            instructions.push(retargeted(instruction, op, &label));
+        } else if !dropped[index] {
             instructions.push(instruction);
         }
     }
     rewritten
+}
+
+/// How a tail whose last instructions are another copy's leaves for that copy.
+enum Shape {
+    /// The run holds a call or directly follows one: it becomes one `b`.
+    Branch,
+    /// The run is all the test in front of it skips (`cbz x0, ok; <run>; ok:`):
+    /// the test becomes `op` (its inverse) to the shared copy, and the run goes.
+    SkippedBy(CodeOp),
+}
+
+/// Whether the run `start..=end` (the last instructions of a tail, the same
+/// text as a canonical copy's) may leave for that copy, and how; `None` keeps
+/// it in place.
+///
+/// A rewritten run costs a taken branch each time it runs, and a function's
+/// success exits run on every call: `IF n < 2 THEN RETURN n` in a recursive
+/// `fib`, the last `RETURN` of a small helper, each paid a `b` (two, once a
+/// later round cut the kept success copy at the epilogue it shared with a
+/// raise) and `fib(35)` took 21 % longer. So a run is shared only in the two
+/// shapes where the branch costs nothing that matters:
+/// - a conditional branch directly in front of it skips it, to a label
+///   directly after it: the propagation of a failed call (`cbz x0, call_ok;
+///   <cleanup>; <epilogue>; call_ok:`). Inverting the test (`cbnz x0,
+///   shared_exit_N`) removes the run and its branch both, and the path that
+///   does not exit falls through where it used to take the test's branch, so
+///   this form is taken whenever it applies.
+/// - it holds a call or directly follows one. A raise (`bl
+///   _mfb_make_error_result; bl _mfb_rt_park_error; <epilogue>`) runs only on
+///   an error, and next to a call a branch is a small part of the cost.
+///
+/// Any other run (a success exit's result moves and epilogue) stays.
+fn exit_shape(instructions: &[CodeInstruction], start: usize, end: usize) -> Option<Shape> {
+    let calls = |instruction: &CodeInstruction| {
+        matches!(
+            instruction.op,
+            CodeOp::BranchLink | CodeOp::BranchLinkRegister
+        )
+    };
+    let before = start.checked_sub(1).map(|index| &instructions[index]);
+    if let Some(op) = before.and_then(|test| skipping_inverse(test, &instructions[end + 1..])) {
+        return Some(Shape::SkippedBy(op));
+    }
+    let held = instructions[start..=end].iter().any(calls);
+    (held || before.is_some_and(calls)).then_some(Shape::Branch)
+}
+
+/// The inverse of `test` when it is a conditional branch to one of the labels
+/// at the head of `after` — so it skips exactly the run in front of them.
+fn skipping_inverse(test: &CodeInstruction, after: &[CodeInstruction]) -> Option<CodeOp> {
+    let op = inverse(test.op)?;
+    let target = test.get("target")?;
+    after
+        .iter()
+        .take_while(|instruction| instruction.op == CodeOp::Label)
+        .any(|label| label.get("name").as_deref() == Some(target.as_str()))
+        .then_some(op)
+}
+
+/// The conditional branch taken exactly when `op` is not, where the backend has
+/// one (`b.lo` has no `b.hs`, `b.mi` no `b.pl`).
+fn inverse(op: CodeOp) -> Option<CodeOp> {
+    use CodeOp::*;
+    Some(match op {
+        BranchEq => BranchNe,
+        BranchNe => BranchEq,
+        BranchGe => BranchLt,
+        BranchLt => BranchGe,
+        BranchGt => BranchLe,
+        BranchLe => BranchGt,
+        BranchVc => BranchVs,
+        BranchVs => BranchVc,
+        BranchHi => BranchLs,
+        BranchLs => BranchHi,
+        X86Je => X86Jne,
+        X86Jne => X86Je,
+        X86Ja => X86Jbe,
+        X86Jbe => X86Ja,
+        X86Jae => X86Jb,
+        X86Jb => X86Jae,
+        X86Jp => X86Jnp,
+        X86Jnp => X86Jp,
+        Cbz => Cbnz,
+        Cbnz => Cbz,
+        Tbz => Tbnz,
+        Tbnz => Tbz,
+        _ => return None,
+    })
+}
+
+/// `test` as `op` to `label`: every operand kept but its target, and the
+/// lowering's `reason` note, which no longer describes the branch.
+fn retargeted(test: CodeInstruction, op: CodeOp, label: &str) -> CodeInstruction {
+    let fields = test
+        .fields
+        .into_iter()
+        .filter(|(name, _)| *name != "reason")
+        .map(|(name, value)| match name {
+            "target" => (name, Operand::from(label)),
+            _ => (name, value),
+        })
+        .collect();
+    let mut branch = super::rebuilt(op, fields);
+    branch.source = test.source;
+    branch
 }
 
 /// Whether `instruction` ends a tail: a `ret`, or a `b` to a label (an error
