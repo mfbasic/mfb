@@ -217,7 +217,9 @@ END FUNC
 p.x = 1, q.x = 50
 ```
 
-`q` started as a copy of `p`, so updating `q` left `p` alone. For an ordinary
+`q` started as a copy of `p`, so updating `q` left `p` alone. Every name in the
+braces must be a field of the record: `WITH q { z := 3 }` is a compile error
+(`TYPE_UNKNOWN_FIELD`), as reading `q.z` is. For an ordinary
 record value, `WITH` is the only way to update its fields — `q.x = 50` as a
 statement is rejected, because `=` also spells equality and such a line would
 otherwise compare and silently throw the result away. A `RES` handle's `STATE`

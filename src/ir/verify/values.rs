@@ -176,6 +176,7 @@ impl TypeEnv {
                 // Each WITH update must match its field's declared type —
                 // the former source checker's WITH arm of TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH.
                 let fields = self.field_types.get(&resource_base_type(type_));
+                let record_fields = self.record_fields(&base);
                 let mut seen_fields: HashSet<&str> = HashSet::new();
                 for update in updates {
                     self.check_value_depth(&update.value, locals, depth + 1);
@@ -185,6 +186,19 @@ impl TypeEnv {
                             "TYPE_DUPLICATE_FIELD",
                             format!("WITH update sets field `{}` more than once.", update.field),
                         );
+                    }
+                    // A `WITH` names only fields the record has (bug-1100): the
+                    // question a `.` read asks, before whether the field is
+                    // visible. Unanswered (an unresolved record) is left alone.
+                    if record_fields
+                        .as_ref()
+                        .is_some_and(|known| !known.contains(&update.field))
+                    {
+                        self.emit(
+                            "TYPE_UNKNOWN_FIELD",
+                            format!("record `{base_name}` has no member `{}`.", update.field),
+                        );
+                        continue;
                     }
                     // A field the updating code cannot see cannot be set by
                     // `WITH` either (bug-849): the question a read asks.

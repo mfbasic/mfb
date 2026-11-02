@@ -214,7 +214,7 @@ A **by-field** constructor (`TypeName[field := expr, …]`) may name only some o
 
 List literals use bare square brackets, such as `[1, 2, 3]`, and are parsed separately from constructors. A constructor always begins with a visible type name before the opening bracket.
 
-`WITH value { field := expr, ... }` creates a copy of a record with the named fields replaced. The original value is unchanged.
+`WITH value { field := expr, ... }` creates a copy of a record with the named fields replaced. The original value is unchanged. Each name must be a field of the record: a name the record does not have is `TYPE_UNKNOWN_FIELD` ("record `Pt` has no member `z`."), the diagnostic a `.` read of it gets, reported at the `WITH` before field visibility is asked; a field set twice is `TYPE_DUPLICATE_FIELD`. [[src/ir/verify/values.rs:check_value_depth]]
 
 A constructor's `[ … ]` and a `WITH` update's `{ … }` may span lines, with a trailing comma before the closer, like every bracketed list (`./mfb spec language lexical-structure` §2.6).
 

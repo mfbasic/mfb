@@ -1,0 +1,11 @@
+TYPE Pt
+  x AS Integer
+  y AS Integer
+END TYPE
+
+FUNC main AS Integer
+  LET a AS Pt = Pt[x := 1, y := 2]
+  LET b AS Pt = WITH a { z := 3 }
+  LET c AS Pt = WITH a { x := 5, w := 6 }
+  RETURN b.x + c.x
+END FUNC
