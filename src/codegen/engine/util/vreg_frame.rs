@@ -6,6 +6,9 @@ use crate::codegen::engine::operand::*;
 use crate::codegen::engine::regalloc;
 use crate::codegen::engine::types::*;
 use crate::target::shared::abi;
+
+pub(crate) mod call_windows;
+
 /// Emit the prologue's frame allocation: one `sub sp, total` on a target whose
 /// stack is addressable without cooperation, or a probe loop followed by that
 /// same single `sub sp, total` on one that grows its stack a guard page at a time
@@ -161,6 +164,17 @@ pub(crate) fn finalize_frame_of(
         None if shadow > 0 => shadow,
         None => 0,
     };
+    // plan-169-B: on a backend whose frames are fixed between prologue and
+    // epilogue (Win64, for its unwind tables), the body's call windows move into
+    // the frame bottom, which the outgoing tail already occupies; the deepest
+    // window nesting and the tail are never live at once (a depth-0 call's
+    // arguments are written at depth 0), so the bottom is the larger of the two.
+    let window_bytes = if crate::codegen::engine::mir::active_backend().emits_unwind_annotations() {
+        call_windows::window_bytes(instructions)
+    } else {
+        None
+    };
+    let outgoing_bytes = outgoing_bytes.max(window_bytes.unwrap_or(0));
     let total_stack_size = outgoing_bytes + align(save_size + local_stack_size, 16) + call_padding;
     if total_stack_size == 0 {
         // A frameless leaf still passes through the machine finishing hook.
@@ -178,6 +192,9 @@ pub(crate) fn finalize_frame_of(
         slot.offset += body_shift as i32;
     }
     adjust_stack_instruction_offsets(instructions, body_shift);
+    if let Some(depth) = window_bytes {
+        call_windows::hoist(instructions, depth);
+    }
     assert_stack_accesses_fit_frame(instructions, total_stack_size);
 
     // Resolve the incoming/outgoing stack-argument sentinels now that the final

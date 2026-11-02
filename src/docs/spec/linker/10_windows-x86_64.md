@@ -109,8 +109,30 @@ dispatcher and every debugger walk the stack with. The x86-64 encoder records,
 for each function whose prologue codegen annotated (every `sub rsp` that
 allocates a frame and every nonvolatile-register save after it), where each
 prologue instruction ends; the encoder rejects a Win64 function that moves
-`rsp` first with no annotation, and a prologue longer than 255 bytes.
-[[src/arch/encode_plan.rs:encode_plan_with_unwind]]
+`rsp` first with no annotation, a prologue longer than 255 bytes, and any `rsp`
+change after the prologue other than an epilogue's `add rsp` directly before
+`ret`. [[src/arch/encode_plan.rs:encode_plan_with_unwind]]
+Frames are therefore fixed: the tables describe `rsp` at every instruction past
+the prologue (the encoder's own scratch `push`/`pop` inside one instruction
+aside). A runtime helper's **call window** — `sub rsp, K` … `call` … `add rsp, K`
+around a Windows API call, for the callee's shadow space and stack arguments or
+an out-buffer it fills — is folded into the frame by codegen: windows nest, the
+frame bottom reserves the deepest **depth sum** `W` of the windows open at once
+(shared with the outgoing stack-argument area), and each window gets a fixed base
+there, the height of the windows nested inside it, so a window encloses its
+inner windows from directly above and a window that encloses none sits at
+`rsp+0`. An `rsp`-relative access at offset `d` inside window `w` is
+re-addressed `base(w) + d`; a callee called directly inside a window that
+encloses none finds its shadow space and stack arguments at `[rsp+0..)` as
+before. A frame `finalize_frame` builds grows its bottom; a hand-built one (the
+program entry, the thread trampoline) grows its last allocation by `W` and
+moves its other `rsp`-relative accesses up by `W`. A window that is not
+provably simple (one size, properly nested, no branch across its boundary, no
+`ret` inside, a multiple of 16, every interior access inside the open windows,
+and no call made directly inside a window larger than the 0x20 shadow space
+that also encloses others, whose stack arguments would leave `[rsp+0x20..]`) is
+left in place for the encoder to reject. [[src/codegen/engine/util/vreg_frame/call_windows.rs:hoist]]
+[[src/codegen/engine/util/vreg_frame/call_windows.rs:hoist_hand_built]]
 `.xdata` holds one 4-byte-aligned `UNWIND_INFO` per such function: version 1, no
 flags, no frame register, `SizeOfProlog` the end of the last prologue step, and
 the unwind codes in descending offset order (`UWOP_ALLOC_SMALL` up to 128
