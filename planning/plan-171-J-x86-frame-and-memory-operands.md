@@ -300,13 +300,17 @@ Commit: —
       x86 encoder arms for them and for `*_idx`/`add_shift`; AArch64 and
       riscv64 encoder rejections. (Also `code_impl.rs`'s required-field
       table.)
-- [ ] rt fixture `tests/rt-behavior/collections/x86-memory-operand-forms`
+- [x] rt fixture `tests/rt-behavior/collections/x86-memory-operand-forms`
       (valid): list indexing at each element width, struct-field address
       arithmetic, and accumulations whose operands are spilled
       (`sum += a[i] * b[i]` over wide expressions). It prints a checksum.
-- [ ] `rt_codegen_forms::x86_memory_operands`: the fixture's `linux-x86_64`
+      Byte/Scalar/Integer/Float lists, a record list, twelve live sums; a
+      Python oracle (`/tmp/171j-fx/mo.py`) prints the same four lines.
+- [x] `rt_codegen_forms::x86_memory_operands`: the fixture's `linux-x86_64`
       dump contains `add_mem`, an `_idx` op and `add_shift` at `-O1`, and
-      none at `-O0`.
+      none at `-O0`. (Also `windows-x86_64`, and no `_mem` op on
+      `linux-aarch64`.) `cargo test --release --test rt_codegen_forms
+      x86_memory_operands` → 1 passed.
 - [ ] Golden re-baseline (x86 only).
 
 Acceptance: the rules fire on x86 only; outputs unchanged.
@@ -331,10 +335,15 @@ Commit: —
       accesses stay, `-O0` and AArch64 keep the layout. Counter
       `stats::FRAMES_ORDERED`. `cargo test --bin mfb -- vreg_frame` → 38
       passed.
-- [ ] rt fixture `tests/rt-behavior/functions/frame-order` (valid): a function
+- [x] rt fixture `tests/rt-behavior/functions/frame-order` (valid): a function
       with dozens of cold temporaries and a hot loop over spilled values, plus
       a callee taking the address of a local record. It prints a checksum.
-- [ ] `rt_regalloc_levels_agree`: add the Phase 3 and Phase 4 fixtures.
+      Python oracle `/tmp/171j-fx/fo.py` agrees. On `linux-x86_64` `-O1`
+      `heavy`'s most-used `rsp` offset moves 4400 → 48.
+- [x] `rt_regalloc_levels_agree`: add the Phase 3 and Phase 4 fixtures.
+      `x86_memory_operands_and_frame_order_agree_at_every_level`; `cargo test
+      --release --test rt_regalloc_levels_agree` → 13 passed (host-run: the
+      x86 execution is the box runs below).
 - [ ] Census: disp ≤ 127 share before/after, recorded in Corrections.
 - [ ] Golden re-baseline (x86 only).
 - [ ] Runtime: `linux-runtime-proof.sh` on 2227 and 2228; box 206 fixtures and

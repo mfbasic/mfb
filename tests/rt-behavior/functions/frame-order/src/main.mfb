@@ -1,0 +1,94 @@
+IMPORT io
+
+' plan-171-J: on x86-64 at -O1, finalize_frame lays a function's stack
+' objects out by use density, so the hot spill slots of a loop sit nearest rsp
+' and the cold ones further up. `heavy` holds 32 values computed once and read
+' once at the end (cold) and twelve accumulators a loop updates 400 times
+' (hot, more than the register pool holds), and passes a local record to a
+' callee by its address. Every reference into a moved object moves with it;
+' a missed one reads another slot and prints a different checksum.
+
+TYPE Box
+  p AS Integer
+  q AS Integer
+  r AS Integer
+END TYPE
+
+FUNC spread(b AS Box, k AS Integer) AS Integer
+  RETURN b.p * k + b.q * (k + 1) - b.r
+END FUNC
+
+FUNC heavy(n AS Integer) AS Integer
+  LET c1 AS Integer = (n * 20 + 101) MOD 1017
+  LET c2 AS Integer = (n * 33 + 202) MOD 1034
+  LET c3 AS Integer = (n * 46 + 303) MOD 1051
+  LET c4 AS Integer = (n * 59 + 404) MOD 1068
+  LET c5 AS Integer = (n * 72 + 505) MOD 1085
+  LET c6 AS Integer = (n * 85 + 606) MOD 1102
+  LET c7 AS Integer = (n * 98 + 707) MOD 1119
+  LET c8 AS Integer = (n * 111 + 808) MOD 1136
+  LET c9 AS Integer = (n * 124 + 909) MOD 1153
+  LET c10 AS Integer = (n * 137 + 1010) MOD 1170
+  LET c11 AS Integer = (n * 150 + 1111) MOD 1187
+  LET c12 AS Integer = (n * 163 + 1212) MOD 1204
+  LET c13 AS Integer = (n * 176 + 1313) MOD 1221
+  LET c14 AS Integer = (n * 189 + 1414) MOD 1238
+  LET c15 AS Integer = (n * 202 + 1515) MOD 1255
+  LET c16 AS Integer = (n * 215 + 1616) MOD 1272
+  LET c17 AS Integer = (n * 228 + 1717) MOD 1289
+  LET c18 AS Integer = (n * 241 + 1818) MOD 1306
+  LET c19 AS Integer = (n * 254 + 1919) MOD 1323
+  LET c20 AS Integer = (n * 267 + 2020) MOD 1340
+  LET c21 AS Integer = (n * 280 + 2121) MOD 1357
+  LET c22 AS Integer = (n * 293 + 2222) MOD 1374
+  LET c23 AS Integer = (n * 306 + 2323) MOD 1391
+  LET c24 AS Integer = (n * 319 + 2424) MOD 1408
+  LET c25 AS Integer = (n * 332 + 2525) MOD 1425
+  LET c26 AS Integer = (n * 345 + 2626) MOD 1442
+  LET c27 AS Integer = (n * 358 + 2727) MOD 1459
+  LET c28 AS Integer = (n * 371 + 2828) MOD 1476
+  LET c29 AS Integer = (n * 384 + 2929) MOD 1493
+  LET c30 AS Integer = (n * 397 + 3030) MOD 1510
+  LET c31 AS Integer = (n * 410 + 3131) MOD 1527
+  LET c32 AS Integer = (n * 423 + 3232) MOD 1544
+  MUT h0 AS Integer = n
+  MUT h1 AS Integer = n + 1
+  MUT h2 AS Integer = n + 2
+  MUT h3 AS Integer = n + 3
+  MUT h4 AS Integer = n + 4
+  MUT h5 AS Integer = n + 5
+  MUT h6 AS Integer = n + 6
+  MUT h7 AS Integer = n + 7
+  MUT h8 AS Integer = n + 8
+  MUT h9 AS Integer = n + 9
+  MUT h10 AS Integer = n + 10
+  MUT h11 AS Integer = n + 11
+  FOR i = 1 TO 400
+    h0 = (h0 + h11 * 3 + i) MOD 1000003
+    h1 = (h1 + h0 * 5) MOD 1000033
+    h2 = (h2 + h1 * 7 + h0) MOD 1000037
+    h3 = (h3 + h2 * 11 - h1) MOD 1000039
+    h4 = (h4 + h3 * 13 + h2) MOD 1000081
+    h5 = (h5 + h4 * 17 - h3) MOD 1000099
+    h6 = (h6 + h5 * 19 + h4) MOD 1000117
+    h7 = (h7 + h6 * 23 - h5) MOD 1000121
+    h8 = (h8 + h7 * 29 + h6) MOD 1000133
+    h9 = (h9 + h8 * 31 - h7) MOD 1000151
+    h10 = (h10 + h9 * 37 + h8) MOD 1000159
+    h11 = (h11 + h10 * 41 - h9) MOD 1000171
+  NEXT
+  LET box AS Box = Box[h0 + h1, h2 - h3, h4 * 2]
+  LET hot AS Integer = h0 + h1 + h2 + h3 + h4 + h5 + h6 + h7 + h8 + h9 + h10 + h11
+  RETURN hot + spread(box, n) + c1 * 1 + c2 * 2 + c3 * 3 + c4 * 4 + c5 * 5 + c6 * 6 + c7 * 7 + c8 * 8 + c9 * 9 + c10 * 10 + c11 * 11 + c12 * 12 + c13 * 13 + c14 * 14 + c15 * 15 + c16 * 16 + c17 * 17 + c18 * 18 + c19 * 19 + c20 * 20 + c21 * 21 + c22 * 22 + c23 * 23 + c24 * 24 + c25 * 25 + c26 * 26 + c27 * 27 + c28 * 28 + c29 * 29 + c30 * 30 + c31 * 31 + c32 * 32
+END FUNC
+
+FUNC main AS Integer
+  MUT total AS Integer = 0
+  FOR n = 1 TO 5
+    LET v AS Integer = heavy(n * 1009)
+    io::print(toString(v))
+    total = total + v
+  NEXT
+  io::print(toString(total))
+  RETURN 0
+END FUNC
