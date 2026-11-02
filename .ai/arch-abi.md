@@ -4,6 +4,35 @@ Load-bearing per-architecture ABI, register, and codegen facts for the MFB nativ
 
 ## x86-64 (SysV)
 
+### Argument and closure-env registers are allocatable; liveness keeps them busy from setup to call (plan-171-I)
+
+The x86-64 integer pool is `r10 r11 rcx rsi rdi r8 r9 r12 r14 rbp r13` (Win64 puts its
+preserved `rsi rdi` after the volatile five). This is sound only because the allocator's
+physical liveness (`regalloc/call_reads.rs`, gated by `models_call_argument_reads`) makes
+every `bl`/`blr`/`svc` and every function exit READ the argument registers whose definitions
+reach it, and a call KILL what it really destroys (`bl`/`blr`: caller-saved minus
+callee-saved, so Win64 `rsi`/`rdi` survive; `svc`: only `rax rcx r11`). Traps:
+
+* A call or `ret` that implicitly reads a register OUTSIDE `call_argument_registers()` is
+  invisible: a hand-written helper taking an input in `r11`/`r12`/`r14` races any value
+  colored there. Stage inputs in the argument bank, or reserve the register.
+* A pre-selection stream (every `finalize_vreg_helper` body) carries tokens, not names; the
+  x86 models' `token_physical_index` maps each token to the register selection will give
+  it. A new token kind must be added there, or the allocator cannot see it.
+* A callee-saved pool register written BY NAME (`rbp` as the 8th argument, `r13` before a
+  closure call, Win64 `rsi`/`rdi` as arguments 5/6) is saved by the frame
+  (`fixed_callee_saved_writes`, integer class on x86 only). A hand-built bracket that
+  ignores `extra_callee_saved` must reserve what it does not save
+  (`finalize_x86_app_function` reserves `rbp`).
+* `opt2::plans::reglive` treats the pool as "registers no compiled callee reads"; it
+  subtracts `parameter_registers()` and `%closure_env` so a machine row never deletes an
+  argument or result `mov`.
+
+Still reserved, each for a reason liveness cannot model: `rax` (encoder scratch for
+`msub`/`umulh`/`rbit`/`fcvtas`, 7th internal argument, C/syscall return), `rdx` (`div_seq`
+overwrites it unsaved; `rbit` refuses it as `dst`), `rbx` (`%thread`), `r15` (arena base).
+`tools/x86-pool-check` executes every expansion on every pool register under Rosetta 2.
+
 ### x86 native-call return uses c_return, not the aligned bank
 
 An external C call through `blr` (a LINK thunk, or any raw `branch_link_register` to a C function) returns its integer/pointer result in the **C-ABI return register** = `abi::c_return(0)` = `rax`. It does NOT land in the aligned MFB result bank: on x86-64 `abi::return_register()` (`mfb_return(0)`) realizes to `call_args[0]`, which is `rdi` on SysV and `rcx` on Win64 (see `realize_abi_operand` in `src/arch/x86_64/select.rs`: `(Mfb, _) => call_args`, `(C, Ret) => C_RETS=[rax,rdx]`). Nothing stages `rax` into the aligned bank after a raw `blr`, so capturing `return_register()` reads a caller-saved register the callee clobbered — every native return comes back as garbage/0.
@@ -518,7 +547,9 @@ Three things are easy to miss:
 * A callback that runs compiled MFB code inherits what MFB code may change: the pinned
   arena/thread/closure registers, the x86 scratch homes `rbx`/`r13`, the internal 8th
   argument `rbp`, and on Win64 the 5th/6th arguments `rdi`/`rsi`. Only the allocator's
-  callee-saved registers (`x21`–`x27`, `r12`/`r14`, …) are preserved by every MFB frame.
+  callee-saved registers (`x21`–`x27`, `r12`/`r14`, and since plan-171-I on x86-64 also
+  `rbp`/`r13` and Win64 `rsi`/`rdi`, colored or written by name) are preserved by every
+  MFB frame; `rbx` and hand-written frames are not.
   So the thread trampoline and the canvas graphics entry save the rest themselves.
 * `finalize_x86_app_function`'s bracket saves `rbx`/`r12`/`r13`/`r14` only; `LOCAL[0]`
   stays physical as `rbp` and the body must save it.

@@ -24,6 +24,13 @@
 //! plan-188-A adds `tests/rt-behavior/arithmetic/integer-div-by-constant`: its
 //! literal divisions divide by multiplication from -O1, and every level prints
 //! what the hardware division printed.
+//!
+//! plan-171-H adds `tests/rt-behavior/functions/many-exits` and
+//! `tests/rt-error/functions/many-exits-uncaught`: their exits share one tail
+//! from -O1, and every level prints the same, each raise naming its own site.
+//!
+//! plan-171-I adds `tests/rt-behavior/functions/x86-pool-pressure`, the program
+//! that leans on every argument-register window of the x86-64 pool.
 
 #![cfg(unix)]
 
@@ -527,6 +534,134 @@ fn division_by_constant_agrees_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-188-A: division by a constant must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-H: the shared-exit fixture — eight `RETURN`s in one function and
+/// six caught raises whose printed origin names each site — prints the same
+/// at every level (`-O0` shares nothing, `-O1`+ shares every repeated tail).
+const MANY_EXITS: &str = include_str!("../rt-behavior/functions/many-exits/src/main.mfb");
+const MANY_EXITS_LOG: &str = include_str!("../rt-behavior/functions/many-exits/golden/build.log");
+
+#[test]
+fn shared_exits_agree_at_every_level() {
+    let project = common::temp_project("many_exits_levels", MANY_EXITS);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(MANY_EXITS_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-H: many-exits must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-H: an uncaught raise from the fourth of six sites that share one
+/// exit reports that site's own location at every level.
+const MANY_EXITS_UNCAUGHT: &str =
+    include_str!("../rt-error/functions/many-exits-uncaught/src/main.mfb");
+
+#[test]
+fn an_uncaught_raise_through_a_shared_exit_names_its_own_site_at_every_level() {
+    let project = common::temp_project("many_exits_uncaught_levels", MANY_EXITS_UNCAUGHT);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let exe = common::build_project_opt(&project, level);
+        let run = Command::new(&exe).output().expect("run program");
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        if run.status.success() || !stderr.contains("Location: src/main.mfb:19:16") {
+            wrong.push(format!("-O{level}: {:?} {stderr}", run.status.code()));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-H: the raise at line 19 must report it; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-I: the x86-64 pool-pressure fixture — an 8-argument call, closures
+/// in a loop, a variable shift, a division and a multiply-high among many live
+/// locals, and a file write — prints what Python computes at every level.
+const X86_POOL_PRESSURE: &str =
+    include_str!("../rt-behavior/functions/x86-pool-pressure/src/main.mfb");
+const X86_POOL_PRESSURE_OUTPUT: &str = "52081086\n1515 1339";
+
+#[test]
+fn pool_pressure_agrees_at_every_level() {
+    let project = common::temp_project("x86_pool_pressure_levels", X86_POOL_PRESSURE);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != X86_POOL_PRESSURE_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-I: x86-pool-pressure must print {X86_POOL_PRESSURE_OUTPUT:?} at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-H Correction 11: a failed call's propagation is the inverted test
+/// (`cbnz x0, shared_exit_N`) at `-O1`+. A raise five frames down returns
+/// through five of them to the `TRAP`, which names the raising site; the run
+/// that does not fail falls through every test.
+const PROPAGATES: &str = "IMPORT io
+
+FUNC down(n AS Integer, d AS Integer) AS Integer
+  IF n = 0 THEN RETURN 100 / d
+  RETURN down(n - 1, d) + 1
+END FUNC
+
+FUNC tryDown(n AS Integer, d AS Integer) AS Nothing
+  LET r = down(n, d)
+  io::print(\"down \" & toString(n) & \" = \" & toString(r))
+  RETURN
+  TRAP(e)
+    io::print(\"down \" & toString(n) & \" code \" & toString(e.code) & \" at \" & toString(e.source.line) & \":\" & toString(e.source.char))
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  tryDown(5, 4)
+  tryDown(5, 0)
+  tryDown(0, 0)
+  RETURN 0
+END FUNC
+";
+
+#[test]
+fn a_failure_propagates_through_inverted_tests_at_every_level() {
+    let project = common::temp_project("propagates_levels", PROPAGATES);
+    let expected = "down 5 = 30\ndown 5 code 77050002 at 4:28\ndown 0 code 77050002 at 4:28\n";
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let exe = common::build_project_opt(&project, level);
+        let run = Command::new(&exe).output().expect("run program");
+        let stdout = String::from_utf8_lossy(&run.stdout);
+        if !run.status.success() || stdout != expected {
+            wrong.push(format!("-O{level}: {:?} {stdout:?}", run.status.code()));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-H: the propagated raise must reach the TRAP; got:\n  {}",
         wrong.join("\n  ")
     );
 }

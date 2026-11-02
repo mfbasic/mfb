@@ -657,6 +657,10 @@ name = "rt_thread_unaccepted_link_resource_release"
 path = "tests/runtime/rt_thread_unaccepted_link_resource_release.rs"
 
 [[test]]
+name = "rt_thread_exit_cancel_is_silent"
+path = "tests/runtime/rt_thread_exit_cancel_is_silent.rs"
+
+[[test]]
 name = "rt_field_grow_item_reads_owner"
 path = "tests/runtime/rt_field_grow_item_reads_owner.rs"
 

@@ -34,6 +34,16 @@ fn ncode(name: &str, source: &str) -> Value {
     plan
 }
 
+/// [`ncode`] at `-O0`, for a count that reads the normal path as the instructions
+/// in front of the landing pads: from `-O1` the shared-exit row (plan-171-H) may
+/// end that path in `b shared_exit_N` to a kept copy placed among the pads.
+fn ncode_lowered(name: &str, source: &str) -> Value {
+    let project = common::temp_project(name, source);
+    let plan = common::build_ncode_opt(&project, TARGET, name, "0");
+    let _ = std::fs::remove_dir_all(&project);
+    plan
+}
+
 fn function<'a>(plan: &'a Value, symbol: &str) -> &'a Value {
     plan["functions"]
         .as_array()
@@ -114,16 +124,17 @@ fn escape_guards(plan: &Value, symbol: &str) -> usize {
 }
 
 fn callee(name: &str, body: &str) -> Value {
-    ncode(
-        name,
-        &format!(
-            "IMPORT io\n\
+    ncode(name, &callee_source(body))
+}
+
+fn callee_source(body: &str) -> String {
+    format!(
+        "IMPORT io\n\
              IMPORT strings\n\
              {body}\n\
              FUNC main() AS Nothing\n\
             \x20 io::print(probe(\"ab\"))\n\
              END FUNC\n"
-        ),
     )
 }
 
@@ -282,13 +293,15 @@ fn a_returned_collection_frees_the_strings_that_built_it() {
 /// rather than a slot of its own.
 #[test]
 fn the_cleanup_bearing_return_path_frees_its_interior_block_too() {
-    let plan = callee(
-        "b567_with_local",
-        "FUNC probe(s AS String) AS String\n\
+    let body = "FUNC probe(s AS String) AS String\n\
         \x20 LET tag AS String = strings::upper(s)\n\
         \x20 RETURN tag & (\"-\" & s)\n\
-         END FUNC",
-    );
+         END FUNC";
+    let plan = callee("b567_with_local", body);
+    // plan-171-H: at `-O1` this return's `tag` drop is the same tail as the
+    // landing pad's, so the path ends `b shared_exit_N` into the pad region,
+    // which `string_frees` stops at. The owner count reads the `-O0` stream.
+    let lowered = ncode_lowered("b567_with_local_O0", &callee_source(body));
     assert_eq!(
         concats(&plan, "_mfb_fn_probe"),
         2,
@@ -301,7 +314,7 @@ fn the_cleanup_bearing_return_path_frees_its_interior_block_too() {
          `pending_result_slots.value` when the interior free runs"
     );
     assert_eq!(
-        string_frees(&plan, "_mfb_fn_probe"),
+        string_frees(&lowered, "_mfb_fn_probe"),
         2,
         "the owned local `tag` (scope drop) plus the one interior concat; one \
          alone is bug-567's leak still live"

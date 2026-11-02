@@ -18,7 +18,7 @@
 //! half of logical-immediate combining (plan-171-C), which needs every
 //! function's registers final, hand-written bodies included.
 
-use super::{cbranch, combine, logimm, pairing};
+use super::{cbranch, combine, logimm, pairing, shared_exit};
 use crate::codegen::engine::types::CodeInstruction;
 
 /// Run the post-frame machine rows over one finalized function, in place.
@@ -42,6 +42,9 @@ pub(crate) fn finish(
         let formed = pairing::pair_adjacent_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_load_store_pairs(formed);
     }
+    // plan-171-H: last, on every exit's final text.
+    let shared = shared_exit::share_exits(instructions);
+    crate::optimizer::stats::count_shared_exits(shared);
 }
 
 /// Run the final-stream machine rows over one selected function, in place.

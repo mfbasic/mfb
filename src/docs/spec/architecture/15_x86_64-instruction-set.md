@@ -101,6 +101,10 @@ decoded by `fp_reg`. [[src/arch/x86_64/encode/operand.rs:reg]] [[src/arch/x86_64
 exact byte sequence (for example `mov rax,rbx` = `48 89 D8`). Unlike AArch64's
 NEON encoding test, these are **hand-verified against the x86-64 instruction
 reference, not asserted against a system assembler.** [[src/arch/x86_64/encode/tests/mod.rs:1]]
+Every fixed-register expansion is also swept with each operand on each pool
+register, in both preservation forms, and the sweep is executed under Rosetta 2
+against each op's meaning (`tools/x86-pool-check`).
+[[src/arch/x86_64/encode/tests/pool_registers.rs:every_expansion_encodes_on_every_pool_register]]
 
 ## Register model
 
@@ -108,15 +112,24 @@ reference, not asserted against a system assembler.** [[src/arch/x86_64/encode/t
 allocator asks. [[src/arch/x86_64/regmodel.rs:X86_64RegisterModel]]
 
 - **16 GPRs** in the integer class: `rax rbx rcx rdx rsi rdi rbp rsp r8..r15`.
-- **The allocatable integer set is tight — only four:** `r10, r11, r12, r14`
-  (AArch64 has 19). The allocator spills freely under this pressure.
-- **Reserved / non-allocatable, and why:** `rax`/`rdx` (mul/div implicit, plus
-  return), `rcx` (variable shift/rotate count), `rsi`/`rdi`/`r8`/`r9` (System V
-  argument registers placed by selection at ABI boundaries), `rsp` (stack
-  pointer), `rbp` (frame register), and `r15` (pinned `arena_base` — the analog of
-  AArch64's pinned `x19`). x86 has no `xzr`, so the residual `xzr`/`x31` selection
-  path realizes as `r14`; but a zero *store* encodes an immediate `0` directly, so
-  `r14` needs no pinning and stays allocatable.
+- **Eleven allocatable integer registers** (plan-171-I), caller-saved first:
+  `r10 r11 rcx rsi rdi r8 r9 r12 r14 rbp r13` (Win64 orders its preserved `rsi
+  rdi` after the volatile ones). The argument registers, the internal 8th argument
+  `rbp` and the closure environment `r13` are in the pool because the allocator's
+  liveness knows what a call reads: each is busy from its setup to the call or
+  function exit its definition reaches, and free outside that window (see
+  `./mfb spec architecture native`, Register Allocation). A function that writes
+  `rbp` or `r13` by name (an 8-argument call, a closure call), or on Win64
+  `rsi`/`rdi`, saves it in its frame like a colored callee-saved register.
+- **Reserved / non-allocatable, and why:** `rax` (the encoder's fixed scratch for
+  `msub`, the high multiply, `rbit` and `fcvtas`; the 7th internal argument; the
+  C and syscall return), `rdx` (`div_seq` overwrites it unsaved, `rbit` refuses
+  it as a destination), `rbx` (the `%thread` register every function preserves),
+  `rsp`, and `r15` (pinned `arena_base` — the analog of AArch64's pinned `x19`).
+  `rcx` is allocatable: a variable shift saves it around the count. x86 has no
+  `xzr`, so the residual `xzr`/`x31` selection path realizes as `r14`; but a zero
+  *store* encodes an immediate `0` directly, so `r14` needs no pinning and stays
+  allocatable.
 - **Caller-saved (volatile):** `rax rcx rdx rsi rdi r8 r9 r10 r11`.
   **Callee-saved:** `rbx rbp r12 r13 r14 r15`.
 
@@ -243,8 +256,8 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   displacement, the others do not). `src` is read before either scratch is
   written, so either may alias it; the two scratches must differ, and none may be
   `rsp`. Each entry is a label patch, like `b`. x86-64 has no free scratch register
-  (`INT_ALLOCATABLE` is `r10`, `r11`, `r12`, `r14`), which is why the op carries
-  two allocator-chosen ones. [[src/arch/x86_64/encode/emitter/integer.rs:br_table]]
+  outside the allocatable pool, which is why the op carries two allocator-chosen
+  ones. [[src/arch/x86_64/encode/emitter/integer.rs:br_table]]
   [[src/arch/x86_64/encode/tests/br_table.rs:encodes_the_dispatch_and_its_entries]]
 
 ## Floating point and SIMD → xmm
@@ -295,7 +308,7 @@ The encoder rejects ops it does not encode with an explicit `Err`
   `ushl_v` (per-lane variable shifts). The `sshl_v` rejection is pinned by the
   `unsupported_op_errors` test. [[src/arch/x86_64/encode/tests/image_and_coverage.rs:unsupported_op_errors]]
 - **`arena_base` is pinned on `r15`** (the analog of AArch64's pinned `x19`),
-  narrowing the integer allocatable set accordingly.
+  outside the integer allocatable set.
 
 `str_u16` is a supported shared op; the encoder emits a 16-bit memory store.
 [[src/arch/ops.rs:StrU16]] [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]]

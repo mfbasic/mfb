@@ -1,0 +1,65 @@
+IMPORT io
+IMPORT bits
+IMPORT fs
+
+' plan-171-I: x86-64 colors values onto the argument registers (rcx, rsi, rdi,
+' r8, r9), the internal 8th argument rbp and the closure environment r13, which
+' the allocator keeps busy only from a call's setup to the call. This program
+' leans on every such window: an 8-parameter call (args 7 and 8 travel in rax
+' and rbp), closures called in a loop (r13), many locals live across calls, a
+' variable shift (its count goes through rcx), a division and a multiply-high
+' (the division by a constant) in the same expressions, and a file write (a
+' syscall on Linux) amid live locals. It prints checksums, so a clobbered
+' argument or local prints a different number.
+
+FUNC eight(a AS Integer, b AS Integer, c AS Integer, d AS Integer, e AS Integer, f AS Integer, g AS Integer, h AS Integer) AS Integer
+  RETURN a * 3 + b * 5 + c * 7 + d * 11 + e * 13 + f * 17 + g * 19 + h * 23
+END FUNC
+
+FUNC mix(x AS Integer, y AS Integer, n AS Integer) AS Integer
+  LET shifted AS Integer = bits::sl(x, n MOD 13) + bits::sr(y, n MOD 7)
+  LET q AS Integer = (x + 1000003) / (n MOD 9 + 1)
+  RETURN shifted + q + y / 10 + x MOD 1000
+END FUNC
+
+FUNC adder(k AS Integer) AS FUNC(Integer) AS Integer
+  LET captured AS Integer = k
+  RETURN LAMBDA(v AS Integer) -> v + captured * 2
+END FUNC
+
+FUNC main AS Integer
+  LET path AS String = "target/x86_pool_pressure.txt"
+  LET plus3 AS FUNC(Integer) AS Integer = adder(3)
+  LET plus9 AS FUNC(Integer) AS Integer = adder(9)
+  MUT a AS Integer = 1
+  MUT b AS Integer = 2
+  MUT c AS Integer = 3
+  MUT d AS Integer = 4
+  MUT e AS Integer = 5
+  MUT f AS Integer = 6
+  MUT g AS Integer = 7
+  MUT h AS Integer = 8
+  MUT acc AS Integer = 0
+  FOR i = 1 TO 200
+    LET r8 AS Integer = eight(a, b, c, d, e, f, g, h)
+    LET m AS Integer = mix(r8, acc, i)
+    LET p AS Integer = plus3(m) + plus9(i)
+    a = b + i
+    b = c MOD 97 + p MOD 31
+    c = d + bits::sl(i, i MOD 5)
+    d = e + m MOD 1000
+    e = f + (p / 7) MOD 100
+    f = g + a MOD 13
+    g = h + b
+    h = a + c MOD 17
+    acc = (acc + r8 + m + p + a + b + c + d + e + f + g + h) MOD 1000000007
+    IF i MOD 50 = 0 THEN
+      fs::writeText(path, toString(acc))
+      acc = acc + len(fs::readText(path)) * i
+    END IF
+  NEXT
+  fs::deleteFile(path)
+  io::print(toString(acc))
+  io::print(toString(a + b + c + d) & " " & toString(e + f + g + h))
+  RETURN 0
+END FUNC

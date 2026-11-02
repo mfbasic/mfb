@@ -1,0 +1,32 @@
+IMPORT io
+
+' Shared function exits (plan-171-H): `risky` raises from six sites that share
+' one copy of their exit at -O1. The uncaught raise comes from the fourth
+' site, and the report must name that site's own line and column.
+
+FUNC risky(k AS Integer, d AS Integer) AS Integer
+  LET big AS Integer = 9223372036854775807
+  IF k = 0 THEN
+    RETURN 100 / d
+  END IF
+  IF k = 1 THEN
+    RETURN 200 / d
+  END IF
+  IF k = 2 THEN
+    RETURN big + k
+  END IF
+  IF k = 3 THEN
+    RETURN 400 / d
+  END IF
+  IF k = 4 THEN
+    RETURN 500 / d
+  END IF
+  RETURN 600 / d
+END FUNC
+
+FUNC main AS Integer
+  io::print("before")
+  LET r = risky(3, 0)
+  io::print("after " & toString(r))
+  RETURN 0
+END FUNC

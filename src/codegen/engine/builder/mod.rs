@@ -687,6 +687,10 @@ pub(crate) struct CodeBuilder<'a> {
     /// appended after the function body by `run_register_allocation`, so the hot
     /// path falls through its checks instead of jumping over their raise code.
     pub(crate) cold_instructions: Vec<CodeInstruction>,
+    /// plan-171-I: the function's parameter count, which tells the allocator
+    /// which argument registers hold a value at entry. `None` (a helper builder)
+    /// means every one may.
+    pub(crate) entry_arguments: Option<usize>,
     /// Whether [`CodeBuilder::emit_cold_block`] may set code aside. Only a builder
     /// whose stream is finished by `run_register_allocation` (which appends the
     /// cold code) turns it on — `lower_function`'s; a helper builder finalized
@@ -859,6 +863,7 @@ impl<'a> CodeBuilder<'a> {
             len_of_local: HashMap::new(),
             provable_index_locals: HashMap::new(),
             cold_instructions: Vec::new(),
+            entry_arguments: None,
             cold_blocks_enabled: false,
             enclosing_loop_reassigned: Vec::new(),
             graph_copy_walker: None,
@@ -1555,4 +1560,9 @@ pub(crate) struct TypeModel {
     /// references at all — and which kinds. Empty for nearly every program, which
     /// then lowers exactly as before.
     pub(crate) closure_capture_types: Vec<ParameterType>,
+    /// bug-1142: the program entry's symbol when the program starts threads, else
+    /// `None`. Every exit path of that function — and every `os::exit` — marks the
+    /// process exiting before its cleanups drop a `Thread` handle, so a worker that
+    /// the drop cancels finishes without reporting (`emit_thread_exit_mark`).
+    pub(crate) thread_exit_entry: Option<String>,
 }

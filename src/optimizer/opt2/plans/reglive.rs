@@ -16,10 +16,13 @@
 //!   integer register, an FP register, the stack pointer nor the zero register
 //!   (an unrealized token, a typo) reads **every** register;
 //! * a call to a compiled MFBASIC function (`_mfb_fn_*`, `_mfb_ifn_*`) reads
-//!   every register outside the target's allocatable pool — its convention
+//!   every register outside the target's allocatable pool (less the argument
+//!   registers and closure environment a target pools, plan-171-I) — its convention
 //!   passes arguments in the argument bank and pinned registers only, and a
 //!   pool register it read on entry would be an allocator bug — then destroys
-//!   the caller-saved set; **any other call** (`bl` to a runtime helper or a C
+//!   the caller-saved set — and so does a call to one of the error helpers the
+//!   allocator built (`POOL_CLEAN_HELPERS`); **any other call** (`bl` to a
+//!   runtime helper or a C
 //!   function, `blr`) and every `svc` read every register, because a
 //!   hand-written helper may take its inputs anywhere;
 //! * `ret` reads every register (results, callee-saved values) — except, in a
@@ -37,6 +40,22 @@ use crate::codegen::engine::regalloc::analysis::{
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::{RegClass, RegisterModel};
 use std::collections::HashSet;
+
+/// The runtime helpers every raise calls, which the register allocator itself
+/// built (`finalize_vreg_helper`, the park's `CodeBuilder`): like a compiled
+/// MFBASIC function, each takes its inputs in argument and result registers
+/// and pinned registers only, never in an allocatable pool register, so a
+/// call to one reads every register outside the pool. Without this every
+/// raise path read every register and kept a dead pool temporary live into
+/// it (plan-171-H: a raise no longer happens to overwrite one first).
+///
+/// Applied where plan-171-H moved the raise order (the backends with the
+/// shared-exit row), so riscv64's output stays as it was (owner scope).
+const POOL_CLEAN_HELPERS: [&str; 3] = [
+    crate::codegen::error::constants::MAKE_ERROR_RESULT_SYMBOL,
+    crate::codegen::error::constants::PARK_ERROR_SYMBOL,
+    crate::codegen::error::constants::BUILD_ERROR_LOC_SYMBOL,
+];
 
 /// Every register: the conservative answer.
 const ALL: PhysMask = PhysMask::MAX;
@@ -89,9 +108,23 @@ pub(crate) fn analyze(
         is_fp: false,
         caller_saved: caller_saved_mask(model, RegClass::Int, int_concrete_physical_index),
     };
+    // plan-171-I: a target may pool its argument registers. A compiled callee
+    // reads its arguments, the closure environment and (at `ret`) its results
+    // there, so they never count as pool registers here.
+    let carriers: Vec<&str> = model
+        .parameter_registers()
+        .iter()
+        .copied()
+        .chain(
+            model
+                .models_call_argument_reads()
+                .then(|| model.closure_env()),
+        )
+        .collect();
     let pool = model
         .allocatable(RegClass::Int)
         .iter()
+        .filter(|name| !carriers.contains(name))
         .filter_map(|name| index_of(name))
         .fold(0, |mask: PhysMask, index| mask | (1 << index));
     let n = instructions.len();
@@ -198,7 +231,10 @@ fn masks(
         CodeOp::BranchLink => {
             def |= call_clobber_mask(instruction, class);
             let target = instruction.get("target").unwrap_or_default();
-            used |= if target.starts_with("_mfb_fn_") || target.starts_with("_mfb_ifn_") {
+            used |= if target.starts_with("_mfb_fn_")
+                || target.starts_with("_mfb_ifn_")
+                || (POOL_CLEAN_HELPERS.contains(&target.as_str()) && raise_order_moved())
+            {
                 !pool
             } else {
                 ALL
@@ -214,6 +250,15 @@ fn masks(
         _ => {}
     }
     (def, used, unknown)
+}
+
+/// Whether the active backend loads a raise's code after its location
+/// (`emit_error_code_return`), so no pool temporary is written on the way to
+/// the error helpers.
+fn raise_order_moved() -> bool {
+    crate::codegen::engine::mir::try_active_backend()
+        .and_then(|backend| backend.shared_exit_min_length())
+        .is_some()
 }
 
 #[cfg(test)]

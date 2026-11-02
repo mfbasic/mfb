@@ -35,7 +35,7 @@ fn the_frame_saves_the_callee_saved_registers_of_both_classes() {
             .physical_field("src", fp_vreg_name(0)),
         CodeInstruction::new("ret"),
     ];
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[], None);
     let int = instructions[1].get("dst").expect("dst").to_string();
     let fp = instructions[2].get("dst").expect("dst").to_string();
     assert!(int.starts_with('x'), "the integer value's home: {int}");

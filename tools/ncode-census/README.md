@@ -58,6 +58,7 @@ function's stream (a label is an instruction, so nothing adjacent spans a label)
 | `cmpz_eq_branch` | `mov_imm z, 0`, then `cmp` naming `z`, then `b.eq`/`b.ne` (a compare with zero through a register) |
 | `rv_zero_reg_branch` | riscv64: `mov_imm z, 0` then `rv.br eq/ne` naming `z` (`rv.br` could name `zero`) |
 | `movimm_feeds_logical` | `mov_imm R` then `and`/`orr`/`eor` reading `R` (logical-immediate shape, plan-171-C) |
+| `exit_rets`, `exit_tails_shared`, `exit_tails_saved` | plan-171-H: `ret`s; exit tails (a `ret` or `b` and the run before it with no label, block end, `sub_sp`, pre-index access or unwind annotation) that end like another tail for at least 2 instructions (3 on x86-64), and the machine instructions one round of `optimizer::opt2::shared_exit` saves by keeping one copy per shared run (a lower bound: the row repeats rounds) |
 | `movimm_feeds_logical_encodable`, `…_unencodable` | those whose constant the dump's `arch` encodes as a logical immediate (`Backend::logical_immediate_encodable`: AArch64 a bitmask immediate, x86-64 a sign-extended imm32, riscv64 a 12-bit signed immediate) and those it does not |
 | `movimm_words_movz_chain`, `movimm_words_movz_chain:<n>` | AArch64 only: words every `mov_imm` takes as `movz` of halfword 0 plus a `movk` per other non-zero halfword (the encoding before plan-171-C), total and per-instruction histogram |
 | `movimm_words_shortest`, `movimm_words_shortest:<n>` | AArch64 only: the same under plan-171-C's encoding, the shortest of a `movz` chain, a `movn` chain and `orr xd, xzr, #bitmask` |

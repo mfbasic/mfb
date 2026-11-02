@@ -140,6 +140,7 @@ impl CodeBuilder<'_> {
                 backend.register_model(),
                 spill_base,
                 &[],
+                self.entry_arguments,
             )
         };
         for offset in &outcome.spill_slots {

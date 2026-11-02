@@ -1571,6 +1571,10 @@ pub(crate) struct ProgramEntrySpec<'a> {
     pub(crate) language_entry_returns: &'a crate::types::ParameterType,
     pub(crate) language_entry_accepts_args: bool,
     pub(crate) global_initializer_symbol: Option<&'a str>,
+    /// bug-1142: the program starts threads, so the entry marks the process exiting
+    /// (`THREAD_TABLE_EXITING`) before the module teardown drops a module-level
+    /// `Thread` handle: the worker that drop cancels then finishes without a report.
+    pub(crate) thread_exit_mark: bool,
     pub(crate) link_init_symbol: Option<&'a str>,
     /// The static-closure-descriptor initializer run once at startup: populates
     /// each no-capture function value's descriptor `code` word with `&func`

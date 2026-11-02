@@ -241,6 +241,41 @@ one register, never a save or restore of the frame's own save area — those sta
 single, `./mfb spec memory native-calling-convention`; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
 
+Last in that hook, at `-O1` and above on AArch64 and x86-64 (riscv64 never),
+the row "Shared function exits" keeps one copy of each repeated function exit.
+A *tail* is a `ret` or `b`, with the run in front of it that holds no label, no
+other block end (`b`, `ret`, `br_table`, `branch_self`), no `sub_sp`, no
+pre-index access and no Win64 unwind annotation, so control enters it only at
+its top and no prologue step is ever in one. The tails form a trie keyed on
+instruction text (op and every field) read back from the end; a tail's share
+depth is the deepest node another tail passes, at least
+`Backend::shared_exit_min_length` instructions (AArch64 2; x86-64 3, since
+`jmp rel32` is as long as `add rsp, imm8; ret`). Each node's kept copy is the
+tail through it with the greatest share depth, then the latest end. Another
+tail leaves for the kept copy only where the branch costs its path nothing that
+matters, since a rewritten run pays a taken branch each time it runs. A label
+`shared_exit_<n>` goes in front of the kept copy's instruction at the share
+depth. If a conditional branch directly in front of the tail's last
+share-depth instructions skips exactly them, to a label directly after them (a
+failed call's propagation, `cbz x0, call_ok; <epilogue>; call_ok:`), that
+branch is inverted to target `shared_exit_<n>` and the run goes, so the path
+that does not exit falls through. Otherwise, if they hold a call or directly
+follow one (a raise's `bl _mfb_make_error_result; bl _mfb_rt_park_error;
+<epilogue>`), they become `b shared_exit_<n>`. Every other run stays in place,
+so a success exit (result moves and the epilogue, behind no call) keeps its
+own copy. Rounds repeat until one shares nothing, each new
+label cutting its copy's tail. Equal text does the
+same thing from the same state wherever it sits — every operand is a register,
+an immediate, a slot of the one frame, or a symbol or label resolved by name —
+so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
+(the encoder's epilogue rule) and the moved code stays inside the function's
+`.pdata` range, so the unwinder classifies every pc as it did in the copy it
+replaced. Where the row runs, an error raise with a constant code loads its
+arguments from the most site-specific to the least — line and column, then code
+and message, then file — so each site keeps only its two location loads and a
+branch, and one copy per function serves each error kind.
+[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/optimizer/opt2/shared_exit.rs:exit_shape]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+
 Every function's stream — compiled and hand-written alike — is routed through
 the MIR once more at the end of module lowering (`route_function_through_mir`)
 and selected for the last time; the final-stream machine hook runs right after,
@@ -429,6 +464,29 @@ retargeted to a fresh label that restores the victim and jumps to the original
 target. No flag-reading branch has a register operand, so no other target ever
 evicts around a terminator.[[src/codegen/engine/regalloc/linear_scan.rs:run]]
 [[src/codegen/engine/regalloc/linear_scan.rs:fresh_label]]
+
+A call and a `ret` name no argument or result operand, so an argument register
+looks free between its setup and the call. A target whose register model sets
+`models_call_argument_reads` (x86-64, SysV and Win64) adds what is implicit to
+the allocator's physical liveness: a forward reaching-definitions pass over the
+model's `call_argument_registers` (the internal argument and result bank, the
+syscall arguments and the closure environment) makes every `bl`/`blr`/`svc`, and
+the last instruction of every block that leaves the function, read the argument
+registers whose definitions reach it. At entry the function's own parameters
+reach (a helper of unknown arity: every parameter register and the closure
+environment), plus any argument register the body reads before writing. A call
+kills what it destroys — a `bl`/`blr` the caller-saved registers that are not
+also callee-saved, a `svc` only `syscall_clobbers` (`rax rcx r11`) — so a result
+read after a call is busy only from the call; the kill marks nothing busy at the
+call itself, and the clobber constraint for a value live across a call is
+unchanged. A callee-saved argument register (`rbp`, `r13`) survives a call, so its
+definition keeps reaching later calls. That is what lets x86-64 keep its argument
+registers in the allocatable pool (`./mfb spec architecture
+x86_64-instruction-set`). The allocator also reads a hand-built helper's neutral
+register tokens (allocated before selection) at the register each realizes to
+(`token_physical_index`). AArch64 and riscv64 do not set the flag; their
+liveness is unchanged.[[src/codegen/engine/regalloc/call_reads.rs:CallReads]]
+[[src/target/shared/regmodel.rs:models_call_argument_reads]]
 ### The CodegenPlatform Seam
 
 The shared code generator is OS-independent.[[src/codegen/engine/builder/mod.rs]]

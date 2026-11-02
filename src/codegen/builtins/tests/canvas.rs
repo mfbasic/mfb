@@ -13,7 +13,7 @@ use crate::arch::ops::CodeOp;
 use crate::codegen::engine::tests::test_support::Stream;
 use crate::codegen::engine::types::{CodeFunction, NativeCodePlan};
 use crate::codegen::error::constants::*;
-use crate::testutil::{app_code_cached, code_function, CodeTarget};
+use crate::testutil::{app_code_cached, code_for_src_lowered, code_function, CodeTarget};
 
 /// A program that publishes both scene shapes, so one compile covers both bodies.
 ///
@@ -65,6 +65,21 @@ fn publish_scene() -> &'static CodeFunction {
 /// The lowered body of `canvas::presentLayers`.
 fn publish_layers() -> &'static CodeFunction {
     code_function(program(), "runtime.canvas.publishLayers")
+}
+
+/// The two publishers at `-O0`, for a test that reads an exit as the run of
+/// instructions up to its own `ret`: from `-O1` the shared-exit row
+/// (plan-171-H) turns all but one copy of a repeated exit tail into a branch
+/// to the kept copy, so an exit no longer ends at the next `ret` in layout.
+fn both_lowered() -> [&'static CodeFunction; 2] {
+    let mode = CodeTarget::LinuxX86_64
+        .app_mode()
+        .expect("linux-x86_64 has an -app build mode");
+    let program = code_for_src_lowered(PRESENT_SRC, CodeTarget::LinuxX86_64, mode);
+    [
+        code_function(program, "runtime.canvas.publishScene"),
+        code_function(program, "runtime.canvas.publishLayers"),
+    ]
 }
 
 /// Both publish bodies, since every rule below holds for each.
@@ -283,7 +298,7 @@ fn body_labels(f: &CodeFunction) -> Vec<String> {
 /// frame and skips every changed one.
 #[test]
 fn the_skip_reports_false_and_the_publish_reports_true() {
-    for f in both() {
+    for f in both_lowered() {
         let stream = Stream::of(f);
         let skip = stream.label_at(&tagged_label(f, "skip"));
         let publish = stream.label_at(&tagged_label(f, "publish"));

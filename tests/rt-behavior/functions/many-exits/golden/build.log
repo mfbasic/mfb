@@ -1,0 +1,25 @@
+$ mfb build -ast -ir tests/rt-behavior/functions/many-exits
+Wrote AST to tests/rt-behavior/functions/many-exits/many_exits.ast
+Wrote IR to tests/rt-behavior/functions/many-exits/many_exits.ir
+[exit 0]
+$ mfb build tests/rt-behavior/functions/many-exits
+Wrote executable to tests/rt-behavior/functions/many-exits/build/many_exits.out
+[exit 0]
+$ tests/rt-behavior/functions/many-exits/build/many_exits.out
+pick 0 = 10
+pick 1 = 20
+pick 2 = 30
+pick 3 = 40
+pick 4 = 50
+pick 5 = 60
+pick 6 = 70
+pick 7 = 80
+pick 8 = 80
+total 440
+site 0 code 77050002 at src/main.mfb:36:16
+site 1 code 77050010 at src/main.mfb:39:16
+site 2 code 77050002 at src/main.mfb:42:16
+site 3 code 77050010 at src/main.mfb:45:16
+site 4 code 77050002 at src/main.mfb:48:16
+site 5 code 77050010 at src/main.mfb:51:28
+[exit 0]

@@ -24,32 +24,33 @@ const GPRS: &[&str] = &[
     "r14", "r15",
 ];
 
-/// Allocatable integer registers, caller-saved scratch first then callee-saved.
-/// Excludes: the SysV argument/return + implicit registers (`rax`/`rdx` —
-/// mul/div and return; `rcx` — variable shift/rotate count; `rsi`/`rdi`/`r8`/`r9`
-/// — argument registers placed physically by selection at ABI boundaries),
-/// `rsp` (stack), `rbp` (reserved frame register), and `r15` (pinned
-/// `arena_base`).
+/// Allocatable integer registers, caller-saved scratch first then callee-saved
+/// (plan-171-I: 11, up from 4).
 ///
-/// bug-300 E5: this list used to also name `r14` as a pinned **zero register**,
-/// contradicting the pool one line below, which allocates it. x86-64 has no zero
-/// register at all: the neutral zero token is realized as an *immediate* zero
-/// (`store xzr` → `mov r/m, 0`), which is precisely what freed `r14` for
-/// allocation in plan-34-C.
+/// The argument registers (`rcx rsi rdi r8 r9`), the internal 8th argument
+/// `rbp` and the closure environment `r13` are allocatable because the
+/// allocator's liveness knows what a call reads and destroys
+/// (`regalloc::call_reads`): each is busy from its setup to the call or exit
+/// its definition reaches, and free outside that window. A function that
+/// writes `rbp`/`r13` by name (an 8-argument call, a closure call) saves it in
+/// its frame like a colored one (`linear_scan::fixed_callee_saved_writes`).
+/// `rcx` is safe beside the variable shifts, which save it around the count
+/// (`encode::tests::pool_registers`, executed by `tools/x86-pool-check`).
 ///
-/// Tight (4) versus AArch64's 14 and rv64's 12 — the linear-scan allocator
-/// spills under pressure. Freeing `arena_base` from `r15` to a TLS slot would
-/// add a fifth, but that is a perf refinement the plan deliberately declined,
-/// not an unfinished step (see the module comment).
-// `r13` is deliberately absent: it realizes the `%closure_env` role token
-// ([`X86_64RegisterModel::closure_env`], plan-34-C §2.5), so the allocator must
-// never color a body vreg onto it. `r14` (the former zero register) IS allocatable
-// now: `store xzr` encodes an immediate zero on x86, so r14 no longer needs to be
-// pinned at 0 (plan-34-C — the extra GPR the machine-floor scratch needs).
-// `rbx` is deliberately absent: it realizes the `%thread` token
-// ([`X86_64RegisterModel::current_thread`]), the program-wide worker
-// current-thread register every function must preserve.
-const INT_ALLOCATABLE: &[&str] = &["r10", "r11", "r12", "r14"];
+/// Reserved, each for a reason the liveness cannot model:
+/// - `rax`: the encoder's scratch (`msub`, `umulh`, `rbit`, `fcvtas`, …), the
+///   7th internal argument and the C/syscall return.
+/// - `rdx`: `div_seq` overwrites it unsaved and `rbit` refuses it as `dst`.
+/// - `rbx`: the `%thread` register every function preserves
+///   ([`X86_64RegisterModel::current_thread`]).
+/// - `r15`: the pinned arena base (module comment), and `rsp`.
+///
+/// bug-300 E5: x86-64 has no zero register; the neutral zero token is an
+/// *immediate* zero (`store xzr` → `mov r/m, 0`), which is what freed `r14`
+/// for allocation in plan-34-C.
+const INT_ALLOCATABLE: &[&str] = &[
+    "r10", "r11", "rcx", "rsi", "rdi", "r8", "r9", "r12", "r14", "rbp", "r13",
+];
 
 /// The register the arena-state pointer is pinned in, program-wide and reserved
 /// from allocation. Named (rather than spelled inline) so shared code can identify
@@ -78,6 +79,63 @@ const FP_REGS: &[&str] = &[
     "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10",
     "xmm11", "xmm12", "xmm13", "xmm14",
 ];
+
+/// plan-171-I: every integer register a SysV call or function exit may read
+/// without naming it — `select::CALL_ARGS` (the internal argument and MFB
+/// result bank), `select::SYS_ARGS`' extra `r10`, and the closure environment
+/// `r13`. The allocator keeps each busy from a definition to the call or exit
+/// it reaches (`regalloc::call_reads`).
+const SYSV_CALL_ARGUMENT_REGISTERS: &[&str] = &[
+    "rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax", "rbp", "r10", "r13",
+];
+
+/// The Win64 twin: `select::CALL_ARGS_WIN64` and `r13` (Win64 emits no
+/// `syscall`).
+const WIN64_CALL_ARGUMENT_REGISTERS: &[&str] =
+    &["rcx", "rdx", "r8", "r9", "rdi", "rsi", "rax", "rbp", "r13"];
+
+/// What `syscall` destroys: `rax` (the result), `rcx` (the return address)
+/// and `r11` (the saved flags). Every other register survives it.
+const SYSCALL_CLOBBERS: &[&str] = &["rax", "rcx", "r11"];
+
+/// plan-171-I: the index of `name` — an x86 register, or the register a
+/// neutral token realizes to when the internal convention's argument bank is
+/// `call_args` — exactly as `select::select_x86` realizes it: the convention
+/// tokens by table, `%sysnr`/`%retSys` to `rax`, and every other token through
+/// `abi::realize_abi_token` and the residual scratch map. A hand-built helper
+/// is allocated before selection, so without this its staged arguments,
+/// `%scratchN`/`%localN` and `%closure_env` were invisible to the allocator.
+fn token_index(name: &str, call_args: &[&'static str]) -> Option<u32> {
+    use crate::arch::x86_64::select::{map_scratch_register, C_RETS, SYS_ARGS};
+    use crate::codegen::engine::regalloc::analysis::int_concrete_physical_index;
+    let Some(token) = name.strip_prefix('%') else {
+        return int_concrete_physical_index(name);
+    };
+    let bank = |prefix: &str, table: &[&'static str]| -> Option<&'static str> {
+        let index = token.strip_prefix(prefix)?.parse::<usize>().ok()?;
+        table.get(index).copied()
+    };
+    let realized = bank("argMFB", call_args)
+        .or_else(|| bank("retMFB", call_args))
+        .or_else(|| bank("argC", call_args))
+        .or_else(|| bank("retC", C_RETS))
+        .or_else(|| bank("argSys", SYS_ARGS))
+        .or_else(|| matches!(token, "sysnr" | "retSys").then_some("rax"))
+        .or_else(|| {
+            let aarch64 = crate::target::shared::abi::realize_abi_token(name)?;
+            let n = aarch64.strip_prefix('x')?.parse::<usize>().ok()?;
+            (9..=30).contains(&n).then(|| map_scratch_register(n))
+        })?;
+    int_concrete_physical_index(realized)
+}
+
+fn sysv_token_index(name: &str) -> Option<u32> {
+    token_index(name, crate::arch::x86_64::select::CALL_ARGS)
+}
+
+fn win64_token_index(name: &str) -> Option<u32> {
+    token_index(name, crate::arch::x86_64::select::CALL_ARGS_WIN64)
+}
 
 pub(crate) struct X86_64RegisterModel;
 
@@ -161,9 +219,9 @@ impl RegisterModel for X86_64RegisterModel {
     }
 
     fn closure_env(&self) -> &'static str {
-        // `%closure_env` realizes to `r13` (map_scratch_register(28)); excluded
-        // from `INT_ALLOCATABLE` so no body vreg collides with the closure call's
-        // hardcoded env write (plan-34-C §2.5).
+        // `%closure_env` realizes to `r13` (map_scratch_register(28)). It is in
+        // `INT_ALLOCATABLE` since plan-171-I: a call reads it like an argument,
+        // so the allocator keeps it busy from the env write to the call.
         "r13"
     }
 
@@ -174,10 +232,29 @@ impl RegisterModel for X86_64RegisterModel {
         "rbx"
     }
 
+    fn models_call_argument_reads(&self) -> bool {
+        true
+    }
+
+    fn call_argument_registers(&self) -> &'static [&'static str] {
+        SYSV_CALL_ARGUMENT_REGISTERS
+    }
+
+    fn parameter_registers(&self) -> &'static [&'static str] {
+        crate::arch::x86_64::select::CALL_ARGS
+    }
+
+    fn syscall_clobbers(&self) -> &'static [&'static str] {
+        SYSCALL_CLOBBERS
+    }
+
+    fn token_physical_index(&self) -> Option<fn(&str) -> Option<u32>> {
+        Some(sysv_token_index)
+    }
+
     fn math_pool_base(&self) -> Option<crate::target::shared::abi::Reg> {
-        // No spare physical to pin (all 16 GPRs are ABI-role, reserved, or in the
-        // 4-register allocatable pool) and `x2` is an ABI register remap rewrites
-        // per control-flow context — so the base is an allocator-placed vreg.
+        // No spare physical to pin (all 16 GPRs are reserved or in the
+        // allocatable pool) — so the base is an allocator-placed vreg.
         None
     }
 }
@@ -189,12 +266,13 @@ impl RegisterModel for X86_64RegisterModel {
 // method delegates to the SysV model, since the ISA (spill widths, mnemonics,
 // pinned `arena_base`/`%thread`/`%closure_env`, `class_of`) is identical.
 
-// Identical to SysV's four allocatable ints. Win64's internal arg 7/8 use rax/rbp
-// (like SysV), so `r10` stays allocatable — a 3-register pool cannot allocate an
-// instruction that needs 4 simultaneously-live registers (e.g. `add_carry`), so the
-// plan's proposed 3-register Win64 pool was a hard failure, not a perf regression
-// (§Corrections). rdi/rsi (Win64 internal args 4/5) remain excluded.
-const WIN64_INT_ALLOCATABLE: &[&str] = &["r10", "r11", "r12", "r14"];
+// SysV's eleven (plan-171-I), caller-saved first: Win64 preserves `rsi`/`rdi`,
+// so they move behind the volatile ones and are saved in the frame when used.
+// rdi/rsi are Win64 internal arguments 4/5 and rax/rbp 6/7; the call-read
+// liveness keeps each busy only from its setup to its call.
+const WIN64_INT_ALLOCATABLE: &[&str] = &[
+    "r10", "r11", "rcx", "r8", "r9", "rsi", "rdi", "r12", "r14", "rbp", "r13",
+];
 // Win64 callee-saved integers: SysV's bank plus `rdi`/`rsi` (caller-saved under
 // SysV). The callee-saved xmm bank (xmm6–xmm15) is handled in `is_callee_saved`.
 const WIN64_INT_CALLEE_SAVED: &[&str] = &["rbx", "rbp", "rdi", "rsi", "r12", "r13", "r14", "r15"];
@@ -274,6 +352,26 @@ impl RegisterModel for Win64RegisterModel {
         X86_64RegisterModel.math_pool_base()
     }
 
+    fn models_call_argument_reads(&self) -> bool {
+        true
+    }
+
+    fn call_argument_registers(&self) -> &'static [&'static str] {
+        WIN64_CALL_ARGUMENT_REGISTERS
+    }
+
+    fn parameter_registers(&self) -> &'static [&'static str] {
+        crate::arch::x86_64::select::CALL_ARGS_WIN64
+    }
+
+    fn syscall_clobbers(&self) -> &'static [&'static str] {
+        SYSCALL_CLOBBERS
+    }
+
+    fn token_physical_index(&self) -> Option<fn(&str) -> Option<u32>> {
+        Some(win64_token_index)
+    }
+
     /// A Win64 external C callee reads its first four integer arguments from
     /// rcx/rdx/r8/r9 and everything past that from the stack tail above the shadow
     /// space (§4.2). Mirrors `X86_64RegisterModel`'s 6, for the bug-296 reason.
@@ -329,21 +427,83 @@ mod tests {
 
     #[test]
     fn implicit_clobber_registers_are_never_allocatable() {
-        // bug-284 C6: several x86-64 expansions use rax, rcx and rdx as fixed
-        // scratch beyond their named operands -- `div_seq` (quotient/remainder),
-        // `var_shift` (CL is the architectural shift count), `msub` (stages the
-        // product in rax) and `rbit` (mask in rax, accumulator in rdx). Each is
-        // correct only because the allocator never colours a value onto those
-        // registers, an invariant those sites previously only asserted in prose
-        // (and which bug-125 had already refuted once). Pin it here, so widening
-        // the allocatable set fails this test instead of silently miscompiling.
-        for reserved in ["rax", "rcx", "rdx"] {
-            assert!(
-                !INT_ALLOCATABLE.contains(&reserved),
-                "{reserved} must stay out of the allocatable set: fixed-register \
-                 expansions (div_seq, var_shift, msub, rbit) clobber it"
-            );
+        // bug-284 C6: several x86-64 expansions use rax and rdx as fixed
+        // scratch beyond their named operands -- `div_seq` (quotient/remainder,
+        // unsaved), `msub` (stages the product in rax) and `rbit` (mask in rax,
+        // accumulator in rdx). Each is correct only because the allocator never
+        // colours a value onto those registers, an invariant those sites
+        // previously only asserted in prose (and which bug-125 had already
+        // refuted once). Pin it here, so widening the allocatable set fails this
+        // test instead of silently miscompiling. `rcx` left this list in
+        // plan-171-I: `var_shift` saves it around the count and handles every
+        // operand on it (`encode::tests::pool_registers`, executed under
+        // Rosetta by `tools/x86-pool-check`).
+        for reserved in ["rax", "rdx"] {
+            for pool in [INT_ALLOCATABLE, WIN64_INT_ALLOCATABLE] {
+                assert!(
+                    !pool.contains(&reserved),
+                    "{reserved} must stay out of the allocatable set: fixed-register \
+                     expansions (div_seq, msub, rbit) clobber it"
+                );
+            }
         }
+    }
+
+    /// plan-171-I: the call-read registers are exactly the internal argument
+    /// bank, the syscall arguments and the closure environment, and every
+    /// pooled register a call may read is among them.
+    #[test]
+    fn call_argument_registers_cover_every_pooled_carrier() {
+        use crate::arch::x86_64::select::{CALL_ARGS, CALL_ARGS_WIN64, SYS_ARGS};
+        let sysv = X86_64RegisterModel;
+        let mut want: Vec<&str> = CALL_ARGS.to_vec();
+        for reg in SYS_ARGS.iter().chain([&sysv.closure_env()]) {
+            if !want.contains(reg) {
+                want.push(reg);
+            }
+        }
+        assert_eq!(sysv.call_argument_registers(), want.as_slice());
+        let win = Win64RegisterModel;
+        let mut want: Vec<&str> = CALL_ARGS_WIN64.to_vec();
+        want.push(win.closure_env());
+        assert_eq!(win.call_argument_registers(), want.as_slice());
+        assert!(sysv.models_call_argument_reads() && win.models_call_argument_reads());
+        assert_eq!(sysv.parameter_registers(), CALL_ARGS);
+        assert_eq!(win.parameter_registers(), CALL_ARGS_WIN64);
+        assert_eq!(sysv.syscall_clobbers(), &["rax", "rcx", "r11"]);
+    }
+
+    /// plan-171-I: a neutral token's index is the register selection realizes
+    /// it as, under each convention.
+    #[test]
+    fn tokens_index_as_their_realization() {
+        let sysv = X86_64RegisterModel.token_physical_index().unwrap();
+        let win = Win64RegisterModel.token_physical_index().unwrap();
+        let at = |name: &str| {
+            crate::codegen::engine::regalloc::analysis::int_concrete_physical_index(name)
+        };
+        for (token, sysv_reg, win_reg) in [
+            ("%argMFB0", "rdi", "rcx"),
+            ("%retMFB1", "rsi", "rdx"),
+            ("%argC4", "r8", "rdi"),
+            ("%argMFB7", "rbp", "rbp"),
+            ("%retC1", "rdx", "rdx"),
+            ("%argSys3", "r10", "r10"),
+            ("%retSys", "rax", "rax"),
+            ("%sysnr", "rax", "rax"),
+            ("%closure_env", "r13", "r13"),
+            ("%thread", "rbx", "rbx"),
+            ("%scratch1", "rsi", "rsi"),
+            ("%scratch9", "rcx", "rcx"),
+            ("%local0", "rbp", "rbp"),
+            ("r12", "r12", "r12"),
+        ] {
+            assert_eq!(sysv(token), at(sysv_reg), "{token}");
+            assert_eq!(win(token), at(win_reg), "{token}");
+        }
+        assert_eq!(sysv("%v3"), None);
+        assert_eq!(sysv("%fscratch1"), None);
+        assert_eq!(sysv("rsp"), None);
     }
 
     #[test]
@@ -415,9 +575,13 @@ mod tests {
         assert!(!m.is_callee_saved("r10"));
         // arena_base is reserved from allocation.
         assert!(!m.allocatable(RegClass::Int).contains(&m.arena_base()));
-        // No allocatable register is an argument/implicit register.
+        // No allocatable register is an implicit-scratch, pinned or stack
+        // register. plan-171-I deliberately pooled the argument registers
+        // (`rcx rsi rdi r8 r9`, the 8th-argument `rbp`) and `r13`: the
+        // call-read liveness keeps each busy from setup to call
+        // (`regalloc::tests::call_argument_reads`).
         for reg in m.allocatable(RegClass::Int) {
-            assert!(!["rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "rsp", "rbp"].contains(reg));
+            assert!(!["rax", "rdx", "rbx", "rsp", "r15"].contains(reg));
         }
     }
 
@@ -473,11 +637,11 @@ mod tests {
 
         // (1) 4-register external cap.
         assert_eq!(win.external_int_argument_registers(), 4);
-        // (2) four allocatable ints (same as SysV: rax/rbp carry internal args
-        // 7/8, so r10 stays allocatable); FP unchanged.
+        // (2) SysV's eleven allocatable ints, the Win64-preserved rsi/rdi
+        // behind the volatile ones (plan-171-I); FP unchanged.
         assert_eq!(
             win.allocatable(RegClass::Int),
-            &["r10", "r11", "r12", "r14"]
+            &["r10", "r11", "rcx", "r8", "r9", "rsi", "rdi", "r12", "r14", "rbp", "r13"]
         );
         assert_eq!(
             win.allocatable(RegClass::Fp),

@@ -191,8 +191,13 @@ x1 = input value
 In an executable, an error result emits the failed-thread report described in
 `./mfb spec language error-model`, using the control-block address as thread
 identity. This happens outside the control-block lock, before result copying and
-arena destruction, even if the parent has already closed the handle. Success and
-program-exit results do not produce error reports.
+arena destruction, even if the parent has already closed the handle — unless the
+process is exiting: the helper first reads the thread table's exiting word
+(`THREAD_TABLE_EXITING`) under the control-block lock and skips the report when it
+is set. The program entry's exit paths and every `os::exit` set that word before
+their cleanups drop a `Thread` handle, and the program entry sets it again before
+the module teardown drops a module-level one, so a worker an exit's drop cancelled
+ends quietly. Success and program-exit results do not produce error reports.
 [[src/codegen/runtime/thread/runtime_helpers_thread/handle.rs:lower_thread_finish]]
  A
 program-exit result (tag `2`: the worker, or a function it called, ran

@@ -1660,6 +1660,23 @@ nothing, so every function keeps its own symbol and a frame is always named by
 the function its source called.
 [[src/optimizer/icf.rs:fold]]
 
+At `-O1` and above on AArch64 and x86-64, `--debug` builds included, a
+function keeps one copy of each run of instructions that ends it the same way
+in several places ("Shared function exits", `./mfb spec architecture native`):
+an error exit (a raise, a failed call's propagation) and an exit directly behind
+a call are branches to that copy; any other exit keeps its own. A frame stopped in a shared copy unwinds
+exactly as in the copy it replaced: the walk's linear scan resets only at a
+`ret` or a branch out of the function, and a site runs none of the shared
+instructions before its branch, so the scan's state at every pc is the state
+the code is in. What changes is the pc: the stop `breakerror` makes after the
+runtime's park returns, and a step over a `RETURN` directly behind a call (a
+cleanup's), report the shared copy's address, which may lie past a later
+statement's code. The origin `show error`
+prints is the `ErrorLoc` built from the location each site loads before its
+branch, so it names the raising statement exactly. `--debug -O0` shares
+nothing, so every stop is at its own statement's code.
+[[src/optimizer/opt2/shared_exit.rs:share_exits]]
+
 ### `restart`
 
 `restart` asks the backend to start the program again (an attached program

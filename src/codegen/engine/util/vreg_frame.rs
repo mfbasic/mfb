@@ -494,7 +494,13 @@ pub(crate) fn finalize_vreg_body_with_locals(
     // become a multiply-high and shifts.
     let lowered = crate::optimizer::opt2::divconst::lower(instructions, backend.register_model());
     crate::optimizer::stats::count_divisions_by_constant(lowered);
-    let outcome = regalloc::allocate(instructions, backend.register_model(), local_size, reserved);
+    let outcome = regalloc::allocate(
+        instructions,
+        backend.register_model(),
+        local_size,
+        reserved,
+        None,
+    );
     let mut stack_slots: Vec<CodeStackSlot> = outcome
         .spill_slots
         .iter()

@@ -223,23 +223,35 @@ fn the_fold_stops_at_the_largest_frame_the_post_index_reaches() {
     );
 }
 
+/// `finalize_frame` writes the same epilogue before every `ret`; at `-O0`
+/// that is the stream. From `-O1` the shared-exit row (plan-171-H, last in
+/// the machine hook) keeps the last copy and the first exit branches to it.
 #[test]
 fn every_return_gets_the_same_epilogue() {
-    let (_, stream) = frame(
-        &crate::arch::aarch64::backend::AARCH64_BACKEND,
-        &["x21", "x22", "x23"],
-        0,
-        vec![call()],
-        2,
-    );
-    let epilogue = [
+    let two_exits = |level| {
+        crate::optimizer::with_opt_level(crate::optimizer::OptLevel(level), || {
+            frame(
+                &crate::arch::aarch64::backend::AARCH64_BACKEND,
+                &["x21", "x22", "x23"],
+                0,
+                vec![call()],
+                2,
+            )
+            .1
+        })
+    };
+    let epilogue: [String; 4] = [
         "ldr_u64 dst=lr base=sp offset=24".into(),
         "ldr_u64 dst=x23 base=sp offset=16".into(),
         ldp("x21", "x22", 32, "post", 8),
         RET.into(),
     ];
+    let stream = two_exits(0);
     assert_eq!(stream[3..7], epilogue);
     assert_eq!(stream[7..], epilogue);
+    let stream = two_exits(1);
+    assert_eq!(stream[3], "b target=shared_exit_0");
+    assert_eq!(stream[4..], epilogue);
 }
 
 /// bug-1113: above the bottom pair every save is single, at Level 1 too — the

@@ -368,6 +368,15 @@ whole frame with one `sub`; on Windows every prologue instruction carries the
 `unwind` annotation the encoder turns into the unwind tables (`./mfb spec linker
 windows-x86_64`). Every return
 restores the saved registers in reverse order, releases the frame, and returns.
+At `-O1` and above on AArch64 and x86-64 the returns of one function that end
+alike and holding or directly following a call (a raise behind its runtime
+call), or skipped by the test in front of them (a failed call's propagation),
+share one copy of that sequence (with whatever identical code precedes it), and
+each branches to it, so a function may have fewer `ret`s than exits ("Shared
+function exits", `./mfb spec architecture native`). Any other return (a success
+return behind no call) keeps its own copy. On
+Windows the shared copy keeps the unwinder's epilogue form, `add rsp` directly
+before `ret`. [[src/optimizer/opt2/shared_exit.rs:share_exits]]
 [[src/codegen/engine/util/vreg_frame.rs:finalize_frame]]
 [[src/codegen/engine/util/vreg_frame.rs:push_frame_allocation]]
 

@@ -18,7 +18,7 @@ use crate::codegen::engine::types::CodeInstruction;
 
 /// Map residual AArch64 scratch `xN` (N ≥ 9) to an x86 GPR (encoding-only; see
 /// the call site). Avoids `r14` (zero), `r15` (arena_base), and `rsp`.
-fn map_scratch_register(n: usize) -> &'static str {
+pub(crate) fn map_scratch_register(n: usize) -> &'static str {
     // rax and rdx are excluded: `mul`/`imul`/`div`/`idiv`/`cqo` use them
     // *implicitly* (dividend/quotient in rax, high-half/remainder in rdx), so a
     // long-lived scratch value mapped there would be silently destroyed across a
@@ -62,8 +62,8 @@ fn map_scratch_register(n: usize) -> &'static str {
 // (reserved, never allocated, and no vregified builder function names it).
 // Libc calls never exceed 6 integer args, so the extension is internal-only
 // in practice.
-const CALL_ARGS: &[&str] = &["rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax", "rbp"];
-const SYS_ARGS: &[&str] = &["rdi", "rsi", "rdx", "r10", "r8", "r9"];
+pub(crate) const CALL_ARGS: &[&str] = &["rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax", "rbp"];
+pub(crate) const SYS_ARGS: &[&str] = &["rdi", "rsi", "rdx", "r10", "r8", "r9"];
 
 /// Which x86-64 calling convention `select_x86` realizes the residual ABI
 /// registers against (plan-47-B). `SysV` reads the constants above unchanged —
@@ -89,13 +89,13 @@ pub(crate) enum X86Abi {
 // stays allocatable and the Int pool keeps FOUR registers; a 3-register pool cannot
 // even allocate `add_carry` (which needs 4 simultaneously-live), so the plan's
 // "accepted 3-register regression" was in fact a hard failure (§Corrections).
-const CALL_ARGS_WIN64: &[&str] = &["rcx", "rdx", "r8", "r9", "rdi", "rsi", "rax", "rbp"];
+pub(crate) const CALL_ARGS_WIN64: &[&str] = &["rcx", "rdx", "r8", "r9", "rdi", "rsi", "rax", "rbp"];
 
 /// The C-ABI return bank (plan-85-A §2): `rax:rdx`, the ≤2 registers the platform
 /// C ABI returns in, identical on SysV and Win64. `%retC` keeps `rax` — the one
 /// register MFB's aligned convention does *not* claim — so a genuine C boundary is
 /// the sole `rax`-bearing site.
-const C_RETS: &[&str] = &["rax", "rdx"];
+pub(crate) const C_RETS: &[&str] = &["rax", "rdx"];
 
 /// Realize a **convention-explicit** ABI token (plan-85-A `Operand::Abi`) to its
 /// final **aligned** x86-64 register under `abi`, by a direct table lookup — the

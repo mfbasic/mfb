@@ -40,6 +40,12 @@ impl Backend for Riscv64Backend {
         CompareBranchForms::Riscv64
     }
 
+    /// Shared function exits are AArch64 and x86-64 only (plan-171-H, owner
+    /// scope): riscv64 output stays as it is.
+    fn shared_exit_min_length(&self) -> Option<usize> {
+        None
+    }
+
     /// `andi`/`ori`/`xori` sign-extend a 12-bit immediate.
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         (-2048..=2047).contains(&(value as i64))

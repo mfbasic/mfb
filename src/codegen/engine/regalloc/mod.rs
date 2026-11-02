@@ -24,6 +24,7 @@ use crate::target::shared::regmodel::{RegClass, RegisterModel};
 pub(crate) mod analysis;
 use analysis::ClassModel;
 pub(crate) mod builder_registers;
+mod call_reads;
 mod evict_edges;
 mod linear_scan;
 
@@ -220,7 +221,9 @@ pub(crate) fn class_models(model: &dyn RegisterModel) -> (ClassModel, ClassModel
     let int_physical_index = if is_aarch64 {
         analysis::int_physical_index
     } else {
-        analysis::int_physical_index_non_aarch64
+        model
+            .token_physical_index()
+            .unwrap_or(analysis::int_physical_index_non_aarch64)
     };
     let int_model = ClassModel {
         class: RegClass::Int,
@@ -268,6 +271,7 @@ pub(crate) fn allocate(
     model: &dyn RegisterModel,
     spill_base_offset: usize,
     reserved: &[&str],
+    entry_arguments: Option<usize>,
 ) -> AllocOutcome {
     // plan-78 Phase 1: env-gated size probe. When `MFB_BENCH_LOWERING` is set,
     // report the pre-allocation instruction count and the distinct virtual-
@@ -305,6 +309,8 @@ pub(crate) fn allocate(
         // Uniform per-slot stride so any class fits (x86 16 for a 128-bit FP
         // spill; AArch64 8 — a no-op, byte-identical).
         let slot_bytes = model.spill_slot_bytes();
+        // plan-171-I: what calls and exits read, where the target models it.
+        let int_reads = call_reads::CallReads::of(model, &int_model, entry_arguments);
         let int = linear_scan::run(
             std::mem::take(instructions),
             model,
@@ -313,6 +319,7 @@ pub(crate) fn allocate(
             spill_base_offset,
             slot_bytes,
             reserved,
+            int_reads.as_ref(),
         );
         // No valid register allocation exists (bug-127.2): an instruction names
         // more simultaneously-live registers than the target's integer pool
@@ -335,6 +342,7 @@ pub(crate) fn allocate(
             fp_base,
             slot_bytes,
             reserved,
+            None,
         );
         if let Some(error) = fp.error {
             panic!("{error}");

@@ -99,12 +99,7 @@ fn helper_counts(plan: &Value, package: &str) -> BTreeMap<String, Counts> {
         let instructions = function["instructions"]
             .as_array()
             .expect("instructions array");
-        let calls = |target: &str| {
-            instructions
-                .iter()
-                .filter(|i| i["op"].as_str() == Some("bl") && i["target"].as_str() == Some(target))
-                .count()
-        };
+        let calls = |target: &str| expanded_calls(instructions, target);
         out.insert(
             symbol,
             (
@@ -117,6 +112,57 @@ fn helper_counts(plan: &Value, package: &str) -> BTreeMap<String, Counts> {
         );
     }
     out
+}
+
+/// Call sites of `target` in `instructions`, counting each shared exit once per
+/// branch that enters it.
+///
+/// plan-171-H: from `-O1` every copy of a repeated exit tail but one becomes a
+/// `b`/`b.cc shared_exit_N` to the kept copy, so one `bl _mfb_arena_free` there
+/// serves several exits and a plain count of call sites undercounts the frees the
+/// exits run. Adding, for each branch to `shared_exit_N`, the calls of the run
+/// from that label to the end of its tail (the next `b`/`ret`/`br_table`/
+/// `branch_self`, itself followed when it enters another shared exit) counts what
+/// the stream holds with every shared tail back in place: the `-O0` count.
+fn expanded_calls(instructions: &[Value], target: &str) -> usize {
+    fn shared_target(instruction: &Value) -> Option<&str> {
+        // Every branch form (`b`, `b.cc`, `cbz`, `tbz`, ...) names its label in
+        // `target`; a call names a symbol, never a `shared_exit_` label.
+        let label = instruction["target"].as_str()?;
+        (instruction["op"].as_str() != Some("bl") && label.starts_with("shared_exit_"))
+            .then_some(label)
+    }
+    fn count(instructions: &[Value], run: &[Value], target: &str, depth: usize) -> usize {
+        assert!(depth < 64, "shared exits enter each other without end");
+        run.iter()
+            .map(|instruction| {
+                let own = usize::from(
+                    instruction["op"].as_str() == Some("bl")
+                        && instruction["target"].as_str() == Some(target),
+                );
+                own + shared_target(instruction).map_or(0, |label| {
+                    count(instructions, tail(instructions, label), target, depth + 1)
+                })
+            })
+            .sum()
+    }
+    /// The instructions from `label` to the end of its tail, inclusive.
+    fn tail<'a>(instructions: &'a [Value], label: &str) -> &'a [Value] {
+        let start = instructions
+            .iter()
+            .position(|i| i["op"].as_str() == Some("label") && i["name"].as_str() == Some(label))
+            .unwrap_or_else(|| panic!("no `{label}:` for a branch to it"));
+        let end = (start..instructions.len())
+            .find(|index| {
+                matches!(
+                    instructions[*index]["op"].as_str(),
+                    Some("b" | "ret" | "br_table" | "branch_self")
+                )
+            })
+            .unwrap_or_else(|| panic!("`{label}:` runs off the function's end"));
+        &instructions[start..=end]
+    }
+    count(instructions, instructions, target, 0)
 }
 
 /// How many `..._scratch_kept_N` labels this function carries, checking each one

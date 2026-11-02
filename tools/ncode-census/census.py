@@ -450,6 +450,55 @@ def combine_candidates(instructions, counts):
                     break
 
 
+TAIL_STOPS = {"label", "b", "ret", "br_table", "branch_self", "sub_sp"}
+
+
+def exit_tails(instructions, counts, minimum):
+    """plan-171-H `exits`: the function's exit tails (a `ret` or `b` and the
+    run before it holding no label, block end, `sub_sp`, pre-index access or
+    unwind annotation), and the machine instructions `opt2::shared_exit` would
+    save in its first round: each tail that ends like another for at least
+    `minimum` instructions (2 on AArch64, 3 on x86-64) keeps one copy per
+    shared trie node and branches there (`exit_tails_saved`)."""
+    def key(ins):
+        return tuple(sorted((k, v) for k, v in ins.items() if k != "source"))
+    tails = []
+    for end, ins in enumerate(instructions):
+        if ins.get("op") not in ("ret", "b"):
+            continue
+        if ins.get("op") == "ret":
+            counts["exit_rets"] += 1
+        path, k = [], end
+        while True:
+            path.append(key(instructions[k]))
+            prev = instructions[k - 1] if k > 0 else None
+            if (prev is None or prev.get("op") in TAIL_STOPS or "unwind" in prev
+                    or prev.get("addressing") == "pre"):
+                break
+            k -= 1
+        tails.append(path)
+    trie = Counter()
+    for path in tails:
+        for d in range(1, len(path) + 1):
+            trie[tuple(path[:d])] += 1
+    deepest = {}
+    for path in tails:
+        depth = 0
+        for d in range(1, len(path) + 1):
+            if trie[tuple(path[:d])] < 2:
+                break
+            depth = d
+        if depth >= minimum:
+            node = tuple(path[:depth])
+            deepest[node] = deepest.get(node, 0) + 1
+            counts["exit_tails_shared"] += 1
+            counts["exit_tails_saved"] += depth - 1
+    # Each deepest node keeps one copy (a lower bound when nodes nest).
+    for node in deepest:
+        counts["exit_tails_shared"] -= 1
+        counts["exit_tails_saved"] -= len(node) - 1
+
+
 def census_function(instructions, arch=None):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
@@ -582,6 +631,7 @@ def census_function(instructions, arch=None):
     select_shapes(instructions, counts)
     if arch == "aarch64":
         combine_candidates(instructions, counts)
+    exit_tails(instructions, counts, 3 if arch == "x86_64" else 2)
     k = 0
     while k < n - 1:
         run, register = 0, None

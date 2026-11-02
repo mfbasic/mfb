@@ -1,6 +1,8 @@
 // --- codegen tier imports (migration) ---
 use super::*;
 use crate::arch::aarch64::regmodel::Aarch64RegisterModel;
+
+mod call_argument_reads;
 #[test]
 fn vreg_roundtrips() {
     assert_eq!(parse_vreg(&vreg_name(0)), Some(0));
@@ -31,7 +33,7 @@ fn linear_scan_keeps_value_across_call_in_callee_saved() {
             .field("offset", "0"),
         CodeInstruction::new("ret"),
     ];
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[], None);
     // No spill, and the chosen register is callee-saved (the call preserves it).
     assert!(outcome.spill_slots.is_empty());
     let colored = instructions[1].get("dst").unwrap().to_string();
@@ -72,7 +74,7 @@ fn linear_scan_spills_integer_across_arena_alloc() {
             .field("offset", "0"),
         CodeInstruction::new("ret"),
     ];
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[], None);
     assert_eq!(outcome.spill_slots, vec![64]);
     // No sentinel survives anywhere in the rewritten stream.
     for instruction in &instructions {
@@ -139,7 +141,7 @@ fn linear_scan_records_callee_saved_reload_scratch_int() {
     instructions.push(CodeInstruction::new("ret"));
 
     // `LinearScan` ignores the eager (bump) assignment.
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[], None);
     // v0 spilled (a slot was allocated), and the callee-saved register commandeered
     // as its reload scratch is in the frame's save set.
     assert!(
@@ -205,7 +207,7 @@ fn linear_scan_records_callee_saved_reload_scratch_fp() {
     instructions.push(CodeInstruction::new("ret"));
 
     // `LinearScan` ignores the eager (bump) assignment.
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 0, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 0, &[], None);
     assert!(
         !outcome.spill_slots.is_empty(),
         "f200 must spill under full FP pressure"
@@ -233,7 +235,7 @@ fn linear_scan_colors_short_range_in_register() {
             .physical_field("rhs", &vreg_name(0)),
         CodeInstruction::new("ret"),
     ];
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 0, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 0, &[], None);
     assert!(outcome.spill_slots.is_empty());
     // v0 colored to some allocatable physical; both operands match.
     let colored = instructions[1].get("dst").unwrap().to_string();
@@ -270,7 +272,7 @@ fn linear_scan_avoids_live_fp_scratch_token_realization() {
             .physical_field("src", &fp_vreg_name(0)),
         CodeInstruction::new("ret"),
     ];
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 0, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 0, &[], None);
     assert!(
         outcome.spill_slots.is_empty(),
         "no FP pressure — %f0 must color"
@@ -531,7 +533,7 @@ fn x86_fp_values_live_across_a_call_avoid_the_volatile_high_xmm() {
     }
     instructions.push(CodeInstruction::new("ret"));
 
-    allocate(&mut instructions, &X86_64RegisterModel, 0, &[]);
+    allocate(&mut instructions, &X86_64RegisterModel, 0, &[], None);
 
     let volatile_high: Vec<String> = (8..=14).map(|n| format!("xmm{n}")).collect();
     for (index, instruction) in instructions.iter().enumerate() {
@@ -567,7 +569,7 @@ fn linear_scan_writes_typed_phys_operands() {
             .physical_field("rhs", &vreg_name(0)),
         CodeInstruction::new("ret"),
     ];
-    allocate(&mut instructions, &Aarch64RegisterModel, 0, &[]);
+    allocate(&mut instructions, &Aarch64RegisterModel, 0, &[], None);
     // v0's def is now a typed Phys of the Int class.
     let dst = instructions[1].operand("dst").expect("dst operand");
     match dst {
@@ -627,13 +629,13 @@ fn a_value_dead_at_a_raise_call_keeps_its_register_at_level_one() {
     };
     let mut optimized = stream();
     let outcome = crate::optimizer::with_opt_level(crate::optimizer::OptLevel(1), || {
-        allocate(&mut optimized, &Aarch64RegisterModel, 64, &[])
+        allocate(&mut optimized, &Aarch64RegisterModel, 64, &[], None)
     });
     assert!(outcome.spill_slots.is_empty(), "-O1 keeps it in a register");
 
     let mut unoptimized = stream();
     let outcome = crate::optimizer::with_opt_level(crate::optimizer::OptLevel(0), || {
-        allocate(&mut unoptimized, &Aarch64RegisterModel, 64, &[])
+        allocate(&mut unoptimized, &Aarch64RegisterModel, 64, &[], None)
     });
     assert_eq!(outcome.spill_slots, vec![64], "-O0 spills across the call");
 }
@@ -663,7 +665,7 @@ fn coalescing_removes_a_dying_copy_at_level_one() {
     let copies = |level: u8| {
         let mut instructions = stream();
         crate::optimizer::with_opt_level(crate::optimizer::OptLevel(level), || {
-            allocate(&mut instructions, &Aarch64RegisterModel, 64, &[])
+            allocate(&mut instructions, &Aarch64RegisterModel, 64, &[], None)
         });
         instructions
             .iter()
@@ -823,7 +825,7 @@ fn eviction_around_rv64_compare_branch_restores_on_both_edges() {
     };
     for (selector, base) in [(0i64, 2000i64), (1, 1000)] {
         let mut instructions = build(selector);
-        let outcome = allocate(&mut instructions, &Riscv64RegisterModel, 64, &[]);
+        let outcome = allocate(&mut instructions, &Riscv64RegisterModel, 64, &[], None);
         assert!(
             !outcome.spill_slots.is_empty(),
             "the fixture must spill to exercise eviction"
@@ -891,7 +893,13 @@ fn live_range_split_never_crosses_control_flow() {
     // Everything but `t3` (caller-saved) and `s1` (callee-saved) held out.
     let reserved = ["t4", "t5", "t6", "s3", "s4", "s5", "s6", "s7", "s8", "s9"];
     crate::optimizer::with_opt_level(crate::optimizer::OptLevel(2), || {
-        allocate(&mut instructions, &Riscv64RegisterModel, 64, &reserved);
+        allocate(
+            &mut instructions,
+            &Riscv64RegisterModel,
+            64,
+            &reserved,
+            None,
+        );
     });
     let listing: Vec<String> = instructions
         .iter()
@@ -926,5 +934,5 @@ fn a_compare_with_zero_branch_is_refused_by_the_allocator() {
             .field("target", "entry"),
         CodeInstruction::new("ret"),
     ];
-    allocate(&mut instructions, &Aarch64RegisterModel, 0, &[]);
+    allocate(&mut instructions, &Aarch64RegisterModel, 0, &[], None);
 }

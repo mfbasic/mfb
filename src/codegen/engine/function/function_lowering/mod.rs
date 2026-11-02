@@ -243,6 +243,7 @@ pub(crate) fn lower_function(
         len_of_local: HashMap::new(),
         provable_index_locals: HashMap::new(),
         cold_instructions: Vec::new(),
+        entry_arguments: Some(function.params.len()),
         cold_blocks_enabled: true,
         enclosing_loop_reassigned: Vec::new(),
         graph_copy_walker: None,

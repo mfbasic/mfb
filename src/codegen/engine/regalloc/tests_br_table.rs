@@ -100,7 +100,7 @@ fn a_table_under_pressure_keeps_every_live_value_on_every_case() {
     };
     for (selector, base) in [(0i64, 1000i64), (1, 2000), (2, 3000)] {
         let mut instructions = build(selector);
-        let outcome = allocate(&mut instructions, &Riscv64RegisterModel, 64, &[]);
+        let outcome = allocate(&mut instructions, &Riscv64RegisterModel, 64, &[], None);
         assert!(!outcome.spill_slots.is_empty(), "the fixture must spill");
         let at = instructions
             .iter()
@@ -147,7 +147,7 @@ fn a_value_live_into_one_case_keeps_its_register_across_the_table() {
         store(&vreg_name(1), 0),
         CodeInstruction::new("ret"),
     ];
-    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[]);
+    let outcome = allocate(&mut instructions, &Aarch64RegisterModel, 64, &[], None);
     assert!(outcome.spill_slots.is_empty());
     let table = instructions
         .iter()

@@ -394,9 +394,18 @@ fn rebase_frame(instructions: &[Value], delta: i64) -> Vec<Value> {
 /// path already folds clusters, so the fix emits THAT walk for `drawText` too, and
 /// this asserts the fold and the width lookup are the same instructions in both
 /// bodies. Before the fix the `drawText` body had no fold at all.
+///
+/// Read at `-O0`: from `-O1` the shared-exit row (plan-171-H) points each walk's
+/// exits at its own function's `shared_exit_N`, numbered per function, so the two
+/// emissions of the one walk differ in a label number the lowering never chose.
 #[test]
 fn windows_app_mode_draw_text_shares_the_io_write_cluster_walk() {
-    let windows = app_ncode_functions("win_app_term_draw_text_walk", "windows-x86_64");
+    let windows = functions_of(&app_ncode_plan_with(
+        "win_app_term_draw_text_walk",
+        "windows-x86_64",
+        TERM_SOURCE,
+        &["-O", "0"],
+    ));
     let write = cluster_window(io_write_grid_body(&windows), "term", "ww").expect(
         "the io::write grid path folds clusters and looks up a width — the oracle this \
          test compares against",
