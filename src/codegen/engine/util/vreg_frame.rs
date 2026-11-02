@@ -8,6 +8,7 @@ use crate::codegen::engine::types::*;
 use crate::target::shared::abi;
 
 pub(crate) mod call_windows;
+mod frame_order;
 
 /// Emit the prologue's frame allocation: one `sub sp, total` on a target whose
 /// stack is addressable without cooperation, or a probe loop followed by that
@@ -100,6 +101,15 @@ pub(crate) fn finalize_frame_of(
     mut callee_saved: Vec<String>,
     compiled: bool,
 ) -> CodeFrame {
+    // plan-171-J §4.1: hot objects (mostly spill slots) nearest `rsp`, before
+    // the uniform shift below moves every one of them by the same amount.
+    let local_stack_size = if crate::optimizer::level_enabled(1)
+        && crate::codegen::engine::mir::active_backend().orders_frame_by_use()
+    {
+        frame_order::order_by_use(instructions, stack_slots, local_stack_size)
+    } else {
+        local_stack_size
+    };
     let has_calls = instructions.iter().any(|instruction| {
         instruction.op == CodeOp::BranchLink || instruction.op == CodeOp::BranchLinkRegister
     });

@@ -225,9 +225,13 @@ pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
 /// `icf::fold` because an earlier function has identical code.
 pub(super) static IDENTICAL_FUNCTIONS_FOLDED: AtomicU64 = AtomicU64::new(0);
 /// plan-171-G: "Instruction combining (machine)" (post-frame machine row):
-/// AArch64 instructions formed from two or three by `opt2::combine::combine`
-/// (its `Combined` splits them per rule family).
+/// AArch64 and x86-64 instructions formed from two or three by
+/// `opt2::combine::combine` (its `Combined` splits them per rule family).
 pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
+
+/// plan-171-J: "Frame layout by use (x86)": functions whose stack objects
+/// `finalize_frame` re-laid out by use density.
+pub(super) static FRAMES_ORDERED: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -447,6 +451,10 @@ pub(crate) fn count_identical_functions_folded(fired: u64) {
 
 pub(crate) fn count_combined_forms(fired: u64) {
     add(&COMBINED_FORMS, fired);
+}
+
+pub(crate) fn count_frames_ordered(fired: u64) {
+    add(&FRAMES_ORDERED, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

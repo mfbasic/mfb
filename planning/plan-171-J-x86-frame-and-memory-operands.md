@@ -316,9 +316,10 @@ Commit: —
 
 ### Phase 4 — frame order (largest blast radius)
 
-- [ ] `vreg_frame.rs`: §4.1 behind `orders_frame_by_use()` and
+- [x] `vreg_frame.rs`: §4.1 behind `orders_frame_by_use()` and
       `level_enabled(1)`. Unit tests (test-only file
-      `src/codegen/engine/util/tests/frame_order.rs`):
+      `src/codegen/engine/util/vreg_frame/tests/frame_order.rs`, beside the
+      other `vreg_frame` tests; the pass is `vreg_frame/frame_order.rs`):
       - hot spill moved below cold objects;
       - an address-of reference moves with its object;
       - an interior address-of refuses the function;
@@ -326,6 +327,10 @@ Commit: —
       - 16-byte spill alignment kept;
       - plan-169-C scratch slots fixed;
       - frame size re-aligned.
+      Also: an access spanning two objects refuses, a `sub_sp` region's own
+      accesses stay, `-O0` and AArch64 keep the layout. Counter
+      `stats::FRAMES_ORDERED`. `cargo test --bin mfb -- vreg_frame` → 38
+      passed.
 - [ ] rt fixture `tests/rt-behavior/functions/frame-order` (valid): a function
       with dozens of cold temporaries and a hot loop over spilled values, plus
       a callee taking the address of a local record. It prints a checksum.
@@ -396,6 +401,12 @@ Commit: —
    14 08, clang's bytes), which computes the same value and is executed on
    every pool triple by `tools/x86-pool-check`. The `add` line is corrected,
    and a `sub` line keeps the `mov` path pinned.
+4. **Frame order on x86 only changes bytes once plan-171-K lands.** Every x86
+   `rsp` access is encoded `disp32` today (`mem_disp32`), so re-laying the
+   frame out moves accesses into the 1-byte range plan-171-K will use without
+   shrinking anything yet; Phase 4's census row measures that range. The
+   frame can grow by alignment padding (`frame-order`'s `heavy`: `sub_sp`
+   5144 → 5160).
 
 ## Summary
 

@@ -1,0 +1,216 @@
+//! plan-171-J §4.1: lay a function's stack objects out by use density, on a
+//! backend that `orders_frame_by_use` (x86-64), at Level 1.
+//!
+//! The builder bump-allocates objects in creation order and the allocator's
+//! spill slots — the most-used words of a function — land after all of them,
+//! far from `rsp`. Here, before `finalize_frame`'s uniform shift, the objects
+//! (`stack_slots`, each running to the next one; the last to the locals' end)
+//! are re-placed from the first object's offset in descending order of
+//! `(accesses + address-ofs) / size`, each at its original alignment (at most
+//! 16), and every `sp` reference into one is moved with it.
+//!
+//! **Why it is exact.** Each object is moved whole: an access at `o` inside
+//! `X` becomes `o − old(X) + new(X)`, and an address-of `X`'s first byte
+//! becomes `new(X)`, so every byte keeps its neighbours inside its object and
+//! every pointer into the frame is formed from a moved start. The function is
+//! left as it is unless that covers every reference: any instruction naming
+//! `sp` other than as a memory base with a numeric offset, as the source of an
+//! `add_imm`/`sub_imm`, or in `add_sp`/`sub_sp`; an address-of that lands
+//! inside an object but not on its first byte; an access that spans two
+//! objects or reaches past the locals. A `sub_sp`…`add_sp` region's own
+//! accesses are relative to it, not the frame (as in the shift), and stay.
+//! The region below the first object, the outgoing area, the save area and
+//! plan-169-C's scratch slot (above the locals) do not move.
+
+use super::*;
+
+/// The `sp` spellings a frame stream carries before and after x86 selection.
+fn is_sp(value: &Operand) -> bool {
+    let text = value.rendered();
+    abi::is_stack_pointer(&text) || text.as_ref() == crate::arch::x86_64::regmodel::STACK_POINTER
+}
+
+/// The bytes an access at `offset` touches (the drift guard's widths).
+fn width(op: CodeOp) -> usize {
+    match op {
+        CodeOp::LdrU8 | CodeOp::StrU8 => 1,
+        CodeOp::LdrU16 | CodeOp::StrU16 => 2,
+        CodeOp::LdrU32 | CodeOp::StrU32 => 4,
+        CodeOp::LdrQ | CodeOp::StrQ => 16,
+        _ => 8,
+    }
+}
+
+/// One frame reference: instruction `at`'s numeric field `field` holds a
+/// frame offset (`offset` of an access, `imm` of an address-of).
+struct Reference {
+    at: usize,
+    field: &'static str,
+    offset: usize,
+    bytes: usize,
+}
+
+/// Every depth-0 frame reference, or `None` when some `sp` use is not one.
+fn references(instructions: &[CodeInstruction]) -> Option<Vec<Reference>> {
+    let mut found = Vec::new();
+    let mut depth = 0usize;
+    for (at, instruction) in instructions.iter().enumerate() {
+        match instruction.op {
+            CodeOp::SubSp => {
+                depth += 1;
+                continue;
+            }
+            CodeOp::AddSp => {
+                depth = depth.saturating_sub(1);
+                continue;
+            }
+            _ => {}
+        }
+        let sp_fields: Vec<&str> = instruction
+            .fields
+            .iter()
+            .filter(|(_, value)| is_sp(value))
+            .map(|(name, _)| *name)
+            .collect();
+        if sp_fields.is_empty() || depth > 0 {
+            continue;
+        }
+        let (field, bytes) = match (instruction.op, sp_fields.as_slice()) {
+            (CodeOp::AddImm, ["src"]) => ("imm", 0),
+            // Below `sp`: never an object.
+            (CodeOp::SubImm, ["src"]) => continue,
+            (op, ["base"]) => ("offset", width(op)),
+            _ => return None,
+        };
+        let offset = instruction.get(field)?.parse::<usize>().ok()?;
+        found.push(Reference {
+            at,
+            field,
+            offset,
+            bytes,
+        });
+    }
+    Some(found)
+}
+
+/// Re-lay the objects of one function out by use density, rewriting
+/// `instructions` and `stack_slots` in place. Returns the new end of the
+/// locals (`local_stack_size` when nothing moved or the function is refused).
+pub(super) fn order_by_use(
+    instructions: &mut [CodeInstruction],
+    stack_slots: &mut [CodeStackSlot],
+    local_stack_size: usize,
+) -> usize {
+    let Some(layout) = plan(instructions, stack_slots, local_stack_size) else {
+        return local_stack_size;
+    };
+    crate::optimizer::stats::count_frames_ordered(1);
+    layout.apply(instructions, stack_slots)
+}
+
+/// A new layout: each object's `(old, new, size)` and the references to move.
+struct Layout {
+    objects: Vec<(usize, usize, usize)>,
+    references: Vec<Reference>,
+    end: usize,
+}
+
+impl Layout {
+    fn object_of(&self, offset: usize) -> Option<&(usize, usize, usize)> {
+        let index = self.objects.partition_point(|&(old, _, _)| old <= offset);
+        self.objects[..index].last()
+    }
+
+    fn apply(self, instructions: &mut [CodeInstruction], stack_slots: &mut [CodeStackSlot]) -> usize {
+        for reference in &self.references {
+            if let Some(&(old, new, _)) = self.object_of(reference.offset) {
+                let moved = reference.offset - old + new;
+                let instruction = &mut instructions[reference.at];
+                for (name, value) in &mut instruction.fields {
+                    if *name == reference.field {
+                        *value = Operand::imm(moved as i64);
+                    }
+                }
+            }
+        }
+        for slot in stack_slots {
+            if let Some(&(old, new, _)) = usize::try_from(slot.offset)
+                .ok()
+                .and_then(|offset| self.object_of(offset))
+            {
+                if slot.offset as usize == old {
+                    slot.offset = new as i32;
+                }
+            }
+        }
+        self.end
+    }
+}
+
+fn plan(
+    instructions: &[CodeInstruction],
+    stack_slots: &[CodeStackSlot],
+    local_stack_size: usize,
+) -> Option<Layout> {
+    let mut starts: Vec<usize> = stack_slots
+        .iter()
+        .map(|slot| usize::try_from(slot.offset).ok())
+        .collect::<Option<_>>()?;
+    starts.sort_unstable();
+    starts.dedup();
+    if starts.len() < 2 || *starts.last()? >= local_stack_size {
+        return None;
+    }
+    let base = starts[0];
+    let sizes: Vec<usize> = starts
+        .iter()
+        .zip(starts.iter().skip(1).chain(std::iter::once(&local_stack_size)))
+        .map(|(start, next)| next - start)
+        .collect();
+    let references = references(instructions)?;
+    let mut uses = vec![0u64; starts.len()];
+    for reference in &references {
+        if reference.offset < base {
+            // The fixed region below the objects; an access may not reach in.
+            if reference.offset + reference.bytes > base {
+                return None;
+            }
+            continue;
+        }
+        let index = starts.partition_point(|&start| start <= reference.offset) - 1;
+        let end = starts[index] + sizes[index];
+        let inside = if reference.bytes == 0 {
+            reference.offset == starts[index]
+        } else {
+            reference.offset + reference.bytes <= end
+        };
+        if !inside {
+            return None;
+        }
+        uses[index] += 1;
+    }
+    // Descending density, ties in original order (a stable sort):
+    // `uses[a] / sizes[a] > uses[b] / sizes[b]`, compared cross-multiplied.
+    let mut order: Vec<usize> = (0..starts.len()).collect();
+    order.sort_by(|&a, &b| {
+        (u128::from(uses[b]) * sizes[a] as u128).cmp(&(u128::from(uses[a]) * sizes[b] as u128))
+    });
+    let mut placed = vec![0usize; starts.len()];
+    let mut cursor = base;
+    for &index in &order {
+        let alignment = 1usize << starts[index].trailing_zeros().min(4);
+        cursor = cursor.div_ceil(alignment) * alignment;
+        placed[index] = cursor;
+        cursor += sizes[index];
+    }
+    if placed == starts {
+        return None;
+    }
+    Some(Layout {
+        objects: (0..starts.len())
+            .map(|index| (starts[index], placed[index], sizes[index]))
+            .collect(),
+        references,
+        end: cursor,
+    })
+}
