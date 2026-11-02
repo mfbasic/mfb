@@ -252,6 +252,17 @@ one register, never a save or restore of the frame's own save area — those sta
 single, `./mfb spec memory native-calling-convention`; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
 
+At `-O2` and above on AArch64 and x86-64 (riscv64 has no flags), the row
+"Checked-operation fusion" rewrites the unsigned-wrap check of a size addition
+(`emit_checked_size_add`/`_immediate`: `add|add_imm d, …; cmp d, X; b.lo L`,
+with `X` an addend and not `d`) into `adds|adds_imm d, …` and
+`Backend::carry_set_branch` to the same `L` — the sum wrapped exactly when
+`d < X`, which is the add's carry — when the immediate is one instruction's
+(`Backend::adds_imm_encodable`), no operand is the zero register or `sp`, and
+the flags are dead after the branch on both edges. Values, error codes and
+raise sites are unchanged; only the flags after the branch differ.
+[[src/optimizer/opt2/checkfuse.rs:fuse]]
+
 Last in that hook, at `-O1` and above on AArch64 and x86-64 (riscv64 never),
 the row "Shared function exits" keeps one copy of each repeated function exit.
 A *tail* is a `ret` or `b`, with the run in front of it that holds no label, no

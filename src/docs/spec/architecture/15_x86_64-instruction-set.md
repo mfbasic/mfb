@@ -229,6 +229,19 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   reader sees. The short `83 ib` form is not used (plan-171-K).
   [[src/arch/x86_64/encode/emitter/integer.rs:logical_immediate]]
   [[src/arch/x86_64/encode/tests/logical_immediates.rs:encodes_the_three_forms_with_a_sign_extended_imm32]]
+- **Checked-operation fusion ops** (plan-188-B). `adds_imm dst, src, #imm` is
+  `mov dst, src` unless they are one register (it writes no flags), then `add
+  r/m64, imm` (REX.W 83 /0 ib, or 81 /0 id). The immediate is sign-extended, so
+  CF is the unsigned 64-bit carry of `src + imm` only for `0…i32::MAX`;
+  `Backend::adds_imm_encodable` holds for exactly those, and the encoder refuses
+  any other value. `b.hs` is `jae` (CF clear: unsigned `>=` after a compare,
+  short `73 cb` or near `0F 83 cd`). After an `add` CF = 1 means *carried*, which
+  is the `b.lo` (`jb`) encoding, so `Backend::carry_set_branch` is `b.lo` here
+  and `b.hs` on AArch64. After a float compare `b.hs` (≥, = or unordered) is
+  `jp target; jae target`.
+  [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]]
+  [[src/arch/x86_64/encode/tests/checked_fusion.rs:adds_imm_takes_imm8_or_imm32_and_moves_first_when_dst_differs]]
+  [[src/arch/x86_64/select.rs:x86_float_branch]]
 - **A three-operand `add` is one `lea`** (plan-171-J), at every level: `add d, a,
   b` with `d` neither input encodes `lea d, [a + b]` (REX.W 8D, a SIB byte;
   `rsp` goes to the base, since SIB index 100 means "none"; an `rbp`/`r13` base

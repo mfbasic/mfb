@@ -287,17 +287,22 @@ Commit: —
 
 ### Phase 3 — docs
 
-- [ ] `mfb spec architecture aarch64-instruction-set`, `x86_64-instruction-set`,
+- [x] `mfb spec architecture aarch64-instruction-set`, `x86_64-instruction-set`,
       `riscv64-instruction-set` (refusal), `mir-instruction-set`: the two ops.
       `mfb spec architecture native`: the row in the machine hook paragraph.
-- [ ] `.ai/codegen-invariants.md`: "after an `adds` the carry branch is `b.hs` on
+      `cargo test --bin mfb spec` → 73 passed (citations resolve); each topic
+      renders with 0 leaked `[[`.
+- [x] `.ai/codegen-invariants.md`: "after an `adds` the carry branch is `b.hs` on
       AArch64 and `b.lo` on x86-64 — condition names describe a compare; ask
       `Backend::carry_set_branch()`".
-- [ ] `planning/optimizations.md`: row "Checked-operation fusion" `Imp` → `~` with
+- [x] `planning/optimizations.md`: row "Checked-operation fusion" `Imp` → `~` with
       the landing note (the unsigned-wrap idiom only), and the checked-op clause of
-      "Carry / borrow chain formation" pointed here.
+      "Carry / borrow chain formation" pointed here. Header count re-run (`awk …`
+      → `88 13 5 194`).
 
-Acceptance: `target/release/mfb man optimizations | grep -c 'Checked-operation fusion'` → 1 (est. 1 min).
+Acceptance: `COLUMNS=400 target/release/mfb man optimizations | grep -c 'Checked-operation fusion'` → 1 (est. 1 min).
+  → 1 (Correction 10: without `COLUMNS` the table wraps the name and every row
+  counts 0).
 Commit: —
 
 ## Validation Plan
@@ -372,6 +377,10 @@ Commit: —
    size checks near and far from the wrap, built base `-O2`, new `-O2` and new
    `-O0`) printed identical output on macos-aarch64 (local) and linux-aarch64
    (2226), 12/12 each.
+10. **Phase 3's check needs a wide terminal.** `mfb man optimizations` renders
+    the catalog as a table at the terminal width, which splits
+    "Checked-operation fusion" over two lines (`grep -c` → 0, as for "Shared
+    function exits"); the acceptance check sets `COLUMNS=400`.
 
 ## Summary
 
