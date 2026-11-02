@@ -54,7 +54,7 @@ See plan-171-A §Prerequisites. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-I complete | `ls planning/plan-171-I-* 2>/dev/null` → no match | MET 2026-11-01 in substance: the file is not archived yet, but `grep -c '^- \[ \]' planning/plan-171-I-*.md` → 0 and every Commit line is filled (its work is in this tree, `c2c2cea1f`) |
+| plan-171-I complete | `ls planning/completed/plan-171-I-* 2>/dev/null` → no match | MET 2026-11-01 in substance: the file is not archived yet, but `grep -c '^- \[ \]' planning/completed/plan-171-I-*.md` → 0 and every Commit line is filled (its work is in this tree, `c2c2cea1f`) |
 
 plan-169 is complete (a prerequisite of plan-171-H, before this letter), so
 its Win64 frame-slot reservations exist and are named in

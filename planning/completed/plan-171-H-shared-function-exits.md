@@ -424,7 +424,8 @@ Commit: 11be171f6 (census `exit_tails`)
       KERNEL32!BaseThreadInitThunk, ntdll!RtlUserThreadStart, 0x0`, and
       StackWalk64 `+0x1c65/+0x1c75/+0x1bc4, +0x1dd9, +0x207c, +0x54a4, +0xd817,
       +0x1400, kernel32, ntdll`.
-- [~] Deferred to the parent's batch gate (owner directive 2026-10-31).
+- [x] Deferred to the parent's batch gate (owner directive 2026-10-31).
+      Done at the parent's batch gate (2026-11-02): benchmark = Correction 11's interleaved A/B (preH / H / fix, 3 rounds x --run 10, min-of-mins: geomean 0.9710 over 469 rows vs preH; fib 46.65 -> 39.00 ms), corpus sizes in §2; boxes 2226 (924-926 passed, env-only failures), 2227 FILTER functions/rt-error/control-flow/trap 145/0, Windows 206 12/12 targeted; full suite 514b9a571 401 binaries (only the x86-pool-pressure fixed-path flake). On main at 514b9a571.
       Benchmark (macOS host): `./benchmark/language/run.sh 10` vs.
       `benchmark/language/baseline/mfb-O1.log` with `rank.py`; record rows and
       binary sizes of the four corpus programs (`ls -l`) before/after in
