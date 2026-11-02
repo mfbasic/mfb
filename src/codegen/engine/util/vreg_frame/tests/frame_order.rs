@@ -114,11 +114,18 @@ fn builder_objects_move_together_as_one_run() {
     assert_eq!(end, 64);
 }
 
+/// With no address formed from `rsp` nothing can point into the frame, so
+/// each builder object moves on its own; with one, builder objects move only
+/// as runs, and a function with no spill slot is one run.
 #[test]
-fn a_function_without_spill_slots_keeps_its_layout() {
+fn builder_objects_move_alone_only_when_no_address_is_taken() {
     let mut body = vec![load(0)];
     body.extend((0..5).map(|_| load(16)));
-    let (_, slots, end) = ordered(body, vec![slot("a", 0), slot("b", 16)], 32);
+    let builders = || vec![slot("a", 0), slot("b", 16)];
+    let (_, slots, end) = ordered(body.clone(), builders(), 32);
+    assert_eq!((slots, end), (vec![16, 0], 32));
+    body.push(address(0));
+    let (_, slots, end) = ordered(body, builders(), 32);
     assert_eq!((slots, end), (vec![0, 16], 32));
 }
 
@@ -164,8 +171,9 @@ fn a_sub_sp_region_is_its_own_and_stays() {
     assert_eq!(stream[8], "8", "relative to the region, not the frame");
 }
 
-/// A run starting at 8 (8-aligned) and a hot 16-byte spill slot at 32: the
-/// spill moves to the base, 8, rounded up to 16; the run follows.
+/// Builder objects at 8 (8-aligned, used once) and 16 (unused), and a hot
+/// 16-byte spill slot at 32: the spill moves to the base, 8, rounded up to
+/// 16; then `a` at 32 and `b` at the next 16-byte boundary, 48.
 fn misaligned_base() -> (Vec<CodeInstruction>, Vec<CodeStackSlot>) {
     let mut body = vec![load(8)];
     body.extend((0..9).map(|_| load(32)));
@@ -176,8 +184,8 @@ fn misaligned_base() -> (Vec<CodeInstruction>, Vec<CodeStackSlot>) {
 fn a_16_byte_spill_slot_keeps_its_alignment() {
     let (body, slots) = misaligned_base();
     let (_, slots, end) = ordered(body, slots, 48);
-    assert_eq!(slots, [32, 40, 16], "the spill skips 8 to stay 16-aligned");
-    assert_eq!(end, 56, "8 bytes of padding");
+    assert_eq!(slots, [32, 48, 16], "the spill skips 8 to stay 16-aligned");
+    assert_eq!(end, 64, "16 bytes of padding");
 }
 
 /// Through `finalize_frame` on `backend` at `level`: the frame size and the
@@ -204,13 +212,13 @@ fn the_frame_is_re_aligned_and_only_x86_at_level_one_orders() {
     let body = || misaligned_base().0;
     let slots = || misaligned_base().1;
     let x86 = &crate::arch::x86_64::backend::X86_64_BACKEND;
-    // 56 bytes of locals after the padding: a 64-byte frame (no calls).
+    // 64 bytes of locals after the padding: a 64-byte frame (no calls).
     let mut ordered_slots = slots();
     let (size, _) = finalized(x86, 1, body(), &mut ordered_slots, 48);
     assert_eq!(size, 64);
     assert_eq!(
         ordered_slots.iter().map(|s| s.offset).collect::<Vec<_>>(),
-        [32, 40, 16]
+        [32, 48, 16]
     );
     // -O0, and AArch64: as laid out.
     for (backend, level) in [
@@ -248,11 +256,11 @@ fn the_win64_scratch_slot_stays_above_the_moved_locals() {
         .expect("the rbit has its slot")
         .parse()
         .unwrap();
-    // The moved locals end at 56 (the run at 32): the slot is above them.
+    // The moved locals end at 64 (`b` at 48): the slot is above them.
     assert_eq!(
         slots.iter().map(|s| s.offset).collect::<Vec<_>>(),
-        [32, 40, 16]
+        [32, 48, 16]
     );
-    assert_eq!(scratch, 56, "the scratch slot sits on the new locals' end");
+    assert_eq!(scratch, 64, "the scratch slot sits on the new locals' end");
     assert!(scratch + 16 <= size);
 }

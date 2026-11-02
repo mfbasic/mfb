@@ -6,11 +6,13 @@
 //! far from `rsp`. Here, before `finalize_frame`'s uniform shift, the objects
 //! are re-placed from the first one's offset in descending order of
 //! `(accesses + address-ofs) / size`, each at its original alignment (at most
-//! 16), and every `sp` reference into one is moved with it. An object is one
-//! allocator spill slot, or one run of consecutive builder objects
-//! (`stack_slots`; the run reaches the next spill slot or the locals' end),
-//! which moves as a block: a builder may treat several of its objects as one
-//! through a pointer, which no `sp` reference shows.
+//! 16), and every `sp` reference into one is moved with it. In a function that
+//! forms no address from `sp`, an object is one `stack_slots` entry (it runs
+//! to the next; the last to the locals' end). In one that does, an object is
+//! one allocator spill slot, or one run of consecutive builder objects (to the
+//! next spill slot or the locals' end), which moves as a block: a builder may
+//! treat several of its objects as one through a pointer, which no `sp`
+//! reference shows.
 //!
 //! **Why it is exact.** Each object is moved whole: an access at `o` inside
 //! `X` becomes `o − old(X) + new(X)`, and an address-of `X`'s first byte
@@ -53,9 +55,12 @@ struct Reference {
     bytes: usize,
 }
 
-/// Every depth-0 frame reference, or `None` when some `sp` use is not one.
-fn references(instructions: &[CodeInstruction]) -> Option<Vec<Reference>> {
+/// Every depth-0 frame reference, and whether any instruction forms an
+/// address from `sp` (so a pointer into the frame may exist); `None` when
+/// some depth-0 `sp` use is not a reference.
+fn references(instructions: &[CodeInstruction]) -> Option<(Vec<Reference>, bool)> {
     let mut found = Vec::new();
+    let mut escapes = false;
     let mut depth = 0usize;
     for (at, instruction) in instructions.iter().enumerate() {
         match instruction.op {
@@ -75,7 +80,13 @@ fn references(instructions: &[CodeInstruction]) -> Option<Vec<Reference>> {
             .filter(|(_, value)| is_sp(value))
             .map(|(name, _)| *name)
             .collect();
-        if sp_fields.is_empty() || depth > 0 {
+        if sp_fields.is_empty() {
+            continue;
+        }
+        if sp_fields.as_slice() != ["base"] {
+            escapes = true;
+        }
+        if depth > 0 {
             continue;
         }
         let (field, bytes) = match (instruction.op, sp_fields.as_slice()) {
@@ -93,7 +104,7 @@ fn references(instructions: &[CodeInstruction]) -> Option<Vec<Reference>> {
             bytes,
         });
     }
-    Some(found)
+    Some((found, escapes))
 }
 
 /// Re-lay the objects of one function out by use density, rewriting
@@ -157,13 +168,16 @@ fn plan(
     stack_slots: &[CodeStackSlot],
     local_stack_size: usize,
 ) -> Option<Layout> {
-    // Each allocator spill slot is an object; each run of consecutive builder
-    // objects is ONE object, moved rigidly. A builder may address a run of its
-    // objects as one block through a pointer (an address-of, then `[t, #k]`
-    // past the first object, or a callee writing through it) — invisible here,
-    // and kept intact by never separating them. Spill slots are reached only
-    // through `sp`. (Box 206 and 2227, `memory/closure-capture-resource-
-    // append-rt`: splitting builder objects broke it.)
+    let (references, escapes) = references(instructions)?;
+    // With no address formed from `sp`, every access names its slot directly
+    // and each slot is an object. Otherwise each allocator spill slot is an
+    // object and each run of consecutive builder objects is ONE object, moved
+    // rigidly: a builder may address a run of its objects as one block through
+    // a pointer (an address-of, then `[t, #k]` past the first object, or a
+    // callee writing through it) — invisible here, and kept intact by never
+    // separating them. Spill slots are reached only through `sp`. (Box 206
+    // and 2227, `memory/closure-capture-resource-append-rt`: splitting
+    // address-taken builder objects broke it.)
     let mut slots: Vec<(usize, bool)> = stack_slots
         .iter()
         .map(|slot| Some((usize::try_from(slot.offset).ok()?, slot.type_ == "spill")))
@@ -176,14 +190,14 @@ fn plan(
             // A second slot at one offset: a spill only if both are.
             (Some(&last), Some(previous)) if last == offset => *previous &= is_spill,
             // A builder object right after a builder object joins its run.
-            (Some(_), Some(false)) if !is_spill => {}
+            (Some(_), Some(false)) if !is_spill && escapes => {}
             _ => {
                 starts.push(offset);
                 spill.push(is_spill);
             }
         }
     }
-    if !spill.contains(&true) || starts.len() < 2 || *starts.last()? >= local_stack_size {
+    if starts.len() < 2 || *starts.last()? >= local_stack_size {
         return None;
     }
     let base = starts[0];
@@ -197,7 +211,6 @@ fn plan(
         )
         .map(|(start, next)| next - start)
         .collect();
-    let references = references(instructions)?;
     let mut uses = vec![0u64; starts.len()];
     for reference in &references {
         if reference.offset < base {

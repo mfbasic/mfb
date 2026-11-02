@@ -409,13 +409,10 @@ impl Encoder {
             "ldr_u64_idx" | "ldr_u32_idx" | "ldr_u16_idx" | "ldr_u8_idx" | "ldr_d_idx"
             | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx"
             | "add_shift" | "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz"
-            | "csinc" | "csneg" => Err(format!(
-                "{} is AArch64-only; the combine row never produces it here",
-                instruction.op.mnemonic()
-            )),
-            // plan-171-J: the x86-64 memory-operand forms, likewise.
-            "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem" => Err(format!(
-                "{} is x86-64-only; the combine row never produces it here",
+            | "csinc" | "csneg"
+            // plan-171-J: and the x86-64 memory-operand forms.
+            | "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem" => Err(format!(
+                "{} is an AArch64 or x86-64 form; the combine row never produces it here",
                 instruction.op.mnemonic()
             )),
             other => Err(format!(

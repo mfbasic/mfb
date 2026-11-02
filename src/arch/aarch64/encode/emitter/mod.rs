@@ -232,11 +232,6 @@ impl Encoder {
             | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx" => {
                 self.emit_register_offset(instruction)
             }
-            // plan-171-J: x86-64's memory-operand ALU forms; AArch64 has none.
-            "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem" => Err(format!(
-                "{} is x86-64-only; the combine row never produces it here",
-                instruction.op.mnemonic()
-            )),
             "b.eq" => self.emit_label_branch("b.eq", field(instruction, "target")?.into_owned()),
             "b.ne" => self.emit_label_branch("b.ne", field(instruction, "target")?.into_owned()),
             "b.ge" => self.emit_label_branch("b.ge", field(instruction, "target")?.into_owned()),
@@ -481,9 +476,18 @@ impl Encoder {
                 reg(field(instruction, "lhs")?)?,
                 reg(field(instruction, "rhs")?)?,
             ),
-            other => Err(format!(
-                "AArch64 encoder does not support instruction '{other}'"
-            )),
+            other => Err(match instruction.op {
+                // plan-171-J: x86-64's memory-operand ALU forms; AArch64 has none.
+                crate::arch::ops::CodeOp::AddMem
+                | crate::arch::ops::CodeOp::SubMem
+                | crate::arch::ops::CodeOp::AndMem
+                | crate::arch::ops::CodeOp::OrrMem
+                | crate::arch::ops::CodeOp::EorMem
+                | crate::arch::ops::CodeOp::MulMem => {
+                    format!("{other} is x86-64-only; the combine row never produces it here")
+                }
+                _ => format!("AArch64 encoder does not support instruction '{other}'"),
+            }),
         }
     }
 

@@ -455,12 +455,33 @@ Commit: —
    still refuses). A function with no spill slot keeps its layout. The hot
    slots §1 targets are the spill slots, so the goal stands; the census row is
    re-measured below. Unit tests: `builder_objects_move_together_as_one_run`,
-   `a_function_without_spill_slots_keeps_its_layout`.
+   `builder_objects_move_alone_only_when_no_address_is_taken`. Refinement,
+   measured: with every builder run rigid the `linux-x86_64` ≤ 127 share rose
+   only 10.3 % → 12.4 % (`windows-x86_64` 7.8 % → 8.5 %; census of
+   `/tmp/171j-mfb-final3`), so a function that forms **no** address from `sp`
+   (no `add_imm`/`sub_imm` from it at any depth, nor any other non-base use)
+   splits every slot again: nothing can point into its frame, so every
+   reference is an `sp` access the pass rewrites.
 7. **The x86 rules run last in `finish_selected`**, after the bit-test and
    logical-immediate rows. Run first, R7 folded a reload into an `and` whose
    other operand was a `mov_imm` mask, so `logimm::combine_final` could no
    longer make it an `and_imm` (the gate's op counts: `and_imm −6`,
    `mov_imm +8` in `syntax/app/macos-app-mode-term` linux-x86_64).
+8. **Five `--bin mfb` tests named the new forms** (`cargo test --bin mfb` →
+   6487 passed, 5 failed). Two coverage scans read the AArch64/riscv64
+   encoders' match arms as "forms the encoder emits" and so counted the new
+   `*_mem` rejections: the AArch64 rejection moved inside its `other` arm, the
+   riscv64 one joined its existing multi-line rejection arm (the scans are
+   unchanged). `tests/common/ncode_emu.rs` (the `.ncode` interpreter two
+   `io::input` tests run every backend's lowering on) learned the `*_mem`
+   ops. And `builtins/tests/collections.rs:zip_loads_each_fixed_width_
+   element_at_its_own_size` counted `LdrU8`/`LdrU64` on `linux-x86_64`, where
+   R2 now makes the byte load `ldr_u8_idx`. Four points: (1) `ea37940b8`
+   (coverage of `collections/func_group_by.rs`); (2) it protects that zip
+   loads each element at its own width; (3) only it reads that list; (4) R2
+   rewrites `add t, b, i; ldr_u8 x, [t]` into `ldr_u8_idx x, [b, i]` — the
+   same width at the same address (`combine/addressing.rs:register_offset`).
+   The test now counts an indexed load as a load of its width.
 
 ## Summary
 

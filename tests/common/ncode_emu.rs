@@ -594,6 +594,24 @@ impl<'a> Machine<'a> {
                     };
                     self.set_reg(field(instruction, "dst"), value);
                 }
+                // plan-171-J: x86-64's memory-operand ALU ops, `dst = lhs OP
+                // mem64[base + offset]`.
+                "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem" => {
+                    let lhs = self.reg(field(instruction, "lhs"));
+                    let address = self
+                        .reg(field(instruction, "base"))
+                        .wrapping_add(parse_int(field(instruction, "offset")));
+                    let rhs = self.read_uint(address, 8);
+                    let value = match op {
+                        "add_mem" => lhs.wrapping_add(rhs),
+                        "sub_mem" => lhs.wrapping_sub(rhs),
+                        "and_mem" => lhs & rhs,
+                        "orr_mem" => lhs | rhs,
+                        "eor_mem" => lhs ^ rhs,
+                        _ => lhs.wrapping_mul(rhs),
+                    };
+                    self.set_reg(field(instruction, "dst"), value);
+                }
                 indexed if indexed.ends_with("_idx") && !indexed.contains("_d_") => {
                     let width = match &indexed[4..indexed.len() - 4] {
                         "u8" => 1,
