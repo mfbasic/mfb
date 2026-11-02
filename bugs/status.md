@@ -199,6 +199,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 915    | MED      | a built-in passed as a callback argument (`collections::forEach(xs, io::print)`) fails with the unlocated internal error `NIR local reference 'io.print' does not resolve` (`toString` and `len` now get a located `TYPE_CALL_ARGUMENT_MISMATCH`) |
+| [ ]  | 1260   | MED      | a built-in named as a value in an assignment (`f = toString`), a record-constructor field (`H[f := io::print]`) or a map-literal value fails with the unlocated `NIR local reference '…' does not resolve` (found by bug-915; needs the rule's placement decided) |
 | [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error |
 | [ ]  | 880    | LOW      | a native `LINK` wrapper with more than eight MFBASIC parameters fails the build with an internal aarch64 error, regardless of its ABI slot count |
 
