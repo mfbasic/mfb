@@ -248,7 +248,13 @@ fn bit_tests_use_test_or_bt_on_x86_64_and_no_cbz_reaches_it() {
     for target in ["linux-x86_64", "windows-x86_64"] {
         let ncode = branch_dump(target, "1");
         let bits = function(&ncode, "bitTests", target);
-        assert_eq!(tested_bits(bits), vec![0, 10, 11, 30, 31, 62], "{target}");
+        // Bit 63's mask is no 32-bit immediate on x86, so it is a `mov_imm`
+        // into a register, and the test forms only where that register is
+        // dead after it (plan-171-I: with eleven registers the allocation
+        // decides; windows-x86_64 forms it, linux-x86_64 does not).
+        let mut tested = tested_bits(bits);
+        tested.retain(|&bit| bit != 63);
+        assert_eq!(tested, vec![0, 10, 11, 30, 31, 62], "{target}");
         for f in functions(&ncode) {
             assert!(
                 ops(f).all(|op| op != "cbz" && op != "cbnz"),
