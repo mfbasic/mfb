@@ -67,6 +67,14 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 512; i++) mem[i] = (uint8_t)rnd();
       uint8_t before[512]; memcpy(before, mem, 512);
       if (base >= 0) in[base] = (uint64_t)(mem + 128) - (uint64_t)offset;
+      /* plan-171-J: an indexed access reads [base + idx*scale]. */
+      int idx = reg_of("idx");
+      uint64_t width = strstr(op, "u64") ? 8 : strstr(op, "u32") ? 4 : strstr(op, "u16") ? 2 : 1;
+      if (idx >= 0) {
+        uint64_t scale = get("scaled") && !strcmp(get("scaled"), "1") ? width : 1;
+        in[idx] = rnd() % 5;
+        in[base] = (uint64_t)(mem + 128) - in[idx] * scale;
+      }
       memset(stackbuf, 0x5A, sizeof stackbuf);
       run(code, in, out, stackbuf + 32768);
       uint64_t a = lhs >= 0 ? in[lhs] : 0, b = rhs >= 0 ? in[rhs] : 0, want = 0, want_out = 0;
@@ -100,6 +108,22 @@ int main(int argc, char **argv) {
         has_dst = 0;
         uint64_t v = in[src];
         if (!strcmp(op, "str_u64")) memcpy(before + 128, &v, 8); else before[128] = (uint8_t)v;
+      } else if (!strcmp(op, "add_shift")) want = a + (b << atoi(get("shift")));
+      else if (strstr(op, "_mem")) {
+        uint64_t v; memcpy(&v, before + 128, 8);
+        if (!strcmp(op, "add_mem")) want = a + v;
+        else if (!strcmp(op, "sub_mem")) want = a - v;
+        else if (!strcmp(op, "and_mem")) want = a & v;
+        else if (!strcmp(op, "orr_mem")) want = a | v;
+        else if (!strcmp(op, "eor_mem")) want = a ^ v;
+        else want = a * v;
+      } else if (idx >= 0 && !strncmp(op, "ldr", 3)) {
+        memcpy(&want, before + 128, width);
+        if (width < 8) want &= (1ULL << (8 * width)) - 1;
+      } else if (idx >= 0) {
+        has_dst = 0;
+        uint64_t v = in[src];
+        memcpy(before + 128, &v, width);
       } else { printf("unknown op %s\n", op); return 2; }
       int wrong = 0;
       if (has_dst && out[dst] != want) wrong = 1;

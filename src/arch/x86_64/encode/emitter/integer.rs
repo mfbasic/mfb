@@ -65,6 +65,13 @@ pub(super) fn alu3(instruction: &CodeInstruction, opcode: u8) -> Result<Encoded,
         };
         return Ok(Encoded::plain(bytes));
     }
+    // plan-171-J §4.3: the neutral `add` writes no flags, so `lea` (which
+    // writes none either) does it in one instruction; `adds` keeps the `add`.
+    if instruction.op == crate::arch::ops::CodeOp::Add {
+        if let Some(bytes) = super::memory_forms::lea_add(dst, lhs, rhs) {
+            return Ok(Encoded::plain(bytes));
+        }
+    }
     let mut bytes = enc_mov(dst, lhs);
     bytes.extend_from_slice(&alu_rr(opcode, dst, rhs));
     Ok(Encoded::plain(bytes))

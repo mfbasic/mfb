@@ -1,0 +1,217 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "frame_order",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 11,
+    "visibility": "public",
+    "name": "Box",
+    "fields": [
+    { "visibility": null, "line": 12, "name": "p", "type": "Integer" },
+    { "visibility": null, "line": 13, "name": "q", "type": "Integer" },
+    { "visibility": null, "line": 14, "name": "r", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "spread",
+    "line": 17,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 17, "type": "Box", "default": null },
+    { "name": "k", "line": 17, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 18, "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "p" }, "right": { "kind": "local", "name": "k" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "q" }, "right": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "r" } } }
+    ]
+  },
+  {
+    "name": "heavy",
+    "line": 21,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "n", "line": 21, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 22, "mutable": false, "name": "c1", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "20" } }, "right": { "kind": "const", "type": "Integer", "value": "101" } }, "right": { "kind": "const", "type": "Integer", "value": "1017" } } },
+    { "op": "bind", "line": 23, "mutable": false, "name": "c2", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "33" } }, "right": { "kind": "const", "type": "Integer", "value": "202" } }, "right": { "kind": "const", "type": "Integer", "value": "1034" } } },
+    { "op": "bind", "line": 24, "mutable": false, "name": "c3", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "46" } }, "right": { "kind": "const", "type": "Integer", "value": "303" } }, "right": { "kind": "const", "type": "Integer", "value": "1051" } } },
+    { "op": "bind", "line": 25, "mutable": false, "name": "c4", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "59" } }, "right": { "kind": "const", "type": "Integer", "value": "404" } }, "right": { "kind": "const", "type": "Integer", "value": "1068" } } },
+    { "op": "bind", "line": 26, "mutable": false, "name": "c5", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "72" } }, "right": { "kind": "const", "type": "Integer", "value": "505" } }, "right": { "kind": "const", "type": "Integer", "value": "1085" } } },
+    { "op": "bind", "line": 27, "mutable": false, "name": "c6", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "85" } }, "right": { "kind": "const", "type": "Integer", "value": "606" } }, "right": { "kind": "const", "type": "Integer", "value": "1102" } } },
+    { "op": "bind", "line": 28, "mutable": false, "name": "c7", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "98" } }, "right": { "kind": "const", "type": "Integer", "value": "707" } }, "right": { "kind": "const", "type": "Integer", "value": "1119" } } },
+    { "op": "bind", "line": 29, "mutable": false, "name": "c8", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "111" } }, "right": { "kind": "const", "type": "Integer", "value": "808" } }, "right": { "kind": "const", "type": "Integer", "value": "1136" } } },
+    { "op": "bind", "line": 30, "mutable": false, "name": "c9", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "124" } }, "right": { "kind": "const", "type": "Integer", "value": "909" } }, "right": { "kind": "const", "type": "Integer", "value": "1153" } } },
+    { "op": "bind", "line": 31, "mutable": false, "name": "c10", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "137" } }, "right": { "kind": "const", "type": "Integer", "value": "1010" } }, "right": { "kind": "const", "type": "Integer", "value": "1170" } } },
+    { "op": "bind", "line": 32, "mutable": false, "name": "c11", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "150" } }, "right": { "kind": "const", "type": "Integer", "value": "1111" } }, "right": { "kind": "const", "type": "Integer", "value": "1187" } } },
+    { "op": "bind", "line": 33, "mutable": false, "name": "c12", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "163" } }, "right": { "kind": "const", "type": "Integer", "value": "1212" } }, "right": { "kind": "const", "type": "Integer", "value": "1204" } } },
+    { "op": "bind", "line": 34, "mutable": false, "name": "c13", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "176" } }, "right": { "kind": "const", "type": "Integer", "value": "1313" } }, "right": { "kind": "const", "type": "Integer", "value": "1221" } } },
+    { "op": "bind", "line": 35, "mutable": false, "name": "c14", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "189" } }, "right": { "kind": "const", "type": "Integer", "value": "1414" } }, "right": { "kind": "const", "type": "Integer", "value": "1238" } } },
+    { "op": "bind", "line": 36, "mutable": false, "name": "c15", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "202" } }, "right": { "kind": "const", "type": "Integer", "value": "1515" } }, "right": { "kind": "const", "type": "Integer", "value": "1255" } } },
+    { "op": "bind", "line": 37, "mutable": false, "name": "c16", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "215" } }, "right": { "kind": "const", "type": "Integer", "value": "1616" } }, "right": { "kind": "const", "type": "Integer", "value": "1272" } } },
+    { "op": "bind", "line": 38, "mutable": false, "name": "c17", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "228" } }, "right": { "kind": "const", "type": "Integer", "value": "1717" } }, "right": { "kind": "const", "type": "Integer", "value": "1289" } } },
+    { "op": "bind", "line": 39, "mutable": false, "name": "c18", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "241" } }, "right": { "kind": "const", "type": "Integer", "value": "1818" } }, "right": { "kind": "const", "type": "Integer", "value": "1306" } } },
+    { "op": "bind", "line": 40, "mutable": false, "name": "c19", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "254" } }, "right": { "kind": "const", "type": "Integer", "value": "1919" } }, "right": { "kind": "const", "type": "Integer", "value": "1323" } } },
+    { "op": "bind", "line": 41, "mutable": false, "name": "c20", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "267" } }, "right": { "kind": "const", "type": "Integer", "value": "2020" } }, "right": { "kind": "const", "type": "Integer", "value": "1340" } } },
+    { "op": "bind", "line": 42, "mutable": false, "name": "c21", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "280" } }, "right": { "kind": "const", "type": "Integer", "value": "2121" } }, "right": { "kind": "const", "type": "Integer", "value": "1357" } } },
+    { "op": "bind", "line": 43, "mutable": false, "name": "c22", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "293" } }, "right": { "kind": "const", "type": "Integer", "value": "2222" } }, "right": { "kind": "const", "type": "Integer", "value": "1374" } } },
+    { "op": "bind", "line": 44, "mutable": false, "name": "c23", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "306" } }, "right": { "kind": "const", "type": "Integer", "value": "2323" } }, "right": { "kind": "const", "type": "Integer", "value": "1391" } } },
+    { "op": "bind", "line": 45, "mutable": false, "name": "c24", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "319" } }, "right": { "kind": "const", "type": "Integer", "value": "2424" } }, "right": { "kind": "const", "type": "Integer", "value": "1408" } } },
+    { "op": "bind", "line": 46, "mutable": false, "name": "c25", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "332" } }, "right": { "kind": "const", "type": "Integer", "value": "2525" } }, "right": { "kind": "const", "type": "Integer", "value": "1425" } } },
+    { "op": "bind", "line": 47, "mutable": false, "name": "c26", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "345" } }, "right": { "kind": "const", "type": "Integer", "value": "2626" } }, "right": { "kind": "const", "type": "Integer", "value": "1442" } } },
+    { "op": "bind", "line": 48, "mutable": false, "name": "c27", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "358" } }, "right": { "kind": "const", "type": "Integer", "value": "2727" } }, "right": { "kind": "const", "type": "Integer", "value": "1459" } } },
+    { "op": "bind", "line": 49, "mutable": false, "name": "c28", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "371" } }, "right": { "kind": "const", "type": "Integer", "value": "2828" } }, "right": { "kind": "const", "type": "Integer", "value": "1476" } } },
+    { "op": "bind", "line": 50, "mutable": false, "name": "c29", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "384" } }, "right": { "kind": "const", "type": "Integer", "value": "2929" } }, "right": { "kind": "const", "type": "Integer", "value": "1493" } } },
+    { "op": "bind", "line": 51, "mutable": false, "name": "c30", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "397" } }, "right": { "kind": "const", "type": "Integer", "value": "3030" } }, "right": { "kind": "const", "type": "Integer", "value": "1510" } } },
+    { "op": "bind", "line": 52, "mutable": false, "name": "c31", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "410" } }, "right": { "kind": "const", "type": "Integer", "value": "3131" } }, "right": { "kind": "const", "type": "Integer", "value": "1527" } } },
+    { "op": "bind", "line": 53, "mutable": false, "name": "c32", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "423" } }, "right": { "kind": "const", "type": "Integer", "value": "3232" } }, "right": { "kind": "const", "type": "Integer", "value": "1544" } } },
+    { "op": "bind", "line": 54, "mutable": true, "name": "h0", "type": "Integer", "value": { "kind": "local", "name": "n" } },
+    { "op": "bind", "line": 55, "mutable": true, "name": "h1", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 56, "mutable": true, "name": "h2", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } },
+    { "op": "bind", "line": 57, "mutable": true, "name": "h3", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } },
+    { "op": "bind", "line": 58, "mutable": true, "name": "h4", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "4" } } },
+    { "op": "bind", "line": 59, "mutable": true, "name": "h5", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "5" } } },
+    { "op": "bind", "line": 60, "mutable": true, "name": "h6", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "6" } } },
+    { "op": "bind", "line": 61, "mutable": true, "name": "h7", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "7" } } },
+    { "op": "bind", "line": 62, "mutable": true, "name": "h8", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "8" } } },
+    { "op": "bind", "line": 63, "mutable": true, "name": "h9", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "9" } } },
+    { "op": "bind", "line": 64, "mutable": true, "name": "h10", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "10" } } },
+    { "op": "bind", "line": 65, "mutable": true, "name": "h11", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "11" } } },
+    { "op": "bind", "line": 66, "mutable": false, "name": "$for_end1", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "400" } },
+    { "op": "bind", "line": 66, "mutable": false, "name": "$for_step2", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 66,
+      "name": "$for_iter0",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "1" },
+      "end": { "kind": "local", "name": "$for_end1" },
+      "step": { "kind": "local", "name": "$for_step2" },
+      "body": [
+      { "op": "bind", "line": 66, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter0" } },
+      { "op": "assign", "line": 67, "name": "h0", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h0" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h11" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }, "right": { "kind": "local", "name": "i" } }, "right": { "kind": "const", "type": "Integer", "value": "1000003" } } },
+      { "op": "assign", "line": 68, "name": "h1", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h1" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h0" }, "right": { "kind": "const", "type": "Integer", "value": "5" } } }, "right": { "kind": "const", "type": "Integer", "value": "1000033" } } },
+      { "op": "assign", "line": 69, "name": "h2", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h2" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h1" }, "right": { "kind": "const", "type": "Integer", "value": "7" } } }, "right": { "kind": "local", "name": "h0" } }, "right": { "kind": "const", "type": "Integer", "value": "1000037" } } },
+      { "op": "assign", "line": 70, "name": "h3", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h3" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h2" }, "right": { "kind": "const", "type": "Integer", "value": "11" } } }, "right": { "kind": "local", "name": "h1" } }, "right": { "kind": "const", "type": "Integer", "value": "1000039" } } },
+      { "op": "assign", "line": 71, "name": "h4", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h4" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h3" }, "right": { "kind": "const", "type": "Integer", "value": "13" } } }, "right": { "kind": "local", "name": "h2" } }, "right": { "kind": "const", "type": "Integer", "value": "1000081" } } },
+      { "op": "assign", "line": 72, "name": "h5", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h5" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h4" }, "right": { "kind": "const", "type": "Integer", "value": "17" } } }, "right": { "kind": "local", "name": "h3" } }, "right": { "kind": "const", "type": "Integer", "value": "1000099" } } },
+      { "op": "assign", "line": 73, "name": "h6", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h6" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h5" }, "right": { "kind": "const", "type": "Integer", "value": "19" } } }, "right": { "kind": "local", "name": "h4" } }, "right": { "kind": "const", "type": "Integer", "value": "1000117" } } },
+      { "op": "assign", "line": 74, "name": "h7", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h7" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h6" }, "right": { "kind": "const", "type": "Integer", "value": "23" } } }, "right": { "kind": "local", "name": "h5" } }, "right": { "kind": "const", "type": "Integer", "value": "1000121" } } },
+      { "op": "assign", "line": 75, "name": "h8", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h8" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h7" }, "right": { "kind": "const", "type": "Integer", "value": "29" } } }, "right": { "kind": "local", "name": "h6" } }, "right": { "kind": "const", "type": "Integer", "value": "1000133" } } },
+      { "op": "assign", "line": 76, "name": "h9", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h9" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h8" }, "right": { "kind": "const", "type": "Integer", "value": "31" } } }, "right": { "kind": "local", "name": "h7" } }, "right": { "kind": "const", "type": "Integer", "value": "1000151" } } },
+      { "op": "assign", "line": 77, "name": "h10", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h10" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h9" }, "right": { "kind": "const", "type": "Integer", "value": "37" } } }, "right": { "kind": "local", "name": "h8" } }, "right": { "kind": "const", "type": "Integer", "value": "1000159" } } },
+      { "op": "assign", "line": 78, "name": "h11", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h11" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h10" }, "right": { "kind": "const", "type": "Integer", "value": "41" } } }, "right": { "kind": "local", "name": "h9" } }, "right": { "kind": "const", "type": "Integer", "value": "1000171" } } }
+      ]
+    },
+    { "op": "bind", "line": 80, "mutable": false, "name": "box", "type": "Box", "value": { "kind": "constructor", "type": "Box", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h0" }, "right": { "kind": "local", "name": "h1" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "h2" }, "right": { "kind": "local", "name": "h3" } }, { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "h4" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }] } },
+    { "op": "bind", "line": 81, "mutable": false, "name": "hot", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "h0" }, "right": { "kind": "local", "name": "h1" } }, "right": { "kind": "local", "name": "h2" } }, "right": { "kind": "local", "name": "h3" } }, "right": { "kind": "local", "name": "h4" } }, "right": { "kind": "local", "name": "h5" } }, "right": { "kind": "local", "name": "h6" } }, "right": { "kind": "local", "name": "h7" } }, "right": { "kind": "local", "name": "h8" } }, "right": { "kind": "local", "name": "h9" } }, "right": { "kind": "local", "name": "h10" } }, "right": { "kind": "local", "name": "h11" } } },
+    { "op": "return", "line": 82, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "hot" }, "right": { "kind": "call", "type": "Integer", "target": "spread", "args": [{ "kind": "local", "name": "box" }, { "kind": "local", "name": "n" }] } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c1" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c2" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c3" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c4" }, "right": { "kind": "const", "type": "Integer", "value": "4" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c5" }, "right": { "kind": "const", "type": "Integer", "value": "5" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c6" }, "right": { "kind": "const", "type": "Integer", "value": "6" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c7" }, "right": { "kind": "const", "type": "Integer", "value": "7" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c8" }, "right": { "kind": "const", "type": "Integer", "value": "8" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c9" }, "right": { "kind": "const", "type": "Integer", "value": "9" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c10" }, "right": { "kind": "const", "type": "Integer", "value": "10" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c11" }, "right": { "kind": "const", "type": "Integer", "value": "11" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c12" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c13" }, "right": { "kind": "const", "type": "Integer", "value": "13" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c14" }, "right": { "kind": "const", "type": "Integer", "value": "14" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c15" }, "right": { "kind": "const", "type": "Integer", "value": "15" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c16" }, "right": { "kind": "const", "type": "Integer", "value": "16" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c17" }, "right": { "kind": "const", "type": "Integer", "value": "17" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c18" }, "right": { "kind": "const", "type": "Integer", "value": "18" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c19" }, "right": { "kind": "const", "type": "Integer", "value": "19" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c20" }, "right": { "kind": "const", "type": "Integer", "value": "20" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c21" }, "right": { "kind": "const", "type": "Integer", "value": "21" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c22" }, "right": { "kind": "const", "type": "Integer", "value": "22" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c23" }, "right": { "kind": "const", "type": "Integer", "value": "23" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c24" }, "right": { "kind": "const", "type": "Integer", "value": "24" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c25" }, "right": { "kind": "const", "type": "Integer", "value": "25" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c26" }, "right": { "kind": "const", "type": "Integer", "value": "26" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c27" }, "right": { "kind": "const", "type": "Integer", "value": "27" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c28" }, "right": { "kind": "const", "type": "Integer", "value": "28" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c29" }, "right": { "kind": "const", "type": "Integer", "value": "29" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c30" }, "right": { "kind": "const", "type": "Integer", "value": "30" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c31" }, "right": { "kind": "const", "type": "Integer", "value": "31" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "c32" }, "right": { "kind": "const", "type": "Integer", "value": "32" } } } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 85,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 86, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 87, "mutable": false, "name": "$for_end4", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "5" } },
+    { "op": "bind", "line": 87, "mutable": false, "name": "$for_step5", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 87,
+      "name": "$for_iter3",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "1" },
+      "end": { "kind": "local", "name": "$for_end4" },
+      "step": { "kind": "local", "name": "$for_step5" },
+      "body": [
+      { "op": "bind", "line": 87, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "local", "name": "$for_iter3" } },
+      { "op": "bind", "line": 88, "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "heavy", "args": [{ "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "1009" } }] } },
+      { "op": "eval", "line": 89, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "v" }] }] } },
+      { "op": "assign", "line": 90, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "local", "name": "v" } } }
+      ]
+    },
+    { "op": "eval", "line": 92, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "total" }] }] } },
+    { "op": "return", "line": 93, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

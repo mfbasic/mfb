@@ -213,6 +213,40 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   reader sees. The short `83 ib` form is not used (plan-171-K).
   [[src/arch/x86_64/encode/emitter/integer.rs:logical_immediate]]
   [[src/arch/x86_64/encode/tests/logical_immediates.rs:encodes_the_three_forms_with_a_sign_extended_imm32]]
+- **A three-operand `add` is one `lea`** (plan-171-J), at every level: `add d, a,
+  b` with `d` neither input encodes `lea d, [a + b]` (REX.W 8D, a SIB byte;
+  `rsp` goes to the base, since SIB index 100 means "none"; an `rbp`/`r13` base
+  takes an explicit `disp8 0`). `lea` writes no flags, and the neutral `add`
+  promises none; `adds` keeps `mov d, a; add d, b`. The other ALU ops keep the
+  `mov`, which the allocator avoids where it can: at Level 1 it colors the `dst`
+  of an `add`/`sub`/`and`/`orr`/`eor`/`mul` with `lhs`'s register when `lhs`
+  dies there (`RegisterModel::prefers_two_address`).
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:lea_add]]
+  [[src/target/shared/regmodel.rs:prefers_two_address]]
+- **Combined forms** (plan-171-J, Level 1, the row "Instruction combining
+  (machine)" with `CombineRules::X86`, on the selected stream): `ldr_*_idx`/
+  `str_*_idx data, [base, idx]` address `[base + idx*scale]` (SIB; `scale` the
+  access size when `scaled` is 1, else 1; never an `rsp` index or a zero-token
+  datum); `add_shift d, a, s, lsl, k` for `k` in 1–3 is `lea d, [a + s*2^k]`
+  (any other kind or amount, and `sub_shift`, is refused); and the memory-operand
+  ALU ops `add_mem`/`sub_mem`/`and_mem`/`orr_mem`/`eor_mem`/`mul_mem d, l, [b,
+  #o]` are `mov d, l` (unless one register) then `add`/`sub`/`and`/`or`/`xor`/
+  `imul r64, [b + disp32]` (03/2B/23/0B/33 /r, 0F AF /r). They write the flags
+  as the ops they replace do on x86; `d` may be `b` only when it is also `l`.
+  The bytes are pinned against clang's assembler, and every form is executed on
+  every pool register by `tools/x86-pool-check`.
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:indexed_access]]
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:add_shift]]
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:alu_memory]]
+  [[src/arch/x86_64/encode/tests/memory_forms.rs:memory_operand_alu_ops]]
+- **Frame order** (plan-171-J, Level 1, `Backend::orders_frame_by_use`): before
+  `finalize_frame`'s uniform shift, a function's frame is re-laid out by use
+  density — each allocator spill slot, and each run of consecutive builder
+  objects as one rigid block, moved whole with every `rsp` reference into it,
+  the busiest nearest `rsp`; a function with no spill slot, or that uses `rsp`
+  any other way, takes an address inside a spill slot, or reads across two
+  objects keeps its layout. Every access is still `disp32` (the 1-byte form is
+  plan-171-K's). [[src/codegen/engine/util/vreg_frame/frame_order.rs:order_by_use]]
 - **Conditional set and select** (`cset dst, cc` / `csel dst, lhs, rhs, cc`,
   plan-171-D): `cset` is `setcc dst8` (0F 9x, an empty REX for `sil`/`dil`/`spl`/
   `bpl`) then `movzx dst, dst8` (REX.W 0F B6). `csel` (`lhs` when `cc` holds, else
@@ -303,7 +337,9 @@ The encoder rejects ops it does not encode with an explicit `Err`
 
 - **AArch64-only forms:** `stp`/`ldp` (plan-171-A) and `cbz`/`cbnz` (plan-171-B) are
   refused by name — no producer emits them for x86-64 (`supports_pair_access` is
-  false; a compare with zero is already `test r, r`).
+  false; a compare with zero is already `test r, r`) — and so are the plan-171-G
+  combined forms outside the x86 rule set (`sub_shift`, `madd`, the bitfield
+  extracts, `csinc`/`csneg`).
 - **Unsupported SIMD ops:** `fcvtas_v` (nearest ties-away vector), `sshl_v`,
   `ushl_v` (per-lane variable shifts). The `sshl_v` rejection is pinned by the
   `unsupported_op_errors` test. [[src/arch/x86_64/encode/tests/image_and_coverage.rs:unsupported_op_errors]]

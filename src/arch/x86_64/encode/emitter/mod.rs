@@ -19,6 +19,7 @@ use crate::codegen::engine::types::RelocIntent;
 
 mod instruction;
 mod integer;
+mod memory_forms;
 pub(super) mod scratch;
 mod sse;
 pub(super) use instruction::encode_instruction;

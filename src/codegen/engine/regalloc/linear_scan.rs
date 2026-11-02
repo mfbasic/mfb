@@ -197,6 +197,20 @@ pub(crate) fn run(
                 }
             }
         }
+        // plan-171-J §4.4: on a two-address target, `op d, l, r` costs a
+        // `mov d, l` unless `d` and `l` share a register — so `d` prefers
+        // `l`'s register when `l` dies at the op, exactly like a copy.
+        if model.prefers_two_address() {
+            for (i, instruction) in instructions.iter().enumerate() {
+                if let Some((dst, lhs)) = two_address_pair(instruction, class_model) {
+                    if live.vreg_interval.get(&lhs).is_some_and(|&(_, e)| e == i)
+                        && live.vreg_interval.get(&dst).is_some_and(|&(ds, _)| ds == i)
+                    {
+                        copy_hint.entry(dst).or_insert(lhs);
+                    }
+                }
+            }
+        }
     }
 
     // Spill choice (bug-760 C/D; on with the Level-1 rows that raise register
@@ -1149,6 +1163,22 @@ fn fixed_callee_saved_writes(
 const SCRATCH_HOLDER: u32 = u32::MAX;
 
 /// Drop every active interval that ended before instruction `at`.
+/// plan-171-J §4.4: the `(dst, lhs)` vregs of a two-address-shaped ALU op
+/// (`add`/`sub`/`and`/`orr`/`eor`/`mul dst, lhs, rhs`), both of this class.
+fn two_address_pair(instruction: &CodeInstruction, class_model: &ClassModel) -> Option<(u32, u32)> {
+    if !matches!(
+        instruction.op,
+        CodeOp::Add | CodeOp::Sub | CodeOp::And | CodeOp::Orr | CodeOp::Eor | CodeOp::Mul
+    ) {
+        return None;
+    }
+    let vreg = |name: &str| match analysis::classify_ref(instruction.operand(name)?, class_model) {
+        Some(RegRef::VReg(id)) => Some(id),
+        _ => None,
+    };
+    Some((vreg("dst")?, vreg("lhs")?))
+}
+
 fn expire(active: &mut Vec<(usize, u32, u32)>, active_mask: &mut u64, at: usize) {
     active.retain(|&(end, _, _)| end >= at);
     *active_mask = held_mask(active);

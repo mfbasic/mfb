@@ -4,11 +4,14 @@
 
 use super::{combine, Combined};
 use crate::arch::aarch64::regmodel::Aarch64RegisterModel;
+use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 use crate::optimizer::{with_opt_level, OptLevel};
+use crate::target::shared::regmodel::RegisterModel;
 
 mod arith;
 mod select;
+mod x86;
 
 pub(super) fn op3(op: &str, dst: &str, lhs: &str, rhs: &str) -> CodeInstruction {
     CodeInstruction::new(op)
@@ -80,10 +83,20 @@ pub(super) fn show(instruction: &CodeInstruction) -> String {
 /// Run the row over `body` followed by `kill(dead)`; the combined counts and
 /// the body's part of the result (the `kill` tail dropped).
 pub(super) fn run(body: Vec<CodeInstruction>, dead: &[&str]) -> (Combined, Vec<String>) {
+    run_rules(body, dead, &Aarch64RegisterModel, CombineRules::Aarch64)
+}
+
+/// [`run`] under the `rules` of the target `model` describes.
+pub(super) fn run_rules(
+    body: Vec<CodeInstruction>,
+    dead: &[&str],
+    model: &dyn RegisterModel,
+    rules: CombineRules,
+) -> (Combined, Vec<String>) {
     let tail = dead.len() + 1;
     let mut stream = body;
     stream.extend(kill(dead));
-    let combined = combine(&mut stream, &Aarch64RegisterModel, false);
+    let combined = combine(&mut stream, model, false, rules);
     let shown: Vec<String> = stream.iter().map(show).collect();
     (combined, shown[..shown.len() - tail].to_vec())
 }
@@ -91,8 +104,18 @@ pub(super) fn run(body: Vec<CodeInstruction>, dead: &[&str]) -> (Combined, Vec<S
 /// The single instruction `body` combines into, or `None` when nothing fired
 /// (then the stream must be unchanged).
 pub(super) fn one(body: Vec<CodeInstruction>, dead: &[&str]) -> Option<String> {
+    one_rules(body, dead, &Aarch64RegisterModel, CombineRules::Aarch64)
+}
+
+/// [`one`] under the `rules` of the target `model` describes.
+pub(super) fn one_rules(
+    body: Vec<CodeInstruction>,
+    dead: &[&str],
+    model: &dyn RegisterModel,
+    rules: CombineRules,
+) -> Option<String> {
     let before: Vec<String> = body.iter().map(show).collect();
-    let (combined, after) = run(body, dead);
+    let (combined, after) = run_rules(body, dead, model, rules);
     if combined.total() == 0 {
         assert_eq!(after, before, "nothing fired, so nothing may change");
         return None;

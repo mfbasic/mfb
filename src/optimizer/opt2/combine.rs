@@ -1,5 +1,6 @@
-//! Instruction combining (plan-171-G §4.2) — the Level-1 machine row
-//! `optimizations.md` "Instruction combining (machine)", AArch64 only.
+//! Instruction combining (plan-171-G §4.2, plan-171-J §4.2) — the Level-1
+//! machine row `optimizations.md` "Instruction combining (machine)", on
+//! AArch64 and x86-64 (each backend's `Backend::combine_rules`).
 //!
 //! After allocation and frame finalization the AArch64 stream still spells
 //! out, in two instructions, work the ISA does in one. This row rewrites each
@@ -32,12 +33,27 @@
 //! register-offset index cannot be `sp` or `xzr`, and a register-offset base
 //! must be a real register (a base of 31 is `sp`).
 //!
-//! It runs from [`super::machine::finish`] at the end of `finalize_frame`, on
-//! final `sp` offsets, ahead of pairing (R1's `[b, #o]` accesses are what
-//! pairing merges). The combined instruction keeps the source of the last
-//! instruction it replaces.
+//! On AArch64 it runs from [`super::machine::finish`] at the end of
+//! `finalize_frame`, on final `sp` offsets, ahead of pairing (R1's `[b, #o]`
+//! accesses are what pairing merges). The combined instruction keeps the
+//! source of the last instruction it replaces.
+//!
+//! On x86-64 (plan-171-J) the rule set is R1 (any `disp32` offset), R2
+//! (`[base + index*size]`), R3 (`lsl #1–3` into `add`, encoded `lea`) and R7:
+//!
+//! ```text
+//!   ldr_u64 t, [b, #o] ; op d, l, t          op_mem d, l, [b, #o]          R7
+//! ```
+//!
+//! (`op` ∈ `add sub and orr eor mul`; `t` may be either side of a commutative
+//! op). It runs last in [`super::machine::finish_selected`], on the selected
+//! stream, where every register is an x86 register and the stack pointer is
+//! `rsp`. A combined `[b, #o]` reads `b` where the load read it: nothing lies
+//! between them. `d` may not be `b` unless it is also `l` (the encoder's
+//! `mov d, l` would replace the address first).
 
 use crate::arch::ops::{CodeOp, CondCode};
+use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::regalloc::analysis::is_block_terminator;
 use crate::codegen::engine::types::CodeInstruction;
@@ -48,6 +64,7 @@ use super::plans::reglive::{self, FinalLiveness};
 
 mod addressing;
 mod arith;
+mod memory;
 mod select;
 
 /// How far back R6d looks from a `csel` for the `x+1`/`−x` it selects.
@@ -66,12 +83,19 @@ pub(crate) struct Combined {
     pub(crate) bitfield: u64,
     /// R6 `csinc`/`csneg`.
     pub(crate) select: u64,
+    /// R7 x86-64 memory-operand ALU ops (plan-171-J).
+    pub(crate) memory_operand: u64,
 }
 
 impl Combined {
     /// Instructions formed (each saves one or two).
     pub(crate) fn total(self) -> u64 {
-        self.addressing + self.shifted + self.multiply_add + self.bitfield + self.select
+        self.addressing
+            + self.shifted
+            + self.multiply_add
+            + self.bitfield
+            + self.select
+            + self.memory_operand
     }
 }
 
@@ -83,6 +107,7 @@ enum Family {
     MultiplyAdd,
     Bitfield,
     Select,
+    MemoryOperand,
 }
 
 /// One rewrite: the instruction `replace_at` becomes `combined`, and every
@@ -97,6 +122,7 @@ struct Rewrite {
 /// The facts every rule reads: the stream, its final-stream liveness, and how
 /// many fields name each label.
 struct Context<'a> {
+    rules: CombineRules,
     instructions: &'a [CodeInstruction],
     liveness: FinalLiveness,
     label_references: HashMap<String, usize>,
@@ -127,21 +153,24 @@ impl Context<'_> {
     }
 }
 
-/// Run the row over one finalized AArch64 function, in place. `model` is the
-/// target's register model; `compiled` is `reglive::analyze`'s (a compiled
-/// MFBASIC function's `ret` reads no allocatable caller-saved register). A
-/// no-op below Level 1.
+/// Run the row's `rules` over one finalized function, in place. `model` is
+/// the target's register model; `compiled` is `reglive::analyze`'s (a
+/// compiled MFBASIC function's `ret` reads no allocatable caller-saved
+/// register). A no-op below Level 1 or with no rules.
 pub(crate) fn combine(
     instructions: &mut Vec<CodeInstruction>,
     model: &dyn RegisterModel,
     compiled: bool,
+    rules: CombineRules,
 ) -> Combined {
     let mut combined = Combined::default();
-    if !crate::optimizer::level_enabled(1) || instructions.len() < 2 {
+    if !crate::optimizer::level_enabled(1) || instructions.len() < 2 || rules == CombineRules::None
+    {
         return combined;
     }
     let rewrites = {
         let context = Context {
+            rules,
             instructions,
             liveness: reglive::analyze(instructions, model, compiled),
             label_references: label_references(instructions),
@@ -164,6 +193,7 @@ pub(crate) fn combine(
             Family::MultiplyAdd => &mut combined.multiply_add,
             Family::Bitfield => &mut combined.bitfield,
             Family::Select => &mut combined.select,
+            Family::MemoryOperand => &mut combined.memory_operand,
         };
         *counter += 1;
     }
@@ -188,15 +218,19 @@ fn find_rewrites(context: &Context) -> Vec<Rewrite> {
         if claimed[at] {
             continue;
         }
-        let found = addressing::scaled_register_offset(context, at)
+        let addressed = addressing::scaled_register_offset(context, at)
             .or_else(|| addressing::offset_fold(context, at))
             .or_else(|| addressing::register_offset(context, at))
-            .or_else(|| arith::shifted_operand(context, at))
-            .or_else(|| arith::multiply_add(context, at))
-            .or_else(|| arith::bitfield(context, at))
-            .or_else(|| select::triangle(context, at))
-            .or_else(|| select::set_add(context, at))
-            .or_else(|| select::select_increment_negate(context, at));
+            .or_else(|| arith::shifted_operand(context, at));
+        let found = match context.rules {
+            CombineRules::X86 => addressed.or_else(|| memory::load_fold(context, at)),
+            _ => addressed
+                .or_else(|| arith::multiply_add(context, at))
+                .or_else(|| arith::bitfield(context, at))
+                .or_else(|| select::triangle(context, at))
+                .or_else(|| select::set_add(context, at))
+                .or_else(|| select::select_increment_negate(context, at)),
+        };
         let Some(rewrite) = found else {
             continue;
         };
@@ -252,7 +286,7 @@ fn register_bit(operand: &Operand) -> Option<u64> {
 }
 
 fn is_stack_pointer(operand: &Operand) -> bool {
-    matches!(operand.rendered().as_ref(), "sp" | "raw_sp")
+    matches!(operand.rendered().as_ref(), "sp" | "raw_sp" | "rsp")
 }
 
 fn is_zero_register(operand: &Operand) -> bool {

@@ -180,6 +180,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 924    | LOW      | Overloaded (or `PRIVATE`) `main` is reported as "must declare an entry point named `main`"; the "exactly one" diagnostic is unreachable |
 | [ ]  | 1040   | LOW      | a `PRIVATE FUNC` named like a built-in (`len`) hides the built-in in its file, and the error prints the mangled name |
 | [ ]  | 1220   | LOW      | two directory symlinks to the same directory outside the source root pick their walked name by `read_dir` order (found by bug-920; NEEDS AN OWNER DECISION) |
+| [ ]  | 1153   | MED      | `examples/browser/app` does not build on any target: `TYPE_MEMBER_NOT_VISIBLE` for the `astrings.AttrSpan` constructor, which reaches it only through the `display` package |
 
 ## Globals and initializers
 

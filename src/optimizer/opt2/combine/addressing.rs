@@ -2,9 +2,11 @@
 //! temporary and then dereferenced becomes the access's own addressing mode.
 
 use super::{
-    built, has_only, is_stack_pointer, number, register_bit, text, Context, Family, Rewrite,
+    built, has_only, is_stack_pointer, is_zero_register, number, register_bit, text, Context,
+    Family, Rewrite,
 };
 use crate::arch::ops::CodeOp;
+use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
 /// A single load/store the rules fold into: its size in bytes, its data
@@ -54,8 +56,12 @@ fn access_through<'a>(
     }
     if shape.data == "src" {
         // A data register of `sp` would encode `xzr`; an FP register is fine.
+        // x86-64 has no zero register to store (plan-171-J).
         let data = instruction.operand("src")?;
-        if is_stack_pointer(data) || register_bit(data).is_some_and(|bit| bit & forbidden != 0) {
+        if is_stack_pointer(data)
+            || register_bit(data).is_some_and(|bit| bit & forbidden != 0)
+            || (context.rules == CombineRules::X86 && is_zero_register(data))
+        {
             return None;
         }
     }
@@ -66,8 +72,10 @@ fn access_through<'a>(
 }
 
 /// R1: `add_imm t, b, #k ; M [t, #o]` → `M [b, #o+k]` (and `sub_imm` →
-/// `#o−k`), when the new offset is in the scaled `imm12` window: ≥ 0, a
-/// multiple of the access size `s`, and below `4096·s`. `b` may be `sp`.
+/// `#o−k`), when the new offset is in the access's window — AArch64: the
+/// scaled `imm12`, ≥ 0, a multiple of the access size `s`, and below `4096·s`;
+/// x86-64 (plan-171-J): a `disp32`, 0 to `i32::MAX` (the x86 encoder takes no
+/// negative offset). `b` may be `sp`.
 pub(super) fn offset_fold(context: &Context, at: usize) -> Option<Rewrite> {
     let first = context.at(at)?;
     let sign = match first.op {
@@ -87,7 +95,11 @@ pub(super) fn offset_fold(context: &Context, at: usize) -> Option<Rewrite> {
     let (second, shape) = access_through(context, at + 1, t, t)?;
     let offset = i128::from(number(second, "offset")?) + sign * i128::from(k);
     let size = i128::from(shape.size);
-    if offset < 0 || offset % size != 0 || offset >= 4096 * size {
+    let legal = match context.rules {
+        CombineRules::X86 => (0..=i128::from(i32::MAX)).contains(&offset),
+        _ => offset >= 0 && offset % size == 0 && offset < 4096 * size,
+    };
+    if !legal {
         return None;
     }
     let combined = built(

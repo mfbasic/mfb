@@ -374,6 +374,13 @@ END FUNC
         .instructions
         .iter()
         .map(|i| i.op)
+        // plan-171-J: an x86 indexed access (R2) is a load of the same width.
+        .map(|op| match op {
+            CodeOp::LdrU8Idx => CodeOp::LdrU8,
+            CodeOp::LdrU32Idx => CodeOp::LdrU32,
+            CodeOp::LdrU64Idx => CodeOp::LdrU64,
+            op => op,
+        })
         .filter(|op| matches!(op, CodeOp::LdrU8 | CodeOp::LdrU32 | CodeOp::LdrU64))
         .collect();
     for want in [CodeOp::LdrU8, CodeOp::LdrU64] {
