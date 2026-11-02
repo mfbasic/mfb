@@ -90,15 +90,6 @@ fn located(src: &str) -> Vec<(String, usize, String)> {
         .collect()
 }
 
-/// Rule, line and detail of every TYPE_CALL_ARGUMENT_MISMATCH for `src`.
-fn located_mismatches(src: &str) -> Vec<(String, usize, String)> {
-    check_src_details(src)
-        .into_iter()
-        .filter(|d| d.rule == "TYPE_CALL_ARGUMENT_MISMATCH")
-        .map(|d| (d.rule, d.line, d.detail))
-        .collect()
-}
-
 /// A general built-in that is no predicate (`toString`, `len`) has no callable
 /// type, so passing it as a callback is refused at the identifier, once (bug-915:
 /// the value diagnostic, not the bug-368 mismatch) — not an `Unknown` argument
