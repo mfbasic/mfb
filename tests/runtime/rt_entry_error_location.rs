@@ -185,3 +185,42 @@ END FUNC
     codes.sort();
     assert_eq!(codes, ["Error:    41", "Error:    42"]);
 }
+
+/// bug-1135: the run-time duplicate-key raise of a `Map` literal names the literal's
+/// own line — inline-trapped (`e.source.line`), propagated to a caller's `TRAP`, and
+/// uncaught (the report's `Location:`).
+#[test]
+fn map_literal_collision_reports_the_literal_line() {
+    let (code, stdout, stderr) = run(
+        "map_literal_collision_line",
+        r#"IMPORT io
+FUNC trapped(k AS String) AS Integer
+  LET m = Map OF String TO Integer { k := 1, "a" := 2 } TRAP(e)
+    io::print("inline " & toString(e.source.line))
+    RECOVER Map OF String TO Integer { }
+  END TRAP
+  RETURN len(m)
+END FUNC
+FUNC raw(k AS String) AS Integer
+  LET m = Map OF String TO Integer { k := 1, "a" := 2 }
+  RETURN len(m)
+END FUNC
+FUNC main() AS Integer
+  io::print(toString(trapped("a")))
+  LET n = raw("a") TRAP(e)
+    io::print("caller " & toString(e.source.line))
+    RECOVER -1
+  END TRAP
+  io::print(toString(n))
+  LET top = Map OF String TO Integer { "a" := 1, toString(n) := 2, "-1" := 3 }
+  RETURN len(top)
+END FUNC
+"#,
+    );
+    assert_eq!(stdout, "inline 3\n0\ncaller 10\n-1\n", "{stderr}");
+    assert_eq!(code, 255, "{stderr}");
+    assert!(
+        stderr.contains("Location: src/main.mfb:20:"),
+        "the uncaught raise must name line 20:\n{stderr}"
+    );
+}

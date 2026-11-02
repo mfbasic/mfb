@@ -478,6 +478,7 @@ mod tests {
             NirValue::MapLiteral {
                 type_: ParameterType::map_of(ParameterType::Integer, ParameterType::Integer),
                 entries: vec![(local("map_key"), local("map_value"))],
+                loc: Default::default(),
             },
             NirValue::MemberAccess {
                 target: boxed(local("member_child")),

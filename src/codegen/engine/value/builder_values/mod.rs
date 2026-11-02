@@ -99,12 +99,5 @@ pub(crate) enum EscapingValue {
 
 /// Extract the source location carried by an error-originating NIR value, if any.
 pub(crate) fn value_loc(value: &NirValue) -> Option<NirSourceLoc> {
-    match value {
-        NirValue::Call { loc, .. }
-        | NirValue::CallResult { loc, .. }
-        | NirValue::RuntimeCall { loc, .. }
-        | NirValue::Binary { loc, .. }
-        | NirValue::Unary { loc, .. } => Some(*loc),
-        _ => None,
-    }
+    value.source_loc().copied()
 }

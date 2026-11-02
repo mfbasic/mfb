@@ -862,7 +862,7 @@ impl ToJson for IrValue {
                     values
                 )
             }
-            IrValue::MapLiteral { type_, entries } => {
+            IrValue::MapLiteral { type_, entries, .. } => {
                 let entries = entries
                     .iter()
                     .map(|(key, value)| {

@@ -50,6 +50,25 @@ fn binary_round_trip_over_full_surface() {
     assert!(matches!(owners.get("f"), Some(ResOwner::Float(c)) if c == "files"));
 }
 
+/// bug-1135: a map literal's source location survives the round trip (tag 25), and an
+/// unlocated one keeps tag 16, which a payload written before the field also holds.
+#[test]
+fn binary_round_trip_keeps_a_map_literal_location() {
+    let decoded = decode_binary_repr(&encode_binary_repr(&variant_corpus())).expect("decode");
+    let mut locations = Vec::new();
+    for function in decoded.functions.clone().iter_mut() {
+        for op in function.body.iter_mut() {
+            op.visit_values_mut(&mut |value| {
+                if let IrValue::MapLiteral { loc, .. } = value {
+                    locations.push((loc.line, loc.column));
+                }
+            });
+        }
+    }
+    locations.sort_unstable();
+    assert_eq!(locations, vec![(0, 0), (7, 3)]);
+}
+
 #[test]
 fn binary_round_trip_without_link_tables_is_a_bare_trailer() {
     // A project with no LINK data omits the optional trailer entirely, so the

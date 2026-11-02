@@ -194,7 +194,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1142   | MED      | a worker cancelled because `main` returned still prints its `ErrInterrupted` report (owner: exit-cancelled workers are silent and die ASAP; spec error-model §8.7 needs the exception) |
 | [ ]  | 1035   | MED      | a function's emitted code is quadratic in its fallible statements (every exit path repeats the cleanup) and the compiler holds about 700 bytes per instruction, so 150 inline TRAPs peak at 1.14 GB (what bug-860 left; owner decided: share cleanup tails, which moves goldens, and cut the allocator's memory) |
 | [ ]  | 838    | LOW      | `ErrStackOverflow` carries `source.line = 0`, `source.char = 0` — no usable origin location |
-| [ ]  | 1135   | LOW      | the `ErrInvalidArgument` a colliding non-constant-key `Map` literal raises (bug-847) reports `line 0, char 0`: a map literal carries no source location |
 
 ## Lambdas, native wrappers and function values
 

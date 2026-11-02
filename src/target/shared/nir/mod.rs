@@ -371,6 +371,9 @@ pub(crate) enum NirValue {
     MapLiteral {
         type_: ParameterType,
         entries: Vec<(NirValue, NirValue)>,
+        /// The literal's source location: the origin of its run-time duplicate-key
+        /// `ErrInvalidArgument` (bug-847, bug-1135).
+        loc: NirSourceLoc,
     },
     MemberAccess {
         target: Box<NirValue>,
@@ -449,7 +452,8 @@ impl NirValue {
             | NirValue::CallResult { loc, .. }
             | NirValue::RuntimeCall { loc, .. }
             | NirValue::Binary { loc, .. }
-            | NirValue::Unary { loc, .. } => Some(loc),
+            | NirValue::Unary { loc, .. }
+            | NirValue::MapLiteral { loc, .. } => Some(loc),
             _ => None,
         }
     }
@@ -461,7 +465,8 @@ impl NirValue {
             | NirValue::CallResult { loc, .. }
             | NirValue::RuntimeCall { loc, .. }
             | NirValue::Binary { loc, .. }
-            | NirValue::Unary { loc, .. } => Some(loc),
+            | NirValue::Unary { loc, .. }
+            | NirValue::MapLiteral { loc, .. } => Some(loc),
             _ => None,
         }
     }

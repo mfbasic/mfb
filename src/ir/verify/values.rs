@@ -279,7 +279,7 @@ impl TypeEnv {
                     }
                 }
             }
-            IrValue::MapLiteral { type_, entries } => {
+            IrValue::MapLiteral { type_, entries, .. } => {
                 for (k, v) in entries {
                     self.check_value_depth(k, locals, depth + 1);
                     self.check_value_depth(v, locals, depth + 1);

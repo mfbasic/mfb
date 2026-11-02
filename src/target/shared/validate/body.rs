@@ -800,7 +800,7 @@ pub(super) fn validate_value(
             }
             Ok(())
         }
-        NirValue::MapLiteral { type_, entries } => {
+        NirValue::MapLiteral { type_, entries, .. } => {
             validate_type_name(type_)?;
             for (key, value) in entries {
                 validate_value(
