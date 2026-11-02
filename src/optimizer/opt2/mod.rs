@@ -50,6 +50,7 @@ pub(crate) mod gvn;
 pub(crate) mod ifconv;
 pub(crate) mod indvars;
 pub(crate) mod knownbits;
+pub(crate) mod layout;
 pub(crate) mod licm;
 pub(crate) mod logimm;
 pub(crate) mod lvn;
@@ -258,6 +259,16 @@ pub(crate) fn optimize_mir(
         ifconv::convert(instructions, model, backend.has_conditional_select())
     });
     timed("UCE (MIR)", || uce::eliminate(instructions));
+    // Block layout (L1, plan-188-C) on the stream the removal rows settled:
+    // cold exits move to the tail first (their branches invert), then a
+    // branch around a lone jump inverts. CFG simplification and block merging
+    // below sweep the labels the two strand.
+    timed("Hot/cold splitting", || {
+        layout::place_cold_exits(instructions)
+    });
+    timed("fall-through inversion", || {
+        layout::invert_fallthroughs(instructions)
+    });
     // CFG simplification (L2) tidies what the control-flow rows above leave —
     // no-op conditionals, jumps to returns, duplicate labels — and runs just
     // before merging so a label it removes can let a merge happen.

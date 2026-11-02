@@ -44,6 +44,8 @@
 //!
 //! plan-188-B — checked-operation fusion: `rt_codegen_forms/checked_op_fusion.rs`.
 //!
+//! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
+//!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
 //! prints the same as at `-O0`, where both symbols remain.
@@ -55,6 +57,8 @@ use serde_json::Value;
 
 #[path = "rt_codegen_forms/checked_op_fusion.rs"]
 mod checked_op_fusion;
+#[path = "rt_codegen_forms/cold_exits.rs"]
+mod cold_exits;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 

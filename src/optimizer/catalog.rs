@@ -495,6 +495,28 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::DEAD_STORE_ELIMINATION,
         },
         Row {
+            name: "Hot/cold splitting",
+            level: 1,
+            stage: "MIR",
+            summary: "Moves the code that runs only when something fails — \
+                      building a check's error, leaving after a call that \
+                      failed — out of the way, to the end of the function, \
+                      and flips the branch in front of it, so the path that \
+                      normally runs goes straight on instead of jumping over \
+                      it. Errors, their codes and their locations are \
+                      unchanged.",
+            counter: &stats::COLD_EXITS_PLACED,
+        },
+        Row {
+            name: "Machine block reordering + fall-through inversion",
+            level: 1,
+            stage: "MIR",
+            summary: "A conditional branch around a single jump becomes the \
+                      opposite conditional branch to the jump's destination: \
+                      one instruction and one taken branch fewer.",
+            counter: &stats::FALLTHROUGHS_INVERTED,
+        },
+        Row {
             name: "Basic block merging",
             level: 1,
             stage: "MIR",
