@@ -12,6 +12,13 @@ Found by the bug-staging-27 coordinator in `scripts/test-accept.sh` after mergin
 bug-1141 / bug-1139 (T3 Code probes new loopback ports); mfb-e2's harness fix (`tests/common/loopback_peer.rs`) covers
 the Rust `tests/net` peers, not this MFBASIC golden fixture.
 
+
+## Cause (coordinator, bug-staging-30)
+
+- Rule: a test asserts its own behavior, not the absence of every other process on the machine: the fixture's intent is "an accept with a timeout returns ErrTimeout when no client OF THE TEST connects".
+- Where: `tests/rt-behavior/tcp/bug185_accept_timeout/src/main.mfb` asserts a fresh loopback port stays empty for 200 ms; T3 Code's port probe sometimes connects (1/20 on main).
+- Fix: keep the intent: a connection the test did not make is closed and the accept retried within the remaining deadline (or an equivalent the fixture can express), so the result is ErrTimeout whatever probes arrive; the golden stays `acceptTimedOut=TRUE`. The fixture's golden must not change except if its printed lines change, with proof. Same pattern as bug-1141's fix (mfb-e2, 9cbb59fec), adapted to an MFBASIC fixture.
+
 ## Failing Reproduction
 
 ```

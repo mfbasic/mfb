@@ -37,6 +37,13 @@ References:
 - bug-984 (the macOS twin: PEM buffers and host block leaked by `tls::listen`)
 - bug-864 (found during; its fix added the guarded fail-path key deletion)
 
+
+## Cause (coordinator, bug-staging-30)
+
+- Rule: a builtin's scratch buffers are released at its `done` on every path (bug-984's macOS shape: `HelperScratch` guarded releases), and OS-allocated blocks are freed with their API's free.
+- Where: `src/codegen/builtins/tls/gen_schannel_server.rs` (`emit_read_file` / `emit_pem_to_der` / `lower_tls_listen`): the certificate PEM/DER buffers live only in frame slots and are never released; crypt32 `CRYPT_DECODE_ALLOC_FLAG` results are never `LocalFree`d. bs27-agent-l's bug-864 rewrite removed the key half; the certificate half remains (see its note).
+- Fix: register the remaining buffers as helper scratch released at `done`, and `LocalFree` the decode results once consumed; the failure paths release what they built. Proof: `codegen_helper_scratch_release`'s Schannel `tls.listen` row, and ONE box-206 run of a `tls::listen` + `tls::close` loop under `--debug` (flat arena) - the box run of bug-864's key-store count must stay clean.
+
 ## Failing Reproduction
 
 ```

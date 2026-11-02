@@ -10,6 +10,13 @@ Regression Test: none yet (proposed: a `--debug` arena-balance case in `tests/ru
 
 Found by bs25-agent-c while fixing bug-847 (measured, `--debug` arena report).
 
+
+## Cause (coordinator, bug-staging-30)
+
+- Rule: a trapped expression frees every block it allocates, on the success and the RECOVER path, exactly as the same untrapped binding and a trapped fallible call do (scope ownership; `mfb spec memory`).
+- Where: the heap-`Result` path for a `Checked` value whose payload owns a graph (`lower_checked_value` with `RawSuccessBlock::OwnedElsewhere`, `materialize_current_result` in `src/codegen/memory/arena/builder_arena_transfer/result.rs`, then `ResultValue` into `$trap_val`): measured 2 leaked blocks per element (doc). Which drop is missing is not yet proven: count `_mfb_rt_graph_drop` against the copies first.
+- Fix: whichever owner is skipping its graph drop (the Result's inlined payload children when `$trap_res` is freed, or the literal's pending temp freed shallow) drops by the type's own drop, in the place ownership says; no per-literal-kind case. The doc's two repros (List literal of a recursive record, constant-key Map literal) end with allocs == frees, live 0.
+
 ## Failing Reproduction
 
 ```

@@ -43,8 +43,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
 * Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
-* Phase 11 (bug-staging-30): 1201 and 1220 (owner rulings 2026-11-01) plus the next MED rows in table order; list fixed
-  when its Cause notes are written.
+* **Phase 11 (bug-staging-30, list fixed 2026-11-01):** 1201, 1220 (owner rulings), then this run's leftovers by owner
+  choice: 1134, 1135, 1150, 1148. Nothing else joins it.
+* Phase 12 (next): the next MED rows in table order (1035, 915, 1100, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
