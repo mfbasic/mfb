@@ -14,8 +14,8 @@ impl<'a> Walker<'a> {
             HirExpression::String(_)
             | HirExpression::Number(_)
             | HirExpression::Scalar(_)
-            | HirExpression::Boolean(_)
-            | HirExpression::Identifier(_) => {}
+            | HirExpression::Boolean(_) => {}
+            HirExpression::Identifier(_) => self.check_builtin_value(expression, locals),
             HirExpression::Binary {
                 left,
                 operator,
@@ -369,19 +369,30 @@ impl<'a> Walker<'a> {
         line: usize,
         locals: &HashMap<String, ParameterType>,
     ) {
+        // An argument that is a built-in named as a value is reported at the
+        // identifier (`check_builtin_value`); with no value there, the call
+        // has no argument types to select an overload by, and is not reported
+        // again as a mismatch.
+        if normalized
+            .iter()
+            .any(|argument| self.types_from_builtin_non_value(argument, locals))
+        {
+            return;
+        }
         let registry = crate::codegen::registry::registry();
         let arg_types: Vec<ParameterType> = normalized
             .iter()
             .map(|argument| self.type_of(argument, locals).without_state())
             .collect();
-        // A bare general built-in (`len(toString)`) has no value type, so lowering
-        // types it `Unknown`; name it as written, as the package path does
-        // (`bare_builtin_misfit`), rather than report "(Unknown)".
+        // A bare general built-in predicate (`len(isEven)`) has no value type
+        // of its own, so lowering types it `Unknown`; name it as written, as
+        // the package path does (`bare_builtin_misfit`), rather than report
+        // "(Unknown)".
         let names: Vec<String> = arg_types
             .iter()
             .zip(normalized)
             .map(
-                |(type_, argument)| match (type_, self.bare_general_builtin(argument, locals)) {
+                |(type_, argument)| match (type_, self.bare_builtin_predicate(argument, locals)) {
                     (ParameterType::Unknown, Some(name)) => name.to_string(),
                     _ => type_.name().into_owned(),
                 },
@@ -427,14 +438,10 @@ impl<'a> Walker<'a> {
         if registry.owning_package(canonical) == Some("collections") {
             // A bare general built-in predicate in the callback position
             // (bug-368): its type derives from the list's element type, and the
-            // diagnostic quotes the predicate's NAME.
-            //
-            // A general built-in that is no predicate at all (`toString`, `len`)
-            // takes this path too: it has no callable type to derive, so the call
-            // is the same mismatch naming it, not an `Unknown` argument the
-            // member's callback parameter silently absorbs.
+            // diagnostic quotes the predicate's NAME. (A built-in that is no
+            // predicate at all is no value, reported at the identifier.)
             if crate::codegen::registry::callback_member(canonical) && normalized.len() == 2 {
-                if let Some(predicate) = self.bare_general_builtin(normalized[1], locals) {
+                if let Some(predicate) = self.bare_builtin_predicate(normalized[1], locals) {
                     let collection = arg_types[0].clone();
                     // plan-111-C: the typed twin, so the predicate type is a
                     // `Func` rather than a `format!`ed spelling.
@@ -595,13 +602,48 @@ impl<'a> Walker<'a> {
         }
     }
 
-    /// A bare general built-in named as a value (`isEven`, `toString` written
-    /// where a callable is expected) that no local, global or declared
-    /// function shadows. Lowering types such a name only through the callable
-    /// type its position expects (`builtin_function_id_for_type`), so on its
-    /// own it is `Unknown` — which every compatibility check accepts. The
-    /// shape pass therefore judges it by [`Self::bare_builtin_fits`] instead.
-    pub(super) fn bare_general_builtin<'e>(
+    /// TYPE_UNKNOWN_VALUE, the built-in-as-value form (bug-915, bug-1260): only
+    /// the general `is*` predicates are built-in values. Every identifier in a
+    /// value position reaches this arm, so an argument, an assignment, a
+    /// constructor field, a collection element, a binding initializer and a
+    /// `RETURN` value are all judged here, once.
+    ///
+    /// Erased fact: lowering resolves a name that is no local, function, global
+    /// or package constant to an `IrValue::Local` that no bind introduces, under
+    /// the spelling written (`o.print` after `IMPORT io AS o`); the IR keeps
+    /// neither the import binding nor that the name was a built-in, so native
+    /// lowering met it as the unlocated `NIR local reference '…' does not
+    /// resolve`.
+    fn check_builtin_value(
+        &mut self,
+        expression: &HirExpression,
+        locals: &HashMap<String, ParameterType>,
+    ) {
+        let Some(name) = self.builtin_named_as_value(expression, locals) else {
+            return;
+        };
+        if crate::codegen::builtins::general::builtin_function_id(name).is_some() {
+            // A predicate is a value; whether its `FUNC(E) AS Boolean` fits the
+            // slot is the typing `bare_builtin_fits` and `checker_types_unknown`
+            // apply where the expectation is known.
+            return;
+        }
+        let name = crate::internal_name::display_name(name);
+        self.emit(
+            "TYPE_UNKNOWN_VALUE",
+            format!(
+                "Built-in `{name}` is not a value; only the `is*` predicates can be named as values. Wrap the call in a LAMBDA."
+            ),
+            self.current_line,
+        );
+    }
+
+    /// A built-in named as a value (`isEven`, `toString`, `io::print` written
+    /// where a value is expected) that no local, global or declared function
+    /// shadows: any registry built-in, qualified, aliased or bare, read through
+    /// this file's import bindings. A package constant (`math::pi`,
+    /// `vector::zeroFloat3`) is an ordinary value, not a built-in function.
+    pub(super) fn builtin_named_as_value<'e>(
         &self,
         expression: &'e HirExpression,
         locals: &HashMap<String, ParameterType>,
@@ -609,11 +651,29 @@ impl<'a> Walker<'a> {
         let HirExpression::Identifier(name) = expression else {
             return None;
         };
+        let canonical = self.canonical_callee(name);
         let shadowed = locals.contains_key(name)
-            || self.functions.contains_key(name)
-            || self.context.binding_type(name).is_some();
-        (!shadowed && crate::codegen::builtins::general::is_general_call(name))
-            .then_some(name.as_str())
+            || [name, &canonical].into_iter().any(|spelling| {
+                self.functions.contains_key(spelling)
+                    || self.context.binding_type(spelling).is_some()
+            })
+            || builtins::is_package_constant(&canonical);
+        (!shadowed && builtins::is_builtin_call(&canonical)).then_some(name.as_str())
+    }
+
+    /// A general built-in predicate named as a value (`isEven` written where a
+    /// callable is expected). Lowering types it only through the callable
+    /// type its position expects (`builtin_predicate_ref_type`), so on its
+    /// own it is `Unknown` — which every compatibility check accepts. The
+    /// shape pass therefore judges it by [`Self::bare_builtin_fits`] instead.
+    /// Any other built-in is no value at all ([`Self::check_builtin_value`]).
+    pub(super) fn bare_builtin_predicate<'e>(
+        &self,
+        expression: &'e HirExpression,
+        locals: &HashMap<String, ParameterType>,
+    ) -> Option<&'e str> {
+        self.builtin_named_as_value(expression, locals)
+            .filter(|name| crate::codegen::builtins::general::builtin_function_id(name).is_some())
     }
 
     /// Whether the bare general built-in `name` can stand where `expected` is
@@ -631,12 +691,12 @@ impl<'a> Walker<'a> {
             .is_some_and(|predicate| self.compatible(expected, &predicate))
     }
 
-    /// The argument spellings of a registry built-in call in which a bare
-    /// general built-in stands where its parameter's type — read in lowering's
-    /// `call_argument_expected_type` order — is not one it can take, each
-    /// misfit spelled by its NAME as the bug-368 mismatch spells a predicate;
-    /// `None` when every such argument fits. `collections::reduce(xs, 0,
-    /// toString)` is the mismatch `filter(xs, toString)` is, not an `Unknown`
+    /// The argument spellings of a registry built-in call in which a general
+    /// built-in predicate stands where its parameter's type — read in
+    /// lowering's `call_argument_expected_type` order — is not one it can
+    /// take, each misfit spelled by its NAME as the bug-368 mismatch spells a
+    /// predicate; `None` when every such argument fits. `collections::reduce(xs,
+    /// 0, isEven)` is the mismatch `filter(xs, isEmpty)` is, not an `Unknown`
     /// callback the call silently accepts.
     fn bare_builtin_misfit(
         &self,
@@ -651,7 +711,7 @@ impl<'a> Walker<'a> {
             .collect();
         let mut misfit = false;
         for (index, argument) in normalized.iter().enumerate() {
-            let Some(name) = self.bare_general_builtin(argument, locals) else {
+            let Some(name) = self.bare_builtin_predicate(argument, locals) else {
                 continue;
             };
             let expected = builtins::argument_types_typed(canonical)

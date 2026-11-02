@@ -1153,6 +1153,10 @@ name = "rt_monomorph_diagnostic_order"
 path = "tests/runtime/rt_monomorph_diagnostic_order.rs"
 
 [[test]]
+name = "rt_builtin_value_position"
+path = "tests/runtime/rt_builtin_value_position.rs"
+
+[[test]]
 name = "rt_imported_type_name_collision"
 path = "tests/runtime/rt_imported_type_name_collision.rs"
 

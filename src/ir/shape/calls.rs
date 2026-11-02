@@ -404,10 +404,11 @@ impl<'a> Walker<'a> {
 
     /// How a user-call argument that does not fit its parameter is spelled in
     /// the mismatch, or `None` when it fits: its type by `expression_compatible`,
-    /// except that a bare general built-in named as a value is judged by
+    /// except that a general built-in predicate named as a value is judged by
     /// [`Self::bare_builtin_fits`] and spelled by its NAME — its own type is
-    /// `Unknown`, which fits anything, so `useP(toString)` used to pass here and
-    /// fail in native lowering.
+    /// `Unknown`, which fits anything, so `useP(isEmpty)` used to pass here and
+    /// fail in native lowering. (Any other built-in is reported at the
+    /// identifier itself, `check_builtin_value`.)
     fn argument_misfit(
         &self,
         expected: &ParameterType,
@@ -415,7 +416,7 @@ impl<'a> Walker<'a> {
         argument: &HirExpression,
         locals: &HashMap<String, ParameterType>,
     ) -> Option<String> {
-        if let Some(name) = self.bare_general_builtin(argument, locals) {
+        if let Some(name) = self.bare_builtin_predicate(argument, locals) {
             return (!self.bare_builtin_fits(name, expected)).then(|| name.to_string());
         }
         (!self.expression_compatible(expected, actual, argument))
@@ -466,6 +467,12 @@ impl<'a> Walker<'a> {
         locals: &HashMap<String, ParameterType>,
         expected: Option<&ParameterType>,
     ) -> bool {
+        // A built-in named as a value is reported at the identifier
+        // (`check_builtin_value`); a value it leaves untyped is not reported
+        // again as the value it fails to be.
+        if self.types_from_builtin_non_value(value, locals) {
+            return false;
+        }
         match value {
             HirExpression::Trapped { expression, .. } => {
                 return self.checker_types_unknown(expression, locals, expected);
@@ -566,6 +573,62 @@ impl<'a> Walker<'a> {
             lower::expression_type(value, locals, &self.context),
             None | Some(ParameterType::Unknown)
         )
+    }
+
+    /// Whether `value`'s type is derived from a built-in named as a value that
+    /// is no value (`toString`, `[toString]`, `toString & "x"`): an identifier
+    /// [`Self::check_builtin_value`] reports, reached through the
+    /// sub-expressions a value's type is computed from — a generic built-in
+    /// call's result type is computed from its arguments
+    /// (`collections::filter(xs, toString)`). A constructor or lambda types by
+    /// its own declaration, so its operands are not followed.
+    pub(super) fn types_from_builtin_non_value(
+        &self,
+        value: &HirExpression,
+        locals: &HashMap<String, ParameterType>,
+    ) -> bool {
+        match value {
+            HirExpression::Identifier(_) => {
+                self.builtin_named_as_value(value, locals).is_some()
+                    && self.bare_builtin_predicate(value, locals).is_none()
+            }
+            HirExpression::ListLiteral(elements) | HirExpression::SetLiteral { elements, .. } => {
+                elements
+                    .iter()
+                    .any(|element| self.types_from_builtin_non_value(element, locals))
+            }
+            HirExpression::MapLiteral { entries, .. } => entries.iter().any(|(key, value)| {
+                self.types_from_builtin_non_value(key, locals)
+                    || self.types_from_builtin_non_value(value, locals)
+            }),
+            HirExpression::Binary { left, right, .. } => {
+                self.types_from_builtin_non_value(left, locals)
+                    || self.types_from_builtin_non_value(right, locals)
+            }
+            HirExpression::Unary { operand, .. } => {
+                self.types_from_builtin_non_value(operand, locals)
+            }
+            HirExpression::MemberAccess { target, .. }
+            | HirExpression::WithUpdate { target, .. } => {
+                self.types_from_builtin_non_value(target, locals)
+            }
+            HirExpression::Trapped { expression, .. } => {
+                self.types_from_builtin_non_value(expression, locals)
+            }
+            HirExpression::Call { arguments, .. } => {
+                arguments.iter().any(|argument| match argument {
+                    HirCallArg::Positional(value) | HirCallArg::Named { value, .. } => {
+                        self.types_from_builtin_non_value(value, locals)
+                    }
+                })
+            }
+            HirExpression::String(_)
+            | HirExpression::Number(_)
+            | HirExpression::Scalar(_)
+            | HirExpression::Boolean(_)
+            | HirExpression::Lambda { .. }
+            | HirExpression::Constructor { .. } => false,
+        }
     }
 
     /// Whether the checker typed a `T[…]` constructor: the three built-in
