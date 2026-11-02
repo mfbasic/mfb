@@ -1,14 +1,43 @@
+IMPORT datetime
 IMPORT net
 IMPORT tcp
 IMPORT io
+
+' bug-1240: another local process (a port probe) may connect to this fresh
+' loopback port before the test's own client does. A connection is the test's
+' only when its peer's port is the client's local port; any other is closed and the
+' accept tried again.
+FUNC acceptClient(server AS tcp::Listener, clientPort AS Integer) AS RES tcp::Socket
+  RES conn = tcp::accept(server)
+  IF tcp::remoteAddress(conn).port = clientPort THEN
+    RETURN conn
+  END IF
+  tcp::close(conn)
+  RETURN acceptClient(server, clientPort)
+END FUNC
+
+' The bounded form: the same retry within one deadline (monotonic nanoseconds),
+' each accept bounded by what is left of it.
+FUNC acceptClientWithin(server AS tcp::Listener, clientPort AS Integer, deadline AS Integer) AS RES tcp::Socket
+  MUT remainingMs AS Integer = toInt((deadline - datetime::monotonicNanos()) DIV 1000000)
+  IF remainingMs < 0 THEN
+    remainingMs = 0
+  END IF
+  RES conn = tcp::accept(server, remainingMs)
+  IF tcp::remoteAddress(conn).port = clientPort THEN
+    RETURN conn
+  END IF
+  tcp::close(conn)
+  RETURN acceptClientWithin(server, clientPort, deadline)
+END FUNC
 
 FUNC main AS Integer
   RES server = tcp::listen("127.0.0.1", 0)
   LET bound = tcp::localAddress(server)
   RES c1 = tcp::connect("127.0.0.1", bound.port)
   RES c2 = tcp::connect("127.0.0.1", bound.port)
-  RES conn1 = tcp::accept(server)
-  RES conn2 = tcp::accept(server, 5000)
+  RES conn1 = acceptClient(server, tcp::localAddress(c1).port)
+  RES conn2 = acceptClientWithin(server, tcp::localAddress(c2).port, datetime::monotonicNanos() + 5000000000)
   io::print("accepted two")
   RETURN 0
 END FUNC

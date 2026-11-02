@@ -34,6 +34,19 @@ FUNC acceptZeroTimeoutIgnoringProbes(server AS tcp::Listener) AS Integer
   RETURN result
 END FUNC
 
+' bug-1240: another local process (a port probe) may connect to this fresh
+' loopback port before the test's own client does. A connection is the test's
+' only when its peer's port is the client's local port; any other is closed and the
+' accept tried again.
+FUNC acceptClient(server AS tcp::Listener, clientPort AS Integer) AS RES tcp::Socket
+  RES conn = tcp::accept(server)
+  IF tcp::remoteAddress(conn).port = clientPort THEN
+    RETURN conn
+  END IF
+  tcp::close(conn)
+  RETURN acceptClient(server, clientPort)
+END FUNC
+
 ' accept(server, -1) -> ErrInvalidArgument.
 FUNC acceptNegativeInvalid(server AS tcp::Listener) AS Integer
   RES s = tcp::accept(server, -1)
@@ -64,7 +77,7 @@ FUNC main AS Integer
 
   ' Omitted timeout blocks until a client arrives; connect first so it returns.
   RES client = tcp::connect("127.0.0.1", bound.port)
-  RES conn = tcp::accept(server)
+  RES conn = acceptClient(server, tcp::localAddress(client).port)
   io::print("accept-omit ok")
   tcp::close(conn)
   tcp::close(client)
