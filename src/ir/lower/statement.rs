@@ -239,18 +239,8 @@ fn lower_statement_inner(
             // `IMPORT pkg AS p` it reaches here as `p.Name`. The CANONICAL
             // spelling is what `ir::package::apply_package_identity` rewrites to
             // the merged definition, so resolve the alias before emitting.
-            let canonical_name = canonical_import_name(name, context);
-            let target = if locals.contains_key(name) || context.binding_types.contains_key(name) {
-                name.clone()
-            } else if context.binding_types.contains_key(&canonical_name) {
-                canonical_name
-            } else {
-                name.clone()
-            };
-            let expected = locals
-                .get(&target)
-                .or_else(|| context.binding_types.get(&target))
-                .cloned();
+            let target = assignment_target(name, locals, context);
+            let expected = assignment_expected_type(name, locals, context);
             let lowered = lower_expression_with_expected(value, expected.as_ref(), locals, context);
             if locals.contains_key(&target) {
                 vec![IrOp::Assign {
@@ -339,13 +329,7 @@ fn lower_statement_inner(
                     }
                 }
             }
-            let resource_type = locals
-                .get(resource)
-                .or_else(|| context.binding_types.get(resource))
-                .cloned();
-            // plan-106-C: `ParameterType::state` splits the ` STATE T` clause out
-            // structurally, so this no longer renders the type to read it back.
-            let state_type = resource_type.as_ref().and_then(ParameterType::state);
+            let state_type = state_assign_expected_type(resource, locals, context);
             let lowered =
                 lower_expression_with_expected(value, state_type.as_ref(), locals, context);
             vec![IrOp::StateAssign {
@@ -913,4 +897,52 @@ pub(in crate::ir) fn match_expression_type(
 ) -> Option<ParameterType> {
     // Call scrutinees auto-unwrap, so the scrutinee has its value's type.
     expression_type(expression, locals, context)
+}
+
+/// The binding an assignment `name = …` writes: a local or top-level binding by the
+/// name written, else (bug-551) an imported package's `EXPORT MUT` by its CANONICAL
+/// `pkg.Name` — the spelling `ir::package::apply_package_identity` rewrites to the
+/// merged definition, so an aliased import resolves before emitting.
+fn assignment_target(
+    name: &str,
+    locals: &HashMap<String, ParameterType>,
+    context: &LowerContext<'_>,
+) -> String {
+    let canonical_name = canonical_import_name(name, context);
+    if locals.contains_key(name) || context.binding_types.contains_key(name) {
+        name.to_string()
+    } else if context.binding_types.contains_key(&canonical_name) {
+        canonical_name
+    } else {
+        name.to_string()
+    }
+}
+
+/// The type an assignment `name = value` lowers its value against: the target
+/// binding's. Shared with the shape pass, which judges a predicate named as the
+/// value by it (bug-1270).
+pub(in crate::ir) fn assignment_expected_type(
+    name: &str,
+    locals: &HashMap<String, ParameterType>,
+    context: &LowerContext<'_>,
+) -> Option<ParameterType> {
+    let target = assignment_target(name, locals, context);
+    locals
+        .get(&target)
+        .or_else(|| context.binding_types.get(&target))
+        .cloned()
+}
+
+/// The type a `resource.state = value` lowers its value against: the resource's
+/// `STATE` type. plan-106-C: `ParameterType::state` splits the ` STATE T` clause out
+/// structurally, so this does not render the type to read it back.
+pub(in crate::ir) fn state_assign_expected_type(
+    resource: &str,
+    locals: &HashMap<String, ParameterType>,
+    context: &LowerContext<'_>,
+) -> Option<ParameterType> {
+    locals
+        .get(resource)
+        .or_else(|| context.binding_types.get(resource))
+        .and_then(ParameterType::state)
 }

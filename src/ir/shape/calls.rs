@@ -112,12 +112,13 @@ impl<'a> Walker<'a> {
                     // `ir::verify`'s `check_argument_state_agreement`, as for
                     // a declared FUNC; the resource itself is compared here.
                     let expected = &expected.without_state();
-                    if let Some(actual) = self.argument_misfit(expected, &actual, value, locals) {
+                    if !self.expression_compatible(expected, &actual, value) {
                         self.emit(
                             "TYPE_CALL_ARGUMENT_MISMATCH",
                             format!(
-                                "Argument {} for `{callee}` has type {actual}, expected {}.",
+                                "Argument {} for `{callee}` has type {}, expected {}.",
                                 index + 1,
+                                actual.name(),
                                 expected.name()
                             ),
                             line,
@@ -384,14 +385,13 @@ impl<'a> Walker<'a> {
                         continue;
                     };
                     let actual = self.type_of(argument, locals).without_state();
-                    if let Some(actual) =
-                        self.argument_misfit(&params[index].type_, &actual, argument, locals)
-                    {
+                    if !self.expression_compatible(&params[index].type_, &actual, argument) {
                         self.emit(
                             "TYPE_CALL_ARGUMENT_MISMATCH",
                             format!(
-                                "Argument {} for `{callee}` has type {actual}, expected {}.",
+                                "Argument {} for `{callee}` has type {}, expected {}.",
                                 index + 1,
+                                actual.name(),
                                 params[index].type_.name()
                             ),
                             line,
@@ -400,27 +400,6 @@ impl<'a> Walker<'a> {
                 }
             }
         }
-    }
-
-    /// How a user-call argument that does not fit its parameter is spelled in
-    /// the mismatch, or `None` when it fits: its type by `expression_compatible`,
-    /// except that a general built-in predicate named as a value is judged by
-    /// [`Self::bare_builtin_fits`] and spelled by its NAME — its own type is
-    /// `Unknown`, which fits anything, so `useP(isEmpty)` used to pass here and
-    /// fail in native lowering. (Any other built-in is reported at the
-    /// identifier itself, `check_builtin_value`.)
-    fn argument_misfit(
-        &self,
-        expected: &ParameterType,
-        actual: &ParameterType,
-        argument: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
-    ) -> Option<String> {
-        if let Some(name) = self.bare_builtin_predicate(argument, locals) {
-            return (!self.bare_builtin_fits(name, expected)).then(|| name.to_string());
-        }
-        (!self.expression_compatible(expected, actual, argument))
-            .then(|| actual.name().into_owned())
     }
 
     /// A builtin argument-type rejection after which the checker typed the
@@ -442,10 +421,9 @@ impl<'a> Walker<'a> {
         name: &str,
         value: &HirExpression,
         locals: &HashMap<String, ParameterType>,
-        expected: Option<&ParameterType>,
         line: usize,
     ) {
-        if self.checker_types_unknown(value, locals, expected) {
+        if self.checker_types_unknown(value, locals) {
             self.emit(
                 "TYPE_UNKNOWN_VALUE",
                 format!("Initializer for binding `{name}` does not have a known type."),
@@ -465,7 +443,6 @@ impl<'a> Walker<'a> {
         &self,
         value: &HirExpression,
         locals: &HashMap<String, ParameterType>,
-        expected: Option<&ParameterType>,
     ) -> bool {
         // A built-in named as a value is reported at the identifier
         // (`check_builtin_value`); a value it leaves untyped is not reported
@@ -475,25 +452,29 @@ impl<'a> Walker<'a> {
         }
         match value {
             HirExpression::Trapped { expression, .. } => {
-                return self.checker_types_unknown(expression, locals, expected);
+                return self.checker_types_unknown(expression, locals);
             }
-            // A bare general built-in predicate in a value position types from
-            // the expectation (`LET f AS FUNC(Integer) AS Boolean = isEven`,
-            // bug-368) — lowering's seam has no expectation to type it by.
-            HirExpression::Identifier(name)
-                if crate::codegen::builtins::general::builtin_function_id(name).is_some() =>
+            // A bare general built-in predicate types from its slot
+            // (`LET f AS FUNC(Integer) AS Boolean = isEven`, bug-368), which
+            // lowering's seam has no expectation for; the identifier rule
+            // judged it against that slot and refused it there if it does not
+            // fit (bug-1270), so it is never the value it fails to be.
+            HirExpression::Identifier(_)
+                if self.bare_builtin_predicate(value, locals).is_some() =>
             {
-                if let Some(ParameterType::Func(params, returns, _)) = expected {
-                    if params.len() == 1
-                        && **returns == ParameterType::Boolean
-                        && crate::codegen::builtins::general::filter_predicate_type_typed(
-                            name, &params[0],
-                        )
-                        .is_some()
-                    {
-                        return false;
-                    }
-                }
+                return false;
+            }
+            // A list literal is typed by its slot's element type, else by its
+            // first element (`lower_expression_unwrapped`); a first element that
+            // is a bare predicate is typed by that slot or refused at the
+            // identifier, as a bare predicate is
+            // (`LET fs AS List OF FUNC(Integer) AS Boolean = [isEven, isOdd]`).
+            HirExpression::ListLiteral(elements)
+                if elements
+                    .first()
+                    .is_some_and(|first| self.bare_builtin_predicate(first, locals).is_some()) =>
+            {
+                return false;
             }
             HirExpression::Constructor { type_, .. } => return !self.constructor_typed(type_),
             HirExpression::WithUpdate { target, .. } => {
@@ -589,8 +570,11 @@ impl<'a> Walker<'a> {
     ) -> bool {
         match value {
             HirExpression::Identifier(_) => {
-                self.builtin_named_as_value(value, locals).is_some()
-                    && self.bare_builtin_predicate(value, locals).is_none()
+                (self.builtin_named_as_value(value, locals).is_some()
+                    && self.bare_builtin_predicate(value, locals).is_none())
+                    || self
+                        .refused_predicates
+                        .contains(&(value as *const HirExpression as usize))
             }
             HirExpression::ListLiteral(elements) | HirExpression::SetLiteral { elements, .. } => {
                 elements

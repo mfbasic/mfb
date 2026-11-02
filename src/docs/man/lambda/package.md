@@ -125,7 +125,10 @@ when the callback has to be a function value.
 - Capturing a thread's worker view (`ThreadWorker`), directly or inside a
   record.
 - Using a built-in function as a value, other than the `is*` checks
-  (`collections::filter(nums, isEven)` works). `toString`, `len` or
+  (`collections::filter(nums, isEven)` works). An `is*` check is a value only
+  where a `FUNC(E) AS Boolean` it accepts is expected: `isEven` where a
+  `FUNC(String) AS Integer` is expected, or in `LET f = isEven` with no type
+  written, is `TYPE_UNKNOWN_VALUE`. `toString`, `len` or
   `io::print` passed, assigned or stored where a function is expected is
   `TYPE_UNKNOWN_VALUE`; wrap the call in a lambda instead:
   `collections::forEach(names, LAMBDA(s AS String) -> io::print(s))`.

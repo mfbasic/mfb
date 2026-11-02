@@ -192,14 +192,22 @@ function (including a user override of the name), a global and a package
 constant (`math::pi`) are ordinary values and are not built-ins here.
 [[src/ir/shape/expressions.rs:check_builtin_value]] [[src/ir/shape/expressions.rs:builtin_named_as_value]] [[src/ir/shape/calls.rs:types_from_builtin_non_value]]
 
-A predicate named as an argument whose parameter's callable type it does not
-fit (`isEmpty` where `FUNC(Integer) AS Boolean` is expected, `isEven` where the
-slot is not a unary callable) is `TYPE_CALL_ARGUMENT_MISMATCH` on the call,
-spelling that argument by its name where a type would stand: "has type isEmpty,
-expected FUNC(Integer) AS Boolean" at a declared function or function value,
-"argument type(s) (Integer, isEmpty)" at a built-in such as
-`collections::filter`.
-[[src/ir/shape/expressions.rs:bare_builtin_fits]] [[src/ir/shape/expressions.rs:bare_builtin_misfit]] [[src/ir/shape/calls.rs:argument_misfit]]
+A predicate is a value only where its `FUNC(E) AS Boolean` fits the type its
+position expects — the type lowering gives that position: a parameter's (a
+declared function, a function value, or a built-in's slot, including the
+element-typed callback of a higher-order collection member), an assignment
+target's, a record-constructor or `WITH` field's, a collection literal's
+element, key or value type, a binding's declared type, a parameter default's
+parameter type, the function's return type. Where it does not fit, or the
+position expects no type (`LET f = isEven`), the predicate is `TYPE_UNKNOWN_VALUE`
+at that line, reported once and at the identifier, in every value position:
+"Built-in `isEmpty` is a value only as `FUNC(E) AS Boolean` over an element type
+`E` it accepts; here a `FUNC(Integer) AS Boolean` is expected." (or "…; no callable
+type is expected here."). The fit is lowering's own question
+(`builtin_predicate_ref_type`), asked of the expectation lowering hands that
+position, so a predicate the front end accepts is one lowering types. The call,
+binding or `RETURN` it stands in is not reported again.
+[[src/ir/shape/expressions.rs:check_builtin_value]] [[src/ir/shape/expressions.rs:walk_expecting]] [[src/ir/lower/call_args.rs:call_argument_expectations]]
 
 A call through a function value supplies every parameter **positionally**.
 Declaration defaults are not retained, and missing arguments are

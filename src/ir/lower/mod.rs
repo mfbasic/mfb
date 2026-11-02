@@ -25,9 +25,12 @@ mod literal_retype;
 mod statement;
 mod trap_hoist;
 mod typing;
+pub(super) use call_args::call_argument_expectations;
 use call_args::*;
+pub(crate) use captures::lambda_captured_names;
 use captures::*;
 use concat_fold::*;
+pub(super) use construct::constructor_fields;
 use construct::*;
 pub(super) use decls::function_return_type;
 use decls::*;
@@ -37,12 +40,15 @@ use statement::*;
 use trap_hoist::*;
 use typing::*;
 // `ir::tests` (`type_inference_and_named_arguments.rs`) reaches `default_kind` as `lower::default_kind`.
-pub(crate) use captures::lambda_captured_names;
 #[cfg(test)]
 pub(super) use decls::default_kind;
+pub(super) use expression::{
+    builtin_predicate_ref_type, map_literal_entry_expectations, with_update_field_type,
+};
 pub(super) use literal_retype::literal_retyped_argument_types;
 pub(super) use statement::{
-    collection_iteration_type, make_temp_local_name, match_case_binding, match_expression_type,
+    assignment_expected_type, collection_iteration_type, make_temp_local_name, match_case_binding,
+    match_expression_type, state_assign_expected_type,
 };
 pub(super) use typing::{expression_type, lambda_param_type};
 

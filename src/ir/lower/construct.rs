@@ -287,6 +287,30 @@ fn union_converter(
     name
 }
 
+/// The type a constructor `TypeName[...]` builds (its import alias made canonical)
+/// and that type's fields, in declaration order: a record's, or a union variant's.
+/// `None` when the type is no record lowering knows (a built-in nominal), which has
+/// no fields to name. One lookup for lowering and for the shape pass's
+/// "is this a field of the record" question (bug-1250), so the two cannot disagree.
+pub(in crate::ir) fn constructor_fields<'a>(
+    constructor_type: &ParameterType,
+    context: &LowerContext<'a>,
+) -> (ParameterType, Option<&'a Vec<IrField>>) {
+    // plan-111-B: `canonical_import_type` rewrites the import ALIAS on the head
+    // nominal STRUCTURALLY, so the result needs no re-classification — the
+    // name-domain form had to render, edit the spelling and `parse` it back so a
+    // user generic came out a `UserOf` rather than an opaque nominal.
+    let canonical_type = canonical_import_type(constructor_type, context);
+    let index: &'a TypeIndex = context.type_index;
+    let fields = index
+        .records
+        .get(&canonical_type)
+        .or_else(|| index.records.get(constructor_type))
+        .or_else(|| index.variant_fields.get(&canonical_type))
+        .or_else(|| index.variant_fields.get(constructor_type));
+    (canonical_type, fields)
+}
+
 /// The constructor's arguments in field order, and the indices of the fields a
 /// by-field constructor leaves out (each filled with its type's default; bug-1021).
 /// The verifier refuses a left-out field whose type has no default at the
@@ -315,15 +339,10 @@ pub(super) fn lower_constructor_args(
     {
         // bug-1021: a by-field constructor may name SOME of the fields; each field it
         // leaves out takes its default — the value an uninitialized `MUT x AS T`
-        // holds. That only applies when every name written IS a field: a stray name
-        // keeps today's diagnostics (the arity and argument mismatches), not a
-        // silent default for the field it was meant to be. A field with no default
-        // is refused at the constructor by the verifier, which reads `omitted`).
-        let names_a_field = |name: &str| fields.iter().any(|field| field.name == name);
-        let every_name_is_a_field = arguments.iter().all(|argument| match argument {
-            HirConstructorArg::Named { name, .. } => names_a_field(name),
-            HirConstructorArg::Positional(_) => false,
-        });
+        // holds. A field with no default is refused at the constructor by the
+        // verifier, which reads `omitted`. A name that is no field of the record is
+        // refused by name by the shape pass (TYPE_UNKNOWN_FIELD, bug-1250), the
+        // question a `.` read and a `WITH` update ask, so it lowers to nothing here.
         let mut args = Vec::with_capacity(fields.len());
         let mut omitted = Vec::new();
         for field in fields {
@@ -338,14 +357,12 @@ pub(super) fn lower_constructor_args(
                     locals,
                     context,
                 )),
-                None if every_name_is_a_field => {
+                None => {
                     // `args.len()` is this field's index: every field before it
-                    // pushed exactly one argument (the stray-name case never
-                    // reaches here).
+                    // pushed exactly one argument.
                     omitted.push(args.len() as u32);
                     args.push(omitted_field_default(record_type, field, context));
                 }
-                None => {}
             }
         }
         return (args, omitted);
