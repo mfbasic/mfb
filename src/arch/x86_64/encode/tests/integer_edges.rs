@@ -49,14 +49,14 @@ fn zero_stores_through_a_low_base_carry_no_rex_prefix() {
             "str_u32",
             &[("src", "xzr"), ("base", "rax"), ("offset", "8")]
         ),
-        [0xC7, 0x80, 8, 0, 0, 0, 0, 0, 0, 0]
+        [0xC7, 0x40, 0x08, 0x00, 0x00, 0x00, 0x00]
     );
     assert_eq!(
         bytes(
             "str_u8",
             &[("src", "xzr"), ("base", "rax"), ("offset", "8")]
         ),
-        [0xC6, 0x80, 8, 0, 0, 0, 0]
+        [0xC6, 0x40, 0x08, 0x00]
     );
 }
 

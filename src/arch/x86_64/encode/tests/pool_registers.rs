@@ -170,6 +170,80 @@ fn cases() -> Vec<Case> {
             }
         }
     }
+    // plan-171-J: the `lea` shift-add, the memory-operand ALU ops (`dst` may be
+    // the base only as `lhs` too) and the scaled-index accesses (`rsp`, never
+    // in the pool, is never an index). The three-operand `add` above is `lea`.
+    for dst in POOL {
+        for lhs in POOL {
+            for rhs in POOL {
+                for k in ["1", "2", "3"] {
+                    all.push(Case {
+                        op: "add_shift",
+                        fields: vec![
+                            ("dst", dst.to_string()),
+                            ("lhs", lhs.to_string()),
+                            ("rhs", rhs.to_string()),
+                            ("kind", "lsl".to_string()),
+                            ("shift", k.to_string()),
+                        ],
+                        borrowed: Vec::new(),
+                    });
+                }
+            }
+            for base in POOL {
+                if dst == base && dst != lhs {
+                    continue; // refused by the encoder, never produced
+                }
+                for op in [
+                    "add_mem", "sub_mem", "and_mem", "orr_mem", "eor_mem", "mul_mem",
+                ] {
+                    all.push(Case {
+                        op,
+                        fields: vec![
+                            ("dst", dst.to_string()),
+                            ("lhs", lhs.to_string()),
+                            ("base", base.to_string()),
+                            (
+                                "offset",
+                                if lhs == "r9" { "74560" } else { "8" }.to_string(),
+                            ),
+                        ],
+                        borrowed: Vec::new(),
+                    });
+                }
+            }
+        }
+    }
+    for data in POOL {
+        for base in POOL {
+            for index in POOL.iter().filter(|&&r| r != base) {
+                for (op, role) in [
+                    ("ldr_u64_idx", "dst"),
+                    ("ldr_u32_idx", "dst"),
+                    ("ldr_u16_idx", "dst"),
+                    ("ldr_u8_idx", "dst"),
+                    ("str_u64_idx", "src"),
+                    ("str_u32_idx", "src"),
+                    ("str_u16_idx", "src"),
+                    ("str_u8_idx", "src"),
+                ] {
+                    all.push(Case {
+                        op,
+                        fields: vec![
+                            (role, data.to_string()),
+                            ("base", base.to_string()),
+                            ("idx", index.to_string()),
+                            (
+                                "scaled",
+                                if op.ends_with("u8_idx") { "0" } else { "1" }.to_string(),
+                            ),
+                        ],
+                        borrowed: Vec::new(),
+                    });
+                }
+            }
+        }
+    }
     all
 }
 
@@ -263,16 +337,16 @@ fn hex(bytes: &[u8]) -> String {
 #[test]
 fn the_new_register_forms_encode_exactly() {
     let exact: &[(&str, &[(&'static str, &str)], &str)] = &[
-        // mov rsi, [rbp+0] / [r13+0]: mod=10 disp32, never mod=00.
+        // mov rsi, [rbp+0] / [r13+0]: mod=01 disp8 0, never mod=00.
         (
             "ldr_u64",
             &[("dst", "rsi"), ("base", "rbp"), ("offset", "0")],
-            "488bb500000000",
+            "488b7500",
         ),
         (
             "ldr_u64",
             &[("dst", "rsi"), ("base", "r13"), ("offset", "0")],
-            "498bb500000000",
+            "498b7500",
         ),
         (
             "str_u64",
@@ -283,17 +357,17 @@ fn the_new_register_forms_encode_exactly() {
         (
             "str_u8",
             &[("src", "rsi"), ("base", "rbp"), ("offset", "0")],
-            "4088b500000000",
+            "40887500",
         ),
         (
             "str_u8",
             &[("src", "rdi"), ("base", "r13"), ("offset", "0")],
-            "4188bd00000000",
+            "41887d00",
         ),
         (
             "str_u8",
             &[("src", "rbp"), ("base", "rsi"), ("offset", "8")],
-            "4088ae08000000",
+            "40886e08",
         ),
         // shl rsi by rdi: push rcx; mov rcx,rdi; mov rsi... in place; shl rsi,cl; pop rcx.
         (

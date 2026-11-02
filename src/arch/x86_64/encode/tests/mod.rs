@@ -26,8 +26,10 @@ mod integer;
 mod integer_edges;
 mod lanes_plans_and_aliasing;
 mod logical_immediates;
+mod memory_forms;
 mod pool_registers;
 mod scratch;
+mod short_forms;
 mod unwind;
 
 fn fresh_encoder() -> Encoder {

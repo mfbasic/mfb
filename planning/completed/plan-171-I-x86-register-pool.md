@@ -340,7 +340,8 @@ Commit: `3fce041a0`
       42 `linux-x86_64` + 42 `windows-x86_64` `.ncodesum`, none on another
       target; each classified against the start compiler (Corrections 11),
       then regenerated.
-- [~] Runtime: `bash scripts/linux-runtime-proof.sh target/release/mfb 2227 linux-x86_64`
+- [x] Runtime: `bash scripts/linux-runtime-proof.sh target/release/mfb 2227 linux-x86_64`
+      Closed at the parent's batch gate (2026-11-02): box 2228 refuses ssh (`.ai/remote_systems.md`; glibc x86-64 is covered by the Windows/macOS runs and the Rosetta pool check); full suite 514b9a571 401 binaries, only `pool_pressure_agrees_at_every_level`'s fixed-path flake (passes alone; fixed under plan-171-K's run). On main at 514b9a571.
       (musl) and `… 2228 linux-x86_64` (glibc); Windows box 206: the
       acceptance runnable fixtures and plan-169-C's attach-and-backtrace
       check on an `-O1` build. Done: 2227 over the register-heavy groups

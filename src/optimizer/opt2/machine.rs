@@ -16,9 +16,11 @@
 //! target's own. The rows that rewrite terminators run from here, so the
 //! register allocator never meets what they form; so does the final-stream
 //! half of logical-immediate combining (plan-171-C), which needs every
-//! function's registers final, hand-written bodies included.
+//! function's registers final, hand-written bodies included, and x86-64's
+//! instruction combining (plan-171-J), which needs x86 register names.
 
 use super::{cbranch, combine, logimm, pairing, shared_exit};
+use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
 /// Run the post-frame machine rows over one finalized function, in place.
@@ -33,9 +35,11 @@ pub(crate) fn finish(
 ) {
     let backend = crate::codegen::engine::mir::active_backend();
     // plan-171-G: combining runs first — its offset folds produce the
-    // `[b, #o]` accesses pairing merges.
-    if crate::optimizer::level_enabled(1) && backend.supports_combined_forms() {
-        let combined = combine::combine(instructions, backend.register_model(), compiled);
+    // `[b, #o]` accesses pairing merges. x86-64 combines on the selected
+    // stream instead (`finish_selected`, plan-171-J).
+    let rules = backend.combine_rules();
+    if crate::optimizer::level_enabled(1) && rules == CombineRules::Aarch64 {
+        let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
         crate::optimizer::stats::count_combined_forms(combined.total());
     }
     if backend.supports_pair_access() {
@@ -72,4 +76,13 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
+    // plan-171-J: the x86 combine rules, where every register is an x86 one —
+    // last, so a reload is folded only into an `and`/`orr`/`eor` the
+    // logical-immediate row left (an `and_imm` beats a 10-byte `mov_imm` and an
+    // `and_mem`), and only into an `and` the bit-test row did not take.
+    let rules = backend.combine_rules();
+    if rules == CombineRules::X86 {
+        let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
+        crate::optimizer::stats::count_combined_forms(combined.total());
+    }
 }

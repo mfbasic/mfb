@@ -7,7 +7,7 @@
 
 use crate::arch::x86_64::regmodel::{Win64RegisterModel, X86_64RegisterModel};
 use crate::arch::x86_64::select::{select_x86, X86Abi};
-use crate::codegen::engine::mir::{Backend, CompareBranchForms, MirInstruction};
+use crate::codegen::engine::mir::{Backend, CombineRules, CompareBranchForms, MirInstruction};
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
 
@@ -58,6 +58,14 @@ impl Backend for X86_64Backend {
 
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
+    }
+
+    fn combine_rules(&self) -> CombineRules {
+        CombineRules::X86
+    }
+
+    fn orders_frame_by_use(&self) -> bool {
+        true
     }
 
     fn shared_exit_min_length(&self) -> Option<usize> {
@@ -128,6 +136,14 @@ impl Backend for Win64Backend {
 
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
+    }
+
+    fn combine_rules(&self) -> CombineRules {
+        CombineRules::X86
+    }
+
+    fn orders_frame_by_use(&self) -> bool {
+        true
     }
 
     fn shared_exit_min_length(&self) -> Option<usize> {

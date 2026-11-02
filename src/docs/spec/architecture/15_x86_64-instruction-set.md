@@ -78,15 +78,31 @@ do not flow as `Raw` strings.
 
 Bytes are produced by `encode_instruction` — the single source of truth for both
 the emitted bytes and the reported size, so `emit_instruction` and
-`instruction_size` cannot drift. Every encoding is fixed-size and
-distance-independent (rel32, imm32/imm64, disp32). [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]] [[src/arch/x86_64/encode/sizing.rs:instruction_size]]
+`instruction_size` cannot drift. An encoding's size may depend on its operands'
+values — the shortest exact form is taken (plan-171-K): an ALU immediate in
+−128…127 is `83 /digit ib`, else `81 /digit id`; a `[base + disp]` operand in
+−128…127 is `disp8` (mod=01), else `disp32` (mod=10); `mov_imm` is `mov r32,
+imm32` (`B8+rd`, which zero-extends) for `0…u32::MAX`, `mov r/m64, simm32` (REX.W
+`C7 /0`) for a value that sign-extends from 32 bits, else `movabs` (REX.W
+`B8+rd io`), and never `xor r, r`, which would write EFLAGS (`mov_imm` is
+flag-preserving). No size depends on a distance: a label branch is `jmp rel8`/`jcc
+rel8` (`EB`/`7x cb`, 2 bytes) when its `form` field is `short`, else `E9 cd`/`0F 8x
+cd`, and `relax_x86_branches` chooses every form before encoding — each label
+branch starts short, and a grow-only fixpoint makes long each one whose target is
+outside −128…127 of the instruction's end. The patcher refuses a displacement out
+of its form's reach rather than truncating it. A `br_table`'s entries stay `jmp
+rel32` (the dispatch indexes a fixed 5-byte stride).
+[[src/arch/x86_64/encode/relax.rs:relax_x86_branches]]
+[[src/arch/x86_64/encode/emitter/integer.rs:enc_mov_imm64]]
+[[src/arch/x86_64/encode/emitter/integer.rs:enc_alu_imm32]] [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]] [[src/arch/x86_64/encode/sizing.rs:instruction_size]]
 
 Encoding primitives: [[src/arch/x86_64/encode/emitter/mod.rs:rex]]
 
 - `rex(w,r,x,b)` — `0x40 | w<<3 | r<<2 | x<<1 | b`.
 - `modrm(md,reg,rm)` and `sib(scale,index,base)`.
-- `mem_disp32(reg,base,disp)` — `[base+disp32]` (mod=10), handling the rsp/r12 SIB
-  requirement (base low bits == 4).
+- `mem_disp32(reg,base,disp)` — `[base+disp8]` (mod=01) or `[base+disp32]`
+  (mod=10), handling the rsp/r12 SIB requirement (base low bits == 4); rbp/r13
+  need nothing special, since only mod=00 gives them the RIP meaning.
 - `mem_rip(reg)` — `[rip+disp32]` (mod=00, rm=101); the disp32 placeholder is
   patched by a relocation.
 - `alu_rr(opcode,dst,src)` — the MR reg-form (`rm := rm OP reg`).
@@ -191,7 +207,7 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   and `cmp r, xzr`, at every level (plan-171-B). It sets ZF, SF and PF from `r` and
   clears CF and OF exactly as `cmp r, 0` does — only AF, which nothing reads,
   differs — so every following `jcc` decides the same. Any other immediate keeps
-  `cmp r/m64, imm32` (REX.W 81 /7). [[src/arch/x86_64/encode/emitter/integer.rs:enc_test_self]]
+  `cmp r/m64, imm` (REX.W 83 /7 ib or 81 /7 id). [[src/arch/x86_64/encode/emitter/integer.rs:enc_test_self]]
 - **Single-bit tests** (`tbz`/`tbnz register, #bit, target`, plan-171-B): bits 0–30
   encode as `test r/m64, imm32` (REX.W F7 /0, the immediate `1<<bit`) plus `je`
   (bit clear) / `jne` (set); bits 31–63 — whose mask does not survive the imm32
@@ -204,8 +220,8 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   [[src/arch/x86_64/encode/tests/bit_branches.rs:encodes_the_bit_tests_at_their_boundaries]]
 - **Logical immediates** (`and_imm`/`orr_imm`/`eor_imm dst, src, #imm`,
   plan-171-C): `mov dst, src` unless they are one register, then
-  `and`/`or`/`xor r/m64, imm32` (REX.W 81 /4, /1, /6). The CPU sign-extends the
-  imm32, so `Backend::logical_immediate_encodable` holds exactly for a 64-bit
+  `and`/`or`/`xor r/m64, imm` (REX.W 81 /4, /1, /6 id, or 83 ib for a value in
+  −128…127). The CPU sign-extends the immediate, so `Backend::logical_immediate_encodable` holds exactly for a 64-bit
   value that is a sign-extended `i32` (`0x7fffffff` yes, `0x80000000` and
   `0xffffffff` no, `-1` yes); the encoder refuses any other value and the zero
   token, and never materializes a constant in a scratch (there is none free).
@@ -213,6 +229,40 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   reader sees. The short `83 ib` form is not used (plan-171-K).
   [[src/arch/x86_64/encode/emitter/integer.rs:logical_immediate]]
   [[src/arch/x86_64/encode/tests/logical_immediates.rs:encodes_the_three_forms_with_a_sign_extended_imm32]]
+- **A three-operand `add` is one `lea`** (plan-171-J), at every level: `add d, a,
+  b` with `d` neither input encodes `lea d, [a + b]` (REX.W 8D, a SIB byte;
+  `rsp` goes to the base, since SIB index 100 means "none"; an `rbp`/`r13` base
+  takes an explicit `disp8 0`). `lea` writes no flags, and the neutral `add`
+  promises none; `adds` keeps `mov d, a; add d, b`. The other ALU ops keep the
+  `mov`, which the allocator avoids where it can: at Level 1 it colors the `dst`
+  of an `add`/`sub`/`and`/`orr`/`eor`/`mul` with `lhs`'s register when `lhs`
+  dies there (`RegisterModel::prefers_two_address`).
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:lea_add]]
+  [[src/target/shared/regmodel.rs:prefers_two_address]]
+- **Combined forms** (plan-171-J, Level 1, the row "Instruction combining
+  (machine)" with `CombineRules::X86`, on the selected stream): `ldr_*_idx`/
+  `str_*_idx data, [base, idx]` address `[base + idx*scale]` (SIB; `scale` the
+  access size when `scaled` is 1, else 1; never an `rsp` index or a zero-token
+  datum); `add_shift d, a, s, lsl, k` for `k` in 1–3 is `lea d, [a + s*2^k]`
+  (any other kind or amount, and `sub_shift`, is refused); and the memory-operand
+  ALU ops `add_mem`/`sub_mem`/`and_mem`/`orr_mem`/`eor_mem`/`mul_mem d, l, [b,
+  #o]` are `mov d, l` (unless one register) then `add`/`sub`/`and`/`or`/`xor`/
+  `imul r64, [b + disp32]` (03/2B/23/0B/33 /r, 0F AF /r). They write the flags
+  as the ops they replace do on x86; `d` may be `b` only when it is also `l`.
+  The bytes are pinned against clang's assembler, and every form is executed on
+  every pool register by `tools/x86-pool-check`.
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:indexed_access]]
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:add_shift]]
+  [[src/arch/x86_64/encode/emitter/memory_forms.rs:alu_memory]]
+  [[src/arch/x86_64/encode/tests/memory_forms.rs:memory_operand_alu_ops]]
+- **Frame order** (plan-171-J, Level 1, `Backend::orders_frame_by_use`): before
+  `finalize_frame`'s uniform shift, a function's frame is re-laid out by use
+  density — each allocator spill slot, and each run of consecutive builder
+  objects as one rigid block, moved whole with every `rsp` reference into it,
+  the busiest nearest `rsp`; a function with no spill slot, or that uses `rsp`
+  any other way, takes an address inside a spill slot, or reads across two
+  objects keeps its layout. An access within 127 bytes of `rsp` takes the
+  1-byte `disp8` (plan-171-K), which is where the ordering pays. [[src/codegen/engine/util/vreg_frame/frame_order.rs:order_by_use]]
 - **Conditional set and select** (`cset dst, cc` / `csel dst, lhs, rhs, cc`,
   plan-171-D): `cset` is `setcc dst8` (0F 9x, an empty REX for `sil`/`dil`/`spl`/
   `bpl`) then `movzx dst, dst8` (REX.W 0F B6). `csel` (`lhs` when `cc` holds, else
@@ -303,7 +353,9 @@ The encoder rejects ops it does not encode with an explicit `Err`
 
 - **AArch64-only forms:** `stp`/`ldp` (plan-171-A) and `cbz`/`cbnz` (plan-171-B) are
   refused by name — no producer emits them for x86-64 (`supports_pair_access` is
-  false; a compare with zero is already `test r, r`).
+  false; a compare with zero is already `test r, r`) — and so are the plan-171-G
+  combined forms outside the x86 rule set (`sub_shift`, `madd`, the bitfield
+  extracts, `csinc`/`csneg`).
 - **Unsupported SIMD ops:** `fcvtas_v` (nearest ties-away vector), `sshl_v`,
   `ushl_v` (per-lane variable shifts). The `sshl_v` rejection is pinned by the
   `unsupported_op_errors` test. [[src/arch/x86_64/encode/tests/image_and_coverage.rs:unsupported_op_errors]]

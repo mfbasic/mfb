@@ -31,6 +31,10 @@
 //!
 //! plan-171-I adds `tests/rt-behavior/functions/x86-pool-pressure`, the program
 //! that leans on every argument-register window of the x86-64 pool.
+//!
+//! plan-171-J adds `tests/rt-behavior/collections/x86-memory-operand-forms`
+//! (indexed accesses at every width, reloads folded into ALU operands) and
+//! `tests/rt-behavior/functions/frame-order` (a frame re-laid out by use).
 
 #![cfg(unix)]
 
@@ -664,4 +668,43 @@ fn a_failure_propagates_through_inverted_tests_at_every_level() {
         "plan-171-H: the propagated raise must reach the TRAP; got:\n  {}",
         wrong.join("\n  ")
     );
+}
+
+/// plan-171-J: the x86 memory-operand and frame-order fixtures print what
+/// Python computes at every level.
+const X86_MEMORY_OPERAND_FORMS: &str =
+    include_str!("../rt-behavior/collections/x86-memory-operand-forms/src/main.mfb");
+const X86_MEMORY_OPERAND_FORMS_OUTPUT: &str = "5642671 -139629 1212 73293458\n\
+     456 12797 586031564805 -506890\n\
+     -687022 32303174 1553563268 10061830\n\
+     1113793.69 610696607 36239800";
+const FRAME_ORDER: &str = include_str!("../rt-behavior/functions/frame-order/src/main.mfb");
+const FRAME_ORDER_OUTPUT: &str =
+    "29254051\n-3982843777\n5246211484\n-1892096569\n-540392173\n-1139866984";
+
+#[test]
+fn x86_memory_operands_and_frame_order_agree_at_every_level() {
+    for (name, source, expected) in [
+        (
+            "x86_memory_operand_forms",
+            X86_MEMORY_OPERAND_FORMS,
+            X86_MEMORY_OPERAND_FORMS_OUTPUT,
+        ),
+        ("frame_order", FRAME_ORDER, FRAME_ORDER_OUTPUT),
+    ] {
+        let project = common::temp_project(&format!("{name}_levels"), source);
+        let mut wrong = Vec::new();
+        for level in ["0", "1", "2", "3"] {
+            let got = run_at(&project, level);
+            if got != expected {
+                wrong.push(format!("-O{level}: {got:?}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&project);
+        assert!(
+            wrong.is_empty(),
+            "plan-171-J: {name} must print {expected:?} at every level; got:\n  {}",
+            wrong.join("\n  ")
+        );
+    }
 }

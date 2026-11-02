@@ -218,7 +218,17 @@ sentinel `%vN`; `allocate_fp_register` mints a floating-point virtual register
 `%fN`. After a function is fully lowered, a coloring pass rewrites every virtual
 register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
-names).[[src/codegen/engine/regalloc/mod.rs:allocate]] `finalize_frame` ends — on
+names).[[src/codegen/engine/regalloc/mod.rs:allocate]] On x86-64 at `-O1` and
+above, `finalize_frame` first lays the function's stack objects out by use
+density (row "Frame layout by use (x86)", plan-171-J): each allocator spill
+slot, and each run of consecutive builder objects as one rigid block (a
+builder may address several as one through a pointer), moves whole to a new
+offset in descending order of accesses per byte, keeping its alignment, and
+every `rsp` reference into it moves with it; a function with no spill slot, or
+that uses `rsp` any other way, takes an address inside a spill slot or reads
+across two objects keeps its layout.
+[[src/codegen/engine/util/vreg_frame/frame_order.rs:order_by_use]]
+`finalize_frame` ends — on
 its frameless path too — in the machine finishing hook, where the rows that need
 physical registers and final `sp` offsets run, in this order. First, on AArch64
 at `-O1` and above, instruction combining rewrites two adjacent instructions
@@ -231,9 +241,10 @@ increment or negation, a `cset` feeding an add, or a `csel` of `x+1`/`−x`
 against `x` into `csinc`/`csneg` — only where the intermediate register is dead
 by the final-stream liveness (a compiled function's `ret` reads no allocatable
 caller-saved register; any other `ret` or call reads every register) and never
-naming `sp` where register 31 is XZR. x86-64 and riscv64 never receive these
-forms (`Backend::supports_combined_forms`).
-[[src/optimizer/opt2/combine.rs:combine]] [[src/codegen/engine/mir/mir.rs:supports_combined_forms]]
+naming `sp` where register 31 is XZR. riscv64 never receives these forms
+(`Backend::combine_rules`); x86-64 runs its own rule set from the final-stream
+hook (below).
+[[src/optimizer/opt2/combine.rs:combine]] [[src/codegen/engine/mir/mir.rs:combine_rules]]
 Then load/store pair formation merges two directly adjacent 8-byte loads or stores
 through one base, 8 bytes apart and within the pair's −512…504 reach, into one
 `ldp`/`stp` (never across a label, never a load into its own base or twice into
@@ -279,8 +290,18 @@ branch, and one copy per function serves each error kind.
 Every function's stream — compiled and hand-written alike — is routed through
 the MIR once more at the end of module lowering (`route_function_through_mir`)
 and selected for the last time; the final-stream machine hook runs right after,
-where nothing will select, allocate or frame the stream again. At `-O1` and
-above the compare-and-branch row runs there: a compare with zero and its
+where nothing will select, allocate or frame the stream again. On x86-64 at
+`-O1` and above, instruction combining runs there last, after the two rows
+below (so it folds a reload only into an `and`/`orr`/`eor` neither a bit test
+nor a logical immediate took), with the x86 rule set
+(`CombineRules::X86`, plan-171-J): an `add_imm`/`sub_imm` address folded into
+an access's `disp32` (0 to `i32::MAX`), an `add` address dereferenced at offset
+0 into a `[base + index*size]` access, `lsl #1–3` feeding an `add` into one
+`lea`, and a 64-bit reload feeding one operand of `add`/`sub`/`and`/`orr`/
+`eor`/`mul` into that operation's memory operand — each only where the
+intermediate register is dead by the same final-stream liveness.
+[[src/optimizer/opt2/combine/memory.rs:load_fold]]
+At `-O1` and above the compare-and-branch row runs there: a compare with zero and its
 `b.eq`/`b.ne` become AArch64 `cbz`/`cbnz` (`b.lt`/`b.ge` a `tbnz`/`tbz` of the
 sign bit), and `mov_imm m, 2^k; and t, r, m` plus a zero test become a single-bit
 `tbz`/`tbnz` (x86-64 `test`/`bt` + `jcc`, riscv64 `andi`/`slli` + branch) — only

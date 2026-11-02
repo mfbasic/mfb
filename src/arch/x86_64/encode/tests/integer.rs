@@ -24,7 +24,7 @@ fn mov_imm64() {
             "mov_imm",
             &[("dst", "rax"), ("type", "Integer"), ("value", "1")]
         ),
-        [0x48, 0xB8, 0x01, 0, 0, 0, 0, 0, 0, 0]
+        [0xB8, 0x01, 0x00, 0x00, 0x00]
     );
     // mov r15, 0 : REX.W.B 49 BF + 8 zero bytes
     assert_eq!(
@@ -32,7 +32,7 @@ fn mov_imm64() {
             "mov_imm",
             &[("dst", "r15"), ("type", "Integer"), ("value", "0")]
         ),
-        [0x49, 0xBF, 0, 0, 0, 0, 0, 0, 0, 0]
+        [0x41, 0xBF, 0x00, 0x00, 0x00, 0x00]
     );
 }
 
@@ -67,11 +67,17 @@ fn add_sub_and_or_eor() {
 
 #[test]
 fn add_with_move() {
-    // add rdx, rax, rcx : dst != lhs → mov rdx,rax ; add rdx,rcx
-    // mov rdx,rax = 48 89 C2 ; add rdx,rcx = 48 01 CA
+    // add rdx, rax, rcx : dst ∉ {lhs, rhs} → lea rdx, [rax + rcx] (plan-171-J
+    // §4.3) = 48 8D 14 08.
     assert_eq!(
         bytes("add", &[("dst", "rdx"), ("lhs", "rax"), ("rhs", "rcx")]),
-        [0x48, 0x89, 0xC2, 0x48, 0x01, 0xCA]
+        [0x48, 0x8D, 0x14, 0x08]
+    );
+    // The other ALU ops keep the move: sub rdx, rax, rcx → mov rdx,rax ;
+    // sub rdx,rcx = 48 89 C2 ; 48 29 CA.
+    assert_eq!(
+        bytes("sub", &[("dst", "rdx"), ("lhs", "rax"), ("rhs", "rcx")]),
+        [0x48, 0x89, 0xC2, 0x48, 0x29, 0xCA]
     );
 }
 
@@ -262,30 +268,24 @@ fn msub() {
 
 #[test]
 fn add_imm_sub_imm() {
-    // add_imm rax, rax, 16 : dst==src → add rax, imm32 = 48 81 C0 10 00 00 00
+    // add_imm rax, rax, 16 : dst==src → add rax, imm8 = 48 83 C0 10
     assert_eq!(
         bytes("add_imm", &[("dst", "rax"), ("src", "rax"), ("imm", "16")]),
-        [0x48, 0x81, 0xC0, 0x10, 0, 0, 0]
+        [0x48, 0x83, 0xC0, 0x10]
     );
-    // sub_imm rbx, rbx, 1 : 48 81 EB 01 00 00 00
+    // sub_imm rbx, rbx, 1 : 48 83 EB 01
     assert_eq!(
         bytes("sub_imm", &[("dst", "rbx"), ("src", "rbx"), ("imm", "1")]),
-        [0x48, 0x81, 0xEB, 0x01, 0, 0, 0]
+        [0x48, 0x83, 0xEB, 0x01]
     );
 }
 
 #[test]
 fn add_sp_sub_sp() {
-    // add rsp, 32 : 48 81 C4 20 00 00 00
-    assert_eq!(
-        bytes("add_sp", &[("imm", "32")]),
-        [0x48, 0x81, 0xC4, 0x20, 0, 0, 0]
-    );
-    // sub rsp, 32 : 48 81 EC 20 00 00 00
-    assert_eq!(
-        bytes("sub_sp", &[("imm", "32")]),
-        [0x48, 0x81, 0xEC, 0x20, 0, 0, 0]
-    );
+    // add rsp, 32 : 48 83 C4 20
+    assert_eq!(bytes("add_sp", &[("imm", "32")]), [0x48, 0x83, 0xC4, 0x20]);
+    // sub rsp, 32 : 48 83 EC 20
+    assert_eq!(bytes("sub_sp", &[("imm", "32")]), [0x48, 0x83, 0xEC, 0x20]);
 }
 
 #[test]
@@ -352,7 +352,7 @@ fn loads() {
             "ldr_u64",
             &[("dst", "rdi"), ("base", "rsp"), ("offset", "16")]
         ),
-        [0x48, 0x8B, 0xBC, 0x24, 0x10, 0, 0, 0]
+        [0x48, 0x8B, 0x7C, 0x24, 0x10]
     );
     // ldr_u64 rax, [rbx+8] : 48 8B 83 08 00 00 00  (rbx base, no SIB)
     assert_eq!(
@@ -360,7 +360,7 @@ fn loads() {
             "ldr_u64",
             &[("dst", "rax"), ("base", "rbx"), ("offset", "8")]
         ),
-        [0x48, 0x8B, 0x83, 0x08, 0, 0, 0]
+        [0x48, 0x8B, 0x43, 0x08]
     );
     // ldr_u32 rax, [rbx+0] : 8B 83 00 00 00 00  (no REX.W, zero-extends)
     assert_eq!(
@@ -368,7 +368,7 @@ fn loads() {
             "ldr_u32",
             &[("dst", "rax"), ("base", "rbx"), ("offset", "0")]
         ),
-        [0x8B, 0x83, 0, 0, 0, 0]
+        [0x8B, 0x43, 0x00]
     );
     // ldr_u8 rax, [rbx+4] : movzx 48 0F B6 83 04 00 00 00
     assert_eq!(
@@ -376,7 +376,7 @@ fn loads() {
             "ldr_u8",
             &[("dst", "rax"), ("base", "rbx"), ("offset", "4")]
         ),
-        [0x48, 0x0F, 0xB6, 0x83, 0x04, 0, 0, 0]
+        [0x48, 0x0F, 0xB6, 0x43, 0x04]
     );
     // ldr_u16 rax, [rbx+2] : movzx 48 0F B7 83 02 00 00 00
     assert_eq!(
@@ -384,7 +384,7 @@ fn loads() {
             "ldr_u16",
             &[("dst", "rax"), ("base", "rbx"), ("offset", "2")]
         ),
-        [0x48, 0x0F, 0xB7, 0x83, 0x02, 0, 0, 0]
+        [0x48, 0x0F, 0xB7, 0x43, 0x02]
     );
 }
 
@@ -396,7 +396,7 @@ fn stores() {
             "str_u64",
             &[("src", "rax"), ("base", "rbx"), ("offset", "8")]
         ),
-        [0x48, 0x89, 0x83, 0x08, 0, 0, 0]
+        [0x48, 0x89, 0x43, 0x08]
     );
     // str_u32 rax, [rbx+0] : 89 83 00 00 00 00
     assert_eq!(
@@ -404,7 +404,7 @@ fn stores() {
             "str_u32",
             &[("src", "rax"), ("base", "rbx"), ("offset", "0")]
         ),
-        [0x89, 0x83, 0, 0, 0, 0]
+        [0x89, 0x43, 0x00]
     );
     // str_u8 rax, [rbx+1] : 88 83 01 00 00 00  (rax needs no REX for byte form)
     assert_eq!(
@@ -412,7 +412,7 @@ fn stores() {
             "str_u8",
             &[("src", "rax"), ("base", "rbx"), ("offset", "1")]
         ),
-        [0x88, 0x83, 0x01, 0, 0, 0]
+        [0x88, 0x43, 0x01]
     );
     // str_u8 rsi, [rbx+0] : sil requires REX → 40 88 B3 00 00 00 00
     assert_eq!(
@@ -420,7 +420,7 @@ fn stores() {
             "str_u8",
             &[("src", "rsi"), ("base", "rbx"), ("offset", "0")]
         ),
-        [0x40, 0x88, 0xB3, 0, 0, 0, 0]
+        [0x40, 0x88, 0x73, 0x00]
     );
 }
 
@@ -567,7 +567,7 @@ fn add_carry_zero_token_rhs_adds_immediate_zero() {
     // (entry_and_arena.rs:1994) emits add_carry(hi, ZERO, hi, ZERO, carry) —
     // dst=lhs=hi, rhs=xzr, carry_in=carry. A zero-token rhs must add exactly 0;
     // it must NOT be encoded as `r8` (sentinel 16 & 7 == 0 + REX.R). Expect:
-    // bt r10,0 (49 0F BA E2 00) ; adc rbx,0 (48 81 D3 00 00 00 00) ;
+    // bt r10,0 (49 0F BA E2 00) ; adc rbx,0 (48 83 D3 00) ;
     // carry_out=xzr → no setcc.
     assert_eq!(
         bytes(
@@ -580,7 +580,7 @@ fn add_carry_zero_token_rhs_adds_immediate_zero() {
                 ("carry_in", "r10")
             ]
         ),
-        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x81, 0xD3, 0x00, 0x00, 0x00, 0x00]
+        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x83, 0xD3, 0x00]
     );
 }
 
@@ -606,7 +606,7 @@ fn add_carry_zero_token_rhs_no_carry_in_is_move() {
 #[test]
 fn sub_borrow_zero_token_rhs_subtracts_immediate_zero() {
     // bug-154 (symmetric, latent today): a zero-token rhs must subtract exactly
-    // 0. bt r10,0 (49 0F BA E2 00) ; sbb rbx,0 (48 81 DB 00 00 00 00) ;
+    // 0. bt r10,0 (49 0F BA E2 00) ; sbb rbx,0 (48 83 DB 00) ;
     // borrow_out=xzr → no setcc.
     assert_eq!(
         bytes(
@@ -619,7 +619,7 @@ fn sub_borrow_zero_token_rhs_subtracts_immediate_zero() {
                 ("borrow_in", "r10")
             ]
         ),
-        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x81, 0xDB, 0x00, 0x00, 0x00, 0x00]
+        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x83, 0xDB, 0x00]
     );
 }
 
@@ -892,12 +892,12 @@ fn u32_load_store_extended() {
     // ldr_u32 r8, [r9+0] drives the REX arm of the U32 load.
     assert_eq!(
         bytes("ldr_u32", &[("dst", "r8"), ("base", "r9"), ("offset", "0")]),
-        [0x45, 0x8B, 0x81, 0, 0, 0, 0]
+        [0x45, 0x8B, 0x41, 0x00]
     );
     // str_u32 r8, [r9+0] drives the REX arm of the U32 store.
     assert_eq!(
         bytes("str_u32", &[("src", "r8"), ("base", "r9"), ("offset", "0")]),
-        [0x45, 0x89, 0x81, 0, 0, 0, 0]
+        [0x45, 0x89, 0x41, 0x00]
     );
     // ldr_u16 with base rsp drives the SIB path.
     assert_eq!(
@@ -905,7 +905,7 @@ fn u32_load_store_extended() {
             "ldr_u16",
             &[("dst", "rax"), ("base", "rsp"), ("offset", "2")]
         ),
-        [0x48, 0x0F, 0xB7, 0x84, 0x24, 0x02, 0, 0, 0]
+        [0x48, 0x0F, 0xB7, 0x44, 0x24, 0x02]
     );
 }
 
@@ -925,7 +925,7 @@ fn str_u16_encodes_the_operand_size_prefixed_store() {
             "str_u16",
             &[("src", "rax"), ("base", "rbx"), ("offset", "0")]
         ),
-        [0x66, 0x89, 0x83, 0x00, 0x00, 0x00, 0x00]
+        [0x66, 0x89, 0x43, 0x00]
     );
     // A high source register adds REX.R: mov [rbx+4], r8w : 66 44 89 83 04 …
     assert_eq!(
@@ -933,15 +933,15 @@ fn str_u16_encodes_the_operand_size_prefixed_store() {
             "str_u16",
             &[("src", "r8"), ("base", "rbx"), ("offset", "4")]
         ),
-        [0x66, 0x44, 0x89, 0x83, 0x04, 0x00, 0x00, 0x00]
+        [0x66, 0x44, 0x89, 0x43, 0x04]
     );
-    // A high base adds REX.B: mov [r9+2], ax : 66 41 89 81 02 …
+    // A high base adds REX.B: mov [r9+2], ax : 66 41 89 41 02
     assert_eq!(
         bytes(
             "str_u16",
             &[("src", "rax"), ("base", "r9"), ("offset", "2")]
         ),
-        [0x66, 0x41, 0x89, 0x81, 0x02, 0x00, 0x00, 0x00]
+        [0x66, 0x41, 0x89, 0x41, 0x02]
     );
     // An rsp base needs the SIB escape: mov [rsp+8], ax : 66 89 84 24 08 …
     assert_eq!(
@@ -949,7 +949,7 @@ fn str_u16_encodes_the_operand_size_prefixed_store() {
             "str_u16",
             &[("src", "rax"), ("base", "rsp"), ("offset", "8")]
         ),
-        [0x66, 0x89, 0x84, 0x24, 0x08, 0x00, 0x00, 0x00]
+        [0x66, 0x89, 0x44, 0x24, 0x08]
     );
     // The zero token stores an immediate 16-bit zero, matching how the other
     // widths handle `abi::ZERO`: mov word [rbx+0], 0 : 66 C7 83 00 00 00 00 00 00
@@ -958,7 +958,7 @@ fn str_u16_encodes_the_operand_size_prefixed_store() {
             "str_u16",
             &[("src", "xzr"), ("base", "rbx"), ("offset", "0")]
         ),
-        [0x66, 0xC7, 0x83, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+        [0x66, 0xC7, 0x43, 0x00, 0x00, 0x00]
     );
 }
 
@@ -967,7 +967,7 @@ fn str_u8_extended_register() {
     // str_u8 r8, [rbx+0] : REX.B → 44 88 83 ...
     assert_eq!(
         bytes("str_u8", &[("src", "r8"), ("base", "rbx"), ("offset", "0")]),
-        [0x44, 0x88, 0x83, 0, 0, 0, 0]
+        [0x44, 0x88, 0x43, 0x00]
     );
 }
 

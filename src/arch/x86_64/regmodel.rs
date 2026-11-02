@@ -236,6 +236,10 @@ impl RegisterModel for X86_64RegisterModel {
         true
     }
 
+    fn prefers_two_address(&self) -> bool {
+        true
+    }
+
     fn call_argument_registers(&self) -> &'static [&'static str] {
         SYSV_CALL_ARGUMENT_REGISTERS
     }
@@ -353,6 +357,10 @@ impl RegisterModel for Win64RegisterModel {
     }
 
     fn models_call_argument_reads(&self) -> bool {
+        true
+    }
+
+    fn prefers_two_address(&self) -> bool {
         true
     }
 

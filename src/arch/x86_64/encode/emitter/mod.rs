@@ -10,8 +10,11 @@
 //! `instruction_size` returns `bytes.len()`; `emit_instruction` appends the bytes
 //! and records the relocation/patch. There is a single source of truth.
 //!
-//! Every encoding here is fixed-size and distance-independent (rel32, imm32/imm64,
-//! disp32), so a size never depends on a label that hasn't been placed yet.
+//! A size may depend on an operand's value (plan-171-K: `imm8`/`imm32`,
+//! `disp8`/`disp32`, the three `mov_imm` forms) — sizing encodes the
+//! instruction, so that is free — but never on a distance: a label branch's
+//! form (rel8 or rel32) is fixed beforehand by `relax_x86_branches` in its
+//! `form` field, so a size never depends on a label that hasn't been placed yet.
 
 use super::operand::{field, fp_reg, immediate, is_zero_token, reg, shift};
 use super::*;
@@ -19,6 +22,7 @@ use crate::codegen::engine::types::RelocIntent;
 
 mod instruction;
 mod integer;
+mod memory_forms;
 pub(super) mod scratch;
 mod sse;
 pub(super) use instruction::encode_instruction;
@@ -37,9 +41,11 @@ pub(super) struct Encoder {
 }
 
 pub(super) struct LabelPatch {
-    /// Byte offset of the rel32 displacement field within `text`.
+    /// Byte offset of the rel32 (or rel8) displacement field within `text`.
     disp_offset: usize,
     target: String,
+    /// plan-171-K: a one-byte rel8 field (a short branch).
+    short: bool,
 }
 
 /// What an instruction's bytes additionally produce: a relocation against a
@@ -53,11 +59,13 @@ enum SideEffect {
         target: String,
         intent: RelocIntent,
     },
-    /// An intra-function branch: patch the rel32 at `bytes_start +
-    /// disp_field_offset` to reach `target`'s label.
+    /// An intra-function branch: patch the rel32 (rel8 when `short`) at
+    /// `bytes_start + disp_field_offset` to reach `target`'s label. The field
+    /// ends the instruction.
     LabelBranch {
         disp_field_offset: usize,
         target: String,
+        short: bool,
     },
     /// plan-171-F: several intra-function branches in one instruction (a
     /// `br_table`'s entries): each `(disp_field_offset, target)` as above.
@@ -88,6 +96,21 @@ impl Encoded {
     pub(super) fn into_bytes(self) -> Vec<u8> {
         self.bytes
     }
+}
+
+/// plan-171-K: an instruction's encoded size and, when it is a label branch
+/// (`jmp`/`jcc`, alone or after a `tbz`/`tbnz` test), the label it targets —
+/// what `relax_x86_branches` measures. A `br_table`'s entries are not one: they
+/// stay rel32, a fixed 5 bytes each, so the dispatch can index them.
+pub(super) fn branch_shape(
+    instruction: &CodeInstruction,
+) -> Result<(usize, Option<String>), String> {
+    let encoded = encode_instruction(instruction)?;
+    let target = match encoded.side_effect {
+        SideEffect::LabelBranch { target, .. } => Some(target),
+        _ => None,
+    };
+    Ok((encoded.bytes.len(), target))
 }
 
 impl Encoder {
@@ -126,10 +149,12 @@ impl Encoder {
             SideEffect::LabelBranch {
                 disp_field_offset,
                 target,
+                short,
             } => {
                 self.patches.push(LabelPatch {
                     disp_offset: start + disp_field_offset,
                     target,
+                    short,
                 });
             }
             SideEffect::LabelBranches(branches) => {
@@ -137,6 +162,7 @@ impl Encoder {
                     self.patches.push(LabelPatch {
                         disp_offset: start + disp_field_offset,
                         target,
+                        short: false,
                     });
                 }
             }
@@ -207,11 +233,28 @@ impl Encoder {
                     patch.target
                 ));
             };
-            // rel32 is relative to the address of the *next* instruction, i.e. the
-            // 4-byte disp field end.
-            let next = patch.disp_offset + 4;
+            // The displacement is relative to the address of the *next*
+            // instruction, i.e. the end of the disp field. One out of its form's
+            // reach is refused, never truncated to a wrong target (plan-171-K).
+            let width = if patch.short { 1 } else { 4 };
+            let next = patch.disp_offset + width;
             let delta = target as isize - next as isize;
-            let disp = delta as i32 as u32;
+            if patch.short {
+                let disp = i8::try_from(delta).map_err(|_| {
+                    format!(
+                        "x86-64 short branch displacement {delta} to '{}' exceeds rel8",
+                        patch.target
+                    )
+                })?;
+                self.text[patch.disp_offset] = disp as u8;
+                continue;
+            }
+            let disp = i32::try_from(delta).map_err(|_| {
+                format!(
+                    "x86-64 branch displacement {delta} to '{}' exceeds rel32",
+                    patch.target
+                )
+            })?;
             self.text[patch.disp_offset..patch.disp_offset + 4]
                 .copy_from_slice(&disp.to_le_bytes());
         }
@@ -273,21 +316,29 @@ fn alu_rr(opcode: u8, dst: u8, src: u8) -> Vec<u8> {
     ]
 }
 
-/// Emit a memory operand `[base + disp32]` with a fixed 4-byte displacement
-/// (mod=10). `reg` is the ModRM reg field (the register operand). Handles the
-/// rsp/r12 SIB requirement. REX is supplied by the caller via `reg`/`base` bits.
-/// Returns the ModRM(+SIB)+disp32 tail (no opcode, no REX).
+/// Emit a memory operand `[base + disp]`: plan-171-K, a 1-byte `disp8`
+/// (mod=01) when the displacement fits a sign-extended `i8`, else a 4-byte
+/// `disp32` (mod=10). `reg` is the ModRM reg field (the register operand).
+/// Handles the rsp/r12 SIB requirement (rm=100 means a SIB follows in both
+/// modes); rbp/r13 need no special case, since only mod=00 gives base 101 its
+/// `[rip + disp32]` meaning. REX is supplied by the caller via `reg`/`base`
+/// bits. Returns the ModRM(+SIB)+disp tail (no opcode, no REX).
 fn mem_disp32(reg: u8, base: u8, disp: i32) -> Vec<u8> {
     let mut out = Vec::new();
+    let short = i8::try_from(disp).ok();
+    let md = if short.is_some() { 0b01 } else { 0b10 };
     let base_low = base & 7;
     if base_low == 4 {
         // rsp/r12 as base requires a SIB byte with index=none(rsp).
-        out.push(modrm(0b10, reg, 4));
+        out.push(modrm(md, reg, 4));
         out.push(sib(0, 4, base));
     } else {
-        out.push(modrm(0b10, reg, base));
+        out.push(modrm(md, reg, base));
     }
-    out.extend_from_slice(&disp.to_le_bytes());
+    match short {
+        Some(short) => out.push(short as u8),
+        None => out.extend_from_slice(&disp.to_le_bytes()),
+    }
     out
 }
 

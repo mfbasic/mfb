@@ -476,9 +476,18 @@ impl Encoder {
                 reg(field(instruction, "lhs")?)?,
                 reg(field(instruction, "rhs")?)?,
             ),
-            other => Err(format!(
-                "AArch64 encoder does not support instruction '{other}'"
-            )),
+            other => Err(match instruction.op {
+                // plan-171-J: x86-64's memory-operand ALU forms; AArch64 has none.
+                crate::arch::ops::CodeOp::AddMem
+                | crate::arch::ops::CodeOp::SubMem
+                | crate::arch::ops::CodeOp::AndMem
+                | crate::arch::ops::CodeOp::OrrMem
+                | crate::arch::ops::CodeOp::EorMem
+                | crate::arch::ops::CodeOp::MulMem => {
+                    format!("{other} is x86-64-only; the combine row never produces it here")
+                }
+                _ => format!("AArch64 encoder does not support instruction '{other}'"),
+            }),
         }
     }
 

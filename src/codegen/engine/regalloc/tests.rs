@@ -3,6 +3,7 @@ use super::*;
 use crate::arch::aarch64::regmodel::Aarch64RegisterModel;
 
 mod call_argument_reads;
+mod two_address;
 #[test]
 fn vreg_roundtrips() {
     assert_eq!(parse_vreg(&vreg_name(0)), Some(0));

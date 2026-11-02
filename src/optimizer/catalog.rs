@@ -735,10 +735,29 @@ pub(crate) fn rows() -> &'static [Row] {
                       subtract becomes `madd`/`msub`; a shift and a mask \
                       become a bitfield extract (`ubfx`, `sbfx`, `ubfiz`, \
                       `sbfiz`); and a branch around one increment or negation, \
-                      or a select of one, becomes `csinc`/`csneg`. Only \
-                      instructions already next to each other are combined. \
-                      AArch64 only.",
+                      or a select of one, becomes `csinc`/`csneg`. On x86-64 \
+                      the address forms are the same (any 32-bit offset, and an \
+                      index scaled by the access size), a shift by 1 to 3 \
+                      feeding an add becomes one `lea`, and a value reloaded \
+                      from memory only to feed an add, subtract, multiply or \
+                      logical operation is read by that operation directly. \
+                      Only instructions already next to each other are \
+                      combined. AArch64 and x86-64.",
             counter: &stats::COMBINED_FORMS,
+        },
+        Row {
+            name: "Frame layout by use (x86)",
+            level: 1,
+            stage: "machine",
+            summary: "Lays a function's stack frame out by how often its code \
+                      uses each part, per byte: the busiest (usually the \
+                      register allocator's spill slots) nearest the stack \
+                      pointer, where the shortest x86-64 displacement reaches \
+                      them. Each spill slot, and each run of the compiler's \
+                      other stack slots as one block, moves whole and every \
+                      reference moves with it; a function that uses the stack \
+                      pointer any other way keeps its layout. x86-64 only.",
+            counter: &stats::FRAMES_ORDERED,
         },
         Row {
             name: "Compare-with-zero branch (cbz/cbnz) formation",

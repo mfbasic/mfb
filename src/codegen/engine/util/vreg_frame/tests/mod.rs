@@ -78,5 +78,6 @@ fn required_sp_local_bytes_skips_a_hooks_own_sub_sp_region() {
 }
 
 mod call_windows;
+mod frame_order;
 mod pairs;
 mod win64;

@@ -1,0 +1,13 @@
+$ mfb build -ast -ir tests/rt-behavior/collections/x86-memory-operand-forms
+Wrote AST to tests/rt-behavior/collections/x86-memory-operand-forms/x86_memory_operand_forms.ast
+Wrote IR to tests/rt-behavior/collections/x86-memory-operand-forms/x86_memory_operand_forms.ir
+[exit 0]
+$ mfb build tests/rt-behavior/collections/x86-memory-operand-forms
+Wrote executable to tests/rt-behavior/collections/x86-memory-operand-forms/build/x86_memory_operand_forms.out
+[exit 0]
+$ tests/rt-behavior/collections/x86-memory-operand-forms/build/x86_memory_operand_forms.out
+5642671 -139629 1212 73293458
+456 12797 586031564805 -506890
+-687022 32303174 1553563268 10061830
+1113793.69 610696607 36239800
+[exit 0]

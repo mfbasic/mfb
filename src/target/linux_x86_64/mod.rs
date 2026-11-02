@@ -234,8 +234,11 @@ fn write_executable(
         native_plan.validate()?;
         os::linux::validate_native_object_plan(&native_plan)?;
         progress("emitting native code");
-        let native_code = code::lower_module(&module, &native_plan, packages, flavor)?;
+        let mut native_code = code::lower_module(&module, &native_plan, packages, flavor)?;
         native_code.validate()?;
+        // plan-171-K: each label branch's rel8/rel32 form, chosen before the
+        // position-independent two-pass encoder sizes it.
+        arch::x86_64::encode::relax_x86_branches(&mut native_code)?;
         progress("encoding image");
         let mut image = arch::x86_64::encode::encode(&native_code)?;
         image.signing_metadata = signing_metadata.cloned();

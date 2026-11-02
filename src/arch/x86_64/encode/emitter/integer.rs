@@ -65,6 +65,13 @@ pub(super) fn alu3(instruction: &CodeInstruction, opcode: u8) -> Result<Encoded,
         };
         return Ok(Encoded::plain(bytes));
     }
+    // plan-171-J §4.3: the neutral `add` writes no flags, so `lea` (which
+    // writes none either) does it in one instruction; `adds` keeps the `add`.
+    if instruction.op == crate::arch::ops::CodeOp::Add {
+        if let Some(bytes) = super::memory_forms::lea_add(dst, lhs, rhs) {
+            return Ok(Encoded::plain(bytes));
+        }
+    }
     let mut bytes = enc_mov(dst, lhs);
     bytes.extend_from_slice(&alu_rr(opcode, dst, rhs));
     Ok(Encoded::plain(bytes))
@@ -125,9 +132,27 @@ pub(super) fn enc_mov(dst: u8, src: u8) -> Vec<u8> {
     ]
 }
 
-/// `mov r64, imm64` — REX.W + (0xB8 + rd) + 8-byte immediate. Always 10 bytes,
-/// so the size is trivial and value-independent.
+/// `dst = value`, in the shortest exact encoding (plan-171-K): `mov r32,
+/// imm32` (`B8+rd id`, REX.B only for r8–r15; 5–6 bytes) for `0..=u32::MAX`,
+/// because a 32-bit register write zero-extends; `mov r/m64, simm32` (REX.W
+/// `C7 /0 id`, 7 bytes) for a value the CPU sign-extends from 32 bits; else
+/// `movabs` (REX.W `B8+rd io`, 10 bytes). Never `xor r, r`: that writes EFLAGS,
+/// and `mov_imm` is flag-preserving (`opt2::plans::mark::flag_preserving`).
 pub(super) fn enc_mov_imm64(dst: u8, value: u64) -> Vec<u8> {
+    if let Ok(low) = u32::try_from(value) {
+        let mut bytes = Vec::with_capacity(6);
+        if dst >= 8 {
+            bytes.push(rex(false, false, false, true));
+        }
+        bytes.push(0xB8 + (dst & 7));
+        bytes.extend_from_slice(&low.to_le_bytes());
+        return bytes;
+    }
+    if let Ok(signed) = i32::try_from(value as i64) {
+        let mut bytes = vec![rex(true, false, false, dst >= 8), 0xC7, modrm(0b11, 0, dst)];
+        bytes.extend_from_slice(&signed.to_le_bytes());
+        return bytes;
+    }
     let mut bytes = vec![rex(true, false, false, dst >= 8), 0xB8 + (dst & 7)];
     bytes.extend_from_slice(&value.to_le_bytes());
     bytes
@@ -144,15 +169,19 @@ pub(super) fn enc_imul_rr(dst: u8, src: u8) -> Vec<u8> {
     ]
 }
 
-/// `OP r/m64, imm32` group-1 (0x81 /digit). `digit` selects the operation
-/// (0=ADD, 5=SUB, 7=CMP). Always uses the imm32 form (6 or 7 bytes) for a
-/// value-independent size.
+/// `OP r/m64, imm` group-1. `digit` selects the operation (0=ADD, 2=ADC,
+/// 3=SBB, 4=AND, 1=OR, 6=XOR, 5=SUB, 7=CMP). plan-171-K: `83 /digit ib` (4
+/// bytes) when the value fits a sign-extended `i8`, else `81 /digit id` (7
+/// bytes). Both sign-extend their immediate to 64 bits and set the same flags,
+/// so the result is the same; sizes are measured by encoding (`sizing`), so a
+/// value-dependent size needs no relaxation (plan-171-B Phase 1: nothing
+/// requires the fixed size).
 pub(super) fn enc_alu_imm32(digit: u8, rm: u8, imm: i32) -> Vec<u8> {
-    let mut bytes = vec![
-        rex(true, false, false, rm >= 8),
-        0x81,
-        modrm(0b11, digit, rm),
-    ];
+    let prefix = rex(true, false, false, rm >= 8);
+    if let Ok(short) = i8::try_from(imm) {
+        return vec![prefix, 0x83, modrm(0b11, digit, rm), short as u8];
+    }
+    let mut bytes = vec![prefix, 0x81, modrm(0b11, digit, rm)];
     bytes.extend_from_slice(&imm.to_le_bytes());
     bytes
 }
@@ -336,9 +365,39 @@ pub(super) enum JccKind {
     Jnp,
 }
 
+/// A label branch: `jmp`/`jcc` in the form its `form` field names
+/// (plan-171-K). Short, `EB cb` / `7x cb` (2 bytes, rel8); otherwise — the
+/// field absent or `long` — `E9 cd` / `0F 8x cd` (rel32). Only
+/// `relax_x86_branches` sets `short`, after proving the target in reach.
 pub(super) fn jmp_label(instruction: &CodeInstruction, kind: JccKind) -> Result<Encoded, String> {
     let target = field(instruction, "target")?.into_owned();
-    let (bytes, disp_field_offset) = match kind {
+    let short = instruction
+        .get(crate::arch::encode_plan::FORM_FIELD)
+        .is_some_and(|form| form == crate::arch::encode_plan::FORM_SHORT);
+    let (bytes, disp_field_offset) = if short {
+        let near_bytes = near_branch(kind).0;
+        // jmp rel8 : EB cb; jcc rel8 : 7x cb (the rel32 `0F 8x` opcode less 0x10).
+        let opcode = match near_bytes[0] {
+            0xE9 => 0xEB,
+            _ => near_bytes[1] - 0x10,
+        };
+        (vec![opcode, 0], 1)
+    } else {
+        near_branch(kind)
+    };
+    Ok(Encoded {
+        bytes,
+        side_effect: SideEffect::LabelBranch {
+            disp_field_offset,
+            target,
+            short,
+        },
+    })
+}
+
+/// The rel32 form of a label branch, with the displacement field's offset.
+fn near_branch(kind: JccKind) -> (Vec<u8>, usize) {
+    match kind {
         // jmp rel32 : E9 cd  (5 bytes, disp at 1)
         JccKind::Jmp => (vec![0xE9, 0, 0, 0, 0], 1),
         // jcc rel32 : 0F 8x cd  (6 bytes, disp at 2)
@@ -363,14 +422,7 @@ pub(super) fn jmp_label(instruction: &CodeInstruction, kind: JccKind) -> Result<
             };
             (vec![0x0F, cc, 0, 0, 0, 0], 2)
         }
-    };
-    Ok(Encoded {
-        bytes,
-        side_effect: SideEffect::LabelBranch {
-            disp_field_offset,
-            target,
-        },
-    })
+    }
 }
 
 /// plan-171-F: `br_table src, dst, dst2, case…` — a fixed 20-byte dispatch,
@@ -482,6 +534,7 @@ pub(super) fn bit_test_branch(instruction: &CodeInstruction) -> Result<Encoded, 
     let SideEffect::LabelBranch {
         disp_field_offset,
         target,
+        short,
     } = jump.side_effect
     else {
         unreachable!("jmp_label always records a label branch")
@@ -493,6 +546,7 @@ pub(super) fn bit_test_branch(instruction: &CodeInstruction) -> Result<Encoded, 
         side_effect: SideEffect::LabelBranch {
             disp_field_offset,
             target,
+            short,
         },
     })
 }

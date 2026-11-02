@@ -450,6 +450,65 @@ def combine_candidates(instructions, counts):
                     break
 
 
+X86_ALU = ("add", "sub", "and", "orr", "eor", "mul")
+I32_MAX = (1 << 31) - 1
+
+
+def x86_candidates(instructions, counts):
+    """`x86_*` (plan-171-J section 2): the x86-64 frame and memory-operand
+    shapes, each temporary dead by `temp_dead_after` (or overwritten by the
+    instruction that consumes it). `rsp_disp_*` buckets every `rsp`-based
+    access by displacement; `x86_alu3_mov:<op>` counts three-operand ALU ops
+    whose `dst` is neither input (an extra `mov`, `lea` for `add`)."""
+    n = len(instructions)
+    for k, ins in enumerate(instructions):
+        op = ins["op"]
+        if ins.get("base") == "rsp" and (op in COMBINE_LOADS or op in COMBINE_STORES):
+            d = numeric(ins.get("offset"))
+            if d is not None:
+                bucket = ("le127" if d <= 127 else "128_255" if d <= 255
+                          else "256_1023" if d <= 1023 else "gt1023")
+                counts["rsp_disp_" + bucket] += 1
+        if op in X86_ALU[:5] and "rhs" in ins and ins.get("dst") not in (ins.get("lhs"), ins.get("rhs")) \
+                and "xzr" not in (ins.get("lhs"), ins.get("rhs")):
+            counts["x86_alu3_mov"] += 1
+            counts["x86_alu3_mov:" + op] += 1
+        if k + 1 >= n:
+            continue
+        b = instructions[k + 1]
+        t = ins.get("dst")
+        dead = lambda: b.get("dst") == t or temp_dead_after(instructions, k + 1, t)
+        if op == "ldr_u64" and b["op"] in X86_ALU and t not in (None, "rsp"):
+            lhs, rhs = b.get("lhs"), b.get("rhs")
+            other = lhs if rhs == t and lhs != t else (rhs if b["op"] != "sub" and lhs == t and rhs != t else None)
+            off = numeric(ins.get("offset"))
+            if other not in (None, "xzr") and off is not None and 0 <= off <= I32_MAX \
+                    and not (b.get("dst") == ins.get("base") and b.get("dst") != other) and dead():
+                counts["x86_load_fold"] += 1
+                counts["x86_load_fold:" + b["op"]] += 1
+        access = b["op"] in COMBINE_LOADS or b["op"] in COMBINE_STORES
+        if access and b.get("base") == t and t != "rsp":
+            is_load = b["op"] in COMBINE_LOADS
+            size = COMBINE_LOADS.get(b["op"]) or COMBINE_STORES.get(b["op"])
+            stored = not is_load and b.get("src") in (t, "xzr")
+            off = numeric(b.get("offset"))
+            if off is not None and not stored and ((is_load and b.get("dst") == t)
+                                                   or temp_dead_after(instructions, k + 1, t)):
+                if op in ("add_imm", "sub_imm"):
+                    imm = numeric(ins.get("imm"))
+                    new = None if imm is None else (off + imm if op == "add_imm" else off - imm)
+                    if new is not None and 0 <= new <= I32_MAX:
+                        counts["x86_offset_fold"] += 1
+                if op == "add" and off == 0 and "rsp" not in (ins.get("lhs"), ins.get("rhs")) \
+                        and "xzr" not in (ins.get("lhs"), ins.get("rhs")):
+                    counts["x86_sib_index"] += 1
+        if op == "lsl_imm" and b["op"] == "add" and 1 <= (numeric(ins.get("shift")) or 0) <= 3:
+            lhs, rhs = b.get("lhs"), b.get("rhs")
+            if (rhs == t) != (lhs == t) and "rsp" not in (lhs, rhs, b.get("dst"), ins.get("src")) \
+                    and dead():
+                counts["x86_lea_shift_add"] += 1
+
+
 TAIL_STOPS = {"label", "b", "ret", "br_table", "branch_self", "sub_sp"}
 
 
@@ -631,6 +690,8 @@ def census_function(instructions, arch=None):
     select_shapes(instructions, counts)
     if arch == "aarch64":
         combine_candidates(instructions, counts)
+    if arch == "x86_64":
+        x86_candidates(instructions, counts)
     exit_tails(instructions, counts, 3 if arch == "x86_64" else 2)
     k = 0
     while k < n - 1:

@@ -7,7 +7,7 @@
 
 use crate::arch::aarch64::regmodel::Aarch64RegisterModel;
 use crate::arch::aarch64::select::select_aarch64;
-use crate::codegen::engine::mir::{Backend, CompareBranchForms, MirInstruction};
+use crate::codegen::engine::mir::{Backend, CombineRules, CompareBranchForms, MirInstruction};
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
 
@@ -39,8 +39,8 @@ impl Backend for Aarch64Backend {
         true
     }
 
-    fn supports_combined_forms(&self) -> bool {
-        true
+    fn combine_rules(&self) -> CombineRules {
+        CombineRules::Aarch64
     }
 
     fn compare_branch_forms(&self) -> CompareBranchForms {
