@@ -590,8 +590,20 @@ Gate record (2026-11-01, at 6dc8658bd's code):
       `acceptance tests passed (1775 test(s) ran)`.
 - [x] Box 206: Phase 1 brogue run, Phase 4 gdb/StackWalk64 transcripts, the
       rt-behavior base-vs-new run (Phase 4), `man-debug-examples.sh … windows` 8/0.
-- [~] Census (`p169-census.sh` re-run): deferred to the parent's batch gate
-      (owner directive 2026-10-31).
+- [x] Census (`p169-census.sh` re-run): run by plan-169-C (2026-11-01, at its
+      0f7e5f5c8's code; owner directive to close plan-169), with the Appendix's
+      scripts under `/tmp/169c` (`MFB=… OUT=… bash /tmp/169c/p169-census.sh`; the
+      27 byte-identity fixtures that build `--debug` for Windows — `link-const-pins`
+      fails with both compilers — plus brogue, dungeon and life). Start compiler
+      (17d85cc73, A+B) vs new (A+B+C): `p169-bodyrsp.py` over the 27 → 2428
+      functions both; push/pop **23380 → 0**; functions with a body `rsp` change
+      103 → 89, the 89 all one probed prologue's `sub rsp` the probe reads as body
+      (it stops at the leading `mov %rsp, %r11`, Correction 7; checked: every one
+      starts with that `mov` and has exactly one such `sub`). `p169-windows.py`
+      over all 30 → `('push', 'no-call') 6649`, `('sub', 'no-call') 19` → **no
+      window of any kind**. `xcheck.py` over the 30 `.exe`s → 3424 functions move
+      `rsp`; entries 3394 (30 bad, `_mfb_arena_fill_zero` in each) → **3424, 0
+      bad**.
 - [~] Benchmark: deferred to the parent's batch gate (owner directive
       2026-10-31).
 
