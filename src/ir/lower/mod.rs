@@ -347,7 +347,7 @@ pub fn lower_augmented_project(
     }
     functions.extend(context.lambdas);
 
-    IrProject {
+    let mut project = IrProject {
         name: hir.name.clone(),
         entry,
         bindings,
@@ -373,7 +373,11 @@ pub fn lower_augmented_project(
         canvas_auto_paint_ms: crate::manifest::DEFAULT_CANVAS_AUTO_PAINT_MS,
         arena_memory: crate::ir::ArenaMemoryLimits::default(),
         selected_config: Default::default(),
-    }
+    };
+    // bug-1153: the project's own declarations are homed in it (`""`), the
+    // builtin source injected into it in its builtin package.
+    crate::ir::package::home_declarations(&mut project, "");
+    project
 }
 
 /// The project-wide tables lowering computes before it touches a single

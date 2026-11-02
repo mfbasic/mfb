@@ -93,3 +93,16 @@ superlinear: 2.66 s at 1.63M instructions, 33.0 s at 14.2M (`mfb build -vv`,
 - Item 1 moves the native goldens of every fixture whose functions have a cleanup on
   more than one exit path. Each needs the function-level proof before it is regenerated.
   Do it as its own phase step, after the behaviour fixes it would otherwise blur.
+
+## Coordinator note (bug-staging-31, 2026-11-02): narrowed by plan-171-H
+
+mfb-e2 (plan-171-H, on main 514b9a571) reports `src/optimizer/opt2/shared_exit.rs`: a Level-1 machine row run last in
+`machine::finish` on AArch64 and x86-64 (not riscv64) that shares identical instruction suffixes at function ends to a
+fixpoint, so nested cleanup tails collapse. Since its Correction 11 it rewrites only runs that hold or follow a call
+(raises, cleanup frees) or that a conditional branch skips; success returns stay inline. Measured: sorts' error-call
+copies 11,198 -> 1,657, machine instructions -20 %. NOT covered: the lowering still EMITS the quadratic tails, so -O0
+output, riscv64 output and compile memory are unchanged; item 2 (the allocator memory diet) is untouched.
+
+Narrowed scope: (1) emit each cleanup tail ONCE at lowering (fixes -O0, riscv64 and compile memory; shared_exit then has
+less to do), (2) the allocator memory diet. Measure with `many_inline_trap_handlers_build_in_bounded_memory` at -O0 and
+-O1; plan-171-H Phase 4 and Correction 11 carry the baseline numbers.

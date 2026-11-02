@@ -1113,6 +1113,10 @@ name = "rt_package_field_visibility"
 path = "tests/runtime/rt_package_field_visibility.rs"
 
 [[test]]
+name = "rt_builtin_record_package_home"
+path = "tests/runtime/rt_builtin_record_package_home.rs"
+
+[[test]]
 name = "rt_top_level_initializer_globals"
 path = "tests/runtime/rt_top_level_initializer_globals.rs"
 
@@ -1151,6 +1155,10 @@ path = "tests/runtime/rt_overloaded_function_values.rs"
 [[test]]
 name = "rt_monomorph_diagnostic_order"
 path = "tests/runtime/rt_monomorph_diagnostic_order.rs"
+
+[[test]]
+name = "rt_builtin_value_position"
+path = "tests/runtime/rt_builtin_value_position.rs"
 
 [[test]]
 name = "rt_imported_type_name_collision"

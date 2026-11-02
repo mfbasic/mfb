@@ -141,6 +141,29 @@ impl Registry {
         self.packages.iter().find(|p| p.import_name == pkg_name)
     }
 
+    /// The import name of the builtin package whose injected source `file` is, or
+    /// `None` for any other file (bug-1153). The registry stamps every file it
+    /// injects `builtins/<name>.mfb`: `<name>` is the package itself for its
+    /// companion (`builtins/astrings.mfb`) and a helper's dedup name for a gated
+    /// helper chunk, which is still its OWNING package's source (see
+    /// `synthetic_files`). The file is the declaration's only coordinate that
+    /// survives a compiled package's wire, so it is what homes a builtin's
+    /// declarations in that builtin package.
+    pub(crate) fn injected_source_package(&self, file: &str) -> Option<&'static str> {
+        let stem = file.strip_prefix("builtins/")?.strip_suffix(".mfb")?;
+        if let Some(package) = self.packages.iter().find(|p| p.import_name == stem) {
+            return Some(package.import_name);
+        }
+        self.packages
+            .iter()
+            .find(|p| {
+                p.helpers()
+                    .iter()
+                    .any(|helper| helper.body.is_some() && helper.name == stem)
+            })
+            .map(|p| p.import_name)
+    }
+
     /// The advisory carried by the `enum_name.member` value of the package whose
     /// injected source is `builtins/<import_name>.mfb` — `None` when the package
     /// or enum is unknown, the member is not a variant, or the variant carries no

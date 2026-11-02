@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-30)
+## Phases (bug-staging-31)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -43,11 +43,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
 * Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
-* **Phase 11 (bug-staging-30, list fixed 2026-11-01):** 1201, 1220 (owner rulings), then this run's leftovers by owner
-  choice: 1134, 1135, 1150, 1148. Nothing else joins it.
-  1220 left phase 11 (2026-11-01): the real-path ruling has no pattern name for an outside-root directory; owner
-  ruled 2026-11-01 option C (link names; lexicographically first link wins) -> phase 12.
-* Phase 12 (next): the next MED rows in table order (1035, 915, 1100, ...).
+* Phase 11: 1201, 1134, 1135, 1150, 1148 - on main (84c561eaa).
+* **Phase 12 (bug-staging-31, list fixed 2026-11-01):** 1153 (phase 10's regression, first), 1220 (owner: option C), 915 + 1260 (one fix, revised Cause after tripwire 2), 1100.
+  Nothing else joins it. 1035 (next in table order) is held until mfb-e2's plan-171-H (shared exits/trap stubs, the same
+  code) lands, to avoid two fixes in one place.
+* Phase 13 (next): the next MED rows in table order.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -179,8 +179,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 924    | LOW      | Overloaded (or `PRIVATE`) `main` is reported as "must declare an entry point named `main`"; the "exactly one" diagnostic is unreachable |
 | [ ]  | 1040   | LOW      | a `PRIVATE FUNC` named like a built-in (`len`) hides the built-in in its file, and the error prints the mangled name |
-| [ ]  | 1220   | LOW      | two directory symlinks to the same directory outside the source root pick their walked name by `read_dir` order (found by bug-920; NEEDS AN OWNER DECISION) |
-| [ ]  | 1153   | MED      | `examples/browser/app` does not build on any target: `TYPE_MEMBER_NOT_VISIBLE` for the `astrings.AttrSpan` constructor, which reaches it only through the `display` package |
 
 ## Globals and initializers
 
@@ -200,7 +198,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 915    | MED      | a built-in passed as a callback argument (`collections::forEach(xs, io::print)`) fails with the unlocated internal error `NIR local reference 'io.print' does not resolve` (`toString` and `len` now get a located `TYPE_CALL_ARGUMENT_MISMATCH`) |
+| [ ]  | 1270   | MED      | an `is*` predicate named as a value whose callable type does not fit an assignment (`f = isEven` into `FUNC(String) AS Integer`) or a record-constructor field fails with the unlocated `NIR local reference 'isEven' does not resolve` (found by bug-915 + bug-1260; needs where a predicate's fit is judged outside arguments decided) |
 | [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error |
 | [ ]  | 880    | LOW      | a native `LINK` wrapper with more than eight MFBASIC parameters fails the build with an internal aarch64 error, regardless of its ABI slot count |
 
@@ -208,7 +206,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1100   | MED      | `WITH r { z := … }` naming a field the record does not have passes every check and fails in native lowering with no code and no location |
+| [ ]  | 1250   | MED      | a by-field constructor naming every field plus one the record does not have (`Pt[x := 1, y := 2, z := 3]`) is accepted and the stray value dropped (NEEDS AN OWNER DECISION: which code) |
 | [ ]  | 882    | LOW      | `LET x = []` binds `List OF Unknown` silently, and the first `collections::append(x, v)` then fails the build with an internal error |
 | [ ]  | 936    | LOW      | wrong-arity `collections::merge`/`partition` diagnostics print the internal monomorph name `#collections_merge$String$Integer` |
 | [ ]  | 937    | LOW      | one unknown record field produces cascading `TYPE_CALL_ARGUMENT_MISMATCH` (overloaded builtin) and a duplicated `TYPE_UNKNOWN_VALUE` |
@@ -296,6 +294,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
 | [ ]  | 1240   | LOW      | TCP fixtures that connect their own client and then accept (`func_tcp_accept_valid`, `func_tcp_stream_valid`, `tcp-bounded-accept-blocking-rt`) can take a port probe's connection instead (bug-1148 class; found by bs30-agent-y) |
+| [ ]  | 1271   | LOW      | the in-process build-replay corpus (`build_replay_corpus.txt`) has not changed since it was written: 38 fixtures with a build golden beyond its two named exclusions are never replayed, and only its length is asserted (found by bs31-agent-a3) |
 
 ## Spec and man drift
 

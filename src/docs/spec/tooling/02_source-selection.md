@@ -71,7 +71,8 @@ entry. [[src/ast/manifest.rs:collect_mfb_files]]
 
 ## Recursive Walk
 
-A directory root is walked depth-first via `read_dir`. [[src/ast/manifest.rs:collect_mfb_files]] At each directory:
+A directory root is walked depth-first via `read_dir`, each directory's entries
+sorted by name before they are visited. [[src/ast/manifest.rs:collect_mfb_files]] At each directory:
 
 - The directory is canonicalized and re-checked for containment (a symlinked
   subdirectory pointing outside the project fails the walk — see *Containment*).
@@ -93,6 +94,12 @@ A directory root is walked depth-first via `read_dir`. [[src/ast/manifest.rs:col
     project is followed, and its files are matched and displayed under the link
     name (`src/ext -> ../lib` gives `ext/d.mfb` and `src/ext/d.mfb`). One
     resolving outside the project fails the walk (see *Containment*).
+  - When several such links reach the same directory, it is walked once, under
+    the **lexicographically first** link name: entries are visited in name
+    order and the visited-set skips the later names. With `src/b -> ../lib` and
+    `src/f -> ../lib`, the file is `b/d.mfb` to the patterns and `src/b/d.mfb`
+    in diagnostics, whatever order the OS lists the two links in; a pattern
+    spelled through `f` matches nothing there. [[src/ast/manifest.rs:collect_mfb_files]]
 - Non-directory entries are filtered by extension and include/exclude patterns
   **before** canonicalization. Only selected `.mfb` entries are canonicalized
   and containment-checked; excluded files and non-source symlinks are skipped.
@@ -106,13 +113,12 @@ Glob patterns are matched against the **root-relative** path. With root `src` an
 include `pkg/**/*.mfb`, a file stored under the `src` root at `pkg/keep.mfb` is
 tested as `pkg/keep.mfb`.
 
-`read_dir` iteration order is OS-dependent; determinism comes only from the
-per-entry and final display-path sorts, never from walk order. The in-root alias
-rule is what keeps a file's root-relative path independent of walk order; the
-visited-set stops cycles and never decides which name a directory inside the root
-is walked under. Known gap: two directory symlinks that resolve to the same
-directory *outside* the root are still deduplicated by the visited-set, so which
-link name is walked follows `read_dir` order (bug-1220).
+`read_dir` iteration order is OS-dependent and never reaches the result: the walk
+sorts each directory's entries by name, and the per-entry and final display-path
+sorts order the selected files. The in-root alias rule keeps a file's
+root-relative path independent of link names inside the root; for links resolving
+outside the root, the name-ordered walk makes the visited-set pick the
+lexicographically first link name, never the one the OS happens to list first.
 
 ## Glob Algorithm
 

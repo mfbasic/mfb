@@ -153,3 +153,59 @@ fn a_directory_symlink_outside_the_root_is_still_followed() {
     );
     fs::remove_dir_all(&project).ok();
 }
+
+/// bug-1220: `src/<first> -> ../lib` and `src/<second> -> ../lib`, two links
+/// resolving to one directory outside the root.
+fn outside_alias_tree(first: &str, second: &str, include: Option<&str>, dot: &str) -> PathBuf {
+    let project =
+        std::env::temp_dir().join(format!("mfb-bug1220-{first}{second}-{}", unique_nonce()));
+    fs::create_dir_all(project.join("src")).expect("mkdir src");
+    fs::create_dir_all(project.join("lib")).expect("mkdir lib");
+    let include = include.map_or(String::new(), |list| format!(",\"include\":{list}"));
+    fs::write(
+        project.join("project.json"),
+        format!(
+            "{{\"name\":\"alias\",\"version\":\"0.1.0\",\"mfb\":\"1.0\",\"kind\":\"executable\",\
+             \"sources\":[{{\"root\":\"src\"{include}}}]}}"
+        ),
+    )
+    .expect("write project.json");
+    fs::write(project.join("src/main.mfb"), MAIN).expect("write main");
+    fs::write(project.join("lib/d.mfb"), dot).expect("write d");
+    symlink("../lib", project.join("src").join(first)).expect("symlink first");
+    symlink("../lib", project.join("src").join(second)).expect("symlink second");
+    project
+}
+
+#[test]
+fn two_outside_root_links_walk_the_lexicographically_first_name() {
+    // Owner ruling (option C): the lexicographically first link name wins, never
+    // `read_dir` order. On APFS `b,f` lists `f` first and `x,m` lists `m` first,
+    // so the two pairs put the winner on both sides of the loser in `read_dir`.
+    // Each pair is created in both orders so creation order cannot decide it.
+    for (winner, loser) in [("b", "f"), ("m", "x")] {
+        for (first, second) in [(winner, loser), (loser, winner)] {
+            let project = outside_alias_tree(first, second, None, DOT_TYPE_ERROR);
+            let log = stderr_of(&mfb_build(&project));
+            assert!(
+                log.contains(&format!("./src/{winner}/d.mfb:2")),
+                "links `{first},{second}`: the file must be displayed under `{winner}`:\n{log}"
+            );
+            assert!(
+                !log.contains(&format!("src/{loser}/")),
+                "links `{first},{second}`: `{loser}` must never be walked:\n{log}"
+            );
+            fs::remove_dir_all(&project).ok();
+
+            let include = format!("[\"main.mfb\",\"{winner}/*.mfb\"]");
+            let project = outside_alias_tree(first, second, Some(&include), DOT);
+            let output = mfb_build(&project);
+            assert!(
+                output.status.success(),
+                "links `{first},{second}`: `{winner}/*.mfb` must select lib/d.mfb:\n{}",
+                stderr_of(&output)
+            );
+            fs::remove_dir_all(&project).ok();
+        }
+    }
+}

@@ -1,0 +1,14 @@
+$ mfb build -ast -ir tests/syntax/types/types-with-unknown-field-invalid
+   6 | FUNC main AS Integer
+   7 |   LET a AS Pt = Pt[x := 1, y := 2]
+   8 |   LET b AS Pt = WITH a { z := 3 }
+     | ^
+tests/syntax/types/types-with-unknown-field-invalid/src/main.mfb:8 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
+               record `Pt` has no member `z`.
+   7 |   LET a AS Pt = Pt[x := 1, y := 2]
+   8 |   LET b AS Pt = WITH a { z := 3 }
+   9 |   LET c AS Pt = WITH a { x := 5, w := 6 }
+     | ^
+tests/syntax/types/types-with-unknown-field-invalid/src/main.mfb:9 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
+               record `Pt` has no member `w`.
+[exit 1]

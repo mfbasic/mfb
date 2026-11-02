@@ -414,6 +414,12 @@ selects. [[src/monomorph/lower/resolve.rs:resolve_function_reference]]
   parameter types; otherwise the bare name stays for IR lowering's built-in
   reference handling, and nothing is reported here.
   [[src/monomorph/lower/resolve.rs:resolve_builtin_override_reference]]
+  A bare built-in name left this way is a value only if it is a general
+  predicate whose `FUNC(E) AS Boolean` the position selects; any other
+  built-in, bare or package-qualified, is refused by the shape pass at the
+  identifier as `TYPE_UNKNOWN_VALUE` (`mfb spec language functions`), so it
+  never reaches native lowering as a local no bind introduces.
+  [[src/ir/shape/expressions.rs:check_builtin_value]]
 - The expected type and each member's callable type are first made concrete with
   `concrete_type`, so a generic body's `FUNC(T) AS T` is compared after
   substitution and a user generic compares by its instantiated nominal. A member
