@@ -8,8 +8,9 @@ IMPORT net
 IMPORT tcp
 IMPORT io
 
-' accept(server, 0) on an idle listener -> ErrTimeout. Returns 0 on the expected
-' error, nonzero otherwise. (The success path is unexpected.)
+' accept(server, 0) on a listener no client of this test has connected to ->
+' ErrTimeout. Returns 0 on the expected error, 1 when it took a connection, 2 on
+' any other error.
 FUNC acceptZeroTimeout(server AS tcp::Listener) AS Integer
   RES s = tcp::accept(server, 0)
   tcp::close(s)
@@ -21,6 +22,16 @@ FUNC acceptZeroTimeout(server AS tcp::Listener) AS Integer
     io::print("accept0 wrong " & toString(err.code))
     RETURN 2
   END TRAP
+END FUNC
+
+' bug-1148: a connection taken before the test connects is another local
+' process's (a port probe), not the test's: it was closed, so try again.
+FUNC acceptZeroTimeoutIgnoringProbes(server AS tcp::Listener) AS Integer
+  MUT result AS Integer = acceptZeroTimeout(server)
+  WHILE result = 1
+    result = acceptZeroTimeout(server)
+  END WHILE
+  RETURN result
 END FUNC
 
 ' accept(server, -1) -> ErrInvalidArgument.
@@ -41,7 +52,7 @@ FUNC main AS Integer
   RES server = tcp::listen("127.0.0.1", 0)
   LET bound = tcp::localAddress(server)
 
-  IF acceptZeroTimeout(server) <> 0 THEN
+  IF acceptZeroTimeoutIgnoringProbes(server) <> 0 THEN
     RETURN 1
   END IF
   io::print("accept0 timeout")

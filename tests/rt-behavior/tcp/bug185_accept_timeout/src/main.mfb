@@ -1,18 +1,41 @@
 IMPORT tcp
 IMPORT io
 IMPORT errorCode
+IMPORT datetime
 
 ' bug-185 (audit-2 OS-02): tcp::accept ignored its timeoutMs and blocked forever.
 ' With a positive timeoutMs it now polls the listener and, when no client arrives
-' before the deadline, fails with ErrTimeout instead of hanging. No client ever
-' connects here, so a 200ms-bounded accept must return ErrTimeout promptly.
-FUNC waitOnce() AS Integer
-  RES listener = tcp::listen("127.0.0.1", 0)
-  RES client = tcp::accept(listener, 200)
+' before the deadline, fails with ErrTimeout instead of hanging. No client of this
+' test ever connects, so a 200ms-bounded accept must return ErrTimeout promptly.
+'
+' bug-1148: another local process (a port probe) may connect to any fresh loopback
+' port. Such a connection is not the test's, so it is closed and the accept is
+' retried with what is left of the 200ms deadline; the result is ErrTimeout
+' whatever probes arrive.
+
+' One accept bounded by timeoutMs: 0 when it took a (foreign) connection, which it
+' closes, else the error code it failed with.
+FUNC acceptOne(listener AS tcp::Listener, timeoutMs AS Integer) AS Integer
+  RES foreign = tcp::accept(listener, timeoutMs)
+  tcp::close(foreign)
   RETURN 0
   TRAP(e)
     RETURN e.code
   END TRAP
+END FUNC
+
+FUNC waitOnce() AS Integer
+  RES listener = tcp::listen("127.0.0.1", 0)
+  LET deadline AS Integer = datetime::monotonicNanos() + 200000000
+  MUT code AS Integer = 0
+  WHILE code = 0
+    MUT remainingMs AS Integer = toInt((deadline - datetime::monotonicNanos()) DIV 1000000)
+    IF remainingMs < 0 THEN
+      remainingMs = 0
+    END IF
+    code = acceptOne(listener, remainingMs)
+  END WHILE
+  RETURN code
 END FUNC
 
 FUNC main AS Integer

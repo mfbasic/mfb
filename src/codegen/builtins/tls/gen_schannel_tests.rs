@@ -92,6 +92,18 @@ fn listen_imports_every_key_as_one_named_cng_pkcs8_key() {
         rel.iter().any(|r| r.to == KEYSTORE_MESSAGE_SYMBOL),
         "bug-1137: a key-store refusal raises the profile message"
     );
+    // bug-1150: each failure exit releases what WORK holds before the block goes
+    // back to the arena at `done`: the credential handle and the certificate context.
+    assert_eq!(
+        calls("FreeCredentialsHandle"),
+        2,
+        "every failed listen frees an acquired credential"
+    );
+    assert_eq!(
+        calls("CertFreeCertificateContext"),
+        2,
+        "every failed listen frees the certificate context it created"
+    );
     let (close, _rel, _slots) =
         lower_tls_close_listener("t_close", &imports, &TestPlatform).expect("lower closeListener");
     assert_eq!(

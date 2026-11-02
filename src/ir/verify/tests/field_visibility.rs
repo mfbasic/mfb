@@ -126,21 +126,31 @@ fn an_export_field_is_visible_to_everyone() {
     ));
 }
 
-/// An omitted field visibility is the type's: `EXPORT` in an `EXPORT TYPE`,
-/// `PUBLIC` otherwise (§13), so a non-exported type's unmarked field is the
-/// package's.
+/// An omitted field visibility is the type's (§13, bug-1201): `EXPORT` in an
+/// `EXPORT TYPE`, `PUBLIC` in an unmarked type, `PRIVATE` in a `PRIVATE TYPE`.
+fn read_unmarked(type_visibility: &str, package: &str, file: &str) -> bool {
+    let mut ty = secret();
+    ty.visibility = type_visibility.to_string();
+    ty.fields[0].visibility = None;
+    let p = project(
+        vec![at(package, file, "Integer", read("visible"))],
+        vec![ty],
+    );
+    rules(&p).iter().any(|r| r == "TYPE_MEMBER_NOT_VISIBLE")
+}
+
 #[test]
 fn an_unmarked_field_takes_its_types_default() {
-    let mut ty = secret();
-    ty.visibility = "public".to_string();
-    ty.fields[0].visibility = None;
-    let read_visible = |package: &str| {
-        let p = project(
-            vec![at(package, "src/x.mfb", "Integer", read("visible"))],
-            vec![ty.clone()],
-        );
-        rules(&p).iter().any(|r| r == "TYPE_MEMBER_NOT_VISIBLE")
-    };
-    assert!(read_visible(""));
-    assert!(!read_visible(PKG));
+    assert!(read_unmarked("public", "", "src/x.mfb"));
+    assert!(!read_unmarked("public", PKG, "src/x.mfb"));
+    assert!(!read_unmarked("export", "", "src/x.mfb"));
+}
+
+/// bug-1201 (owner ruling): an unmarked field of a `PRIVATE TYPE` is `PRIVATE`,
+/// so another file of the same package cannot read it; the declaring file can.
+#[test]
+fn an_unmarked_field_of_a_private_type_is_private() {
+    assert!(read_unmarked("private", PKG, "src/x.mfb"));
+    assert!(read_unmarked("private", "", "src/x.mfb"));
+    assert!(!read_unmarked("private", PKG, "src/main.mfb"));
 }
