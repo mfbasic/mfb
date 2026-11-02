@@ -28,6 +28,14 @@
 //! it cannot collide with a concurrently running sibling test and never uses
 //! bind-then-release.
 //!
+//! bug-1141: another local process may connect to any new loopback listener
+//! (measured on macOS: the T3 Code app sends a `GET /` and a ClientHello to
+//! every listening port about every 16 s), and each such connection costs a
+//! `handleRequest` call too. So the server does not count calls: it serves
+//! until request 3 has been answered (its handler writes a marker file the
+//! loop checks), and prints each served path, so the test checks the order
+//! request 1, a caught `ErrTlsFailed`, request 3 rather than a call count.
+//!
 //! macOS and Linux only: cert minting shells out to `openssl req`, which the
 //! other TLS tests in this directory already restrict the same way.
 
@@ -121,6 +129,10 @@ IMPORT fs
 IMPORT collections
 
 FUNC home(req AS http::Request) AS http::Response
+  io::print("served:" & req.path & "\n")
+  IF req.path = "/three" THEN
+    fs::writeTextAtomic("{marker}", "served")
+  END IF
   RETURN http::ok("alive " & req.path)
 END FUNC
 
@@ -130,12 +142,12 @@ FUNC main AS Integer
   fs::writeTextAtomic("{portfile}", toString(at.port))
   MUT rs AS List OF http::Route = []
   rs = collections::append(rs, http::route("/*", home))
-  FOR i = 1 TO 3
+  DO
     http::handleRequest(s, rs) TRAP(e)
       io::print("caught:" & toString(e.code) & "\n")
       RECOVER
     END TRAP
-  NEXT
+  LOOP UNTIL fs::exists("{marker}")
   io::print("loop-done\n")
   RETURN 0
 END FUNC
@@ -143,6 +155,7 @@ END FUNC
         cert = common::mfb_path_literal(cert),
         key = common::mfb_path_literal(key),
         portfile = common::mfb_path_literal(port_file),
+        marker = common::mfb_path_literal(&root.join("served-three")),
     );
     let project = root.join("server");
     std::fs::create_dir_all(project.join("src")).expect("create src dir");
@@ -234,7 +247,7 @@ fn handshake_failure_costs_one_connection_not_the_loop() {
 
     let status = server
         .wait()
-        .expect("wait for server to finish its 3-iteration loop");
+        .expect("wait for server to finish serving request 3");
     let mut stdout = String::new();
     server
         .stdout
@@ -250,12 +263,24 @@ fn handshake_failure_costs_one_connection_not_the_loop() {
         "request 3, after the failed handshake, must still be served 200; got:\n{third:?}"
     );
     assert!(status.success(), "server process must exit 0, not crash");
+    let at = |line: &str| {
+        stdout
+            .lines()
+            .position(|l| l == line)
+            .unwrap_or_else(|| panic!("no `{line}` line; stdout:\n{stdout}"))
+    };
+    let (one, three) = (at("served:/one"), at("served:/three"));
     assert!(
-        stdout.contains("caught:77070008"),
-        "the TRAP must have observed ErrTlsFailed (77070008) for request 2; stdout:\n{stdout}"
+        stdout
+            .lines()
+            .take(three)
+            .skip(one)
+            .any(|l| l == "caught:77070008"),
+        "the TRAP must have observed ErrTlsFailed (77070008) for request 2, between requests \
+         1 and 3; stdout:\n{stdout}"
     );
     assert!(
         stdout.contains("loop-done"),
-        "the loop must run all 3 iterations, not die on request 2; stdout:\n{stdout}"
+        "the loop must keep serving through request 3, not die on request 2; stdout:\n{stdout}"
     );
 }
