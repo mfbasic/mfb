@@ -437,9 +437,88 @@ pub(crate) enum RegRef {
 /// is a call/syscall (clobbers caller-saved registers). Each register is already
 /// classified to a [`RegRef`], so no consumer re-parses an operand string.
 pub(crate) struct Effect {
-    pub(crate) defs: Vec<RegRef>,
-    pub(crate) uses: Vec<RegRef>,
+    pub(crate) defs: RegRefs,
+    pub(crate) uses: RegRefs,
     pub(crate) is_call: bool,
+}
+
+/// How many [`RegRef`]s a [`RegRefs`] holds without a heap block.
+const INLINE_REG_REFS: usize = 3;
+
+/// The registers of one role of an [`Effect`]: up to [`INLINE_REG_REFS`] held
+/// inline, more in a heap block. bug-1035: `linear_scan` keeps one `Effect` per
+/// instruction alive through coloring and the rewrite, and two `Vec`s made that
+/// two heap blocks per instruction (an instruction names at most three
+/// registers of a role nearly always). It reads as a slice.
+#[derive(Clone)]
+pub(crate) enum RegRefs {
+    Inline(u8, [RegRef; INLINE_REG_REFS]),
+    Heap(Vec<RegRef>),
+}
+
+impl RegRefs {
+    pub(crate) fn new() -> Self {
+        RegRefs::Inline(0, [RegRef::Phys(0); INLINE_REG_REFS])
+    }
+
+    pub(crate) fn push(&mut self, reg: RegRef) {
+        match self {
+            RegRefs::Inline(len, refs) if (*len as usize) < INLINE_REG_REFS => {
+                refs[*len as usize] = reg;
+                *len += 1;
+            }
+            RegRefs::Inline(_, refs) => {
+                let mut heap = refs.to_vec();
+                heap.push(reg);
+                *self = RegRefs::Heap(heap);
+            }
+            RegRefs::Heap(heap) => heap.push(reg),
+        }
+    }
+}
+
+impl std::ops::Deref for RegRefs {
+    type Target = [RegRef];
+    fn deref(&self) -> &[RegRef] {
+        match self {
+            RegRefs::Inline(len, refs) => &refs[..*len as usize],
+            RegRefs::Heap(heap) => heap,
+        }
+    }
+}
+
+impl<'a> IntoIterator for &'a RegRefs {
+    type Item = &'a RegRef;
+    type IntoIter = std::slice::Iter<'a, RegRef>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl IntoIterator for RegRefs {
+    type Item = RegRef;
+    type IntoIter = RegRefsIter;
+    fn into_iter(self) -> RegRefsIter {
+        RegRefsIter {
+            refs: self,
+            next: 0,
+        }
+    }
+}
+
+/// The owning iterator of a [`RegRefs`] (a `RegRef` is `Copy`).
+pub(crate) struct RegRefsIter {
+    refs: RegRefs,
+    next: usize,
+}
+
+impl Iterator for RegRefsIter {
+    type Item = RegRef;
+    fn next(&mut self) -> Option<RegRef> {
+        let reg = self.refs.get(self.next).copied();
+        self.next += 1;
+        reg
+    }
 }
 
 /// Classify one operand to `model`'s class numbering, once. A typed operand of
@@ -495,8 +574,8 @@ pub(crate) fn reads_destination(op: CodeOp) -> bool {
 
 pub(crate) fn effect(instruction: &CodeInstruction, model: &ClassModel) -> Effect {
     let classify = |value: &Operand| -> Option<RegRef> { classify_ref(value, model) };
-    let mut defs = Vec::new();
-    let mut uses = Vec::new();
+    let mut defs = RegRefs::new();
+    let mut uses = RegRefs::new();
     for (name, value) in &instruction.fields {
         if DEF_FIELDS.contains(name) {
             if let Some(reg) = classify(value) {

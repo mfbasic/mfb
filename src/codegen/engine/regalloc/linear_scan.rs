@@ -681,13 +681,17 @@ pub(crate) fn run(
     // Set if an instruction cannot be colored (more simultaneously-live registers
     // than the pool holds); surfaced by `allocate` (bug-127.2).
     let mut alloc_error: Option<String> = None;
-    // bug-746: every label name the function already uses, so the edge-split
-    // labels minted below for an eviction around a conditional branch never
-    // collide with one (labels are function-scoped).
+    // bug-746: every label name the function already uses that an edge-split
+    // label minted below for an eviction around a conditional branch could
+    // collide with (labels are function-scoped). Every minted name starts with
+    // `EVICT_LABEL_PREFIX`, so only those labels can collide; keeping the rest
+    // cost a `String` per label of the function (bug-1035: a large function is
+    // one label in about every eight instructions).
     let mut label_names: std::collections::HashSet<String> = instructions
         .iter()
         .filter(|instruction| instruction.op == CodeOp::Label)
         .filter_map(|instruction| instruction.get("name"))
+        .filter(|name| name.starts_with(super::evict_edges::EVICT_LABEL_PREFIX))
         .collect();
     // Consume the input stream: each instruction is moved through `substitute`,
     // which rewrites only its this-class vreg operands in place (plan-84 Phase 3),
@@ -1386,22 +1390,31 @@ fn sweep_runs(
     phys_busy_at: &[u64],
     runs: impl IntoIterator<Item = (usize, usize, u32)>,
 ) -> Vec<u64> {
-    let n = phys_busy_at.len();
     let mut masks = phys_busy_at.to_vec();
-    // `deltas[i]` = list of (physical index, +1 start / -1 end) events at `i`.
-    // Sized `n + 1` so an interval ending at the last instruction can post its
-    // `-1` at `e + 1 == n` without bounds trouble (that slot is never masked).
-    let mut deltas: Vec<Vec<(u32, i32)>> = vec![Vec::new(); n + 1];
+    // `(i, physical index, +1 start / -1 end)` events, ordered by `i`. An interval
+    // ending at the last instruction posts its `-1` at `e + 1 == n`, never
+    // reached. One flat list sorted by position, not a list per instruction
+    // (bug-1035: `n + 1` vectors were a header per instruction and a heap block
+    // per instruction with an event). After all of position `i`'s events, bit
+    // `pi` of `running` is "count > 0" whatever their order, so ordering only by
+    // position gives the same masks.
+    let mut events: Vec<(u32, u32, i32)> = Vec::new();
     for (s, e, pi) in runs {
-        deltas[s].push((pi, 1));
-        deltas[e + 1].push((pi, -1));
+        events.push((s as u32, pi, 1));
+        events.push(((e + 1) as u32, pi, -1));
     }
+    events.sort_unstable_by_key(|&(at, _, _)| at);
     // Reference count per physical index; a bit is live in `running` while its
     // count is > 0. Physical indices span 0..=63 (one machine word).
     let mut count = [0i32; 64];
     let mut running = 0u64;
-    for i in 0..n {
-        for &(pi, delta) in &deltas[i] {
+    let mut next = 0usize;
+    for (i, mask) in masks.iter_mut().enumerate() {
+        while let Some(&(at, pi, delta)) = events.get(next) {
+            if at as usize != i {
+                break;
+            }
+            next += 1;
             let slot = &mut count[pi as usize];
             let was_zero = *slot == 0;
             *slot += delta;
@@ -1411,7 +1424,7 @@ fn sweep_runs(
                 running &= !(1u64 << pi);
             }
         }
-        masks[i] |= running;
+        *mask |= running;
     }
     masks
 }
