@@ -1,0 +1,95 @@
+{
+  "project": "many_exits_uncaught",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "risky",
+      "line": 7,
+      "params": [
+      { "name": "k", "type": "Integer", "default": null, "line": 7 },
+      { "name": "d", "type": "Integer", "default": null, "line": 7 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "big", "type": "Integer", "value": { "kind": "number", "value": "9223372036854775807" }, "line": 8 },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "0" } },
+        "line": 9,
+        "then": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "100" }, "right": { "kind": "identifier", "value": "d" } }, "line": 10 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "1" } },
+        "line": 12,
+        "then": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "200" }, "right": { "kind": "identifier", "value": "d" } }, "line": 13 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "2" } },
+        "line": 15,
+        "then": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "big" }, "right": { "kind": "identifier", "value": "k" } }, "line": 16 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "3" } },
+        "line": 18,
+        "then": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "400" }, "right": { "kind": "identifier", "value": "d" } }, "line": 19 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "4" } },
+        "line": 21,
+        "then": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "500" }, "right": { "kind": "identifier", "value": "d" } }, "line": 22 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "600" }, "right": { "kind": "identifier", "value": "d" } }, "line": 24 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 27,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "before" }] }, "line": 28 },
+      { "kind": "binding", "mutable": false, "name": "r", "type": null, "value": { "kind": "call", "callee": "risky", "arguments": [{ "kind": "number", "value": "3" }, { "kind": "number", "value": "0" }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "after " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "r" }] } }] }, "line": 30 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 31 }
+      ]
+    }
+    ]
+  }
+  ]
+}

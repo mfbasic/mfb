@@ -1,0 +1,76 @@
+IMPORT io
+
+' Shared function exits (plan-171-H): at -O1 every exit of a function that
+' ends the same way shares one copy of its tail. `pick` has eight RETURNs on
+' eight paths; `risky` raises from six sites of four error kinds, and each
+' caught error must still name its own site's line and column.
+
+FUNC pick(n AS Integer) AS Integer
+  IF n = 0 THEN
+    RETURN 10
+  END IF
+  IF n = 1 THEN
+    RETURN 20
+  END IF
+  IF n = 2 THEN
+    RETURN 30
+  END IF
+  IF n = 3 THEN
+    RETURN 40
+  END IF
+  IF n = 4 THEN
+    RETURN 50
+  END IF
+  IF n = 5 THEN
+    RETURN 60
+  END IF
+  IF n = 6 THEN
+    RETURN 70
+  END IF
+  RETURN 80
+END FUNC
+
+FUNC risky(k AS Integer, d AS Integer) AS Integer
+  LET big AS Integer = 9223372036854775807
+  IF k = 0 THEN
+    RETURN 100 / d
+  END IF
+  IF k = 1 THEN
+    RETURN big + k
+  END IF
+  IF k = 2 THEN
+    RETURN 300 MOD d
+  END IF
+  IF k = 3 THEN
+    RETURN big * k
+  END IF
+  IF k = 4 THEN
+    RETURN 500 / d
+  END IF
+  LET small AS Byte = 250
+  LET more AS Byte = small + toByte(k * 2)
+  RETURN toInt(more)
+END FUNC
+
+FUNC tryRisky(k AS Integer) AS Nothing
+  LET r = risky(k, 0)
+  io::print("site " & toString(k) & " value " & toString(r))
+  RETURN
+  TRAP(e)
+    io::print("site " & toString(k) & " code " & toString(e.code) & " at " & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  MUT total AS Integer = 0
+  FOR n = 0 TO 8
+    total = total + pick(n)
+    io::print("pick " & toString(n) & " = " & toString(pick(n)))
+  NEXT
+  io::print("total " & toString(total))
+  FOR k = 0 TO 5
+    tryRisky(k)
+  NEXT
+  RETURN 0
+END FUNC

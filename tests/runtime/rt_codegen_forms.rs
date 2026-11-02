@@ -35,6 +35,11 @@
 //! loop divides by 10 the same way; at `-O0` both keep `sdiv`/`udiv` and the
 //! checks.
 //!
+//! plan-171-H — shared function exits. At `-O1` on AArch64 and x86-64 a
+//! function whose exits end alike keeps one copy of the tail and every other
+//! exit branches to it (`b shared_exit_N`); at `-O0`, and on riscv64 at every
+//! level, each `RETURN` keeps its own epilogue.
+//!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
 //! prints the same as at `-O0`, where both symbols remain.
@@ -988,4 +993,55 @@ fn identical_code_folding() {
     let folded = output("1");
     assert_eq!(folded, "yes no\nyes no\nyes no\nyes no\n");
     assert_eq!(folded, output("0"));
+}
+
+/// The `tests/rt-behavior/functions/many-exits` program: `pick` has eight
+/// `RETURN`s on eight paths.
+const MANY_EXITS: &str = include_str!("../rt-behavior/functions/many-exits/src/main.mfb");
+
+fn many_exits_dump(target: &str, level: &str) -> Value {
+    let project = temp_project("many_exits", MANY_EXITS);
+    let ncode = build_ncode_opt(&project, target, "many_exits", level);
+    let _ = std::fs::remove_dir_all(&project);
+    ncode
+}
+
+/// `function`'s `ret`s and its branches to a shared exit.
+fn exits(function: &Value) -> (usize, usize) {
+    let instructions = function["instructions"].as_array().expect("instructions");
+    let rets = instructions
+        .iter()
+        .filter(|i| field(i, "op") == Some("ret"))
+        .count();
+    let shared = instructions
+        .iter()
+        .filter(|i| field(i, "op") == Some("b"))
+        .filter(|i| field(i, "target").is_some_and(|t| t.starts_with("shared_exit_")))
+        .count();
+    (rets, shared)
+}
+
+#[test]
+fn shared_exits() {
+    for target in [
+        "macos-aarch64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+    ] {
+        let shared = many_exits_dump(target, "1");
+        let (rets, branches) = exits(function(&shared, "pick", target));
+        assert_eq!(rets, 1, "{target}: -O1 keeps one copy of `pick`'s exit");
+        assert!(branches >= 7, "{target}: {branches} branches to it");
+        let unshared = many_exits_dump(target, "0");
+        assert_eq!(
+            exits(function(&unshared, "pick", target)),
+            (8, 0),
+            "{target}: -O0 keeps every epilogue"
+        );
+    }
+    let riscv = many_exits_dump("linux-riscv64", "1");
+    for f in functions(&riscv) {
+        assert_eq!(exits(f).1, 0, "linux-riscv64: {} shares an exit", f["name"]);
+    }
 }

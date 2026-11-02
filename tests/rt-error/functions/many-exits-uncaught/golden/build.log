@@ -1,0 +1,15 @@
+$ mfb build -ast -ir tests/rt-error/functions/many-exits-uncaught
+Wrote AST to tests/rt-error/functions/many-exits-uncaught/many_exits_uncaught.ast
+Wrote IR to tests/rt-error/functions/many-exits-uncaught/many_exits_uncaught.ir
+[exit 0]
+$ mfb build tests/rt-error/functions/many-exits-uncaught
+Wrote executable to tests/rt-error/functions/many-exits-uncaught/build/many_exits_uncaught.out
+[exit 0]
+$ tests/rt-error/functions/many-exits-uncaught/build/many_exits_uncaught.out
+before
+Thread:   0x00000000
+Error:    7-705-0002
+Message:  Argument value is not valid for the requested operation.
+Location: src/main.mfb:19:16
+
+[exit 255]
