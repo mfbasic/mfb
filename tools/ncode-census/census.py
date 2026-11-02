@@ -25,7 +25,17 @@ PAIR_OPS = ("str_u64", "ldr_u64")
 PAIR_MIN, PAIR_MAX = -512, 504
 BRANCH_OPS = {
     "b.eq", "b.ne", "b.ge", "b.lt", "b.gt", "b.le", "b.vc", "b.vs", "b.hi",
-    "b.lo", "b.mi", "b.ls",
+    "b.lo", "b.mi", "b.ls", "b.hs", "b.pl",
+}
+# plan-188-C: the conditional branches the layout rows invert (`rv.br` by its
+# `cond`: eq/ne, lt/ge, ltu/geu).
+INVERTIBLE = BRANCH_OPS | {
+    "x86.jae", "x86.jb", "x86.ja", "x86.jbe", "x86.je", "x86.jne", "x86.jp", "x86.jnp",
+}
+RV_INVERTIBLE = {"eq", "ne", "lt", "ge", "ltu", "geu"}
+ERROR_CONSTRUCTORS = {"_mfb_make_error_result", "_mfb_rt_park_error", "_mfb_build_error_loc"}
+COLD_CONTINUATIONS = {
+    "call_ok", "call_value_ok", "transform_call_ok", "reduce_call_ok", "trap_route_error",
 }
 
 
@@ -558,6 +568,62 @@ def exit_tails(instructions, counts, minimum):
         counts["exit_tails_saved"] -= len(node) - 1
 
 
+def invertible(ins):
+    if ins["op"] == "rv.br":
+        return ins.get("cond") in RV_INVERTIBLE
+    return ins["op"] in INVERTIBLE
+
+
+def label_stem(name):
+    stem, _, counter = (name or "").rpartition("_")
+    return stem if stem and counter.isdigit() else name
+
+
+def layout_shapes(instructions, counts):
+    """plan-188-C: `fallthrough_over_jump` (`br L1; b L2; label L1`) and
+    `cold_exit_inline:<class>` (a conditional branch to `L`, a label-free run
+    ending in `ret` or `b error_return_pad_*`, then `label L`), classified as
+    the Hot/cold splitting row does: (a) the run calls an error constructor,
+    else (b) it ends in a branch to an error-return pad, else (c) `L` is a
+    fallible call's success continuation, else `other`."""
+    n = len(instructions)
+    for k in range(n - 2):
+        br, jump, label = instructions[k:k + 3]
+        if (invertible(br) and jump["op"] == "b" and label["op"] == "label"
+                and br.get("target") is not None and br.get("target") == label.get("name")):
+            counts["fallthrough_over_jump"] += 1
+    k = 0
+    while k < n:
+        br = instructions[k]
+        if not invertible(br):
+            k += 1
+            continue
+        end = k + 1
+        while end < n and instructions[end]["op"] != "label":
+            end += 1
+        if end >= n or end < k + 2 or instructions[end].get("name") != br.get("target"):
+            k += 1
+            continue
+        last = instructions[end - 1]
+        to_pad = last["op"] == "b" and (last.get("target") or "").startswith("error_return_pad")
+        if last["op"] != "ret" and not to_pad:
+            k += 1
+            continue
+        block = instructions[k + 1:end]
+        counts["cold_exit_inline"] += 1
+        if any(i["op"] == "bl" and i.get("target") in ERROR_CONSTRUCTORS for i in block):
+            cls = "a"
+        elif to_pad:
+            cls = "b"
+        elif label_stem(br.get("target")) in COLD_CONTINUATIONS:
+            cls = "c"
+        else:
+            cls = "other"
+        counts["cold_exit_inline:" + cls] += 1
+        counts["cold_exit_inline_instructions:" + cls] += len(block)
+        k = end
+
+
 def census_function(instructions, arch=None):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
@@ -699,6 +765,7 @@ def census_function(instructions, arch=None):
         elif m0["op"] == "mov":
             counts["move_diamond"] += 1
     set_then_branch(instructions, counts)
+    layout_shapes(instructions, counts)
     select_shapes(instructions, counts)
     if arch == "aarch64":
         combine_candidates(instructions, counts)
