@@ -421,10 +421,9 @@ impl<'a> Walker<'a> {
         name: &str,
         value: &HirExpression,
         locals: &HashMap<String, ParameterType>,
-        expected: Option<&ParameterType>,
         line: usize,
     ) {
-        if self.checker_types_unknown(value, locals, expected) {
+        if self.checker_types_unknown(value, locals) {
             self.emit(
                 "TYPE_UNKNOWN_VALUE",
                 format!("Initializer for binding `{name}` does not have a known type."),
@@ -444,7 +443,6 @@ impl<'a> Walker<'a> {
         &self,
         value: &HirExpression,
         locals: &HashMap<String, ParameterType>,
-        expected: Option<&ParameterType>,
     ) -> bool {
         // A built-in named as a value is reported at the identifier
         // (`check_builtin_value`); a value it leaves untyped is not reported
@@ -454,7 +452,7 @@ impl<'a> Walker<'a> {
         }
         match value {
             HirExpression::Trapped { expression, .. } => {
-                return self.checker_types_unknown(expression, locals, expected);
+                return self.checker_types_unknown(expression, locals);
             }
             // A bare general built-in predicate types from its slot
             // (`LET f AS FUNC(Integer) AS Boolean = isEven`, bug-368), which

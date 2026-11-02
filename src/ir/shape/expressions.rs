@@ -528,26 +528,27 @@ impl<'a> Walker<'a> {
             // gives it there (`lower::call_argument_expectations`), and the
             // diagnostic quotes the types. A predicate that slot gives no type
             // is refused at the identifier and returned above.
-            if crate::codegen::registry::callback_member(canonical) && normalized.len() == 2 {
-                if self.bare_builtin_predicate(normalized[1], locals).is_some() {
-                    if let Some(predicate_type) = self.argument_expectation(normalized[1]) {
-                        let trial = vec![arg_types[0].clone(), predicate_type];
-                        if builtins::resolve_call_return_type_with_kinds(
-                            canonical,
-                            &trial,
-                            true,
-                            &ShapeKinds(&self.types),
-                        )
-                        .is_none()
-                        {
-                            let names: Vec<String> =
-                                trial.iter().map(|t| t.name().into_owned()).collect();
-                            let detail = mismatch(&names, expected_overloads());
-                            self.emit_call_typed_unknown(detail, line);
-                        }
+            if crate::codegen::registry::callback_member(canonical)
+                && normalized.len() == 2
+                && self.bare_builtin_predicate(normalized[1], locals).is_some()
+            {
+                if let Some(predicate_type) = self.argument_expectation(normalized[1]) {
+                    let trial = vec![arg_types[0].clone(), predicate_type];
+                    if builtins::resolve_call_return_type_with_kinds(
+                        canonical,
+                        &trial,
+                        true,
+                        &ShapeKinds(&self.types),
+                    )
+                    .is_none()
+                    {
+                        let names: Vec<String> =
+                            trial.iter().map(|t| t.name().into_owned()).collect();
+                        let detail = mismatch(&names, expected_overloads());
+                        self.emit_call_typed_unknown(detail, line);
                     }
-                    return;
                 }
+                return;
             }
             if self.check_builtin_arity(callee, canonical, normalized.len(), line) {
                 return;
@@ -860,7 +861,7 @@ impl<'a> Walker<'a> {
         // where the checker could not type it (see `checker_types_unknown`).
         let operand = |walker: &Self, index: usize| {
             values.get(index).map_or(ParameterType::Unknown, |value| {
-                if walker.checker_types_unknown(value, locals, None) {
+                if walker.checker_types_unknown(value, locals) {
                     ParameterType::Unknown
                 } else {
                     walker.type_of(value, locals)

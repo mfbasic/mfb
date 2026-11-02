@@ -214,13 +214,7 @@ impl<'a> Walker<'a> {
                     let trapped_type = self.type_of(expression, locals);
                     self.walk_handler(binding, handler, locals, trapped_type, *trap_line);
                     // The checker typed the binding by the trapped call.
-                    self.check_initializer_known(
-                        name,
-                        expression,
-                        locals,
-                        declared_type.as_ref(),
-                        *line,
-                    );
+                    self.check_initializer_known(name, expression, locals, *line);
                     self.bind(name, success_type, locals);
                     return flow;
                 }
@@ -240,13 +234,7 @@ impl<'a> Walker<'a> {
                     None => lowered_type,
                 };
                 if let Some(value) = value {
-                    self.check_initializer_known(
-                        name,
-                        value,
-                        locals,
-                        declared_type.as_ref(),
-                        *line,
-                    );
+                    self.check_initializer_known(name, value, locals, *line);
                 }
                 if !*resource && lowered_type.state().is_some() {
                     self.state_dropped.insert(name.clone());
@@ -262,7 +250,7 @@ impl<'a> Walker<'a> {
                     // expectation the value is lowered and inferred under.
                     let expected = self.context.current_return_type.clone();
                     self.walk_expecting(value, expected.as_ref(), locals);
-                    if self.checker_types_unknown(value, locals, expected.as_ref()) {
+                    if self.checker_types_unknown(value, locals) {
                         self.emit(
                             "TYPE_UNKNOWN_VALUE",
                             "RETURN value does not have a known type.".to_string(),

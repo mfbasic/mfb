@@ -549,13 +549,7 @@ impl<'a> Walker<'a> {
                             lower::expression_type(value, &locals, &self.context)
                         };
                         self.walk_expecting(value, slot.as_ref(), &locals);
-                        self.check_initializer_known(
-                            &binding.name,
-                            value,
-                            &locals,
-                            binding.explicit_type.then_some(&binding.type_),
-                            binding.line,
-                        );
+                        self.check_initializer_known(&binding.name, value, &locals, binding.line);
                     }
                 }
                 HirItem::Function(function) => {
@@ -645,7 +639,7 @@ impl<'a> Walker<'a> {
                 let no_locals = HashMap::new();
                 self.current_line = param.line;
                 self.walk_expecting(default, Some(&type_), &no_locals);
-                if self.checker_types_unknown(default, &no_locals, Some(&param.type_)) {
+                if self.checker_types_unknown(default, &no_locals) {
                     self.emit(
                         "TYPE_UNKNOWN_VALUE",
                         format!(
