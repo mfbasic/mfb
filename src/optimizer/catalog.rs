@@ -749,14 +749,14 @@ pub(crate) fn rows() -> &'static [Row] {
             name: "Frame layout by use (x86)",
             level: 1,
             stage: "machine",
-            summary: "Lays a function's stack slots out by how often its code \
-                      uses them, per byte: the busiest (usually the register \
-                      allocator's spill slots) nearest the stack pointer, where \
-                      the shortest x86-64 displacement reaches them. Each slot \
-                      moves whole and every reference moves with it; a \
-                      function that takes an address inside a slot, or uses \
-                      the stack pointer any other way, keeps its layout. \
-                      x86-64 only.",
+            summary: "Lays a function's stack frame out by how often its code \
+                      uses each part, per byte: the busiest (usually the \
+                      register allocator's spill slots) nearest the stack \
+                      pointer, where the shortest x86-64 displacement reaches \
+                      them. Each spill slot, and each run of the compiler's \
+                      other stack slots as one block, moves whole and every \
+                      reference moves with it; a function that uses the stack \
+                      pointer any other way keeps its layout. x86-64 only.",
             counter: &stats::FRAMES_ORDERED,
         },
         Row {

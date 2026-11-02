@@ -240,11 +240,12 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   [[src/arch/x86_64/encode/emitter/memory_forms.rs:alu_memory]]
   [[src/arch/x86_64/encode/tests/memory_forms.rs:memory_operand_alu_ops]]
 - **Frame order** (plan-171-J, Level 1, `Backend::orders_frame_by_use`): before
-  `finalize_frame`'s uniform shift, a function's stack objects are re-laid out
-  by use density — the busiest (mostly spill slots) nearest `rsp` — each moved
-  whole with every `rsp` reference into it; a function that uses `rsp` any
-  other way, takes an address inside an object, or reads across two objects
-  keeps its layout. Every access is still `disp32` (the 1-byte form is
+  `finalize_frame`'s uniform shift, a function's frame is re-laid out by use
+  density — each allocator spill slot, and each run of consecutive builder
+  objects as one rigid block, moved whole with every `rsp` reference into it,
+  the busiest nearest `rsp`; a function with no spill slot, or that uses `rsp`
+  any other way, takes an address inside a spill slot, or reads across two
+  objects keeps its layout. Every access is still `disp32` (the 1-byte form is
   plan-171-K's). [[src/codegen/engine/util/vreg_frame/frame_order.rs:order_by_use]]
 - **Conditional set and select** (`cset dst, cc` / `csel dst, lhs, rhs, cc`,
   plan-171-D): `cset` is `setcc dst8` (0F 9x, an empty REX for `sil`/`dil`/`spl`/

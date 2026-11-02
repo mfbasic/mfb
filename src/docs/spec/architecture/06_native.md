@@ -220,11 +220,13 @@ register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
 names).[[src/codegen/engine/regalloc/mod.rs:allocate]] On x86-64 at `-O1` and
 above, `finalize_frame` first lays the function's stack objects out by use
-density (row "Frame layout by use (x86)", plan-171-J): each object, from its
-start to the next one, moves whole to a new offset in descending order of
-accesses per byte, keeping its alignment, and every `rsp` reference into it
-moves with it; a function that uses `rsp` any other way, takes an address
-inside an object or reads across two keeps its layout.
+density (row "Frame layout by use (x86)", plan-171-J): each allocator spill
+slot, and each run of consecutive builder objects as one rigid block (a
+builder may address several as one through a pointer), moves whole to a new
+offset in descending order of accesses per byte, keeping its alignment, and
+every `rsp` reference into it moves with it; a function with no spill slot, or
+that uses `rsp` any other way, takes an address inside a spill slot or reads
+across two objects keeps its layout.
 [[src/codegen/engine/util/vreg_frame/frame_order.rs:order_by_use]]
 `finalize_frame` ends — on
 its frameless path too — in the machine finishing hook, where the rows that need
