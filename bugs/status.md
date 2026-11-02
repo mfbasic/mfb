@@ -45,6 +45,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
 * **Phase 11 (bug-staging-30, list fixed 2026-11-01):** 1201, 1220 (owner rulings), then this run's leftovers by owner
   choice: 1134, 1135, 1150, 1148. Nothing else joins it.
+  1220 left phase 11 (2026-11-01): the real-path ruling has no pattern name for an outside-root directory; owner
+  question (options a/b/c in its doc, bs30-agent-y).
 * Phase 12 (next): the next MED rows in table order (1035, 915, 1100, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
