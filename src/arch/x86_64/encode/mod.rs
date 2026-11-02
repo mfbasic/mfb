@@ -55,6 +55,10 @@ mod tests;
 
 use emitter::Encoder;
 
+/// The Win64 frame scratch an op's expansion needs (plan-169-C): the list the
+/// frame finalizer reserves a slot by, owned beside the encodings.
+pub(crate) use emitter::scratch::scratch_slot_bytes;
+
 /// Encode a plan into a linkable image via the shared two-pass driver
 /// (bug-341-B1); this backend supplies the x86-64 `Encoder` (its
 /// [`crate::arch::encode_plan::InstructionEncoder`] impl lives in `emitter`).

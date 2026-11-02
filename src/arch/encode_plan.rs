@@ -71,6 +71,14 @@ pub(crate) trait InstructionEncoder: Sized {
     /// Clear the per-function label-patch list after each function is resolved.
     fn clear_patches(&mut self);
 
+    /// Whether `instruction`'s expansion would move the stack pointer to preserve
+    /// a register it borrows, because it carries no frame scratch slot
+    /// (`abi::SCRATCH_FIELD`, plan-169-C). Only the x86-64 encoder has such
+    /// expansions.
+    fn moves_sp_without_scratch_slot(_instruction: &CodeInstruction) -> Result<bool, String> {
+        Ok(false)
+    }
+
     /// The unwind-table number of a register an `unwind` annotation names
     /// (plan-169-A §4.3). Only the x86-64 encoder is ever handed annotations.
     fn unwind_register(name: &str) -> Result<u8, String> {
@@ -168,7 +176,7 @@ pub(crate) fn encode_plan_with_unwind<E: InstructionEncoder>(
         encoder.truncate_text(function_start);
         // Second sub-pass: emit the bytes (label offsets are now known).
         let prologue_run = if unwind {
-            prologue_run_length(&function.instructions, &function.symbol)?
+            prologue_run_length::<E>(&function.instructions, &function.symbol)?
         } else {
             0
         };
@@ -258,7 +266,10 @@ const SP_SPELLINGS: [&str; 2] = [
 /// after an early-exit path that moves no `sp` (`io::readKey`'s mode check). The
 /// unwind codes still describe it, because each code carries its own offset and
 /// the unwinder applies only those at or before the stopped instruction.
-fn prologue_run_length(instructions: &[CodeInstruction], symbol: &str) -> Result<usize, String> {
+fn prologue_run_length<E: InstructionEncoder>(
+    instructions: &[CodeInstruction],
+    symbol: &str,
+) -> Result<usize, String> {
     let annotated = |instruction: &CodeInstruction| {
         instruction
             .get(crate::target::shared::abi::UNWIND_FIELD)
@@ -311,6 +322,16 @@ fn prologue_run_length(instructions: &[CodeInstruction], symbol: &str) -> Result
                 .is_some_and(|next| next.op == CodeOp::Ret);
         let moves_sp =
             matches!(instruction.op, CodeOp::SubSp | CodeOp::AddSp) || sp(instruction, "dst");
+        // plan-169-C: nor does an encoder expansion that preserves a register;
+        // it saves to the frame slot `finalize_frame` reserved and annotated.
+        if E::moves_sp_without_scratch_slot(instruction)? {
+            return Err(format!(
+                "function '{symbol}' has a '{}' (instruction {index}) with no frame scratch \
+                 slot; its expansion would move the stack pointer in the body, which a \
+                 Win64 frame keeps fixed (plan-169-C)",
+                instruction.op.mnemonic()
+            ));
+        }
         if moves_sp && !epilogue {
             return Err(format!(
                 "function '{symbol}' moves the stack pointer in its body (instruction {index}, \

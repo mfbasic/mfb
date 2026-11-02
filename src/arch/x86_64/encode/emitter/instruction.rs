@@ -106,31 +106,46 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             if is_zero_token(base) || is_zero_token(count) {
                 return Err("x86 rep_stosb_zero takes two real registers".to_string());
             }
-            let push = |b: &mut Vec<u8>, r: u8| {
-                if r >= 8 {
-                    b.push(0x41);
-                }
-                b.push(0x50 + (r & 7));
-            };
-            let pop = |b: &mut Vec<u8>, r: u8| {
-                if r >= 8 {
-                    b.push(0x41);
-                }
-                b.push(0x58 + (r & 7));
-            };
+            let spill = Spill::of(instruction)?;
             let mut b = Vec::new();
-            push(&mut b, 0); // rax
-            push(&mut b, 1); // rcx
-            push(&mut b, 7); // rdi
-            push(&mut b, base);
-            push(&mut b, count);
-            pop(&mut b, 1); // rcx = count
-            pop(&mut b, 7); // rdi = base
+            if let Spill::Slot(_) = spill {
+                // plan-169-C: rax, rcx and rdi go to the frame slot; each of rdi and
+                // rcx then takes its operand's value from the register itself, or
+                // from the slot when the operand is one of the three (the slot
+                // holds the value it had on entry, before either is written).
+                const SAVED: [u8; 3] = [0, 1, 7];
+                for (index, r) in (0u8..).zip(SAVED) {
+                    spill.save(&mut b, r, index);
+                }
+                for (target, source) in [(7u8, base), (1u8, count)] {
+                    match (0u8..).zip(SAVED).find(|&(_, r)| r == source) {
+                        Some((index, _)) => b.extend(load_rsp(
+                            target,
+                            spill.slot_disp(index).expect("the slot form"),
+                            true,
+                        )),
+                        None => b.extend(enc_mov(target, source)),
+                    }
+                }
+                b.extend([0x31, 0xC0]); // xor eax, eax
+                b.extend([0xF3, 0xAA]); // rep stosb
+                for (index, r) in (0u8..3).zip(SAVED).rev() {
+                    spill.restore(&mut b, r, index);
+                }
+                return Ok(Encoded::plain(b));
+            }
+            b.extend(enc_push_reg(0)); // rax
+            b.extend(enc_push_reg(1)); // rcx
+            b.extend(enc_push_reg(7)); // rdi
+            b.extend(enc_push_reg(base));
+            b.extend(enc_push_reg(count));
+            b.extend(enc_pop_reg(1)); // rcx = count
+            b.extend(enc_pop_reg(7)); // rdi = base
             b.extend([0x31, 0xC0]); // xor eax, eax
             b.extend([0xF3, 0xAA]); // rep stosb
-            pop(&mut b, 7);
-            pop(&mut b, 1);
-            pop(&mut b, 0);
+            b.extend(enc_pop_reg(7));
+            b.extend(enc_pop_reg(1));
+            b.extend(enc_pop_reg(0));
             Ok(Encoded::plain(b))
         }
         // sxtw: sign-extend low 32 bits into 64. `movsxd r64, r/m32`
@@ -197,9 +212,10 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
                         .to_string(),
                 );
             }
+            let spill = Spill::of(instruction)?;
             let mut b = Vec::new();
-            b.push(0x50); // push rax
-            b.push(0x52); // push rdx
+            spill.save(&mut b, 0, 0); // rax
+            spill.save(&mut b, 2, 1); // rdx
             if dst != src {
                 b.extend_from_slice(&enc_mov(dst, src));
             }
@@ -240,8 +256,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             b.push(rex(true, false, false, dst >= 8));
             b.push(0x0F);
             b.push(0xC8 + (dst & 7));
-            b.push(0x5A); // pop rdx
-            b.push(0x58); // pop rax
+            spill.restore(&mut b, 2, 1); // rdx
+            spill.restore(&mut b, 0, 0); // rax
             Ok(Encoded::plain(b))
         }
         "mul" => {
@@ -286,13 +302,18 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             };
             let save_rax = dst != 0; // rax = low product / scratch; skip if dst==rax
             let save_rdx = dst != 2; // rdx = high product (result source); skip if dst==rdx
-            let stage_rhs = rhs == 0; // rhs on rax → `mov rax,lhs` would clobber it
+            let spill = Spill::of(instruction)?;
+            // rhs on rax: `mov rax,lhs` would clobber it. The push form stages it in
+            // a stack slot; the slot form (plan-169-C) multiplies in place instead —
+            // rax already holds rhs, and the product is commutative.
+            let in_place = rhs == 0 && spill.is_slot();
+            let stage_rhs = rhs == 0 && !in_place;
             let mut bytes = Vec::new();
             if save_rax {
-                bytes.push(0x50); // push rax
+                spill.save(&mut bytes, 0, 0);
             }
             if save_rdx {
-                bytes.push(0x52); // push rdx
+                spill.save(&mut bytes, 2, 1);
             }
             if stage_rhs {
                 // sub rsp,8 ; mov [rsp],rhs — capture rhs (in rax) before it is
@@ -303,7 +324,14 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
                 bytes.push(modrm(0b00, rhs, 4));
                 bytes.push(0x24); // SIB: base=rsp
             }
-            bytes.extend_from_slice(&enc_mov(0, lhs)); // mov rax, lhs
+            if in_place {
+                // mul/imul lhs (rax = rhs)
+                bytes.push(rex(true, false, false, lhs >= 8));
+                bytes.push(0xF7);
+                bytes.push(modrm(0b11, ext, lhs));
+            } else {
+                bytes.extend_from_slice(&enc_mov(0, lhs)); // mov rax, lhs
+            }
             if stage_rhs {
                 // mul/imul qword [rsp]
                 bytes.push(rex(true, false, false, false));
@@ -311,7 +339,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
                 bytes.push(modrm(0b00, ext, 4));
                 bytes.push(0x24); // SIB: base=rsp
                 bytes.extend_from_slice(&enc_alu_imm32(0, 4, 8)); // add rsp, 8 (free staged rhs)
-            } else {
+            } else if !in_place {
                 // mul/imul rhs (register — survives the rax push and `mov rax,lhs`)
                 bytes.push(rex(true, false, false, rhs >= 8));
                 bytes.push(0xF7);
@@ -319,10 +347,10 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             }
             bytes.extend_from_slice(&enc_mov(dst, 2)); // dst = rdx (capture before restore)
             if save_rdx {
-                bytes.push(0x5A); // pop rdx
+                spill.restore(&mut bytes, 2, 1);
             }
             if save_rax {
-                bytes.push(0x58); // pop rax
+                spill.restore(&mut bytes, 0, 0);
             }
             Ok(Encoded::plain(bytes))
         }
@@ -719,8 +747,9 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             // both non-allocatable (bug-284 pins that), so either is safe to
             // clobber under a push/pop; pick whichever is not `dst`.
             let scratch = if dst == 0 { 1 } else { 0 };
+            let spill = Spill::of(instruction)?;
             let mut b = Vec::new();
-            b.extend(enc_push_reg(scratch));
+            spill.save(&mut b, scratch, 0);
             b.extend(enc_sse_cvt(0xf2, 0x2c, false, dst, src)); // cvttsd2si dst, src → t
             b.extend(enc_sse_cvt(0xf2, 0x2a, true, 15, dst)); // cvtsi2sd xmm15, dst → (double)t
             b.extend(enc_sse_rr(Some(0xf2), 0x5c, 15, src)); // subsd xmm15, src → f = t − x
@@ -728,7 +757,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             b.extend(enc_roundsd(15, 15, 3)); // roundsd xmm15, xmm15, trunc → d
             b.extend(enc_sse_cvt(0xf2, 0x2c, false, scratch, 15)); // cvttsd2si scratch, xmm15
             b.extend(alu_rr(0x29, dst, scratch)); // sub dst, scratch → t − d
-            b.extend(enc_pop_reg(scratch));
+            spill.restore(&mut b, scratch, 0);
             Ok(Encoded::plain(b))
         }
         // 32-bit variable rotate-right (`rorv_w`/`rotr_w`): ror r32, cl.
@@ -1068,28 +1097,36 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             // there (they are only out of the *scratch pool*, not truly dead).
             let dst = fp_reg(field(instruction, "dst")?)?;
             let src = fp_reg(field(instruction, "src")?)?;
-            let mut b = vec![0x50, 0x52]; // push rax ; push rdx
+            let spill = Spill::of(instruction)?;
+            let mut b = Vec::new();
+            spill.save(&mut b, 0, 0); // rax
+            spill.save(&mut b, 2, 1); // rdx
             b.extend(enc_sse_cvt(0xf2, 0x2c, false, 0, src)); // cvttsd2si rax, src.lo
             b.extend(enc_pshufd(15, src, 0xEE)); // xmm15.lo = src.hi
             b.extend(enc_sse_cvt(0xf2, 0x2c, false, 2, 15)); // cvttsd2si rdx, src.hi
             b.extend(enc_movq_xmm_r64(dst, 0)); // dst.lo = rax
             b.extend(enc_movq_xmm_r64(15, 2)); // xmm15.lo = rdx
             b.extend(enc_sse_rr(Some(0x66), 0x6C, dst, 15)); // punpcklqdq dst,xmm15 → [rax,rdx]
-            b.extend_from_slice(&[0x5A, 0x58]); // pop rdx ; pop rax
+            spill.restore(&mut b, 2, 1); // rdx
+            spill.restore(&mut b, 0, 0); // rax
             Ok(Encoded::plain(b))
         }
         "scvtf_v" => {
             // dst[i] = (f64) src[i]  (cvtsi2sd per lane); preserve rax/rdx.
             let dst = fp_reg(field(instruction, "dst")?)?;
             let src = fp_reg(field(instruction, "src")?)?;
-            let mut b = vec![0x50, 0x52]; // push rax ; push rdx
+            let spill = Spill::of(instruction)?;
+            let mut b = Vec::new();
+            spill.save(&mut b, 0, 0); // rax
+            spill.save(&mut b, 2, 1); // rdx
             b.extend(enc_movq_r64_xmm(0, src)); // rax = src.lo
             b.extend(enc_pshufd(15, src, 0xEE)); // xmm15.lo = src.hi
             b.extend(enc_movq_r64_xmm(2, 15)); // rdx = src.hi
             b.extend(enc_sse_cvt(0xf2, 0x2a, true, dst, 0)); // cvtsi2sd dst, rax
             b.extend(enc_sse_cvt(0xf2, 0x2a, true, 15, 2)); // cvtsi2sd xmm15, rdx
             b.extend(enc_sse_rr(Some(0x66), 0x14, dst, 15)); // unpcklpd dst,xmm15 → [lo,hi]
-            b.extend_from_slice(&[0x5A, 0x58]); // pop rdx ; pop rax
+            spill.restore(&mut b, 2, 1); // rdx
+            spill.restore(&mut b, 0, 0); // rax
             Ok(Encoded::plain(b))
         }
         // Arithmetic i64 lane shift-right by imm. SSE2 has no `psraq` (only 32-bit

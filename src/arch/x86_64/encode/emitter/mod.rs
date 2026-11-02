@@ -19,9 +19,11 @@ use crate::codegen::engine::types::RelocIntent;
 
 mod instruction;
 mod integer;
+pub(super) mod scratch;
 mod sse;
 pub(super) use instruction::encode_instruction;
 use integer::*;
+use scratch::{load_rsp, mem_rsp, store_rsp, Spill};
 use sse::*;
 
 pub(super) struct Encoder {
@@ -369,6 +371,13 @@ impl crate::arch::encode_plan::InstructionEncoder for Encoder {
 
     fn clear_patches(&mut self) {
         self.patches.clear();
+    }
+
+    fn moves_sp_without_scratch_slot(instruction: &CodeInstruction) -> Result<bool, String> {
+        Ok(instruction
+            .get(crate::target::shared::abi::SCRATCH_FIELD)
+            .is_none()
+            && scratch::stack_form_moves_rsp(instruction)?)
     }
 
     fn unwind_register(name: &str) -> Result<u8, String> {

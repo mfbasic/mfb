@@ -112,6 +112,10 @@ impl Backend for Win64Backend {
         true
     }
 
+    fn scratch_slot_bytes(&self, op: crate::arch::ops::CodeOp) -> usize {
+        crate::arch::x86_64::encode::scratch_slot_bytes(op)
+    }
+
     /// `r11` walks the pages, `r10` counts them: both caller-saved, allocatable,
     /// and never read before written at any function entry (plan-169-A Phase 1).
     fn stack_probe_scratch(&self) -> Option<(&'static str, &'static str)> {

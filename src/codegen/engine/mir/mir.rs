@@ -811,6 +811,14 @@ pub(crate) trait Backend: Sync {
     fn emits_unwind_annotations(&self) -> bool {
         false
     }
+    /// The bytes of frame scratch an instruction of `op` needs on a backend
+    /// whose frames are fixed between prologue and epilogue (plan-169-C): an
+    /// encoder expansion that borrows registers saves them to a slot the frame
+    /// finalizer reserves (`abi::SCRATCH_FIELD`) rather than pushing them. 0
+    /// everywhere but Win64, whose encoder pushes there instead.
+    fn scratch_slot_bytes(&self, _op: crate::arch::ops::CodeOp) -> usize {
+        0
+    }
     /// The two scratch registers the stack probe walks and counts with (cursor,
     /// page counter) on a backend whose [`Self::stack_probe_page_bytes`] is
     /// non-zero; `None` elsewhere. They must carry no value into any function

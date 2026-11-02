@@ -760,8 +760,19 @@ failed when a shallower window was moved up instead). The pass refuses that shap
 outer window's own `[0x00..0x20)` is already shadow space, so call inside it directly
 (`emit_mkstemps` → `emit_bcrypt_gen_random`). A depth-0 call's stack arguments
 (`[rsp+0x20..]`, resolved sentinels) are not shifted; the window bytes share the frame
-bottom with them. The encoder's scratch pushes are
-plan-169-C's.
+bottom with them.
+
+**Win64 encoder expansions save to a frame slot, never `push` (plan-169-C).** An x86-64
+op whose expansion borrows registers (`rbit`, `umulh`/`smulh`, `udiv`/`sdiv`, the
+variable shifts, `fcvtas_x_from_d`, `fcvtzs_v`/`scvtf_v`, `rep_stosb_zero`) is listed in
+`encode/emitter/scratch.rs:scratch_slot_bytes`; on Win64 `finalize_frame` reserves the
+slot above the locals and writes its offset into each such instruction's `scratch_slot`
+field (not `scratch`: that name is a register field, riscv64's bit-test register, and
+`CodeInstruction::field` panics on text there). **Adding a new pushing expansion means
+adding its op to that list** — otherwise every Win64 build holding it fails ("no frame
+scratch slot"). A hand-built Win64 frame holding one must reserve a slot itself and call
+`vreg_frame::annotate_scratch`; today none needs to (their `udiv`/`sdiv` operands are
+fixed registers clear of `rax`/`rdx`, which push nothing).
 
 ### PE trailing sections must chain
 
