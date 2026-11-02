@@ -1,0 +1,269 @@
+//! Shared function exits (plan-171-H) — the Level-1 machine row
+//! `optimizations.md` "Tail merging (cross jumping)", for function exits.
+//!
+//! `finalize_frame` writes the whole epilogue in front of every `ret`, and most
+//! of a function's `ret`s are error exits whose last dozen instructions are the
+//! same text: the error's file argument, `bl _mfb_make_error_result`,
+//! `bl _mfb_rt_park_error`, the restores, `add sp`, `ret`. This row keeps one
+//! copy of each such tail per function and turns every other copy into a `b`:
+//!
+//! ```text
+//!   mov x1, #12                    mov x1, #12
+//!   bl  _mfb_make_error_result     b   shared_exit_0
+//!   ldp x21, lr, [sp], #240        …
+//!   ret                            mov x1, #19
+//!   …                        ->  shared_exit_0:
+//!   mov x1, #19                    bl  _mfb_make_error_result
+//!   bl  _mfb_make_error_result     ldp x21, lr, [sp], #240
+//!   ldp x21, lr, [sp], #240        ret
+//!   ret
+//! ```
+//!
+//! The same holds for a tail that ends in `b` instead of `ret`: an error exit
+//! that runs the function's cleanup first ends `b error_return_pad_N`, and
+//! every such site of one function ends in the same text.
+//!
+//! **Why it cannot change what a program computes.** A *tail* is the run of
+//! instructions ending in a `ret` or a `b` that control can only enter at its
+//! top: it holds no label (no branch lands inside it) and nothing else that
+//! ends a block (`b`, `ret`, `br_table`, `branch_self`), so each of its
+//! instructions runs exactly when its first does, and control leaves only
+//! through its last instruction (or a conditional branch inside it, to a label
+//! named by text). Two tails
+//! whose last `d` instructions are the same text (op and every field; the
+//! `source` audit field ignored) do the same thing from the same machine state
+//! there, wherever they sit: every operand is a register, an immediate, a
+//! `sp`-relative slot of the one frame, or a symbol or label resolved by name.
+//! So jumping from the top of one copy into the other changes nothing but the
+//! addresses the instructions run at. That includes a raise: the error's code,
+//! message, line and column are loaded by the instructions in front of the
+//! shared part, so the shared `bl _mfb_make_error_result` receives each site's
+//! own location (`Location:` stays exact).
+//!
+//! **Which copy stays.** The tails of one function form a trie keyed on
+//! instruction text read backward from the `ret`. A tail's *share depth* `D` is
+//! the deepest node it passes that another tail passes too (at least
+//! [`min_length`] instructions; a shorter run saves nothing once it costs a
+//! `b`). Each node's canonical copy is the tail passing it with the greatest
+//! `D` (then the latest end), which is always a tail that is the canonical
+//! copy of its own deepest node, so it keeps all its instructions. Every other
+//! tail replaces its last `D` instructions with `b` to a label put in front of
+//! the canonical copy's instruction at depth `D`. The canonical copy keeps its
+//! own fall-through predecessor; the new labels are reached only by the new
+//! branches.
+//!
+//! **What a tail never holds**: an instruction carrying a Win64 unwind
+//! annotation (a prologue step, plan-169-A), an `sub sp`, or a pre-index
+//! access (an AArch64 frame allocation), so no prologue instruction is ever
+//! run from a second place. `add sp` stays directly in front of its `ret`
+//! (the Win64 encoder's epilogue rule, `encode_plan::prologue_run_length`):
+//! the shortest shared run is the full epilogue, never a split of it.
+//!
+//! It runs last in [`super::machine::finish`], after pairing and combining
+//! have fixed every exit's final text.
+
+use crate::arch::ops::CodeOp;
+use crate::codegen::engine::regalloc::analysis::is_unconditional_terminator;
+use crate::codegen::engine::types::CodeInstruction;
+use crate::target::shared::abi;
+use std::collections::HashMap;
+
+/// The label prefix of a shared copy. Labels are function-scoped and no other
+/// producer spells this prefix.
+pub(crate) const LABEL_PREFIX: &str = "shared_exit_";
+
+/// The fewest instructions worth sharing on a backend: the `b` that replaces
+/// a copy costs one instruction, so a run of `min_length` saves
+/// `min_length - 1`. `None` where the row does not run.
+pub(crate) fn min_length() -> Option<usize> {
+    crate::codegen::engine::mir::active_backend().shared_exit_min_length()
+}
+
+/// Share every repeated exit tail of one finalized function, in place; returns
+/// how many tails became a branch. A no-op below Level 1 and on a backend
+/// without the row.
+pub(crate) fn share_exits(instructions: &mut Vec<CodeInstruction>) -> u64 {
+    if !crate::optimizer::level_enabled(1) {
+        return 0;
+    }
+    match min_length() {
+        Some(min) => share_exits_with(instructions, min),
+        None => 0,
+    }
+}
+
+/// One tail: the index of its `ret` or `b`, and the trie node at each depth
+/// (`path[d - 1]` is the node of the last `d` instructions).
+struct Tail {
+    end: usize,
+    path: Vec<usize>,
+    /// The share depth (0: shares nothing).
+    depth: usize,
+}
+
+/// [`share_exits`] with the minimum run length given (the backend's).
+///
+/// Rounds repeat until one shares nothing. A canonical copy keeps every
+/// instruction in its round, so two kept copies can still end alike (the
+/// copies kept for two error kinds share everything from the file argument
+/// on); each new label cuts its copy's tail there, so the next round compares
+/// only what follows the last label and never removes a branch target.
+pub(crate) fn share_exits_with(instructions: &mut Vec<CodeInstruction>, min: usize) -> u64 {
+    let min = min.max(2);
+    let mut next_label = 0;
+    let mut total = 0;
+    loop {
+        let rewritten = share_round(instructions, min, &mut next_label);
+        if rewritten == 0 {
+            return total;
+        }
+        total += rewritten;
+    }
+}
+
+/// One round of [`share_exits_with`]; `next_label` numbers the labels across
+/// rounds.
+fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: &mut usize) -> u64 {
+    let mut keys: HashMap<String, usize> = HashMap::new();
+    let mut children: HashMap<(usize, usize), usize> = HashMap::new();
+    let mut counts: Vec<u32> = vec![0];
+    let mut tails = Vec::new();
+    for (end, instruction) in instructions.iter().enumerate() {
+        if !ends_tail(instruction) {
+            continue;
+        }
+        let mut path = Vec::new();
+        let mut node = 0;
+        let mut index = end;
+        loop {
+            let key = text_key(&instructions[index]);
+            let fresh = keys.len();
+            let key = *keys.entry(key).or_insert(fresh);
+            let fresh = counts.len();
+            node = *children.entry((node, key)).or_insert(fresh);
+            if node == counts.len() {
+                counts.push(0);
+            }
+            counts[node] += 1;
+            path.push(node);
+            if index == 0 || !in_tail(&instructions[index - 1]) {
+                break;
+            }
+            index -= 1;
+        }
+        tails.push(Tail {
+            end,
+            path,
+            depth: 0,
+        });
+    }
+    if tails.len() < 2 {
+        return 0;
+    }
+    for tail in &mut tails {
+        // Counts never grow with depth, so the shared prefix ends at the first
+        // node no other tail passes.
+        let shared = tail
+            .path
+            .iter()
+            .take_while(|&&node| counts[node] >= 2)
+            .count();
+        tail.depth = if shared >= min { shared } else { 0 };
+    }
+    // Each shared node's canonical copy: the tail through it with the greatest
+    // (depth, end).
+    let mut canonical: HashMap<usize, (usize, usize)> = HashMap::new();
+    for (which, tail) in tails.iter().enumerate() {
+        for &node in &tail.path[..tail.depth] {
+            let best = canonical.entry(node).or_insert((tail.depth, which));
+            if (tail.depth, tail.end) > (best.0, tails[best.1].end) {
+                *best = (tail.depth, which);
+            }
+        }
+    }
+    // Instruction index → the label in front of it; first instruction of a
+    // rewritten tail → its branch; rewritten indices dropped.
+    let mut labels: HashMap<usize, String> = HashMap::new();
+    let mut node_labels: HashMap<usize, String> = HashMap::new();
+    let mut branches: HashMap<usize, String> = HashMap::new();
+    let mut dropped = vec![false; instructions.len()];
+    let mut rewritten = 0;
+    for (which, tail) in tails.iter().enumerate() {
+        if tail.depth == 0 {
+            continue;
+        }
+        let node = tail.path[tail.depth - 1];
+        let keeper = canonical[&node].1;
+        if keeper == which {
+            continue;
+        }
+        let label = node_labels
+            .entry(node)
+            .or_insert_with(|| {
+                *next_label += 1;
+                format!("{LABEL_PREFIX}{}", *next_label - 1)
+            })
+            .clone();
+        labels.insert(tails[keeper].end + 1 - tail.depth, label.clone());
+        let start = tail.end + 1 - tail.depth;
+        branches.insert(start, label);
+        for flag in &mut dropped[start..=tail.end] {
+            *flag = true;
+        }
+        rewritten += 1;
+    }
+    if rewritten == 0 {
+        return 0;
+    }
+    let old = std::mem::take(instructions);
+    instructions.reserve(old.len());
+    for (index, instruction) in old.into_iter().enumerate() {
+        if let Some(label) = labels.remove(&index) {
+            instructions.push(abi::label(&label));
+        }
+        if let Some(label) = branches.remove(&index) {
+            let mut branch = abi::branch(&label);
+            branch.source = instruction.source;
+            instructions.push(branch);
+        }
+        if !dropped[index] {
+            instructions.push(instruction);
+        }
+    }
+    rewritten
+}
+
+/// Whether `instruction` ends a tail: a `ret`, or a `b` to a label (an error
+/// exit through the function's cleanup pad ends `b error_return_pad_N`).
+fn ends_tail(instruction: &CodeInstruction) -> bool {
+    matches!(instruction.op, CodeOp::Ret | CodeOp::Branch)
+}
+
+/// Whether `instruction` may be part of a tail (module doc): control reaches
+/// the next instruction only from it, and it is no prologue step.
+fn in_tail(instruction: &CodeInstruction) -> bool {
+    let op = instruction.op;
+    if op == CodeOp::Label || op == CodeOp::SubSp || is_unconditional_terminator(op) {
+        return false;
+    }
+    if instruction.get(abi::UNWIND_FIELD).is_some() {
+        return false;
+    }
+    instruction.get("addressing").as_deref() != Some("pre")
+}
+
+/// The instruction's text: op and every field, in order (`source` is audit
+/// metadata, never encoded).
+fn text_key(instruction: &CodeInstruction) -> String {
+    let mut key = String::from(instruction.op.mnemonic());
+    for (name, value) in &instruction.fields {
+        key.push('\u{1f}');
+        key.push_str(name);
+        key.push('=');
+        key.push_str(&value.rendered());
+    }
+    key
+}
+
+#[cfg(test)]
+mod tests;

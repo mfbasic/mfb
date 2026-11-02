@@ -60,6 +60,10 @@ impl Backend for X86_64Backend {
         CompareBranchForms::X86
     }
 
+    fn shared_exit_min_length(&self) -> Option<usize> {
+        Some(3)
+    }
+
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         imm32_sign_extends_to(value)
     }
@@ -124,6 +128,10 @@ impl Backend for Win64Backend {
 
     fn compare_branch_forms(&self) -> CompareBranchForms {
         CompareBranchForms::X86
+    }
+
+    fn shared_exit_min_length(&self) -> Option<usize> {
+        Some(3)
     }
 
     fn logical_immediate_encodable(&self, value: u64) -> bool {

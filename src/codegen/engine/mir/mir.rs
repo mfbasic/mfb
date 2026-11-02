@@ -848,6 +848,14 @@ pub(crate) trait Backend: Sync {
     /// backend states its own, so a new one cannot inherit another ISA's
     /// flags model by omission (the bug-350 lesson).
     fn compare_branch_forms(&self) -> CompareBranchForms;
+    /// The shortest repeated exit tail the Level-1 shared-exit row
+    /// (`optimizer::opt2::shared_exit`, plan-171-H) replaces with one branch,
+    /// or `None` where the row does not run. No default, like
+    /// [`Self::compare_branch_forms`]: each backend states what its branch
+    /// costs. AArch64 `b` is one 4-byte instruction, so two are worth sharing;
+    /// x86-64 `jmp rel32` is 5 bytes, as long as `add rsp, imm8; ret`, so it
+    /// shares three or more; riscv64 is outside the row's scope (`None`).
+    fn shared_exit_min_length(&self) -> Option<usize>;
     /// Whether this ISA's `and_imm`/`orr_imm`/`eor_imm` can carry the 64-bit
     /// constant `value` in the instruction (plan-171-C): AArch64 a bitmask
     /// immediate (never 0 or all ones), x86-64 a sign-extended imm32,
