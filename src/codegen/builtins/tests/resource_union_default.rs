@@ -92,8 +92,17 @@ fn a_trapped_resource_union_binding_lowers_on_every_backend() {
 fn the_error_path_binds_a_closed_record_rather_than_null() {
     use crate::codegen::engine::tests::test_support::Stream as CodeStream;
 
-    let plan = try_code_for_src(TRAPPED_RESOURCE_UNION, CodeTarget::LinuxX86_64, Console)
-        .expect("the program must lower");
+    // The label is lowering's, so the stream as lowered (`-O0`): at `-O1` the
+    // Hot/cold splitting row moves the out-of-memory raise behind
+    // `default_union_alloc_ok`'s test to the cold tail and inverts the test,
+    // and block merging drops the now-unreferenced label (plan-188-C).
+    let plan = crate::testutil::code_for_src_at(
+        TRAPPED_RESOURCE_UNION,
+        CodeTarget::LinuxX86_64,
+        Console,
+        0,
+    )
+    .expect("the program must lower");
     let labels: Vec<String> = plan
         .functions
         .iter()

@@ -226,8 +226,9 @@ fn fcmp_zero_branch_rewrite() {
 #[test]
 #[should_panic(expected = "unmapped x86 float-compare branch condition")]
 fn float_branch_unmapped_condition_panics() {
-    // A non-flag condition reaching x86_float_branch panics.
-    x86_float_branch("b.pl", "L", 0);
+    // A non-flag condition reaching x86_float_branch panics. (`b.pl` was the
+    // example until plan-188-C mapped it: the complement of `b.mi`.)
+    x86_float_branch("b.al", "L", 0);
 }
 
 #[test]

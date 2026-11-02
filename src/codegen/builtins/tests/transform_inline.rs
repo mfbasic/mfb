@@ -209,7 +209,11 @@ FUNC main() AS Integer
   RETURN len(ys)
 END FUNC
 ";
-    let plan = code_for_src_cached(source, CodeTarget::LinuxX86_64, Console);
+    // The route's label, so the stream as lowered (`-O0`): at `-O1` the
+    // Hot/cold splitting row inverts the success test to the moved error exit
+    // and block merging drops the now-unreferenced `transform_call_ok_N`
+    // (plan-188-C); the call is still there.
+    let plan = crate::testutil::code_for_src_lowered(source, CodeTarget::LinuxX86_64, Console);
     let apply = crate::testutil::code_function(plan, "apply");
     let labels = Stream::of(apply).labels();
     assert!(
