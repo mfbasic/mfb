@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/types/types-private-type-unmarked-field-invalid
+   2 | FUNC main() AS Integer
+   3 |   LET t = newToken()
+   4 |   io::print(t.secret)
+     | ^
+tests/syntax/types/types-private-type-unmarked-field-invalid/src/main.mfb:4 error[2-203-0036 TYPE_MEMBER_NOT_VISIBLE]: type member is not visible from this scope
+               Field `Token::secret` is not visible from this file.
+[exit 1]

@@ -1,0 +1,6 @@
+IMPORT io
+FUNC main() AS Integer
+  LET t = newToken()
+  io::print(t.secret)
+  RETURN 0
+END FUNC
