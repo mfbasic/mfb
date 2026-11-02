@@ -21,3 +21,14 @@ code placement or a loop-form change from 171-E/G.
 placement (prove as plan-171-D Correction 12 did), this doc records the proof and closes.
 
 References: plan-171-E/F/G, plan-188-A/D benchmark boxes; `benchmark/language/mfb/src` (bits suite).
+
+## Resolution (2026-11-02): placement, not a code change - closed
+
+plan-188-C's benchmark work proved it (`planning/plan-188-C-block-layout.md` Correction 6):
+the bits loops (`sr`, `rr64`, `bswap16`, `bswap64`) are the same instruction text under both
+compilers, and a padding sweep - K never-taken `IF`s placed ahead of the loops, K = 0..15, built
+with BOTH the old and the new compiler (`/tmp/188c/pad`, `/tmp/188c/pad/sweep.txt`) - shows each
+loop runs at either 0.199 or 0.245 ms depending only on K (its address), identically under both
+compilers. Which `bits` rows land in the slow mode moves with unrelated code-size changes (the
+first and second 188-C A/B runs hit different rows). That is exactly the 0.199 → 0.245 ms jump this
+bug recorded. No compiler change can fix a row without moving another; closed as placement.
