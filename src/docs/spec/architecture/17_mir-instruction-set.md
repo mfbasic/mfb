@@ -320,7 +320,7 @@ multi-way branches on one compare. [[src/codegen/engine/mir/mir.rs:FUSED_SHARE_F
 
 The `cond` field carries the branch condition as one of these values:
 
-`b.eq` `b.ne` `b.ge` `b.lt` `b.gt` `b.le` `b.hi` `b.lo` `b.hs` `b.mi` `b.ls` `b.vc` `b.vs`
+`b.eq` `b.ne` `b.ge` `b.lt` `b.gt` `b.le` `b.hi` `b.lo` `b.hs` `b.mi` `b.pl` `b.ls` `b.vc` `b.vs`
 
 — or, for a compare-and-set/select, the reader's mnemonic `cset`/`csel`, whose
 own `cc` field is one of the ten integer conditions `eq` `ne` `lt` `ge` `gt` `le`
@@ -336,6 +336,9 @@ x86-64, because the condition names describe a compare (after a compare
 AArch64 C = 1 means *no* borrow; x86-64 CF = 1 is both borrow and carry). An
 `adds` + carry branch lowers to `add_ovf` with that `cond` like any `adds` +
 flag branch. [[src/optimizer/opt2/checkfuse.rs:fuse]]
+`b.pl` (N clear) is the exact complement of `b.mi`; its one producer is the
+Level-1 layout rows, which replace a branch by `CodeOp::inverse_branch` after
+selection (plan-188-C). [[src/optimizer/opt2/layout.rs:invert_fallthroughs]]
 
 ## The `--mir` dump (`mfb build --mir`)
 

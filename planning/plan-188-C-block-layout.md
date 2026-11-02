@@ -340,13 +340,15 @@ Commit: —
 
 ### Phase 3 — docs and catalog
 
-- [ ] `mfb spec architecture native` (MIR optimization: the two rows, and that
+- [x] `mfb spec architecture native` (MIR optimization: the two rows, and that
       cold exits follow the body at `-O1`+); `aarch64-instruction-set`,
       `x86_64-instruction-set`, `riscv64-instruction-set`, `mir-instruction-set`
-      (`b.pl`).
-- [ ] `.ai/codegen-invariants.md`: extend the bug-774 entry — the MIR row is the
+      (`b.pl`). New `native` section "MIR block layout". `cargo test --bin mfb
+      spec` → `73 passed`; `mfb spec architecture <topic> | grep -c '\[\['` → 0
+      for all five.
+- [x] `.ai/codegen-invariants.md`: extend the bug-774 entry — the MIR row is the
       general mover; a new cold-continuation label stem must be added to §4.2's
-      list or its exits stay inline.
+      list (`layout::COLD_CONTINUATIONS`) or its exits stay inline.
 - [ ] `planning/optimizations.md`: the four rows' text (this plan's report).
 
 Acceptance: `target/release/mfb man optimizations | grep -c -e 'Hot/cold splitting' -e 'fall-through inversion'` → 2 (est. 1 min).
