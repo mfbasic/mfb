@@ -1,6 +1,7 @@
 IMPORT io
 IMPORT bits
 IMPORT fs
+IMPORT os
 
 ' plan-171-I: x86-64 colors values onto the argument registers (rcx, rsi, rdi,
 ' r8, r9), the internal 8th argument rbp and the closure environment r13, which
@@ -28,7 +29,9 @@ FUNC adder(k AS Integer) AS FUNC(Integer) AS Integer
 END FUNC
 
 FUNC main AS Integer
-  LET path AS String = "target/x86_pool_pressure.txt"
+  ' A per-run path in the host temporary directory: a fixed relative path
+  ' collided with concurrent runs and needed a `target/` directory.
+  LET path AS String = fs::pathJoin([fs::tempDirectory(), "mfb-x86-pool-pressure-" & toString(os::pid()) & ".txt"])
   LET plus3 AS FUNC(Integer) AS Integer = adder(3)
   LET plus9 AS FUNC(Integer) AS Integer = adder(9)
   MUT a AS Integer = 1
