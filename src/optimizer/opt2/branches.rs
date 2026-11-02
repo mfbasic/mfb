@@ -198,6 +198,7 @@ pub(super) fn verdict(op: CodeOp, a: u64, b: u64) -> Option<bool> {
         CodeOp::BranchLe => sa <= sb,
         CodeOp::BranchHi => a > b,
         CodeOp::BranchLo => a < b,
+        CodeOp::BranchHs => a >= b,
         CodeOp::BranchLs => a <= b,
         // N flag of the subtraction — the sign of the wrapped difference,
         // which is not the same as signed `<` under overflow.

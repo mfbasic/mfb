@@ -1,0 +1,52 @@
+' plan-188-B: every growth path checks its size addition for unsigned wrap,
+' and at -O2 on AArch64 and x86-64 that check is the add's own carry. This
+' grows a List OF Integer to 100,000 elements and a List OF String to 10,000
+' through `collections::append`, a Map through `collections::set`, and a
+' String through concatenation, then prints each length and a checksum —
+' identical at every optimization level (`rt_regalloc_levels_agree`).
+IMPORT collections
+IMPORT io
+IMPORT strings
+
+FUNC main AS Integer
+  MUT ints AS List OF Integer = []
+  MUT i AS Integer = 0
+  WHILE i < 100000
+    ints = collections::append(ints, i * 7 MOD 1009)
+    i = i + 1
+  END WHILE
+  MUT sum AS Integer = 0
+  FOR EACH v IN ints
+    sum = sum + v
+  NEXT
+  io::print("ints " & toString(len(ints)) & " sum " & toString(sum))
+
+  MUT texts AS List OF String = []
+  i = 0
+  WHILE i < 10000
+    texts = collections::append(texts, "s" & toString(i))
+    i = i + 1
+  END WHILE
+  MUT chars AS Integer = 0
+  FOR EACH t IN texts
+    chars = chars + len(t)
+  NEXT
+  io::print("texts " & toString(len(texts)) & " chars " & toString(chars))
+
+  MUT seen AS Map OF Integer TO Integer = Map OF Integer TO Integer { 0 := 0 }
+  i = 0
+  WHILE i < 5000
+    seen = collections::set(seen, i * 13 MOD 4099, i)
+    i = i + 1
+  END WHILE
+  io::print("map " & toString(len(seen)))
+
+  MUT joined AS String = ""
+  i = 0
+  WHILE i < 3000
+    joined = joined & strings::repeat("ab", i MOD 4)
+    i = i + 1
+  END WHILE
+  io::print("joined " & toString(len(joined)))
+  RETURN 0
+END FUNC

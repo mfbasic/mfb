@@ -650,6 +650,7 @@ pub(crate) fn is_block_terminator(op: CodeOp) -> bool {
             | CodeOp::BranchVs
             | CodeOp::BranchHi
             | CodeOp::BranchLo
+            | CodeOp::BranchHs
             | CodeOp::BranchMi
             | CodeOp::BranchLs
             // x86-only conditional branches `select_x86` emits for IEEE float

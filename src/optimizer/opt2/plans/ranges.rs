@@ -838,7 +838,10 @@ pub(crate) fn relation_on_edge(
         (CodeOp::BranchLt, true) | (CodeOp::BranchGe, false) => Relation::Lt,
         (CodeOp::BranchGt, true) | (CodeOp::BranchLe, false) => Relation::Gt,
         (CodeOp::BranchLe, true) | (CodeOp::BranchGt, false) => Relation::Le,
-        (CodeOp::BranchHi, _) | (CodeOp::BranchLs, _) | (CodeOp::BranchLo, _) => {
+        (CodeOp::BranchHi, _)
+        | (CodeOp::BranchLs, _)
+        | (CodeOp::BranchLo, _)
+        | (CodeOp::BranchHs, _) => {
             if !(lhs.non_negative() && rhs.non_negative()) {
                 return None;
             }
@@ -849,6 +852,8 @@ pub(crate) fn relation_on_edge(
                 (CodeOp::BranchLs, false) => Relation::Gt,
                 (CodeOp::BranchLo, true) => Relation::Lt,
                 (CodeOp::BranchLo, false) => Relation::Ge,
+                (CodeOp::BranchHs, true) => Relation::Ge,
+                (CodeOp::BranchHs, false) => Relation::Lt,
                 _ => return None,
             }
         }

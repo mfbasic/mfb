@@ -200,6 +200,11 @@ impl Encoder {
                 reg(field(instruction, "src")?)?,
                 immediate(field(instruction, "imm")?)?,
             ),
+            "adds_imm" => self.emit_adds_imm(
+                reg(field(instruction, "dst")?)?,
+                reg(field(instruction, "src")?)?,
+                immediate(field(instruction, "imm")?)?,
+            ),
             "sub_imm" => self.emit_sub_imm(
                 reg(field(instruction, "dst")?)?,
                 reg(field(instruction, "src")?)?,
@@ -242,6 +247,7 @@ impl Encoder {
             "b.vs" => self.emit_label_branch("b.vs", field(instruction, "target")?.into_owned()),
             "b.hi" => self.emit_label_branch("b.hi", field(instruction, "target")?.into_owned()),
             "b.lo" => self.emit_label_branch("b.lo", field(instruction, "target")?.into_owned()),
+            "b.hs" => self.emit_label_branch("b.hs", field(instruction, "target")?.into_owned()),
             "b.mi" => self.emit_label_branch("b.mi", field(instruction, "target")?.into_owned()),
             "b.ls" => self.emit_label_branch("b.ls", field(instruction, "target")?.into_owned()),
             "b" => self.emit_label_branch("b", field(instruction, "target")?.into_owned()),
@@ -527,6 +533,7 @@ impl Encoder {
                 "b.vs" => 0x5400_0006 | (branch_imm19(patch.offset, target)? << 5),
                 "b.hi" => 0x5400_0008 | (branch_imm19(patch.offset, target)? << 5),
                 "b.lo" => 0x5400_0003 | (branch_imm19(patch.offset, target)? << 5),
+                "b.hs" => 0x5400_0002 | (branch_imm19(patch.offset, target)? << 5),
                 "b.mi" => 0x5400_0004 | (branch_imm19(patch.offset, target)? << 5),
                 "b.ls" => 0x5400_0009 | (branch_imm19(patch.offset, target)? << 5),
                 // plan-171-B: the register (and bit) were written at emission.

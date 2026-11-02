@@ -178,8 +178,16 @@ impl Encoder {
         // plan-171-A: RV64GC has no pair access; the producers are gated on
         // `Backend::supports_pair_access`, which riscv64 answers `false`.
         // plan-171-B: no `cbz`/`cbnz` either — `rv.br` already compares with
-        // `zero`. Refused ahead of the dispatch, which lists only the forms this
-        // encoder emits.
+        // `zero`. plan-188-B: no flags, so no `adds_imm` — the fusion row is gated
+        // on `Backend::has_carry_flag`. Refused ahead of the dispatch, which lists
+        // only the forms this encoder emits.
+        if instruction.op == crate::arch::ops::CodeOp::AddsImm {
+            return Err(
+                "rv64 encoder: adds_imm is a flag-setting form (plan-188-B) that no \
+                 riscv64 producer emits"
+                    .to_string(),
+            );
+        }
         if matches!(
             instruction.op,
             crate::arch::ops::CodeOp::Stp

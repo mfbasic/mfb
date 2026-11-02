@@ -81,6 +81,7 @@ fn branches_decode_their_targets() {
         (0x6, "vs"),
         (0x8, "hi"),
         (0x3, "lo"),
+        (0x2, "hs"),
         (0x4, "mi"),
         (0x9, "ls"),
     ] {
@@ -336,7 +337,7 @@ fn the_table_covers_every_form_the_encoder_emits() {
         .collect::<Vec<_>>();
     let by_word = [
         "label", "b.eq", "b.ne", "b.ge", "b.lt", "b.gt", "b.le", "b.vc", "b.vs", "b.hi", "b.lo",
-        "b.mi", "b.ls", "b", "bl", "cbz", "cbnz", "tbz", "tbnz",
+        "b.hs", "b.mi", "b.ls", "b", "bl", "cbz", "cbnz", "tbz", "tbnz",
     ];
     let missing = emitted
         .iter()

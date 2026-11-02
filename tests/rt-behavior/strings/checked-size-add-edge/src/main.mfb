@@ -1,0 +1,48 @@
+' plan-188-B: the unsigned-wrap check of a size addition, at its boundary.
+' `strings::repeat` sizes its result `len * times + 9` and checks that add for
+' wrap (`emit_checked_size_add_immediate`), which at -O2 on AArch64 and x86-64
+' is the add's own carry (`adds_imm` + carry branch). With "ab" the product is
+' 2 * times, so times = 2^63 - 5 makes the sum exactly 2^64 - 1 (no wrap: the
+' allocator refuses it, 77010001) and times = 2^63 - 4 makes it 2^64 + 1 (wrap:
+' the size check refuses it, 77050002). This walks times across that boundary,
+' then 3- and 4-byte strings across theirs (the last count whose sum is at most
+' 2^64 - 1, then the first that wraps), and ends with small repeats either side
+' of zero.
+IMPORT io
+IMPORT strings
+
+FUNC repeatValue(value AS String, times AS Integer) AS String
+  RETURN strings::repeat(value, times)
+END FUNC
+
+FUNC probe(value AS String, times AS Integer) AS Integer
+  LET r AS String = repeatValue(value, times) TRAP(e)
+    io::print(value & " x " & toString(times) & " -> " & toString(e.code))
+    RECOVER "-"
+  END TRAP
+  IF r <> "-" THEN
+    io::print(value & " x " & toString(times) & " -> len " & toString(len(r)))
+  END IF
+  RETURN len(r)
+END FUNC
+
+FUNC main AS Integer
+  MUT k AS Integer = -7
+  MUT total AS Integer = 0
+  WHILE k <= 0
+    total = total + probe("ab", 9223372036854775807 + k)
+    k = k + 1
+  END WHILE
+  total = total + probe("abc", 6148914691236517202)
+  total = total + probe("abc", 6148914691236517203)
+  total = total + probe("abcd", 4611686018427387901)
+  total = total + probe("abcd", 4611686018427387902)
+  total = total + probe("x", 9223372036854775807)
+  k = -1
+  WHILE k <= 2
+    total = total + probe("ab", k)
+    k = k + 1
+  END WHILE
+  io::print("total " & toString(total))
+  RETURN 0
+END FUNC

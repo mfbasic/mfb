@@ -210,6 +210,7 @@ carry the same fields as the shape they rename.
 | `msub` | `dst`, `lhs`, `rhs`, `minuend` | `dst = minuend − lhs*rhs` |
 | `lsl_imm` `lsr_imm` `asr_imm` | `dst`, `src`, `shift` | shift by immediate |
 | `add_imm` `sub_imm` | `dst`, `src`, `imm` | add/sub immediate |
+| `adds_imm` | `dst`, `src`, `imm` | add an unsigned immediate and set the flags — produced only after allocation by the Level-2 row "Checked-operation fusion", with an immediate `Backend::adds_imm_encodable` accepts; never fused with its branch, refused by the riscv64 encoder (plan-188-B) |
 | `and_imm` `orr_imm` `eor_imm` | `dst`, `src`, `imm` | `src` AND / OR / XOR the 64-bit constant `imm` — only a constant the backend encodes in the instruction (plan-171-C) |
 | `add_sp` `sub_sp` | `imm` | adjust the stack pointer |
 | `cmp` `cmp_imm` | `lhs`, `rhs` | compare (usually fused — see below) |
@@ -319,7 +320,7 @@ multi-way branches on one compare. [[src/codegen/engine/mir/mir.rs:FUSED_SHARE_F
 
 The `cond` field carries the branch condition as one of these values:
 
-`b.eq` `b.ne` `b.ge` `b.lt` `b.gt` `b.le` `b.hi` `b.lo` `b.mi` `b.ls` `b.vc` `b.vs`
+`b.eq` `b.ne` `b.ge` `b.lt` `b.gt` `b.le` `b.hi` `b.lo` `b.hs` `b.mi` `b.ls` `b.vc` `b.vs`
 
 — or, for a compare-and-set/select, the reader's mnemonic `cset`/`csel`, whose
 own `cc` field is one of the ten integer conditions `eq` `ne` `lt` `ge` `gt` `le`
@@ -328,7 +329,13 @@ set/select form; their value is still a branch diamond. [[src/arch/ops.rs:CondCo
 
 Signed orderings use `b.ge`/`b.lt`/`b.gt`/`b.le`; unsigned use
 `b.hi`/`b.lo`/`b.ls`; `b.vs`/`b.vc` test overflow (set/clear) for `add_ovf`/
-`sub_ovf` and the syscall error check. [[src/arch/ops.rs:CodeOp]]
+`sub_ovf` and the syscall error check. [[src/arch/ops.rs:CodeOp]] `b.hs`
+(C set) has one producer, the Level-2 checked-operation fusion row, which ends
+an `adds` with `Backend::carry_set_branch` — `b.hs` on AArch64, `b.lo` (`jb`) on
+x86-64, because the condition names describe a compare (after a compare
+AArch64 C = 1 means *no* borrow; x86-64 CF = 1 is both borrow and carry). An
+`adds` + carry branch lowers to `add_ovf` with that `cond` like any `adds` +
+flag branch. [[src/optimizer/opt2/checkfuse.rs:fuse]]
 
 ## The `--mir` dump (`mfb build --mir`)
 

@@ -4754,7 +4754,8 @@ mod marshal_ownership_tests {
                 | CodeOp::BranchGt
                 | CodeOp::BranchLe
                 | CodeOp::BranchHi
-                | CodeOp::BranchLo => {
+                | CodeOp::BranchLo
+                | CodeOp::BranchHs => {
                     work.push((target(ins), net));
                     work.push((pc + 1, net));
                 }

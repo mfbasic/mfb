@@ -149,6 +149,9 @@ mir_ops!(
     mirror {
         Label, Mov, MovImm, Add, Adds, Sub, Subs, And, Orr, Eor, Mvn, Mul, Lslv, Lsrv, Asrv, Clz,
         Rbit, Sxtw, SDiv, UDiv, MSub, LslImm, LsrImm, AsrImm, AddImm, SubImm, SubSp, AddSp, CmpImm, Cmp,
+        // plan-188-B: the flag-setting add of an immediate and the carry-set
+        // branch — produced only after allocation (`opt2::checkfuse`).
+        AddsImm, BranchHs,
         // plan-171-C: the logical immediates — produced only with a value the
         // active backend encodes (`Backend::logical_immediate_encodable`).
         AndImm, OrrImm, EorImm,
@@ -515,6 +518,7 @@ pub(crate) fn is_flag_reading_branch(op: CodeOp) -> bool {
             | CodeOp::BranchVs
             | CodeOp::BranchHi
             | CodeOp::BranchLo
+            | CodeOp::BranchHs
             | CodeOp::BranchMi
             | CodeOp::BranchLs
     )
@@ -878,6 +882,24 @@ pub(crate) trait Backend: Sync {
     /// seven-instruction mask sequence, plan-171-D §4.3). No default, for the
     /// same reason as `compare_branch_forms`.
     fn has_conditional_select(&self) -> bool;
+    /// plan-188-B: the branch taken when the flag-setting `adds`/`adds_imm`
+    /// just before it carried out of bit 63, or `None` on an ISA with no carry
+    /// flag (riscv64). The condition names describe a compare, so the answer
+    /// differs per ISA: AArch64 `b.hs` (C = 1; after a compare C = 1 means *no*
+    /// borrow), x86-64 `b.lo` (`jb`, CF = 1 for both). No default, for the same
+    /// reason as `compare_branch_forms`.
+    fn carry_set_branch(&self) -> Option<crate::arch::ops::CodeOp>;
+    /// plan-188-B: whether the ISA has a carry flag an `adds` sets
+    /// ([`Self::carry_set_branch`] is `Some`).
+    fn has_carry_flag(&self) -> bool {
+        self.carry_set_branch().is_some()
+    }
+    /// plan-188-B: whether `adds_imm` can carry the unsigned immediate `imm` in
+    /// one instruction: AArch64 `imm12` or `imm12 << 12`, x86-64 a value whose
+    /// sign-extended imm32 is itself (`0..=i32::MAX`), riscv64 never (the op is
+    /// refused there). The checked-operation fusion row asks first; the
+    /// encoders refuse anything else.
+    fn adds_imm_encodable(&self, imm: u64) -> bool;
 }
 
 /// The combine-row rule set a backend's encoder takes (`Backend::combine_rules`).

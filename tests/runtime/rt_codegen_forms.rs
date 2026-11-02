@@ -42,6 +42,8 @@
 //! included (Correction 11). At `-O0`, and on riscv64 at every level, each
 //! exit keeps its own epilogue.
 //!
+//! plan-188-B — checked-operation fusion: `rt_codegen_forms/checked_op_fusion.rs`.
+//!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
 //! prints the same as at `-O0`, where both symbols remain.
@@ -50,6 +52,11 @@
 mod common;
 use common::{build_ncode, build_ncode_opt, build_project_opt, temp_project};
 use serde_json::Value;
+
+#[path = "rt_codegen_forms/checked_op_fusion.rs"]
+mod checked_op_fusion;
+#[path = "rt_codegen_forms/x86_memory_operands.rs"]
+mod x86_memory_operands;
 
 /// The `tests/rt-behavior/functions/frame-pair-saves` program: `mix` keeps
 /// seven values live across its calls, so its frame saves x21–x27 and `lr`.
@@ -1151,58 +1158,5 @@ fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
             "{target}: both calls' failure tests branch to the shared exit"
         );
     }
-    let _ = std::fs::remove_dir_all(&project);
-}
-
-/// plan-171-J: the x86 combine rules' forms.
-const X86_MEMORY_OPERANDS: &str =
-    include_str!("../rt-behavior/collections/x86-memory-operand-forms/src/main.mfb");
-
-/// Every op in the dump, across every function.
-fn all_ops(ncode: &Value) -> Vec<String> {
-    functions(ncode)
-        .iter()
-        .flat_map(|f| ops(f).map(str::to_string).collect::<Vec<_>>())
-        .collect()
-}
-
-#[test]
-fn x86_memory_operands() {
-    let project = temp_project("x86_memory_operand_forms", X86_MEMORY_OPERANDS);
-    for target in ["linux-x86_64", "windows-x86_64"] {
-        let formed = all_ops(&build_ncode_opt(
-            &project,
-            target,
-            "x86_memory_operand_forms",
-            "1",
-        ));
-        let has = |op: &str| formed.iter().any(|o| o == op);
-        assert!(has("add_mem"), "{target}: -O1 folds a reload into an add");
-        assert!(
-            formed.iter().any(|o| o.ends_with("_idx")),
-            "{target}: -O1 forms a scaled-index access"
-        );
-        assert!(has("add_shift"), "{target}: -O1 forms a lea shift-add");
-        let plain = all_ops(&build_ncode_opt(
-            &project,
-            target,
-            "x86_memory_operand_forms",
-            "0",
-        ));
-        assert!(
-            !plain
-                .iter()
-                .any(|o| o.ends_with("_mem") || o.ends_with("_idx") || o == "add_shift"),
-            "{target}: -O0 forms none"
-        );
-    }
-    // The memory-operand forms are x86's alone.
-    let aarch64 = all_ops(&build_ncode_opt(
-        &project,
-        "linux-aarch64",
-        "x86_memory_operand_forms",
-        "1",
-    ));
-    assert!(!aarch64.iter().any(|o| o.ends_with("_mem")));
     let _ = std::fs::remove_dir_all(&project);
 }

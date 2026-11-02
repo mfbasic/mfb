@@ -1,0 +1,27 @@
+$ mfb build -ast -ir tests/rt-behavior/strings/checked-size-add-edge
+Wrote AST to tests/rt-behavior/strings/checked-size-add-edge/checked_size_add_edge.ast
+Wrote IR to tests/rt-behavior/strings/checked-size-add-edge/checked_size_add_edge.ir
+[exit 0]
+$ mfb build tests/rt-behavior/strings/checked-size-add-edge
+Wrote executable to tests/rt-behavior/strings/checked-size-add-edge/build/checked_size_add_edge.out
+[exit 0]
+$ tests/rt-behavior/strings/checked-size-add-edge/build/checked_size_add_edge.out
+ab x 9223372036854775800 -> 77010001
+ab x 9223372036854775801 -> 77010001
+ab x 9223372036854775802 -> 77010001
+ab x 9223372036854775803 -> 77010001
+ab x 9223372036854775804 -> 77050002
+ab x 9223372036854775805 -> 77050002
+ab x 9223372036854775806 -> 77050002
+ab x 9223372036854775807 -> 77050002
+abc x 6148914691236517202 -> 77010001
+abc x 6148914691236517203 -> 77050002
+abcd x 4611686018427387901 -> 77010001
+abcd x 4611686018427387902 -> 77050002
+x x 9223372036854775807 -> 77010001
+ab x -1 -> 77050002
+ab x 0 -> len 0
+ab x 1 -> len 2
+ab x 2 -> len 4
+total 20
+[exit 0]
