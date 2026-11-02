@@ -68,7 +68,9 @@ impl CallReads {
         };
         let arguments = mask(model.call_argument_registers());
         let parameters = model.parameter_registers();
-        let count = entry_arguments.unwrap_or(parameters.len()).min(parameters.len());
+        let count = entry_arguments
+            .unwrap_or(parameters.len())
+            .min(parameters.len());
         // A helper of unknown arity may receive every parameter register and the
         // closure environment; no function receives a syscall-only register.
         let unknown = if entry_arguments.is_none() {

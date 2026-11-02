@@ -479,7 +479,9 @@ mod tests {
     fn tokens_index_as_their_realization() {
         let sysv = X86_64RegisterModel.token_physical_index().unwrap();
         let win = Win64RegisterModel.token_physical_index().unwrap();
-        let at = |name: &str| crate::codegen::engine::regalloc::analysis::int_concrete_physical_index(name);
+        let at = |name: &str| {
+            crate::codegen::engine::regalloc::analysis::int_concrete_physical_index(name)
+        };
         for (token, sysv_reg, win_reg) in [
             ("%argMFB0", "rdi", "rcx"),
             ("%retMFB1", "rsi", "rdx"),

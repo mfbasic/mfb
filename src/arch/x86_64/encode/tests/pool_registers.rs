@@ -208,7 +208,12 @@ fn every_expansion_encodes_on_every_pool_register() {
             for (index, &r) in case.borrowed.iter().enumerate() {
                 let disp = 64 + 8 * index as u8;
                 if slot {
-                    prefix.extend([0x48 | u8::from(r >= 8) << 2, 0x89, 0x44 | (r & 7) << 3, 0x24]);
+                    prefix.extend([
+                        0x48 | u8::from(r >= 8) << 2,
+                        0x89,
+                        0x44 | (r & 7) << 3,
+                        0x24,
+                    ]);
                     prefix.push(disp);
                     let mut load = vec![0x48 | u8::from(r >= 8) << 2, 0x8B, 0x44 | (r & 7) << 3];
                     load.extend([0x24, disp]);
@@ -259,19 +264,55 @@ fn hex(bytes: &[u8]) -> String {
 fn the_new_register_forms_encode_exactly() {
     let exact: &[(&str, &[(&'static str, &str)], &str)] = &[
         // mov rsi, [rbp+0] / [r13+0]: mod=10 disp32, never mod=00.
-        ("ldr_u64", &[("dst", "rsi"), ("base", "rbp"), ("offset", "0")], "488bb500000000"),
-        ("ldr_u64", &[("dst", "rsi"), ("base", "r13"), ("offset", "0")], "498bb500000000"),
-        ("str_u64", &[("src", "rdi"), ("base", "r13"), ("offset", "74560")], "4989bd40230100"),
+        (
+            "ldr_u64",
+            &[("dst", "rsi"), ("base", "rbp"), ("offset", "0")],
+            "488bb500000000",
+        ),
+        (
+            "ldr_u64",
+            &[("dst", "rsi"), ("base", "r13"), ("offset", "0")],
+            "498bb500000000",
+        ),
+        (
+            "str_u64",
+            &[("src", "rdi"), ("base", "r13"), ("offset", "74560")],
+            "4989bd40230100",
+        ),
         // mov [rbp+0], sil / dil / bpl: REX 0x40 selects the low byte.
-        ("str_u8", &[("src", "rsi"), ("base", "rbp"), ("offset", "0")], "4088b500000000"),
-        ("str_u8", &[("src", "rdi"), ("base", "r13"), ("offset", "0")], "4188bd00000000"),
-        ("str_u8", &[("src", "rbp"), ("base", "rsi"), ("offset", "8")], "4088ae08000000"),
+        (
+            "str_u8",
+            &[("src", "rsi"), ("base", "rbp"), ("offset", "0")],
+            "4088b500000000",
+        ),
+        (
+            "str_u8",
+            &[("src", "rdi"), ("base", "r13"), ("offset", "0")],
+            "4188bd00000000",
+        ),
+        (
+            "str_u8",
+            &[("src", "rbp"), ("base", "rsi"), ("offset", "8")],
+            "4088ae08000000",
+        ),
         // shl rsi by rdi: push rcx; mov rcx,rdi; mov rsi... in place; shl rsi,cl; pop rcx.
-        ("lslv", &[("dst", "rsi"), ("lhs", "rsi"), ("rhs", "rdi")], "514889f948d3e659"),
+        (
+            "lslv",
+            &[("dst", "rsi"), ("lhs", "rsi"), ("rhs", "rdi")],
+            "514889f948d3e659",
+        ),
         // value on rcx: reload it from the pushed copy.
-        ("lslv", &[("dst", "r8"), ("lhs", "rcx"), ("rhs", "r9")], "514c89c94c8b042449d3e059"),
+        (
+            "lslv",
+            &[("dst", "r8"), ("lhs", "rcx"), ("rhs", "r9")],
+            "514c89c94c8b042449d3e059",
+        ),
         // result on rcx: shift in rax, then move it to rcx.
-        ("lsrv", &[("dst", "rcx"), ("lhs", "rsi"), ("rhs", "rdi")], "504889f04889f948d3e84889c158"),
+        (
+            "lsrv",
+            &[("dst", "rcx"), ("lhs", "rsi"), ("rhs", "rdi")],
+            "504889f04889f948d3e84889c158",
+        ),
         // setc sil: REX 0x40 before 0F 92.
         (
             "add_carry",

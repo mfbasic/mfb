@@ -925,7 +925,14 @@ pub(crate) fn analyze(
     let mut phys_in = physical_live_in(&blocks, &phys_def, &phys_use, phys_kill.as_deref());
     if let (Some(reads), Some(kill)) = (call_reads, phys_kill.as_deref()) {
         let entry_live = phys_in.first().copied().unwrap_or(0);
-        reads.add_reads(instructions, &blocks, &phys_def, kill, entry_live, &mut phys_use);
+        reads.add_reads(
+            instructions,
+            &blocks,
+            &phys_def,
+            kill,
+            entry_live,
+            &mut phys_use,
+        );
         phys_in = physical_live_in(&blocks, &phys_def, &phys_use, Some(kill));
     }
     let kill_at = |i: usize| phys_kill.as_ref().map_or(0, |kill| kill[i]);

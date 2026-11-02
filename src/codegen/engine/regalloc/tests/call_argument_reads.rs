@@ -100,7 +100,10 @@ fn an_argument_set_before_a_conditional_branch_reaches_the_call() {
         ret(),
     ];
     let masks = busy(&stream, Some(0));
-    assert!(is_busy(&masks, 4, "rdi"), "busy across the branch into the call's block");
+    assert!(
+        is_busy(&masks, 4, "rdi"),
+        "busy across the branch into the call's block"
+    );
     assert!(is_busy(&masks, 5, "rdi"));
 }
 
@@ -210,7 +213,10 @@ fn a_result_read_after_a_call_is_busy_only_from_the_call() {
         ret(),
     ];
     let masks = busy(&stream, Some(0));
-    assert!(!is_busy(&masks, 1, "rsi"), "before the call the result is not live");
+    assert!(
+        !is_busy(&masks, 1, "rsi"),
+        "before the call the result is not live"
+    );
     assert!(is_busy(&masks, 3, "rsi"));
 }
 

@@ -893,7 +893,13 @@ fn live_range_split_never_crosses_control_flow() {
     // Everything but `t3` (caller-saved) and `s1` (callee-saved) held out.
     let reserved = ["t4", "t5", "t6", "s3", "s4", "s5", "s6", "s7", "s8", "s9"];
     crate::optimizer::with_opt_level(crate::optimizer::OptLevel(2), || {
-        allocate(&mut instructions, &Riscv64RegisterModel, 64, &reserved, None);
+        allocate(
+            &mut instructions,
+            &Riscv64RegisterModel,
+            64,
+            &reserved,
+            None,
+        );
     });
     let listing: Vec<String> = instructions
         .iter()
