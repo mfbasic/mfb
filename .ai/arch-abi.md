@@ -395,9 +395,21 @@ knowable at the relaxation site.
 target at ≤ half-reach intervals. bug-445's AArch64 shape does not port — an
 *adjacent* trampoline works there only because the veneer's `b` (imm26) is wider
 than the branch it replaces; rv64 has nothing wider, so an adjacent island is
-exactly as far out of range as the original jump. Relaxing never resizes the
-branch itself (only its `target` field is rewritten), so the pass is a strict
-no-op in range and every existing rv64 golden is byte-identical.
+exactly as far out of range as the original jump. The hop pass never resizes the
+jump itself (only its `target` field is rewritten), so it is a strict no-op in
+range.
+
+**Two passes now (plan-171-K): grow, then hops.** `relax_rv64_branches` first
+gives every `rv.br`/`tbz`/`tbnz` the 4-byte B-type short form (`form = short`)
+and grows to the long form, to a fixpoint, each one out of ±4 KiB
+(`grow_short_branches`); only then does the hop pass run, and it sees `jal`s only
+in long forms (`jal_offset_within` returns `None` for a short one — a short
+branch has no `jal` to retarget). An island moves code and can push a short
+branch out of reach, so grow runs again after hops, and hops again if anything
+grew. A conditional branch with **no** `form` field is long: a plan that skips
+relaxation (an encoder unit test) still encodes, just bigger. Never mark a
+branch short anywhere else — `patch_labels` refuses a short branch out of reach
+rather than masking it.
 
 Two traps that cost real time here: (1) **share one island ladder per target per
 side.** A large function reaches one trap stub from thousands of sites; a private
@@ -407,6 +419,23 @@ cross-build is not proof.** Verify on 2229 with a program that actually *takes*
 the relaxed jump (an early `TRAP` raise in a >2 MiB function reaches `trap_0`
 through the chain); a build that merely encodes proves only that the displacement
 fit.
+
+### x86-64 short encodings — sizes depend on values, never on distances (plan-171-K)
+
+`encode_instruction` takes the shortest exact form: `83 ib` for an imm in
+−128…127, `disp8` for a displacement in −128…127, `mov r32, imm32` / `C7 /0` /
+`movabs` for `mov_imm`. That is free because sizing *encodes* the instruction.
+A label branch's rel8/rel32 choice is not: it depends on the layout, so
+`relax_x86_branches` (run by both x86 targets before `encode`/`encode_win64`)
+fixes every one in its `form` field first. Traps: (1) `mov_imm` must never
+become `xor r, r` — it writes EFLAGS and `mov_imm` is flag-preserving; (2) `mov
+r32, imm32` only for values whose upper 32 bits are zero (`0x8000_0000` is `mov
+r32`, not `C7`, which would sign-extend it); (3) a hand-coded expansion that
+jumps over a sub-encoding by a constant would break the moment that sub-encoding
+shrinks — none exists today (`branch_self`'s `EB FE` is self-relative), keep it
+that way or size the skip from the bytes; (4) Win64 unwind offsets come from the
+emitted length after each prologue step, so a shorter save just moves them —
+never hardcode a prologue offset in a test without the encoding it assumes.
 
 ### riscv64 flag-emulation reserved slots
 

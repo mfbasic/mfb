@@ -12,8 +12,9 @@
 //!      [`emitter::Encoder::emit_instruction`] produces for the same instruction.
 //!   2. Re-walk per function: record `label` offsets, then emit bytes, then
 //!      [`emitter::Encoder::patch_labels`] resolves intra-function branch
-//!      displacements (rel32). Inter-function / data references are emitted as
-//!      relocations.
+//!      displacements (rel8 or rel32, the form [`relax_x86_branches`] chose
+//!      beforehand — plan-171-K). Inter-function / data references are emitted
+//!      as relocations.
 //!
 //! Phase 1 implements the full scalar-integer core (the instruction families the
 //! prompt lists). Float / `v128` ops return a clear `Err` — they are Phase 2/3.
@@ -48,12 +49,16 @@ pub(crate) use crate::arch::image::{EncodedImage, EncodedRelocation, EncodedSymb
 
 mod emitter;
 mod operand;
+mod relax;
 mod sizing;
 
 #[cfg(test)]
 mod tests;
 
 use emitter::Encoder;
+
+/// plan-171-K: choose each label branch's rel8/rel32 form before encoding.
+pub(crate) use relax::relax_x86_branches;
 
 /// The Win64 frame scratch an op's expansion needs (plan-169-C): the list the
 /// frame finalizer reserves a slot by, owned beside the encodings.

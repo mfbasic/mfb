@@ -283,7 +283,7 @@ fn immediate_and_disp_overflow_errors() {
         .field("imm", &huge.to_string());
     assert!(encode_instruction(&ins).is_err());
     // A -1-style mask (u64::MAX) is accepted via the sign-extended path:
-    // add rax, -1 (48 81 C0 FF FF FF FF).
+    // add rax, -1 (48 83 C0 FF, the imm8 form — plan-171-K).
     assert_eq!(
         enc(
             "add_imm",
@@ -293,7 +293,7 @@ fn immediate_and_disp_overflow_errors() {
                 ("imm", &u64::MAX.to_string())
             ]
         ),
-        [0x48, 0x81, 0xC0, 0xFF, 0xFF, 0xFF, 0xFF]
+        [0x48, 0x83, 0xC0, 0xFF]
     );
 }
 
@@ -712,7 +712,7 @@ fn store_zero_immediate_by_width() {
             "str_u64",
             &[("src", "xzr"), ("base", "rax"), ("offset", "0")]
         ),
-        [0x48, 0xC7, 0x80, 0, 0, 0, 0, 0, 0, 0, 0]
+        [0x48, 0xC7, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00]
     );
     // str_u32 xzr, [r8+0] : mov dword [r8], 0 (REX.B) → 41 C7 80 00000000 00000000
     assert_eq!(
@@ -720,7 +720,7 @@ fn store_zero_immediate_by_width() {
             "str_u32",
             &[("src", "xzr"), ("base", "r8"), ("offset", "0")]
         ),
-        [0x41, 0xC7, 0x80, 0, 0, 0, 0, 0, 0, 0, 0]
+        [0x41, 0xC7, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00]
     );
     // str_u16 xzr, [r8+0] : mov word [r8], 0 (66 prefix + REX.B) → 66 41 C7 80 00000000 0000
     assert_eq!(
@@ -728,12 +728,12 @@ fn store_zero_immediate_by_width() {
             "str_u16",
             &[("src", "xzr"), ("base", "r8"), ("offset", "0")]
         ),
-        [0x66, 0x41, 0xC7, 0x80, 0, 0, 0, 0, 0, 0]
+        [0x66, 0x41, 0xC7, 0x40, 0x00, 0x00, 0x00]
     );
     // str_u8 xzr, [r8+0] : mov byte [r8], 0 (REX.B) → 41 C6 80 00000000 00
     assert_eq!(
         bytes("str_u8", &[("src", "xzr"), ("base", "r8"), ("offset", "0")]),
-        [0x41, 0xC6, 0x80, 0, 0, 0, 0, 0]
+        [0x41, 0xC6, 0x40, 0x00, 0x00]
     );
 }
 
@@ -844,7 +844,7 @@ fn add_carry_register_carry_in_zero_rhs() {
                 ("carry_in", "r10"),
             ]
         ),
-        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x89, 0xC3, 0x48, 0x81, 0xD3, 0, 0, 0, 0]
+        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x89, 0xC3, 0x48, 0x83, 0xD3, 0x00]
     );
 }
 
@@ -898,7 +898,7 @@ fn sub_borrow_zero_rhs_register_borrow_in() {
                 ("borrow_in", "r10"),
             ]
         ),
-        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x89, 0xC3, 0x48, 0x81, 0xDB, 0, 0, 0, 0]
+        [0x49, 0x0F, 0xBA, 0xE2, 0x00, 0x48, 0x89, 0xC3, 0x48, 0x83, 0xDB, 0x00]
     );
 }
 
@@ -924,9 +924,8 @@ fn umulh_stages_rhs_aliasing_rax() {
     assert_eq!(
         bytes("umulh", &[("dst", "rbx"), ("lhs", "rsi"), ("rhs", "rax")]),
         [
-            0x50, 0x52, 0x48, 0x81, 0xEC, 0x08, 0x00, 0x00, 0x00, 0x48, 0x89, 0x04, 0x24, 0x48,
-            0x89, 0xF0, 0x48, 0xF7, 0x24, 0x24, 0x48, 0x81, 0xC4, 0x08, 0x00, 0x00, 0x00, 0x48,
-            0x89, 0xD3, 0x5A, 0x58
+            0x50, 0x52, 0x48, 0x83, 0xEC, 0x08, 0x48, 0x89, 0x04, 0x24, 0x48, 0x89, 0xF0, 0x48,
+            0xF7, 0x24, 0x24, 0x48, 0x83, 0xC4, 0x08, 0x48, 0x89, 0xD3, 0x5A, 0x58
         ]
     );
 }

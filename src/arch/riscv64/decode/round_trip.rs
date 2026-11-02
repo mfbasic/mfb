@@ -190,33 +190,38 @@ fn cases() -> Vec<(String, CodeInstruction)> {
         add(name.into(), op(name, &[]));
     }
     // plan-171-B: both bit-test shapes (`andi` for bits 0–10, `slli` above).
-    for (name, bit) in [("tbz", "10"), ("tbnz", "11"), ("tbz", "63")] {
-        add(
-            format!("{name} #{bit}"),
-            op(
-                name,
-                &[
-                    ("register", "a0"),
-                    ("bit", bit),
-                    ("scratch", "t3"),
-                    ("target", "top"),
-                ],
-            ),
-        );
-    }
-    for cond in ["eq", "ne", "lt", "ge", "ltu", "geu"] {
-        add(
-            format!("rv.br {cond}"),
-            op(
-                "rv.br",
-                &[
-                    ("lhs", "a0"),
-                    ("rhs", "a1"),
-                    ("cond", cond),
-                    ("target", "top"),
-                ],
-            ),
-        );
+    // plan-171-K: each in its long and short (B-type) form.
+    for form in ["long", "short"] {
+        for (name, bit) in [("tbz", "10"), ("tbnz", "11"), ("tbz", "63"), ("tbnz", "63")] {
+            add(
+                format!("{name} #{bit} {form}"),
+                op(
+                    name,
+                    &[
+                        ("register", "a0"),
+                        ("bit", bit),
+                        ("scratch", "t3"),
+                        ("target", "top"),
+                        ("form", form),
+                    ],
+                ),
+            );
+        }
+        for cond in ["eq", "ne", "lt", "ge", "ltu", "geu"] {
+            add(
+                format!("rv.br {cond} {form}"),
+                op(
+                    "rv.br",
+                    &[
+                        ("lhs", "a0"),
+                        ("rhs", "a1"),
+                        ("cond", cond),
+                        ("target", "top"),
+                        ("form", form),
+                    ],
+                ),
+            );
+        }
     }
     add("adrp".into(), op("adrp", &[("dst", "a0"), ("symbol", "d")]));
     add(

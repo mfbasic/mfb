@@ -12,6 +12,7 @@ mod emitter_and_rvv;
 mod encoder;
 mod logical_immediates;
 mod relax_edges;
+mod short_branches;
 
 /// Encode a single function's instructions and return its text bytes.
 fn encode_text(instructions: Vec<CodeInstruction>) -> Vec<u8> {

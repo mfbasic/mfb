@@ -52,23 +52,36 @@ tables so they cannot disagree. [[src/arch/riscv64/encode/mod.rs:encode]]
 
 Because RISC-V has fixed-width instructions but a tighter branch reach than
 AArch64 (a native conditional branch reaches only ±4 KiB versus ±1 MiB), the
-flagless compare-and-branch is **always** emitted in an 8-byte long form (an
-inverted short branch over an unconditional `jal`) so its size is deterministic
-and it reaches ±1 MiB. [[src/arch/riscv64/encode/mod.rs:1]]
+flagless compare-and-branch (`rv.br`, and `tbz`/`tbnz` after their bit test) has
+two forms, named by its `form` field (plan-171-K): **short**, one B-type
+`b<cond> rs1, rs2, target` (4 bytes, −4096…4094 from the branch word), and
+**long**, an inverted short branch over an unconditional `jal` (8 bytes, ±1 MiB).
+An instruction with no `form` is long. The encoder sizes an instruction by
+encoding it, so the form must be chosen before the first sizing pass.
+[[src/arch/riscv64/encode/emitter.rs:is_short]]
 
-That long form's escape hatch is itself a `jal`, so both the unconditional `b`
-and the compare-and-branch stop at the same ±1 MiB `jal` reach, and `jal` is the
-widest single-instruction jump the base ISA has. A **branch-relaxation pass**
-therefore runs over the code plan before encoding: any `jal` whose target is out
-of reach is rewritten to hop through a chain of *islands* placed between it and
-its target, each at most half the reach apart, so a function of any size encodes.
+Relaxation runs over the code plan before encoding, in two passes per function.
+**First, the grow pass:** every conditional branch with no `form` is made short;
+then every short branch whose target is out of B-type reach grows to long,
+re-measuring until none is (a branch that grows by 4 bytes moves everything after
+it, which can push another out). Branches only grow, so it terminates.
+[[src/arch/riscv64/encode/relax.rs:grow_short_branches]]
+
+**Then the hop pass.** A long form's escape hatch is itself a `jal`, so both the
+unconditional `b` and a long compare-and-branch stop at the same ±1 MiB `jal`
+reach, and `jal` is the widest single-instruction jump the base ISA has. Any
+`jal` whose target is out of reach is rewritten to hop through a chain of
+*islands* placed between it and its target, each at most half the reach apart,
+so a function of any size encodes. An island moves code, which can push a short
+branch out of reach, so the grow pass runs again after the hop pass, and the hop
+pass again if anything grew, until neither changes anything.
 An island is `jal zero, over; hop: jal zero, onward; over:` — it writes no link
 register, so it needs no scratch register (RISC-V has none free here) and clobbers
 nothing; the leading jump carries fall-through control over it. Every far jump to
 the same label from the same side shares one ladder of islands. The pass is a
-strict no-op when every jump already fits, so in-range code is byte-identical.
-The `jal` sits at offset 0 of a `b`, 4 bytes into an `rv.br` and 8 bytes into a
-`tbz`/`tbnz` (after its bit test and short branch); only the `target` is rewritten.
+strict no-op when every jump already fits. The `jal` sits at offset 0 of a `b`, 4
+bytes into a long `rv.br` and 8 bytes into a long `tbz`/`tbnz` (after its bit test
+and short branch); a short form has none. Only the `target` is rewritten.
 [[src/arch/riscv64/encode/relax.rs:relax_rv64_branches]]
 
 Operands are decoded by small helpers. Integer registers are named by their lp64d
@@ -143,7 +156,7 @@ single form — to a short deterministic sequence. The single-instruction cases:
 | `branch_self` | `jal zero,0` | self-loop |
 | `svc` | `ecall` | OS trap |
 | `ret` | `jalr zero,0(ra)` | |
-| `tbz` `tbnz` | `andi s,r,1<<bit` + zero test, or `slli s,r,63-bit` + sign test; then `rv.br`'s long form | branch on bit `bit` of `register` clear / set; `s` is the instruction's `scratch` (plan-171-B); see *Flagless control flow* |
+| `tbz` `tbnz` | `andi s,r,1<<bit` + zero test, or `slli s,r,63-bit` + sign test; then `rv.br`'s short or long form | branch on bit `bit` of `register` clear / set; `s` is the instruction's `scratch` (plan-171-B); see *Flagless control flow* |
 | `adrp` | `auipc rd,%pcrel_hi` | high half of a PC-relative address |
 | `add_pageoff` | `addi rd,rd,%pcrel_lo` (or `ld` for a GOT symbol) | low half |
 
@@ -258,8 +271,9 @@ boundaries. [[src/arch/riscv64/select.rs:select_riscv64]]
 RISC-V has no condition flags, so every compare-and-branch is self-contained.
 
 - **Integer compare-and-branch** (`br_cc`/`br_cc_imm`) lowers to one native
-  compare-and-branch, emitted as `rv.br` — the 8-byte inverted-short-branch-over-`jal`
-  long form. Because RISC-V provides only `beq`/`bne`, signed `blt`/`bge`, and
+  compare-and-branch, emitted as `rv.br` — one 4-byte B-type branch when its
+  target is within ±4 KiB, else the 8-byte inverted-short-branch-over-`jal` long
+  form (see *Encoding*). Because RISC-V provides only `beq`/`bne`, signed `blt`/`bge`, and
   unsigned `bltu`/`bgeu`, the relations `>`/`<=`/`>`(unsigned)/`<=`(unsigned) are
   produced by **swapping the two operands** (e.g. `lhs > rhs` becomes `rhs < lhs`).
   A non-zero immediate rhs is materialized into `t1` (not `t0`, which the branch's
@@ -427,12 +441,14 @@ the `auipc`. [[src/arch/riscv64/reloc.rs:reloc_kind]]
 
 `label` instructions are zero-width markers whose byte offsets are recorded during
 the second pass. Intra-function branches (`b`, `branch_self`, and the inner `jal`
-of a compare-and-branch) are emitted as a placeholder `jal` word and patched once
-the function's label offsets are known; the patcher preserves the destination-
-register field and re-encodes the J immediate. A displacement beyond ±1 MiB is a
-hard error rather than a silent truncation — the relaxation pass above is what
-keeps a large function from reaching it — and duplicate label names in one
-function are rejected. [[src/arch/riscv64/encode/emitter.rs:patch_labels]]
+of a long compare-and-branch) are emitted as a placeholder `jal` word and patched
+once the function's label offsets are known; the patcher preserves the
+destination-register field and re-encodes the J immediate. A short
+compare-and-branch is a placeholder B-type word, patched the same way with its
+registers and condition kept. A `jal` displacement beyond ±1 MiB, or a short
+branch's beyond ±4 KiB, is a hard error rather than a silent truncation — the
+relaxation passes above are what keep code from reaching either — and duplicate
+label names in one function are rejected. [[src/arch/riscv64/encode/emitter.rs:patch_labels]]
 [[src/arch/riscv64/encode/mod.rs:encode]]
 
 A `br_table src, dst, dst2, case…` (plan-171-F, a dense `MATCH`) is `slli dst2,

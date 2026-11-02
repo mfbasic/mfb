@@ -29,6 +29,7 @@ mod logical_immediates;
 mod memory_forms;
 mod pool_registers;
 mod scratch;
+mod short_forms;
 mod unwind;
 
 fn fresh_encoder() -> Encoder {

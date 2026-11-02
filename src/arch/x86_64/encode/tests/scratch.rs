@@ -72,7 +72,9 @@ fn every_listed_op_pushes_without_a_slot_and_saves_to_it_with_one() {
         assert!(scratch_slot_bytes(plain.op) > 0, "{op} is listed");
         assert!(stack_form_moves_rsp(&plain).expect(op), "{op}");
         let push = encoded(&plain);
-        let pushes = (0x50..=0x57).contains(&push[0]) || push[..3] == [0x48, 0x81, 0xEC];
+        // `sub rsp, imm` is `81 /5` or, for an imm8 (plan-171-K), `83 /5`.
+        let pushes =
+            (0x50..=0x57).contains(&push[0]) || matches!(push[..3], [0x48, 0x81 | 0x83, 0xEC]);
         assert!(pushes, "{op}: {push:02x?}");
         let slot = encoded(&instruction(op, fields, Some("16")));
         // mov [rsp+disp8], r64 : REX.W 89 /r with SIB base=rsp.
@@ -112,7 +114,7 @@ fn slot_forms_save_and_restore_through_the_slot() {
         (
             "umulh",
             &[("dst", "rbx"), ("lhs", "rsi"), ("rhs", "rax")],
-            "50524881ec08000000488904244889f048f724244881c4080000004889d35a58",
+            "50524883ec08488904244889f048f724244883c4084889d35a58",
             "4889442410488954241848f7e64889d3488b542418488b442410",
         ),
         // the [rsp] reload of the saved rcx becomes [rsp+16].
@@ -141,8 +143,7 @@ fn slot_forms_save_and_restore_through_the_slot() {
         (
             "udiv",
             &[("dst", "rdi"), ("lhs", "rax"), ("rhs", "rdx")],
-            "4881ec08000000488904244881ec08000000488914244889c04831d248f734244889c7\
-             4881c408000000488b04244881c408000000",
+            "4883ec08488904244883ec08488914244889c04831d248f734244889c74883c408488b04244883c408",
             "488944241048895424184889c04831d248f77424184889c7488b442410",
         ),
         // rax, rcx, rdi to qwords 0..2; rdi = rsi; rcx = count, read from the

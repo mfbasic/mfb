@@ -469,8 +469,11 @@ impl NativeBackend for Backend {
         native_plan.validate()?;
         os::windows::validate_native_object_plan(&native_plan)?;
         progress("emitting native code");
-        let native_code = code::lower_module(&module, &native_plan, packages)?;
+        let mut native_code = code::lower_module(&module, &native_plan, packages)?;
         native_code.validate()?;
+        // plan-171-K: each label branch's rel8/rel32 form, chosen before the
+        // position-independent two-pass encoder sizes it.
+        crate::arch::x86_64::encode::relax_x86_branches(&mut native_code)?;
         progress("encoding image");
         let mut image = crate::arch::x86_64::encode::encode_win64(&native_code)?;
         image.signing_metadata = signing_metadata.cloned();
