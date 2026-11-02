@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-29)
+## Phases (bug-staging-30)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -42,9 +42,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 7: 1138, 1107 + 1068, 1114, 1119 - on main (edd13ef4e).
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
-* **Phase 10 (bug-staging-29, list fixed 2026-11-01):** 1200 (owner: full signature incl. STATE), 848 + 849 (one fix),
-  875, 901, 920 (owner 2026-11-01: option A, never follow an alias inside the root). Nothing else joins it.
-* Phase 11 (next): the next MED rows in table order.
+* Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
+* Phase 11 (bug-staging-30): 1201 and 1220 (owner rulings 2026-11-01) plus the next MED rows in table order; list fixed
+  when its Cause notes are written.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -168,6 +168,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1201   | MED      | an unmarked field of a `PRIVATE` type defaults to `PUBLIC`; owner ruling 2026-11-01: `PRIVATE` |
 | [ ]  | 836    | LOW      | a call that matches no user overload reports `SYMBOL_UNKNOWN_IDENTIFIER: Callable `f` is not a top-level function` |
 | [ ]  | 870    | LOW      | a return-type overload (`encoding::utf8Encode`) loses its expected type under an inline TRAP |
 | [ ]  | 1032   | LOW      | a generic `FUNC gen OF T(x AS T STATE Cur)` called with a `fs::File STATE Cur` argument is rejected; the instantiation carries the clause twice (NEEDS AN OWNER DECISION: is `T STATE S` on a generic parameter legal at all?) |

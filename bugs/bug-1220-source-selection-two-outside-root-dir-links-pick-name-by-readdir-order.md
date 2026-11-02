@@ -49,3 +49,11 @@ fixed rule. With `include: ["main.mfb", "b/*.mfb"]` the first tree drops the fil
   `MFB_SOURCE_OVERLAP` check reject the double selection; or
 - sort the directory entries so the lexicographically first link always wins; or
 - reject two in-project links to the same outside-root directory with a diagnostic.
+
+## Owner ruling (2026-11-01) - follow the bug-920 rule
+
+A directory's identity is its REAL path, never a link name. One directory reached through several directory symlinks
+is walked exactly once, under its real path, independent of `read_dir` order. Open sub-point for the implementer: source
+patterns are relative to the source root and cannot name a path outside it; if the ruling cannot be expressed for
+include/exclude matching of an outside-root real path, STOP and report (the coordinator asks the owner) rather than
+choose.
