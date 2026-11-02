@@ -825,6 +825,38 @@ pub(crate) fn integer_live_out(
     live_out
 }
 
+/// The physical registers live into each block: a single-word backward
+/// dataflow over `phys_def`/`phys_use`, plus each instruction's `kill` (what a
+/// call destroys without naming it, plan-171-I) where given.
+fn physical_live_in(
+    blocks: &[Block],
+    phys_def: &[PhysMask],
+    phys_use: &[PhysMask],
+    kill: Option<&[PhysMask]>,
+) -> Vec<PhysMask> {
+    let nb = blocks.len();
+    let mut phys_in: Vec<PhysMask> = vec![0; nb];
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for b in (0..nb).rev() {
+            let mut live = 0u64;
+            for &s in &blocks[b].succ {
+                live |= phys_in[s];
+            }
+            for i in (blocks[b].start..blocks[b].end).rev() {
+                let killed = phys_def[i] | kill.map_or(0, |kill| kill[i]);
+                live = (live & !killed) | phys_use[i];
+            }
+            if live != phys_in[b] {
+                phys_in[b] = live;
+                changed = true;
+            }
+        }
+    }
+    phys_in
+}
+
 /// Run CFG construction and liveness, returning compact per-virtual-register
 /// intervals and per-instruction physical occupancy.
 ///
@@ -842,6 +874,7 @@ pub(crate) fn analyze(
     instructions: &[CodeInstruction],
     model: &ClassModel,
     effects: &[Effect],
+    call_reads: Option<&super::call_reads::CallReads>,
 ) -> Liveness {
     let n = instructions.len();
     let blocks = build_cfg(instructions);
@@ -883,25 +916,19 @@ pub(crate) fn analyze(
         }
     }
 
-    // Physical-register liveness (single-word backward dataflow).
-    let mut phys_in: Vec<PhysMask> = vec![0; nb];
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for b in (0..nb).rev() {
-            let mut live = 0u64;
-            for &s in &blocks[b].succ {
-                live |= phys_in[s];
-            }
-            for i in (blocks[b].start..blocks[b].end).rev() {
-                live = (live & !phys_def[i]) | phys_use[i];
-            }
-            if live != phys_in[b] {
-                phys_in[b] = live;
-                changed = true;
-            }
-        }
+    // Physical-register liveness (single-word backward dataflow). Where the
+    // target models call argument reads (plan-171-I, `call_reads`), the
+    // explicit pass gives the registers read before written at entry, the
+    // calls and exits then read their reaching argument registers, and a call
+    // kills what it destroys; the kill ends liveness but marks nothing busy.
+    let phys_kill = call_reads.map(|reads| reads.kills(instructions));
+    let mut phys_in = physical_live_in(&blocks, &phys_def, &phys_use, phys_kill.as_deref());
+    if let (Some(reads), Some(kill)) = (call_reads, phys_kill.as_deref()) {
+        let entry_live = phys_in.first().copied().unwrap_or(0);
+        reads.add_reads(instructions, &blocks, &phys_def, kill, entry_live, &mut phys_use);
+        phys_in = physical_live_in(&blocks, &phys_def, &phys_use, Some(kill));
     }
+    let kill_at = |i: usize| phys_kill.as_ref().map_or(0, |kill| kill[i]);
     let mut phys_busy_at: Vec<PhysMask> = vec![0; n];
     for block in &blocks {
         let mut live = 0u64;
@@ -909,7 +936,7 @@ pub(crate) fn analyze(
             live |= phys_in[s];
         }
         for i in (block.start..block.end).rev() {
-            let live_in_i = (live & !phys_def[i]) | phys_use[i];
+            let live_in_i = (live & !(phys_def[i] | kill_at(i))) | phys_use[i];
             phys_busy_at[i] = live_in_i | phys_def[i];
             live = live_in_i;
         }

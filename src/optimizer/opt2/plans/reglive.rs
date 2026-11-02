@@ -16,7 +16,8 @@
 //!   integer register, an FP register, the stack pointer nor the zero register
 //!   (an unrealized token, a typo) reads **every** register;
 //! * a call to a compiled MFBASIC function (`_mfb_fn_*`, `_mfb_ifn_*`) reads
-//!   every register outside the target's allocatable pool — its convention
+//!   every register outside the target's allocatable pool (less the argument
+//!   registers and closure environment a target pools, plan-171-I) — its convention
 //!   passes arguments in the argument bank and pinned registers only, and a
 //!   pool register it read on entry would be an allocator bug — then destroys
 //!   the caller-saved set — and so does a call to one of the error helpers the
@@ -107,9 +108,23 @@ pub(crate) fn analyze(
         is_fp: false,
         caller_saved: caller_saved_mask(model, RegClass::Int, int_concrete_physical_index),
     };
+    // plan-171-I: a target may pool its argument registers. A compiled callee
+    // reads its arguments, the closure environment and (at `ret`) its results
+    // there, so they never count as pool registers here.
+    let carriers: Vec<&str> = model
+        .parameter_registers()
+        .iter()
+        .copied()
+        .chain(
+            model
+                .models_call_argument_reads()
+                .then(|| model.closure_env()),
+        )
+        .collect();
     let pool = model
         .allocatable(RegClass::Int)
         .iter()
+        .filter(|name| !carriers.contains(name))
         .filter_map(|name| index_of(name))
         .fold(0, |mask: PhysMask, index| mask | (1 << index));
     let n = instructions.len();

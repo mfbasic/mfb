@@ -49,6 +49,7 @@ pub(crate) struct RunResult {
 /// `spill_base_offset + k*8` (pre-prologue `sp`-relative, shifted later by
 /// `finalize_frame` like every other stack access). The two physical files never
 /// interfere, so the Int and Fp classes are each allocated by a separate call.
+#[allow(clippy::too_many_arguments)] // one per input the coloring reads
 pub(crate) fn run(
     instructions: Vec<CodeInstruction>,
     model: &dyn RegisterModel,
@@ -57,6 +58,7 @@ pub(crate) fn run(
     spill_base_offset: usize,
     slot_bytes: usize,
     reserved: &[&str],
+    call_reads: Option<&super::call_reads::CallReads>,
 ) -> RunResult {
     let n = instructions.len();
     // plan-78-C compute-once: classify every instruction's effect a single time
@@ -66,7 +68,7 @@ pub(crate) fn run(
         .iter()
         .map(|instruction| analysis::effect(instruction, class_model))
         .collect();
-    let live = analysis::analyze(&instructions, class_model, &effects);
+    let live = analysis::analyze(&instructions, class_model, &effects, call_reads);
     // bug-994: read off the INPUT stream, before the rewrite renames anything.
     let fixed_callee_saved = if class_model.is_fp {
         fixed_callee_saved_writes(model, class, class_model, &instructions)
@@ -1474,7 +1476,7 @@ mod tests {
         let model = Aarch64RegisterModel;
         let class_model = crate::codegen::engine::regalloc::class_models(&model).0;
         let result = with_opt_level(OptLevel(2), || {
-            run(stream, &model, RegClass::Int, &class_model, 0, 8, &[])
+            run(stream, &model, RegClass::Int, &class_model, 0, 8, &[], None)
         });
         assert!(
             result
@@ -1503,7 +1505,7 @@ mod tests {
         let model = Aarch64RegisterModel;
         let class_model = crate::codegen::engine::regalloc::class_models(&model).0;
         let result = with_opt_level(OptLevel(2), || {
-            run(stream, &model, RegClass::Int, &class_model, 0, 8, &[])
+            run(stream, &model, RegClass::Int, &class_model, 0, 8, &[], None)
         });
         assert!(
             !result
@@ -1532,7 +1534,7 @@ mod tests {
         let model = Aarch64RegisterModel;
         let class_model = crate::codegen::engine::regalloc::class_models(&model).0;
         let result = with_opt_level(OptLevel(2), || {
-            run(stream, &model, RegClass::Int, &class_model, 0, 8, &[])
+            run(stream, &model, RegClass::Int, &class_model, 0, 8, &[], None)
         });
         assert!(
             result

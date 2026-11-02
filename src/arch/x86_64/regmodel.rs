@@ -79,6 +79,24 @@ const FP_REGS: &[&str] = &[
     "xmm11", "xmm12", "xmm13", "xmm14",
 ];
 
+/// plan-171-I: every integer register a SysV call or function exit may read
+/// without naming it — `select::CALL_ARGS` (the internal argument and MFB
+/// result bank), `select::SYS_ARGS`' extra `r10`, and the closure environment
+/// `r13`. The allocator keeps each busy from a definition to the call or exit
+/// it reaches (`regalloc::call_reads`).
+const SYSV_CALL_ARGUMENT_REGISTERS: &[&str] = &[
+    "rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax", "rbp", "r10", "r13",
+];
+
+/// The Win64 twin: `select::CALL_ARGS_WIN64` and `r13` (Win64 emits no
+/// `syscall`).
+const WIN64_CALL_ARGUMENT_REGISTERS: &[&str] =
+    &["rcx", "rdx", "r8", "r9", "rdi", "rsi", "rax", "rbp", "r13"];
+
+/// What `syscall` destroys: `rax` (the result), `rcx` (the return address)
+/// and `r11` (the saved flags). Every other register survives it.
+const SYSCALL_CLOBBERS: &[&str] = &["rax", "rcx", "r11"];
+
 pub(crate) struct X86_64RegisterModel;
 
 impl RegisterModel for X86_64RegisterModel {
@@ -172,6 +190,22 @@ impl RegisterModel for X86_64RegisterModel {
         // excluded from `INT_ALLOCATABLE` so every function preserves the worker
         // current-thread control-block pointer the trampoline pins.
         "rbx"
+    }
+
+    fn models_call_argument_reads(&self) -> bool {
+        true
+    }
+
+    fn call_argument_registers(&self) -> &'static [&'static str] {
+        SYSV_CALL_ARGUMENT_REGISTERS
+    }
+
+    fn parameter_registers(&self) -> &'static [&'static str] {
+        crate::arch::x86_64::select::CALL_ARGS
+    }
+
+    fn syscall_clobbers(&self) -> &'static [&'static str] {
+        SYSCALL_CLOBBERS
     }
 
     fn math_pool_base(&self) -> Option<crate::target::shared::abi::Reg> {
@@ -272,6 +306,22 @@ impl RegisterModel for Win64RegisterModel {
 
     fn math_pool_base(&self) -> Option<crate::target::shared::abi::Reg> {
         X86_64RegisterModel.math_pool_base()
+    }
+
+    fn models_call_argument_reads(&self) -> bool {
+        true
+    }
+
+    fn call_argument_registers(&self) -> &'static [&'static str] {
+        WIN64_CALL_ARGUMENT_REGISTERS
+    }
+
+    fn parameter_registers(&self) -> &'static [&'static str] {
+        crate::arch::x86_64::select::CALL_ARGS_WIN64
+    }
+
+    fn syscall_clobbers(&self) -> &'static [&'static str] {
+        SYSCALL_CLOBBERS
     }
 
     /// A Win64 external C callee reads its first four integer arguments from

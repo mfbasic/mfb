@@ -51,8 +51,8 @@ See plan-171-A §Prerequisites. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-H complete | `ls planning/plan-171-H-* 2>/dev/null` → no match | NOT MET |
-| plan-169 complete | `ls planning/plan-169-* 2>/dev/null` → no match | NOT MET |
+| plan-171-H complete | `ls planning/plan-171-H-* 2>/dev/null` → no match | MET 2026-11-01: the file is still in `planning/` but executed (`806a35d74`); `grep -c '^\s*- \[ \]' planning/plan-171-H-*.md` → 0, its two `[~]` rows are deferred to the parent's batch gate |
+| plan-169 complete | `ls planning/plan-169-* 2>/dev/null` → no match | MET 2026-11-01: no match; `ls planning/completed/ \| grep 169` → A, B, C |
 
 ## 1. Goal
 
@@ -235,13 +235,21 @@ point at §4.1.
 
 ### Phase 1 — liveness: calls read reaching argument registers (byte-identical)
 
-- [ ] `RegisterModel::call_argument_registers()` and
+- [x] `RegisterModel::call_argument_registers()` and
       `models_call_argument_reads()` (x86 SysV/Win64 return the §1 sets and
-      `true`; AArch64 and riscv64 return `false`).
-- [ ] `analysis.rs`: the reaching-definitions pass and the `phys_use`/
+      `true`; AArch64 and riscv64 return `false`). Also `parameter_registers()`
+      and `syscall_clobbers()` (Corrections 2).
+- [x] `analysis.rs`: the reaching-definitions pass and the `phys_use`/
       `phys_def` additions of §4.1. The function's parameter count is threaded
-      from the builder (`run_register_allocation`) into the analysis.
-- [ ] Tests in `src/codegen/engine/regalloc/tests/call_argument_reads.rs`
+      from the builder (`run_register_allocation`) into the analysis. The pass
+      is `regalloc/call_reads.rs` (`CallReads`), called from `analyze`;
+      `CodeBuilder::entry_arguments` (set by `lower_function`) reaches it
+      through `regalloc::allocate`'s new `entry_arguments` argument.
+- [x] `opt2::plans::reglive`: a call to a compiled function and a compiled
+      `ret` keep reading the argument/result bank and `%closure_env` once they
+      are pooled (Corrections 3). Unchanged output while the pools are the old
+      ones.
+- [x] Tests in `src/codegen/engine/regalloc/tests/call_argument_reads.rs`
       (test-only file):
       - setup and call in one block;
       - setup before a conditional branch (the `owned_value_free_skip` shape);
@@ -251,7 +259,15 @@ point at §4.1.
       - `%closure_env` before `call_indirect`;
       - `svc` with `%argSys*`;
       - a result register read after a call (busy only from the call);
-      - entry with 2 params vs. an unknown-param helper.
+      - entry with 2 params vs. an unknown-param helper;
+      - a result set before `ret`, Win64's bank, the gate off on
+        AArch64/riscv64/FP, and an end-to-end coloring.
+      `cargo test --bin mfb regalloc::` → `43 passed; 0 failed`.
+- [x] Codegen-neutral check (scoped, Corrections 4):
+      `/tmp/171i/cmp.sh <base> <new> linux-x86_64 examples/{sorts,life,brogue,hello_world,fractals}`
+      → 5 × `SAME`; `windows-x86_64` sorts/life/brogue/hello_world → `SAME`.
+      The full `artifact-gate.sh all` runs once at the end (owner directive),
+      where AArch64/riscv64 must show 0 diffs.
 
 Acceptance: the analysis is correct, and no target's code changes (every pool
 is still the old one).
@@ -347,7 +363,46 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Prerequisites measured 2026-11-01** (see the table). plan-171-H's file
+   is still in `planning/`, executed in `806a35d74` with only deferred
+   boxes; the worktree base `22f4ee1e8` carries it.
+2. **§4.1 as built differs in four places.**
+   - *Exits read too.* MFB results share the argument bank (`select.rs`:
+     `%retMFB` draws from `CALL_ARGS`) and `ret` names none, so between
+     `mov rdi, result` and `ret` the result register looked free exactly like
+     an argument before a call. The last instruction of every block that
+     leaves the function (no successor, or a branch to a label not in the
+     function) reads the reaching set too.
+   - *The kill is not `call_clobber_mask`.* That mask is `ALL_PHYS` for an
+     unaudited runtime helper; killing callee-saved registers there would end
+     the liveness of a value hand-written code parks in `r12`/`r13`/`rbp`
+     across the call. A `bl`/`blr` kills the caller-saved set minus what the
+     model calls callee-saved (Win64's `rsi`/`rdi` survive), a `svc` only
+     `syscall_clobbers()` = `rax rcx r11` (the kernel preserves the rest, and
+     hand-written syscall loops reuse a staged `rdi`). The kill also marks
+     nothing busy at the call, so a call's own input (a `blr` target) may sit
+     in a register the call destroys; the clobber constraint for values live
+     across a call is unchanged.
+   - *Entry.* `parameter_registers()` (new model method: `CALL_ARGS` /
+     `CALL_ARGS_WIN64`) gives the first `params`; an unknown-arity helper gets
+     all eight plus `%closure_env` — but not the syscall-only `r10`, which
+     made `_mfb_arena_alloc` spill (the first scoped check: `hello_world`'s
+     `linux-x86_64` `-ncode` grew `spill_8..10`). Instead of a "closure body"
+     flag, any argument register the body reads before writing (explicit
+     liveness with the kills) also reaches from entry.
+   - *Two more model methods*: `parameter_registers()` and
+     `syscall_clobbers()`; defaults empty, x86 only.
+3. **`reglive` read the pool as "registers no compiled callee reads".**
+   `opt2::plans::reglive` makes a call to `_mfb_fn_*` read `!pool` and a
+   compiled `ret` read `!(pool & caller_saved)`. With `rdi`… pooled, a machine
+   row could have deleted an argument or result `mov` as dead. Its pool now
+   excludes `parameter_registers()` and `%closure_env` (identical while the
+   pool is the old one).
+4. **Phase 1's check is scoped.** The owner directive for this run is one
+   `artifact-gate.sh all` at the end; Phase 1's neutrality was checked on five
+   `linux-x86_64` and four `windows-x86_64` example programs (`SAME`), and the
+   final gate classifies every diff against the start compiler (AArch64 and
+   riscv64 must not move).
 
 ## Summary
 

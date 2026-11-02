@@ -21,12 +21,13 @@ pub(crate) enum RegClass {
 /// The register questions the allocator core asks an ISA. Implemented per backend
 /// (`Aarch64RegisterModel`, and the x86_64 / riscv64 siblings).
 ///
-/// Four methods — `class_of`, `emit_move`, `closure_env`, and `current_thread` —
-/// have no caller in the allocator today and carry a targeted
+/// Three methods — `class_of`, `emit_move` and `current_thread` — have no
+/// caller in the allocator today and carry a targeted
 /// `#[allow(dead_code)]`. They are kept deliberately, not by oversight
 /// (bug-326-A4):
 ///
-/// - `closure_env` is cited from the specification
+/// - `closure_env` (live since plan-171-I: `opt2::plans::reglive` counts it as
+///   a call input) is also cited from the specification
 ///   (`src/docs/spec/memory/09_closures.md`,
 ///   `[[src/target/shared/regmodel.rs:closure_env]]`); deleting it breaks that
 ///   anchor.
@@ -101,7 +102,6 @@ pub(crate) trait RegisterModel {
     /// hardcoded `move %closure_env, <env>` overwrite the code pointer with the
     /// environment pointer between its definition and the indirect call through it
     /// (plan-34-C §2.5). AArch64 `x28`, x86-64 `r13`, riscv64 `s10`.
-    #[allow(dead_code)] // see the note on `RegisterModel` above
     fn closure_env(&self) -> &'static str;
 
     /// The register this ISA realizes the `%thread` token as — the worker
@@ -157,6 +157,38 @@ pub(crate) trait RegisterModel {
     /// LINK thunk consults this when it stages a mixed signature (bug-788).
     fn external_arguments_are_positional(&self) -> bool {
         false
+    }
+
+    /// Whether the allocator's physical liveness models what a call implicitly
+    /// reads and destroys (plan-171-I): a call (`bl`/`blr`/`svc`) and a function
+    /// exit read every [`Self::call_argument_registers`] register whose
+    /// definition reaches them, and a call kills the registers it destroys. A
+    /// target that sets this may put argument registers in
+    /// [`Self::allocatable`]; one that does not keeps its liveness as it was.
+    fn models_call_argument_reads(&self) -> bool {
+        false
+    }
+
+    /// Every integer register a call or a function exit may read without
+    /// naming it: the internal argument/result bank, the syscall arguments and
+    /// the closure environment register. Read only when
+    /// [`Self::models_call_argument_reads`] is set.
+    fn call_argument_registers(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// The internal convention's integer argument registers in parameter
+    /// order: a function with `n` parameters receives them in the first `n`.
+    fn parameter_registers(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// The integer registers a `svc` actually destroys (its result and the
+    /// kernel's scratch), which is what liveness kills there; the allocator's
+    /// clobber constraint for a value live across it stays
+    /// [`Self::caller_saved`].
+    fn syscall_clobbers(&self) -> &'static [&'static str] {
+        &[]
     }
 }
 
