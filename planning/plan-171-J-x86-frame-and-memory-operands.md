@@ -344,7 +344,8 @@ Commit: —
       `x86_memory_operands_and_frame_order_agree_at_every_level`; `cargo test
       --release --test rt_regalloc_levels_agree` → 13 passed (host-run: the
       x86 execution is the box runs below).
-- [ ] Census: disp ≤ 127 share before/after, recorded in Corrections.
+- [x] Census: disp ≤ 127 share before/after, recorded in Corrections.
+      (Corrections 5.)
 - [ ] Golden re-baseline (x86 only).
 - [ ] Runtime: `linux-runtime-proof.sh` on 2227 and 2228; box 206 fixtures and
       plan-169-C's backtrace check.
@@ -358,19 +359,25 @@ Commit: —
 
 ### Phase 5 — spec and docs
 
-- [ ] `mfb spec architecture x86_64-instruction-set`: memory-operand ALU forms,
+- [x] `mfb spec architecture x86_64-instruction-set`: memory-operand ALU forms,
       SIB and `lea` uses, frame ordering. The optimizer topic: the x86 combine
-      rules and the frame-order row.
-- [ ] `src/optimizer/catalog.rs` row "Frame layout by use (x86)" (level 1) and
+      rules and the frame-order row. (The machine rows are described in
+      `architecture native` — `06_native.md`: frame order in `finalize_frame`,
+      the x86 rule set in the final-stream hook; the optimizer topic renders
+      the catalog rows.)
+- [x] `src/optimizer/catalog.rs` row "Frame layout by use (x86)" (level 1) and
       the combine row's summary naming x86. `planning/optimizations.md`:
       "Addressing mode optimization" and "x86 LEA-as-arithmetic" landing
-      notes.
-- [ ] `.ai/codegen-invariants.md`: "on x86, stack objects are renumbered at
+      notes. (LEA-as-arithmetic `Y`; the awk re-count → `88 12 5 194`;
+      the combining row's text too.)
+- [x] `.ai/codegen-invariants.md`: "on x86, stack objects are renumbered at
       `finalize_frame`; a builder that takes an address inside an object
       (not its start) opts its function out — prefer object-start addresses".
 
 Acceptance: specs and catalog render.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min); `target/release/mfb man optimizations | grep -c 'Frame layout by use'` → 1.
+  Result: `cargo test --bin mfb -- spec catalog optimizer::` → 592 passed;
+  the `man optimizations` count → 1.
 Commit: —
 
 ## Validation Plan
@@ -416,6 +423,23 @@ Commit: —
    shrinking anything yet; Phase 4's census row measures that range. The
    frame can grow by alignment padding (`frame-order`'s `heavy`: `sub_sp`
    5144 → 5160).
+5. **Census after (Phase 2–4 measures)**, the whole corpus, final compiler
+   (`JOBS=4 bash tools/ncode-census/ncode-census.sh /tmp/171j-mfb-new <target>
+   /tmp/171j-census-new-<lx|wx>.tsv`), against the post-I table:
+
+   | What | `linux-x86_64` before → after | `windows-x86_64` before → after |
+   |---|---|---|
+   | instructions | 23,610,869 → 22,969,298 (−2.7 %) | 23,904,464 → 23,219,544 (−2.9 %) |
+   | `rsp` loads/stores at disp ≤ 127 (share of all `rsp` loads/stores) | 555,924 (10.3 %) → 1,236,613 (25.1 %) | 436,488 (7.8 %) → 792,329 (15.5 %) |
+   | `rsp` loads/stores at disp > 1023 | 3,712,150 → 2,256,310 | 3,847,064 → 2,352,163 |
+   | three-operand ALU sites (`x86_alu3_mov`; an `add` one is a `lea` after) | 113,722 → 48,002 | 113,509 → 54,075 |
+   | `*_mem` ops formed (R7) | 0 → 571,791 | 0 → 634,447 |
+   | `add_shift` (R3 `lea`) | 0 → 16,536 | 0 → 17,191 |
+   | `_idx` accesses (R2) | 0 → 29,694 | 0 → 7,913 |
+
+   The `rsp` totals fall (5.37 M → 4.93 M on Linux) because R7 turns reloads
+   into memory operands, which the `rsp_disp_*` metrics (loads and stores
+   only) do not count. The ≤ 127 share is static, not weighted by loop depth.
 
 ## Summary
 
