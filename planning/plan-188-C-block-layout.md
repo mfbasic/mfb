@@ -248,11 +248,15 @@ to `L2`; the rewrite sends `¬cond` to `L2` and lets `cond` fall through. Counte
 
 ### Phase 1 — `b.pl`, `inverse_branch`, fall-through inversion
 
-- [ ] `tools/ncode-census/census.py`: metrics `fallthrough_over_jump` (§2.2's
+- [x] `tools/ncode-census/census.py`: metrics `fallthrough_over_jump` (§2.2's
       `br L1; b L2; label L1`, `rv.br` included) and `cold_exit_inline:<class>`
       (§2.2's candidate shape, classified (a)/(b)/(c)/`other` exactly as §4.2), and
-      their README rows. Re-run on the base compiler: the totals equal §2.2's
-      table (macos-aarch64 113,731 and 132,938).
+      their README rows. Re-run on the base compiler: ~~the totals equal §2.2's
+      table (macos-aarch64 113,731 and 132,938)~~ — corrected (Correction 4):
+      at the start compiler `e32b68619` (`KEEP=/tmp/188c/keep-base-mac
+      ncode-census.sh … macos-aarch64 /tmp/188c/base-mac.tsv`, 57 projects, 0
+      failed) `fallthrough_over_jump` 92,724, `cold_exit_inline:{a,b,c}` 0
+      (`other` 948), instructions 22,784,935.
 - [x] `b.pl` through the tables of §4.1, both encoders, relaxation, the riscv64
       float arm, `flagslive`, the emulator; `CodeOp::inverse_branch`.
       Also the x86-64 float arm (`jp; jae`, as `b.hs`), `branches::verdict`
@@ -324,8 +328,9 @@ Commit: —
       20000` example; `planning/completed/plan-169-C-win64-encoder-scratch-slots.md`)
       run on an `-O1` build — every backtrace reaches `_main` with exits now in the
       cold tail.
-- [ ] Benchmark (macOS host): `./benchmark/language/run.sh 10` before/after,
-      `rank.py`; binary sizes of four corpus programs; record in Corrections.
+- [x] Benchmark (macOS host): ~~`./benchmark/language/run.sh 10` before/after,
+      `rank.py`~~ interleaved A/B (owner's method, Correction 6); binary sizes
+      of four corpus programs; recorded in Correction 6.
 
 Acceptance: no cold exit on a fall-through path at `-O1`; every target prints the
 goldens; Win64 backtraces still unwind.
@@ -349,7 +354,10 @@ Commit: —
 - [x] `.ai/codegen-invariants.md`: extend the bug-774 entry — the MIR row is the
       general mover; a new cold-continuation label stem must be added to §4.2's
       list (`layout::COLD_CONTINUATIONS`) or its exits stay inline.
-- [ ] `planning/optimizations.md`: the four rows' text (this plan's report).
+- [x] `planning/optimizations.md`: the four rows' text (this plan's report) —
+      Hot/cold splitting, Machine block reordering + fall-through inversion and
+      Branch layout (layout half) Imp `Y`; Code layout / block placement `~`
+      (function ordering needs a profile).
 
 Acceptance: `target/release/mfb man optimizations | grep -c -e 'Hot/cold splitting' -e 'fall-through inversion'` → 2 (est. 1 min).
 Commit: —
@@ -407,6 +415,67 @@ Commit: —
    line (bug-774's rule (2) applies to every exit, not just the last). And if
    the stream before `P` could fall through, a block inserted at `P` would be
    fallen into; the row then declines the whole function. Both pinned by units.
+4. **(2026-11-02) §2.2's final-stream census no longer sees cold exits; the
+   row's reach is its `-v` count.** §2.2 was measured at `d58b5397a`, before
+   plan-171-H. At the start compiler `e32b68619` the shared-exits row has already
+   rewritten every raise block into `b shared_exit_N` and every skipped
+   propagation exit into an inverted test, so the final dumps carry 0
+   `cold_exit_inline:{a,b,c}` shapes (`/tmp/188c/base-mac.tsv`; `other` 948 —
+   a function's stack-limit `b.lt stack_overflow` over a label-free body, and
+   early `RETURN`s), and `fallthrough_over_jump` is 92,724, not 113,731 (corpus
+   and compiler both moved). The MIR row still sees the shapes (it runs before
+   allocation and before shared exits): `mfb build -O1 -v examples/brogue` →
+   `Hot/cold splitting: 1094`, `Machine block reordering + fall-through
+   inversion: 1279`, `Shared function exits: 3444`. Phase 2's census check is
+   therefore trivially met (0 before, 0 after); the instruments that show the
+   row working are `-v`, `rt_codegen_forms::cold_exits` (which reads the `-O0`
+   inline shape the row removes) and the instruction totals below.
+5. **(2026-11-02) The fall-through inversion also runs post-frame.** The first
+   corpus census after the MIR row (`/tmp/188c/new-mac.tsv`) left
+   `fallthrough_over_jump` 5,209, 110 of them in each copy of
+   `_mfb_ifn_canvas_sceneOffsets` (a select diamond whose arm was a coalesced
+   `mov d1, d1` that allocation deleted: `b.mi a; b done; a:`), plus the hand-
+   built runtime helpers. `invert_fallthroughs` now also runs last in
+   `machine::finish` (compiled functions and vreg helpers; it declines a `b`
+   whose destination is not a label of the function, and a `b` carrying an
+   unwind annotation). Final census (`/tmp/188c/new2-mac.tsv`, 57 projects, 0
+   failed): `fallthrough_over_jump` 92,724 → 258, none in a `_mfb_fn_*`/
+   `_mfb_ifn_*` function (`census.py --top fallthrough_over_jump 100000 <dumps>
+   | grep -cE '_mfb_(fn|ifn)_'` → 0); the 258 are hand-written bodies the hooks
+   never see (`_mfb_macapp_*` 200, `_main` 58). Instructions 22,784,935 →
+   22,547,799 (−1.04 %), `op:b` 824,469 → 716,821, `op:b.hs` 0 → 67,642,
+   `op:b.pl` 0 → 805.
+6. **(2026-11-02) Benchmark and size.** Interleaved A/B on the shared M2
+   host (`/tmp/188c-bench/ab.sh 3`: base `e32b68619` and new, alternating, 3
+   rounds × `benchmark.out --run 10` of the `-O1` language benchmark built by
+   `/tmp/188c-bench/regr.sh`; row min-of-mins, `/tmp/188c-bench/cmp.py`; load
+   average 20–37 at round starts, `/tmp/188c-bench/ab/load.txt`). Final
+   compiler (`8f72516cb`): **geomean new/base 0.9957 over 470 rows**; the
+   first build (`a69798046`, no post-frame inversion) measured 0.9851 — the two
+   differ in which rows land on a slow alignment, not in what they compute.
+   Rows > 10 % slower, each explained:
+   - `list (State-Dynamic) contains` 0.330 → 0.463, `list (Dynamic) find`
+     0.665 → 0.895, `list (Record-Dynamic) find` 0.665 → 0.868: placement. The
+     hot loops (`list_find_item_loop`…`found`, 45 instructions; `contains_loop`,
+     32) are the same instruction text in both binaries (`-ncode`, label numbers
+     masked, `/tmp/188c/looptext.py`). Padding proof (`/tmp/188c/padf`: the
+     row's exact loop, K never-taken `IF`s in a function ahead of it, K = 0..7,
+     both compilers): 0.665 or 0.892 ms by K alone, the same K giving the same
+     time under both compilers (`/tmp/188c/padf/sweep.txt`) — plan-171-D
+     Correction 12's two modes.
+   - `bits bswap64` 0.191 → 0.238: placement. Loop text identical; padding
+     proof over the bits loops (`/tmp/188c/pad`: `sr`, `rr64`, `bswap16`
+     loops, K = 0..15, both compilers): each loop runs 0.199 or 0.245 ms by K
+     alone, identically under both compilers (`/tmp/188c/pad/sweep.txt`). In the
+     first A/B the slow bits rows were `bswap16`, `rr64` and `sr` instead —
+     the same two modes, moved by an unrelated code-size change.
+   - `list (Fixed|State-Fixed|Record-Fixed) findLastIndex` +11–14 %: placement
+     — the timed loop's instructions are identical but for a dropped label
+     (`call_ok`), and plan-171-H Correction 11 measured the same rows moving
+     ±20 % with placement alone.
+   Size (`size -m … | __text`, base → new, `-O1`): brogue 1,941,388 →
+   1,936,180 (−0.27 %), hangman 174,224 → 174,196, life 308,084 → 307,916,
+   the benchmark 11,894,920 → 11,831,408 (−0.53 %).
 
 ## Summary
 
