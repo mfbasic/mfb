@@ -449,6 +449,7 @@ fn rejects_map_key_mismatch() {
     let body = vec![ret(IrValue::MapLiteral {
         type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
         entries: vec![(int_const("1"), int_const("2"))],
+        loc: Default::default(),
     })];
     let f = func_returns("run", "Map OF String TO Integer", vec![], body);
     expect_rule(&project(vec![f], vec![]), "TYPE_MAP_KEY_MISMATCH");
@@ -459,6 +460,7 @@ fn rejects_map_value_mismatch() {
     let body = vec![ret(IrValue::MapLiteral {
         type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
         entries: vec![(const_of("String", "k"), const_of("String", "v"))],
+        loc: Default::default(),
     })];
     let f = func_returns("run", "Map OF String TO Integer", vec![], body);
     expect_rule(&project(vec![f], vec![]), "TYPE_MAP_VALUE_MISMATCH");
@@ -469,6 +471,7 @@ fn accepts_valid_map_literal() {
     let body = vec![ret(IrValue::MapLiteral {
         type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
         entries: vec![(const_of("String", "k"), int_const("1"))],
+        loc: Default::default(),
     })];
     let f = func_returns("run", "Map OF String TO Integer", vec![], body);
     accept(&project(vec![f], vec![]));

@@ -371,6 +371,9 @@ pub(crate) enum NirValue {
     MapLiteral {
         type_: ParameterType,
         entries: Vec<(NirValue, NirValue)>,
+        /// The literal's source location: the origin of its run-time duplicate-key
+        /// `ErrInvalidArgument` (bug-847, bug-1135).
+        loc: NirSourceLoc,
     },
     MemberAccess {
         target: Box<NirValue>,
@@ -390,6 +393,16 @@ pub(crate) enum NirValue {
 }
 
 impl NirValue {
+    /// Whether this node yields an inline `TRAP`'s `Result OF T`: the two wrappers
+    /// `ir::lower::lower_inline_trap` lifts a trapped expression into — a fallible
+    /// call (`CallResult`, bug-457) and a raising operator or literal (`Checked`,
+    /// bug-471). Codegen lowers both to the `{tag, size, payload}` block
+    /// `CodeBuilder::fresh_trapped_result_value` returns (or bug-778's unboxed
+    /// slots), so a binding of one owns that block exactly as any other (bug-1134).
+    pub(crate) fn is_trapped_result(&self) -> bool {
+        matches!(self, NirValue::CallResult { .. } | NirValue::Checked { .. })
+    }
+
     /// This node as a map-literal key, for `ir::map_keys` (bug-847): the NIR
     /// twin of `IrValue::map_key_form` — a `Const` is a literal, a `Negate` of a
     /// `Const` a negated literal, anything else computed.
@@ -439,7 +452,8 @@ impl NirValue {
             | NirValue::CallResult { loc, .. }
             | NirValue::RuntimeCall { loc, .. }
             | NirValue::Binary { loc, .. }
-            | NirValue::Unary { loc, .. } => Some(loc),
+            | NirValue::Unary { loc, .. }
+            | NirValue::MapLiteral { loc, .. } => Some(loc),
             _ => None,
         }
     }
@@ -451,7 +465,8 @@ impl NirValue {
             | NirValue::CallResult { loc, .. }
             | NirValue::RuntimeCall { loc, .. }
             | NirValue::Binary { loc, .. }
-            | NirValue::Unary { loc, .. } => Some(loc),
+            | NirValue::Unary { loc, .. }
+            | NirValue::MapLiteral { loc, .. } => Some(loc),
             _ => None,
         }
     }

@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-29)
+## Phases (bug-staging-30)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -42,9 +42,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 7: 1138, 1107 + 1068, 1114, 1119 - on main (edd13ef4e).
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
-* **Phase 10 (bug-staging-29, list fixed 2026-11-01):** 1200 (owner: full signature incl. STATE), 848 + 849 (one fix),
-  875, 901, 920 (owner 2026-11-01: option A, never follow an alias inside the root). Nothing else joins it.
-* Phase 11 (next): the next MED rows in table order.
+* Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
+* **Phase 11 (bug-staging-30, list fixed 2026-11-01):** 1201, 1220 (owner rulings), then this run's leftovers by owner
+  choice: 1134, 1135, 1150, 1148. Nothing else joins it.
+  1220 left phase 11 (2026-11-01): the real-path ruling has no pattern name for an outside-root directory; owner
+  ruled 2026-11-01 option C (link names; lexicographically first link wins) -> phase 12.
+* Phase 12 (next): the next MED rows in table order (1035, 915, 1100, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -129,7 +132,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 871    | LOW      | `crypto::hmac(crypto::Hash.SHA1, key, "text")` reports CRYPTO_SHA1_INSECURE — the String-data overload misses the sound-use exemption |
-| [ ]  | 1150   | LOW      | Windows `tls::listen` never frees its four 64 KiB PEM/DER buffers or the two CryptoAPI decode blocks (256 KiB + LocalAlloc per listen) |
 
 ## Networking and HTTP
 
@@ -192,8 +194,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1035   | MED      | a function's emitted code is quadratic in its fallible statements (every exit path repeats the cleanup) and the compiler holds about 700 bytes per instruction, so 150 inline TRAPs peak at 1.14 GB (what bug-860 left; owner decided: share cleanup tails, which moves goldens, and cut the allocator's memory) |
 | [ ]  | 838    | LOW      | `ErrStackOverflow` carries `source.line = 0`, `source.char = 0` — no usable origin location |
-| [ ]  | 1134   | MED      | an inline `TRAP` over a collection literal holding recursive values (`[t] TRAP(e)`, `t` a recursive record) leaks two blocks per element per evaluation |
-| [ ]  | 1135   | LOW      | the `ErrInvalidArgument` a colliding non-constant-key `Map` literal raises (bug-847) reports `line 0, char 0`: a map literal carries no source location |
 
 ## Lambdas, native wrappers and function values
 
@@ -290,11 +290,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1059   | MED      | two GPU text tests in `rt_canvas_font` fail with main's compiler on the development Mac (6 of 6 runs on 2026-10-11; they passed in the batch 20 gate hours earlier, 5 of 5 times on 2026-10-12, and all 61 tests pass at main `9494e20a3` on 2026-10-31; cause not traced; the same two tests as bug-1024, closed in `bugs/completed/`) |
-| [ ]  | 1148   | LOW      | acceptance fixture `bug185_accept_timeout` fails when a local port probe connects to its listener (1/20 on main fbda50c37) |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
 | [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
+| [ ]  | 1240   | LOW      | TCP fixtures that connect their own client and then accept (`func_tcp_accept_valid`, `func_tcp_stream_valid`, `tcp-bounded-accept-blocking-rt`) can take a port probe's connection instead (bug-1148 class; found by bs30-agent-y) |
 
 ## Spec and man drift
 

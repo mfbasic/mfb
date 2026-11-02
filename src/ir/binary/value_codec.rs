@@ -154,13 +154,25 @@ pub(super) fn encode_value(out: &mut Vec<u8>, v: &IrValue) {
             put_str(out, &type_.name());
             put_vec(out, values, encode_value);
         }
-        IrValue::MapLiteral { type_, entries } => {
-            put_u8(out, 16);
+        IrValue::MapLiteral {
+            type_,
+            entries,
+            loc,
+        } => {
+            // bug-1135: a literal that carries a source location is its own
+            // append-only tag with the location after the entries, so a payload
+            // written before the field (tag 16) still decodes, with no location,
+            // and re-encodes byte-identically — no version bump.
+            let located = loc.line != 0 || loc.column != 0;
+            put_u8(out, if located { 25 } else { 16 });
             put_str(out, &type_.name());
             put_vec(out, entries, |o, (k, val)| {
                 encode_value(o, k);
                 encode_value(o, val);
             });
+            if located {
+                put_loc(out, *loc);
+            }
         }
         IrValue::MemberAccess {
             target,
@@ -305,13 +317,18 @@ fn decode_value_body(r: &mut IrReader) -> Result<IrValue, String> {
             type_: crate::types::ParameterType::parse(&r.string()?),
             values: decode_vec(r, decode_value)?,
         },
-        16 => IrValue::MapLiteral {
+        tag @ (16 | 25) => IrValue::MapLiteral {
             type_: crate::types::ParameterType::parse(&r.string()?),
             entries: decode_vec(r, |r| {
                 let k = decode_value(r)?;
                 let v = decode_value(r)?;
                 Ok((k, v))
             })?,
+            loc: if tag == 25 {
+                get_loc(r)?
+            } else {
+                IrSourceLoc::default()
+            },
         },
         17 => IrValue::MemberAccess {
             target: Box::new(decode_value(r)?),

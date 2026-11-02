@@ -288,7 +288,13 @@ plus a handshake and a peer identity.
   `CERT_KEY_PROV_INFO`; the name is `M` followed by the process id and the
   listener's state-block address in hex, so no two listeners of one user share it.
   `tls::close` on the listener deletes the key (`NCryptDeleteKey`), and so does
-  every failure after the import. A key in the store is the only kind Schannel
+  every failure after the import. The certificate is read into an arena buffer,
+  decoded into a second one and handed to `CertCreateCertificateContext`, which
+  keeps its own copy; both buffers and the path's UTF-16 copy are released when
+  `tls::listen` returns, on every path. A failed listen also releases the
+  credential handle and the certificate context it built and returns its state
+  block; a successful one hands the block to the listener, whose `tls::close`
+  frees it. A key in the store is the only kind Schannel
   serves: an ephemeral CNG key attached to the certificate, and a key imported
   from an in-memory PFX without persisting it, both fail `AcquireCredentialsHandle`
   with `SEC_E_NO_CREDENTIALS`.
@@ -296,6 +302,8 @@ plus a handshake and a peer identity.
   [[src/codegen/builtins/tls/gen_openssl/listen.rs:lower_tls_listen_openssl]]
   [[src/codegen/builtins/tls/gen_schannel_server.rs:emit_store_server_key]]
   [[src/codegen/builtins/tls/gen_schannel_server.rs:emit_listen_fail_key_cleanup]]
+  [[src/codegen/builtins/tls/gen_schannel_server.rs:emit_listen_fail_work_cleanup]]
+  [[src/codegen/builtins/tls/gen_schannel_server.rs:lower_tls_listen]]
   [[src/codegen/builtins/tls/gen_schannel_accept.rs:lower_tls_close_listener]]
 * **On Windows a TLS server needs the user's profile loaded.** The user key store
   is available only while the user's profile is loaded, which a logged-in session

@@ -60,7 +60,7 @@ impl CodeBuilder<'_> {
         };
         match value {
             NirValue::CallResult { target, .. } if target == "thread.waitFor" => return None,
-            NirValue::CallResult { .. } | NirValue::Checked { .. } => {}
+            value if value.is_trapped_result() => {}
             _ => return None,
         }
         let payload = (**payload).clone();

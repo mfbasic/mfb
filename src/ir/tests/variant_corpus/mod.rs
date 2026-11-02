@@ -182,6 +182,13 @@ fn every_value() -> Vec<IrValue> {
         IrValue::MapLiteral {
             type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
             entries: vec![(c("String", "k"), IrValue::Global("g".to_string()))],
+            loc: loc(),
+        },
+        // bug-1135: a located literal takes its own append-only tag.
+        IrValue::MapLiteral {
+            type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
+            entries: vec![(c("String", "k"), IrValue::Global("g".to_string()))],
+            loc: IrSourceLoc { line: 7, column: 3 },
         },
         IrValue::SetLiteral {
             type_: crate::types::ParameterType::parse("Set OF Integer"),

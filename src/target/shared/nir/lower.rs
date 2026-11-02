@@ -622,12 +622,17 @@ fn lower_value(value: &IrValue) -> NirValue {
             type_: type_.clone(),
             values: values.iter().map(lower_value).collect(),
         },
-        IrValue::MapLiteral { type_, entries } => NirValue::MapLiteral {
+        IrValue::MapLiteral {
+            type_,
+            entries,
+            loc,
+        } => NirValue::MapLiteral {
             type_: type_.clone(),
             entries: entries
                 .iter()
                 .map(|(key, value)| (lower_value(key), lower_value(value)))
                 .collect(),
+            loc: lower_loc(*loc),
         },
         IrValue::MemberAccess { target, member, .. } => NirValue::MemberAccess {
             target: Box::new(lower_value(target)),

@@ -80,6 +80,7 @@ fn nested_scans_of_two_strings_are_each_cached_once() {
                 NirValue::MapLiteral {
                     type_: ParameterType::map_of(ParameterType::Integer, ParameterType::Integer),
                     entries: vec![(len_of("t"), len_of("s"))],
+                    loc: Default::default(),
                 },
             ),
             bind(

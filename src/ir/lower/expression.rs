@@ -457,6 +457,7 @@ fn lower_expression_unwrapped(
                     ParameterType::MapOf(_, _) => args.push(IrValue::MapLiteral {
                         type_: type_.clone(),
                         entries: Vec::new(),
+                        loc: context.current_loc,
                     }),
                     _ => args.push(IrValue::Const {
                         type_: type_.clone(),
@@ -1002,6 +1003,7 @@ fn lower_expression_unwrapped(
                         )
                     })
                     .collect(),
+                loc: context.current_loc,
             }
         }
         HirExpression::MemberAccess { target, member } => {

@@ -238,6 +238,7 @@ fn accepts_global_list_and_map_values() {
             Some(IrValue::MapLiteral {
                 type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
                 entries: vec![(const_of("String", "k"), int_const("2"))],
+                loc: Default::default(),
             }),
             false,
             true,

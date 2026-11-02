@@ -221,6 +221,7 @@ fn union_converter(
                     value: Some(IrValue::MapLiteral {
                         type_: expected.clone(),
                         entries: Vec::new(),
+                        loc,
                     }),
                     explicit_type: false,
                     loc,

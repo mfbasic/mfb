@@ -999,7 +999,7 @@ impl ToNirJson for NirValue {
                 json_string(&type_.name()),
                 join_values(values)
             ),
-            NirValue::MapLiteral { type_, entries } => {
+            NirValue::MapLiteral { type_, entries, .. } => {
                 let entries = entries
                     .iter()
                     .map(|(key, value)| {

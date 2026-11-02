@@ -95,12 +95,10 @@ impl TypeEnv {
                             .collect(),
                     );
                     // bug-848: every field that is not `EXPORT`, at its effective
-                    // visibility. An omitted one takes the type's default (§13):
-                    // `EXPORT` in an `EXPORT TYPE`, else `PUBLIC`.
-                    let default = match ir_visibility(&ty.visibility) {
-                        Visibility::Export => Visibility::Export,
-                        Visibility::Public | Visibility::Private => Visibility::Public,
-                    };
+                    // visibility. An omitted one takes its type's visibility (§13,
+                    // bug-1201): `EXPORT` in an `EXPORT TYPE`, `PUBLIC` in an
+                    // unmarked one, `PRIVATE` in a `PRIVATE TYPE`.
+                    let default = ir_visibility(&ty.visibility);
                     let hidden: HashMap<String, Visibility> = ty
                         .fields
                         .iter()
@@ -276,6 +274,9 @@ impl TypeEnv {
 
     /// Record one diagnostic at the current line/file.
     pub(super) fn emit(&self, rule: &str, detail: String) {
+        // IR names a file's PRIVATE declarations by their mangled form; the
+        // diagnostic names the source declaration (`internal_name::display_name`).
+        let detail = crate::internal_name::display_text(&detail).into_owned();
         if POISONING_RULES.contains(&rule) {
             self.poisoned.set(true);
         }

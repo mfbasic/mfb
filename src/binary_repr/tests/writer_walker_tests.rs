@@ -95,6 +95,7 @@ fn every_value() -> Vec<IrValue> {
         IrValue::MapLiteral {
             type_: crate::types::ParameterType::parse("fs.File"),
             entries: vec![(file_local(), file_local())],
+            loc: Default::default(),
         },
         IrValue::MemberAccess {
             target: Box::new(file_local()),
@@ -363,6 +364,7 @@ fn every_plain_value() -> Vec<IrValue> {
         IrValue::MapLiteral {
             type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
             entries: vec![(plain_local(), plain_local())],
+            loc: Default::default(),
         },
         IrValue::MemberAccess {
             target: Box::new(plain_local()),

@@ -149,6 +149,9 @@ pub(crate) enum IrValue {
     MapLiteral {
         type_: ParameterType,
         entries: Vec<(IrValue, IrValue)>,
+        // Source location of the literal (origin for the run-time duplicate-key
+        // error, bug-847/bug-1135).
+        loc: IrSourceLoc,
     },
     MemberAccess {
         target: Box<IrValue>,

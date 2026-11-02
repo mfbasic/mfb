@@ -1,0 +1,7 @@
+PRIVATE TYPE Token
+  secret AS String
+END TYPE
+
+FUNC newToken() AS Token
+  RETURN Token["s3cret"]
+END FUNC

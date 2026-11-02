@@ -142,10 +142,7 @@ pub(super) fn unboxed_trap_result_candidates(ops: &[NirOp]) -> HashMap<String, U
                     ..
                 } => {
                     *self.bound.entry(name.clone()).or_default() += 1;
-                    if matches!(
-                        value,
-                        NirValue::CallResult { .. } | NirValue::Checked { .. }
-                    ) {
+                    if value.is_trapped_result() {
                         self.candidates.insert(name.clone());
                     }
                 }

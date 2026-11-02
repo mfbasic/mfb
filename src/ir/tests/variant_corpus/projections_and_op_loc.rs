@@ -254,7 +254,8 @@ fn annotated_type_reports_every_annotated_variant() {
     assert_eq!(
         IrValue::MapLiteral {
             type_: crate::types::ParameterType::parse("Map OF String TO Integer"),
-            entries: vec![]
+            entries: vec![],
+            loc: Default::default(),
         }
         .annotated_parameter_type()
         .map(|t| t.name())

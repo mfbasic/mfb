@@ -55,6 +55,43 @@ pub fn display_name(name: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// Render free diagnostic text that may embed mangled PRIVATE names (a type or
+/// field path built from IR names, such as `` `#<hash>$Token::secret` ``): every
+/// `#<hash>$` prefix is dropped, so the text names the plain source declaration,
+/// as [`display_name`] does for one name. The `#<16 hex>$` shape is untypeable,
+/// so no user-authored text is touched.
+pub fn display_text(text: &str) -> std::borrow::Cow<'_, str> {
+    let prefix_len = 1 + FILE_HASH_HEX_LEN + 1;
+    let is_prefix = |at: &str| {
+        let bytes = at.as_bytes();
+        bytes.len() > prefix_len
+            && bytes[0] == INTERNAL_SIGIL as u8
+            && bytes[1..=FILE_HASH_HEX_LEN]
+                .iter()
+                .all(u8::is_ascii_hexdigit)
+            && bytes[prefix_len - 1] == b'$'
+    };
+    if !text
+        .match_indices(INTERNAL_SIGIL)
+        .any(|(i, _)| is_prefix(&text[i..]))
+    {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find(INTERNAL_SIGIL) {
+        out.push_str(&rest[..i]);
+        if is_prefix(&rest[i..]) {
+            rest = &rest[i + prefix_len..];
+        } else {
+            out.push(INTERNAL_SIGIL);
+            rest = &rest[i + 1..];
+        }
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
+}
+
 /// Prefix of a hidden default function (plan-136-A). `$` is never part of a user
 /// identifier, so no source declaration can take the name.
 const HIDDEN_DEFAULT_PREFIX: &str = "$default$";
@@ -191,6 +228,20 @@ mod tests {
         assert_eq!(display_name(&mangled), "helper");
         // A plain sigil name (builtin internal) still maps to the `__` form.
         assert_eq!(display_name("#json_parse"), "__json_parse");
+    }
+
+    #[test]
+    fn display_text_drops_every_private_hash_and_nothing_else() {
+        let hash = file_scope_hash("src/token.mfb");
+        let text = format!("Field `#{hash}$Token::secret` of `#{hash}$Token`, `#json_parse`, #x");
+        assert_eq!(
+            display_text(&text),
+            "Field `Token::secret` of `Token`, `#json_parse`, #x"
+        );
+        assert!(matches!(
+            display_text("plain"),
+            std::borrow::Cow::Borrowed(_)
+        ));
     }
 
     #[test]

@@ -461,6 +461,7 @@ fn closure_body_captures_walked_over_all_shapes() {
             Some(IrValue::MapLiteral {
                 type_: crate::types::ParameterType::parse("Map OF Integer TO Integer"),
                 entries: vec![(cap(), cap())],
+                loc: Default::default(),
             }),
             false,
             false,

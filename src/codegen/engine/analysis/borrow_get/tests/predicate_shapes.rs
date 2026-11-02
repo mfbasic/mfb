@@ -181,6 +181,7 @@ fn wrappers(inner: fn() -> NirValue) -> Vec<(&'static str, NirValue)> {
             NirValue::MapLiteral {
                 type_: ParameterType::Integer,
                 entries: vec![(integer("1"), inner())],
+                loc: Default::default(),
             },
         ),
         (

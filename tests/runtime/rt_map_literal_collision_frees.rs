@@ -7,9 +7,13 @@
 //! raises. Each program raises a thousand
 //! times or more — freshly built `String` keys and values under an inline `TRAP`,
 //! and recursive-record values in a helper whose raise its caller traps — and must
-//! end with every block it allocated freed. (The recursive case raises in a helper
-//! because an inline `TRAP` delivering a recursive value is itself the subject of a
-//! separate leak, bug-1134.)
+//! end with every block it allocated freed.
+//!
+//! bug-1134: an inline `TRAP` directly over a literal holding recursive values — a
+//! `List` literal, a constant-key `Map` literal (both always succeed), and a colliding
+//! `Map` literal (which always raises, so the `RECOVER` path) — binds the `Result`
+//! wrapper its `Checked` lowering builds; that binding owns the wrapper and the graph
+//! inlined in it, exactly as the trapped fallible call's binding does.
 
 #![cfg(unix)]
 
@@ -36,7 +40,7 @@ fn assert_balanced(name: &str, source: &str, expected: &str) {
     assert!(
         alloc == free && live == 0,
         "{name}: {alloc} blocks allocated, {free} freed, {live} bytes live at exit — \
-         the collision path leaked"
+         a path leaked"
     );
 }
 
@@ -105,4 +109,96 @@ FUNC main() AS Integer
 END FUNC
 ";
     assert_balanced("map_lit_collide_graph", source, "1000");
+}
+
+/// bug-1134: the trapped `List` literal of a recursive record (success path).
+#[test]
+fn a_trapped_list_literal_of_graph_values_frees_every_block() {
+    let source = "\
+IMPORT io
+
+TYPE Node
+  v AS Integer
+  kids AS List OF Node
+END TYPE
+
+FUNC main() AS Integer
+  MUT n AS Integer = 0
+  FOR i = 0 TO 999
+    LET t = Node[v := i, kids := []]
+    LET xs = [t] TRAP(e)
+      RECOVER []
+    END TRAP
+    n = n + len(xs)
+  NEXT
+  io::print(toString(n))
+  RETURN 0
+END FUNC
+";
+    assert_balanced("trapped_list_lit_graph", source, "1000");
+}
+
+/// bug-1134: the trapped constant-key `Map` literal of a recursive record (success path).
+#[test]
+fn a_trapped_constant_key_map_literal_of_graph_values_frees_every_block() {
+    let source = "\
+IMPORT io
+
+TYPE Node
+  v AS Integer
+  kids AS List OF Node
+END TYPE
+
+FUNC leaf(v AS Integer) AS Node
+  RETURN Node[v := v, kids := []]
+END FUNC
+
+FUNC main() AS Integer
+  MUT n AS Integer = 0
+  FOR i = 0 TO 999
+    LET t = Node[v := i, kids := [leaf(1)]]
+    LET m = Map OF Integer TO Node { 1 := t, 2 := leaf(3) } TRAP(e)
+      RECOVER Map OF Integer TO Node { }
+    END TRAP
+    n = n + len(m)
+  NEXT
+  io::print(toString(n))
+  RETURN 0
+END FUNC
+";
+    assert_balanced("trapped_const_map_lit_graph", source, "2000");
+}
+
+/// bug-1134: the same trapped literal on its `RECOVER` path — the run-time keys
+/// collide on every iteration, so the wrapper carries the trapped `Error`.
+#[test]
+fn a_trapped_colliding_map_literal_of_graph_values_frees_every_block() {
+    let source = "\
+IMPORT io
+
+TYPE Node
+  v AS Integer
+  kids AS List OF Node
+END TYPE
+
+FUNC leaf(v AS Integer) AS Node
+  RETURN Node[v := v, kids := []]
+END FUNC
+
+FUNC main() AS Integer
+  MUT raised AS Integer = 0
+  MUT n AS Integer = 0
+  FOR i = 0 TO 999
+    LET t = Node[v := i, kids := [leaf(1)]]
+    LET m = Map OF Integer TO Node { i := t, i := leaf(3) } TRAP(e)
+      raised = raised + 1
+      RECOVER Map OF Integer TO Node { }
+    END TRAP
+    n = n + len(m)
+  NEXT
+  io::print(toString(raised) & \" \" & toString(n))
+  RETURN 0
+END FUNC
+";
+    assert_balanced("trapped_collide_map_lit_graph", source, "1000 0");
 }
