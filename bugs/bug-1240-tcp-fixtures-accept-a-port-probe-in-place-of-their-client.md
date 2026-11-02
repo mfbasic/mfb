@@ -10,6 +10,13 @@ Regression Test: each fixture run under `/tmp/y1148h/probe.py` (bug-1148's probe
 
 Found by bs30-agent-y while fixing bug-1148 (same class as bug-1148 / bug-1141: T3 Code probes new loopback ports).
 
+
+## Cause (coordinator, bug-staging-32)
+
+- Rule (same as bug-1148/bug-1141): a test asserts its own behavior; a fixture that connects its own client identifies that connection (`tcp::remoteAddress(conn).port` = `tcp::localAddress(client).port`), closes any other and accepts again within the deadline.
+- Where: the listed tcp fixtures accept the first connection after listen.
+- Fix: that retry in each listed fixture; printed lines (and run goldens) unchanged; `.ast`/`.ir` goldens follow the edited sources (the coordinator proves them).
+
 ## Failing Reproduction
 
 The fixtures below listen on a fresh loopback port, connect their own client, then `tcp::accept` and assert on the

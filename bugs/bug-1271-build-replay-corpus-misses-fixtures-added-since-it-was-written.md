@@ -14,6 +14,13 @@ codes bug-915 changes, is not replayed by
 `codegen::engine::tests::builtins_codegen::build_replay`, so that change never
 reached the replay at all.
 
+
+## Cause (coordinator, bug-staging-32)
+
+- Rule: the in-process build replay covers every fixture with a build golden except the exclusions the module names; coverage must not depend on someone remembering to append a line.
+- Where: `src/codegen/builtins/tests/build_replay_corpus.txt` is a static list, now 38 fixtures short.
+- Fix: derive the corpus from the fixture tree at test time (minus the named exclusions) or, if the replay must stay listed, add a guard test that fails when a fixture with a build golden is neither listed nor excluded, and list the 38. Prefer deriving; any newly replayed fixture that fails is a real finding to report, not to exclude.
+
 ## Failing Reproduction
 
 ```

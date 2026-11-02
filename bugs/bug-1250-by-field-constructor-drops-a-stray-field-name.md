@@ -11,6 +11,13 @@ Regression Test: none yet
 Found by bs31 agent A1 while working bug-1100 (comparing the `WITH` arm with the
 by-field constructor it was told to mirror).
 
+
+## Cause (coordinator, bug-staging-32)
+
+- Rule: every by-name field access asks one question, "is this a field of the record": a `.` read and a `WITH` update (bug-1100) already answer it with `TYPE_UNKNOWN_FIELD`; a by-field constructor must too (coordinator decision, recorded below).
+- Where: `src/ir/lower/construct.rs:lower_constructor_args` relies on an arity error to catch a stray name, so `Pt[x := 1, y := 2, z := 3]` (every real field plus one more) builds and drops `z`.
+- Fix: the constructor check asks the same field-existence question for every named argument (located `TYPE_UNKNOWN_FIELD`), before arity; the canvas fixture's `Ellipse[..., angle := ...]` line gains its refusal (golden move to prove).
+
 ## Reproduction (main `9cbb59fec`, `/tmp/main-dbg-target/release/mfb build -q .`)
 
 ```

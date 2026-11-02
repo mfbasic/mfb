@@ -19,6 +19,13 @@ does not fit, the shape pass judges the predicate only at a call argument
 `ir/shape/calls.rs:argument_misfit`) and at a `LET`/`RETURN`
 (`checker_types_unknown`). Elsewhere it passes every front-end pass.
 
+
+## Cause (coordinator, bug-staging-32)
+
+- Rule: an `is*` predicate named as a value is refused, located, wherever its callable type does not fit the position's expected type, in EVERY value position (assignment, constructor field, map-literal value, argument, LET, RETURN) - the same "one rule at the identifier" bug-915/1260 established.
+- Where: `ir/shape/expressions.rs:check_builtin_value` (bug-915's identifier rule) judges non-value built-ins but not a predicate's fit; the fit is judged only at a call argument (`bare_builtin_fits`) and at LET/RETURN, so other positions reach NIR.
+- Fix: the identifier rule receives the position's expected type and judges the predicate's fit there (the type `builtin_predicate_ref_type` would choose); delete the argument-only and LET/RETURN-only fit checks so each misfit is reported exactly once.
+
 ## Failing Reproduction
 
 Each is `src/main.mfb` of a one-file executable project; built with main
