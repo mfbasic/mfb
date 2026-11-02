@@ -46,7 +46,7 @@
 //! ```
 //!
 //! (`op` ∈ `add sub and orr eor mul`; `t` may be either side of a commutative
-//! op). It runs from [`super::machine::finish_selected`], on the selected
+//! op). It runs last in [`super::machine::finish_selected`], on the selected
 //! stream, where every register is an x86 register and the stack pointer is
 //! `rsp`. A combined `[b, #o]` reads `b` where the load read it: nothing lies
 //! between them. `d` may not be `b` unless it is also `l` (the encoder's

@@ -440,6 +440,27 @@ Commit: —
    The `rsp` totals fall (5.37 M → 4.93 M on Linux) because R7 turns reloads
    into memory operands, which the `rsp_disp_*` metrics (loads and stores
    only) do not count. The ≤ 127 share is static, not weighted by loop depth.
+6. **§4.1's movable set was wrong: builder objects may not be separated.**
+   With every `stack_slots` entry its own object,
+   `tests/rt-behavior/memory/closure-capture-resource-append-rt` printed
+   `after param list [] closure [P]` (base: `[L]`) on box 206, and failed with
+   `Write or flush operation failed` on 2227. Bisected with a scratch build
+   that could switch each piece off: frame order alone causes it, the combine
+   rules do not. A builder may treat several consecutive objects as one block
+   through a pointer (an address-of, then accesses past the first object, or a
+   callee writing through it), which no `rsp` reference shows. Corrected
+   design: each allocator **spill slot** is an object, and each run of
+   consecutive **builder objects** is one object, moved rigidly (an
+   address-of anywhere inside a run is fine; an address inside a spill slot
+   still refuses). A function with no spill slot keeps its layout. The hot
+   slots §1 targets are the spill slots, so the goal stands; the census row is
+   re-measured below. Unit tests: `builder_objects_move_together_as_one_run`,
+   `a_function_without_spill_slots_keeps_its_layout`.
+7. **The x86 rules run last in `finish_selected`**, after the bit-test and
+   logical-immediate rows. Run first, R7 folded a reload into an `and` whose
+   other operand was a `mov_imm` mask, so `logimm::combine_final` could no
+   longer make it an `and_imm` (the gate's op counts: `and_imm −6`,
+   `mov_imm +8` in `syntax/app/macos-app-mode-term` linux-x86_64).
 
 ## Summary
 

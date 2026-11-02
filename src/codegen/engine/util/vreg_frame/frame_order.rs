@@ -4,19 +4,22 @@
 //! The builder bump-allocates objects in creation order and the allocator's
 //! spill slots — the most-used words of a function — land after all of them,
 //! far from `rsp`. Here, before `finalize_frame`'s uniform shift, the objects
-//! (`stack_slots`, each running to the next one; the last to the locals' end)
-//! are re-placed from the first object's offset in descending order of
+//! are re-placed from the first one's offset in descending order of
 //! `(accesses + address-ofs) / size`, each at its original alignment (at most
-//! 16), and every `sp` reference into one is moved with it.
+//! 16), and every `sp` reference into one is moved with it. An object is one
+//! allocator spill slot, or one run of consecutive builder objects
+//! (`stack_slots`; the run reaches the next spill slot or the locals' end),
+//! which moves as a block: a builder may treat several of its objects as one
+//! through a pointer, which no `sp` reference shows.
 //!
 //! **Why it is exact.** Each object is moved whole: an access at `o` inside
 //! `X` becomes `o − old(X) + new(X)`, and an address-of `X`'s first byte
 //! becomes `new(X)`, so every byte keeps its neighbours inside its object and
-//! every pointer into the frame is formed from a moved start. The function is
-//! left as it is unless that covers every reference: any instruction naming
+//! every pointer into the frame is formed from a moved address. The function
+//! is left as it is unless that covers every reference: any instruction naming
 //! `sp` other than as a memory base with a numeric offset, as the source of an
 //! `add_imm`/`sub_imm`, or in `add_sp`/`sub_sp`; an address-of that lands
-//! inside an object but not on its first byte; an access that spans two
+//! inside a spill slot but not on its first byte; an access that spans two
 //! objects or reaches past the locals. A `sub_sp`…`add_sp` region's own
 //! accesses are relative to it, not the frame (as in the shift), and stay.
 //! The region below the first object, the outgoing area, the save area and
@@ -138,9 +141,7 @@ impl Layout {
                 .ok()
                 .and_then(|offset| self.object_of(offset))
             {
-                if slot.offset as usize == old {
-                    slot.offset = new as i32;
-                }
+                slot.offset = (slot.offset as usize - old + new) as i32;
             }
         }
         self.end
@@ -152,13 +153,33 @@ fn plan(
     stack_slots: &[CodeStackSlot],
     local_stack_size: usize,
 ) -> Option<Layout> {
-    let mut starts: Vec<usize> = stack_slots
+    // Each allocator spill slot is an object; each run of consecutive builder
+    // objects is ONE object, moved rigidly. A builder may address a run of its
+    // objects as one block through a pointer (an address-of, then `[t, #k]`
+    // past the first object, or a callee writing through it) — invisible here,
+    // and kept intact by never separating them. Spill slots are reached only
+    // through `sp`. (Box 206 and 2227, `memory/closure-capture-resource-
+    // append-rt`: splitting builder objects broke it.)
+    let mut slots: Vec<(usize, bool)> = stack_slots
         .iter()
-        .map(|slot| usize::try_from(slot.offset).ok())
+        .map(|slot| Some((usize::try_from(slot.offset).ok()?, slot.type_ == "spill")))
         .collect::<Option<_>>()?;
-    starts.sort_unstable();
-    starts.dedup();
-    if starts.len() < 2 || *starts.last()? >= local_stack_size {
+    slots.sort_unstable();
+    let mut starts: Vec<usize> = Vec::new();
+    let mut spill: Vec<bool> = Vec::new();
+    for (offset, is_spill) in slots {
+        match (starts.last(), spill.last_mut()) {
+            // A second slot at one offset: a spill only if both are.
+            (Some(&last), Some(previous)) if last == offset => *previous &= is_spill,
+            // A builder object right after a builder object joins its run.
+            (Some(_), Some(false)) if !is_spill => {}
+            _ => {
+                starts.push(offset);
+                spill.push(is_spill);
+            }
+        }
+    }
+    if !spill.contains(&true) || starts.len() < 2 || *starts.last()? >= local_stack_size {
         return None;
     }
     let base = starts[0];
@@ -180,7 +201,8 @@ fn plan(
         let index = starts.partition_point(|&start| start <= reference.offset) - 1;
         let end = starts[index] + sizes[index];
         let inside = if reference.bytes == 0 {
-            reference.offset == starts[index]
+            // An address-of: anywhere in a builder run, a spill slot's start.
+            !spill[index] || reference.offset == starts[index]
         } else {
             reference.offset + reference.bytes <= end
         };

@@ -60,12 +60,6 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
     }
     let backend = crate::codegen::engine::mir::active_backend();
     let compiled = symbol.starts_with("_mfb_fn_") || symbol.starts_with("_mfb_ifn_");
-    // plan-171-J: the x86 combine rules, where every register is an x86 one.
-    let rules = backend.combine_rules();
-    if rules == CombineRules::X86 {
-        let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
-        crate::optimizer::stats::count_combined_forms(combined.total());
-    }
     let formed = cbranch::form(
         instructions,
         backend.compare_branch_forms(),
@@ -82,4 +76,13 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
+    // plan-171-J: the x86 combine rules, where every register is an x86 one —
+    // last, so a reload is folded only into an `and`/`orr`/`eor` the
+    // logical-immediate row left (an `and_imm` beats a 10-byte `mov_imm` and an
+    // `and_mem`), and only into an `and` the bit-test row did not take.
+    let rules = backend.combine_rules();
+    if rules == CombineRules::X86 {
+        let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
+        crate::optimizer::stats::count_combined_forms(combined.total());
+    }
 }

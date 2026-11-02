@@ -279,7 +279,9 @@ Every function's stream — compiled and hand-written alike — is routed throug
 the MIR once more at the end of module lowering (`route_function_through_mir`)
 and selected for the last time; the final-stream machine hook runs right after,
 where nothing will select, allocate or frame the stream again. On x86-64 at
-`-O1` and above, instruction combining runs there first, with the x86 rule set
+`-O1` and above, instruction combining runs there last, after the two rows
+below (so it folds a reload only into an `and`/`orr`/`eor` neither a bit test
+nor a logical immediate took), with the x86 rule set
 (`CombineRules::X86`, plan-171-J): an `add_imm`/`sub_imm` address folded into
 an access's `disp32` (0 to `i32::MAX`), an `add` address dereferenced at offset
 0 into a `[base + index*size]` access, `lsl #1–3` feeding an `add` into one
