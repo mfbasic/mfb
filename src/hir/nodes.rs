@@ -355,6 +355,22 @@ pub(crate) struct HirParam {
     pub(crate) line: usize,
 }
 
+impl HirParam {
+    /// The parameter's full declared type: its type with its `STATE` clause, if
+    /// any, attached. This is the parameter's slot in a callable's signature, so
+    /// it is what an overload's identity compares (bug-1200, owner ruling
+    /// 2026-11-01: "the full signature should be used") — the resolver's
+    /// duplicate check, the overload key and its mangled name, and selection.
+    /// An unannotated parameter stays [`ParameterType::Unknown`], the absent
+    /// annotation, whatever clause it carries.
+    pub(crate) fn signature_type(&self) -> ParameterType {
+        match (&self.state_type, &self.type_) {
+            (Some(state), type_) if *type_ != ParameterType::Unknown => type_.with_state(state),
+            _ => self.type_.clone(),
+        }
+    }
+}
+
 /// A call argument — the elaborated mirror of [`crate::ast::CallArg`].
 #[derive(Clone, Debug)]
 pub(crate) enum HirCallArg {

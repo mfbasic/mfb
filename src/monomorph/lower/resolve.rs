@@ -111,10 +111,21 @@ impl<'a> Monomorphizer<'a> {
         // `binary_repr::builder` (boundary #4), and both algorithms are
         // structural — see their doc comments and the equivalence tests that pin
         // them against the token forms they replace.
+        // The package's signature is the member's full declared type, so its
+        // `STATE` clause takes part (bug-1200): the clause-free types must be
+        // compatible, and a stateful parameter's clause must be the argument's,
+        // qualifiers aside — the relation a same-project member's parameter
+        // uses (`state_param_accepts`).
         let chosen = self.select_call_overload(
             &signatures,
             |this, declared, actual| {
                 this.types_compatible(&this.normalize_type(declared), &this.normalize_type(actual))
+                    && this
+                        .normalize_qualifiers(declared)
+                        .state()
+                        .is_none_or(|state| {
+                            this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
+                        })
             },
             arg_types,
             expected,
@@ -294,8 +305,23 @@ impl<'a> Monomorphizer<'a> {
     }
 
     /// Strip package/import-binding qualifiers from each user/resource type name
-    /// inside `type_` so an importer's `sqlite.Db` matches the package's bare `Db`.
+    /// inside `type_` so an importer's `sqlite.Db` matches the package's bare `Db`,
+    /// and drop a resource's own top-level `STATE` clause.
     pub(super) fn normalize_type(&self, type_: &ParameterType) -> ParameterType {
+        // Drop a resource's `STATE T` suffix, exactly as the former source checker's `parse_type`
+        // does and for the same reason (plan-52-D §4): an imported signature
+        // spells a stateful resource parameter inline as `SoundFile STATE FileInfo`,
+        // while the call site's argument type is the bare `SoundFile`. Without
+        // this, `types_compatible` compares 3 tokens against 1 and NO overload
+        // whose first parameter is a stateful resource can ever match — the call
+        // silently resolved to `Type::Unknown` instead of reporting an error.
+        self.normalize_qualifiers(type_).without_state()
+    }
+
+    /// `type_` with every package/import-binding qualifier stripped from its
+    /// nominals, its `STATE` clauses kept: the domain in which an imported
+    /// overload's full declared parameter type meets an argument's (bug-1200).
+    pub(super) fn normalize_qualifiers(&self, type_: &ParameterType) -> ParameterType {
         // Strip each qualifier only where it prefixes a type-name token — at the
         // start of the string or after a non-identifier byte — never as a bare
         // substring. An unanchored `replace` lets a short qualifier (`io.`) eat
@@ -358,14 +384,7 @@ impl<'a> Monomorphizer<'a> {
                 other => other.clone(),
             }
         }
-        // Drop a resource's `STATE T` suffix, exactly as the former source checker's `parse_type`
-        // does and for the same reason (plan-52-D §4): an imported signature
-        // spells a stateful resource parameter inline as `SoundFile STATE FileInfo`,
-        // while the call site's argument type is the bare `SoundFile`. Without
-        // this, `types_compatible` compares 3 tokens against 1 and NO overload
-        // whose first parameter is a stateful resource can ever match — the call
-        // silently resolved to `Type::Unknown` instead of reporting an error.
-        walk(type_, &strip).without_state()
+        walk(type_, &strip)
     }
 
     pub(super) fn resolve_overload(
@@ -392,7 +411,7 @@ impl<'a> Monomorphizer<'a> {
                     function
                         .params
                         .iter()
-                        .map(|param| param.type_.clone())
+                        .map(HirParam::signature_type)
                         .collect::<Vec<_>>(),
                     opt_type(&function.returns),
                 )

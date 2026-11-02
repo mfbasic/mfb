@@ -127,8 +127,10 @@ forms take a parent `Thread` handle and act on the worker behind it, reaching th
 worker's arena through `CONTROL_OFFSET_WORKER_ARENA`). Subscription joins at the
 current stream frontier — a subscriber sees every byte that arrives afterward, never
 a replay of bytes already read. The compiler subscribes the **main** thread at
-program entry whenever the module uses a stdin builtin, so a single-threaded program
-is byte-identical to a direct per-byte reader with no source change. Any other
+program entry whenever the module uses a stdin builtin, before any initializer runs
+(a module-level `LET` that reads stdin is the main thread's read), so a single-threaded
+program is byte-identical to a direct per-byte reader with no source change
+(`./mfb spec memory program-startup`). Any other
 thread that reads stdin without a subscription raises `ErrInvalidContext`
 (`77050019`).
 
