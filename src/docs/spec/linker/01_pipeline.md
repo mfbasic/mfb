@@ -33,9 +33,14 @@ The backend's executable writer runs the stages in order:
    structural checks (the object-plan gate).
 5. The code-lowering stage produces the `NativeCodePlan`: concrete native
    instructions per function plus relocation requests. A code-plan validation
-   follows. AArch64 and RISC-V then relax out-of-range local branches before
-   encoding. [[src/arch/aarch64/encode/relax.rs:relax_conditional_branches]]
+   follows. Each ISA then relaxes its local branches before encoding: AArch64
+   rewrites out-of-range conditional branches; RISC-V gives every conditional
+   branch its short B-type form, grows to the long form those out of ±4 KiB, then
+   hops any `jal` out of ±1 MiB; x86-64 gives every label branch rel8, growing to
+   rel32 those out of −128…127 (plan-171-K).
+   [[src/arch/aarch64/encode/relax.rs:relax_conditional_branches]]
    [[src/arch/riscv64/encode/relax.rs:relax_rv64_branches]]
+   [[src/arch/x86_64/encode/relax.rs:relax_x86_branches]]
 6. The encoder assembles the `EncodedImage`: encoded `text` and `data` byte
    vectors, internal `symbols`, `relocations`, the import table, the entry
    symbol, an `initializers` list, the `rodata_size` boundary within `data`, optional

@@ -133,7 +133,7 @@ anyway — the relaxation pass is the same work, done once in the right place).
       `x86census.py` over `/tmp/171k-m/{rv,x86}-base/*/build/*-glibc.out`).
 
 Acceptance: §2 has no UNMEASURED. Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-K-*.md | grep -c UNMEASURED` → 0 (est. 20 min; Correction 2).
-Commit: —
+Commit: `2070b2ca4` (§2 and the box landed with Phase 3's plan update)
 
 ### Phase 2 — riscv64 short branches
 
@@ -155,7 +155,7 @@ Commit: —
 
 Acceptance: in-range conditional branches are 4 bytes; outputs unchanged on both riscv64 boxes.
   Check: `cargo test --bin mfb riscv64::encode` → pass (est. 3 min); both proofs → 0 mismatches (est. 60 min each — the only execution of rv64 branch encodings).
-Commit: —
+Commit: `2e07042f6`
 
 ### Phase 3 — x86-64 short forms
 
@@ -181,7 +181,7 @@ Commit: —
 
 Acceptance: short forms used where they fit; outputs unchanged on SysV and Win64.
   Check: `cargo test --bin mfb x86_64::encode` → pass (est. 3 min); runtime proofs → 0 mismatches (est. 60–120 min each, emulated — the only x86 execution).
-Commit: —
+Commit: `2070b2ca4`
 
 ### Phase 4 — plan-171 cross-form review sweep
 
@@ -205,12 +205,17 @@ Commit: —
 
 ### Phase 5 — spec and docs
 
-- [ ] `riscv64-instruction-set` (short/long forms, relaxation order),
+- [x] `riscv64-instruction-set` (short/long forms, relaxation order),
       `x86_64-instruction-set` (rel8, imm8, `mov_imm`, disp8), `linker`
       pipeline topic where relaxation is listed (`mfb spec linker pipeline`).
-- [ ] `.ai/arch-abi.md` riscv64 relaxation entry: two passes now (grow, then hops).
+      (Also the x86 *Frame order* bullet, whose "still `disp32`" note was
+      waiting for this letter.)
+- [x] `.ai/arch-abi.md` riscv64 relaxation entry: two passes now (grow, then hops).
+      (Plus a new x86-64 short-encodings entry: value-dependent sizes, the
+      `xor`/`mov r32` traps, constant-skip expansions, unwind offsets.)
 
 Acceptance: specs render. Check: `cargo test --bin mfb spec` → pass (est. 2 min).
+  Measured: `cargo test --bin mfb spec` → `73 passed; 0 failed`.
 Commit: —
 
 ## Validation Plan (closes plan-171)
