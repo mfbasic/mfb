@@ -24,7 +24,7 @@ References: plan-171-E/F/G, plan-188-A/D benchmark boxes; `benchmark/language/mf
 
 ## Resolution (2026-11-02): placement, not a code change - closed
 
-plan-188-C's benchmark work proved it (`planning/plan-188-C-block-layout.md` Correction 6):
+plan-188-C's benchmark work proved it (`planning/completed/plan-188-C-block-layout.md` Correction 6):
 the bits loops (`sr`, `rr64`, `bswap16`, `bswap64`) are the same instruction text under both
 compilers, and a padding sweep - K never-taken `IF`s placed ahead of the loops, K = 0..15, built
 with BOTH the old and the new compiler (`/tmp/188c/pad`, `/tmp/188c/pad/sweep.txt`) - shows each
