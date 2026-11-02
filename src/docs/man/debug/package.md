@@ -54,6 +54,13 @@ mfb build --debug -O0 examples/debug
 - `-O0` keeps every function a call of its own. The default optimization level
   merges small functions into their callers, and a function that was merged
   away cannot be stopped in.
+- `-O0` also gives every `RETURN` and every error its own code to finish the
+  function. The default level keeps one shared copy of the code that ends a
+  function the same way in several places, so a stop there, such as stepping
+  over a `RETURN` or `breakerror` returning to the function that raised the
+  error, shows the shared copy's address, which can sit past the code of a
+  later line. `show error` still names the exact line and column the error came
+  from.
 
 `mfb dbg` works on any MFBASIC program built for the computer you are on, but
 without `--debug` it knows only the names of the system functions your

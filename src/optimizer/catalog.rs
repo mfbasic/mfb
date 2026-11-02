@@ -710,6 +710,19 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::LOAD_STORE_PAIRS,
         },
         Row {
+            name: "Shared function exits",
+            level: 1,
+            stage: "machine",
+            summary: "Keeps one copy of each run of instructions that ends a \
+                      function the same way in several places (the epilogue, \
+                      and in front of it the call that builds and parks an \
+                      error) and turns every other copy into a branch to it. \
+                      The code and location of a raised error are loaded in \
+                      front of the shared part, so every error still reports \
+                      its own line. AArch64 and x86-64.",
+            counter: &stats::SHARED_EXITS,
+        },
+        Row {
             name: "Instruction combining (machine)",
             level: 1,
             stage: "machine",

@@ -61,6 +61,7 @@ pub(crate) mod pre;
 pub(crate) mod promote;
 pub(crate) mod rle;
 pub(crate) mod sccp;
+pub(crate) mod shared_exit;
 pub(crate) mod simplifycfg;
 pub(crate) mod sink;
 pub(crate) mod stldfwd;

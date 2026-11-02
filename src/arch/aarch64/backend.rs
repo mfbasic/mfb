@@ -47,6 +47,10 @@ impl Backend for Aarch64Backend {
         CompareBranchForms::Aarch64
     }
 
+    fn shared_exit_min_length(&self) -> Option<usize> {
+        Some(2)
+    }
+
     fn logical_immediate_encodable(&self, value: u64) -> bool {
         crate::arch::aarch64::encode::bitmask::encode_logical_immediate(value).is_some()
     }

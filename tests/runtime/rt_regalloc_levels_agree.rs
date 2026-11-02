@@ -24,6 +24,10 @@
 //! plan-188-A adds `tests/rt-behavior/arithmetic/integer-div-by-constant`: its
 //! literal divisions divide by multiplication from -O1, and every level prints
 //! what the hardware division printed.
+//!
+//! plan-171-H adds `tests/rt-behavior/functions/many-exits` and
+//! `tests/rt-error/functions/many-exits-uncaught`: their exits share one tail
+//! from -O1, and every level prints the same, each raise naming its own site.
 
 #![cfg(unix)]
 
@@ -527,6 +531,59 @@ fn division_by_constant_agrees_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-188-A: division by a constant must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-H: the shared-exit fixture — eight `RETURN`s in one function and
+/// six caught raises whose printed origin names each site — prints the same
+/// at every level (`-O0` shares nothing, `-O1`+ shares every repeated tail).
+const MANY_EXITS: &str = include_str!("../rt-behavior/functions/many-exits/src/main.mfb");
+const MANY_EXITS_LOG: &str = include_str!("../rt-behavior/functions/many-exits/golden/build.log");
+
+#[test]
+fn shared_exits_agree_at_every_level() {
+    let project = common::temp_project("many_exits_levels", MANY_EXITS);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(MANY_EXITS_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-H: many-exits must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-171-H: an uncaught raise from the fourth of six sites that share one
+/// exit reports that site's own location at every level.
+const MANY_EXITS_UNCAUGHT: &str =
+    include_str!("../rt-error/functions/many-exits-uncaught/src/main.mfb");
+
+#[test]
+fn an_uncaught_raise_through_a_shared_exit_names_its_own_site_at_every_level() {
+    let project = common::temp_project("many_exits_uncaught_levels", MANY_EXITS_UNCAUGHT);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let exe = common::build_project_opt(&project, level);
+        let run = Command::new(&exe).output().expect("run program");
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        if run.status.success() || !stderr.contains("Location: src/main.mfb:19:16") {
+            wrong.push(format!("-O{level}: {:?} {stderr}", run.status.code()));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-171-H: the raise at line 19 must report it; got:\n  {}",
         wrong.join("\n  ")
     );
 }
