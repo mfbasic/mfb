@@ -54,3 +54,9 @@ The constructor is refused with a coded, located diagnostic naming `z` and `Pt`.
 `mfb spec language types` §4 ("a name that is not a field of the type keeps its arity and
 argument diagnostics") does not settle which code: `TYPE_UNKNOWN_FIELD` (what a `.` read and,
 after bug-1100, a `WITH` update report) is the natural one. Owner to confirm.
+
+## Coordinator decision (bug-staging-31, 2026-11-01)
+
+The code is `TYPE_UNKNOWN_FIELD`, the same diagnostic a `.` read and a `WITH` update (bug-1100) give for a field the
+record does not have: one "is this a field" question for every by-name field access. Scheduled for a later phase; the
+canvas fixture's `Ellipse[..., angle := ...]` line then gains its refusal (golden move to prove).
