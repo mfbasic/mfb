@@ -1,6 +1,6 @@
 # plan-171-K: Short branch and immediate encodings (rv64 B-type, x86 rel8/imm8); plan-171 closing review
 
-Last updated: 2026-10-21
+Last updated: 2026-11-02
 Effort: large (3h–1d)
 Depends on: plan-171-J
 
@@ -150,8 +150,17 @@ Commit: `2070b2ca4` (§2 and the box landed with Phase 3's plan update)
       the reachable boundaries are +4092/−4096, Correction 4 — plus both forms in
       `decode/round_trip.rs`; `cargo test --bin mfb -- x86_64::encode riscv64` →
       `391 passed; 0 failed`.)
-- [ ] Golden re-baseline (rv64); runtime: `linux-runtime-proof.sh` on 2229 and
-      on 2232 (Debian riscv64 glibc — second libc world).
+- [x] ~~Golden re-baseline (rv64)~~ — moot: no golden moved (Correction 12;
+      `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)`).
+      Runtime: `linux-runtime-proof.sh` on 2229 and on 2232 (Debian riscv64
+      glibc — second libc world): 2232 (glibc) `932 passed, 0 failed, 1 not run`;
+      2229 (musl) `930 passed, 2 failed, 1 not run` — `threads/thread-return-fixed`
+      hit its deadline under load and passes alone with both compilers
+      (`FILTER=thread-return-fixed JOBS=1` → 1 passed, start and new), and
+      `datetime/datetime-tz-new-york-rt` fails identically with the start
+      compiler (2229 has no `/usr/share/zoneinfo/America/New_York`); the one not
+      run on both boxes is `native/libsnd-open-file-info-rt`, which needs the
+      `jzaun#libsnd` registry package (BUILD-FAIL, hermetic).
 
 Acceptance: in-range conditional branches are 4 bytes; outputs unchanged on both riscv64 boxes.
   Check: `cargo test --bin mfb riscv64::encode` → pass (est. 3 min); both proofs → 0 mismatches (est. 60 min each — the only execution of rv64 branch encodings).
@@ -173,11 +182,28 @@ Commit: `2e07042f6`
       `0x8000_0000` as `mov r32` vs `C7`), relaxation units.
       (`encode/tests/short_forms.rs`, 7 tests; 32 existing byte-exact tests
       re-pinned, Correction 5.)
-- [ ] Golden re-baseline (x86 targets).
-- [ ] Runtime: `linux-runtime-proof.sh` on 2227 (musl) and 2228 (glibc);
+- [x] ~~Golden re-baseline (x86 targets).~~ — moot: no golden moved
+      (Correction 12).
+- [~] Runtime: `linux-runtime-proof.sh` on 2227 (musl) and 2228 (glibc);
       Windows: the acceptance runnable fixtures on box 206; plan-169's
       unwind-table check (plan-169 is a prerequisite of plan-171-H) (`mfb man debug backtraces` examples via
       `bash scripts/man-debug-examples.sh target/release/mfb windows`) on box 206.
+      Done: 2227 (musl, TCG) `FILTER=rt-behavior/<g>` for control-flow,
+      functions, regalloc, arithmetic, collections, strings, trap, bits →
+      28+36+2+17+75+9+31+3 = 201 passed, 0 failed (`/tmp/171k-tools/proof2227.sh`).
+      Box 206: all 740 runnable rt-behavior fixtures built by the start and new
+      compilers and run on the box (`run.ps1`, empty stdin, 90 s cap; stdout,
+      stderr, exit compared with the `Thread: 0x…` address normalized): 739
+      identical; `threads/thread-main-poll` (known to vary, plan-171-J) printed
+      `go` 9/10 with the start compiler and 10/10 with the new on rerun.
+      `man-debug-examples.sh /tmp/171k-new-mfb windows` → `8 passed, 0
+      failed`. gdb: 20 of 20 attaches to `examples/debug` (`--debug -O1`) reach
+      `_main` then only system frames (`judge.py`); breakpoints mid-prologue
+      (`isPrime+0x7`, `+0xc`: between the 5-byte `disp8` saves) and inside the
+      `smulh` expansion (`+0x44`) give the same chain under gdb and StackWalk64.
+      Remaining: 2228 (glibc) — refused connections on 2026-11-02 (`ssh -p 2228`
+      → `Connection refused`) — and the full 2227 corpus, deferred to the
+      parent's batch gate (owner directive 2026-10-31).
 
 Acceptance: short forms used where they fit; outputs unchanged on SysV and Win64.
   Check: `cargo test --bin mfb x86_64::encode` → pass (est. 3 min); runtime proofs → 0 mismatches (est. 60–120 min each, emulated — the only x86 execution).
@@ -212,7 +238,7 @@ Commit: `2070b2ca4`
 Acceptance: every remaining candidate class has a recorded reason.
   Check: Corrections contains the per-target census table (est. 30 min).
   Result: Corrections 7–10.
-Commit: —
+Commit: `a4b1bdbcd`
 
 ### Phase 5 — spec and docs
 
@@ -227,7 +253,7 @@ Commit: —
 
 Acceptance: specs render. Check: `cargo test --bin mfb spec` → pass (est. 2 min).
   Measured: `cargo test --bin mfb spec` → `73 passed; 0 failed`.
-Commit: —
+Commit: `2a44ae813`
 
 ## Validation Plan (closes plan-171)
 
@@ -239,6 +265,30 @@ Commit: —
   2229/2232 (riscv64); Windows fixtures on box 206.
 - Doc sync: every letter's Phase-docs; `mfb man optimizations`.
 - Final gate (once): `cargo test --no-fail-fast > /tmp/171k.log 2>&1; echo EXIT=$?` → `EXIT=0`; `grep -c '^failures:' /tmp/171k.log` → 0; `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` (est. 90 min).
+  Run instead under the owner's gate list (2026-11-02; the whole-package
+  `cargo test` is the batch gate's): see *Gate record* below.
+
+### Gate record (2026-11-02, code at `2a44ae813`; later commits are docs only)
+
+- `bash scripts/test-fast.sh` → `test-fast: ok` (fmt, check, build, skips, tests).
+- `cargo test --bin mfb` → `6513 passed; 0 failed; 5 ignored`.
+- `cargo test --test rt_codegen_forms --test rt_regalloc_levels_agree --test
+  codegen_win64_fp_callee_saved --test codegen_win64_entry_seed_scratch --test
+  codegen_win64_entry_stack_balance --test codegen_win64_app_resource_path
+  --test codegen_win64_host_paths --test cli_win_app_term_fidelity --test
+  codegen_helper_scratch_release --test codegen_return_interior_temp_drop
+  --test codegen_riscv64_v128_rvv --test file_size_budget` → every binary `ok`
+  (25, 14, 3, 2, 1, 3, 1, 11, 12, 5, 1, 35 passed).
+- Encoder and relaxation units: `cargo test --bin mfb -- x86_64::encode
+  riscv64` → `391 passed; 0 failed`; `cargo test --bin mfb spec` → 73 passed.
+- `bash tools/x86-pool-check/run.sh` → `599052 runs, 0 wrong`.
+- `bash scripts/artifact-gate.sh target/release/mfb all` → `1749 tests, 1980
+  build(s), 2484 golden(s) checked, 0 diff(s)` (start: the same, 0 diffs).
+- `bash scripts/test-accept.sh target/release/mfb /tmp/171k-accept` → `acceptance tests passed (1784 test(s) ran)`.
+- Runtime: Phase 2 and Phase 3 above. Not run here: 2223 (aarch64 — plan-171-K
+  changes no AArch64 code, `git diff 6d4ae1696 -- src/arch/aarch64` → empty,
+  and H/I/J's proofs stand) and 2228 (down); census/benchmark deferred to the
+  parent's batch gate (owner directive 2026-10-31).
 
 ## Open Decisions
 
@@ -399,6 +449,13 @@ Commit: —
     (`rvequiv.py`) 68/68 with 0 mismatches, x86-64 (`x86equiv.py`) 68/68 with 0
     differing instructions. `tools/x86-pool-check/run.sh` executes the encoder's
     forms under Rosetta on every pool register: `599052 runs, 0 wrong`.
+12. **No golden moved.** §3 predicted a diff in every `linux-riscv64`,
+    `linux-x86_64` and `windows-x86_64` golden. The byte-identity goldens hash
+    the `-ncode` dump (`.ncodesum`), which is taken before relaxation and
+    encoding, and no `.ncode` op changes; `artifact-gate` → `0 diff(s)`. The
+    encodings are covered instead by the decode-equivalence proofs (Correction
+    11), the encoder units, `x86-pool-check` under Rosetta, and the runtime
+    proofs.
 
 ## Summary
 
