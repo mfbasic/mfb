@@ -236,6 +236,8 @@ impl<'a> Walker<'a> {
             current_line: 0,
             call_typed_unknown: false,
             call_verdicts: HashMap::new(),
+            argument_expectations: HashMap::new(),
+            refused_predicates: HashSet::new(),
             state_dropped: HashSet::new(),
             builtin_record_owner,
             current_file_internal: false,
@@ -539,7 +541,14 @@ impl<'a> Walker<'a> {
                     if let Some(value) = &binding.value {
                         let locals = HashMap::new();
                         self.current_line = binding.line;
-                        self.walk_expression(value, &locals);
+                        // Lowered against the declared type, else its own
+                        // (`lower_binding`).
+                        let slot = if binding.explicit_type {
+                            Some(binding.type_.clone())
+                        } else {
+                            lower::expression_type(value, &locals, &self.context)
+                        };
+                        self.walk_expecting(value, slot.as_ref(), &locals);
                         self.check_initializer_known(
                             &binding.name,
                             value,
@@ -635,7 +644,7 @@ impl<'a> Walker<'a> {
                 // locals, so it is walked with none.
                 let no_locals = HashMap::new();
                 self.current_line = param.line;
-                self.walk_expression(default, &no_locals);
+                self.walk_expecting(default, Some(&type_), &no_locals);
                 if self.checker_types_unknown(default, &no_locals, Some(&param.type_)) {
                     self.emit(
                         "TYPE_UNKNOWN_VALUE",

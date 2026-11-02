@@ -230,12 +230,16 @@ impl<'a> Walker<'a> {
                         .and_then(|value| lower::expression_type(value, locals, &self.context))
                         .unwrap_or(ParameterType::Unknown)
                 });
+                // The value is lowered against the binding's type before its
+                // `STATE` clause joins it (`lower_statement`'s `Let` arm).
+                if let Some(value) = value {
+                    self.walk_expecting(value, Some(&lowered_type), locals);
+                }
                 let lowered_type = match state_type {
                     Some(state) => lowered_type.with_state(state),
                     None => lowered_type,
                 };
                 if let Some(value) = value {
-                    self.walk_expression(value, locals);
                     self.check_initializer_known(
                         name,
                         value,
@@ -253,11 +257,11 @@ impl<'a> Walker<'a> {
             }
             HirStatement::Return { value, line } => {
                 if let Some(value) = value {
-                    self.walk_expression(value, locals);
                     // TYPE_UNKNOWN_VALUE, the RETURN form (see
                     // `check_initializer_known`); the declared return type is the
-                    // expectation the checker inferred the value under.
+                    // expectation the value is lowered and inferred under.
                     let expected = self.context.current_return_type.clone();
+                    self.walk_expecting(value, expected.as_ref(), locals);
                     if self.checker_types_unknown(value, locals, expected.as_ref()) {
                         self.emit(
                             "TYPE_UNKNOWN_VALUE",
@@ -274,7 +278,9 @@ impl<'a> Walker<'a> {
             HirStatement::Fail { error, .. } => self.walk_expression(error, locals),
             HirStatement::Recover { value, line } => {
                 if let Some(value) = value {
-                    self.walk_expression(value, locals);
+                    // Lowered against the enclosing inline TRAP's success type.
+                    let slot = self.inline_trap_types.last().cloned();
+                    self.walk_expecting(value, slot.as_ref(), locals);
                 }
                 // TYPE_RECOVER_OUTSIDE_INLINE_TRAP: a stray RECOVER lowers to a
                 // `$recover_stray` bind (plan-107-B) — the statement is gone.
@@ -322,7 +328,8 @@ impl<'a> Walker<'a> {
                         *line,
                     );
                 }
-                self.walk_value(value, locals);
+                let slot = lower::assignment_expected_type(name, locals, &self.context);
+                self.walk_value(value, slot.as_ref(), locals);
             }
             HirStatement::StateAssign {
                 resource,
@@ -342,10 +349,11 @@ impl<'a> Walker<'a> {
                         *line,
                     );
                 }
-                self.walk_value(value, locals);
+                let slot = lower::state_assign_expected_type(resource, locals, &self.context);
+                self.walk_value(value, slot.as_ref(), locals);
             }
             HirStatement::Expression { expression, .. } => {
-                self.walk_value(expression, locals);
+                self.walk_value(expression, None, locals);
             }
             HirStatement::If {
                 condition,
@@ -430,9 +438,16 @@ impl<'a> Walker<'a> {
         flow
     }
 
-    /// A statement-position value: an inline-TRAP form walks its handler in the
-    /// binding's scope; anything else is an ordinary expression.
-    fn walk_value(&mut self, value: &HirExpression, locals: &HashMap<String, ParameterType>) {
+    /// A statement-position value lowered against `expected`: an inline-TRAP
+    /// form walks its handler in the binding's scope (the trapped expression is
+    /// lowered with no expectation, `lower_inline_trap`); anything else is an
+    /// ordinary expression.
+    fn walk_value(
+        &mut self,
+        value: &HirExpression,
+        expected: Option<&ParameterType>,
+        locals: &HashMap<String, ParameterType>,
+    ) {
         if let HirExpression::Trapped {
             expression,
             binding,
@@ -445,7 +460,7 @@ impl<'a> Walker<'a> {
             self.walk_handler(binding, handler, locals, trapped_type, *line);
             return;
         }
-        self.walk_expression(value, locals);
+        self.walk_expecting(value, expected, locals);
     }
 
     /// TYPE_UNKNOWN_VALUE, the foreign-record field form (bug-466). Reading a

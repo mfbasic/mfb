@@ -154,6 +154,15 @@ struct Walker<'a> {
     /// stable for the walk), so a binding can ask about its initializer's
     /// outermost call after the walk descended through it.
     call_verdicts: HashMap<usize, bool>,
+    /// The type each call argument is lowered against, keyed by the argument
+    /// expression's address (`lower::call_argument_expectations`), recorded by
+    /// the `Call` arm before the call's shape rules run so the builtin-call
+    /// rules can tell which argument the identifier rule refuses (bug-1270).
+    argument_expectations: HashMap<usize, Option<ParameterType>>,
+    /// The built-in predicates [`Walker::check_builtin_value`] refused, keyed by
+    /// the identifier's address: a value whose type is computed from one is not
+    /// reported again (`types_from_builtin_non_value`).
+    refused_predicates: HashSet<usize>,
     /// Locals bound by a plain `LET`/`MUT` (not `RES`) to a stateful resource:
     /// the source checker kept a binding's `STATE` only on the `RES` axis, so
     /// `.state` on such a local typed `Unknown` there (bug-376's displaced

@@ -2,7 +2,8 @@
 //! callable type is derived from the list's element type, so
 //!
 //! - a collection argument that is not a list has no element to derive it
-//!   from, and the call is a mismatch naming the predicate;
+//!   from, so the predicate's slot gives it no type and it is refused at the
+//!   identifier, naming it (bug-1270), not again as the call's mismatch;
 //! - a derived type the member still rejects (`isEmpty` returns a Boolean,
 //!   `forEach` needs a `Nothing` callback) is a mismatch naming the derived
 //!   types.
@@ -34,12 +35,8 @@ FUNC main() AS Integer
 END FUNC
 ";
     assert_eq!(
-        mismatches(src),
-        [
-            "Call to `collections.filter` has argument type(s) (Integer, isEmpty), \
-          expected List OF T, FUNC(T) AS Boolean."
-                .to_string()
-        ]
+        located(src),
+        [misfit(3, "isEmpty", "no callable type is expected here")]
     );
 }
 
@@ -82,6 +79,19 @@ fn not_a_value(line: usize, name: &str) -> (String, usize, String) {
     )
 }
 
+/// bug-1270: the one report a predicate whose slot gives it no type draws, at
+/// the identifier's line.
+fn misfit(line: usize, name: &str, slot: &str) -> (String, usize, String) {
+    (
+        "TYPE_UNKNOWN_VALUE".to_string(),
+        line,
+        format!(
+            "Built-in `{name}` is a value only as `FUNC(E) AS Boolean` over an element type `E` \
+             it accepts; {slot}."
+        ),
+    )
+}
+
 /// Rule, line and detail of every diagnostic for `src`.
 fn located(src: &str) -> Vec<(String, usize, String)> {
     check_src_details(src)
@@ -119,8 +129,9 @@ END FUNC
 /// The same holds at a user function's callable parameter, where the
 /// `Unknown` built-in used to pass the shape pass and fail native lowering
 /// ("NIR local reference 'toString' does not resolve"); a predicate whose
-/// element type it rejects (`isEmpty` over `Integer`) is the mismatch naming
-/// it. A predicate that fits is still accepted.
+/// element type it rejects (`isEmpty` over `Integer`) is refused at the
+/// identifier against that parameter's type (bug-1270). A predicate that fits is
+/// still accepted.
 #[test]
 fn a_builtin_that_does_not_fit_a_callable_parameter_is_a_mismatch_naming_it() {
     let src = "\
@@ -134,16 +145,16 @@ FUNC main() AS Integer
   RETURN 0
 END FUNC
 ";
-    let mismatch = |line: usize, name: &str| {
-        (
-            "TYPE_CALL_ARGUMENT_MISMATCH".to_string(),
-            line,
-            format!("Argument 1 for `useP` has type {name}, expected FUNC(Integer) AS Boolean."),
-        )
-    };
     assert_eq!(
         located(src),
-        [not_a_value(5, "toString"), mismatch(6, "isEmpty")]
+        [
+            not_a_value(5, "toString"),
+            misfit(
+                6,
+                "isEmpty",
+                "here a `FUNC(Integer) AS Boolean` is expected"
+            )
+        ]
     );
 }
 
