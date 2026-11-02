@@ -19,7 +19,9 @@
 //!   every register outside the target's allocatable pool — its convention
 //!   passes arguments in the argument bank and pinned registers only, and a
 //!   pool register it read on entry would be an allocator bug — then destroys
-//!   the caller-saved set; **any other call** (`bl` to a runtime helper or a C
+//!   the caller-saved set — and so does a call to one of the error helpers the
+//!   allocator built (`POOL_CLEAN_HELPERS`); **any other call** (`bl` to a
+//!   runtime helper or a C
 //!   function, `blr`) and every `svc` read every register, because a
 //!   hand-written helper may take its inputs anywhere;
 //! * `ret` reads every register (results, callee-saved values) — except, in a
@@ -37,6 +39,19 @@ use crate::codegen::engine::regalloc::analysis::{
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::{RegClass, RegisterModel};
 use std::collections::HashSet;
+
+/// The runtime helpers every raise calls, which the register allocator itself
+/// built (`finalize_vreg_helper`, the park's `CodeBuilder`): like a compiled
+/// MFBASIC function, each takes its inputs in argument and result registers
+/// and pinned registers only, never in an allocatable pool register, so a
+/// call to one reads every register outside the pool. Without this every
+/// raise path read every register and kept a dead pool temporary live into
+/// it (plan-171-H: a raise no longer happens to overwrite one first).
+const POOL_CLEAN_HELPERS: [&str; 3] = [
+    crate::codegen::error::constants::MAKE_ERROR_RESULT_SYMBOL,
+    crate::codegen::error::constants::PARK_ERROR_SYMBOL,
+    crate::codegen::error::constants::BUILD_ERROR_LOC_SYMBOL,
+];
 
 /// Every register: the conservative answer.
 const ALL: PhysMask = PhysMask::MAX;
@@ -198,7 +213,10 @@ fn masks(
         CodeOp::BranchLink => {
             def |= call_clobber_mask(instruction, class);
             let target = instruction.get("target").unwrap_or_default();
-            used |= if target.starts_with("_mfb_fn_") || target.starts_with("_mfb_ifn_") {
+            used |= if target.starts_with("_mfb_fn_")
+                || target.starts_with("_mfb_ifn_")
+                || POOL_CLEAN_HELPERS.contains(&target.as_str())
+            {
                 !pool
             } else {
                 ALL

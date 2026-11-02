@@ -45,6 +45,27 @@ fn a_compiled_call_reads_arguments_but_not_the_pool() {
     assert!(!live_after(&stream, 1, "x9"));
 }
 
+/// The allocator-built error helpers read their arguments, not the pool.
+#[test]
+fn an_error_helper_call_reads_arguments_but_not_the_pool() {
+    for target in [
+        "_mfb_make_error_result",
+        "_mfb_rt_park_error",
+        "_mfb_build_error_loc",
+    ] {
+        let stream = vec![
+            mov_imm("x3", "1"),
+            mov_imm("x8", "1"),
+            CodeInstruction::new("bl").field("target", target),
+            mov_imm("x3", "0"),
+            mov_imm("x8", "0"),
+            CodeInstruction::new("ret"),
+        ];
+        assert!(live_after(&stream, 1, "x3"), "{target}");
+        assert!(!live_after(&stream, 1, "x8"), "{target}");
+    }
+}
+
 /// A runtime helper or C function may read anything; so may `blr` and `svc`.
 #[test]
 fn any_other_call_reads_every_register() {
