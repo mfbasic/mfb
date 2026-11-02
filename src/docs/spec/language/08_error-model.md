@@ -275,7 +275,15 @@ a native startup failure) omits the Location line.
 
 Every failed worker reports before publishing its result and freeing its arena,
 even when its parent later handles that result. Its failure does not itself exit
-the process. The main thread reports separately if its own entry fails. Reports
+the process. The one exception is a worker that finishes after the process began
+exiting: the main thread's entry leaving by any path (returning, failing, or
+`os::exit` anywhere) marks the process exiting before its cleanups drop a `Thread`
+handle, and a worker that reaches its report after the mark — the drop's own
+cancellation, typically `ErrInterrupted` from a blocked `thread::receive` — ends
+without one. A worker that failed before the mark has already reported. The mark is
+set before the drop takes the worker's control-block lock and read under that lock,
+so a worker cancelled by an exit's drop never reports, at any load.
+[[src/codegen/engine/control/builder_exits.rs:emit_thread_exit_mark]] The main thread reports separately if its own entry fails. Reports
 are emitted at failure time, not collected at process shutdown. Errors handled
 within a thread and successful thread exits produce no report. Complete reports
 are serialized by the thread-table lock in programs that start workers; their

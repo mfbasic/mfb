@@ -283,6 +283,14 @@ impl crate::codegen::builtins::TypeKinds for TypeModel {
     }
 }
 
+/// bug-1142: [`TypeModel::thread_exit_entry`] — the entry's symbol when the module
+/// starts a thread (the same gate as the thread table, `_mfb_rt_thread_thread_start`).
+fn thread_exit_entry(module: &NirModule) -> Option<String> {
+    let entry = module.entry.as_ref()?;
+    crate::codegen::engine::analysis::module_analysis::module_uses_call(module, "thread.start")
+        .then(|| crate::target::shared::nir::function_symbol(&entry.name))
+}
+
 impl TypeModel {
     pub(crate) fn empty() -> Self {
         Self {
@@ -299,6 +307,7 @@ impl TypeModel {
             resource_closers: HashMap::new(),
             graph_drop_kinds: Vec::new(),
             closure_capture_types: Vec::new(),
+            thread_exit_entry: None,
         }
     }
 
@@ -342,6 +351,7 @@ impl TypeModel {
             crate::codegen::collection::layout::graph_drop_kind_names(&model, module);
         model.closure_capture_types =
             crate::codegen::resource::closure_carry::closure_capture_types(&model, module);
+        model.thread_exit_entry = thread_exit_entry(module);
         Ok(model)
     }
 
@@ -537,6 +547,7 @@ impl TypeModel {
             resource_closers,
             graph_drop_kinds: Vec::new(),
             closure_capture_types: Vec::new(),
+            thread_exit_entry: None,
         })
     }
 
@@ -737,6 +748,7 @@ impl TypeModel {
             crate::codegen::collection::layout::graph_drop_kind_names(&model, module);
         model.closure_capture_types =
             crate::codegen::resource::closure_carry::closure_capture_types(&model, module);
+        model.thread_exit_entry = thread_exit_entry(module);
         Ok(model)
     }
 

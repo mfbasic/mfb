@@ -177,6 +177,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
             spec.seed_presentation_mode_offset,
             spec.debug_features,
             spec.arena_cap_init,
+            spec.thread_exit_mark,
         )
     }
 

@@ -46,6 +46,7 @@ fn lower_entry(
         Some(8),
         crate::codegen::debug::DEBUG_FEATURES,
         true,
+        true,
     )
 }
 

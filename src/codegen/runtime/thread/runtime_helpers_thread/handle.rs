@@ -374,7 +374,7 @@ pub(crate) fn lower_thread_finish(
     platform: &dyn CodegenPlatform,
 ) -> Result<CodeFunction, String> {
     let symbol = THREAD_FINISH_SYMBOL;
-    const LOCALS: usize = 80;
+    const LOCALS: usize = 88;
     const BLOCK: usize = 8;
     const TAG: usize = 16;
     const VALUE: usize = 24;
@@ -386,6 +386,8 @@ pub(crate) fn lower_thread_finish(
     const ARENA: usize = 56;
     const SAVED_ARENA: usize = 64;
     const COPY: usize = 72;
+    // bug-1142: the process-exiting flag, read under the block lock.
+    const EXITING: usize = 80;
     let result_closed = format!("{symbol}_result_closed");
     let result_store = format!("{symbol}_result_store");
     let error_copy = format!("{symbol}_error_copy");
@@ -460,13 +462,37 @@ pub(crate) fn lower_thread_finish(
     ctx.instructions.push(abi::label(&not_program_exit));
     if program_shutdown {
         // Report only an error escaping this worker's entry, not a handled
-        // raise. Run before either block locking or result copying: the source
-        // is still alive even if the parent has already dropped its handle.
+        // raise. Run before result copying, and with no lock held (the report
+        // takes the table lock): the source is still alive even if the parent has
+        // already dropped its handle.
+        //
+        // bug-1142: not once the process is exiting. Its exit marks the thread table
+        // (`THREAD_TABLE_EXITING`) before it drops a `Thread` handle, so a worker
+        // that drop cancelled ends quietly instead of reporting the interruption.
+        // Read under the block lock: the drop took it after the mark.
         let reported = format!("{symbol}_error_reported");
         ctx.instructions.extend([
             abi::load_u64(r.v9, abi::stack_pointer(), TAG),
             abi::compare_immediate(r.v9, RESULT_OK_TAG),
             abi::branch_eq(&reported),
+        ]);
+        emit_block_lock(&mut ctx, BLOCK)?;
+        push_symbol_address(
+            symbol,
+            THREAD_TABLE_SYMBOL,
+            &r.v9,
+            ctx.instructions,
+            ctx.relocations,
+        );
+        ctx.instructions.extend([
+            abi::load_u64(&r.v9, &r.v9, THREAD_TABLE_EXITING),
+            abi::store_u64(&r.v9, abi::stack_pointer(), EXITING),
+        ]);
+        emit_block_unlock(&mut ctx, BLOCK)?;
+        ctx.instructions.extend([
+            abi::load_u64(&r.v9, abi::stack_pointer(), EXITING),
+            abi::compare_immediate(&r.v9, "0"),
+            abi::branch_ne(&reported),
             abi::load_u64(abi::c_arg(0), abi::stack_pointer(), BLOCK),
             abi::load_u64(abi::c_arg(1), abi::stack_pointer(), VALUE),
             abi::load_u64(abi::c_arg(2), abi::stack_pointer(), MESSAGE),

@@ -1560,4 +1560,9 @@ pub(crate) struct TypeModel {
     /// references at all — and which kinds. Empty for nearly every program, which
     /// then lowers exactly as before.
     pub(crate) closure_capture_types: Vec<ParameterType>,
+    /// bug-1142: the program entry's symbol when the program starts threads, else
+    /// `None`. Every exit path of that function — and every `os::exit` — marks the
+    /// process exiting before its cleanups drop a `Thread` handle, so a worker that
+    /// the drop cancels finishes without reporting (`emit_thread_exit_mark`).
+    pub(crate) thread_exit_entry: Option<String>,
 }
