@@ -145,6 +145,29 @@ impl<'a> Walker<'a> {
                         self.current_line,
                     );
                 }
+                // TYPE_UNKNOWN_FIELD, the by-field constructor form (bug-1250):
+                // every name must be a field of the record, the question a `.`
+                // read and a `WITH` update ask. Lowering places the named values
+                // into field order, so the IR carries no names and a stray one is
+                // gone. Asked of every name, before arity: naming every real
+                // field as well leaves no arity error to catch it.
+                let (record_type, fields) = lower::constructor_fields(type_, &self.context);
+                if let Some(fields) = fields {
+                    for argument in arguments {
+                        if let HirConstructorArg::Named { name, line, .. } = argument {
+                            if !fields.iter().any(|field| &field.name == name) {
+                                self.emit(
+                                    "TYPE_UNKNOWN_FIELD",
+                                    format!(
+                                        "record `{}` has no member `{name}`.",
+                                        record_type.name()
+                                    ),
+                                    *line,
+                                );
+                            }
+                        }
+                    }
+                }
                 // TYPE_DUPLICATE_FIELD, the constructor form: lowering reorders
                 // the named arguments into field order (the last spelling of a
                 // repeated field wins), so the IR holds one value per field and

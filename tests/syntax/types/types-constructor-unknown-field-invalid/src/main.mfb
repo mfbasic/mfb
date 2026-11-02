@@ -1,0 +1,22 @@
+' bug-1250: a by-field constructor names only fields the record has. A stray
+' name is TYPE_UNKNOWN_FIELD at the constructor, the question a `.` read and a
+' WITH update ask, whether or not every real field is also named.
+TYPE Pt
+  x AS Integer
+  y AS Integer
+END TYPE
+
+TYPE Sq
+  side AS Integer
+END TYPE
+
+UNION Shape
+  Sq
+END UNION
+
+FUNC main AS Integer
+  LET a AS Pt = Pt[x := 1, y := 2, z := 3]
+  LET b AS Pt = Pt[x := 1, w := 4]
+  LET s AS Shape = Sq[side := 2, angle := 5]
+  RETURN a.x + b.x
+END FUNC

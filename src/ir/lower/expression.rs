@@ -845,19 +845,7 @@ fn lower_expression_unwrapped(
             type_: constructor_type,
             arguments,
         } => {
-            // plan-111-B: `canonical_import_type` rewrites the import ALIAS on
-            // the head nominal STRUCTURALLY, so the result needs no
-            // re-classification — the name-domain form had to render, edit the
-            // spelling and `parse` it back so a user generic came out a `UserOf`
-            // rather than an opaque nominal.
-            let canonical_type = canonical_import_type(constructor_type, context);
-            let fields = context
-                .type_index
-                .records
-                .get(&canonical_type)
-                .or_else(|| context.type_index.records.get(constructor_type))
-                .or_else(|| context.type_index.variant_fields.get(&canonical_type))
-                .or_else(|| context.type_index.variant_fields.get(constructor_type));
+            let (canonical_type, fields) = constructor_fields(constructor_type, context);
             let (args, omitted) =
                 lower_constructor_args(&canonical_type, arguments, fields, locals, context);
             IrValue::Constructor {

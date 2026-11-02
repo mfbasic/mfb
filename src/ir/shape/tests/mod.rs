@@ -4,6 +4,7 @@ use crate::ir::IrOp;
 
 mod builtin_callbacks;
 mod comparability;
+mod constructor_fields;
 mod export_surface;
 mod generic_literal_args;
 mod instantiated_bodies;

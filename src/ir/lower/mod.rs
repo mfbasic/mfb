@@ -38,6 +38,7 @@ use trap_hoist::*;
 use typing::*;
 // `ir::tests` (`type_inference_and_named_arguments.rs`) reaches `default_kind` as `lower::default_kind`.
 pub(crate) use captures::lambda_captured_names;
+pub(super) use construct::constructor_fields;
 #[cfg(test)]
 pub(super) use decls::default_kind;
 pub(super) use literal_retype::literal_retyped_argument_types;
