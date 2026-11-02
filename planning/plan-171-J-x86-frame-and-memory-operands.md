@@ -1,6 +1,6 @@
 # plan-171-J: x86-64 frame layout and memory operands
 
-Last updated: 2026-10-21
+Last updated: 2026-11-01
 Effort: large (3h–1d)
 Depends on: plan-171-I (the register pool changes every spill this letter
 orders and folds; its measurements are taken after I)
@@ -262,7 +262,7 @@ like the existing `mov` coalescing.
 Acceptance: §2 has the post-I table.
   Check: `grep -c 'post-I' planning/plan-171-J-*.md` → ≥ 2 (est. 20 min).
   Result: 9.
-Commit: —
+Commit: `506caed49`
 
 ### Phase 2 — `lea` add and two-address preference
 
@@ -280,11 +280,18 @@ Commit: —
       (`two_address_pair`), so every interference check applies;
       `regalloc/tests/two_address.rs` (also: `-O0` takes no preference).
       `cargo test --bin mfb -- regalloc::` → 46 passed.
-- [ ] Golden re-baseline (x86 only, plan-171-A Phase 3's procedure).
+- [x] Golden re-baseline (x86 only, plan-171-A Phase 3's procedure).
+      Done once for Phases 2–4 together (the parent's "gate once at the end"):
+      `4ac851abd` (84 `.ncodesum`, `linux-x86_64`/`windows-x86_64` only) and
+      `ace5d5a8f` (10 more after Correction 6's refinement), each classified
+      against the start compiler (Corrections 9).
 
 Acceptance: three-operand `add` is `lea`; the extra-`mov` census count falls.
   Check: `cargo test --bin mfb x86_64::encode regalloc::` → pass (est. 4 min); census extra-`mov` count < the post-I count.
-Commit: —
+  Result: the `--bin mfb` suite passes (Corrections 9); `x86_alu3_mov`
+  113,722 → 48,002 (`linux-x86_64`) and 113,509 → 54,075 (`windows-x86_64`),
+  and each `add` among them (37,767 / 44,077) is now one `lea`.
+Commit: `b847b37ed` (with Phase 3's code), goldens `4ac851abd`, `ace5d5a8f`
 
 ### Phase 3 — combine rules R1, R2, R3, R7
 
@@ -311,12 +318,14 @@ Commit: —
       none at `-O0`. (Also `windows-x86_64`, and no `_mem` op on
       `linux-aarch64`.) `cargo test --release --test rt_codegen_forms
       x86_memory_operands` → 1 passed.
-- [ ] Golden re-baseline (x86 only).
+- [x] Golden re-baseline (x86 only). (Phase 2's, `4ac851abd`.)
 
 Acceptance: the rules fire on x86 only; outputs unchanged.
   Check: `cargo test --bin mfb opt2::combine x86_64::encode` → pass (est. 4 min);
   `cargo test --release --test rt_codegen_forms x86_memory_operands` → pass (est. 2 min).
-Commit: —
+  Result: both pass; no AArch64/riscv64 golden moved (`artifact-gate … all`
+  → 0 diffs after the x86 re-baseline); box 206 and 2227 below.
+Commit: `b847b37ed`, `ef723ea76` (x86 rules last), fixtures `a12608dca`
 
 ### Phase 4 — frame order (largest blast radius)
 
@@ -346,16 +355,35 @@ Commit: —
       x86 execution is the box runs below).
 - [x] Census: disp ≤ 127 share before/after, recorded in Corrections.
       (Corrections 5.)
-- [ ] Golden re-baseline (x86 only).
-- [ ] Runtime: `linux-runtime-proof.sh` on 2227 and 2228; box 206 fixtures and
-      plan-169-C's backtrace check.
+- [x] Golden re-baseline (x86 only). (`4ac851abd`, `ace5d5a8f`.)
+- [~] Runtime: `linux-runtime-proof.sh` on 2227 and 2228; box 206 fixtures and
+      plan-169-C's backtrace check. Done, final compiler (`970380fe5`):
+      2227 (musl), `FILTER=rt-behavior/<g>/` for memory, collections,
+      functions, arena → 2+75+36+11 = 124 passed, 0 failed
+      (`/tmp/171j/linux-proof.sh`). Box 206: all 740 runnable rt-behavior
+      fixtures built by the start and final compilers (`/tmp/171j/winbuild.sh`)
+      and run on the box (`run.ps1`: empty stdin, 90 s cap; stdout, stderr and
+      exit compared with `Thread: 0x…` and the `base\`/`new\` path
+      normalized): 734 identical; the other 6 identical on 5 sequential reruns
+      each (`rerun.ps1`), except `threads/thread-main-poll` (prints `go` in
+      23/25 base runs and 24/25 new) and `threads/thread-worker-state-send-rt`,
+      which vary under both (plan-169-C saw the latter). gdb: 20 of 20 attaches
+      to `examples/debug` (`--debug -O1`, `attach20.ps1`) reach `_main` then
+      only `KERNEL32`/`ntdll` frames (`judge.py`); a breakpoint inside the
+      `smulh` expansion (`isPrime+0x58`, between its slot saves and restores)
+      gives the same chain under gdb and StackWalk64 (`win.ps1`). The first
+      run of this box check found Correction 6. Remaining: 2228 (glibc) and
+      the full 2227 corpus, deferred to the parent's batch gate (owner
+      directive 2026-10-31).
 
 Acceptance: frames are ordered on x86 at `-O1`; outputs and Win64 backtraces
 unchanged.
   Check: `cargo test --bin mfb vreg_frame` → pass (est. 2 min);
   `linux-runtime-proof.sh … 2227` and `… 2228` → 0 mismatches (est. 60–120 min each, emulated — the only Linux x86 execution);
   box 206 → pass (est. 30 min).
-Commit: —
+  Result: `cargo test --bin mfb -- vreg_frame` → 40 passed; 2227 and 206 as
+  above (2228 deferred).
+Commit: `4cd6c4b09`, `ef723ea76` + `970380fe5` (Correction 6), docs `710b9a0b5`
 
 ### Phase 5 — spec and docs
 
@@ -378,7 +406,7 @@ Acceptance: specs and catalog render.
   Check: `cargo test --bin mfb spec` → pass (est. 2 min); `target/release/mfb man optimizations | grep -c 'Frame layout by use'` → 1.
   Result: `cargo test --bin mfb -- spec catalog optimizer::` → 592 passed;
   the `man optimizations` count → 1.
-Commit: —
+Commit: `1d87e8b16`, `710b9a0b5`
 
 ## Validation Plan
 
@@ -388,7 +416,7 @@ Commit: —
 - Coverage: each rule's counter is non-zero on its fixture (`mfb build -vv`).
 - Runtime proof: 2227, 2228, box 206. AArch64/riscv64 byte-identical
   (`artifact-gate.sh … all` shows diffs only in x86 goldens).
-- Final gate (once, after Phase 5): `cargo test --no-fail-fast > /tmp/171j.log 2>&1; echo EXIT=$?` → `EXIT=0`, `grep -c '^failures:' /tmp/171j.log` → 0 (est. 60–90 min).
+- Final gate (once, after Phase 5): `cargo test --no-fail-fast > /tmp/171j.log 2>&1; echo EXIT=$?` → `EXIT=0`, `grep -c '^failures:' /tmp/171j.log` → 0 (est. 60–90 min). (Replaced by the parent's gate list, Corrections 10.)
 
 ## Decisions (owner, 2026-10-21)
 
@@ -424,22 +452,29 @@ Commit: —
    frame can grow by alignment padding (`frame-order`'s `heavy`: `sub_sp`
    5144 → 5160).
 5. **Census after (Phase 2–4 measures)**, the whole corpus, final compiler
-   (`JOBS=4 bash tools/ncode-census/ncode-census.sh /tmp/171j-mfb-new <target>
-   /tmp/171j-census-new-<lx|wx>.tsv`), against the post-I table:
+   (`970380fe5`; `JOBS=3 bash tools/ncode-census/ncode-census.sh
+   /tmp/171j-mfb-final4 <target> /tmp/171j-census-f4-<lx|wx>.tsv`), against
+   the post-I table:
 
    | What | `linux-x86_64` before → after | `windows-x86_64` before → after |
    |---|---|---|
-   | instructions | 23,610,869 → 22,969,298 (−2.7 %) | 23,904,464 → 23,219,544 (−2.9 %) |
-   | `rsp` loads/stores at disp ≤ 127 (share of all `rsp` loads/stores) | 555,924 (10.3 %) → 1,236,613 (25.1 %) | 436,488 (7.8 %) → 792,329 (15.5 %) |
-   | `rsp` loads/stores at disp > 1023 | 3,712,150 → 2,256,310 | 3,847,064 → 2,352,163 |
+   | instructions | 23,610,869 → 22,969,298 (−2.7 %) | 23,904,464 → 23,219,136 (−2.9 %) |
+   | `rsp` loads/stores at disp ≤ 127 (share of all `rsp` loads/stores) | 555,924 (10.3 %) → 614,695 (12.5 %) | 436,488 (7.8 %) → 434,104 (8.5 %) |
+   | `rsp` loads/stores at disp > 1023 | 3,712,150 → 3,073,342 | 3,847,064 → 3,185,707 |
+   | all `rsp` loads/stores | 5,371,904 → 4,934,268 | 5,573,516 → 5,105,689 |
    | three-operand ALU sites (`x86_alu3_mov`; an `add` one is a `lea` after) | 113,722 → 48,002 | 113,509 → 54,075 |
-   | `*_mem` ops formed (R7) | 0 → 571,791 | 0 → 634,447 |
+   | `*_mem` ops formed (R7) | 0 → 571,767 | 0 → 634,447 |
    | `add_shift` (R3 `lea`) | 0 → 16,536 | 0 → 17,191 |
    | `_idx` accesses (R2) | 0 → 29,694 | 0 → 7,913 |
 
-   The `rsp` totals fall (5.37 M → 4.93 M on Linux) because R7 turns reloads
-   into memory operands, which the `rsp_disp_*` metrics (loads and stores
-   only) do not count. The ≤ 127 share is static, not weighted by loop depth.
+   The `rsp` totals fall because R7 turns reloads into memory operands, which
+   the `rsp_disp_*` metrics (loads and stores only) do not count. The ≤ 127
+   share is static, not weighted by loop depth, and far below §2's simulated
+   upper bound (113,985 of 306,886 in pre-I `sorts`): Correction 6 keeps every
+   builder object run of a function that forms any address from `sp` in one
+   block, and most do (`sorts`: 24,014 → 23,977 at ≤ 127, while splitting
+   every slot gave 37,718 and broke a program). The far end moves most:
+   > 1023 falls 17 % on both targets.
 6. **§4.1's movable set was wrong: builder objects may not be separated.**
    With every `stack_slots` entry its own object,
    `tests/rt-behavior/memory/closure-capture-resource-append-rt` printed
@@ -482,6 +517,46 @@ Commit: —
    rewrites `add t, b, i; ldr_u8 x, [t]` into `ldr_u8_idx x, [b, i]` — the
    same width at the same address (`combine/addressing.rs:register_offset`).
    The test now counts an indexed load as a load of its width.
+9. **Goldens and gates, once at the end** (owner directive: work, then gate
+   once). `bash scripts/artifact-gate.sh target/release/mfb all` on the
+   final compiler first showed 84 diffs, every one a `linux-x86_64` or
+   `windows-x86_64` `.ncodesum` (`grep ^DIFF`), none on another target. Each
+   was classified against the start compiler `c2c2cea1f`
+   (`/tmp/171d-tools/classify.sh` per fixture, `/tmp/171j/classify3.txt`): the
+   op deltas are only this plan's forms (`add`/`ldr_u64`/`lsl_imm`/`add_imm`/
+   access → `*_mem`, `add_shift`, `*_idx`; `mov` from the two-address
+   coloring), plus labels of the shared-exit row (its tails changed:
+   `compress _treeRle` loses `shared_exit_13`, canvas `geoBuild` gains one)
+   and one more `tbz` the bit-test row formed where coloring left its shape;
+   frame order moves offsets only. Regenerated with
+   `scripts/regen-native-goldens.sh` (`4ac851abd`, then 10 more in
+   `ace5d5a8f`, op deltas empty against the previous compiler); then the
+   gate → `1748 tests, 1979 build(s), 2484 golden(s) checked, 0 diff(s)`.
+   `bash scripts/test-accept.sh <final mfb> /tmp/171j/accept4` →
+   `acceptance tests passed (1783 test(s) ran)`. `cargo test --bin mfb` →
+   `6492 passed; 0 failed; 5 ignored`. `bash scripts/test-fast.sh --test
+   rt_codegen_forms --test rt_regalloc_levels_agree --test codegen_win64_*
+   (5) --test file_size_budget` → `test-fast: ok` (after `4d143789c`: two
+   plan-171-G checks in `rt_codegen_forms` asserted no combined form on x86;
+   four points in that commit). `bash tools/x86-pool-check/run.sh` →
+   `599052 runs, 0 wrong`.
+10. **The Validation Plan's final gate (`cargo test --no-fail-fast`, the whole
+    package) is replaced** by the parent's gate list (test-fast, `--bin mfb`,
+    the targeted tests, the artifact gate, the full acceptance run) plus every
+    integration test that names an x86 target (62 binaries,
+    `/tmp/171j/x86tests-reg.txt`); the owner's directive forbids the
+    workspace/full tiers here. The benchmark and 2228/full-2227 runs are the
+    parent's batch gate (owner directive 2026-10-31). Those 62 binaries
+    (`cargo test --release --no-fail-fast --test …`): 59 pass; 4 tests in 3
+    fail — `cli_win_app_term_fidelity::windows_app_mode_draw_text_shares_
+    the_io_write_cluster_walk`, `codegen_helper_scratch_release::every_tcp_
+    helper_releases_the_host_it_marshalled` and `…every_openssl_tls_helper_
+    releases_what_it_marshalled`, `codegen_return_interior_temp_drop::the_
+    cleanup_bearing_return_path_frees_its_interior_block_too` — and the same
+    four fail in the start tree (`/tmp/171j-base`, `c2c2cea1f`, same
+    command), so they predate this letter (they count call sites and exit
+    paths, the shape plan-171-H's shared-exit row changes; the parent's
+    171-H reconciliation owns them).
 
 ## Summary
 
@@ -490,3 +565,12 @@ the range plan-171-K's 1-byte displacements reach (45,323 → at most 113,985
 accesses in `sorts`). The memory-operand rules remove 8,479 reloads and 2,910
 address instructions. `lea` and the two-address preference remove most of the
 5,209 extra `mov`s.
+
+**As executed (2026-11-01).** The memory-operand rules and `lea` carried the
+letter: on the 57-project corpus R7 folded 571,767 reloads into `*_mem` ops on
+`linux-x86_64` (634,447 on `windows-x86_64`), R3 formed 16,536 `lea`
+shift-adds, R2 29,694 indexed accesses, every three-operand `add` is one
+`lea`, and the instruction count fell 2.7 % / 2.9 %. Frame order is safe only
+with builder object runs moved whole (Correction 6), so it moved less than the
+simulation promised: ≤ 127 share 10.3 % → 12.5 % (`linux-x86_64`), and the
+accesses past 1023 bytes fell 17 % on both targets (Corrections 5).
