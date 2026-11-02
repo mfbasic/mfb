@@ -127,8 +127,8 @@ fn emit_read_file(
     // Marshal the path to UTF-16 for CreateFileW.
     emit_wide_cstring(symbol, path_off, wide_off, alloc_fail, imports, platform, ins, rel)?;
     ins.extend([
-        abi::load_u64(&wide.pointer, abi::stack_pointer(), wide_off),
-        abi::move_immediate(&wide.size, "Integer", &WIDE_CSTRING_BYTES.to_string()),
+        abi::load_u64(wide.pointer, abi::stack_pointer(), wide_off),
+        abi::move_immediate(wide.size, "Integer", &WIDE_CSTRING_BYTES.to_string()),
     ]);
     // Allocate the 64 KiB read buffer.
     ins.extend([
@@ -138,8 +138,8 @@ fn emit_read_file(
     emit_alloc(symbol, ins, rel, alloc_fail);
     ins.extend([
         abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), buf_off),
-        abi::move_register(&buf.pointer, abi::mfb_return(1)),
-        abi::move_immediate(&buf.size, "Integer", &PEM_BUFFER_BYTES.to_string()),
+        abi::move_register(buf.pointer, abi::mfb_return(1)),
+        abi::move_immediate(buf.size, "Integer", &PEM_BUFFER_BYTES.to_string()),
     ]);
     // CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
     //   FILE_ATTRIBUTE_NORMAL, NULL).
@@ -175,13 +175,13 @@ fn emit_read_file(
     // CloseHandle(hFile) before judging the read, so a failed or empty read does
     // not leak the handle (bug-1150).
     ins.extend([
-        abi::move_register(&read_ok, abi::return_register()),
+        abi::move_register(read_ok, abi::return_register()),
         abi::load_u64(abi::return_register(), abi::stack_pointer(), hfile_off),
     ]);
     win_call(symbol, "CloseHandle", 1, false, imports, platform, ins, rel)?;
     let read_done = format!("{symbol}_{tag}_read_done");
     ins.extend([
-        abi::compare_immediate(&read_ok, "0"),
+        abi::compare_immediate(read_ok, "0"),
         abi::branch_eq(fail), // BOOL FALSE
         abi::load_u64(&v10, abi::stack_pointer(), work_off),
         abi::load_u32(&v11, &v10, stl::BYTESRD),
@@ -226,8 +226,8 @@ fn emit_pem_to_der(
     emit_alloc(symbol, ins, rel, alloc_fail);
     ins.extend([
         abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), der_off),
-        abi::move_register(&der.pointer, abi::mfb_return(1)),
-        abi::move_immediate(&der.size, "Integer", &PEM_BUFFER_BYTES.to_string()),
+        abi::move_register(der.pointer, abi::mfb_return(1)),
+        abi::move_immediate(der.size, "Integer", &PEM_BUFFER_BYTES.to_string()),
     ]);
     // Seed the in/out capacity DWORD with the buffer size.
     ins.extend([
@@ -517,9 +517,9 @@ pub(crate) fn lower_tls_listen(
     emit_alloc(symbol, &mut ins, &mut rel, &tls_fail_fd);
     ins.extend([
         abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), WORK),
-        abi::move_register(&work_scratch_until_the_listener_owns_it.pointer, abi::mfb_return(1)),
+        abi::move_register(work_scratch_until_the_listener_owns_it.pointer, abi::mfb_return(1)),
         abi::move_immediate(
-            &work_scratch_until_the_listener_owns_it.size,
+            work_scratch_until_the_listener_owns_it.size,
             "Integer",
             &stl::SIZE.to_string(),
         ),
@@ -614,7 +614,7 @@ pub(crate) fn lower_tls_listen(
     emit_alloc(symbol, &mut ins, &mut rel, &tls_fail_fd);
     ins.extend([
         // The record owns the WORK block from here on; `closeListener` frees it.
-        abi::move_immediate(&work_scratch_until_the_listener_owns_it.pointer, "Integer", "0"),
+        abi::move_immediate(work_scratch_until_the_listener_owns_it.pointer, "Integer", "0"),
         abi::move_immediate(&v9, "Integer", RESOURCE_TAG_TLS_LISTENER),
         abi::store_u64(&v9, abi::mfb_return(1), RESOURCE_OFFSET_TAG),
         // bug-755: a fresh record is unowned until a binding claims it.
