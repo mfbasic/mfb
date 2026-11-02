@@ -243,3 +243,25 @@ fn cleanup_tails_grow_linearly_with_fallible_statements() {
         );
     }
 }
+
+/// bug-1280: logical-immediate combining (Level 1) builds its SSA overlay only
+/// for the masks it asks about.
+///
+/// The full overlay gives every variable live across the function — each
+/// handler's promoted cleanup slot — a phi at nearly every join, so its size was
+/// `variables × joins`: at 300 handlers the row alone took 589 s and the build
+/// peaked at 1.81 GB, against 0.26 GB with the overlay tracking only masks and
+/// their copies. The bound sits between the two.
+#[cfg(unix)]
+#[test]
+fn logical_immediate_combining_memory_is_linear_in_the_function() {
+    const BOUND: u64 = 600 * 1024 * 1024;
+    let project = temp_project("logimm_memory_bound", &many_handlers_source(300));
+    let peak = build_peak_rss(&project, &["-O1"]);
+    assert!(
+        peak < BOUND,
+        "building 300 inline-TRAP handlers in one function at -O1 peaked at {} MB, bound {} MB",
+        peak / (1024 * 1024),
+        BOUND / (1024 * 1024)
+    );
+}
