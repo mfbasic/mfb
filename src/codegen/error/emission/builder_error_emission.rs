@@ -120,6 +120,14 @@ impl CodeBuilder<'_> {
         code: &str,
         message: &str,
     ) -> Result<(), String> {
+        // plan-171-H: where the shared-exit row runs (Level 1, AArch64 and
+        // x86-64), the code goes straight to its argument register, after the
+        // location (`emit_error_return`).
+        if crate::optimizer::level_enabled(1)
+            && crate::optimizer::opt2::shared_exit::min_length().is_some()
+        {
+            return self.emit_error_return(RaisedCode::Immediate(code), message);
+        }
         let code_register = self.allocate_register();
         self.emit(abi::move_immediate(&code_register, "Integer", code));
         self.emit_error_register_return(&code_register, message)
@@ -692,6 +700,10 @@ impl CodeBuilder<'_> {
         code_register: impl Into<abi::Reg>,
         message: &str,
     ) -> Result<(), String> {
+        self.emit_error_return(RaisedCode::Register(code_register.into()), message)
+    }
+
+    fn emit_error_return(&mut self, code: RaisedCode<'_>, message: &str) -> Result<(), String> {
         // plan-64-I: inside an inline `TRAP` whose error is provably unused
         // (`raw_result_discard_error`), skip the entire error assembly — no
         // `_mfb_make_error_result` (ErrorLoc + message), no parked `Error`
@@ -714,7 +726,16 @@ impl CodeBuilder<'_> {
         // inputs and calls. Move the code to its arg slot (x3) first — the code
         // may currently live in one of the other arg registers (the allocation
         // path passes it in x0), so set it before x1/x2/x4/x0 are overwritten.
-        self.emit(abi::move_register(abi::c_arg(3), code_register));
+        //
+        // A constant code (Level 1) is loaded after the line and column
+        // instead (plan-171-H): the arguments then run from the most
+        // site-specific to the least — location, code and message, file — so
+        // the shared-exit row (`optimizer::opt2::shared_exit`) keeps one copy
+        // per function of everything from the code on for every site raising
+        // the same error, and each site keeps only its two location loads.
+        if let RaisedCode::Register(code_register) = &code {
+            self.emit(abi::move_register(abi::c_arg(3), code_register.clone()));
+        }
         self.emit(abi::move_immediate(
             abi::c_arg(1),
             "Integer",
@@ -725,6 +746,9 @@ impl CodeBuilder<'_> {
             "Integer",
             &self.current_loc.column.to_string(),
         ));
+        if let RaisedCode::Immediate(code) = code {
+            self.emit(abi::move_immediate(abi::c_arg(3), "Integer", code));
+        }
         self.emit_load_string_address_into(abi::c_arg(4), message)?;
         // x0 = filename String pointer (empty String when the file is unknown).
         let filename = self.error_filename();
@@ -1338,3 +1362,12 @@ impl CodeBuilder<'_> {
 
 #[cfg(test)]
 mod tests;
+
+/// The code an error raise passes `_mfb_make_error_result`.
+enum RaisedCode<'a> {
+    /// Held in a register (moved to the code argument first, before the other
+    /// argument loads can overwrite it).
+    Register(abi::Reg),
+    /// A constant, loaded straight into the code argument.
+    Immediate(&'a str),
+}
