@@ -137,7 +137,12 @@ impl CodeInstruction {
             CodeOp::AddCarry => &["dst", "carry_out", "lhs", "rhs", "carry_in"],
             CodeOp::SubBorrow => &["dst", "borrow_out", "lhs", "rhs", "borrow_in"],
             CodeOp::LslImm | CodeOp::LsrImm | CodeOp::AsrImm => &["dst", "src", "shift"],
-            CodeOp::AddImm | CodeOp::SubImm | CodeOp::AndImm | CodeOp::OrrImm | CodeOp::EorImm => {
+            CodeOp::AddImm
+            | CodeOp::AddsImm
+            | CodeOp::SubImm
+            | CodeOp::AndImm
+            | CodeOp::OrrImm
+            | CodeOp::EorImm => {
                 &["dst", "src", "imm"]
             }
             CodeOp::SubSp | CodeOp::AddSp => &["imm"],
@@ -178,6 +183,7 @@ impl CodeInstruction {
             | CodeOp::BranchVs
             | CodeOp::BranchHi
             | CodeOp::BranchLo
+            | CodeOp::BranchHs
             | CodeOp::BranchMi
             | CodeOp::BranchLs
             | CodeOp::X86Jae

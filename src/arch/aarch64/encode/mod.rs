@@ -20,6 +20,12 @@ use emitter::Encoder;
 // ±1 MiB compiles (via a trampoline) instead of being rejected.
 pub(crate) use relax::relax_conditional_branches;
 
+/// plan-188-B: whether `ADDS Xd, Xn, #imm` carries `imm` in one instruction
+/// (`imm12`, optionally `LSL #12`) — `Backend::adds_imm_encodable`.
+pub(crate) fn add_sub_immediate_encodable(imm: u64) -> bool {
+    sizing::encode_add_sub_imm(imm).is_some()
+}
+
 // The sizing helper the shared driver reaches via the trait; the encoder unit
 // tests also call it bare through `use super::*` (bug-341-B1).
 #[cfg(test)]

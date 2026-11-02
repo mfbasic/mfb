@@ -409,6 +409,30 @@ impl Encoder {
         )
     }
 
+    /// plan-188-B: `ADDS Xd, Xn, #imm12{, LSL #12}` (`0xb1000000`). One
+    /// instruction or none: unlike `add_imm` the flags must be the whole sum's,
+    /// so an immediate that is not `imm12`/`imm12 << 12` is refused (the fusion
+    /// row asks `Backend::adds_imm_encodable` first). `Rd` = 31 would be XZR
+    /// (that is `cmn`), so the destination must not be `sp`.
+    pub(super) fn emit_adds_imm(&mut self, rd: u8, rn: u8, imm: u64) -> Result<(), String> {
+        let Some((imm12, shift12)) = encode_add_sub_imm(imm) else {
+            return Err(format!(
+                "AArch64 adds immediate {imm} is not a 12-bit immediate (optionally \
+                 shifted by 12)"
+            ));
+        };
+        if rd == 31 {
+            return Err("AArch64 adds immediate cannot write sp (Rd 31 is xzr)".to_string());
+        }
+        self.emit_word(
+            0xb100_0000
+                | ((u32::from(shift12)) << 22)
+                | (imm12 << 10)
+                | ((rn as u32) << 5)
+                | rd as u32,
+        )
+    }
+
     pub(super) fn emit_sub_imm(&mut self, rd: u8, rn: u8, imm: u64) -> Result<(), String> {
         if let Some((imm12, shift12)) = encode_add_sub_imm(imm) {
             return self.emit_sub_imm_chunk(rd, rn, imm12, shift12);

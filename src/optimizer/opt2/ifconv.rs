@@ -517,6 +517,7 @@ fn branch_condition(op: CodeOp) -> Option<CondCode> {
         CodeOp::BranchGt => CondCode::Gt,
         CodeOp::BranchLe => CondCode::Le,
         CodeOp::BranchLo => CondCode::Lo,
+        CodeOp::BranchHs => CondCode::Hs,
         CodeOp::BranchHi => CondCode::Hi,
         CodeOp::BranchLs => CondCode::Ls,
         _ => return None,

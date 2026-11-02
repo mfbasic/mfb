@@ -54,6 +54,16 @@ impl Backend for Riscv64Backend {
     fn has_conditional_select(&self) -> bool {
         false
     }
+
+    /// RV64GC has no flags (plan-188-B): its unsigned-wrap check is already
+    /// `add` + `bltu`, so there is nothing to fuse.
+    fn carry_set_branch(&self) -> Option<crate::arch::ops::CodeOp> {
+        None
+    }
+
+    fn adds_imm_encodable(&self, _imm: u64) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]

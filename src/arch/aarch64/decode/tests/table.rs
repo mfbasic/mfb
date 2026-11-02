@@ -390,6 +390,16 @@ pub(super) fn table() -> Vec<Case> {
             vec!["add    x0, x1, #0x12, lsl #12"],
         ),
         (
+            "adds_imm",
+            vec![("dst", "x0"), ("src", "x1"), ("imm", "16")],
+            vec!["adds   x0, x1, #0x10"],
+        ),
+        (
+            "adds_imm",
+            vec![("dst", "x0"), ("src", "x1"), ("imm", "73728")],
+            vec!["adds   x0, x1, #0x12, lsl #12"],
+        ),
+        (
             "sub_imm",
             vec![("dst", "x0"), ("src", "x1"), ("imm", "16")],
             vec!["sub    x0, x1, #0x10"],

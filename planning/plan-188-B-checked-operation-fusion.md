@@ -37,8 +37,8 @@ The family's prerequisites are in plan-188-A. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-188-A complete | `ls planning/completed/plan-188-A-* → no matches` (archived) | NOT MET (2026-10-26) |
-| plan-171 complete — B's flags liveness exists and K's final branch-form tables are in place, so the new ops are added once into the finished tables | `ls planning/plan-171-* → no matches` and `ls src/optimizer/opt2/plans/flagslive.rs` → exists | NOT MET (2026-10-26: plan-171-B is being executed) |
+| plan-188-A complete | `ls planning/completed/plan-188-A-*` → `plan-188-A-division-by-constant.md` (archived) | MET (2026-11-02) |
+| plan-171 complete — B's flags liveness exists and K's final branch-form tables are in place, so the new ops are added once into the finished tables | `ls planning/completed/plan-171-*` → A–I archived; `ls planning/plan-171-*` → J and K, both done in this tree (worktree `opts-188B`, HEAD `c7b9901d5`, which carries all of plan-171 A–K) but not yet archived — they land on main with this batch; `ls src/optimizer/opt2/plans/flagslive.rs` → exists | MET (2026-11-02: J and K complete, archival pending with this batch) |
 
 Everything below is written against the world where these hold.
 
@@ -199,15 +199,25 @@ that now contains the fused form would otherwise panic or mis-branch.
 
 ### Phase 1 — the ops
 
-- [ ] `adds_imm` and `b.hs` through §2.3's tables, the `mir_ops!` mirror list, the
+- [x] `adds_imm` and `b.hs` through §2.3's tables, the `mir_ops!` mirror list, the
       three encoders (§4.1), relaxation, `flag_preserving`, `flagslive`, and
       `Backend::adds_imm_encodable` / `Backend::carry_set_branch` /
-      `Backend::has_carry_flag` with their three impls.
-- [ ] Tests: AArch64 encoder round trip (`adds_imm` at `0`, `4095`, `4096`,
+      `Backend::has_carry_flag` with their three impls. (`flag_preserving`
+      needed no edit — Correction 2; x86 select's float `b.hs` arm added —
+      Correction 3.) `cargo build --release` → 0 warnings.
+- [x] Tests: AArch64 encoder round trip (`adds_imm` at `0`, `4095`, `4096`,
       `0xfff000`, refusal at `4097`; `b.hs` near and relaxed); x86-64 encoder
       bytes (`imm8`, `imm32`, `d ≠ s` move, `jae` short/near); riscv64 encoder
       refusal of `adds_imm`; riscv64 select of `b.hs` (int and float);
       `flagslive` unit (an `adds_imm` kills, a `b.hs` reads); emulator (§4.3).
+      Words/bytes from `clang -c` + `objdump -d`. `cargo test --bin mfb --
+      checkfuse adds_imm b_hs flagslive checked_fusion mnemonic_round_trips` →
+      35 passed; `cargo test --bin mfb -- arch::aarch64::decode
+      all_conditional_branches_patch` → 17 passed (decoder table rows for
+      `adds_imm`, `b.hs` cond 2). Emulator: `cargo test --release --test
+      rt_codegen_forms checked_op_fusion` → 2 passed (its
+      `checked_op_fusion_emulates_like_the_compare` runs fused and compare forms
+      over 2,008 operand pairs on both ABIs).
 
 Acceptance: every backend encodes or refuses the ops exactly as §4.1 says.
   Check: `cargo test --bin mfb -- adds_imm b_hs flagslive` → pass (est. 3 min);
@@ -293,7 +303,33 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **`Backend::carry_set_branch` returns `Option<CodeOp>`** and `has_carry_flag`
+   is a provided method, `carry_set_branch().is_some()`: riscv64 has no carry
+   branch to name, so `None` is its answer rather than a dummy op
+   (`src/codegen/engine/mir/mir.rs:Backend`).
+2. **`flag_preserving` needed no edit.** `b.hs` is a block terminator, so the
+   existing `op if is_block_terminator(op) => true` arm answers for it exactly as
+   for `b.lo` (a branch writes no flags; §4.1's "neither preserves" was wrong for
+   the branch), and `adds_imm` falls to the mnemonic arm (`false`).
+3. **x86-64 selection gained a float arm for `b.hs` too** (`x86_float_branch`:
+   `jp target; jae target`, the complement of `b.lo`'s ordered-only `jb`), not
+   only riscv64's: an unmapped float condition panics there, so "real on every
+   backend" needed both (`b_hs_after_a_float_compare_takes_unordered_too`).
+4. **Two tables deliberately keep `b.hs` out**, because joining them would move
+   `-O1` bytes (§3: byte identity is the gate): `shared_exit::inverse` (plan-171-H
+   inverts a skip-over test; it has no `b.lo` arm either, and a `b.lo ↔ b.hs`
+   pair would let H fire on new `-O1` sites) and `CondCode::branch_mnemonic`
+   (`Hs` stays `None`; its one caller is the loop lowering at every level — the
+   doc comment now says why).
+5. **One more guard than §4.2:** no operand of the fused add, and not the
+   compared register, may be the zero register or the stack pointer. x86-64 has
+   no zero register — `alu3` turns `add d, xzr, r` into a bare `mov` that sets no
+   flags — and AArch64 `ADDS` reads register 31 as XZR where `ADD #imm` reads
+   `sp` (`checkfuse::plain_register`, `declines_the_zero_register_and_the_stack_pointer`).
+6. **Placement.** plan-171-B's compare-and-branch row runs from
+   `machine::finish_selected` (after the last selection), not `machine::finish`;
+   the fusion row sits in `finish` after the AArch64 combine and the pairing rows
+   and before shared exits, as §4.2 intends.
 
 ## Summary
 
