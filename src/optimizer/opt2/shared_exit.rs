@@ -62,7 +62,11 @@
 //! or one that the conditional branch in front of it exactly skips (a failed
 //! call's propagation), where the test is inverted to the shared copy and the
 //! run and its branch both go. A success exit — result moves and the epilogue,
-//! behind no call — keeps its copy.
+//! behind no call — keeps its copy. A run the layout row moved to the cold
+//! tail (behind a `cold_exit_N` label, plan-188-C) is cold by construction:
+//! when it is wholly shared and nothing falls into its label, the label and
+//! the run go and the branches to the label go to the shared copy — the
+//! inverted test's zero-cost form; otherwise it becomes one `b`.
 //!
 //! **What a tail never holds**: an instruction carrying a Win64 unwind
 //! annotation (a prologue step, plan-169-A), an `sub sp`, or a pre-index
@@ -74,9 +78,12 @@
 //! It runs last in [`super::machine::finish`], after pairing and combining
 //! have fixed every exit's final text.
 
+use super::layout::COLD_EXIT_PREFIX;
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
-use crate::codegen::engine::regalloc::analysis::is_unconditional_terminator;
+use crate::codegen::engine::regalloc::analysis::{
+    is_branch_target_field, is_unconditional_terminator,
+};
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::abi;
 use std::collections::HashMap;
@@ -202,6 +209,7 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
     let mut branches: HashMap<usize, String> = HashMap::new();
     let mut inverted: HashMap<usize, (CodeOp, String)> = HashMap::new();
     let mut dropped = vec![false; instructions.len()];
+    let mut renamed: HashMap<String, String> = HashMap::new();
     let mut rewritten = 0;
     for (which, tail) in tails.iter().enumerate() {
         if tail.depth == 0 {
@@ -213,7 +221,8 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
             continue;
         }
         let start = tail.end + 1 - tail.depth;
-        let shape = match exit_shape(instructions, start, tail.end) {
+        let begin = tail.end + 1 - tail.path.len();
+        let shape = match exit_shape(instructions, begin, start, tail.end) {
             Some(shape) => shape,
             None => continue,
         };
@@ -231,6 +240,10 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
             }
             Shape::SkippedBy(op) => {
                 inverted.insert(start - 1, (op, label));
+            }
+            Shape::Relabeled(name) => {
+                dropped[start - 1] = true;
+                renamed.insert(name, label);
             }
         }
         for flag in &mut dropped[start..=tail.end] {
@@ -258,6 +271,18 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
             instructions.push(instruction);
         }
     }
+    if !renamed.is_empty() {
+        for instruction in instructions.iter_mut() {
+            for (name, value) in instruction.fields.iter_mut() {
+                if !is_branch_target_field(instruction.op, name) {
+                    continue;
+                }
+                if let Some(shared) = renamed.get(value.rendered().as_ref()) {
+                    *value = Operand::from(shared.as_str());
+                }
+            }
+        }
+    }
     rewritten
 }
 
@@ -268,6 +293,11 @@ enum Shape {
     /// The run is all the test in front of it skips (`cbz x0, ok; <run>; ok:`):
     /// the test becomes `op` (its inverse) to the shared copy, and the run goes.
     SkippedBy(CodeOp),
+    /// The run is all of a cold exit the layout row moved out of line
+    /// (`cold_exit_N: <run>`, reached only by branches to that label): the
+    /// label and the run go, and every branch to the label goes to the shared
+    /// copy instead (plan-188-C).
+    Relabeled(String),
 }
 
 /// Whether the run `start..=end` (the last instructions of a tail, the same
@@ -291,7 +321,35 @@ enum Shape {
 ///   an error, and next to a call a branch is a small part of the cost.
 ///
 /// Any other run (a success exit's result moves and epilogue) stays.
-fn exit_shape(instructions: &[CodeInstruction], start: usize, end: usize) -> Option<Shape> {
+///
+/// A tail the layout row moved to the cold tail (plan-188-C: it starts right
+/// after a `cold_exit_N` label) is cold by construction: when the shared run is
+/// all of it and nothing falls into its label, the label goes and its branches
+/// are retargeted ([`Shape::Relabeled`]) — the same zero-cost form as an
+/// inverted skipping test; otherwise its shared run becomes one `b`.
+fn exit_shape(
+    instructions: &[CodeInstruction],
+    begin: usize,
+    start: usize,
+    end: usize,
+) -> Option<Shape> {
+    let cold_label = begin
+        .checked_sub(1)
+        .map(|index| &instructions[index])
+        .filter(|label| {
+            label.op == CodeOp::Label
+                && label
+                    .get("name")
+                    .is_some_and(|name| name.starts_with(COLD_EXIT_PREFIX))
+        });
+    if let Some(label) = cold_label {
+        let entered_only_by_branches =
+            begin >= 2 && is_unconditional_terminator(instructions[begin - 2].op);
+        if start == begin && entered_only_by_branches {
+            return label.get("name").map(Shape::Relabeled);
+        }
+        return Some(Shape::Branch);
+    }
     let calls = |instruction: &CodeInstruction| {
         matches!(
             instruction.op,

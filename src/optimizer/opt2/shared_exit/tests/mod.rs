@@ -625,3 +625,56 @@ fn a_skipped_run_holding_a_call_inverts_its_test() {
     assert_eq!(out[3], "label name=ok");
     assert_eq!(out[5], "label name=shared_exit_0");
 }
+
+/// plan-188-C: two wholly shared exits the layout row moved behind
+/// `cold_exit_N` labels: the later copy stays, the earlier one's label and run
+/// go, and its branch goes to the shared copy — no `b` is added.
+#[test]
+fn a_moved_cold_exit_is_relabeled_onto_the_shared_copy() {
+    let mut lines = vec![
+        "label name=entry",
+        "cbnz register=x0 target=cold_exit_0",
+        "cbnz register=x1 target=cold_exit_1",
+        "mov_imm dst=x0 type=Integer value=7",
+        "ret",
+        "label name=cold_exit_0",
+    ];
+    lines.extend(EPILOGUE);
+    lines.push("label name=cold_exit_1");
+    lines.extend(EPILOGUE);
+    let (rewritten, out) = shared(&lines, 2);
+    assert_eq!(rewritten, 1);
+    let mut want = vec![
+        "label name=entry",
+        "cbnz register=x0 target=shared_exit_0",
+        "cbnz register=x1 target=cold_exit_1",
+        "mov_imm dst=x0 type=Integer value=7",
+        "ret",
+        "label name=cold_exit_1",
+        "label name=shared_exit_0",
+    ];
+    want.extend(EPILOGUE);
+    assert_eq!(out, want.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+}
+
+/// A moved cold exit that shares only its last instructions branches to the
+/// shared part (it is cold; the `b` costs nothing that matters).
+#[test]
+fn a_partly_shared_cold_exit_branches() {
+    let mut lines = vec![
+        "label name=entry",
+        "cbnz register=x0 target=cold_exit_0",
+        "cbnz register=x1 target=cold_exit_1",
+        "ret",
+        "label name=cold_exit_0",
+        "mov_imm dst=x0 type=Integer value=1",
+    ];
+    lines.extend(EPILOGUE);
+    lines.push("label name=cold_exit_1");
+    lines.push("mov_imm dst=x0 type=Integer value=2");
+    lines.extend(EPILOGUE);
+    let (rewritten, out) = shared(&lines, 2);
+    assert_eq!(rewritten, 1);
+    assert_eq!(out[5], "mov_imm dst=x0 type=Integer value=1");
+    assert_eq!(out[6], "b target=shared_exit_0");
+}
