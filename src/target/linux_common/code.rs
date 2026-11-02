@@ -1812,6 +1812,7 @@ mod tests {
             language_entry_symbol: "main",
             language_entry_returns: &crate::types::ParameterType::Integer,
             language_entry_accepts_args: false,
+            thread_exit_mark: false,
             global_initializer_symbol: None,
             link_init_symbol: None,
             closure_init_symbol: None,
