@@ -139,6 +139,7 @@ example programs, scratch builds). Prototype in Phase 1.
 | post-G, saved by one round of §4 as built (`census.py` `exit_tails_saved`) | 41362 (8.20%) | 144479 (16.40%) | 4620 (5.75%) | 136981 (17.29%) |
 | **after this plan** (rounds to a fixed point + Phase 4's argument order), machine instructions | 455035 (−9.83%) | 701069 (−20.41%) | 74414 (−7.44%) | 622685 (−21.41%) |
 | after this plan, `ret`s | 155 | 777 | 74 | 751 |
+| **after Correction 11** (success exits stay, skipped exits invert), machine instructions, against the row off (504495 / 880294 / 80395 / 791850) | 455159 (−9.78%) | 711224 (−19.21%) | 76083 (−5.36%) | 630817 (−20.34%) |
 
 x86-64, same programs and compilers, machine instructions post-G → after
 (`exit_tails_saved` one-round model in brackets):
@@ -147,6 +148,8 @@ x86-64, same programs and compilers, machine instructions post-G → after
 |---|---|---|---|---|
 | `linux-x86_64` | 699976 → 652509 (−6.78%) [39766] | 1074168 → 904843 (−15.76%) [136566] | 98106 → 92626 (−5.59%) [4154] | 974248 → 816927 (−16.15%) [127125] |
 | `windows-x86_64` | 700364 → 652922 (−6.77%) [39741] | 1082395 → 910610 (−15.87%) [138521] | 98855 → 93405 (−5.51%) [4124] | 983059 → 822694 (−16.31%) [129551] |
+| `linux-x86_64`, after Correction 11 (row off → on) | 699976 → 652536 (−6.78%) | 1074166 → 915233 (−14.80%) | 98106 → 94478 (−3.70%) | 974246 → 825402 (−15.28%) |
+| `windows-x86_64`, after Correction 11 (row off → on) | 700364 → 652924 (−6.77%) | 1082393 → 921257 (−14.89%) | 98855 → 95227 (−3.67%) | 983057 → 831440 (−15.42%) |
 
 The first savings row is measured on today's dumps
 (`/tmp/p171h/tool/hmerge.py`). The second row replays the same dumps with
@@ -434,7 +437,7 @@ error origins and Win64 backtraces are unchanged.
   `linux-runtime-proof.sh … 2223 linux-aarch64` → 0 mismatches (est. 25 min — the only check that executes Linux aarch64 code);
   `linux-runtime-proof.sh … 2227 linux-x86_64` → 0 mismatches (est. 60–120 min, emulated — the only Linux x86 execution);
   the plan-169-C backtrace check → every trace reaches `_main` (the only proof the Win64 unwinder accepts shared exits).
-Commit: db7c56c76 (row), 0dec4835e (raise order), 022939153 (fixtures, tests), cd6776db9 + 2c128904a (reglive, Correction 8), 5d1625ca9 + 45d972ddf (test reads, Correction 9), 26981a459 (file-size split), 5a79f1b0c (goldens)
+Commit: db7c56c76 (row), 0dec4835e (raise order), 022939153 (fixtures, tests), cd6776db9 + 2c128904a (reglive, Correction 8), 5d1625ca9 + 45d972ddf (test reads, Correction 9), 26981a459 (file-size split), 5a79f1b0c (goldens); Correction 11: 6c62a06e5 (rule, units, spec), ff636069c (rt_codegen_forms, levels-agree), 575c5d35c (goldens)
 
 ### Phase 3 — spec and docs
 
@@ -635,6 +638,86 @@ Commit: 0dec4835e (raise order), db7c56c76 (`b`-ended tails, rounds); declines r
     `builder_error_emission.rs` to 1008 code lines (`cargo test --test
     file_size_budget`: `NEW code 1008 > 1000`); the raise tail moved to
     `builder_error_emission/raise.rs` (`26981a459`, output identical).
+11. **Shared success exits cost the hot path a taken branch; they stay in
+    place, and a skipped exit inverts its test** (`6c62a06e5`). The parent's
+    A/B (macOS M2, 3 interleaved rounds × `--run 10` of the `-O1` language
+    benchmark, row min-of-mins) found `recurse fib` +25 %, `tree treewalk`
+    +30 %, `list (Fixed) sum` +73 %, `crypto sha256` +20 %. Cause, measured
+    against the same compiler with the row off (`min_length()` → `None`,
+    `/tmp/hperf/mfb-noshare`; `python3 -I /tmp/hperf/tool/cmp.py
+    /tmp/hperf/ab1 N H`, load 7–17): fib 46.154 → 55.862 ms, treewalk 12.828
+    → 16.795, sum 0.349 → 0.603, sha256 1.551 → 1.793; with the row off
+    every named row is within 4 % of the pre-H compiler except the
+    `findLastIndex` (Fixed), (Record-Fixed) and (State-Fixed) rows (+20 %,
+    gone with the rule below: placement). `-ncode`
+    of `fib` (`/tmp/hperf/bench-H`): the base case `IF n < 2 THEN RETURN n`
+    ended `mov x1, x8; b shared_exit_0`, and `shared_exit_0` was the last
+    return's `mov x0, #0; b shared_exit_3` — round two had cut the kept
+    success copy at the epilogue it shares with the raise, which ends later
+    and so was kept. The base case took two taken branches per call, the
+    last return one; `walkWeighted` and `findLastIndexFromEnd` had the same
+    shape. Every row the A/B named is a success exit sharing a call-free run,
+    except `sum` and `copy`, whose timed code is the same text with the row
+    on and off (`/tmp/hperf/lfsum-{N,H}.txt`: the inner loop is untouched,
+    only an untimed early return and a raise changed) — placement.
+    Rule chosen (`shared_exit::exit_shape`): a run leaves for its kept copy
+    only (a) when the conditional branch directly in front of it skips
+    exactly it, to a label directly after it — a failed call's propagation
+    `cbz x0, call_ok; <run>; call_ok:` — and then the test is inverted to the
+    shared copy (`cbnz x0, shared_exit_N`), which removes the run *and* the
+    `b`, and the path that goes on falls through instead of taking the test;
+    or (b) when it holds or directly follows a call (a raise; a branch next
+    to a call is noise). Any other run stays, so a success exit keeps its
+    epilogue and the round-two cut never happens. Weighed and not taken: a
+    function-size threshold (fib, `walkWeighted` and the predicates are
+    small, but so are a large function's hot returns), keeping only the
+    first return (still a branch per other return), aligning the shared
+    labels (the cost is the branch, not the target). Size, the §2 corpus,
+    `bash /tmp/hperf/tool/corpus.sh <mfb> <label>` (machine instructions,
+    `census.py` `instructions − op:label`), row off → H → this rule:
+    `macos-aarch64` brogue 504495 → 454893 (−9.83 %) → 455159 (−9.78 %),
+    dungeon 880294 → 700544 (−20.42 %) → 711224 (−19.21 %), life 80395 →
+    74413 (−7.44 %) → 76083 (−5.36 %), sorts 791850 → 622186 (−21.43 %) →
+    630817 (−20.34 %); x86-64 in §2. The rule keeps 94–100 % of H's saving
+    on brogue, dungeon and sorts and 66–72 % on `life`, whose largest loss
+    (`patternFor`, 1314 instructions) is error cleanup reached through a
+    label (`owned_value_free_skip_N: mov x1, x21; …; <epilogue>`), cold but
+    not recognizable as such without block frequencies.
+    Speed, the same A/B on this compiler (`/tmp/hperf/ab4`, preH / H / this,
+    `python3 -I /tmp/hperf/tool/cmp.py /tmp/hperf/ab4 preH F3`, load
+    19–56): fib 46.649 / 56.121 / 39.002 ms, treewalk 14.014 / 16.814 /
+    12.328, sha256 1.481 / 1.797 / 1.481, hmac 2.018 / 2.365 / 1.985,
+    scalarbench classify 1.822 / 2.073 / 1.463, list (Fixed) sum 0.359 /
+    0.594 / 0.360, list (Record-Fixed) copy 0.449 / 0.694 / 0.441,
+    findLastIndex (Fixed) 0.767 / 0.884 / 0.692, (Record-Fixed) 0.767 /
+    0.916 / 0.691, (State-Fixed) 0.768 / 0.909 / 0.692; geomean over 469
+    rows 0.9710 against pre-H. fib and treewalk are faster than before H:
+    each recursive call's failure test now falls through. The rows slower
+    than pre-H in one run and not the next are placement: each candidate
+    rule's run had a different set (`list (Dynamic) partition` 1.25 with
+    the first rule, `set (Fixed) toList` 2.18 with the second, `map
+    (Dynamic) values` 1.43 and `list (Record-Fixed) sortBy` 1.19 with this
+    one), each within 3 % in the other runs; `list (Dynamic) forEach`'s
+    timed region and every function it calls are the same text in the
+    second and third rule's dumps and `sortBy`'s differ by one inverted
+    allocation test (`python3 -I /tmp/hperf/tool/fnset.py`). Padding proof,
+    two drivers of the benchmark's own sources: K never-taken `IF`s in
+    `parseRun` (untimed), K = 0..7, row off / H / second rule
+    (`/tmp/hperf/tool/mkpad.sh`), `set (Fixed) toList` 0.856–0.953 ms on
+    all three; K never-taken `IF`s inside `runVm`'s `WHILE`, K = 0..5
+    (`mkpadin.sh`), `interp vm` row off 10.48–13.91, this rule 9.87–14.03,
+    the order flipping between K = 0 and K = 1, while fib (row off 45.6–46.4,
+    H 55.9–56.8, this 36.7–37.3) and treewalk (12.9–13.2 / 16.8–17.1 /
+    12.1–12.4) hold their order at every K.
+    Tests: `rt_codegen_forms::fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure`
+    (RED on `22f4ee1e8`, whose base case is `b shared_exit_0`);
+    `shared_exits` now asserts `pick`'s eight success exits stay and
+    `risky`'s raises share (4-point proof in `ff636069c`);
+    `rt_regalloc_levels_agree::a_failure_propagates_through_inverted_tests_at_every_level`;
+    seven new `opt2::shared_exit` units, nine edited (proof in `6c62a06e5`).
+    Goldens: 177 diffs (`575c5d35c`), each undone-and-compared against
+    `22f4ee1e8` with `/tmp/hperf/tool/gatecls.sh`: 15079 functions, 0
+    differing once the shared exits are inlined back.
 
 Gates (once, at the end, on `/tmp/171h/mfb-final` = `26981a459`'s release
 build): `artifact-gate.sh all` → 0 diffs after regeneration (above);
@@ -650,12 +733,34 @@ rt_entry_error_location 7, file_size_budget 35). Deferred to the parent's
 batch gate (owner directive 2026-10-31): the workspace suite, the Linux box
 runtime proofs, the corpus census and the benchmark.
 
+Gates for Correction 11 (once, at the end, on `ff636069c`'s release build;
+docs-only commits after it, the dump identical: `cmp` of the benchmark's
+`-ncode` with `355690767`'s build): `cargo test --bin mfb` → `6454 passed;
+0 failed; 5 ignored`; `scripts/test-fast.sh --test rt_codegen_forms --test
+rt_regalloc_levels_agree --test codegen_win64_{app_resource_path,
+entry_seed_scratch,entry_stack_balance,fp_callee_saved,host_paths} --test
+cli_dbg --test rt_entry_error_location --test file_size_budget` →
+`test-fast: ok` (bin 6437 passed / 17 skip-listed; rt_codegen_forms 24,
+rt_regalloc_levels_agree 12, cli_dbg 21, rt_entry_error_location 7,
+file_size_budget 35); `artifact-gate.sh target/release/mfb all` → 177 diffs,
+classified (Correction 11), regenerated, then `2478 golden(s) checked, 0
+diff(s)`; `test-accept.sh target/release/mfb /tmp/hperf/accept` →
+`acceptance tests passed (1780 test(s) ran)`. Not run (owner directive
+2026-10-31, and no qemu/VMs): the workspace suite, the Linux box runtime
+proofs, the Win64 box-206 backtrace check — the inverted test is a
+conditional branch the plan-169 unwinder already classifies inside the
+body, and `debugger::backtrace` units pass.
+
 ## Summary
 
-The largest single size win in plan-171: 7.4–21.4 % of machine instructions
-on AArch64 and 5.5–16.3 % on x86-64 (four example programs, measured), in a
-rewrite that adds no instruction form; the builder change is one argument
-order. Its risks are a misplaced canonical copy and a run shared across a
+The largest single size win in plan-171: 5.4–20.3 % of machine instructions
+on AArch64 and 3.7–15.4 % on x86-64 (four example programs, measured, after
+Correction 11; 7.4–21.4 % and 5.5–16.3 % before it, at the cost of a taken
+branch on every success exit), in a rewrite that adds no instruction form;
+the builder change is one argument order. Success exits keep their own
+epilogue and a failed call's test branches straight to the shared exit, so
+the hot path loses a taken branch per fallible call (`fib(35)` 46.6 → 39.0
+ms against the compiler before this plan). Its risks are a misplaced canonical copy and a run shared across a
 label. Both are unit-tested, the error-origin fixtures prove raises still
 report their own site, and box 206 proves Win64 unwinding through a shared
 exit.
