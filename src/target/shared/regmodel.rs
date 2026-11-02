@@ -169,6 +169,16 @@ pub(crate) trait RegisterModel {
         false
     }
 
+    /// Whether the target's ALU instructions are two-address (`op d, s` with
+    /// `d` also the left operand), so a three-operand `op d, l, r` whose `d`
+    /// lands in another register than `l` costs a `mov` (plan-171-J §4.4).
+    /// The allocator then prefers, at Level 1, to color the `dst` of an
+    /// `add`/`sub`/`and`/`orr`/`eor`/`mul` with `lhs`'s register when `lhs`
+    /// dies there. x86-64 only.
+    fn prefers_two_address(&self) -> bool {
+        false
+    }
+
     /// Every integer register a call or a function exit may read without
     /// naming it: the internal argument/result bank, the syscall arguments and
     /// the closure environment register. Read only when

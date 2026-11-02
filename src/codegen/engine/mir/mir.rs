@@ -190,11 +190,14 @@ mir_ops!(
         Cbz, Cbnz, Tbz, Tbnz,
         // plan-171-G: the AArch64 combined forms, formed after `finalize_frame`
         // by the combine row (`opt2::combine`) and only for a backend that
-        // `supports_combined_forms`; synthesized after MIR lowering (never
+        // `combine_rules`; synthesized after MIR lowering (never
         // produced by `from_code` from a builder stream), mirrored so the final
         // stream's `route_function_through_mir` round trip is the identity.
         LdrU64Idx, LdrU32Idx, LdrU16Idx, LdrU8Idx, LdrDIdx, StrU64Idx, StrU32Idx, StrU16Idx,
         StrU8Idx, StrDIdx, AddShift, SubShift, Madd, Ubfx, Sbfx, Ubfiz, Sbfiz, Csinc, Csneg,
+        // plan-171-J: the x86-64 memory-operand ALU forms, formed by the same
+        // row (R7) and mirrored for the same reason.
+        AddMem, SubMem, AndMem, OrrMem, EorMem, MulMem,
         FMovDFromD, FAddD, FSubD, FMulD, FDivD, FMinnmD, FMaxnmD, FNegD, FAbsD, FSqrtD, FCvtSFromD, FCvtDFromS, FCmpD,
         FCmpZeroD, FMaddD, FMsubD, FNmsubD, FNmaddD,
     }
@@ -834,13 +837,18 @@ pub(crate) trait Backend: Sync {
     fn supports_pair_access(&self) -> bool {
         false
     }
-    /// Whether this ISA encodes the plan-171-G combined forms (register-offset
-    /// loads/stores, shifted-operand `add`/`sub`, `madd`, the bitfield
-    /// extracts, `csinc`/`csneg`) the Level-1 combine row
-    /// (`optimizer::opt2::combine`) produces. Default `false`: the x86-64 and
-    /// riscv64 encoders refuse those ops as producer bugs. Only the AArch64
-    /// backend overrides it.
-    fn supports_combined_forms(&self) -> bool {
+    /// Which rules of the Level-1 combine row (`optimizer::opt2::combine`)
+    /// run on this ISA, i.e. which combined forms its encoder takes
+    /// (plan-171-G, plan-171-J). Default `None`: the riscv64 encoder refuses
+    /// every combined form as a producer bug.
+    fn combine_rules(&self) -> CombineRules {
+        CombineRules::None
+    }
+    /// Whether `finalize_frame` re-lays the function's stack objects out by
+    /// use density at Level 1 (plan-171-J §4.1). Default `false`; x86-64 only,
+    /// where the frame is addressed from `rsp` and a short displacement
+    /// (plan-171-K) reaches only the lowest 127 bytes.
+    fn orders_frame_by_use(&self) -> bool {
         false
     }
     /// Which compare-and-branch forms this ISA's final stream gets from the
@@ -870,6 +878,20 @@ pub(crate) trait Backend: Sync {
     /// seven-instruction mask sequence, plan-171-D §4.3). No default, for the
     /// same reason as `compare_branch_forms`.
     fn has_conditional_select(&self) -> bool;
+}
+
+/// The combine-row rule set a backend's encoder takes (`Backend::combine_rules`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum CombineRules {
+    /// No combined form (riscv64).
+    None,
+    /// plan-171-G's R1–R6: offset folds, register-offset accesses, shifted
+    /// operands, `madd`/`msub`, bitfield extracts, `csinc`/`csneg`.
+    Aarch64,
+    /// plan-171-J's R1 (`disp32` offset fold), R2 (`[base + index*size]`), R3
+    /// (`lsl #1–3` into `add`, a `lea`) and R7 (a reload folded into the ALU
+    /// op's memory operand).
+    X86,
 }
 
 /// The compare-and-branch shapes a backend's final stream carries and the forms

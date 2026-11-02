@@ -67,11 +67,17 @@ fn add_sub_and_or_eor() {
 
 #[test]
 fn add_with_move() {
-    // add rdx, rax, rcx : dst != lhs → mov rdx,rax ; add rdx,rcx
-    // mov rdx,rax = 48 89 C2 ; add rdx,rcx = 48 01 CA
+    // add rdx, rax, rcx : dst ∉ {lhs, rhs} → lea rdx, [rax + rcx] (plan-171-J
+    // §4.3) = 48 8D 14 08.
     assert_eq!(
         bytes("add", &[("dst", "rdx"), ("lhs", "rax"), ("rhs", "rcx")]),
-        [0x48, 0x89, 0xC2, 0x48, 0x01, 0xCA]
+        [0x48, 0x8D, 0x14, 0x08]
+    );
+    // The other ALU ops keep the move: sub rdx, rax, rcx → mov rdx,rax ;
+    // sub rdx,rcx = 48 89 C2 ; 48 29 CA.
+    assert_eq!(
+        bytes("sub", &[("dst", "rdx"), ("lhs", "rax"), ("rhs", "rcx")]),
+        [0x48, 0x89, 0xC2, 0x48, 0x29, 0xCA]
     );
 }
 

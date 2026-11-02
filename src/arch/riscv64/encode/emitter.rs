@@ -413,6 +413,11 @@ impl Encoder {
                 "{} is AArch64-only; the combine row never produces it here",
                 instruction.op.mnemonic()
             )),
+            // plan-171-J: the x86-64 memory-operand forms, likewise.
+            "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem" => Err(format!(
+                "{} is x86-64-only; the combine row never produces it here",
+                instruction.op.mnemonic()
+            )),
             other => Err(format!(
                 "rv64 encoder does not yet support instruction '{other}' (deferred to a later phase)"
             )),

@@ -266,11 +266,20 @@ Commit: —
 
 ### Phase 2 — `lea` add and two-address preference
 
-- [ ] `alu3` §4.3, with encoder tests (each register pair including `rsp`
+- [x] `alu3` §4.3, with encoder tests (each register pair including `rsp`
       operand swap, `rbp`/`r13` base, `r8`–`r15` REX).
-- [ ] `prefers_two_address` (x86 `true`) and §4.4 in `linear_scan.rs`, with
+      `encode/emitter/memory_forms.rs:lea_add`; bytes checked against
+      `clang -c -target x86_64-apple-macos` + `otool -tvj`
+      (`encode/tests/memory_forms.rs`); `adds` keeps `mov`+`add`. Executed on
+      every pool register triple by `bash tools/x86-pool-check/run.sh` →
+      `599052 runs, 0 wrong` (the sweep also runs the R2/R3/R7 forms below).
+- [x] `prefers_two_address` (x86 `true`) and §4.4 in `linear_scan.rs`, with
       allocator unit tests (preference taken; preference refused when `lhs`
       is live after; refused when the register is busy).
+      The `(dst, lhs)` pair joins the existing copy hints
+      (`two_address_pair`), so every interference check applies;
+      `regalloc/tests/two_address.rs` (also: `-O0` takes no preference).
+      `cargo test --bin mfb -- regalloc::` → 46 passed.
 - [ ] Golden re-baseline (x86 only, plan-171-A Phase 3's procedure).
 
 Acceptance: three-operand `add` is `lea`; the extra-`mov` census count falls.
@@ -279,13 +288,18 @@ Commit: —
 
 ### Phase 3 — combine rules R1, R2, R3, R7
 
-- [ ] `combine.rs`: `combine_rules()` per backend; x86 R1/R2/R3/R7 (§4.2).
+- [x] `combine.rs`: `combine_rules()` per backend; x86 R1/R2/R3/R7 (§4.2).
       Tests in `combine/tests/x86.rs`: positive plus one negative per
       condition (live temporary, `t == l`, `rsp` index, scale ≠ size,
       displacement overflow, `sub` for R3).
-- [ ] `src/arch/ops.rs` + `mir.rs` mirror group: `add_mem`…`mul_mem`.
+      `Backend::combine_rules() -> CombineRules {None, Aarch64, X86}` replaces
+      `supports_combined_forms`; R7 is `combine/memory.rs`. The x86 rules run
+      from `machine::finish_selected` (Corrections 2). `cargo test --bin mfb --
+      x86_64::encode opt2::combine` → 195 passed.
+- [x] `src/arch/ops.rs` + `mir.rs` mirror group: `add_mem`…`mul_mem`.
       x86 encoder arms for them and for `*_idx`/`add_shift`; AArch64 and
-      riscv64 encoder rejections.
+      riscv64 encoder rejections. (Also `code_impl.rs`'s required-field
+      table.)
 - [ ] rt fixture `tests/rt-behavior/collections/x86-memory-operand-forms`
       (valid): list indexing at each element width, struct-field address
       arithmetic, and accumulations whose operands are spilled
@@ -364,7 +378,24 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **R1 takes no negative offset on x86** (§4.2 said "negative allowed"). The
+   x86 encoder parses an offset as `u64` (`encode_operand::immediate`), so a
+   negative displacement is an encode error today; R1 and R7 fold only offsets
+   in `0..=i32::MAX` (`combine/tests/x86.rs:r1_folds_any_disp32_offset`).
+2. **The x86 rules run from `machine::finish_selected`, not `finish`.** At
+   `finalize_frame` an x86 stream still mixes `sp` and `rsp` and is selected
+   again; after the last selection every register is an x86 one, which is what
+   the rules and `reglive` read. AArch64's rules stay in `finish`, ahead of
+   pairing.
+3. **`integer::add_with_move`** (`src/arch/x86_64/encode/tests/integer.rs`)
+   pinned `add rdx, rax, rcx` as `mov rdx, rax; add rdx, rcx`. Four points:
+   (1) written with the encoder (`26564a12e`, plan-00-H Phase 1), moved by
+   `01adb44aa`; (2) it protects a correct encoding when `dst` is neither
+   input; (3) nothing else names it (`grep -rn add_with_move src tests`);
+   (4) §4.3 replaces exactly that encoding with `lea rdx, [rax + rcx]` (48 8D
+   14 08, clang's bytes), which computes the same value and is executed on
+   every pool triple by `tools/x86-pool-check`. The `add` line is corrected,
+   and a `sub` line keeps the `mov` path pinned.
 
 ## Summary
 
