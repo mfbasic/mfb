@@ -251,10 +251,19 @@ instruction text (op and every field) read back from the end; a tail's share
 depth is the deepest node another tail passes, at least
 `Backend::shared_exit_min_length` instructions (AArch64 2; x86-64 3, since
 `jmp rel32` is as long as `add rsp, imm8; ret`). Each node's kept copy is the
-tail through it with the greatest share depth, then the latest end; every other
-tail's last share-depth instructions become `b shared_exit_<n>` to a label put
-in front of the kept copy's instruction at that depth. Rounds repeat until one
-shares nothing, each new label cutting its copy's tail. Equal text does the
+tail through it with the greatest share depth, then the latest end. Another
+tail leaves for the kept copy only where the branch costs its path nothing that
+matters, since a rewritten run pays a taken branch each time it runs. If its
+last share-depth instructions hold a call or directly follow one (a raise's
+`bl _mfb_make_error_result; bl _mfb_rt_park_error; <epilogue>`), they become
+`b shared_exit_<n>` to a label put in front of the kept copy's instruction at
+that depth. If a conditional branch directly in front of them skips exactly
+them, to a label directly after them (a failed call's propagation, `cbz x0,
+call_ok; <epilogue>; call_ok:`), that branch is inverted to target the label
+and the run goes, so the path that does not exit falls through. Every other
+run stays in place, so a success exit (result moves and the epilogue, behind
+no call) keeps its own copy. Rounds repeat until one shares nothing, each new
+label cutting its copy's tail. Equal text does the
 same thing from the same state wherever it sits — every operand is a register,
 an immediate, a slot of the one frame, or a symbol or label resolved by name —
 so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
@@ -264,7 +273,7 @@ replaced. Where the row runs, an error raise with a constant code loads its
 arguments from the most site-specific to the least — line and column, then code
 and message, then file — so each site keeps only its two location loads and a
 branch, and one copy per function serves each error kind.
-[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/optimizer/opt2/shared_exit.rs:exit_shape]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
 
 Every function's stream — compiled and hand-written alike — is routed through
 the MIR once more at the end of module lowering (`route_function_through_mir`)
