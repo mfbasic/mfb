@@ -198,8 +198,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 915    | MED      | a built-in passed as a callback argument (`collections::forEach(xs, io::print)`) fails with the unlocated internal error `NIR local reference 'io.print' does not resolve` (`toString` and `len` now get a located `TYPE_CALL_ARGUMENT_MISMATCH`) |
-| [ ]  | 1260   | MED      | a built-in named as a value in an assignment (`f = toString`), a record-constructor field (`H[f := io::print]`) or a map-literal value fails with the unlocated `NIR local reference '…' does not resolve` (found by bug-915; needs the rule's placement decided) |
+| [ ]  | 1270   | MED      | an `is*` predicate named as a value whose callable type does not fit an assignment (`f = isEven` into `FUNC(String) AS Integer`) or a record-constructor field fails with the unlocated `NIR local reference 'isEven' does not resolve` (found by bug-915 + bug-1260; needs where a predicate's fit is judged outside arguments decided) |
 | [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error |
 | [ ]  | 880    | LOW      | a native `LINK` wrapper with more than eight MFBASIC parameters fails the build with an internal aarch64 error, regardless of its ABI slot count |
 
@@ -295,6 +294,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
 | [ ]  | 1240   | LOW      | TCP fixtures that connect their own client and then accept (`func_tcp_accept_valid`, `func_tcp_stream_valid`, `tcp-bounded-accept-blocking-rt`) can take a port probe's connection instead (bug-1148 class; found by bs30-agent-y) |
+| [ ]  | 1271   | LOW      | the in-process build-replay corpus (`build_replay_corpus.txt`) has not changed since it was written: 38 fixtures with a build golden beyond its two named exclusions are never replayed, and only its length is asserted (found by bs31-agent-a3) |
 
 ## Spec and man drift
 

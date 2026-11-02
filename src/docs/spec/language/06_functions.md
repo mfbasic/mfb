@@ -175,14 +175,30 @@ A general built-in predicate named as a value (`isEven` where a
 `FUNC(Integer) AS Boolean` is expected) is selected by a separate mechanism in IR
 lowering, not by this rule. [[src/ir/lower/expression.rs:builtin_predicate_ref_type]]
 Only a predicate has such a value, and only as `FUNC(E) AS Boolean` over an
-element type `E` it accepts. Any other general built-in named as an argument —
-a non-predicate (`toString`, `len`), or a predicate whose parameter's callable
-type it does not fit (`isEmpty` where `FUNC(Integer) AS Boolean` is expected,
-`isEven` where the slot is not a unary callable) — is
-`TYPE_CALL_ARGUMENT_MISMATCH` on the call, spelling that argument by its name
-where a type would stand: "has type toString, expected FUNC(Integer) AS Boolean"
-at a declared function or function value, "argument type(s) (List OF Integer,
-toString)" at a built-in such as `collections::filter`.
+element type `E` it accepts.
+
+Every other built-in is **not a value**. A non-predicate general built-in
+(`toString`, `len`) or a package member written qualified or through an import
+alias (`io::print`, `o::print` after `IMPORT io AS o`) named in any value
+position — an argument to a declared function, a function value or a built-in
+callback, an assignment, a record-constructor or `WITH` field, a collection
+literal element, a binding initializer or parameter default, a `RETURN` value —
+is `TYPE_UNKNOWN_VALUE` at that line, reported once: "Built-in `io.print` is not
+a value; only the `is*` predicates can be named as values." A qualified name is
+spelled with `.`, as written (`o.print` for the alias). A value or call whose
+type would be computed from that name is not reported again — not the binding
+it initializes, nor the built-in call it is an argument to. A local, a declared
+function (including a user override of the name), a global and a package
+constant (`math::pi`) are ordinary values and are not built-ins here.
+[[src/ir/shape/expressions.rs:check_builtin_value]] [[src/ir/shape/expressions.rs:builtin_named_as_value]] [[src/ir/shape/calls.rs:types_from_builtin_non_value]]
+
+A predicate named as an argument whose parameter's callable type it does not
+fit (`isEmpty` where `FUNC(Integer) AS Boolean` is expected, `isEven` where the
+slot is not a unary callable) is `TYPE_CALL_ARGUMENT_MISMATCH` on the call,
+spelling that argument by its name where a type would stand: "has type isEmpty,
+expected FUNC(Integer) AS Boolean" at a declared function or function value,
+"argument type(s) (Integer, isEmpty)" at a built-in such as
+`collections::filter`.
 [[src/ir/shape/expressions.rs:bare_builtin_fits]] [[src/ir/shape/expressions.rs:bare_builtin_misfit]] [[src/ir/shape/calls.rs:argument_misfit]]
 
 A call through a function value supplies every parameter **positionally**.

@@ -69,21 +69,34 @@ fn a_call_through_a_non_function_local_checks_no_arguments() {
     assert_eq!(super::shape_codes(src), ["TYPE_UNKNOWN_VALUE"]);
 }
 
-/// Rule, line and detail of every TYPE_CALL_ARGUMENT_MISMATCH for `src`.
-fn located_mismatches(src: &str) -> Vec<(String, usize, String)> {
+/// bug-915/bug-1260: the one report a built-in that is no value draws, at
+/// the identifier's line.
+fn not_a_value(line: usize, name: &str) -> (String, usize, String) {
+    (
+        "TYPE_UNKNOWN_VALUE".to_string(),
+        line,
+        format!(
+            "Built-in `{name}` is not a value; only the `is*` predicates can be named as values. \
+             Wrap the call in a LAMBDA."
+        ),
+    )
+}
+
+/// Rule, line and detail of every diagnostic for `src`.
+fn located(src: &str) -> Vec<(String, usize, String)> {
     check_src_details(src)
         .into_iter()
-        .filter(|d| d.rule == "TYPE_CALL_ARGUMENT_MISMATCH")
         .map(|d| (d.rule, d.line, d.detail))
         .collect()
 }
 
 /// A general built-in that is no predicate (`toString`, `len`) has no callable
-/// type, so passing it as a callback is the bug-368 mismatch naming it — not an
-/// `Unknown` argument the callback parameter silently accepted, leaving only
-/// the binding's TYPE_UNKNOWN_VALUE (or, unbound, a native-lowering failure).
+/// type, so passing it as a callback is refused at the identifier, once (bug-915:
+/// the value diagnostic, not the bug-368 mismatch) — not an `Unknown` argument
+/// the callback parameter silently accepted (or, unbound, a native-lowering
+/// failure). Neither the call nor the binding it initializes is reported again.
 #[test]
-fn a_non_predicate_builtin_callback_is_a_mismatch_naming_it() {
+fn a_non_predicate_builtin_callback_is_refused_once_naming_it() {
     let src = "\
 IMPORT collections
 FUNC main() AS Integer
@@ -93,31 +106,12 @@ FUNC main() AS Integer
   RETURN 0
 END FUNC
 ";
-    let mismatch = |line: usize, detail: &str| {
-        (
-            "TYPE_CALL_ARGUMENT_MISMATCH".to_string(),
-            line,
-            detail.to_string(),
-        )
-    };
     assert_eq!(
-        located_mismatches(src),
+        located(src),
         [
-            mismatch(
-                3,
-                "Call to `collections.filter` has argument type(s) (List OF Integer, toString), \
-                 expected List OF T, FUNC(T) AS Boolean."
-            ),
-            mismatch(
-                4,
-                "Call to `collections.forEach` has argument type(s) (List OF Integer, toString), \
-                 expected List OF T, FUNC(T) AS Nothing."
-            ),
-            mismatch(
-                5,
-                "Call to `collections.reduce` has argument type(s) (List OF Integer, Integer, len), \
-                 expected List OF T, U, FUNC(U, T) AS U."
-            ),
+            not_a_value(3, "toString"),
+            not_a_value(4, "toString"),
+            not_a_value(5, "len"),
         ]
     );
 }
@@ -125,8 +119,8 @@ END FUNC
 /// The same holds at a user function's callable parameter, where the
 /// `Unknown` built-in used to pass the shape pass and fail native lowering
 /// ("NIR local reference 'toString' does not resolve"); a predicate whose
-/// element type it rejects (`isEmpty` over `Integer`) is the same mismatch.
-/// A predicate that fits is still accepted.
+/// element type it rejects (`isEmpty` over `Integer`) is the mismatch naming
+/// it. A predicate that fits is still accepted.
 #[test]
 fn a_builtin_that_does_not_fit_a_callable_parameter_is_a_mismatch_naming_it() {
     let src = "\
@@ -148,14 +142,14 @@ END FUNC
         )
     };
     assert_eq!(
-        located_mismatches(src),
-        [mismatch(5, "toString"), mismatch(6, "isEmpty")]
+        located(src),
+        [not_a_value(5, "toString"), mismatch(6, "isEmpty")]
     );
 }
 
 /// A bare general built-in passed to a package member's plain (non-callable)
-/// parameter is a mismatch naming the built-in in place of its type: through
-/// the shared package table (`math::sqrt`) as through `collections`.
+/// parameter is refused at the identifier, once: through the shared package
+/// table (`math::sqrt`) as through `collections` (bug-915).
 #[test]
 fn a_builtin_passed_to_a_package_members_plain_parameter_is_named() {
     let src = "\
@@ -168,22 +162,8 @@ FUNC main() AS Integer
 END FUNC
 ";
     assert_eq!(
-        located_mismatches(src),
-        [
-            (
-                "TYPE_CALL_ARGUMENT_MISMATCH".to_string(),
-                4,
-                "Call to `math.sqrt` has argument type(s) (toString), expected Float | Fixed."
-                    .to_string()
-            ),
-            (
-                "TYPE_CALL_ARGUMENT_MISMATCH".to_string(),
-                5,
-                "Call to `collections.append` has argument type(s) (List OF Integer, toString), \
-                 expected List OF T, T or List OF T, List OF T."
-                    .to_string()
-            ),
-        ]
+        located(src),
+        [not_a_value(4, "toString"), not_a_value(5, "toString")]
     );
 }
 
@@ -228,8 +208,8 @@ fn no_general_builtin_is_a_callback_member() {
 
 /// The cascade a mistyped initializer draws is the same under an inline
 /// TRAP as without it, and a non-predicate built-in bound where a predicate
-/// type is declared has no known type (it is no predicate), not an accepted
-/// `Unknown`.
+/// type is declared is no value (it is no predicate), not an accepted
+/// `Unknown` (bug-915: reported at the identifier, once).
 #[test]
 fn unknown_initializers_cascade_under_an_inline_trap_and_for_a_non_predicate() {
     let src = "\
@@ -257,14 +237,15 @@ END FUNC
                     .to_string()
             ),
             unknown("x"),
-            unknown("f"),
+            (not_a_value(6, "toString").0, not_a_value(6, "toString").2),
         ]
     );
 }
 
 /// A bare general built-in passed to a general built-in (`len(toString)`) is
-/// named as written, as it is at a package member's parameter, not reported as
-/// an "(Unknown)" argument: lowering has no value type for the bare name.
+/// refused at the identifier, as it is at a package member's parameter, not
+/// reported as an "(Unknown)" argument: lowering has no value type for the
+/// bare name, and the call is not reported again (bug-915).
 #[test]
 fn a_bare_builtin_at_a_general_builtin_is_named() {
     let src = "\
@@ -273,9 +254,5 @@ FUNC main() AS Integer
   RETURN n
 END FUNC
 ";
-    assert_eq!(
-        mismatches(src),
-        ["Call to `len` has argument type(s) (toString), \
-          expected String, List OF T, Set OF T, or Map OF K TO V."]
-    );
+    assert_eq!(located(src), [not_a_value(2, "toString")]);
 }
