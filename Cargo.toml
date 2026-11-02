@@ -217,6 +217,10 @@ name = "cli_init_symlink"
 path = "tests/cli/cli_init_symlink.rs"
 
 [[test]]
+name = "cli_source_selection_symlink_alias"
+path = "tests/cli/cli_source_selection_symlink_alias.rs"
+
+[[test]]
 name = "cli_info"
 path = "tests/cli/cli_info.rs"
 
@@ -1101,6 +1105,10 @@ name = "rt_imported_package_global"
 path = "tests/runtime/rt_imported_package_global.rs"
 
 [[test]]
+name = "rt_package_field_visibility"
+path = "tests/runtime/rt_package_field_visibility.rs"
+
+[[test]]
 name = "rt_top_level_initializer_globals"
 path = "tests/runtime/rt_top_level_initializer_globals.rs"
 
@@ -1688,6 +1696,10 @@ path = "tests/runtime/rt_template_overloads.rs"
 [[test]]
 name = "rt_state_parameter_calls"
 path = "tests/runtime/rt_state_parameter_calls.rs"
+
+[[test]]
+name = "rt_global_init_reads_stdin"
+path = "tests/runtime/rt_global_init_reads_stdin.rs"
 
 [[test]]
 name = "rt_opaque_builtin_field_access"

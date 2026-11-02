@@ -293,21 +293,27 @@ With the arena live, the shim runs the program body and routes the four-register
 fallible result (`x0` tag, `x1` value/code, `x2` message, `x3` source — owned by
 `./mfb spec memory fallible-call-abi`):
 
-1. **Closure-descriptor init.** Call `_mfb_closure_desc_init`, which writes each
+1. **Stdin subscription.** When the module uses a stdin builtin, subscribe the
+   main thread to the stdin broadcast log at its current frontier, before any
+   initializer runs: the initializers below are user code on the main thread, so a
+   module-level `LET FIRST AS String = io::readLine()` reads the first line exactly
+   as the same read in `main` would (bug-901). No thread exists yet, so the log's
+   lazy setup is single-threaded. A program with no stdin builtin emits no call.
+   An app-mode program reads the window input pipe and never subscribes; a worker
+   subscribes only through `thread::openStdIn` (`./mfb spec threading
+   os-integration`). [[src/codegen/engine/function/entry/mod.rs:lower_program_entry]]
+2. **Closure-descriptor init.** Call `_mfb_closure_desc_init`, which writes each
    no-capture function value's `code` word with `&func` in its static BSS
    descriptor. It runs once, before everything below and before any thread is
    spawned, and cannot fail — there is no tag to check. This is what lets a
    `FunctionRef` be an address rather than an allocation (see
    `./mfb spec memory closures`). [[src/codegen/error/constants/error_constants.rs:CLOSURE_DESC_INIT_SYMBOL]]
-2. **Native `LINK` init.** If the program has `LINK` bindings, call the link-init
-   symbol (dlopen/dlsym) first; a non-`RESULT_OK_TAG` result jumps to the error
+3. **Native `LINK` init.** If the program has `LINK` bindings, call the link-init
+   symbol (dlopen/dlsym); a non-`RESULT_OK_TAG` result jumps to the error
    path, so a load failure aborts before `main`. [[src/codegen/engine/function/entry/mod.rs:lower_program_entry]]
-3. **Global initializer.** If present, call it. A `RESULT_PROGRAM_EXIT_TAG`
+4. **Global initializer.** If present, call it. A `RESULT_PROGRAM_EXIT_TAG`
    (`2`) routes `x1` to the process exit register and jumps to the exit path; any
    non-`RESULT_OK_TAG` jumps to the error path. [[src/codegen/error/constants/error_constants.rs:RESULT_PROGRAM_EXIT_TAG]]
-4. **Stdin subscription.** When required, subscribe the main thread to the
-   stdin broadcast log after global initialization and before the entry call.
-   [[src/codegen/engine/function/entry/mod.rs:lower_program_entry]]
 5. **Argument list.** If the language entry accepts args, save argc/argv to their
    slots and materialize the argv strings into an in-arena `List OF String`
    (`emit_entry_args_list_materialization`, via `arena_alloc`); the resulting list

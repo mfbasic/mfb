@@ -12,6 +12,7 @@ fn rejects_a_thread_carrying_union_as_a_map_key() {
     holder.visibility = "public".to_string();
     let plain = record_typed("Plain", &[("n", "Integer")]);
     let union = IrType {
+        package: String::new(),
         kind: "union".to_string(),
         visibility: "export".to_string(),
         name: "Either".to_string(),

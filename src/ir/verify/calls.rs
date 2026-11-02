@@ -85,26 +85,15 @@ impl TypeEnv {
             return;
         }
         if let Some(t) = locals.get(target) {
-            // A local of FUNC type is an indirect call; its arity is the
-            // function type's, not a named signature. Any other *known* local
-            // type is not callable at all.
-            if let ParameterType::Func(params, _, _) = t {
-                self.check_function_value_arity(target, argc, params.len());
-                return;
-            }
-            if !t.name().is_empty() && !matches!(t, ParameterType::Unknown) {
-                self.emit(
-                    "SYMBOL_NOT_CALLABLE",
-                    format!("Local binding or parameter `{target}` is not callable."),
-                );
-            }
+            self.check_binding_call("Local binding or parameter", target, t, argc);
             return;
         }
         let Some(sig) = self.functions.get(target) else {
-            // A global binding holding a function value is callable like a
-            // local one (bug-198).
-            if let Some(ParameterType::Func(params, _, _)) = self.globals.get(target) {
-                self.check_function_value_arity(target, argc, params.len());
+            // A module-level binding is callable exactly when a local one is
+            // (bug-198 the FUNC half, bug-875 the rest).
+            if let Some(t) = self.globals.get(target) {
+                let shown = crate::internal_name::display_name(target);
+                self.check_binding_call("Module-level binding", &shown, t, argc);
             }
             return;
         };
@@ -133,6 +122,22 @@ impl TypeEnv {
     pub(super) fn emit_argument_mismatch(&self, detail: String) {
         if !self.source_path.get() {
             self.emit("TYPE_CALL_ARGUMENT_MISMATCH", detail);
+        }
+    }
+
+    /// The callable question for a call through a BINDING — a local, a
+    /// parameter or a module-level `LET`/`MUT`: one of FUNC type is an indirect
+    /// call with its type's arity, not a named signature; any other *known* type
+    /// is not callable at all (`SYMBOL_NOT_CALLABLE`). An unknown type says
+    /// nothing either way.
+    fn check_binding_call(&self, kind: &str, target: &str, type_: &ParameterType, argc: usize) {
+        if let ParameterType::Func(params, _, _) = type_ {
+            self.check_function_value_arity(target, argc, params.len());
+        } else if !type_.name().is_empty() && !matches!(type_, ParameterType::Unknown) {
+            self.emit(
+                "SYMBOL_NOT_CALLABLE",
+                format!("{kind} `{target}` is not callable."),
+            );
         }
     }
 

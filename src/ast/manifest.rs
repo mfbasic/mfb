@@ -362,29 +362,28 @@ pub(super) fn collect_selected_source_files(
             }
         } else {
             let mut visited_dirs = HashSet::new();
-            collect_mfb_files(
-                project_dir,
-                &root,
-                &root,
+            let walk = SourceWalk {
+                logical_root: &root,
+                canonical_root: &canonical_root,
                 canonical_project_dir,
-                &source_entry,
-                &mut visited_dirs,
-                &mut source_files,
-            )
-            .map_err(|err| match err {
-                // The outside-project path already showed its own diagnostic.
-                CollectError::Reported => {}
-                // A genuine filesystem error (e.g. EACCES) must be surfaced, not
-                // silently swallowed as an already-reported sentinel (bug-92).
-                CollectError::Io(err) => rules::show_diagnostic(
-                    "MFB_SOURCE_READ_FAILED",
-                    &format!("Could not read source root `{}`: {err}", root.display()),
-                    &root,
-                    1,
-                    1,
-                    1,
-                ),
-            })?;
+                source_entry: &source_entry,
+            };
+            collect_mfb_files(&walk, &root, &mut visited_dirs, &mut source_files).map_err(
+                |err| match err {
+                    // The outside-project path already showed its own diagnostic.
+                    CollectError::Reported => {}
+                    // A genuine filesystem error (e.g. EACCES) must be surfaced, not
+                    // silently swallowed as an already-reported sentinel (bug-92).
+                    CollectError::Io(err) => rules::show_diagnostic(
+                        "MFB_SOURCE_READ_FAILED",
+                        &format!("Could not read source root `{}`: {err}", root.display()),
+                        &root,
+                        1,
+                        1,
+                        1,
+                    ),
+                },
+            )?;
         }
 
         source_files.sort_by(|left, right| left.display_path.cmp(&right.display_path));
@@ -445,12 +444,21 @@ impl From<std::io::Error> for CollectError {
     }
 }
 
+/// The fixed facts of one directory-root walk, shared by every recursion level.
+struct SourceWalk<'a> {
+    /// The root as written (project-relative spelling); file paths are made
+    /// relative to it for pattern matching and kept under it for display.
+    logical_root: &'a Path,
+    /// The root's canonical path: a directory symlink resolving inside it is an
+    /// alias of a directory the walk already reaches under its real name.
+    canonical_root: &'a Path,
+    canonical_project_dir: &'a Path,
+    source_entry: &'a SourceEntry,
+}
+
 fn collect_mfb_files(
-    project_dir: &Path,
-    logical_root: &Path,
+    walk: &SourceWalk<'_>,
     current: &Path,
-    canonical_project_dir: &Path,
-    source_entry: &SourceEntry,
     visited_dirs: &mut HashSet<PathBuf>,
     files: &mut Vec<SelectedSource>,
 ) -> Result<(), CollectError> {
@@ -470,16 +478,15 @@ fn collect_mfb_files(
             // A directory must be canonicalized to enforce the project boundary and
             // to recurse; a canonicalize error here is a genuine walk failure.
             let canonical_path = fs::canonicalize(&path)?;
-            ensure_within_project(&path, &canonical_path, canonical_project_dir)?;
-            collect_mfb_files(
-                project_dir,
-                logical_root,
-                &path,
-                canonical_project_dir,
-                source_entry,
-                visited_dirs,
-                files,
-            )?;
+            // A directory symlink that resolves inside the walked root is an alias:
+            // the real directory is walked under its own name, so every file has
+            // one root-relative path whatever order `read_dir` lists the two names
+            // in (bug-920). Symlinks resolving outside the root are still followed.
+            if entry.file_type()?.is_symlink() && canonical_path.starts_with(walk.canonical_root) {
+                continue;
+            }
+            ensure_within_project(&path, &canonical_path, walk.canonical_project_dir)?;
+            collect_mfb_files(walk, &path, visited_dirs, files)?;
             continue;
         }
 
@@ -489,13 +496,14 @@ fn collect_mfb_files(
         if path.extension().and_then(|ext| ext.to_str()) != Some("mfb") {
             continue;
         }
-        let relative_path = normalized_relative_path(logical_root, &path);
+        let relative_path = normalized_relative_path(walk.logical_root, &path);
+        let source_entry = walk.source_entry;
         if !matches_source_patterns(&relative_path, &source_entry.include, &source_entry.exclude) {
             continue;
         }
 
         let canonical_path = fs::canonicalize(&path)?;
-        ensure_within_project(&path, &canonical_path, canonical_project_dir)?;
+        ensure_within_project(&path, &canonical_path, walk.canonical_project_dir)?;
         files.push(SelectedSource {
             actual_path: canonical_path,
             display_path: path,

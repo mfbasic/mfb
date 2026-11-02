@@ -1,0 +1,6 @@
+FUNC main AS Integer
+  LET acct = deposit(mkAccount("a", 10), 5)
+  LET renamed = WITH acct { name := "b" }
+  LET forged = WITH renamed { balance := 999 }
+  RETURN balanceOf(forged)
+END FUNC

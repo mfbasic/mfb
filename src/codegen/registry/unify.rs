@@ -861,16 +861,32 @@ fn thread_slot_unifies(
 ///
 /// This is how a call argument meets a declared CONCRETE parameter type wherever
 /// the front end matches by identity — a registry resource parameter, a template's
-/// declared leaf ([`Generic::Template`]), an overload member's parameter
-/// (`monomorph::helpers::params_match`) — as the verifier's own argument check
+/// declared leaf ([`Generic::Template`]) — as the verifier's own argument check
 /// compares resource bases (`check_call_argument_types`). Whether the argument's
 /// clause agrees with a `STATE S` parameter is one rule, checked once, by the
-/// verifier (`check_argument_state_agreement`, bug-1060, bug-1061).
+/// verifier (`check_argument_state_agreement`, bug-1060, bug-1061). An overload
+/// member's parameter is met by the full signature instead
+/// ([`state_param_accepts`], bug-1200).
 pub(crate) fn resource_base_eq(a: &ParameterType, b: &ParameterType) -> bool {
     if a == b {
         return true;
     }
     a.without_state() == b.without_state()
+}
+
+/// Whether an argument of type `actual` meets a parameter whose full declared
+/// type (its `STATE` clause attached) is `declared`: the same resource base
+/// ([`resource_base_eq`]), and the parameter's own `STATE` clause, when it has
+/// one, is the argument's. A bare resource parameter is the opt-out and accepts
+/// any state or none. This is the verifier's agreement rule
+/// (`check_argument_state_agreement`) as a relation, so an overload set —
+/// whose members' identity is their full signature (bug-1200) — selects the
+/// member the verifier would accept.
+pub(crate) fn state_param_accepts(declared: &ParameterType, actual: &ParameterType) -> bool {
+    resource_base_eq(declared, actual)
+        && declared
+            .state()
+            .is_none_or(|state| actual.state().as_ref() == Some(&state))
 }
 
 /// Substitute `bindings` into a (possibly generic) type `pattern`, producing a

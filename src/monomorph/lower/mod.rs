@@ -194,9 +194,16 @@ impl<'a> Monomorphizer<'a> {
                     .filter(|other| param_types_eq(other, function))
                     .count()
                     > 1;
+                // A sibling with the same parameter types but a different `STATE`
+                // clause on one of them (bug-1200): the concrete symbols must
+                // spell the clauses to stay distinct.
+                let state_disambiguated = siblings.iter().any(|other| {
+                    param_bases_eq(other, function) && !param_types_eq(other, function)
+                });
                 let concrete_name = overload_concrete_name(
                     function,
                     siblings.len() > 1 || builtin_named,
+                    state_disambiguated,
                     return_disambiguated,
                 );
                 overload_names.insert(

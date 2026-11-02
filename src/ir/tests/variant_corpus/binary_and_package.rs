@@ -335,6 +335,7 @@ fn decode_rejects_unknown_op_tag() {
 fn decode_rejects_unknown_value_tag() {
     let mut project = empty_project("val");
     project.bindings = vec![IrBinding {
+        package: String::new(),
         name: "g".to_string(),
         visibility: "public".to_string(),
         mutable: false,
@@ -380,6 +381,7 @@ fn decode_rejects_depth_limit() {
             }
             let mut project = empty_project("deep");
             project.bindings = vec![IrBinding {
+                package: String::new(),
                 name: "g".to_string(),
                 visibility: "public".to_string(),
                 mutable: false,
@@ -451,6 +453,7 @@ fn verify_package_accepts_well_formed() {
 fn verify_package_rejects_duplicate_type() {
     let mut project = empty_project("dup");
     let ty = IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Point".to_string(),
@@ -538,6 +541,7 @@ fn prefix_and_apply_identity_rewrite_all_reference_shapes() {
     // function ref, a closure, and nested references inside every op/value shape.
     let mut pkg = empty_project("pkg");
     pkg.bindings = vec![IrBinding {
+        package: String::new(),
         name: "gv".to_string(),
         visibility: "export".to_string(),
         mutable: true,
@@ -642,6 +646,7 @@ fn prefix_and_apply_identity_rewrite_all_reference_shapes() {
         ],
     )];
     consumer.bindings = vec![IrBinding {
+        package: String::new(),
         name: "b".to_string(),
         visibility: "public".to_string(),
         mutable: false,
@@ -686,6 +691,7 @@ fn prefix_and_apply_identity_rewrite_all_reference_shapes() {
 fn merge_package_dedups_by_name_and_carries_link_tables() {
     let mut base = empty_project("app");
     base.types = vec![IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Point".to_string(),
@@ -698,6 +704,7 @@ fn merge_package_dedups_by_name_and_carries_link_tables() {
     }];
     base.functions = vec![fn_body("shared", vec![])];
     base.bindings = vec![IrBinding {
+        package: String::new(),
         name: "gshared".to_string(),
         visibility: "public".to_string(),
         mutable: false,
@@ -712,6 +719,7 @@ fn merge_package_dedups_by_name_and_carries_link_tables() {
     // Duplicates (same names) must NOT be added twice; a NEW type must be added.
     pkg.types = base.types.clone();
     pkg.types.push(IrType {
+        package: String::new(),
         kind: "type".to_string(),
         visibility: "export".to_string(),
         name: "Line".to_string(),
@@ -725,6 +733,7 @@ fn merge_package_dedups_by_name_and_carries_link_tables() {
     pkg.functions = vec![fn_body("shared", vec![]), fn_body("unique", vec![])];
     pkg.bindings = base.bindings.clone();
     pkg.bindings.push(IrBinding {
+        package: String::new(),
         name: "gunique".to_string(),
         visibility: "public".to_string(),
         mutable: false,

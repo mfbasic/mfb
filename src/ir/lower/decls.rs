@@ -11,6 +11,7 @@ pub(super) fn lower_type(type_decl: &HirTypeDecl, type_index: &TypeIndex, file: 
         TypeDeclKind::Enum => "enum",
     };
     IrType {
+        package: String::new(),
         kind: kind.to_string(),
         visibility: visibility_name(type_decl.visibility).to_string(),
         name: type_decl.name.clone(),
@@ -61,6 +62,7 @@ fn lower_binding(binding: &HirTopLevelBinding, context: &mut LowerContext<'_>) -
         .as_ref()
         .map(|value| lower_expression_with_expected(value, Some(&type_), &locals, context));
     IrBinding {
+        package: String::new(),
         name: binding.name.clone(),
         visibility: visibility_name(binding.visibility).to_string(),
         mutable: binding.mutable,
@@ -172,6 +174,7 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
     context.loop_targets = previous_loop_targets;
 
     IrFunction {
+        package: String::new(),
         name: function.name.clone(),
         visibility: visibility_name(function.visibility).to_string(),
         kind: kind.to_string(),
@@ -316,6 +319,7 @@ fn lower_parameter_default(
             context.current_return_type = previous_return_type;
             context.loop_targets = previous_loop_targets;
             context.lambdas.push(IrFunction {
+                package: String::new(),
                 name: name.clone(),
                 visibility: "private".to_string(),
                 kind: "func".to_string(),

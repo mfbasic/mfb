@@ -15,6 +15,14 @@ pub(crate) struct IrType {
     // Project-relative source file this type was declared in, for diagnostics
     // (plan-20-Z relocated type-declaration rules report against it).
     pub(crate) file: String,
+    // bug-848: identity (`<id>.<package>`) of the package this declaration was
+    // compiled in, set by `prefix_package_symbols` when a decoded package is
+    // merged; empty for the project being built. With `file` it is the
+    // declaration's home, the coordinate the verifier's visibility question
+    // (`TypeEnv::visible_from_here`) compares: `file` alone cannot tell a
+    // package's `src/main.mfb` from the importer's. Not on the wire: a decoded
+    // package is one package, so its identity is the merge's to assign.
+    pub(crate) package: String,
 }
 
 #[derive(Clone)]
@@ -29,6 +37,8 @@ pub(crate) struct IrBinding {
     // Project-relative source file this binding was declared in, for
     // diagnostics (plan-20-Z relocated binding rules report against it).
     pub(crate) file: String,
+    // bug-848: the declaring package's identity, as `IrType::package`.
+    pub(crate) package: String,
     // Whether `type_` came from an explicit `AS T` annotation; only then is the
     // binding subject to `TYPE_BINDING_MISMATCH` (plan-20-Z).
     pub(crate) explicit_type: bool,
@@ -296,6 +306,8 @@ pub(crate) struct IrFunction {
     // Source file (project-relative path) this function was lowered from. Used to
     // build `ErrorLoc.filename` for errors that originate inside this function.
     pub(crate) file: String,
+    // bug-848: the declaring package's identity, as `IrType::package`.
+    pub(crate) package: String,
     // Source location of the function declaration.
     pub(crate) loc: IrSourceLoc,
     // Resource ownership decisions (escape analysis, §15.6), keyed by `RES`

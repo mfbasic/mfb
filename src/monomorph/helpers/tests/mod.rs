@@ -536,20 +536,52 @@ fn mangle_and_sanitize_encode_types() {
 fn overload_concrete_name_encodes_params_and_return() {
     let f = func("g", vec![param("a", Some("Integer"))], Some("String"));
     // Neither overloaded nor return-disambiguated: bare name.
-    assert_eq!(overload_concrete_name(&f, false, false), "g");
+    assert_eq!(overload_concrete_name(&f, false, false, false), "g");
     // Overloaded by params only.
-    assert_eq!(overload_concrete_name(&f, true, false), "g$Integer");
+    assert_eq!(overload_concrete_name(&f, true, false, false), "g$Integer");
     // Return-disambiguated appends the AS <return> segment.
     assert_eq!(
-        overload_concrete_name(&f, true, true),
+        overload_concrete_name(&f, true, false, true),
         "g$Integer$AS$String"
     );
     // Missing param/return types fall back to Unknown/Nothing.
     let bare = func("h", vec![param("a", None)], None);
     assert_eq!(
-        overload_concrete_name(&bare, true, true),
+        overload_concrete_name(&bare, true, false, true),
         "h$Unknown$AS$Nothing"
     );
+}
+
+/// bug-1200: a member's `STATE` clause is part of its identity. The overload key
+/// always carries it; the mangled name spells it only when a sibling shares the
+/// parameter bases, so a STATE-free or base-distinct member keeps its name.
+#[test]
+fn a_state_clause_is_part_of_the_overload_identity() {
+    let stateful = |state: &str| HirParam {
+        state_type: Some(ParameterType::parse(state)),
+        resource: true,
+        ..param("x", Some("fs.File"))
+    };
+    let a = func("p", vec![stateful("A")], Some("String"));
+    let b = func("p", vec![stateful("B")], Some("String"));
+    let bare = func("p", vec![param("x", Some("fs.File"))], Some("String"));
+    assert_eq!(overload_concrete_name(&a, true, false, false), "p$fs$File");
+    assert_eq!(
+        overload_concrete_name(&a, true, true, false),
+        "p$fs$File$STATE$A"
+    );
+    assert_eq!(
+        overload_key("p", &a.params, Some("String")),
+        "p(fs.File STATE A) AS String"
+    );
+    assert!(!param_types_eq(&a, &b) && param_bases_eq(&a, &b));
+    let file_a = ParameterType::parse("fs.File STATE A");
+    let file_b = ParameterType::parse("fs.File STATE B");
+    assert!(params_match(&a, std::slice::from_ref(&file_a)));
+    assert!(!params_match(&a, std::slice::from_ref(&file_b)));
+    assert!(!params_match(&a, &[ParameterType::parse("fs.File")]));
+    // A bare resource parameter is the opt-out: any state or none.
+    assert!(params_match(&bare, &[file_a]) && params_match(&bare, &[file_b]));
 }
 
 #[test]

@@ -5,8 +5,8 @@ Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/syntax/types/<new>-with-private-field-invalid (proposed)
+Status: Fixed (bug-staging-29, one fix with bug-848)
+Regression Test: tests/syntax/types/types-with-private-field-invalid, tests/runtime/rt_package_field_visibility.rs (an_importer_cannot_update_a_private_field_with_with)
 
 A `PRIVATE` field is file-local. Reading it or setting it in a constructor from another
 file is rejected with `TYPE_MEMBER_NOT_VISIBLE`. A `WITH` update of the same field from
@@ -23,6 +23,11 @@ References:
 - src/docs/spec/language/04_types.md: "A `PRIVATE` field can be used only in the declaring source file. Outside code that cannot see a field also cannot set it in a constructor, read it with `.`, or update it with `WITH`"
 - src/docs/spec/language/13_modules-and-packages.md: "Fields in `TYPE` declarations may also use `PRIVATE`, `PUBLIC`, or `EXPORT`"
 - Related: B03-public-field-visible-to-importers (same verifier tables)
+
+
+## Cause (coordinator, bug-staging-29)
+
+- Same rule and fix as bug-848 (one fix): `WITH value { field := ... }` asks the same field-visibility question as a read and a constructor; outside the declaring file a `PRIVATE` field is `TYPE_MEMBER_NOT_VISIBLE`.
 
 ## Failing Reproduction
 
@@ -99,3 +104,10 @@ package-visible fields too.
 ## Summary
 
 This is a one-predicate omission. The risk is low.
+
+## Resolution (bug-staging-29, fix agent Q)
+
+The `WithUpdate` arm asks `hidden_from_here` for each updated field and emits
+"`WITH` cannot set hidden field `<f>` of `<T>` from this file." The predicate is the
+one bug-848 rebuilt (package + file), so the cross-package case is covered too. See
+bug-848's Resolution. Expected golden moves: none (a new fixture only).

@@ -52,3 +52,6 @@ at load 25 to 29: 4 of 4 passes. Same class as the three above.
 
 Also (full-suite record of main c6286e619, 2026-11-01, load 35-72): `rt_map_fifo_removal_flat::removing_the_oldest_key_is_flat_in_the_window_size`
 ("map: W=500: 0.71 ms; W=4000: 2.22 ms; x3.1", bound x3) - the map twin of the listed field-map test.
+
+Also (full-suite record of main 796b01e13, 2026-11-01): `rt_compress_bounds::decode_time_is_linear_in_output_size`,
+"decoding 4n took 11.45x as long as n (limit 4.4)", with the 4n runs spread 27-150 ms (noise, load 25-45).

@@ -18,6 +18,7 @@ pub(super) fn const_int(value: &str) -> IrValue {
 
 pub(super) fn fn_named(name: &str, visibility: &str, kind: &str, returns: &str) -> IrFunction {
     IrFunction {
+        package: String::new(),
         name: name.to_string(),
         visibility: visibility.to_string(),
         kind: kind.to_string(),
@@ -64,6 +65,7 @@ pub(super) fn rich_project() -> IrProject {
     });
     project.bindings = vec![
         IrBinding {
+            package: String::new(),
             name: "gPriv".to_string(),
             visibility: "private".to_string(),
             mutable: true,
@@ -74,6 +76,7 @@ pub(super) fn rich_project() -> IrProject {
             explicit_type: false,
         },
         IrBinding {
+            package: String::new(),
             name: "gPkg".to_string(),
             visibility: "public".to_string(),
             mutable: false,
@@ -84,6 +87,7 @@ pub(super) fn rich_project() -> IrProject {
             explicit_type: false,
         },
         IrBinding {
+            package: String::new(),
             name: "gExp".to_string(),
             visibility: "export".to_string(),
             mutable: false,
@@ -96,6 +100,7 @@ pub(super) fn rich_project() -> IrProject {
     ];
     project.types = vec![
         IrType {
+            package: String::new(),
             kind: "type".to_string(),
             visibility: "export".to_string(),
             name: "Point".to_string(),
@@ -120,6 +125,7 @@ pub(super) fn rich_project() -> IrProject {
             file: "src/main.mfb".to_string(),
         },
         IrType {
+            package: String::new(),
             kind: "union".to_string(),
             visibility: "export".to_string(),
             name: "Shape".to_string(),
@@ -141,6 +147,7 @@ pub(super) fn rich_project() -> IrProject {
             file: "src/main.mfb".to_string(),
         },
         IrType {
+            package: String::new(),
             kind: "enum".to_string(),
             visibility: "export".to_string(),
             name: "Color".to_string(),

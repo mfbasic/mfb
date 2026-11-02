@@ -401,15 +401,29 @@ pub(super) fn mangle_name(name: &str, args: &[String]) -> String {
 pub(super) fn overload_concrete_name(
     function: &HirFunction,
     overloaded: bool,
+    state_disambiguated: bool,
     return_disambiguated: bool,
 ) -> String {
     if !overloaded && !return_disambiguated {
         return function.name.clone();
     }
+    // A member's mangled name spells its parameters' resource bases. Only when a
+    // sibling shares those bases and differs by a `STATE` clause (bug-1200) does
+    // it spell the full declared types, `fs$File$STATE$A`: `STATE` is a reserved
+    // keyword and can never be a type name, so the segment can never collide,
+    // and every other member — a STATE-free one, or one no sibling shares its
+    // bases with — keeps the name it had before STATE was part of the identity.
     let mut args = function
         .params
         .iter()
-        .map(|param| opt_type_name(&param.type_).unwrap_or_else(|| "Unknown".to_string()))
+        .map(|param| {
+            let type_ = if state_disambiguated {
+                param.signature_type()
+            } else {
+                param.type_.clone()
+            };
+            opt_type_name(&type_).unwrap_or_else(|| "Unknown".to_string())
+        })
         .collect::<Vec<_>>();
     // Append an `AS <return type>` segment so two overloads differing only by
     // result type get distinct concrete symbols (plan-01-overload.md §F). `AS` is
@@ -422,21 +436,37 @@ pub(super) fn overload_concrete_name(
     mangle_name(&function.name, &args)
 }
 
-/// The internal overload-map key: `name(param,types) AS ReturnType`. The return
-/// type is part of the key so a return-type overload set (§F.1) maps each member
-/// to its own distinct concrete symbol.
+/// The internal overload-map key: `name(param,types) AS ReturnType`, each
+/// parameter its full declared type (`STATE` clause included, bug-1200). The
+/// return type is part of the key so a return-type overload set (§F.1) maps each
+/// member to its own distinct concrete symbol.
 pub(super) fn overload_key(name: &str, params: &[HirParam], return_type: Option<&str>) -> String {
     let params = params
         .iter()
-        .map(|param| opt_type_name(&param.type_).unwrap_or_else(|| "Unknown".to_string()))
+        .map(|param| {
+            opt_type_name(&param.signature_type()).unwrap_or_else(|| "Unknown".to_string())
+        })
         .collect::<Vec<_>>()
         .join(",");
     format!("{name}({params}) AS {}", return_type.unwrap_or("Nothing"))
 }
 
-/// Whether two functions have identical ordered parameter type lists (the
-/// equivalence that defines a return-type overload set, §F.1).
+/// Whether two functions have identical ordered parameter lists — each
+/// parameter's full declared type, `STATE` clause included (bug-1200) — the
+/// equivalence that defines a return-type overload set (§F.1).
 pub(super) fn param_types_eq(a: &HirFunction, b: &HirFunction) -> bool {
+    a.params.len() == b.params.len()
+        && a.params
+            .iter()
+            .zip(&b.params)
+            .all(|(x, y)| x.signature_type() == y.signature_type())
+}
+
+/// Whether two functions' ordered parameter types agree once each parameter's
+/// `STATE` clause is set aside: the members whose mangled names must spell the
+/// clause to stay distinct (bug-1200) are the ones that agree here but not by
+/// [`param_types_eq`].
+pub(super) fn param_bases_eq(a: &HirFunction, b: &HirFunction) -> bool {
     a.params.len() == b.params.len()
         && a.params
             .iter()
@@ -444,35 +474,34 @@ pub(super) fn param_types_eq(a: &HirFunction, b: &HirFunction) -> bool {
             .all(|(x, y)| x.type_ == y.type_)
 }
 
-/// Whether a candidate overload's declared parameter types match a call's
-/// argument types exactly, position for position.
+/// Whether a candidate overload's declared parameters accept a call's argument
+/// types, position for position.
 ///
 /// plan-106-A: compares [`ParameterType`]s structurally. An un-annotated
 /// parameter ([`ParameterType::Unknown`]) matches nothing, exactly as the
 /// previous `opt_type_name(..) == Some(actual)` form did by yielding `None`.
 ///
-/// A resource argument matches modulo its `STATE` clause
-/// ([`resource_base_eq`](crate::codegen::registry::resource_base_eq)), the
-/// relation a non-overloaded call and a template's declared leaf use: whether
-/// the clause agrees with the parameter's is the verifier's rule
-/// (`check_argument_state_agreement`), checked once the member is chosen. An
-/// overload set's members cannot differ by `STATE` alone (the resolver reports
-/// that as a duplicate), so this never makes a call ambiguous (bug-1060).
+/// Each parameter is its full declared type, `STATE` clause included: an
+/// overload's identity is its full signature (bug-1200, owner ruling
+/// 2026-11-01), so `p(x AS fs::File STATE A)` and `p(x AS fs::File STATE B)` are
+/// two members and an argument's `STATE` selects between them
+/// ([`state_param_accepts`](crate::codegen::registry::state_param_accepts)). A
+/// bare resource parameter accepts any state, as for a non-overloaded call.
 pub(super) fn params_match(function: &HirFunction, arg_types: &[ParameterType]) -> bool {
     function.params.len() == arg_types.len()
         && function
             .params
             .iter()
             .zip(arg_types.iter())
-            .all(|(param, actual)| param_type_matches(&param.type_, actual))
+            .all(|(param, actual)| param_type_matches(&param.signature_type(), actual))
 }
 
-/// The per-parameter relation of [`params_match`]: a declared parameter type
-/// accepts `actual` exactly, modulo a resource's `STATE` clause, and an
-/// un-annotated one accepts nothing.
+/// The per-parameter relation of [`params_match`]: a full declared parameter
+/// type accepts `actual` exactly, a bare resource accepting any `STATE` and a
+/// stateful one only its own, and an un-annotated one accepts nothing.
 pub(super) fn param_type_matches(declared: &ParameterType, actual: &ParameterType) -> bool {
     opt_type(declared)
-        .is_some_and(|declared| crate::codegen::registry::resource_base_eq(&declared, actual))
+        .is_some_and(|declared| crate::codegen::registry::state_param_accepts(&declared, actual))
 }
 
 pub(super) fn sanitize_type_name(value: &str) -> String {

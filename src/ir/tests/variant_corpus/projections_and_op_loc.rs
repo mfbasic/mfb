@@ -17,6 +17,7 @@ fn json_covers_every_op_and_value() {
     });
     project.functions = vec![fn_body("f", every_op())];
     project.bindings = vec![IrBinding {
+        package: String::new(),
         name: "g".to_string(),
         visibility: "export".to_string(),
         mutable: false,

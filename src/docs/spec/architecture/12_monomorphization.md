@@ -53,12 +53,25 @@ The scheme has three producers:
 | Template instantiation | `name$Arg1$Arg2` | generic FUNC/TYPE expanded for inferred args |
 | Parameter overload | `name$ParamType1$ParamType2` | name shared by ≥2 FUNC (or built-in-named) |
 | Return-type overload | `name$ParamTypes$AS$ReturnType` | overload set differing only by return type |
+| State overload | `name$Base$STATE$State…` | a sibling shares the parameter types and differs by a `STATE` clause |
 
 A return-type-disambiguated symbol appends an `AS` segment then the return type
 (`args.push("AS"); args.push(return_type)`). Because `AS` is a reserved keyword
 and can never be a parameter type, this segment can never collide with a
 parameter-distinguished mangled name.
 [[src/monomorph/helpers.rs:overload_concrete_name]]
+
+A parameter's slot in a member's identity is its **full declared type, `STATE`
+clause included** (bug-1200): `FUNC p(x AS fs::File STATE A)` and `FUNC p(x AS
+fs::File STATE B)` are two members, keyed apart by `overload_key` (`p(fs.File
+STATE A) AS String`). A mangled name spells each parameter's type without its
+clause, except when a sibling shares the member's parameter types and differs from
+it by a `STATE` clause: then it spells the full types (`p$fs$File$STATE$A`,
+`p$fs$File$STATE$B`). `STATE` is a reserved keyword and never a type name, so the
+segment cannot collide; every other member — `STATE`-free, or with no such sibling —
+keeps the name it had before the clause was part of the identity, so no existing
+overload's symbol or export name moves. [[src/hir/nodes.rs:signature_type]]
+[[src/monomorph/helpers.rs:param_bases_eq]]
 
 **An `EXPORT` counts only its `EXPORT` siblings.** Both "shared by ≥2" and
 "differing only by return type" are measured, for an `EXPORT` function, over the
@@ -331,14 +344,20 @@ binding's type is known.
 - Returns `None` for an overridable built-in name (those route through
   `resolve_general_builtin_override`) or for a name with ≤1 declaration.
 - Filters candidates by `params_match` — **exact arity and exact positional type
-  equality, no coercion**. [[src/monomorph/helpers.rs:params_match]] A resource
-  argument's `STATE` clause is not part of that comparison (`resource_base_eq`): an
-  overload set's members cannot differ by `STATE` alone (the resolver reports a
-  duplicate), so the clause never selects a member, and its agreement with the
-  chosen member's `STATE` parameter is the verifier's `TYPE_STATE_MISMATCH`, exactly
-  as for a call of a non-overloaded FUNC. A direct call sees every member of the set,
-  so `p(f)` with `f` a `fs::File STATE Cur` selects `FUNC p(x AS fs::File STATE Cur)`
-  beside `FUNC p(x AS Integer)`. Default values never
+  equality, no coercion**. [[src/monomorph/helpers.rs:params_match]] Each
+  parameter is its full declared type, `STATE` clause included (bug-1200), met by
+  `state_param_accepts`: the argument's resource base is the parameter's, and a
+  stateful parameter's clause is the argument's, while a bare resource parameter
+  accepts any state or none — the verifier's agreement rule
+  (`check_argument_state_agreement`) as a relation.
+  [[src/codegen/registry/unify.rs:state_param_accepts]] So `p(fa)` with `fa` a
+  `fs::File STATE A` selects `FUNC p(x AS fs::File STATE A)` beside `FUNC p(x AS
+  fs::File STATE B)` or `FUNC p(x AS Integer)`, and an argument whose `STATE` no
+  member declares matches no member: the ordinary no-match, a resolution error.
+  Selection does not rank, so a bare `FUNC p(x AS fs::File)` beside `FUNC p(x AS
+  fs::File STATE A)` leaves `p(fa)` matching both (`TYPE_OVERLOAD_AMBIGUOUS`)
+  while any other state selects the bare one. An imported set applies the same
+  clause rule on qualifier-free types (`normalize_qualifiers`). Default values never
   distinguish or fill within an overload set, so every parameter must be supplied.
 - The survivors go through `select_call_overload`, the ONE selection rule a
   same-project set and an imported set share (bug-1038); only the type comparison

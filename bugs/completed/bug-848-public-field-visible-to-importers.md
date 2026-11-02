@@ -5,8 +5,8 @@ Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/syntax/types/<new>-public-field-hidden-from-importer-invalid (proposed)
+Status: Fixed (bug-staging-29, with bug-849)
+Regression Test: tests/runtime/rt_package_field_visibility.rs (both dependency forms), src/ir/verify/tests/field_visibility.rs, src/binary_repr/tests/gap_tests.rs:field_payload_encodes_each_visibility_the_lowering_writes
 
 A package that declares `EXPORT TYPE Secret` with a field marked `PUBLIC` intends that
 field to be package-internal: the spec says a `PUBLIC` field "can be used only by files
@@ -27,6 +27,13 @@ References:
 - src/docs/spec/language/13_modules-and-packages.md: "`PUBLIC` (default) — visible to all files in the same package, hidden from importers." and "constructors for records with hidden fields are callable only from scopes that can see every required field."
 - src/docs/spec/language/04_types.md: "A `PUBLIC` field can be used only by files in the declaring package. ... Outside code that cannot see a field also cannot set it in a constructor, read it with `.`, or update it with `WITH`"
 - Found during hardening batch B03 (topic language/13 modules-and-packages).
+
+
+## Cause (coordinator, bug-staging-29)
+
+- Rule (`mfb spec language types` §4, `modules-and-packages`): code that cannot see a field cannot read it with `.`, set it in a constructor, or update it with `WITH`; a `PUBLIC` field is visible only to files of the declaring package (hidden from importers), a `PRIVATE` field only to the declaring file. All three accesses report `TYPE_MEMBER_NOT_VISIBLE`.
+- Where: the verifier's field-visibility check (the one that already refuses a `PRIVATE` read and construct across files) does not treat an importer as outside a `PUBLIC` field's package, and is not asked at all for a `WITH` update (bug-849).
+- Fix (ONE with bug-849): one "can this file see this field" question (file for PRIVATE, package for PUBLIC, everyone for EXPORT) asked by every access path: read, constructor (positional and by-field), and `WITH`. Works for a `local://` source dependency and an installed `.mfp` alike.
 
 ## Failing Reproduction
 
@@ -138,3 +145,36 @@ as the package key. Encode `"public"` as 2 in the writer.
 
 The risk is in identifying "same package" reliably for merged IR. The encoding fix is
 mechanical.
+
+## Resolution (bug-staging-29, fix agent Q)
+
+- One question, `TypeEnv::visible_from_here` (`src/ir/verify/env.rs`): a declaration's
+  home is (package identity, file). `EXPORT` is visible everywhere, `PUBLIC` to the
+  declaring package, `PRIVATE` to the declaring file of the declaring package.
+  `hidden_from_here` (`values.rs`) asks it for a field; the `.` read, the constructor
+  (`compat.rs:check_constructor`, positional and by-field, now in declaration order)
+  and the `WITH` arm (bug-849) all call it. The constructor's own type-visibility test
+  asks the same question.
+- The missing coordinate was the package: `IrType`/`IrFunction`/`IrBinding` gained
+  `package` (not on the wire), set to `<id>.<package>` by `prefix_package_symbols`.
+  Without it a package file `src/main.mfb` WAS the importer's `src/main.mfb`, so an
+  importer could also read a package's `PRIVATE` field (proved by
+  `an_importer_cannot_read_a_private_field_from_a_same_named_file`, red on main).
+- Writer: `put_field_payload` encodes `"public"` as 2 (the dead `"package"` arm is gone).
+- Field default kept as this doc's Goal states it (`EXPORT` in an `EXPORT TYPE`, else
+  `PUBLIC`). Open for the owner: the §13 sentence used to add "the containing type's
+  visibility, capped at PUBLIC", which for a `PRIVATE` type would make unmarked fields
+  `PRIVATE`; that would newly refuse reads from another file of a value inferred from
+  a private type, so it was not adopted without a ruling; the sentence now states the
+  implemented rule.
+- An importer's violation is reported on the merged (package) path, unlocated and
+  first-error, exactly as the pre-existing `PRIVATE` read was; the in-project case
+  (bug-849) is located on the source path.
+
+Expected golden moves: none known. The `.mfp` TYPE_TABLE field code changes 0 -> 2
+for an explicitly `PUBLIC` field of an `EXPORT TYPE` (and with it that type's
+`type_sig_hash`, which serializes the code); no committed fixture/golden package has
+such a field (`grep -rlE "PUBLIC +\w+ +AS" --include='*.mfb' tests examples` finds
+only a top-level `PUBLIC LET`). Only `packages/{cli,tar,json_schema}` declare such
+fields; their rebuilt `.mfp` bytes move. The verifier change alters diagnostics only
+for programs that break the rule.
