@@ -1,6 +1,6 @@
 # plan-188-C: Block layout — cold exits out of line, fall-through inversion
 
-Last updated: 2026-10-26
+Last updated: 2026-11-02
 Effort: large (3h–1d)
 Depends on: plan-188-B (the `b.hs` op; letter order)
 
@@ -275,11 +275,19 @@ to `L2`; the rewrite sends `¬cond` to `L2` and lets `cond` fall through. Counte
       inverse_branches_differ_in_condition_bit_zero`, the x86 twin
       `…_opcode_bit_zero`), plus every complement taking exactly the other
       outcomes under `branches::verdict`. Same run → `49 passed`.
-- [ ] Golden re-baseline, every target (procedure of plan-188-A Phase 1; classify
-      by `census.py --diff` on one fixture per target: the drop in `b` equals the
-      row's `-v` count for it).
-- [ ] `rt_regalloc_levels_agree`: add `tests/rt-behavior/control-flow/control-flow-if`
-      and `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`.
+- [x] Golden re-baseline, every target (procedure of plan-188-A Phase 1; classify
+      by `census.py --diff` on one fixture per target: ~~the drop in `b` equals the
+      row's `-v` count for it~~ — corrected, Correction 7: the drop in `b`
+      equals the per-flavor inversion count where no later row adds or removes
+      a `b` (riscv64 `byte-identity/strings`: `b` −29, `-v` 58 over the musl and
+      glibc lowerings = 29), and is within the shared-exits row's own branches
+      elsewhere (macos-aarch64 −25 vs 23). Classification is per function, of
+      all 215 flagged fixture/target pairs; done once for both phases.
+- [x] `rt_regalloc_levels_agree`: add `tests/rt-behavior/control-flow/control-flow-if`
+      and `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`
+      (`block_layout_agrees_at_every_level`, -O0..-O3 against each fixture's
+      `build.log` output). `cargo test --release --test rt_regalloc_levels_agree`
+      → `16 passed`.
 
 Acceptance: the shape is gone at `-O1` and outputs agree across levels.
   Check: `cargo test --bin mfb opt2::layout` → pass (est. 2 min);
@@ -291,7 +299,7 @@ Acceptance: the shape is gone at `-O1` and outputs agree across levels.
   helper code the MIR seam never sees — record its total in Corrections)
   (est. 25 min — the corpus build is the only check that sees every producer's
   branches).
-Commit: —
+Commit: 0295f77d1, 0ee1f8402, 46fedf163, 8f72516cb, d6175f1ba (goldens, both phases)
 
 ### Phase 2 — cold exit placement
 
@@ -312,14 +320,20 @@ Commit: —
       copy (`Shape::Relabeled`); partly shared, it branches (Correction 2).
       Units `a_moved_cold_exit_is_relabeled_onto_the_shared_copy`,
       `a_partly_shared_cold_exit_branches` → in the `49 passed` run.
-- [ ] `tests/runtime/rt_codegen_forms.rs::cold_exits`: in the `-O1` aarch64 dump
+- [x] `tests/runtime/rt_codegen_forms.rs::cold_exits`: in the `-O1` aarch64 dump
       of `tests/rt-behavior/control-flow/control-flow-if`, no `bl
       _mfb_make_error_result` sits between a conditional branch and its target
-      label; at `-O0` the inline shape is present.
-- [ ] rt-error coverage: every `tests/rt-error/**` golden is unchanged
-      (`test-accept.sh` compares their output, which carries code and location).
-- [ ] Golden re-baseline, every target.
-- [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188c-accept`;
+      label; at `-O0` the inline shape is present
+      (`rt_codegen_forms/cold_exits.rs`). `cargo test --release --test
+      rt_codegen_forms` → `28 passed`.
+- [x] rt-error coverage: every `tests/rt-error/**` golden is unchanged
+      (`test-accept.sh` compares their output, which carries code and location):
+      `git diff --stat e32b68619 -- tests/rt-error` → empty; `bash
+      scripts/test-accept.sh <new> /tmp/188c-accept` → `acceptance tests passed
+      (1788 test(s) ran)`; on x86-64 (2227) the `rt-error` group 164 passed.
+- [x] Golden re-baseline, every target — the one re-baseline above (Phase 1),
+      Correction 7.
+- [x] Runtime (Correction 7; the owner's box list replaces 2223): `bash scripts/test-accept.sh target/release/mfb /tmp/188c-accept`;
       `bash scripts/linux-runtime-proof.sh target/release/mfb 2223 linux-aarch64`;
       `… 2227 linux-x86_64`; `… 2229 linux-riscv64`; the rt-error fixtures and
       `control-flow-if` built `-target windows-x86_64` and run on
@@ -327,7 +341,19 @@ Commit: —
       attach-and-backtrace check (box 206, twenty gdb attaches to the `debug 3000
       20000` example; `planning/completed/plan-169-C-win64-encoder-scratch-slots.md`)
       run on an `-O1` build — every backtrace reaches `_main` with exits now in the
-      cold tail.
+      cold tail. Done: test-accept 1788 passed; 2226 (linux-aarch64 glibc, full)
+      930 passed + 4 environmental fails the start compiler shares + 1 TLS
+      loopback flake that passes on rerun; 2229 (riscv64 musl, full) 934 passed,
+      `datetime-tz-new-york-rt` failing (no zoneinfo, any compiler); 2232
+      (riscv64 glibc, full) 935 passed, 0 failed; 2227 (x86-64 musl) groups
+      control-flow 43, functions 41, rt-error 164, arithmetic 32 passed, 0
+      failed; Windows 206: all 905 runnable rt-behavior + rt-error fixtures
+      (control-flow-if included), start compiler vs new, 890 byte-identical, 15
+      differing only in thread addresses, the build directory in a path, and
+      two threads' print order; 20 of 20 gdb attaches to `debug 3000 20000`
+      (`--debug -O1`) reach `_main`; a breakpoint inside a moved block
+      (`_mfb_fn_outer+0x2b7`, `cold_exit_1`) unwinds to `_main` under gdb and
+      StackWalk64; `.pdata` exact (`xcheck.py`: 0 bad over 4 `.exe`s).
 - [x] Benchmark (macOS host): ~~`./benchmark/language/run.sh 10` before/after,
       `rank.py`~~ interleaved A/B (owner's method, Correction 6); binary sizes
       of four corpus programs; recorded in Correction 6.
@@ -341,7 +367,7 @@ goldens; Win64 backtraces still unwind.
   Corrections (est. 25 min); the remote runs → 0 mismatches (est. 25 min aarch64, 60–120 min
   x86-64 emulated, 60 min riscv64, 10 min Windows — each the only execution of
   moved code on its target).
-Commit: —
+Commit: 0ee1f8402, a69798046, 990e6989f, 3e09be721, 9d5cc4506, 85fb47cf6
 
 ### Phase 3 — docs and catalog
 
@@ -360,7 +386,8 @@ Commit: —
       (function ordering needs a profile).
 
 Acceptance: `target/release/mfb man optimizations | grep -c -e 'Hot/cold splitting' -e 'fall-through inversion'` → 2 (est. 1 min).
-Commit: —
+Measured: `COLUMNS=400 target/release/mfb man optimizations | grep -c -e 'Hot/cold splitting' -e 'fall-through inversion'` → 2.
+Commit: c5eb5fe33, 990e6989f
 
 ## Validation Plan
 
@@ -371,8 +398,10 @@ Commit: —
 - Runtime proof: Phase 2's five-target runs and the Win64 backtrace check.
 - Doc sync: Phase 3.
 - Final gate (once): `bash scripts/test-fast.sh`; artifact gate `0 diff(s)` after
-  classified regeneration; `test-accept.sh` full; `cargo test --workspace
-  --no-fail-fast` → `EXIT=0` (est. 60–90 min).
+  classified regeneration; `test-accept.sh` full; ~~`cargo test --workspace
+  --no-fail-fast` → `EXIT=0` (est. 60–90 min)~~ — replaced by the owner's gate
+  list (Correction 7: targeted suites, `cargo test --bin mfb`, pool check,
+  five-target runtime).
 
 ## Decisions
 
@@ -476,6 +505,39 @@ Commit: —
    Size (`size -m … | __text`, base → new, `-O1`): brogue 1,941,388 →
    1,936,180 (−0.27 %), hangman 174,224 → 174,196, life 308,084 → 307,916,
    the benchmark 11,894,920 → 11,831,408 (−0.53 %).
+7. **(2026-11-02) Goldens, gates and runtime — one batch at the end (owner
+   directive).** Start compiler `e32b68619` (`/tmp/opts-188c-base`):
+   `artifact-gate.sh <base> all` → `1753 tests, 1984 build(s), 2490 golden(s)
+   checked, 0 diff(s)`. New: 217 diffs (208 `.ncodesum`, 7 `.ncode`, 2
+   `.mir`, 215 fixture/target pairs). Each pair built by both compilers and
+   classified per function (`/tmp/188c-tools/pair.sh`, `fnclass.py`): 8,034
+   identical; 6,484 layout-only — the same instruction multiset once labels
+   are dropped, branch targets masked, each conditional branch named by its
+   complement pair, and `b` counted apart (16,780 `b` removed); 3,470 other,
+   whose op deltas are only epilogue copies and raise/cleanup tails the
+   shared-exits row now shares more or less of, combine forms the new order
+   exposes (`csinc` from an increment triangle, x86 `add_mem`), and fewer
+   reloads. The two `.mir` diffs are the post-frame inversion of hand-written
+   arena helpers' `br_cc …; b` pairs. `regen-native-goldens.sh <new> <the 50
+   fixtures>` → 236 rewritten, 0 failures; the gate again → `2490 golden(s)
+   checked, 0 diff(s)`. Unit tests that read a lowering route's label at `-O1`
+   (`transform_call_ok`, `default_union_alloc_ok`, fib's `call_ok`) lost it to
+   block merging once the success test is inverted to the moved exit; they now
+   read the `-O0` stream (testutil's documented tool) or locate by the failure
+   test — 4-point proofs in `3e09be721`, `9d5cc4506`. Gates: `bash
+   scripts/test-fast.sh` → ok (fmt, check, build, skips, tests 6,544 passed);
+   `cargo test --bin mfb` → 6,561 passed, 0 failed, 5 ignored; `cargo test
+   --release` of `rt_codegen_forms` (28), `rt_regalloc_levels_agree` (16),
+   `rt_entry_error_location` (8), `codegen_helper_scratch_release` (12),
+   `codegen_return_interior_temp_drop` (5), `cli_win_app_term_fidelity` (11),
+   `codegen_win64_*` (3+2+1+3+1), `cli_dbg` (21), `rt_debug_arena` (8),
+   `rt_debug_soak` (49), `rt_debug_report` (9), `rt_debug_report_exit_time`
+   (3), `rt_stack_exhaustion` (7), `rt_inline_trap_{nested_call,
+   raising_operator,union_bind}` (20/21/6), `file_size_budget` (35) — all ok;
+   `bash tools/x86-pool-check/run.sh` → `599052 runs, 0 wrong`; `bash
+   scripts/test-accept.sh <new> /tmp/188c-accept` → 1788 passed. Validation's
+   `cargo test --workspace` is replaced by this list (owner directive: never the
+   workspace run in this batch).
 
 ## Summary
 
