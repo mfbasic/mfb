@@ -1,0 +1,52 @@
+# bug-1250: a by-field constructor that names every field plus one the record does not have is accepted, and the stray value is silently dropped
+
+Last updated: 2026-11-01
+Effort: small (<1h) once the contract is settled
+Severity: MED
+Class: Compiler (front end: record constructors)
+
+Status: Open (NEEDS AN OWNER DECISION: the diagnostic for a stray by-field name)
+Regression Test: none yet
+
+Found by bs31 agent A1 while working bug-1100 (comparing the `WITH` arm with the
+by-field constructor it was told to mirror).
+
+## Reproduction (main `9cbb59fec`, `/tmp/main-dbg-target/release/mfb build -q .`)
+
+```
+IMPORT io
+
+TYPE Pt
+  x AS Integer
+  y AS Integer
+END TYPE
+
+FUNC main() AS Nothing
+  LET b AS Pt = Pt[x := 1, y := 2, z := 3]
+  io::print(toString(b.x))
+END FUNC
+```
+
+```
+Wrote executable to ./build/withz.out
+```
+
+`z := 3` is not a field of `Pt`; the program builds and the value is dropped. With a field
+left out instead (`Pt[x := 1, z := 3]`) the refusal is
+`TYPE_CONSTRUCTOR_ARITY_MISMATCH: Constructor `Pt` has 1 argument(s), expected 2.`, which
+does not name `z` either.
+
+## Cause
+
+`ir::lower::construct::lower_constructor_args` (bug-1021): when some name is not a field it
+skips defaulting and keeps only the named fields' values, relying on "today's diagnostics
+(the arity and argument mismatches)" to refuse it. When every real field is ALSO named, the
+argument count matches and nothing refuses the stray name; the IR constructor carries no
+names, so the verifier cannot see it.
+
+## The single correct behavior a fix produces
+
+The constructor is refused with a coded, located diagnostic naming `z` and `Pt`.
+`mfb spec language types` §4 ("a name that is not a field of the type keeps its arity and
+argument diagnostics") does not settle which code: `TYPE_UNKNOWN_FIELD` (what a `.` read and,
+after bug-1100, a `WITH` update report) is the natural one. Owner to confirm.
