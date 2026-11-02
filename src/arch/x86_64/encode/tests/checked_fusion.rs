@@ -84,3 +84,43 @@ fn short_forms_plan(instructions: Vec<CodeInstruction>) -> NativeCodePlan {
         }],
     }
 }
+
+/// plan-188-C: `b.pl` is `jns`, short (`79 cb`) and near (`0F 89 cd`).
+#[test]
+fn b_pl_is_jns_short_and_near() {
+    let branch = |target: &str| CodeInstruction::new("b.pl").field("target", target);
+    let mut body = vec![
+        branch("a"),
+        CodeInstruction::new("label").field("name", "a"),
+    ];
+    body.push(branch("b"));
+    body.extend((0..200).map(|_| CodeInstruction::new("ret")));
+    body.push(CodeInstruction::new("label").field("name", "b"));
+    let mut plan = short_forms_plan(body);
+    relax_x86_branches(&mut plan).expect("relaxation");
+    let text = encode(&plan).expect("the plan encodes").text;
+    assert_eq!(text[..2], [0x79, 0x00]);
+    assert_eq!(text[2..8], [0x0F, 0x89, 0xC8, 0x00, 0x00, 0x00]);
+}
+
+/// plan-188-C §4.1: every conditional branch the x86-64 streams carry and its
+/// `CodeOp::inverse_branch` encode to `jcc` opcodes differing only in bit 0.
+#[test]
+fn inverse_branches_differ_in_opcode_bit_zero() {
+    use crate::arch::ops::CodeOp;
+    let opcode = |op: CodeOp| bytes(op.mnemonic(), &[("target", "L")])[1];
+    for mnemonic in [
+        "b.eq", "b.ne", "b.ge", "b.lt", "b.gt", "b.le", "b.vc", "b.vs", "b.hi", "b.ls", "b.lo",
+        "b.hs", "b.mi", "b.pl", "x86.jae", "x86.jb", "x86.ja", "x86.jbe", "x86.je", "x86.jne",
+        "x86.jp", "x86.jnp",
+    ] {
+        let op = CodeOp::from_mnemonic(mnemonic).unwrap();
+        let inverse = op.inverse_branch().expect("every jcc inverts");
+        assert_eq!(
+            inverse.inverse_branch(),
+            Some(op),
+            "{mnemonic}: an involution"
+        );
+        assert_eq!(opcode(op) ^ opcode(inverse), 1, "{mnemonic}");
+    }
+}

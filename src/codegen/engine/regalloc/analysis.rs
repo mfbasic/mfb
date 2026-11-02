@@ -573,6 +573,7 @@ pub(crate) fn is_block_terminator(op: CodeOp) -> bool {
             | CodeOp::BranchLo
             | CodeOp::BranchHs
             | CodeOp::BranchMi
+            | CodeOp::BranchPl
             | CodeOp::BranchLs
             // x86-only conditional branches `select_x86` emits for IEEE float
             // compares (`ucomisd` → jp/jnp/jae/…). The allocator runs AFTER

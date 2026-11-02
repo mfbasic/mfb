@@ -203,6 +203,7 @@ pub(super) fn verdict(op: CodeOp, a: u64, b: u64) -> Option<bool> {
         // N flag of the subtraction — the sign of the wrapped difference,
         // which is not the same as signed `<` under overflow.
         CodeOp::BranchMi => (a.wrapping_sub(b) as i64) < 0,
+        CodeOp::BranchPl => (a.wrapping_sub(b) as i64) >= 0,
         _ => return None,
     })
 }

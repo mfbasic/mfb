@@ -98,3 +98,69 @@ fn far_b_hs_relaxes_through_a_trampoline() {
     // The hop jumps +8 to the trampoline (imm19 = 2).
     assert_eq!(first, 0x5400_0002 | (2 << 5));
 }
+
+/// plan-188-C: `b.pl` is condition 5 (`PL`), the complement of `b.mi` (4).
+#[test]
+fn b_pl_patches_condition_five_as_clang_does() {
+    let mut encoder = fresh_encoder();
+    encoder.labels.insert("L".to_string(), 4);
+    encoder
+        .emit_instruction(&CodeInstruction::new("b.pl").field("target", "L"))
+        .unwrap();
+    encoder.patch_labels().unwrap();
+    // clang: `b.pl #4` → 0x54000025.
+    assert_eq!(
+        u32::from_le_bytes(encoder.text[..4].try_into().unwrap()),
+        0x5400_0025
+    );
+}
+
+/// plan-188-C: a far `b.pl` relaxes through the trampoline like every `b.cond`.
+#[test]
+fn far_b_pl_relaxes_through_a_trampoline() {
+    let mut instructions = vec![CodeInstruction::new("b.pl").field("target", "far")];
+    instructions.extend((0..(3 << 19) / 4).map(|_| CodeInstruction::new("ret")));
+    instructions.push(CodeInstruction::new("label").field("name", "far"));
+    instructions.push(CodeInstruction::new("ret"));
+    let mut relaxed = plan(vec![function(instructions)], vec![], vec![], Some("main"));
+    assert!(
+        super::super::encode(&relaxed).is_err(),
+        "out of reach unrelaxed"
+    );
+    super::super::relax_conditional_branches(&mut relaxed).expect("relaxation");
+    assert_eq!(relaxed.functions[0].instructions[0].op, CodeOp::BranchPl);
+    super::super::encode(&relaxed).expect("the relaxed plan encodes");
+}
+
+/// plan-188-C §4.1: every neutral conditional branch and its
+/// `CodeOp::inverse_branch` encode to `B.cond` words whose condition codes
+/// differ only in bit 0 — the AArch64 complement rule, exact for every flag
+/// state (an unordered `fcmp` included).
+#[test]
+fn inverse_branches_differ_in_condition_bit_zero() {
+    let word = |op: CodeOp| {
+        let mut encoder = fresh_encoder();
+        encoder.labels.insert("L".to_string(), 4);
+        encoder
+            .emit_instruction(&CodeInstruction::new(op.mnemonic()).field("target", "L"))
+            .unwrap();
+        encoder.patch_labels().unwrap();
+        u32::from_le_bytes(encoder.text[..4].try_into().unwrap())
+    };
+    let mut pairs = 0;
+    for mnemonic in [
+        "b.eq", "b.ne", "b.ge", "b.lt", "b.gt", "b.le", "b.vc", "b.vs", "b.hi", "b.ls", "b.lo",
+        "b.hs", "b.mi", "b.pl",
+    ] {
+        let op = CodeOp::from_mnemonic(mnemonic).unwrap();
+        let inverse = op.inverse_branch().expect("every b.cond inverts");
+        assert_eq!(
+            inverse.inverse_branch(),
+            Some(op),
+            "{mnemonic}: an involution"
+        );
+        assert_eq!(word(op) ^ word(inverse), 1, "{mnemonic}");
+        pairs += 1;
+    }
+    assert_eq!(pairs, 14);
+}
