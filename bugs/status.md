@@ -44,7 +44,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
 * Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
 * Phase 11: 1201, 1134, 1135, 1150, 1148 - on main (84c561eaa).
-* **Phase 12 (bug-staging-31, list fixed 2026-11-01):** 1153 (phase 10's regression, first), 1220 (owner: option C), 915, 1100.
+* **Phase 12 (bug-staging-31, list fixed 2026-11-01):** 1153 (phase 10's regression, first), 1220 (owner: option C), 915 + 1260 (one fix, revised Cause after tripwire 2), 1100.
   Nothing else joins it. 1035 (next in table order) is held until mfb-e2's plan-171-H (shared exits/trap stubs, the same
   code) lands, to avoid two fixes in one place.
 * Phase 13 (next): the next MED rows in table order.

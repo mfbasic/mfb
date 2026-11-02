@@ -85,3 +85,19 @@ spelling) before implementing.
 
 - Each repro produces a located diagnostic with a rule code and exits 1; no "NIR …"
   message reaches the user. Predicates stay values wherever their callable type fits.
+
+## Cause, revised (coordinator, bug-staging-31, tripwire 2) - bug-915 and bug-1260 are ONE fix
+
+bs31-agent-a2's first fix (branch bs31-agent-a2, commit a9b80c8e6, NOT merged) made every ARGUMENT position report a
+built-in named as a value, and found three more value positions that still reach NIR (an assignment `f = toString`, a
+record-constructor field `H[f := io::print]`, a map-literal value): failures of the same kind in another position.
+- Rule: only the `is*` predicates are built-in values; a built-in name (bare, qualified or aliased) resolved in ANY value
+  position is refused once, located, with the diagnostic a `LET f AS FUNC(...) = toString` gets today.
+- Where: the ONE place an identifier is resolved as a value (where a name that is not a local, function, global or
+  package constant becomes a value; the unbound-local / shape identifier path), not at each consumer.
+- Fix: put the check there, using the shared registry membership test (`builtins::is_builtin_call` through the file's
+  import bindings, `canonical_callee`, as a9b80c8e6 did), and DELETE the argument-site special case
+  (`ir/shape/expressions.rs` `bare_general_builtin` / `bare_builtin_fits` arm), so each case is reported exactly once.
+  The argument cases' diagnostic becomes the value diagnostic: the `builtin-callback-no-callable-type-invalid` golden
+  moves (the coordinator proves it; bug-915's doc allows either code). Predicates, locals, functions, globals and package
+  constants (`math::pi`) are untouched.
