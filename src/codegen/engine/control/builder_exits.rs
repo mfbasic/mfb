@@ -103,7 +103,41 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
+    /// bug-1142: mark the process exiting (`THREAD_TABLE_EXITING`) before an exit's
+    /// cleanups run, so a worker one of them cancels — a dropped `Thread` handle —
+    /// finishes silently instead of reporting its `ErrInterrupted`. Emitted on every
+    /// leaving path of the program entry (`program_exit = false`) and at every
+    /// `os::exit` (`true`), and only in a program that starts threads. The caller has
+    /// already parked the result: this clobbers two temporaries.
+    pub(crate) fn emit_thread_exit_mark(&mut self, program_exit: bool) {
+        let applies = self
+            .type_model
+            .thread_exit_entry
+            .as_ref()
+            .is_some_and(|entry| program_exit || *entry == self.current_symbol);
+        if !applies {
+            return;
+        }
+        let table = self.temporary_vreg();
+        let one = self.temporary_vreg();
+        let from = self.current_symbol.clone();
+        crate::codegen::memory::data::push_symbol_address(
+            &from,
+            crate::codegen::runtime::thread::THREAD_TABLE_SYMBOL,
+            table,
+            &mut self.instructions,
+            &mut self.relocations,
+        );
+        self.emit(abi::move_immediate(one, "Integer", "1"));
+        self.emit(abi::store_u64(
+            one,
+            table,
+            crate::codegen::runtime::thread::THREAD_TABLE_EXITING,
+        ));
+    }
+
     pub(crate) fn emit_program_exit_value(&mut self, code: &NirValue) -> Result<(), String> {
+        self.emit_thread_exit_mark(true);
         let result = self.lower_value(code)?;
         self.emit(abi::move_register(abi::return_register(), &result.location));
         self.emit(abi::move_register(
@@ -214,6 +248,7 @@ impl CodeBuilder<'_> {
         }
         self.store_pending_current_result();
         self.emit_pending_temp_frees_in_place()?;
+        self.emit_thread_exit_mark(false);
         let cleanups = self.active_cleanups.clone();
         let previous_escaping = self.escaping_value_slot;
         // Same identity skip as `emit_current_result_exit`'s `Return` arm, so a pad
@@ -350,6 +385,9 @@ impl CodeBuilder<'_> {
         };
         if !cleanups.is_empty() {
             self.store_pending_current_result();
+            if matches!(destination, ExitDestination::Return) {
+                self.emit_thread_exit_mark(false);
+            }
             // plan-59-D: only a `RETURN` carries a value out of this scope, so
             // only here is a cleanup allowed to skip on pointer identity. The
             // slot is the one `store_pending_current_result` just wrote, which is
@@ -403,6 +441,9 @@ impl CodeBuilder<'_> {
             };
         }
         self.store_pending_error_from_value(error)?;
+        if matches!(destination, ExitDestination::Return) {
+            self.emit_thread_exit_mark(false);
+        }
         // The error is parked in the pending result slots, so the frees below may
         // clobber every result register; `load_pending_result_registers` restores them.
         self.emit_pending_temp_frees_in_place_below(enclosing_temps)?;
@@ -1154,6 +1195,9 @@ impl CodeBuilder<'_> {
         // that local is invisible to them, and the runtime compare catches it.
         // Where both apply the skip is simply never reached, because the cleanup
         // has already been removed from the list.
+        if !self.active_cleanups.is_empty() {
+            self.emit_thread_exit_mark(false);
+        }
         let previous_escaping = self.escaping_value_slot;
         self.escaping_value_slot = self.pending_result_slots.map(|slots| slots.value);
         let cleanup_result = self.emit_cleanup_sequence();

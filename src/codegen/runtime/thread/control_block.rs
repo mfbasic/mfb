@@ -125,7 +125,13 @@ pub(crate) const THREAD_TABLE_USED: usize = 80;
 pub(crate) const THREAD_TABLE_FREE: usize = 88;
 /// Slots ever handed out: every index below this has been used at least once.
 pub(crate) const THREAD_TABLE_HIGH: usize = 96;
-pub(crate) const THREAD_TABLE_SIZE: usize = 104;
+/// bug-1142: non-zero once the process is exiting — the program entry is leaving
+/// (any exit path of `main`, its error exit included) or `os::exit` ran. Set before
+/// the exit's cleanups drop a `Thread` handle, so a worker that drop cancels reads it
+/// when it finishes and ends without reporting its failure. Written only 0 -> 1; the
+/// worker reads it under its block lock, which the drop took after the store.
+pub(crate) const THREAD_TABLE_EXITING: usize = 104;
+pub(crate) const THREAD_TABLE_SIZE: usize = 112;
 /// The slot array's first capacity; each growth doubles it.
 pub(crate) const THREAD_TABLE_INITIAL_CAPACITY: usize = 64;
 
@@ -167,7 +173,7 @@ pub(crate) fn thread_table_data_object(family: PlatformFamily) -> CodeDataObject
         symbol: THREAD_TABLE_SYMBOL.to_string(),
         kind: "raw".to_string(),
         layout: "mfb.runtime.thread_table.v1 { u8 mutex[64]; u64 slots; u64 capacity; \
-                 u64 used; u64 free; u64 high }"
+                 u64 used; u64 free; u64 high; u64 exiting }"
             .to_string(),
         align: 8,
         size: THREAD_TABLE_SIZE,

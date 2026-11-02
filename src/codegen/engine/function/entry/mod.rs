@@ -43,6 +43,8 @@ pub(crate) fn lower_program_entry(
     debug_features: &[&'static dyn crate::codegen::debug::DebugFeature],
     // plan-179-B: run the arena memory cap's startup check.
     arena_cap_init: bool,
+    // bug-1142: the program starts threads (`ProgramEntrySpec::thread_exit_mark`).
+    thread_exit_mark: bool,
 ) -> Result<CodeFunction, String> {
     // bug-175 I: the `entry_exit_range_error` handler (and its label) is emitted
     // only for an `Integer` entry, but the range-check branch to it is emitted for
@@ -802,6 +804,27 @@ pub(crate) fn lower_program_entry(
     // instance's one teardown point. The exit code is parked in the scratch slot
     // above, which the teardown does not touch; it preserves `x19`.
     if let Some(symbol) = module_teardown_symbol {
+        // bug-1142: the process is exiting, so a worker the teardown cancels — a
+        // module-level `Thread` handle's drop — finishes without a report. `main`'s
+        // own exit paths already marked it before dropping their handles; this
+        // covers an entry that left with nothing of its own to drop.
+        if thread_exit_mark {
+            push_symbol_address(
+                entry_symbol,
+                crate::codegen::runtime::thread::THREAD_TABLE_SYMBOL,
+                abi::SCRATCH[0],
+                &mut instructions,
+                &mut relocations,
+            );
+            instructions.extend([
+                abi::move_immediate(abi::SCRATCH[1], "Integer", "1"),
+                abi::store_u64(
+                    abi::SCRATCH[1],
+                    abi::SCRATCH[0],
+                    crate::codegen::runtime::thread::THREAD_TABLE_EXITING,
+                ),
+            ]);
+        }
         instructions.push(abi::branch_link(symbol));
         relocations.push(internal_branch(entry_symbol, symbol));
     }

@@ -101,7 +101,9 @@ same error. Asking again gives the same outcome again.
 A `Thread` is a `RES` handle, like an open file: bind it with `RES t =
 thread::start(…)`, and it is closed when that variable goes out of scope — a
 thread still running then is asked to stop, exactly as `thread::cancel` asks, and
-left to finish on its own. Passing it to a function gives the function an
+left to finish on its own. When that happens because the program is ending —
+`main` returned or failed, or `os::exit` ran — the thread ends quietly: an error
+it stops with is not reported. Passing it to a function gives the function an
 alias, so the caller can still use it afterwards; it can also sit in a `List OF RES Thread …` (a pool of
 workers) or in a record's `RES` field.
 

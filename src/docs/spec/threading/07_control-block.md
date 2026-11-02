@@ -209,8 +209,16 @@ offset  field
 80      used                          (live blocks)
 88      free                          (free-slot list head: index + 1, 0 = empty)
 96      high                          (slots ever handed out)
+104     exiting                       (0 -> 1 once the process is exiting)
 ```
 [[src/codegen/runtime/thread/control_block.rs:THREAD_TABLE_SIZE]]
+
+`exiting` is the one word outside the slot bookkeeping. The program entry's exit
+paths and every `os::exit` store 1 there, without the table mutex, before their
+cleanups drop a `Thread` handle; `_mfb_rt_thread_finish` reads it under the
+worker's block lock and skips the failed-thread report when it is set
+(`thread-runtime-helpers`, `language error-model` §8.7).
+[[src/codegen/runtime/thread/control_block.rs:THREAD_TABLE_EXITING]]
 
 ## Queue layout
 
