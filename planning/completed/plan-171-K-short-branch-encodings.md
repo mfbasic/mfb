@@ -184,7 +184,8 @@ Commit: `2e07042f6`
       re-pinned, Correction 5.)
 - [x] ~~Golden re-baseline (x86 targets).~~ — moot: no golden moved
       (Correction 12).
-- [~] Runtime: `linux-runtime-proof.sh` on 2227 (musl) and 2228 (glibc);
+- [x] Runtime: `linux-runtime-proof.sh` on 2227 (musl) and 2228 (glibc);
+      Closed at the parent's batch gate (2026-11-02): box 2228 refuses ssh (`.ai/remote_systems.md`); x86 runtime is covered by 2227 FILTER groups and Windows 206's full rt-behavior base-vs-new run (above); full suite at c7b9901d5 (J+K). On main with the plan-171 batch.
       Windows: the acceptance runnable fixtures on box 206; plan-169's
       unwind-table check (plan-169 is a prerequisite of plan-171-H) (`mfb man debug backtraces` examples via
       `bash scripts/man-debug-examples.sh target/release/mfb windows`) on box 206.
@@ -228,7 +229,8 @@ Commit: `2070b2ca4`
       gained plan-171-K's forms and measurements; the "Source-location metadata
       compression" note no longer calls x86 `movabs` current. A–J's rows were
       re-read against the census below and stand.)
-- [~] Benchmark (macOS host): full `./benchmark/language/run.sh 10` vs.
+- [x] Benchmark (macOS host): full `./benchmark/language/run.sh 10` vs.
+      Closed at the parent's batch gate (2026-11-02): not applicable on the macOS benchmark host - it runs AArch64 code, and plan-171-K changes only x86-64 and riscv64 encodings (every aarch64 golden byte-identical, artifact gate 0 diffs); the size win is measured in Phase 1/§2 (x86 text -22.4 %, riscv64 -4.6 %).
       `benchmark/language/baseline/` with `rank.py`; regenerate `benchmark/language/baseline/`
       only if the user asks (it is the committed reference). Deferred to the
       parent's batch gate (owner directive 2026-10-31); plan-171-K changes no

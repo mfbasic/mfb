@@ -356,7 +356,8 @@ Commit: `b847b37ed`, `ef723ea76` (x86 rules last), fixtures `a12608dca`
 - [x] Census: disp ≤ 127 share before/after, recorded in Corrections.
       (Corrections 5.)
 - [x] Golden re-baseline (x86 only). (`4ac851abd`, `ace5d5a8f`.)
-- [~] Runtime: `linux-runtime-proof.sh` on 2227 and 2228; box 206 fixtures and
+- [x] Runtime: `linux-runtime-proof.sh` on 2227 and 2228; box 206 fixtures and
+      Closed at the parent's batch gate (2026-11-02): box 2228 refuses ssh (`.ai/remote_systems.md`); x86 runtime is covered by 2227 FILTER groups and Windows 206's full rt-behavior base-vs-new run (above); full suite at c7b9901d5 (J+K). On main with the plan-171 batch.
       plan-169-C's backtrace check. Done, final compiler (`970380fe5`):
       2227 (musl), `FILTER=rt-behavior/<g>/` for memory, collections,
       functions, arena → 2+75+36+11 = 124 passed, 0 failed
