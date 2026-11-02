@@ -587,12 +587,11 @@ const TLS_HELPERS_NETWORK_FRAMEWORK: &[(&str, Counts)] = &[
     ("_mfb_rt_tls_tls_writeText", (0, 0, 0)),
 ];
 
-/// Schannel (`gen_schannel*.rs`). ONE scratch per helper: the host `getaddrinfo`
-/// reads. `connect`/`connectAddr` marshal it inside the shared `socket_connect`
+/// Schannel (`gen_schannel*.rs`). The host `getaddrinfo` reads is each helper's
+/// scratch. `connect`/`connectAddr` marshal it inside the shared `socket_connect`
 /// sub-emitter, whose `fail` exit is the caller's — so `lower_tls_connect` declares
-/// the scratch and releases it at its own `done`. The Windows serverName and the
-/// PEM paths are marshalled WIDE (into the `WIDE`/`WORK` frame slots), not through
-/// `emit_cstring`, so they are not scratch blocks and `listen` has only the one.
+/// the scratch and releases it at its own `done`. The Windows serverName is
+/// marshalled WIDE, not through `emit_cstring`, and `connect` frees it itself.
 const TLS_HELPERS_SCHANNEL: &[(&str, Counts)] = &[
     ("_mfb_rt_tls_tls_accept", (2, 0, 0)),
     ("_mfb_rt_tls_tls_close", (0, 1, 0)),
@@ -604,7 +603,11 @@ const TLS_HELPERS_SCHANNEL: &[(&str, Counts)] = &[
     ("_mfb_rt_tls_tls_connectAddr", (5, 8, 1)),
     // bug-864: -3 allocs (the key path's wide copy, its PEM buffer and its DER
     // buffer): the key arrives as a byte list (`listen` -> `listenKey`).
-    ("_mfb_rt_tls_tls_listenKey", (6, 1, 1)),
+    // bug-1150: the six allocations are the host C string, the certificate path's
+    // wide copy, its PEM buffer, its DER buffer, the WORK block and the record. The
+    // first five are scratch released (guarded) at `done`; the WORK block's scratch
+    // pointer is nulled once the record owns it, so only a failed listen frees it.
+    ("_mfb_rt_tls_tls_listenKey", (6, 5, 5)),
     ("_mfb_rt_tls_tls_localAddress", (3, 2, 0)),
     ("_mfb_rt_tls_tls_localAddressListener", (3, 2, 0)),
     ("_mfb_rt_tls_tls_poll", (0, 0, 0)),

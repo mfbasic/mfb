@@ -42,6 +42,11 @@ mod stl {
 /// so two servers of one user share it, and an address alone could name -- and with
 /// `NCRYPT_OVERWRITE_KEY_FLAG`, replace -- another process's live key.
 const KEYNAME_BYTES: usize = (1 + 8 + 16 + 1) * 2;
+
+/// The listener's certificate PEM read buffer and its DER buffer, each one arena
+/// block of this size (PEM certificates are well under it; DER is smaller than its
+/// base64). Both are `lower_tls_listen`'s scratch, freed at `done` (bug-1150).
+const PEM_BUFFER_BYTES: usize = 65536;
 const _: () = assert!(stl::KEYNAME + KEYNAME_BYTES <= stl::KPI);
 
 // bug-864: NCryptImportKey's key-name parameter (`NCRYPTBUFFER_PKCS_KEY_NAME`) and
@@ -93,6 +98,10 @@ fn win_call(
 /// byte count at `len_off`. `wide_off`/`hfile_off` are caller scratch frame slots;
 /// `work_off` holds the arena WORK pointer (its `stl::BYTESRD` receives the
 /// ReadFile count). PEM cert/key files are well under 64 KiB.
+///
+/// bug-1150: the wide path copy and the read buffer are the enclosing helper's
+/// scratch (`wide`, `buf`, declared null at its top), released at its `done` on
+/// every path; the file handle is closed before any read failure is reported.
 #[allow(clippy::too_many_arguments)]
 fn emit_read_file(
     symbol: &str,
@@ -105,6 +114,8 @@ fn emit_read_file(
     work_off: usize,
     fail: &str,
     alloc_fail: &str,
+    wide: &HelperScratch,
+    buf: &HelperScratch,
     imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
     ins: &mut Vec<CodeInstruction>,
@@ -112,15 +123,24 @@ fn emit_read_file(
  vregs: &mut Vregs) -> Result<(), String> {
     let v10 = vregs.next();
     let v11 = vregs.next();
+    let read_ok = vregs.next();
     // Marshal the path to UTF-16 for CreateFileW.
     emit_wide_cstring(symbol, path_off, wide_off, alloc_fail, imports, platform, ins, rel)?;
+    ins.extend([
+        abi::load_u64(&wide.pointer, abi::stack_pointer(), wide_off),
+        abi::move_immediate(&wide.size, "Integer", &WIDE_CSTRING_BYTES.to_string()),
+    ]);
     // Allocate the 64 KiB read buffer.
     ins.extend([
-        abi::move_immediate(abi::return_register(), "Integer", "65536"),
+        abi::move_immediate(abi::return_register(), "Integer", &PEM_BUFFER_BYTES.to_string()),
         abi::move_immediate(abi::c_arg(1), "Integer", "1"),
     ]);
     emit_alloc(symbol, ins, rel, alloc_fail);
-    ins.push(abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), buf_off));
+    ins.extend([
+        abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), buf_off),
+        abi::move_register(&buf.pointer, abi::mfb_return(1)),
+        abi::move_immediate(&buf.size, "Integer", &PEM_BUFFER_BYTES.to_string()),
+    ]);
     // CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
     //   FILE_ATTRIBUTE_NORMAL, NULL).
     ins.extend([
@@ -144,7 +164,7 @@ fn emit_read_file(
     ins.extend([
         abi::load_u64(abi::return_register(), abi::stack_pointer(), hfile_off),
         abi::load_u64(abi::c_arg(1), abi::stack_pointer(), buf_off),
-        abi::move_immediate(abi::c_arg(2), "Integer", "65536"),
+        abi::move_immediate(abi::c_arg(2), "Integer", &PEM_BUFFER_BYTES.to_string()),
         abi::load_u64(&v10, abi::stack_pointer(), work_off),
         abi::add_immediate(abi::c_arg(3), &v10, stl::BYTESRD),
         abi::move_immediate(abi::c_arg(4), "Integer", "0"),
@@ -152,9 +172,16 @@ fn emit_read_file(
     // Zero the count slot first (ReadFile writes only the low DWORD).
     ins.push(abi::store_u64(abi::ZERO, &v10, stl::BYTESRD));
     win_call(symbol, "ReadFile", 5, false, imports, platform, ins, rel)?;
+    // CloseHandle(hFile) before judging the read, so a failed or empty read does
+    // not leak the handle (bug-1150).
+    ins.extend([
+        abi::move_register(&read_ok, abi::return_register()),
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), hfile_off),
+    ]);
+    win_call(symbol, "CloseHandle", 1, false, imports, platform, ins, rel)?;
     let read_done = format!("{symbol}_{tag}_read_done");
     ins.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
+        abi::compare_immediate(&read_ok, "0"),
         abi::branch_eq(fail), // BOOL FALSE
         abi::load_u64(&v10, abi::stack_pointer(), work_off),
         abi::load_u32(&v11, &v10, stl::BYTESRD),
@@ -163,16 +190,15 @@ fn emit_read_file(
         abi::branch_ne(&read_done),
         abi::branch(fail), // empty file → not a valid PEM
         abi::label(&read_done),
-        // CloseHandle(hFile)
-        abi::load_u64(abi::return_register(), abi::stack_pointer(), hfile_off),
     ]);
-    win_call(symbol, "CloseHandle", 1, false, imports, platform, ins, rel)?;
     Ok(())
 }
 
 /// PEM(base64-armored) buffer at `pem_off`/`pem_len_off` → DER in a fresh arena
 /// buffer, pointer left at `der_off` and byte count at `der_len_off`. `work_off`
-/// holds the arena WORK pointer (its `stl::CBBIN` is the in/out size DWORD).
+/// holds the arena WORK pointer (its `stl::CBBIN` is the in/out size DWORD). The
+/// buffer is the enclosing helper's scratch `der`, released at its `done`
+/// (bug-1150).
 #[allow(clippy::too_many_arguments)]
 fn emit_pem_to_der(
     symbol: &str,
@@ -183,6 +209,7 @@ fn emit_pem_to_der(
     work_off: usize,
     fail: &str,
     alloc_fail: &str,
+    der: &HelperScratch,
     imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
     ins: &mut Vec<CodeInstruction>,
@@ -193,15 +220,19 @@ fn emit_pem_to_der(
     let v11 = vregs.next();
     // DER is smaller than its base64 PEM; a buffer the size of the PEM is ample.
     ins.extend([
-        abi::move_immediate(abi::return_register(), "Integer", "65536"),
+        abi::move_immediate(abi::return_register(), "Integer", &PEM_BUFFER_BYTES.to_string()),
         abi::move_immediate(abi::c_arg(1), "Integer", "1"),
     ]);
     emit_alloc(symbol, ins, rel, alloc_fail);
-    ins.push(abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), der_off));
+    ins.extend([
+        abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), der_off),
+        abi::move_register(&der.pointer, abi::mfb_return(1)),
+        abi::move_immediate(&der.size, "Integer", &PEM_BUFFER_BYTES.to_string()),
+    ]);
     // Seed the in/out capacity DWORD with the buffer size.
     ins.extend([
         abi::load_u64(&v10, abi::stack_pointer(), work_off),
-        abi::move_immediate(&v9, "Integer", "65536"),
+        abi::move_immediate(&v9, "Integer", &PEM_BUFFER_BYTES.to_string()),
         abi::store_u32(&v9, &v10, stl::CBBIN),
         // CryptStringToBinaryA(pem, pemLen, BASE64HEADER, der, &cbBin, NULL, NULL)
         abi::load_u64(abi::return_register(), abi::stack_pointer(), pem_off),
@@ -347,6 +378,17 @@ pub(crate) fn lower_tls_listen(
     // empty-host bind-all path branches to `null_host` and stores a plain 0 in
     // `HOSTCSTR` without allocating: the release must read a null there.
     let host_scratch = HelperScratch::declare(&mut vregs, &mut ins);
+    // bug-1150: the certificate path's wide copy, its PEM read buffer and its DER
+    // buffer are scratch too, and so is the WORK block until the listener record
+    // owns it: a failed listen returns it (after releasing the certificate context
+    // and credential it holds, `emit_listen_fail_work_cleanup`), a successful one
+    // hands it to the record and nulls the scratch pointer. Declared here, null,
+    // for the same reason as `host_scratch`: every exit reaches `done`, most of
+    // them before these blocks exist.
+    let wide_scratch = HelperScratch::declare(&mut vregs, &mut ins);
+    let pem_scratch = HelperScratch::declare(&mut vregs, &mut ins);
+    let der_scratch = HelperScratch::declare(&mut vregs, &mut ins);
+    let work_scratch_until_the_listener_owns_it = HelperScratch::declare(&mut vregs, &mut ins);
     ins.extend([
         abi::store_u64(abi::return_register(), abi::stack_pointer(), HOST),
         abi::store_u64(abi::c_arg(1), abi::stack_pointer(), PORT),
@@ -473,17 +515,27 @@ pub(crate) fn lower_tls_listen(
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
     ]);
     emit_alloc(symbol, &mut ins, &mut rel, &tls_fail_fd);
-    ins.push(abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), WORK));
+    ins.extend([
+        abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), WORK),
+        abi::move_register(&work_scratch_until_the_listener_owns_it.pointer, abi::mfb_return(1)),
+        abi::move_immediate(
+            &work_scratch_until_the_listener_owns_it.size,
+            "Integer",
+            &stl::SIZE.to_string(),
+        ),
+    ]);
     ins.push(abi::move_register(&v10, abi::mfb_return(1)));
     for o in (0..stl::SIZE).step_by(8) {
         ins.push(abi::store_u64(abi::ZERO, &v10, o));
     }
 
     // cert: PEM file -> DER -> CertCreateCertificateContext -> WORK.CERTPTR.
-    emit_read_file(symbol, "cert", CERT, WIDE, HFILE, PEMBUF, PEMLEN, WORK, &tls_fail_fd, &tls_fail_fd, imports, platform, &mut ins, &mut rel, &mut vregs)?;
-    emit_pem_to_der(symbol, PEMBUF, PEMLEN, DERBUF, DERLEN, WORK, &tls_fail_fd, &tls_fail_fd, imports, platform, &mut ins, &mut rel, &mut vregs)?;
-    // CertCreateCertificateContext(X509|PKCS7, der, cbDer). NOTE: it references the
-    // DER (an arena alloc that outlives this call), so the buffer is not freed.
+    emit_read_file(symbol, "cert", CERT, WIDE, HFILE, PEMBUF, PEMLEN, WORK, &tls_fail_fd, &tls_fail_fd, &wide_scratch, &pem_scratch, imports, platform, &mut ins, &mut rel, &mut vregs)?;
+    emit_pem_to_der(symbol, PEMBUF, PEMLEN, DERBUF, DERLEN, WORK, &tls_fail_fd, &tls_fail_fd, &der_scratch, imports, platform, &mut ins, &mut rel, &mut vregs)?;
+    // CertCreateCertificateContext(X509|PKCS7, der, cbDer). The context holds its
+    // own copy of the encoding, so the DER buffer is scratch freed at `done`
+    // (bug-1150; a `--debug` build fills freed arena memory, and box 206 served the
+    // certificate intact after it).
     ins.extend([
         abi::move_immediate(abi::return_register(), "Integer", X509_PKCS7_ENCODING),
         abi::load_u64(abi::c_arg(1), abi::stack_pointer(), DERBUF),
@@ -561,6 +613,8 @@ pub(crate) fn lower_tls_listen(
     ]);
     emit_alloc(symbol, &mut ins, &mut rel, &tls_fail_fd);
     ins.extend([
+        // The record owns the WORK block from here on; `closeListener` frees it.
+        abi::move_immediate(&work_scratch_until_the_listener_owns_it.pointer, "Integer", "0"),
         abi::move_immediate(&v9, "Integer", RESOURCE_TAG_TLS_LISTENER),
         abi::store_u64(&v9, abi::mfb_return(1), RESOURCE_OFFSET_TAG),
         // bug-755: a fresh record is unowned until a binding claims it.
@@ -581,6 +635,7 @@ pub(crate) fn lower_tls_listen(
     // (bug-864: it lives in the user's key store, not in this process, so a failed
     // listen would leave one behind per attempt), close the fd, report ErrTlsFailed.
     ins.push(abi::label(&tls_fail_fd));
+    emit_listen_fail_work_cleanup(symbol, "tls", WORK, imports, platform, &mut ins, &mut rel, &mut vregs)?;
     emit_listen_fail_key_cleanup(symbol, "tls", WORK, imports, platform, &mut ins, &mut rel, &mut vregs)?;
     ins.push(abi::load_u64(abi::return_register(), abi::stack_pointer(), FD));
     platform.emit_external_call("closesocket", symbol, imports, &mut ins, &mut rel)?;
@@ -589,6 +644,7 @@ pub(crate) fn lower_tls_listen(
     // only a stored key, and the store needs the user's profile loaded; the error
     // says so (`KEYSTORE_MESSAGE`).
     ins.push(abi::label(&keystore_fail_fd));
+    emit_listen_fail_work_cleanup(symbol, "ks", WORK, imports, platform, &mut ins, &mut rel, &mut vregs)?;
     emit_listen_fail_key_cleanup(symbol, "ks", WORK, imports, platform, &mut ins, &mut rel, &mut vregs)?;
     ins.push(abi::load_u64(abi::return_register(), abi::stack_pointer(), FD));
     platform.emit_external_call("closesocket", symbol, imports, &mut ins, &mut rel)?;
@@ -608,7 +664,19 @@ pub(crate) fn lower_tls_listen(
     emit_fail(symbol, "ErrOutOfMemory", &mut ins, &mut rel, &done);
 
     ins.push(abi::label(&done));
-    emit_helper_scratch_release(symbol, &[host_scratch], &mut vregs, &mut ins, &mut rel);
+    emit_helper_scratch_release(
+        symbol,
+        &[
+            host_scratch,
+            wide_scratch,
+            pem_scratch,
+            der_scratch,
+            work_scratch_until_the_listener_owns_it,
+        ],
+        &mut vregs,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::return_());
     Ok((ins, rel, FRAME_SIZE))
 }
@@ -749,6 +817,55 @@ fn emit_store_server_key(
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_eq(fail), // BOOL FALSE
     ]);
+    Ok(())
+}
+
+/// bug-1150: release what a failed `tls::listen` built into its WORK block before the
+/// block itself goes back to the arena (it is `work_scratch_until_the_listener_owns_it`,
+/// freed at `done`): the credential handle (`FreeCredentialsHandle`, when
+/// `AcquireCredentialsHandleW` filled it — only the record's allocation can fail
+/// after that) and the certificate context (`CertFreeCertificateContext`). Mirrors
+/// closeListener's order, each step guarded on what it needs; a NULL WORK skips
+/// everything. `tag` keeps the labels of each emission apart.
+#[allow(clippy::too_many_arguments)]
+fn emit_listen_fail_work_cleanup(
+    symbol: &str,
+    tag: &str,
+    work_off: usize,
+    imports: &HashMap<String, String>,
+    platform: &dyn CodegenPlatform,
+    ins: &mut Vec<CodeInstruction>,
+    rel: &mut Vec<CodeRelocation>,
+    vregs: &mut Vregs,
+) -> Result<(), String> {
+    let v9 = vregs.next();
+    let v10 = vregs.next();
+    let done = format!("{symbol}_{tag}_fw_done");
+    let no_cred = format!("{symbol}_{tag}_fw_no_cred");
+    ins.extend([
+        abi::load_u64(v9, abi::stack_pointer(), work_off),
+        abi::compare_immediate(v9, "0"),
+        abi::branch_eq(&done),
+        // A CredHandle is two pointer-sized words; the zeroed WORK holds 0/0 until
+        // AcquireCredentialsHandleW succeeds.
+        abi::load_u64(v10, v9, stl::CRED),
+        abi::load_u64(v9, v9, stl::CRED + 8),
+        abi::or_registers(v10, v10, v9),
+        abi::compare_immediate(v10, "0"),
+        abi::branch_eq(&no_cred),
+        abi::load_u64(v9, abi::stack_pointer(), work_off),
+        abi::add_immediate(abi::return_register(), v9, stl::CRED),
+    ]);
+    sspi_call(symbol, "FreeCredentialsHandle", SECUR32, 1, imports, platform, ins, rel)?;
+    ins.extend([
+        abi::label(&no_cred),
+        abi::load_u64(v9, abi::stack_pointer(), work_off),
+        abi::load_u64(abi::return_register(), v9, stl::CERTPTR),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_eq(&done),
+    ]);
+    win_call(symbol, "CertFreeCertificateContext", 1, false, imports, platform, ins, rel)?;
+    ins.push(abi::label(&done));
     Ok(())
 }
 
