@@ -15,6 +15,13 @@ coordinator, and placed in a later phase.
 front end with a coded, located diagnostic naming `z` and the record type, as an unknown
 field in a record constructor or a field access is; `mfb check` reports it too.
 
+
+## Cause (coordinator, bug-staging-31)
+
+- Rule: a `WITH` update names only fields the record has; an unknown name is the same coded, located diagnostic an unknown field gets in a by-field constructor (and `mfb check` reports it).
+- Where: the verifier's `WITH` arm (bug-848 made it ask field visibility) never asks whether the field exists, so lowering hits "native code WITH update references unknown field" (measured on main 9cbb59fec).
+- Fix: the WITH arm asks the same "is this a field of the record" question the by-field constructor asks, before visibility; no lowering guard.
+
 ## Reproduction (main `7781cd71b`)
 
 ```

@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-30)
+## Phases (bug-staging-31)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -43,11 +43,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 8: 1131, 1120, 1121, 864 + 1137, 1147, 1124 - on main (c6286e619).
 * Phase 9: 1038 + 1039, 1060 + 1061, 1115, 1136, 1146, 1149 - on main (796b01e13).
 * Phase 10: 1200, 848 + 849, 875, 901, 920 - on main (ac6d9c019).
-* **Phase 11 (bug-staging-30, list fixed 2026-11-01):** 1201, 1220 (owner rulings), then this run's leftovers by owner
-  choice: 1134, 1135, 1150, 1148. Nothing else joins it.
-  1220 left phase 11 (2026-11-01): the real-path ruling has no pattern name for an outside-root directory; owner
-  ruled 2026-11-01 option C (link names; lexicographically first link wins) -> phase 12.
-* Phase 12 (next): the next MED rows in table order (1035, 915, 1100, ...).
+* Phase 11: 1201, 1134, 1135, 1150, 1148 - on main (84c561eaa).
+* **Phase 12 (bug-staging-31, list fixed 2026-11-01):** 1153 (phase 10's regression, first), 1220 (owner: option C), 915, 1100.
+  Nothing else joins it. 1035 (next in table order) is held until mfb-e2's plan-171-H (shared exits/trap stubs, the same
+  code) lands, to avoid two fixes in one place.
+* Phase 13 (next): the next MED rows in table order.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

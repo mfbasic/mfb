@@ -31,3 +31,11 @@ program that names `astrings.AttrSpan` itself still gets the diagnostic.
 
 References: `README.md` of `tools/ncode-census` ("All 57 projects build for the first three"
 targets at `f5eb4b557`), `src/ir/verify/values.rs`, `src/codegen/builtins/astrings/`.
+
+
+## Cause (coordinator, bug-staging-31)
+
+- Regression from bug-848 (phase 10, reproduced by the coordinator with main's compiler at 9cbb59fec: dom -> fetch -> display build, app fails).
+- Rule (bug-848's own): visibility is judged from where the ACCESSING code is declared, a (package, file) pair. A constructor inside the `display` package's code is `display`'s access, never the importing app's; a builtin package's EXPORTed type is constructible by any code that imports it.
+- Where: the constructor-visibility check (`src/ir/verify/compat.rs`, "Constructor `{type}` is not visible from this file"; `TypeEnv::visible_from_here`): for the merged `display` function that constructs `astrings.AttrSpan`, the check reads the wrong declaring package/file (the app's), or the builtin type carries no package so it fails the comparison.
+- Fix: the accessing function's own `package`/file (bug-848's `IrFunction::package`) and the builtin type's real visibility decide; no exemption by type or package name. Regression: a fixture with a package that constructs a builtin package's record, built by an importer; `examples/browser/app` builds; a program naming `astrings.AttrSpan` itself still gets the diagnostic if the type is not visible to it.

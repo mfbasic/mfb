@@ -25,6 +25,13 @@ References:
 - `src/docs/spec/language/06_functions.md`: "A general built-in predicate named as a value … is selected by a separate mechanism in IR lowering" — only the predicates are values.
 - Same family as bugs/completed/bug-368 (the `is*` predicates hit the identical NIR message before that fix).
 
+
+## Cause (coordinator, bug-staging-31)
+
+- Rule (`mfb spec language functions`, `architecture monomorphization` "Function-value references"): only the `is*` predicates are built-in values; any other built-in named in a VALUE position gets the located diagnostic a `LET f AS FUNC(...) = toString` already gets, wherever the value position is (an argument to a user FUNC parameter or to a built-in callback such as `collections::forEach`).
+- Where: the value-position check for a bare built-in name covers `LET` (and, per the status row, `toString`/`len` now get TYPE_CALL_ARGUMENT_MISMATCH) but a qualified package builtin like `io::print` passed as a callback argument still reaches NIR (measured on main: "NIR local reference 'io.print' does not resolve").
+- Fix: one value-position rule for every built-in name, qualified or not, asked where arguments are typed; no per-builtin case.
+
 ## Failing Reproduction
 
 ```
