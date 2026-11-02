@@ -337,16 +337,16 @@ fn hex(bytes: &[u8]) -> String {
 #[test]
 fn the_new_register_forms_encode_exactly() {
     let exact: &[(&str, &[(&'static str, &str)], &str)] = &[
-        // mov rsi, [rbp+0] / [r13+0]: mod=10 disp32, never mod=00.
+        // mov rsi, [rbp+0] / [r13+0]: mod=01 disp8 0, never mod=00.
         (
             "ldr_u64",
             &[("dst", "rsi"), ("base", "rbp"), ("offset", "0")],
-            "488bb500000000",
+            "488b7500",
         ),
         (
             "ldr_u64",
             &[("dst", "rsi"), ("base", "r13"), ("offset", "0")],
-            "498bb500000000",
+            "498b7500",
         ),
         (
             "str_u64",
@@ -357,17 +357,17 @@ fn the_new_register_forms_encode_exactly() {
         (
             "str_u8",
             &[("src", "rsi"), ("base", "rbp"), ("offset", "0")],
-            "4088b500000000",
+            "40887500",
         ),
         (
             "str_u8",
             &[("src", "rdi"), ("base", "r13"), ("offset", "0")],
-            "4188bd00000000",
+            "41887d00",
         ),
         (
             "str_u8",
             &[("src", "rbp"), ("base", "rsi"), ("offset", "8")],
-            "4088ae08000000",
+            "40886e08",
         ),
         // shl rsi by rdi: push rcx; mov rcx,rdi; mov rsi... in place; shl rsi,cl; pop rcx.
         (

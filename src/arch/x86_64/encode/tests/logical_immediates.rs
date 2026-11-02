@@ -1,9 +1,9 @@
 //! plan-171-C: x86-64 `and_imm`/`orr_imm`/`eor_imm` — `mov dst, src` (unless
 //! one register) and `and`/`or`/`xor r/m64, imm32` (`81 /4|/1|/6`), whose
 //! immediate the CPU sign-extends. Oracle bytes: `clang -c -target
-//! x86_64-apple-macos` (Intel syntax) read back with `otool -tv`; clang picks
-//! the `83 ib` form for an immediate that fits a byte, so the small values here
-//! are checked against `otool`'s reading of the `81` bytes instead.
+//! x86_64-apple-macos` (Intel syntax) read back with `otool -tv`; like clang,
+//! the encoder picks the `83 ib` form for an immediate that fits a byte
+//! (plan-171-K), and `81 id` otherwise.
 
 use super::*;
 
@@ -28,10 +28,10 @@ fn encodes_the_three_forms_with_a_sign_extended_imm32() {
         logical("eor_imm", "r12", "r12", "18446744071562067968"),
         [0x49, 0x81, 0xf4, 0x00, 0x00, 0x00, 0x80]
     );
-    // xorq $-0x1, %r10 (otool's reading of the 81 /6 bytes)
+    // xorq $-0x1, %r10 (the imm8 `83 /6` form, plan-171-K)
     assert_eq!(
         logical("eor_imm", "r10", "r10", "18446744073709551615"),
-        [0x49, 0x81, 0xf2, 0xff, 0xff, 0xff, 0xff]
+        [0x49, 0x83, 0xF2, 0xFF]
     );
 }
 

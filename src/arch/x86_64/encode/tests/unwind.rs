@@ -76,8 +76,9 @@ fn win64_records_every_framed_prologue_with_its_byte_offsets() {
         .iter()
         .map(|r| (r.function.as_str(), r.ops.as_slice()))
         .collect();
-    // `sub rsp, imm32` is 7 bytes and `mov [rsp+disp32], r64` 8 (the same
-    // offsets `llvm-objdump --unwind-info` decodes from a linked `.exe`).
+    // `sub rsp, imm32` is 7 bytes and `mov [rsp+disp8], r64` 5 (plan-171-K's
+    // disp8; the same offsets `llvm-objdump --unwind-info` decodes from a
+    // linked `.exe`).
     assert_eq!(
         records[0],
         (
@@ -85,14 +86,14 @@ fn win64_records_every_framed_prologue_with_its_byte_offsets() {
             &[
                 (7, UnwindOp::Alloc(136)),
                 (
-                    15,
+                    12,
                     UnwindOp::SaveNonvol {
                         reg: 12,
                         offset: 32
                     }
                 ),
                 (
-                    23,
+                    17,
                     UnwindOp::SaveNonvol {
                         reg: 14,
                         offset: 40
@@ -101,21 +102,21 @@ fn win64_records_every_framed_prologue_with_its_byte_offsets() {
             ][..]
         )
     );
-    // `movups [rsp+disp32], xmm` is 8 bytes; the 128-bit slots are 16-aligned.
+    // `movups [rsp+disp8], xmm` is 5 bytes; the 128-bit slots are 16-aligned.
     let (name, ops) = records[1];
     assert_eq!(name, "floats");
     assert_eq!(
         ops[1],
         (
-            15,
+            12,
             UnwindOp::SaveNonvol {
                 reg: 12,
                 offset: 32
             }
         )
     );
-    assert_eq!(ops[2], (23, UnwindOp::SaveXmm128 { reg: 6, offset: 48 }));
-    assert_eq!(ops[3], (31, UnwindOp::SaveXmm128 { reg: 7, offset: 64 }));
+    assert_eq!(ops[2], (17, UnwindOp::SaveXmm128 { reg: 6, offset: 48 }));
+    assert_eq!(ops[3], (22, UnwindOp::SaveXmm128 { reg: 7, offset: 64 }));
     // The 3-page frame: the probe loop records nothing, the one `sub` the whole
     // frame, at a constant offset whatever the size.
     let (name, ops) = records[2];
@@ -129,7 +130,7 @@ fn win64_records_every_framed_prologue_with_its_byte_offsets() {
     assert_eq!(
         ops[1],
         (
-            ops[0].0 + 8,
+            ops[0].0 + 5,
             UnwindOp::SaveNonvol {
                 reg: 12,
                 offset: 32

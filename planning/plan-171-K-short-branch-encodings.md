@@ -41,9 +41,13 @@ References: plan-171-A's list, plus
 
 ## Prerequisites
 
-See plan-171-A §Prerequisites. In addition: plan-171-J complete
-(`ls planning/plan-171-J-* 2>/dev/null` → no match), and the "value-independent
-size" rationale recorded by plan-171-B Phase 1 (`grep -n 'value-independent' planning/completed/plan-171-B-*.md` → its recorded finding).
+See plan-171-A §Prerequisites. In addition:
+
+| Must be true | Command | Status |
+|---|---|---|
+| plan-171-A rows (decoder, `src/docs` clean; bin tests; artifact gate clean at the start) | `git status --short src/arch/aarch64/decode src/docs` → no output; the gate from a detached worktree of the start | MET 2026-11-02 at `6d4ae1696`: no output; `/tmp/171k-base` (detached `6d4ae1696`) `bash scripts/artifact-gate.sh target/release/mfb all` → `1749 tests, 1980 build(s), 2484 golden(s) checked, 0 diff(s)`. The start's `cargo test --bin mfb` was not re-run (owner directive 2026-11-02: gate once, at the end); the end gate runs it |
+| plan-171-J complete | `ls planning/plan-171-J-* 2>/dev/null` → no match | MET 2026-11-02 in substance: the file is not archived yet (the owner lands H/I/J/K on main as one batch), but `grep -c '\- \[ \]' planning/plan-171-J-*.md` → 0 and every Commit line is filled |
+| plan-171-B's "value-independent size" finding | `grep -n 'value-independent' planning/completed/plan-171-B-*.md` | MET: line 123, "Measured (Phase 1): no constraint requires it" |
 
 ## 1. Goal
 
@@ -77,9 +81,18 @@ size" rationale recorded by plan-171-B Phase 1 (`grep -n 'value-independent' pla
   check. No relaxation pass (`rg -c relax src/arch/x86_64` → 0).
 - Why x86 chose value-independent sizes: recorded by plan-171-B Phase 1 (this
   plan must not start before it is known — Prerequisites).
-- The size of each change (branches within ±4 KiB / ±127 B; immediates within
-  i8; displacements within i8): UNMEASURED; Phase 1 measures with the census
-  tool extended to compute final offsets from `-nobj`.
+- The size of each change, measured on the linked binaries of the start
+  compiler (`6d4ae1696`) over a 34-project corpus (the 28 `tests/byte-identity`
+  fixtures and the console examples `life`, `hangman`, `snake`, `hello_world`,
+  `money-demo`, `debug`; glibc builds), decoded instruction by instruction
+  (Correction 1):
+  - riscv64 (`/tmp/171k-tools/rvcensus.py`): 144,268 conditional branches, all
+    long (8 bytes); 140,775 (97.6%) have their target within ±4 KiB.
+  - x86-64 (`/tmp/171k-tools/x86census.py`): `jcc` rel32 143,961, of which
+    100,782 (70%) fit rel8 at the start layout; `jmp` rel32 63,298, 35,847 (57%)
+    fit; ALU `81 id` 174,370, 141,737 (81%) with an i8 value; `movabs` 198,129,
+    193,272 (97.5%) with a value ≤ `u32::MAX`; `[base + disp32]` 565,815, 311,242
+    (55%) within i8 — of them `rsp`-based 371,398, 131,218 (35%) within i8.
 
 ### Verified properties
 
@@ -114,22 +127,29 @@ anyway — the relaxation pass is the same work, done once in the right place).
 
 ### Phase 1 — measure
 
-- [ ] Census over `-nobj`/`-ncode` (riscv64, x86): branch distances histogram,
-      immediates fitting i8, `mov_imm` classes, `disp8`-eligible accesses;
-      record in §2.
+- [x] Census over the linked binaries (riscv64, x86; Correction 1): branch
+      reach, immediates fitting i8, `mov_imm` classes, `disp8`-eligible accesses;
+      recorded in §2 (`python3 -I /tmp/171k-tools/rvcensus.py` /
+      `x86census.py` over `/tmp/171k-m/{rv,x86}-base/*/build/*-glibc.out`).
 
-Acceptance: §2 has no UNMEASURED. Check: `grep -c UNMEASURED planning/plan-171-K-*.md` → 0 (est. 20 min).
+Acceptance: §2 has no UNMEASURED. Check: `sed -n '/^## 2/,/^## 3/p' planning/plan-171-K-*.md | grep -c UNMEASURED` → 0 (est. 20 min; Correction 2).
 Commit: —
 
 ### Phase 2 — riscv64 short branches
 
-- [ ] `rv.br`/`tbz`/`tbnz` `form` field; `emit_rv_br` short arm (B-type imm12
+- [x] `rv.br`/`tbz`/`tbnz` `form` field; `emit_rv_br` short arm (B-type imm12
       encoding); sizing; `patch_labels` range check for short.
-- [ ] `relax.rs`: grow-only short→long fixpoint before the hop-island pass; the
-      hop pass then sees only long forms (unchanged logic).
-- [ ] Tests: in-range short, exactly ±4094/±4096 boundaries, a branch pushed out
+      (`emitter.rs:is_short`, `emit_conditional`; sizing is the emitter's own
+      length; `patch_labels` refuses a short branch beyond ±4 KiB.)
+- [x] `relax.rs`: grow-only short→long fixpoint before the hop-island pass; the
+      hop pass then sees only long forms (unchanged logic). (`grow_short_branches`;
+      it also re-runs after the hop pass, Correction 3.)
+- [x] Tests: in-range short, exactly ±4094/±4096 boundaries, a branch pushed out
       of range by another branch's growth, then a >1 MiB function (hop islands
-      still work over long forms).
+      still work over long forms). (`encode/tests/short_branches.rs`, 6 tests —
+      the reachable boundaries are +4092/−4096, Correction 4 — plus both forms in
+      `decode/round_trip.rs`; `cargo test --bin mfb -- x86_64::encode riscv64` →
+      `391 passed; 0 failed`.)
 - [ ] Golden re-baseline (rv64); runtime: `linux-runtime-proof.sh` on 2229 and
       on 2232 (Debian riscv64 glibc — second libc world).
 
@@ -139,13 +159,20 @@ Commit: —
 
 ### Phase 3 — x86-64 short forms
 
-- [ ] `src/arch/x86_64/encode/relax.rs` (rel8/rel32 fixpoint) wired where the
+- [x] `src/arch/x86_64/encode/relax.rs` (rel8/rel32 fixpoint) wired where the
       x86 targets call `encode_plan`; `patch_labels` range check for rel8.
-- [ ] `83 /digit ib` for i8 immediates (`cmp`, `add`, `sub`, `and`, `or`, `xor`).
-- [ ] `mov_imm` three-way choice (§1); never `xor`.
-- [ ] `disp8` for memory operands (incl. `rsp`/`r12` SIB and `rbp`/`r13` cases).
-- [ ] Tests: encoder units for each boundary (−128/127, `u32::MAX`, `i32::MIN`,
+      (`relax_x86_branches`, called by `linux_x86_64` and `win_x86_64` before
+      `encode`/`encode_win64`; the patcher also range-checks rel32 now.)
+- [x] `83 /digit ib` for i8 immediates (`cmp`, `add`, `sub`, `and`, `or`, `xor`).
+      (`enc_alu_imm32`, so `adc`/`sbb`/`add_sp`/`sub_sp` and the expansions' `sub
+      rsp, 8` too.)
+- [x] `mov_imm` three-way choice (§1); never `xor`. (`enc_mov_imm64`.)
+- [x] `disp8` for memory operands (incl. `rsp`/`r12` SIB and `rbp`/`r13` cases).
+      (`mem_disp32`, the one `[base + disp]` encoder.)
+- [x] Tests: encoder units for each boundary (−128/127, `u32::MAX`, `i32::MIN`,
       `0x8000_0000` as `mov r32` vs `C7`), relaxation units.
+      (`encode/tests/short_forms.rs`, 7 tests; 32 existing byte-exact tests
+      re-pinned, Correction 5.)
 - [ ] Golden re-baseline (x86 targets).
 - [ ] Runtime: `linux-runtime-proof.sh` on 2227 (musl) and 2228 (glibc);
       Windows: the acceptance runnable fixtures on box 206; plan-169's
@@ -205,7 +232,40 @@ Commit: —
 
 ## Corrections
 
-<Filled in during execution.>
+1. **Phase 1 measured the linked binaries, not `-nobj`.** `-nobj` is the OS
+   object plan (no byte offsets), and the `-ncode` dump is taken before
+   relaxation and encoding, so neither holds a branch distance. The census
+   decodes the executable segment of each linked ELF instead:
+   `/tmp/171k-tools/rvcensus.py` (B-type `+8` followed by `jal zero` = a long
+   branch, its reach read from the `jal`) and `x86census.py` (llvm `objdump`
+   over the segment wrapped in an ELF relocatable). Both are one-off probes, so
+   they stay in `/tmp` (AGENTS.md). Figures in §2.
+2. **Phase 1's check counted itself.** `grep -c UNMEASURED
+   planning/plan-171-K-*.md` matches the acceptance line that names the word, so
+   it can never be 0; the check is now scoped to §2 (`sed -n '/^## 2/,/^## 3/p' …
+   | grep -c UNMEASURED` → 0).
+3. **The rv64 grow pass runs again after the hop pass.** An island moves code,
+   so it can push a short branch out of B-type reach; `relax_rv64_branches` runs
+   grow, then hops, then grow again, and hops again if anything grew, until
+   neither changes anything. Both only add bytes, so the loop ends.
+4. **The rv64 boundaries are +4092 and −4096, not ±4094/±4096.** Every rv64
+   instruction is a 4-byte word, so a displacement is a multiple of 4; the B-type
+   reach −4096…4094 admits +4092 and −4096 at the extremes, and the tests pin
+   those and the next word out (+4096, −4100) growing to long, for `rv.br` and
+   for `tbz` (whose branch word is 4 bytes in).
+5. **32 existing x86 encoder tests pinned the old fixed-size forms**
+   (`81 id`, `disp32`, `movabs`, unwind offsets after `disp32` saves). Each was
+   re-pinned to the bytes the encoder now emits only after both byte strings
+   were decoded by llvm `objdump` to the same instructions modulo the plan's own
+   choices (`/tmp/171k-tools/fixtests.py`; `mov eax, 1` and `movabs rax, 1` set
+   the same 64 bits): the plan's §1 is the spec that disproves the old bytes. The
+   unwind offsets follow from the same shorter saves (`mov [rsp+0x20], r12` is
+   5 bytes: `sub rsp, 136` 7 bytes, then saves end at 12 and 17).
+   `relax.rs:in_range_jumps_are_left_untouched` asserted byte identity of an
+   in-range plan; the hop pass still inserts nothing (its length assertion
+   stays), and the one disproved line now asserts the `rv.br` became one `beq`.
+6. **One vocabulary for both ISAs:** the x86 long form is `form = long`, not
+   `near` (`encode_plan::FORM_FIELD`/`FORM_SHORT`/`FORM_LONG`, shared).
 
 ## Summary
 

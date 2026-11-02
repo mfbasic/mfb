@@ -106,6 +106,6 @@ fn a_compare_with_zero_is_test_r_r() {
     );
     assert_eq!(
         bytes("cmp_imm", &[("lhs", "r10"), ("rhs", "1")]),
-        vec![0x49, 0x81, 0xFA, 1, 0, 0, 0]
+        vec![0x49, 0x83, 0xFA, 0x01]
     );
 }
