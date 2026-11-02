@@ -20,33 +20,79 @@
 //! than a smoke test: a lowering change that alters what a program means shows
 //! up as a different `.ir`.
 //!
-//! The list is explicit and its length asserted, for the reason the other
-//! corpora give: a sweep that skipped whatever stopped matching would hollow out
-//! silently. It is every such fixture but two, each left out because its golden
-//! records what an in-process replay cannot reproduce by design:
-//! `syntax/general/diagnostic_render_cap` (the terminal's rendering cap, which a
-//! collecting test bypasses on purpose) and `syntax/security/pkg-01-tampered-signature`
-//! (its verdict depends on the machine's pinned registry key, state outside the
-//! fixture, and is reported through the package-verification report rather than
-//! the diagnostic stream).
+//! The corpus is read from the fixture tree when the test runs (bug-1271): every
+//! directory under those three trees with a `golden/build.log`, nested package
+//! fixtures included, so a fixture added later is replayed without anyone
+//! remembering to list it. A written list went 38 fixtures stale in eleven days.
+//! Nothing can drop out silently either: a fixture leaves the corpus only by
+//! losing its golden, and a fixture that stops reproducing its golden fails its
+//! shard rather than being skipped. Two are left out, named in [`EXCLUDED`],
+//! each because its golden records what an in-process replay cannot reproduce
+//! by design: `syntax/general/diagnostic_render_cap` (the terminal's rendering
+//! cap, which a collecting test bypasses on purpose) and
+//! `syntax/security/pkg-01-tampered-signature` (its verdict depends on the
+//! machine's pinned registry key, state outside the fixture, and is reported
+//! through the package-verification report rather than the diagnostic stream).
 //! Symlinks in a fixture (`fs` sandbox fixtures point one at `/etc`) are runtime
-//! data, not build input, and are not copied.
+//! data, not build input: they are neither walked nor copied.
 
 use std::path::{Path, PathBuf};
 
-/// The corpus, one fixture path (under `tests/`) per line of
-/// `build_replay_corpus.txt`; `#` lines are comments.
-fn replay_corpus() -> Vec<&'static str> {
-    include_str!("build_replay_corpus.txt")
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .collect()
+/// The fixture trees the corpus is read from, under `tests/`.
+const FIXTURE_TREES: [&str; 3] = ["rt-behavior", "rt-error", "syntax"];
+
+/// The fixtures (paths under `tests/`) an in-process replay cannot reproduce by
+/// design; the module doc gives each one's reason.
+const EXCLUDED: [&str; 2] = [
+    "syntax/general/diagnostic_render_cap",
+    "syntax/security/pkg-01-tampered-signature",
+];
+
+/// The `tests/` directory.
+fn tests_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
 
-/// The number of fixtures in `build_replay_corpus.txt`. A fixture that is added
-/// or removed must be added or removed here too, deliberately.
-const REPLAY_CORPUS_LEN: usize = 1677;
+/// Every fixture with a build golden, as a `/`-separated path under `tests/`,
+/// sorted (so the shards split it the same way on every run and platform).
+fn fixtures_with_a_build_golden() -> Vec<String> {
+    fn walk(dir: &Path, relative: &str, found: &mut Vec<String>) {
+        if dir.join("golden").join("build.log").is_file() {
+            found.push(relative.to_string());
+        }
+        let entries =
+            std::fs::read_dir(dir).unwrap_or_else(|err| panic!("read {}: {err}", dir.display()));
+        for entry in entries {
+            let entry = entry.expect("fixture tree entry");
+            // `file_type` does not follow a symlink, so a sandbox link to `/etc`
+            // is never walked.
+            if !entry.file_type().expect("fixture tree entry type").is_dir() {
+                continue;
+            }
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name == "golden" || name == "build" {
+                continue;
+            }
+            walk(&entry.path(), &format!("{relative}/{name}"), found);
+        }
+    }
+    let tests = tests_dir();
+    let mut found = Vec::new();
+    for tree in FIXTURE_TREES {
+        walk(&tests.join(tree), tree, &mut found);
+    }
+    found.sort_unstable();
+    found
+}
+
+/// The corpus: every fixture with a build golden but the [`EXCLUDED`] ones.
+fn replay_corpus() -> Vec<String> {
+    fixtures_with_a_build_golden()
+        .into_iter()
+        .filter(|relative| !EXCLUDED.contains(&relative.as_str()))
+        .collect()
+}
 
 /// The golden's first section: the recorded build, up to its `[exit N]` line.
 /// A run fixture's golden continues with the build it executes and the run.
@@ -130,9 +176,7 @@ fn comparable(text: &str) -> String {
 
 /// Replay one fixture; `None` when it reproduces its golden, else what differs.
 fn replay(relative: &str) -> Option<String> {
-    let fixture: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join(relative);
+    let fixture: PathBuf = tests_dir().join(relative);
     let golden = fixture.join("golden");
     let log = std::fs::read_to_string(golden.join("build.log"))
         .unwrap_or_else(|err| panic!("{relative}: read its golden: {err}"));
@@ -184,7 +228,6 @@ fn replay_shard(offset: usize) {
         .skip(offset)
         .step_by(SHARDS)
         .filter_map(|relative| {
-            let relative = relative.to_string();
             std::thread::Builder::new()
                 .stack_size(64 << 20)
                 .spawn(move || replay(&relative))
@@ -203,31 +246,33 @@ fn replay_shard(offset: usize) {
 
 const SHARDS: usize = 24;
 
+/// The corpus is the fixture tree's build goldens minus exactly the named
+/// exclusions, and each exclusion still names such a fixture (one that names
+/// nothing excludes nothing and is stale). The fixtures checked by name are ones
+/// the written list it replaced had missed (bug-1271), a nested package fixture
+/// among them.
 #[test]
-fn the_replay_corpus_is_the_size_it_was_reviewed_at() {
+fn the_replay_corpus_is_every_build_golden_but_the_named_exclusions() {
+    let all = fixtures_with_a_build_golden();
+    for excluded in EXCLUDED {
+        assert!(
+            all.iter().any(|relative| relative == excluded),
+            "the exclusion `{excluded}` names no fixture with a build golden"
+        );
+    }
     let corpus = replay_corpus();
-    assert_eq!(corpus.len(), REPLAY_CORPUS_LEN);
-    let mut sorted = corpus.clone();
-    sorted.sort_unstable();
-    sorted.dedup();
-    assert_eq!(sorted.len(), corpus.len(), "a fixture is listed twice");
-    // Every listed fixture exists, with the golden the replay reads.
-    let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let missing: Vec<&str> = corpus
-        .iter()
-        .copied()
-        .filter(|relative| {
-            !tests
-                .join(relative)
-                .join("golden")
-                .join("build.log")
-                .is_file()
-        })
-        .collect();
-    assert!(
-        missing.is_empty(),
-        "listed fixtures without a golden: {missing:?}"
-    );
+    assert_eq!(corpus.len() + EXCLUDED.len(), all.len());
+    for added in [
+        "syntax/types/types-with-unknown-field-invalid",
+        "syntax/collections/builtin-callback-no-callable-type-invalid",
+        "syntax/project/project-config-dependency-moved-option-error/packages/old_config_pkg",
+        "rt-behavior/money/money_convert",
+    ] {
+        assert!(
+            corpus.iter().any(|relative| relative == added),
+            "`{added}` has a build golden and is not replayed"
+        );
+    }
 }
 
 #[test]
