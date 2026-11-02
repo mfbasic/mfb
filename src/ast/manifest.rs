@@ -470,8 +470,12 @@ fn collect_mfb_files(
         return Ok(());
     }
 
-    for entry in fs::read_dir(current)? {
-        let entry = entry?;
+    // Entries are walked in name order, never `read_dir` order: when several
+    // directory symlinks outside the root reach one directory, the visited-set
+    // walks it once, under the lexicographically first link name (bug-1220).
+    let mut entries = fs::read_dir(current)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(fs::DirEntry::file_name);
+    for entry in entries {
         let path = entry.path();
 
         if path.is_dir() {

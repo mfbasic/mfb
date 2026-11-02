@@ -5,8 +5,8 @@ Effort: small (<1h) once the owner picks a rule
 Severity: LOW
 Class: Correctness
 
-Status: Open (NEEDS AN OWNER DECISION)
-Regression Test: tests/cli/cli_source_selection_symlink_alias.rs (add a case)
+Status: Fixed (bug-staging-31, agent A2, owner option C)
+Regression Test: tests/cli/cli_source_selection_symlink_alias.rs (`two_outside_root_links_walk_the_lexicographically_first_name`)
 
 Found while fixing bug-920. The bug-920 ruling (option A) only covers directory
 symlinks that resolve INSIDE the walked source root; links resolving outside the root
@@ -65,3 +65,21 @@ source root are matched and displayed under the LINK name (as `src/ext -> ../lib
 several links reach the same directory, the choice is deterministic and never depends on `read_dir` order: the
 lexicographically first link name wins (sort the directory entries before recursing, or pick the smallest name among
 aliases of one canonical directory). The spec's *Recursive Walk* states it; the in-root alias rule (bug-920) is unchanged.
+
+## Fix (bug-staging-31, agent A2)
+
+`src/ast/manifest.rs:collect_mfb_files` sorts each directory's entries by file name
+before visiting them, so the depth-first walk reaches several outside-root links to one
+directory in name order and the visited-set keeps the lexicographically first link name.
+The in-root alias rule (bug-920) is untouched. Spec: `mfb spec tooling source-selection`
+*Recursive Walk* (the "known gap" sentence is replaced by the rule).
+
+RED -> GREEN: `cargo test --release --test cli_source_selection_symlink_alias --
+two_outside_root_links` failed before the fix (`./src/f/d.mfb:2` displayed for links
+`b,f`) and passes after it. The test builds `b,f` and `x,m` in both creation orders and
+checks the display path and an include pattern through the winning name.
+
+Expected golden moves: none. Only the order the walker visits entries changes; the
+selected file list was already sorted by display path
+(`collect_selected_source_files`), and `find tests examples packages repository -type l`
+lists no directory link inside a source root.
