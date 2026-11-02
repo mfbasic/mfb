@@ -45,8 +45,8 @@ The family's prerequisites are in plan-188-A. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-188-B complete (`b.hs` exists on every backend) | `ls planning/plan-188-B-* → no matches` (archived) | NOT MET (2026-10-26) |
-| plan-169 complete (Win64 unwind tables describe every epilogue, including the ones this plan moves to the cold tail) — already implied by plan-188-B's plan-171 prerequisite through plan-171-H | `ls planning/plan-169-* → no matches` (archived) | NOT MET (2026-10-26) |
+| plan-188-B complete (`b.hs` exists on every backend) | `ls planning/plan-188-B-* → no matches` (archived) | MET (2026-11-02): 188-B is done but not yet archived — every box ticked, Commit lines filled (`grep -c -- '- \[ \]' planning/plan-188-B-checked-operation-fusion.md` → 0), and `b.hs` is in all three encoders (`grep -n '"b.hs"' src/arch/*/encode/emitter/*.rs src/arch/aarch64/encode/emitter/mod.rs`); the owner's brief records the prerequisite met in this tree (e32b68619) |
+| plan-169 complete (Win64 unwind tables describe every epilogue, including the ones this plan moves to the cold tail) — already implied by plan-188-B's plan-171 prerequisite through plan-171-H | `ls planning/plan-169-* → no matches` (archived) | MET (2026-11-02): `ls planning/plan-169-*` → no matches; `ls planning/completed/plan-169-*` lists A, B, C |
 
 Everything below is written against the world where it holds.
 
@@ -253,16 +253,24 @@ to `L2`; the rewrite sends `¬cond` to `L2` and lets `cond` fall through. Counte
       (§2.2's candidate shape, classified (a)/(b)/(c)/`other` exactly as §4.2), and
       their README rows. Re-run on the base compiler: the totals equal §2.2's
       table (macos-aarch64 113,731 and 132,938).
-- [ ] `b.pl` through the tables of §4.1, both encoders, relaxation, the riscv64
+- [x] `b.pl` through the tables of §4.1, both encoders, relaxation, the riscv64
       float arm, `flagslive`, the emulator; `CodeOp::inverse_branch`.
-- [ ] `src/optimizer/opt2/layout.rs` with `invert_fallthroughs`; call it in
+      Also the x86-64 float arm (`jp; jae`, as `b.hs`), `branches::verdict`
+      (N clear) and `ops::invert_rv_cond`; `flagslive` reads through
+      `mir::is_flag_reading_branch`, which gained it. `cargo test --bin mfb --
+      opt2::layout opt2::shared_exit checked_fusion` → `49 passed`.
+- [x] `src/optimizer/opt2/layout.rs` with `invert_fallthroughs`; call it in
       `optimize_mir` after `UCE (MIR)`; catalog row "Machine block reordering +
-      fall-through inversion" (level 1, stage `MIR`); stats counter.
-- [ ] Unit tests (`src/optimizer/opt2/layout/tests/mod.rs`): every invertible op
+      fall-through inversion" (level 1, stage `MIR`); stats counter
+      (`FALLTHROUGHS_INVERTED`).
+- [x] Unit tests (`src/optimizer/opt2/layout/tests/mod.rs`): every invertible op
       and `rv.br` cond inverts; a label between `br` and `b`, or after `b`,
       declines; a non-invertible branch declines; `-O0` untouched. Encoder round
       trips for `b.pl` (AArch64 near/relaxed, x86 short/near); the involution and
-      bit-0 tests of §4.1.
+      bit-0 tests of §4.1 (`aarch64::encode::tests::checked_fusion::
+      inverse_branches_differ_in_condition_bit_zero`, the x86 twin
+      `…_opcode_bit_zero`), plus every complement taking exactly the other
+      outcomes under `branches::verdict`. Same run → `49 passed`.
 - [ ] Golden re-baseline, every target (procedure of plan-188-A Phase 1; classify
       by `census.py --diff` on one fixture per target: the drop in `b` equals the
       row's `-v` count for it).
@@ -283,13 +291,23 @@ Commit: —
 
 ### Phase 2 — cold exit placement
 
-- [ ] `layout::place_cold_exits` (§4.2), called before `invert_fallthroughs`;
-      catalog row "Hot/cold splitting" (level 1, stage `MIR`); stats counter.
-- [ ] Unit tests: each cold class moves; an `if_else` early return stays; a block
+- [x] `layout::place_cold_exits` (§4.2), called before `invert_fallthroughs`;
+      catalog row "Hot/cold splitting" (level 1, stage `MIR`); stats counter
+      (`COLD_EXITS_PLACED`). `mfb build -O1 -v` of `control-flow-if` →
+      `Hot/cold splitting: 11`.
+- [x] Unit tests: each cold class moves; an `if_else` early return stays; a block
       ending in a branch to a label before `P` stays; a block with a label inside
       stays; two candidates keep their relative order in the tail; the inverted
       branch targets the moved block; `rv.br` flips; label uniqueness against an
-      existing `cold_exit_0`; `-O0` untouched.
+      existing `cold_exit_0`; `-O0` untouched; also a conditional branch inside
+      the block into the body declines, no pads → the tail is the stream's end,
+      and a stream that falls into `P` is left alone. → in the `49 passed` run.
+- [x] (added) `opt2::shared_exit`: a moved cold exit (a run behind a
+      `cold_exit_N` label) is cold by construction — wholly shared and not
+      fallen into, its label and run go and its branches retarget to the shared
+      copy (`Shape::Relabeled`); partly shared, it branches (Correction 2).
+      Units `a_moved_cold_exit_is_relabeled_onto_the_shared_copy`,
+      `a_partly_shared_cold_exit_branches` → in the `49 passed` run.
 - [ ] `tests/runtime/rt_codegen_forms.rs::cold_exits`: in the `-O1` aarch64 dump
       of `tests/rt-behavior/control-flow/control-flow-if`, no `bl
       _mfb_make_error_result` sits between a conditional branch and its target
@@ -356,7 +374,37 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **(2026-11-02) The rows run after selection, so the "riscv64 float arm" of
+   `b.pl` is reached only by a hand-built stream.** `optimize_mir` runs on the
+   *selected* stream (`builder_registers.rs:run_register_allocation`: `select`,
+   then the Opt2 seam), so on riscv64 the rows see `rv.br` (inverted by `cond`)
+   and on x86-64 the float branches are already `x86.j*`. The `b.pl` float arms
+   (riscv64 `flt.d; beq`, x86-64 `jp; jae`) exist so the selectors stay total
+   over the neutral branch set; no lowering emits a neutral `b.pl` before
+   selection. Also: `inverse_branch` covers exactly §4.1's table; `cbz`/`cbnz`/
+   `tbz`/`tbnz` are formed only after allocation (`machine::finish_selected`), so
+   the MIR rows never see them.
+2. **(2026-11-02) Moving call-propagation exits out of line defeated plan-171-H's
+   zero-cost sharing; repaired in `shared_exit`.** First build, `control-flow-if`
+   `_mfb_fn_main` at `-O1`: base (`e32b68619`) `cbnz x0, shared_exit_0` at each of
+   eight call sites (plan-171-H's `SkippedBy` — the inline `ldp; ret` skipped by
+   the test); new, `cbnz x0, cold_exit_N` to eight separate `cold_exit_N: ldp;
+   ret` copies in the tail, because a run behind a label is neither skipped by a
+   test in front of it nor next to a call, so `exit_shape` kept every copy
+   (dump instructions 5,243 → 5,263, `census.py` over the two `-ncode` dumps).
+   Fix: `exit_shape` treats a run behind a `cold_exit_` label as cold — wholly
+   shared and entered only by branches (an unconditional terminator before the
+   label), the label and run are dropped and every branch to the label is
+   retargeted to the shared copy (`Shape::Relabeled`, the same zero-cost form as
+   the inverted test); partly shared, `Shape::Branch`. After: 5,239 (< base), all
+   eight sites `cbnz x0, shared_exit_2`.
+3. **(2026-11-02) §4.2 strengthened: no branch inside a moved block may land
+   before `P`, and the instruction before `P` must be an unconditional
+   terminator.** §4.2 checked only the block's last instruction; a conditional
+   branch inside the run to a body label would become a backward branch out of
+   line (bug-774's rule (2) applies to every exit, not just the last). And if
+   the stream before `P` could fall through, a block inserted at `P` would be
+   fallen into; the row then declines the whole function. Both pinned by units.
 
 ## Summary
 
