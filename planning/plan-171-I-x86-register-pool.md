@@ -273,11 +273,11 @@ Acceptance: the analysis is correct, and no target's code changes (every pool
 is still the old one).
   Check: `cargo test --bin mfb regalloc::` → pass (est. 3 min);
   `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` (est. 15 min — the only check that every target's allocation is untouched by the new liveness facts).
-Commit: —
+Commit: `a9489a79b`
 
 ### Phase 2 — encoder expansions on the new registers
 
-- [ ] `src/arch/x86_64/encode/tests/pool_registers.rs` (test-only): for every
+- [x] `src/arch/x86_64/encode/tests/pool_registers.rs` (test-only): for every
       expansion in §2's audit (`var_shift`, `var_shift_w`, `umulh`, `smulh`,
       `rbit`, `fcvtas_x_from_d`, `div_seq`, `alu3`, `enc_add_carry`,
       `enc_sub_borrow`, `msub`), each operand position on each of `rbp r13 rcx
@@ -287,10 +287,22 @@ Commit: —
       bytes. It also asserts structurally that every fixed register the
       sequence writes, other than `dst`, is pushed before and popped after.
       Execution is proven by the Phase 3 fixture on 2227/2228.
-- [ ] Memory operands with base `rbp`/`r13` (ModRM `mod=00` means
+      Done as: the sweep (every op × every pool register per operand, push and
+      slot forms: 57,844 encodings) asserts size and the save-first /
+      restore-last structure; 11 exact sequences pin the risky new-register
+      forms; and every encoding was **executed** under Rosetta 2
+      (`bash tools/x86-pool-check/run.sh` → `347064 runs, 0 wrong`;
+      Corrections 5). `cargo test --bin mfb x86_64::encode` → `165 passed`.
+- [x] Memory operands with base `rbp`/`r13` (ModRM `mod=00` means
       RIP/disp32 there, so they need an explicit displacement) and index/base
       `r13`: encoder tests for `ldr`/`str` at offset 0 and at large offsets.
-- [ ] Fix any expansion that fails, in the same commit as its test.
+      Every x86 base form is `mod=10` disp32 (`mem_disp32`), so `[rbp+0]` is
+      already `8b b5 00000000`; pinned for `ldr_u64`/`str_u64`/`str_u8`
+      (with `sil`/`dil`/`bpl`) and swept for all four widths at 0, 8 and
+      74560. No x86 op takes an index register outside `br_table` (`sib`
+      with `mod=01`, any base).
+- [x] Fix any expansion that fails, in the same commit as its test. One did:
+      `sub_borrow` with `dst == rhs` and no borrow-in (Corrections 6).
 
 Acceptance: every expansion is correct on every new pool register.
   Check: `cargo test --bin mfb x86_64::encode` → pass (est. 3 min).
@@ -403,6 +415,19 @@ Commit: —
    `linux-x86_64` and four `windows-x86_64` example programs (`SAME`), and the
    final gate classifies every diff against the start compiler (AArch64 and
    riscv64 must not move).
+5. **The host can execute x86-64.** §Phase 2 says it cannot (citing
+   `lanes_plans_and_aliasing.rs`); plan-169-C already ran x86 sequences
+   under Rosetta 2. `tools/x86-pool-check` reuses its runner and checks
+   meaning, not just bytes, so the exact-bytes requirement is kept for the
+   risky forms only and the sweep is checked by execution.
+6. **A pre-existing miscompile: `sub_borrow` with `dst == rhs`.** With no
+   borrow-in it encoded `neg dst; add dst, lhs`: the right difference, but
+   `borrow_out` got the ADD's carry. The Rosetta run caught it on the first
+   sweep (`120` wrong of `347064`, all this shape, e.g. `dst=r10
+   borrow_out=rcx lhs=r9 rhs=r10`). The case is reachable with any pool
+   whenever `rhs` dies at the instruction. Fixed in Phase 2's commit:
+   `cmp lhs, rhs` (CF = borrow), `not dst`, `lea dst, [lhs+dst+1]`; the
+   discarded-borrow form keeps its bytes.
 
 ## Summary
 

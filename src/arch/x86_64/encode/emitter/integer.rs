@@ -956,9 +956,27 @@ pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, S
             if dst != lhs {
                 bytes.extend_from_slice(&enc_mov(dst, lhs));
             }
+        } else if dst == rhs && !is_zero_token(borrow_out) {
+            // dst holds rhs and the borrow is wanted. `neg dst; add dst, lhs`
+            // gives the difference but the ADD's carry, not the subtraction's
+            // borrow (plan-171-I: wrong for any lhs, rhs where neither is 0).
+            // `cmp lhs, rhs` sets CF = borrow without writing either; then
+            // `dst = lhs + ~rhs + 1` through `not` and `lea`, which leave the
+            // flags alone.
+            bytes.extend_from_slice(&alu_rr(0x39, lhs, rhs)); // cmp lhs, rhs
+            bytes.push(rex(true, false, false, dst >= 8)); // not dst
+            bytes.push(0xF7);
+            bytes.push(modrm(0b11, 2, dst));
+            // lea dst, [lhs + dst*1 + 1]
+            bytes.push(rex(true, dst >= 8, dst >= 8, lhs >= 8));
+            bytes.push(0x8D);
+            bytes.push(modrm(0b01, dst, 0b100));
+            bytes.push(sib(0, dst, lhs));
+            bytes.push(1);
         } else if dst == rhs {
-            // dst holds rhs; `dst = lhs - rhs = -(rhs) + lhs` (sub does not
-            // commute), mirroring alu3's dst==rhs guard.
+            // dst holds rhs and the borrow is discarded: `dst = lhs - rhs =
+            // -(rhs) + lhs` (sub does not commute), mirroring alu3's dst==rhs
+            // guard.
             bytes.extend_from_slice(&enc_neg(dst));
             bytes.extend_from_slice(&alu_rr(0x01, dst, lhs)); // add dst, lhs
         } else {
