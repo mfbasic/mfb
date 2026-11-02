@@ -301,7 +301,7 @@ Commit: 0f7e5f5c8, clippy d61f8a506
 Acceptance: 20 of 20 attaches reach `_main` with only system-DLL frames past
 it. **MET** (and the in-expansion stops above, which fail at the base).
   Check: the 206 loop (est. 5 min).
-Commit: 41eaf641d (docs); goldens 8b6ebcdd7; transcripts in the plan commit after bdd1858ac
+Commit: 41eaf641d (docs); goldens 8b6ebcdd7; transcripts 2033ef19d
 
 ### Phase 4: plan-169 closeout (full suite, once)
 
@@ -328,7 +328,7 @@ Commit: 41eaf641d (docs); goldens 8b6ebcdd7; transcripts in the plan commit afte
       not been archived; every box of all three is resolved).
 
 Acceptance: every check in this phase passes as stated. **MET.**
-Commit: the plan commit after bdd1858ac; archive in the commit after it
+Commit: 2033ef19d (plan, census); archive in the commit after it
 
 ## Validation Plan
 
