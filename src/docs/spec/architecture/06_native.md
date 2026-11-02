@@ -241,6 +241,31 @@ one register, never a save or restore of the frame's own save area — those sta
 single, `./mfb spec memory native-calling-convention`; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
 
+Last in that hook, at `-O1` and above on AArch64 and x86-64 (riscv64 never),
+the row "Shared function exits" keeps one copy of each repeated function exit.
+A *tail* is a `ret` or `b`, with the run in front of it that holds no label, no
+other block end (`b`, `ret`, `br_table`, `branch_self`), no `sub_sp`, no
+pre-index access and no Win64 unwind annotation, so control enters it only at
+its top and no prologue step is ever in one. The tails form a trie keyed on
+instruction text (op and every field) read back from the end; a tail's share
+depth is the deepest node another tail passes, at least
+`Backend::shared_exit_min_length` instructions (AArch64 2; x86-64 3, since
+`jmp rel32` is as long as `add rsp, imm8; ret`). Each node's kept copy is the
+tail through it with the greatest share depth, then the latest end; every other
+tail's last share-depth instructions become `b shared_exit_<n>` to a label put
+in front of the kept copy's instruction at that depth. Rounds repeat until one
+shares nothing, each new label cutting its copy's tail. Equal text does the
+same thing from the same state wherever it sits — every operand is a register,
+an immediate, a slot of the one frame, or a symbol or label resolved by name —
+so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
+(the encoder's epilogue rule) and the moved code stays inside the function's
+`.pdata` range, so the unwinder classifies every pc as it did in the copy it
+replaced. Where the row runs, an error raise with a constant code loads its
+arguments from the most site-specific to the least — line and column, then code
+and message, then file — so each site keeps only its two location loads and a
+branch, and one copy per function serves each error kind.
+[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+
 Every function's stream — compiled and hand-written alike — is routed through
 the MIR once more at the end of module lowering (`route_function_through_mir`)
 and selected for the last time; the final-stream machine hook runs right after,

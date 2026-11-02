@@ -182,7 +182,10 @@ DBG> run
 
 From there `show error` shows the error and where in your source it was
 raised, `bt` how the thread got there, and `dis pc` the code about to decide
-which `TRAP` handles it.
+which `TRAP` handles it. In a build without `-O0`, the function may share the
+code that finishes a raise among all the places that raise the same error, so
+the address in `F:` can be that shared copy rather than the line that raised
+it; `show error` still names that line.
 `be 77050004 ErrNotFound` watches for several codes at once, `be any` for every
 error, `be clear` stops watching, and `be` alone says what is being watched
 for, as `list breakpoint` does after its list. It needs a `--debug` build.
