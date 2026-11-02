@@ -125,22 +125,38 @@ fn every_invertible_branch_over_a_jump_inverts() {
         ("x86.jb", "x86.jae"),
     ] {
         let first = format!("{op} target=L1");
-        let (count, out) = invert(&[&first, "b target=L2", "label name=L1", "ret"]);
+        let (count, out) = invert(&[
+            &first,
+            "b target=L2",
+            "label name=L1",
+            "ret",
+            "label name=L2",
+        ]);
         assert_eq!(count, 1, "{op}");
         assert_eq!(
             out,
-            owned(&[&format!("{inverse} target=L2"), "label name=L1", "ret"])
+            owned(&[
+                &format!("{inverse} target=L2"),
+                "label name=L1",
+                "ret",
+                "label name=L2"
+            ])
         );
     }
     let (count, out) = invert(&[
         "rv.br lhs=a0 rhs=a1 cond=ltu target=L1",
         "b target=L2",
         "label name=L1",
+        "label name=L2",
     ]);
     assert_eq!(count, 1);
     assert_eq!(
         out,
-        owned(&["rv.br lhs=a0 rhs=a1 cond=geu target=L2", "label name=L1"])
+        owned(&[
+            "rv.br lhs=a0 rhs=a1 cond=geu target=L2",
+            "label name=L1",
+            "label name=L2"
+        ])
     );
 }
 
@@ -152,6 +168,7 @@ fn inversion_declines_a_label_between_or_a_different_target() {
         "label name=M",
         "b target=L2",
         "label name=L1",
+        "label name=L2",
     ];
     assert_eq!(invert(&lines), (0, owned(&lines)));
     // The label after the jump is not the branch's target.
@@ -160,6 +177,7 @@ fn inversion_declines_a_label_between_or_a_different_target() {
         "b target=L2",
         "label name=L3",
         "label name=L1",
+        "label name=L2",
     ];
     assert_eq!(invert(&lines), (0, owned(&lines)));
 }
@@ -171,14 +189,27 @@ fn inversion_declines_a_non_invertible_branch() {
         "rv.br lhs=a0 rhs=a1 cond=gt target=L1",
         "b target=L1",
     ] {
-        let lines = [first, "b target=L2", "label name=L1"];
+        let lines = [first, "b target=L2", "label name=L1", "label name=L2"];
         assert_eq!(invert(&lines), (0, owned(&lines)), "{first}");
     }
 }
 
+/// A jump to a symbol (a tail call) stays: a conditional branch has neither
+/// its reach nor its relocation.
+#[test]
+fn inversion_declines_a_jump_out_of_the_function() {
+    let lines = ["b.eq target=L1", "b target=_mfb_rt_helper", "label name=L1"];
+    assert_eq!(invert(&lines), (0, owned(&lines)));
+}
+
 #[test]
 fn inversion_is_off_at_o0() {
-    let lines = ["b.eq target=L1", "b target=L2", "label name=L1"];
+    let lines = [
+        "b.eq target=L1",
+        "b target=L2",
+        "label name=L1",
+        "label name=L2",
+    ];
     assert_eq!(run_at(0, &lines, invert_fallthroughs), (0, owned(&lines)));
 }
 

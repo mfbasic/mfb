@@ -10,7 +10,11 @@
 //!    failure — moves to the function's cold tail (ahead of the pads), and the
 //!    branch is inverted to reach it: `b.<fail> cold_exit_N; L:`.
 //! 2. **Machine block reordering + fall-through inversion**
-//!    ([`invert_fallthroughs`]): `br L1; b L2; L1:` → `br' L2; L1:`.
+//!    ([`invert_fallthroughs`]): `br L1; b L2; L1:` → `br' L2; L1:`, with `L2`
+//!    a label of the function. It runs twice: in the MIR seam, and again last
+//!    in the post-frame hook (`machine::finish`), where the allocator's deleted
+//!    coalesced moves (`b.cc a; mov x, x; b done; a:`) and the shared-exits
+//!    row's `b shared_exit_N` leave the shape anew.
 //!
 //! Neither row changes an instruction that computes anything: they move whole
 //! blocks and replace a branch by its exact complement
@@ -32,6 +36,7 @@ use crate::codegen::engine::types::CodeInstruction;
 use crate::codegen::error::constants::{
     BUILD_ERROR_LOC_SYMBOL, MAKE_ERROR_RESULT_SYMBOL, PARK_ERROR_SYMBOL,
 };
+use crate::target::shared::abi;
 
 /// The error-construction entry points: a block that calls one is building the
 /// error a check or a failed call raises (cold class (a)).
@@ -300,6 +305,14 @@ pub(crate) fn invert_fallthroughs(instructions: &mut Vec<CodeInstruction>) -> u6
 }
 
 fn invert_fallthroughs_unguarded(instructions: &mut Vec<CodeInstruction>) -> u64 {
+    // The jump's destination must be a label of this function: a `b` to a
+    // symbol (a tail call) has a reach and a relocation a conditional branch
+    // does not.
+    let labels: HashSet<String> = instructions
+        .iter()
+        .filter(|instruction| instruction.op == CodeOp::Label)
+        .filter_map(|instruction| instruction.get("name"))
+        .collect();
     let mut keep = vec![true; instructions.len()];
     let mut count = 0u64;
     let mut j = 0;
@@ -309,10 +322,12 @@ fn invert_fallthroughs_unguarded(instructions: &mut Vec<CodeInstruction>) -> u64
             && jump.op == CodeOp::Branch
             && label.op == CodeOp::Label
             && branch.get("target").is_some()
-            && branch.get("target") == label.get("name");
+            && branch.get("target") == label.get("name")
+            && jump.get(abi::UNWIND_FIELD).is_none();
         let flipped = matched
             .then(|| jump.get("target"))
             .flatten()
+            .filter(|far| labels.contains(far))
             .and_then(|far| inverted(branch, &far));
         match flipped {
             Some(flipped) => {

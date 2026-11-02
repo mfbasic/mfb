@@ -19,7 +19,7 @@
 //! function's registers final, hand-written bodies included, and x86-64's
 //! instruction combining (plan-171-J), which needs x86 register names.
 
-use super::{cbranch, checkfuse, combine, logimm, pairing, shared_exit};
+use super::{cbranch, checkfuse, combine, layout, logimm, pairing, shared_exit};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -50,9 +50,13 @@ pub(crate) fn finish(
     // match the check) and before shared exits, which compare final text.
     let fused = checkfuse::fuse(instructions);
     crate::optimizer::stats::count_checked_ops_fused(fused);
-    // plan-171-H: last, on every exit's final text.
+    // plan-171-H: on every exit's final text.
     let shared = shared_exit::share_exits(instructions);
     crate::optimizer::stats::count_shared_exits(shared);
+    // plan-188-C: last, the fall-through inversion again — allocation deletes
+    // coalesced moves (`b.cc a; mov x, x; b done; a:`) and a shared exit can
+    // leave `b.cc L; b shared_exit_N; L:`, both the shape it removes.
+    layout::invert_fallthroughs(instructions);
 }
 
 /// Run the final-stream machine rows over one selected function, in place.
