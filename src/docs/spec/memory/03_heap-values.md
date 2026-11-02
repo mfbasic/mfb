@@ -171,6 +171,14 @@ form, and so does an inline-trapped `thread::waitFor`.
 [[src/codegen/engine/function/function_lowering/trap_analysis.rs:unboxed_trap_result_candidates]]
 [[src/codegen/error/result/unboxed_trap.rs:unboxed_trap_shape]]
 
+A temporary that keeps the block form owns its `Result` block, whichever wrapper
+built it: a trapped fallible call, or a trapped raising expression or literal.
+The block is freed at the end of the temporary's scope, on the success path and on
+the error path. A recursive success value's graph goes with it: every value read
+graph-copies the payload, so the block is that graph's only owner.
+[[src/target/shared/nir/mod.rs:is_trapped_result]]
+[[src/codegen/engine/builder/mod.rs:ResultWrapperDrop]]
+
 ## Union
 
 A **data** union (all variants are data records) is a self-describing

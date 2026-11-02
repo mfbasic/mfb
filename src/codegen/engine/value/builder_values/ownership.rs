@@ -175,11 +175,11 @@ impl CodeBuilder<'_> {
     /// 1.06 MB. A `String` payload cost 195 B (38.2 → 75.4 MB).
     ///
     /// **Both halves of the conjunction are load-bearing, and it fails CLOSED.**
-    /// The `CallResult` node says the lowering went through a trapped-`Result`
-    /// path; the `ResultOf` type is the witness that it actually produced a
+    /// The trapped-result node (`NirValue::is_trapped_result`: a `CallResult` or a
+    /// `Checked`) says the lowering went through a trapped-`Result` path; the `ResultOf` type is the witness that it actually produced a
     /// wrapper, since `fresh_trapped_result_value` is the only constructor of one
     /// (asserted by `codegen_trap_result_wrapper.rs`). If a future `CallResult`
-    /// lowering ever returned something else, the type check fails and the copy
+    /// or `Checked` lowering ever returned something else, the type check fails and the copy
     /// is kept — the old, merely wasteful behaviour — rather than handing a
     /// binding an alias it would then `arena_free`.
     ///
@@ -188,8 +188,7 @@ impl CodeBuilder<'_> {
     /// removing it would be a use-after-free of the caller's own argument
     /// (`a_param_borrow_without_a_trap_still_copies` pins it).
     fn is_fresh_trapped_result_wrapper(value: &NirValue, result_type: &ParameterType) -> bool {
-        matches!(value, NirValue::CallResult { .. })
-            && matches!(result_type, ParameterType::ResultOf(_))
+        value.is_trapped_result() && matches!(result_type, ParameterType::ResultOf(_))
     }
 
     /// Whether lowering `value` yields a pointer this scope does **not** own — an

@@ -193,9 +193,10 @@ impl CodeBuilder<'_> {
             && !is_borrow_get
             && !borrowed_graph_view
             && (self.is_freeable_flat_value(type_) || self.owns_graph(type_));
-        // bug-593: the `$trap_resN : Result OF T = CallResult(..)` an
-        // inline `TRAP` binds is a `{tag, size, payload}` block THIS
-        // frame allocated (`fresh_trapped_result_value` is its only
+        // bug-593: the `$trap_resN : Result OF T` an inline `TRAP` binds
+        // from a `CallResult` or a `Checked` (bug-1134:
+        // `NirValue::is_trapped_result`) is a `{tag, size, payload}` block
+        // THIS frame allocated (`fresh_trapped_result_value` is its only
         // constructor). A flat `T` is released by the branch above; a
         // non-flat `T` — a resource, or a collection of `net::Address`
         // — got no owner at all, and on the error path that wrapper
@@ -208,8 +209,9 @@ impl CodeBuilder<'_> {
         // owning store graph-copies it, so the wrapper is its only owner
         // and drops its graph (plan-134, `OkGraphPayload`).
         let result_wrapper = match (type_, value.as_ref()) {
-            (ParameterType::ResultOf(payload), Some(NirValue::CallResult { .. }))
-                if !owns_freeable_value
+            (ParameterType::ResultOf(payload), Some(value))
+                if value.is_trapped_result()
+                    && !owns_freeable_value
                     && !aliases_union_variant
                     && !aliases_capture
                     && !runtime_managed
