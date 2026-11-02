@@ -62,14 +62,22 @@
 //!
 //! # No-op in range
 //!
-//! Relaxing a branch never changes the **size** of the branch itself — only its
+//! Relaxing a jump never changes the **size** of the jump itself — only its
 //! `target` field is rewritten, and the 8-byte island is spliced elsewhere. A
-//! function with no out-of-range jump is left byte-for-byte untouched, so every
-//! existing `linux-riscv64` golden is unaffected.
+//! function with no out-of-range jump is left byte-for-byte untouched.
+//!
+//! # Short conditional branches first (plan-171-K)
+//!
+//! Before the hop pass, [`grow_short_branches`] gives every conditional branch
+//! (`rv.br`, `tbz`, `tbnz`) the 4-byte B-type short form and grows to the long
+//! `b<inverse> +8; jal` form only those whose target is out of B-type reach
+//! (±4 KiB), to a fixpoint. The hop pass then sees only the long forms' `jal`s.
 
 use std::collections::HashMap;
 
+use super::emitter::is_short;
 use super::sizing::instruction_size;
+use crate::arch::encode_plan::{FORM_FIELD, FORM_LONG, FORM_SHORT};
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::types::{CodeInstruction, NativeCodePlan};
@@ -90,8 +98,13 @@ const HOP: isize = JAL_LIMIT / 2;
 /// bytes from the instruction's own offset. `b` *is* the `jal`; `rv.br` emits a
 /// 4-byte inverted short branch first and the `jal` second. Returns `None` for
 /// every op that is not a label-relative `jal`.
-fn jal_offset_within(op: CodeOp) -> Option<usize> {
-    match op {
+fn jal_offset_within(instruction: &CodeInstruction) -> Option<usize> {
+    // plan-171-K: a short conditional branch is one B-type word with no `jal`;
+    // the grow pass ([`grow_short_branches`]) has already proved it in reach.
+    if is_short(instruction) {
+        return None;
+    }
+    match instruction.op {
         CodeOp::Branch => Some(0),
         CodeOp::RvBr => Some(4),
         // plan-171-B: `andi`/`slli` into the scratch, the inverted short branch,
@@ -117,7 +130,7 @@ fn jals_within(instruction: &CodeInstruction) -> Vec<(usize, usize)> {
             .map(|(entry, (field, _))| (16 + 4 * entry, field))
             .collect();
     }
-    let Some(within) = jal_offset_within(instruction.op) else {
+    let Some(within) = jal_offset_within(instruction) else {
         return Vec::new();
     };
     instruction
@@ -142,9 +155,104 @@ pub(crate) fn relax_rv64_branches(plan: &mut NativeCodePlan) -> Result<(), Strin
     // shared counter is simplest and still unique).
     let mut counter = 0usize;
     for function in &mut plan.functions {
-        relax_function(&mut function.instructions, &function.name, &mut counter)?;
+        // plan-171-K: short conditional branches first, grown to long where out
+        // of B-type reach; then the hop islands over the long forms' `jal`s. An
+        // island moves code, so it can push a short branch out of reach: grow
+        // again, and re-run the hops if anything grew (both only ever add
+        // bytes, so this terminates).
+        grow_short_branches(&mut function.instructions)?;
+        loop {
+            relax_function(&mut function.instructions, &function.name, &mut counter)?;
+            if !grow_short_branches(&mut function.instructions)? {
+                break;
+            }
+        }
     }
     Ok(())
+}
+
+/// B-type `imm13` reach: −4096…4094 bytes from the branch word. Mirrors the
+/// bound [`super::emitter::Encoder::patch_labels`] enforces for a short branch.
+const BRANCH_LIMIT: isize = 1 << 12;
+
+/// Where the B-type word of a short conditional branch sits within it: `rv.br`
+/// is the branch; `tbz`/`tbnz` test into the scratch first.
+fn branch_offset_within(op: CodeOp) -> Option<isize> {
+    match op {
+        CodeOp::RvBr => Some(0),
+        CodeOp::Tbz | CodeOp::Tbnz => Some(4),
+        _ => None,
+    }
+}
+
+/// plan-171-K: give every conditional branch with no `form` the short form,
+/// then grow to long each short one whose target is out of B-type reach,
+/// re-measuring until none is (a branch that grows moves everything after it
+/// by 4 bytes, which can push another out). Grow-only, so it terminates: the
+/// set of long branches only increases. Returns whether any branch grew.
+///
+/// A short branch whose target label is not in the function is left short:
+/// the encoder owns the "does not resolve" diagnostic, whichever the form.
+fn grow_short_branches(instructions: &mut [CodeInstruction]) -> Result<bool, String> {
+    for instruction in instructions.iter_mut() {
+        if branch_offset_within(instruction.op).is_some() && instruction.get(FORM_FIELD).is_none() {
+            instruction
+                .fields
+                .push((FORM_FIELD, Operand::Raw(FORM_SHORT.into())));
+        }
+    }
+    // Every size is measured once; growing a branch adds the long form's 4
+    // extra bytes (`b<inverse> +8; jal` for one `b<cond>`) to it alone.
+    let mut sizes = instructions
+        .iter()
+        .map(|instruction| instruction_size(instruction).map(|size| size as isize))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut grew = false;
+    loop {
+        let mut offsets = Vec::with_capacity(instructions.len());
+        let mut labels: HashMap<String, isize> = HashMap::new();
+        let mut offset = 0isize;
+        for (instruction, size) in instructions.iter().zip(&sizes) {
+            offsets.push(offset);
+            if instruction.op == CodeOp::Label {
+                if let Some(name) = instruction.get("name") {
+                    labels.insert(name, offset);
+                }
+            }
+            offset += size;
+        }
+        let mut changed = false;
+        for (index, instruction) in instructions.iter_mut().enumerate() {
+            let Some(within) = branch_offset_within(instruction.op) else {
+                continue;
+            };
+            if !is_short(instruction) {
+                continue;
+            }
+            let Some(&target_at) = instruction
+                .get("target")
+                .and_then(|target| labels.get(&target))
+            else {
+                continue;
+            };
+            let delta = target_at - (offsets[index] + within);
+            if (-BRANCH_LIMIT..BRANCH_LIMIT).contains(&delta) {
+                continue;
+            }
+            let form = instruction
+                .fields
+                .iter_mut()
+                .find(|(key, _)| *key == FORM_FIELD)
+                .expect("a short branch carries its form");
+            form.1 = Operand::Raw(FORM_LONG.into());
+            sizes[index] += 4;
+            changed = true;
+        }
+        if !changed {
+            return Ok(grew);
+        }
+        grew = true;
+    }
 }
 
 /// One island: the jump-over, the hop label, the onward jump, and the
@@ -614,9 +722,10 @@ mod tests {
         assert_eq!(first, second, "relaxation must be deterministic");
     }
 
-    /// The pass is a strict no-op when nothing is out of range: the instruction list
-    /// comes out with the same length and the same ops, so every existing
-    /// `linux-riscv64` golden is byte-identical.
+    /// The hop pass is a strict no-op when nothing is out of range: the instruction
+    /// list comes out with the same length and the same ops. plan-171-K: the
+    /// in-range `rv.br` is then short — the long form's 8 bytes become one
+    /// 4-byte `beq` — so the text shrinks by exactly those 4 bytes.
     #[test]
     fn in_range_jumps_are_left_untouched() {
         let instructions = vec![
@@ -637,7 +746,12 @@ mod tests {
             "no island inserted"
         );
         let after = super::super::encode(&plan).expect("encode").text;
-        assert_eq!(before, after, "in-range code must be byte-identical");
+        assert_eq!(
+            after.len() + 4,
+            before.len(),
+            "only the rv.br shrank (long 8 bytes -> short 4)"
+        );
+        assert_eq!(after[8..12], 0x00B5_0263u32.to_le_bytes(), "beq a0, a1, +4");
     }
 
     /// An unresolved target is the encoder's diagnostic to own, not this pass's: it

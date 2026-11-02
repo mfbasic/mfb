@@ -66,9 +66,24 @@ pub(super) struct Encoder {
 }
 
 pub(super) struct LabelPatch {
-    /// Byte offset of the `jal` word to patch.
+    /// Byte offset of the `jal` or B-type branch word to patch.
     offset: usize,
     target: String,
+    /// plan-171-K: a short conditional branch's B-type word (±4 KiB) rather
+    /// than a `jal` (±1 MiB).
+    branch: bool,
+}
+
+/// plan-171-K: whether a conditional branch (`rv.br`, `tbz`, `tbnz`) carries
+/// the short form — one B-type branch straight to the target (±4 KiB) — rather
+/// than the long `b<inverse> +8; jal zero, target`. Only
+/// [`super::relax::relax_rv64_branches`] sets `form = short`, after proving the
+/// target in reach; an instruction without the field is long, which reaches
+/// ±1 MiB whatever the layout.
+pub(super) fn is_short(instruction: &CodeInstruction) -> bool {
+    instruction
+        .get(crate::arch::encode_plan::FORM_FIELD)
+        .is_some_and(|form| form == crate::arch::encode_plan::FORM_SHORT)
 }
 
 // --- Instruction-format encoders (little-endian 32-bit words) ----------------
@@ -826,9 +841,9 @@ impl Encoder {
         self.emit_word(word)
     }
 
-    /// `rv.br` — the flagless compare-and-branch, always emitted in the 8-byte
-    /// long form so its size is deterministic and it reaches ±1 MiB: an inverted
-    /// conditional branch over an unconditional `jal` to the target.
+    /// `rv.br` — the flagless compare-and-branch. Short form (plan-171-K): one
+    /// B-type `b<cond> rs1, rs2, target` (±4 KiB). Long form: an inverted
+    /// conditional branch over an unconditional `jal` to the target (±1 MiB).
     fn emit_rv_br(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
         let rs1 = reg(field(instruction, "lhs")?)?;
         let rs2 = reg(field(instruction, "rhs")?)?;
@@ -845,6 +860,30 @@ impl Encoder {
             "geu" => 0b110, // bltu
             other => return Err(format!("rv64 unknown branch condition '{other}'")),
         };
+        self.emit_conditional(rs1, rs2, inv_funct3, target, is_short(instruction))
+    }
+
+    /// The branch of a conditional op: short, `b<cond> rs1, rs2, target` (the
+    /// condition is the inverse's, whose funct3 differs in bit 0: beq/bne,
+    /// blt/bge, bltu/bgeu); long, `b<inverse> rs1, rs2, +8; jal zero, target`.
+    fn emit_conditional(
+        &mut self,
+        rs1: u8,
+        rs2: u8,
+        inv_funct3: u32,
+        target: String,
+        short: bool,
+    ) -> Result<(), String> {
+        if short {
+            let offset = self.text.len();
+            self.emit_word(b_type(0, rs2 as u32, rs1 as u32, inv_funct3 ^ 1, BRANCH))?;
+            self.patches.push(LabelPatch {
+                offset,
+                target,
+                branch: true,
+            });
+            return Ok(());
+        }
         // b<inv> rs1, rs2, +8 (skip the jal).
         self.emit_word(b_type(8, rs2 as u32, rs1 as u32, inv_funct3, BRANCH))?;
         // jal zero, target (patched later).
@@ -855,10 +894,10 @@ impl Encoder {
     /// set, computed into the dead `scratch` register the forming row
     /// (`optimizer::opt2::cbranch`) names: bits 0–10 by `andi scratch, register,
     /// 1<<bit` and a zero test, any other bit by `slli scratch, register,
-    /// 63-bit` (the bit becomes the sign) and a sign test. The branch is
-    /// `rv.br`'s 12-byte-total long form: the test, an inverted short branch
-    /// over a `jal zero, target` (the `jal` sits 8 bytes in, which
-    /// `relax_rv64_branches` knows).
+    /// 63-bit` (the bit becomes the sign) and a sign test. The branch follows
+    /// the test: short (plan-171-K), one B-type branch 4 bytes in (8 bytes
+    /// total); long, an inverted short branch over a `jal zero, target` (the
+    /// `jal` sits 8 bytes in, which `relax_rv64_branches` knows; 12 total).
     fn emit_rv_bit_branch(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
         let rs = reg(field(instruction, "register")?)?;
         let scratch = reg(field(instruction, "scratch")?)?;
@@ -895,8 +934,13 @@ impl Encoder {
                 0b100
             }
         };
-        self.emit_word(b_type(8, ZERO as u32, scratch as u32, inv_funct3, BRANCH))?;
-        self.emit_jal_label(ZERO, field(instruction, "target")?.into_owned())
+        self.emit_conditional(
+            scratch,
+            ZERO,
+            inv_funct3,
+            field(instruction, "target")?.into_owned(),
+            is_short(instruction),
+        )
     }
 
     /// Emit a `jal rd, <label>` whose displacement is patched once label offsets
@@ -933,7 +977,11 @@ impl Encoder {
     fn emit_jal_label(&mut self, rd: u8, target: String) -> Result<(), String> {
         let offset = self.text.len();
         self.emit_word(j_type(0, rd as u32, JAL))?;
-        self.patches.push(LabelPatch { offset, target });
+        self.patches.push(LabelPatch {
+            offset,
+            target,
+            branch: false,
+        });
         Ok(())
     }
 
@@ -1028,6 +1076,26 @@ impl Encoder {
                 ));
             };
             let delta = target as i64 - patch.offset as i64;
+            let existing = u32::from_le_bytes(
+                self.text[patch.offset..patch.offset + 4]
+                    .try_into()
+                    .expect("slice length"),
+            );
+            if patch.branch {
+                // plan-171-K: a short branch's B-type imm13 reaches ±4 KiB. One
+                // left short out of reach is refused, never masked to a wrong
+                // target (relaxation grows it to long first).
+                if !(-(1 << 12)..(1 << 12)).contains(&delta) {
+                    return Err(format!(
+                        "rv64 short branch displacement {delta} to '{}' exceeds ±4 KiB",
+                        patch.target
+                    ));
+                }
+                // Keep rs1/rs2/funct3/opcode; re-encode the B immediate.
+                let word = (existing & 0x01ff_f07f) | b_type(delta as i32, 0, 0, 0, 0);
+                self.text[patch.offset..patch.offset + 4].copy_from_slice(&word.to_le_bytes());
+                continue;
+            }
             if !(-(1 << 20)..(1 << 20)).contains(&delta) {
                 return Err(format!(
                     "rv64 jal displacement {delta} to '{}' exceeds ±1 MiB",
@@ -1035,11 +1103,6 @@ impl Encoder {
                 ));
             }
             // Preserve the rd field already in the word; re-encode the J immediate.
-            let existing = u32::from_le_bytes(
-                self.text[patch.offset..patch.offset + 4]
-                    .try_into()
-                    .expect("slice length"),
-            );
             let rd = (existing >> 7) & 0x1f;
             let word = j_type(delta as i32, rd, JAL);
             self.text[patch.offset..patch.offset + 4].copy_from_slice(&word.to_le_bytes());

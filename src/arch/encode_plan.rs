@@ -23,6 +23,17 @@ use crate::codegen::engine::types::layout_data_objects;
 use crate::codegen::engine::types::CodeInstruction;
 use crate::codegen::engine::types::NativeCodePlan;
 
+/// plan-171-K: the field a distance-dependent branch carries to name its
+/// encoding form. A branch relaxation pass (`relax_rv64_branches`,
+/// `relax_x86_branches`) sets it before encoding; sizing reads it, so the
+/// two-pass driver below stays position-independent.
+pub(crate) const FORM_FIELD: &str = "form";
+/// The short form: rv64 B-type (±4 KiB), x86-64 rel8 (−128…127).
+pub(crate) const FORM_SHORT: &str = "short";
+/// The long form: rv64 `b<inverse> +8; jal`, x86-64 rel32. Relaxation only ever
+/// grows a branch from short to long.
+pub(crate) const FORM_LONG: &str = "long";
+
 /// The per-ISA surface [`encode_plan`] drives. Each backend's `Encoder`
 /// implements it; the byte production and relocation/label bookkeeping stay in
 /// the backend, the two-pass orchestration is shared.
