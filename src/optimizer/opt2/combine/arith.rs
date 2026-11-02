@@ -52,9 +52,7 @@ pub(super) fn shifted_operand(context: &Context, at: usize) -> Option<Rewrite> {
     let t = context.bit(first, "dst")?;
     let (second, other) = reads_once(context, at + 1, t)?;
     // x86-64 (plan-171-J): only `add a, s << 1–3`, which is a `lea`.
-    if context.rules == CombineRules::X86
-        && (kind != "lsl" || k > 3 || second.op != CodeOp::Add)
-    {
+    if context.rules == CombineRules::X86 && (kind != "lsl" || k > 3 || second.op != CodeOp::Add) {
         return None;
     }
     let (dst, a, s) = (

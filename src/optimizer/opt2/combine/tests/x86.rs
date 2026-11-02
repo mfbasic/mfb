@@ -285,10 +285,7 @@ fn aarch64_only_rules_and_the_x86_ones_stay_apart() {
     .is_none());
     // R7 is x86's: on AArch64 the reload stays.
     assert!(super::one(
-        vec![
-            load("ldr_u64", "x9", "x1", 0),
-            op3("add", "x2", "x2", "x9")
-        ],
+        vec![load("ldr_u64", "x9", "x1", 0), op3("add", "x2", "x2", "x9")],
         &["x9"]
     )
     .is_none());

@@ -220,7 +220,10 @@ fn the_frame_is_re_aligned_and_only_x86_at_level_one_orders() {
         let mut kept = slots();
         let (size, _) = finalized(backend, level, body(), &mut kept, 48);
         assert_eq!(size, 48);
-        assert_eq!(kept.iter().map(|s| s.offset).collect::<Vec<_>>(), [8, 16, 32]);
+        assert_eq!(
+            kept.iter().map(|s| s.offset).collect::<Vec<_>>(),
+            [8, 16, 32]
+        );
     }
 }
 
@@ -246,7 +249,10 @@ fn the_win64_scratch_slot_stays_above_the_moved_locals() {
         .parse()
         .unwrap();
     // The moved locals end at 56 (the run at 32): the slot is above them.
-    assert_eq!(slots.iter().map(|s| s.offset).collect::<Vec<_>>(), [32, 40, 16]);
+    assert_eq!(
+        slots.iter().map(|s| s.offset).collect::<Vec<_>>(),
+        [32, 40, 16]
+    );
     assert_eq!(scratch, 56, "the scratch slot sits on the new locals' end");
     assert!(scratch + 16 <= size);
 }

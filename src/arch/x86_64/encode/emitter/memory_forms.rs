@@ -95,7 +95,12 @@ pub(super) fn indexed_access(instruction: &CodeInstruction) -> Result<Encoded, S
         CodeOp::StrU16Idx => (2, false, false),
         CodeOp::StrU8Idx => (1, false, false),
         CodeOp::StrDIdx => (8, false, true),
-        other => return Err(format!("x86-64: {} is not an indexed access", other.mnemonic())),
+        other => {
+            return Err(format!(
+                "x86-64: {} is not an indexed access",
+                other.mnemonic()
+            ))
+        }
     };
     let data_field = if load { "dst" } else { "src" };
     let data = if float {
@@ -169,7 +174,12 @@ pub(super) fn alu_memory(instruction: &CodeInstruction) -> Result<Encoded, Strin
         CodeOp::OrrMem => &[0x0B],
         CodeOp::EorMem => &[0x33],
         CodeOp::MulMem => &[0x0F, 0xAF],
-        other => return Err(format!("x86-64: {} is not a memory ALU op", other.mnemonic())),
+        other => {
+            return Err(format!(
+                "x86-64: {} is not a memory ALU op",
+                other.mnemonic()
+            ))
+        }
     };
     let dst = reg(field(instruction, "dst")?)?;
     let lhs = reg(field(instruction, "lhs")?)?;

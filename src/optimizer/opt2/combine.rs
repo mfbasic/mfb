@@ -164,9 +164,7 @@ pub(crate) fn combine(
     rules: CombineRules,
 ) -> Combined {
     let mut combined = Combined::default();
-    if !crate::optimizer::level_enabled(1)
-        || instructions.len() < 2
-        || rules == CombineRules::None
+    if !crate::optimizer::level_enabled(1) || instructions.len() < 2 || rules == CombineRules::None
     {
         return combined;
     }

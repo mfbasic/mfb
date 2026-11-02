@@ -5,9 +5,9 @@
 use super::{combine, Combined};
 use crate::arch::aarch64::regmodel::Aarch64RegisterModel;
 use crate::codegen::engine::mir::CombineRules;
-use crate::target::shared::regmodel::RegisterModel;
 use crate::codegen::engine::types::CodeInstruction;
 use crate::optimizer::{with_opt_level, OptLevel};
+use crate::target::shared::regmodel::RegisterModel;
 
 mod arith;
 mod select;

@@ -194,14 +194,19 @@ fn cases() -> Vec<Case> {
                 if dst == base && dst != lhs {
                     continue; // refused by the encoder, never produced
                 }
-                for op in ["add_mem", "sub_mem", "and_mem", "orr_mem", "eor_mem", "mul_mem"] {
+                for op in [
+                    "add_mem", "sub_mem", "and_mem", "orr_mem", "eor_mem", "mul_mem",
+                ] {
                     all.push(Case {
                         op,
                         fields: vec![
                             ("dst", dst.to_string()),
                             ("lhs", lhs.to_string()),
                             ("base", base.to_string()),
-                            ("offset", if lhs == "r9" { "74560" } else { "8" }.to_string()),
+                            (
+                                "offset",
+                                if lhs == "r9" { "74560" } else { "8" }.to_string(),
+                            ),
                         ],
                         borrowed: Vec::new(),
                     });
@@ -228,7 +233,10 @@ fn cases() -> Vec<Case> {
                             (role, data.to_string()),
                             ("base", base.to_string()),
                             ("idx", index.to_string()),
-                            ("scaled", if op.ends_with("u8_idx") { "0" } else { "1" }.to_string()),
+                            (
+                                "scaled",
+                                if op.ends_with("u8_idx") { "0" } else { "1" }.to_string(),
+                            ),
                         ],
                         borrowed: Vec::new(),
                     });

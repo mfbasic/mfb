@@ -144,7 +144,11 @@ fn indexed_accesses_at_every_width() {
 
 #[test]
 fn indexed_accesses_refuse_an_rsp_index_and_the_zero_token() {
-    for (data, base, idx) in [("r8", "rsi", "rsp"), ("xzr", "rsi", "rcx"), ("r8", "xzr", "rcx")] {
+    for (data, base, idx) in [
+        ("r8", "rsi", "rsp"),
+        ("xzr", "rsi", "rcx"),
+        ("r8", "xzr", "rcx"),
+    ] {
         let ins = CodeInstruction::new("str_u64_idx")
             .physical_field("src", data)
             .physical_field("base", base)
@@ -157,7 +161,12 @@ fn indexed_accesses_refuse_an_rsp_index_and_the_zero_token() {
 fn memory(op: &str, dst: &str, lhs: &str, base: &str, offset: &str) -> Vec<u8> {
     bytes(
         op,
-        &[("dst", dst), ("lhs", lhs), ("base", base), ("offset", offset)],
+        &[
+            ("dst", dst),
+            ("lhs", lhs),
+            ("base", base),
+            ("offset", offset),
+        ],
     )
 }
 

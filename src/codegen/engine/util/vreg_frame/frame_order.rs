@@ -124,7 +124,11 @@ impl Layout {
         self.objects[..index].last()
     }
 
-    fn apply(self, instructions: &mut [CodeInstruction], stack_slots: &mut [CodeStackSlot]) -> usize {
+    fn apply(
+        self,
+        instructions: &mut [CodeInstruction],
+        stack_slots: &mut [CodeStackSlot],
+    ) -> usize {
         for reference in &self.references {
             if let Some(&(old, new, _)) = self.object_of(reference.offset) {
                 let moved = reference.offset - old + new;
@@ -185,7 +189,12 @@ fn plan(
     let base = starts[0];
     let sizes: Vec<usize> = starts
         .iter()
-        .zip(starts.iter().skip(1).chain(std::iter::once(&local_stack_size)))
+        .zip(
+            starts
+                .iter()
+                .skip(1)
+                .chain(std::iter::once(&local_stack_size)),
+        )
         .map(|(start, next)| next - start)
         .collect();
     let references = references(instructions)?;

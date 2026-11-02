@@ -5,8 +5,8 @@ use super::{
     built, has_only, is_stack_pointer, is_zero_register, number, register_bit, text, Context,
     Family, Rewrite,
 };
-use crate::codegen::engine::mir::CombineRules;
 use crate::arch::ops::CodeOp;
+use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
 /// A single load/store the rules fold into: its size in bytes, its data
