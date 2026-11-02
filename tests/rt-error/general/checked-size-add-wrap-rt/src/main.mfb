@@ -1,0 +1,18 @@
+' plan-188-B: the rt-error twin of rt-behavior/strings/checked-size-add-edge.
+' One count below the wrap the size add does not wrap and the allocator refuses
+' the request (trapped, 77010001); at the wrap the size check raises 7-705-0002
+' untrapped, and its Location is this call's — at every level, on every target,
+' whether the check is a compare (-O0/-O1) or the add's carry (-O2+).
+IMPORT io
+IMPORT strings
+
+FUNC main AS Integer
+  LET below AS String = strings::repeat("ab", 9223372036854775803) TRAP(e)
+    io::print("below " & toString(e.code))
+    RECOVER ""
+  END TRAP
+  io::print("below len " & toString(len(below)))
+  LET at AS String = strings::repeat("ab", 9223372036854775804)
+  io::print("unreachable " & toString(len(at)))
+  RETURN 0
+END FUNC

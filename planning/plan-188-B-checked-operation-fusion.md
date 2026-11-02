@@ -229,30 +229,48 @@ Commit: —
 
 ### Phase 2 — the row
 
-- [ ] `src/optimizer/opt2/checkfuse.rs` (§4.2), called from `machine::finish`;
+- [x] `src/optimizer/opt2/checkfuse.rs` (§4.2), called from `machine::finish`;
       catalog row "Checked-operation fusion" (level 2, stage `machine`);
-      `stats::CHECKED_OPS_FUSED`.
-- [ ] Unit tests `src/optimizer/opt2/checkfuse/tests/mod.rs`: `add` and `add_imm`
+      `stats::CHECKED_OPS_FUSED`. `mfb build -O2 -v` of
+      `allocator-02-size-overflow` prints `Checked-operation fusion: 5`.
+- [x] Unit tests `src/optimizer/opt2/checkfuse/tests/mod.rs`: `add` and `add_imm`
       forms fuse; `cmp d, l` (compare with lhs) fuses; declines when `d` equals the
       compared operand, when the immediate is not encodable, when a flag reader
       follows on the fallthrough edge, when one follows at the target, when the
       branch is not `b.lo`, when an instruction sits between; riscv64 and `-O1`
-      untouched.
-- [ ] `tests/runtime/rt_codegen_forms.rs::checked_op_fusion`: an `-O2` aarch64
+      untouched. Plus: declines the zero register / `sp` (Correction 5), every
+      site of a stream fuses. `cargo test --bin mfb -- checkfuse` → 14 passed.
+- [x] `tests/runtime/rt_codegen_forms.rs::checked_op_fusion`: an `-O2` aarch64
       dump of a program that appends in a loop has `adds` + `b.hs` at the append's
       size check and no `cmp` there; the `-O1` dump keeps `add; cmp; b.lo`; the
-      linux-riscv64 `-O2` dump has no `adds_imm`.
-- [ ] `rt_regalloc_levels_agree`: add `tests/rt-behavior/security/allocator-02-size-overflow`
+      linux-riscv64 `-O2` dump has no `adds_imm`. In
+      `tests/runtime/rt_codegen_forms/checked_op_fusion.rs` (Correction 7): macos-
+      and linux-aarch64 (`b.hs`), linux- and windows-x86_64 (`b.lo`), no
+      compare-based wrap check left at `-O2`, some at `-O1`; plus the emulator
+      differential. `cargo test --release --test rt_codegen_forms --
+      x86_memory_operands checked_op_fusion` → 3 passed.
+- [x] `rt_regalloc_levels_agree`: add `tests/rt-behavior/security/allocator-02-size-overflow`
       (it drives the checked size add to its overflow edge —
       `strings::repeat("ab", i64::MAX)` raises 77050002 at the per-site check — and
       then churns the heap), compared across `-O0`..`-O3`; and a collection-growth
       loop fixture (`tests/rt-behavior/collections/append-growth-levels`: append
-      100,000 Integers and 10,000 Strings, print `len` and a checksum).
-- [ ] Gate: `scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` with no
+      100,000 Integers and 10,000 Strings, print `len` and a checksum). Also the
+      boundary fixture `tests/rt-behavior/strings/checked-size-add-edge` (the sum
+      at 2^64 − 1 and 2^64 + 1 for 2-, 3- and 4-byte strings) and its rt-error
+      twin `tests/rt-error/general/checked-size-add-wrap-rt` (same code, same
+      `Location: src/main.mfb:15:22` at every level). `cargo test --release
+      --test rt_regalloc_levels_agree checked_size` → 1 passed.
+- [x] Gate: `scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` with no
       regeneration (the goldens are `-O1`; Level 2 must not move them).
-- [ ] Measure: rerun `/tmp/p188/probe.py`'s pattern (ported into
+      → `artifact-gate [all]: 1752 tests, 1983 build(s), 2490 golden(s) checked,
+      0 diff(s)` (the three new fixtures' goldens synced first with
+      `scripts/sync-goldens.sh`, `.run` from their `build.log`).
+- [~] Measure: rerun `/tmp/p188/probe.py`'s pattern (ported into
       `tools/ncode-census/census.py` as metric `wrap_check` in this phase) with
       `-O2` on macos-aarch64 and linux-x86_64; record before/after in Corrections.
+      Ported (`wrap_check`, `wrap_check_fused`); measured on `examples/ai_chat`
+      (Correction 8). The corpus census is deferred to the parent's batch gate
+      (owner directive 2026-10-31).
 - [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188b-accept`;
       `linux-runtime-proof.sh` is `-O1`, so instead build the
       `rt_regalloc_levels_agree` fixtures with `-O2 -target` each of
@@ -330,6 +348,30 @@ Commit: —
    `machine::finish_selected` (after the last selection), not `machine::finish`;
    the fusion row sits in `finish` after the AArch64 combine and the pairing rows
    and before shared exits, as §4.2 intends.
+7. **The append's size check is in `main`.** `collections::append` is lowered
+   inline, so the `-O2` dump has no `list_append` helper to inspect; the test
+   asserts `_mfb_fn_main` holds fused checks and that no compare-based wrap
+   check is left anywhere. The test lives in
+   `tests/runtime/rt_codegen_forms/checked_op_fusion.rs`, a `#[path]` module:
+   the file was over the 1,000-line test budget with it, so plan-171-J's
+   `x86_memory_operands` test moved to `rt_codegen_forms/x86_memory_operands.rs`
+   unchanged (`cargo test --test file_size_budget` → `1 over` before the move,
+   clean after).
+8. **Measured (`examples/ai_chat`, `-O2`, `python3 -I
+   tools/ncode-census/census.py`):** macos-aarch64 `wrap_check` 245 →
+   `wrap_check` 0 / `wrap_check_fused` 245, instructions 163,609 → 163,364
+   (−245); linux-x86_64 `wrap_check` 192 → 0 / `wrap_check_fused` 194 (2
+   `adds; b.lo` pairs pre-exist), instructions 172,274 → 172,082 (−192). Base
+   `/tmp/188b-base` at `c7b9901d5`. The 52,058 / 23,422 corpus figures of §2.2
+   are not re-measured here (census deferred, owner directive 2026-10-31).
+9. **Correctness bar (owner):** every fused site raises from the same raise
+   block, so the code and `Location:` are the compare's; the boundary fixture
+   pins the cases (sum exactly 2^64 − 1 does not wrap, 2^64 + 1 does, for three
+   string widths), its rt-error twin the reported location at `-O0`..`-O3`.
+   A randomized differential (`/tmp/188b-tools/gen.py`, 12 seeds × 60 random
+   size checks near and far from the wrap, built base `-O2`, new `-O2` and new
+   `-O0`) printed identical output on macos-aarch64 (local) and linux-aarch64
+   (2226), 12/12 each.
 
 ## Summary
 

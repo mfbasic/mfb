@@ -1,0 +1,16 @@
+$ mfb build -ast -ir tests/rt-error/general/checked-size-add-wrap-rt
+Wrote AST to tests/rt-error/general/checked-size-add-wrap-rt/checked_size_add_wrap_rt.ast
+Wrote IR to tests/rt-error/general/checked-size-add-wrap-rt/checked_size_add_wrap_rt.ir
+[exit 0]
+$ mfb build tests/rt-error/general/checked-size-add-wrap-rt
+Wrote executable to tests/rt-error/general/checked-size-add-wrap-rt/build/checked_size_add_wrap_rt.out
+[exit 0]
+$ tests/rt-error/general/checked-size-add-wrap-rt/build/checked_size_add_wrap_rt.out
+below 77010001
+below len 0
+Thread:   0x00000000
+Error:    7-705-0002
+Message:  Argument value is not valid for the requested operation.
+Location: src/main.mfb:15:22
+
+[exit 255]
