@@ -54,7 +54,7 @@ See plan-171-A §Prerequisites. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-I complete | `ls planning/plan-171-I-* 2>/dev/null` → no match | NOT MET |
+| plan-171-I complete | `ls planning/plan-171-I-* 2>/dev/null` → no match | MET 2026-11-01 in substance: the file is not archived yet, but `grep -c '^- \[ \]' planning/plan-171-I-*.md` → 0 and every Commit line is filled (its work is in this tree, `c2c2cea1f`) |
 
 plan-169 is complete (a prerequisite of plan-171-H, before this letter), so
 its Win64 frame-slot reservations exist and are named in
@@ -134,6 +134,28 @@ registers).
 The reordering row is an upper bound under the simulation's model. Uses are
 counted statically, not weighted by loop depth. Phase 3 reports the real
 count.
+
+#### post-I table (Phase 1)
+
+Whole census corpus (57 projects; `examples/browser/app` fails to build on
+every target, pre-existing, bug-1153), start compiler `c2c2cea1f` (plans
+171-A…I), `-O1`, metrics `tools/ncode-census/census.py` `x86_candidates`:
+`JOBS=4 bash tools/ncode-census/ncode-census.sh /tmp/171j-mfb-base <target>
+/tmp/171j-census-base-<lx|wx>.tsv`. `sorts` alone (`python3 -I
+tools/ncode-census/census.py sorts.ncode`, `linux-x86_64`) in the last column.
+
+| What (post-I) | `linux-x86_64` | `windows-x86_64` | `sorts` (lx) |
+|---|---|---|---|
+| functions / instructions | 15,416 / 23,610,869 | 15,028 / 23,904,464 | 734 / 737,104 |
+| `rsp` accesses ≤ 127 / 128–255 / 256–1023 / > 1023 | 555,924 / 335,987 / 767,843 / 3,712,150 | 436,488 / 357,825 / 932,139 / 3,847,064 | 24,014 / 8,914 / 24,080 / 55,676 |
+| R7 load folding (add / eor / mul / and / sub / orr) | 389,745 (334,941 / 32,130 / 19,862 / 1,348 / 758 / 706) | 402,003 (332,548 / 40,411 / 26,246 / 1,367 / 707 / 724) | 11,094 |
+| R1 offset fold (`disp32`, ≥ 0) | 19,725 | 19,839 | 2,020 |
+| R2 SIB index | 6,660 | 6,837 | 271 |
+| R3 `lsl #1–3; add` (`lea`) | 5,040 | 5,409 | 258 |
+| three-operand ALU sites needing a `mov` (add / sub / and / eor / orr) | 113,722 (100,210 / 8,869 / 3,495 / 684 / 464) | 113,509 (100,331 / 8,564 / 3,468 / 684 / 462) | 5,016 |
+
+The post-I `sorts` counts are lower than the pre-I ones above (plan-171-I's
+11-register pool removed most spills: 306,886 → 112,684 `rsp` accesses).
 
 ## 3. Design Overview
 
@@ -233,12 +255,13 @@ like the existing `mov` coalescing.
 
 ### Phase 1 — post-I baseline
 
-- [ ] Add the §2 measured patterns to `tools/ncode-census/census.py`. Re-run for
+- [x] Add the §2 measured patterns to `tools/ncode-census/census.py`. Re-run for
       `linux-x86_64` and `windows-x86_64` on the post-I tree, and record a
-      "post-I" table in §2.
+      "post-I" table in §2. (`x86_candidates`; README rows; table in §2.)
 
 Acceptance: §2 has the post-I table.
   Check: `grep -c 'post-I' planning/plan-171-J-*.md` → ≥ 2 (est. 20 min).
+  Result: 9.
 Commit: —
 
 ### Phase 2 — `lea` add and two-address preference
