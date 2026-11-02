@@ -262,7 +262,7 @@ fn x86_float_branch(cond: &str, target: &str, site: usize) -> Vec<CodeInstructio
         "b.ls" => ordered_only("x86.jbe"),    // jbe (CF=1 || ZF=1), NaN-excl {LT,EQ}
         // plan-188-B: C set after fcmp — the complement of `b.lo`.
         "b.hs" => vec![br("x86.jp", target), br("x86.jae", target)], // jp||jae {EQ,GT,uno}
-        "b.eq" => ordered_only("x86.je"),     // je  (ZF=1), NaN-excluded     {EQ}
+        "b.eq" => ordered_only("x86.je"), // je  (ZF=1), NaN-excluded     {EQ}
         "b.ne" => vec![br("x86.jp", target), br("x86.jne", target)], // jp||jne {LT,GT,uno}
         "b.hi" => vec![br("x86.jp", target), br("x86.ja", target)], // jp||ja  {GT,uno}
         "b.lt" => vec![br("x86.jb", target)], // jb  (CF=1) — LT or unordered {LT,uno}

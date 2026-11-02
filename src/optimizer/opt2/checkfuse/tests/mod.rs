@@ -162,7 +162,10 @@ fn declines_when_a_flag_reader_follows_on_the_fallthrough_edge() {
 #[test]
 fn declines_when_a_flag_reader_follows_at_the_target() {
     let mut lines = function(ADD);
-    let at = lines.iter().position(|line| line == "label name=over").unwrap();
+    let at = lines
+        .iter()
+        .position(|line| line == "label name=over")
+        .unwrap();
     lines.insert(at + 1, "cset dst=x0 cc=eq".to_string());
     assert_eq!(run(&refs(&lines), &AARCH64_BACKEND), (0, lines.clone()));
 }
@@ -232,5 +235,8 @@ fn every_site_of_a_stream_fuses() {
     let (fused, out) = run(&refs(&lines), &AARCH64_BACKEND);
     assert_eq!(fused, 3);
     assert_eq!(out.iter().filter(|line| line.starts_with("cmp")).count(), 0);
-    assert_eq!(out.iter().filter(|line| line.starts_with("b.hs")).count(), 3);
+    assert_eq!(
+        out.iter().filter(|line| line.starts_with("b.hs")).count(),
+        3
+    );
 }

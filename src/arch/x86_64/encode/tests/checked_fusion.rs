@@ -14,7 +14,10 @@ fn adds_imm_takes_imm8_or_imm32_and_moves_first_when_dst_differs() {
     );
     // add r12, 0x7fffffff — 81 /0 id, the largest immediate it takes.
     assert_eq!(
-        bytes("adds_imm", &[("dst", "r12"), ("src", "r12"), ("imm", "2147483647")]),
+        bytes(
+            "adds_imm",
+            &[("dst", "r12"), ("src", "r12"), ("imm", "2147483647")]
+        ),
         [0x49, 0x81, 0xC4, 0xFF, 0xFF, 0xFF, 0x7F]
     );
     // dst ≠ src: mov rbx, rsi (writes no flags), then add rbx, 8.
@@ -32,17 +35,21 @@ fn adds_imm_refuses_an_immediate_whose_sign_extension_differs() {
             .physical_field("dst", "rax")
             .physical_field("src", "rax")
             .field("imm", imm);
-        assert!(enc_err(&instruction).contains("not in 0..=i32::MAX"), "{imm}");
+        assert!(
+            enc_err(&instruction).contains("not in 0..=i32::MAX"),
+            "{imm}"
+        );
     }
 }
 
 #[test]
 fn b_hs_is_jae_short_and_near() {
-    let branch = |target: &str| {
-        CodeInstruction::new("b.hs").field("target", target)
-    };
+    let branch = |target: &str| CodeInstruction::new("b.hs").field("target", target);
     // `b.hs a` over nothing (rel8 0), then `b.hs b` over 200 bytes (rel32).
-    let mut body = vec![branch("a"), CodeInstruction::new("label").field("name", "a")];
+    let mut body = vec![
+        branch("a"),
+        CodeInstruction::new("label").field("name", "a"),
+    ];
     body.push(branch("b"));
     body.extend((0..200).map(|_| CodeInstruction::new("ret")));
     body.push(CodeInstruction::new("label").field("name", "b"));

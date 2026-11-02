@@ -142,9 +142,7 @@ impl CodeInstruction {
             | CodeOp::SubImm
             | CodeOp::AndImm
             | CodeOp::OrrImm
-            | CodeOp::EorImm => {
-                &["dst", "src", "imm"]
-            }
+            | CodeOp::EorImm => &["dst", "src", "imm"],
             CodeOp::SubSp | CodeOp::AddSp => &["imm"],
             CodeOp::CmpImm => &["lhs", "rhs"],
             CodeOp::Cmp => &["lhs", "rhs"],

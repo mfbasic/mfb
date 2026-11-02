@@ -36,7 +36,12 @@ fn adds_imm_encodes_imm12_and_its_shifted_form_as_clang_does() {
         (adds_imm("x0", "x1", "4096"), 0xb140_0420),
         (adds_imm("x9", "x10", "16773120"), 0xb17f_fd49), // 0xfff000
     ] {
-        assert_eq!(encode_one(&instruction), word, "{:?}", instruction.get("imm"));
+        assert_eq!(
+            encode_one(&instruction),
+            word,
+            "{:?}",
+            instruction.get("imm")
+        );
     }
 }
 
@@ -51,8 +56,12 @@ fn adds_imm_refuses_an_immediate_it_cannot_carry_and_a_stack_pointer_destination
         .emit_instruction(&adds_imm("sp", "x1", "16"))
         .is_err());
     assert!(encoder.text.is_empty());
-    assert!(crate::arch::aarch64::encode::add_sub_immediate_encodable(0xfff000));
-    assert!(!crate::arch::aarch64::encode::add_sub_immediate_encodable(4097));
+    assert!(crate::arch::aarch64::encode::add_sub_immediate_encodable(
+        0xfff000
+    ));
+    assert!(!crate::arch::aarch64::encode::add_sub_immediate_encodable(
+        4097
+    ));
 }
 
 #[test]

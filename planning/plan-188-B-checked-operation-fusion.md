@@ -225,7 +225,7 @@ Acceptance: every backend encodes or refuses the ops exactly as §4.1 says.
   (the three binaries that use `ncode_emu`, `rg -l ncode_emu tests`) → pass
   (est. 5 min); `scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)`
   (est. 20 min — the only proof that adding the ops moved no `-O1` byte).
-Commit: —
+Commit: a806728cc
 
 ### Phase 2 — the row
 
@@ -271,11 +271,19 @@ Commit: —
       Ported (`wrap_check`, `wrap_check_fused`); measured on `examples/ai_chat`
       (Correction 8). The corpus census is deferred to the parent's batch gate
       (owner directive 2026-10-31).
-- [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188b-accept`;
+- [x] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188b-accept`;
       `linux-runtime-proof.sh` is `-O1`, so instead build the
       `rt_regalloc_levels_agree` fixtures with `-O2 -target` each of
       linux-aarch64 (run on 2223), linux-x86_64 (2227), windows-x86_64
-      (192.168.1.206) and compare with `-O0`.
+      (192.168.1.206) and compare with `-O0`. Done wider (Correction 11):
+      test-accept → `acceptance tests passed (1787 test(s) ran)`; 2226 full
+      proof at `-O1` and, through a `-O 2` wrapper, at `-O2` → 930 passed, the
+      same 5 failed + 1 not run both times, all five failing identically with
+      the start compiler; 2227 at `-O2`, FILTER arithmetic 32/0, math 56/0,
+      collections 98/0, money 20/0, checked-size-add 2/0, allocator-02 1/0;
+      box 206, 743 runnable rt-behavior fixtures + the rt-error twin at `-O2`,
+      base vs new: 731 identical, 12 differing only in thread addresses, the
+      run directory, or the print order of two threads' error reports.
 
 Acceptance: the idiom is fused at `-O2` on AArch64 and x86-64 and every output is
 unchanged.
@@ -283,7 +291,7 @@ unchanged.
   `cargo test --release --test rt_codegen_forms checked_op_fusion` → pass (est. 2 min);
   the three remote `-O2`/`-O0` comparisons → equal (est. 15 min; the only execution
   of fused code on Linux and Windows).
-Commit: —
+Commit: dcda9c4bb
 
 ### Phase 3 — docs
 
@@ -303,7 +311,7 @@ Commit: —
 Acceptance: `COLUMNS=400 target/release/mfb man optimizations | grep -c 'Checked-operation fusion'` → 1 (est. 1 min).
   → 1 (Correction 10: without `COLUMNS` the table wraps the name and every row
   counts 0).
-Commit: —
+Commit: 927ecf5ce
 
 ## Validation Plan
 
@@ -381,6 +389,40 @@ Commit: —
     the catalog as a table at the terminal width, which splits
     "Checked-operation fusion" over two lines (`grep -c` → 0, as for "Shared
     function exits"); the acceptance check sets `COLUMNS=400`.
+11. **Runtime proof, wider than §Phase 2 named (owner directive for this
+    batch).** aarch64 ran on 2226 (Debian 12, glibc), not 2223: the full
+    `scripts/linux-runtime-proof.sh` once with the compiler as built (`-O1`)
+    and once through `/tmp/188b-tools/mfb-new-O2` (inserts `-O 2` after
+    `build`), so every runnable fixture executed fused code against its golden.
+    Both: 930 passed; `libsnd-open-file-info-rt` not built,
+    `libsnd-read-samples-rt`, `func_net_ping_valid`,
+    `func_net_ping_range_invalid`, `http-tcp-transport-rt` failed — the start
+    compiler (`c7b9901d5`) fails the same five on 2226 (`FILTER` reruns: libsnd
+    absent, no ICMP permission, loopback TLS timing). x86-64 (2227, musl) ran the
+    owner's four groups plus the new fixtures at `-O2`, all passing. Windows
+    (206): every runnable rt-behavior fixture + the rt-error twin, base `-O2` vs
+    new `-O2`, outputs compared (`/tmp/188b-winres`). The randomized
+    differential of Correction 9 also ran on 2227 (linux-x86_64 musl): 12/12
+    identical. Validation's `cargo test --workspace` is replaced by the owner's
+    gate list (never the workspace run in this batch).
+12. **Final gates (once, at `927ecf5ce` + `cargo fmt`):** `bash
+    scripts/test-fast.sh` → ok (the first run failed only `fmt` on three new
+    test files; `cargo fmt --all` fixed them, formatting only); `cargo test
+    --bin mfb` → 6,539 ok, 0 failed, 5 ignored before the 30-minute background
+    limit stopped it during the `nir_fault` group, which then passed alone
+    (`cargo test --bin mfb -- nir_fault` → 16 passed); `cargo test --release`
+    of `rt_codegen_forms` (38), `rt_regalloc_levels_agree` (15),
+    `rt_entry_error_location`, `codegen_helper_scratch_release`,
+    `codegen_return_interior_temp_drop`, `cli_win_app_term_fidelity`,
+    `app_special_keys`, `codegen_canvas_metal_off_frame_path`,
+    `codegen_canvas_vulkan_off_frame_path`, `file_size_budget` → all ok, 0
+    failed; `bash tools/x86-pool-check/run.sh` → `599052 runs, 0 wrong`;
+    `scripts/artifact-gate.sh target/release/mfb all` → `1752 tests, 1983
+    build(s), 2490 golden(s) checked, 0 diff(s)` (nothing to classify);
+    `scripts/test-accept.sh target/release/mfb /tmp/188b-accept` → `acceptance
+    tests passed (1787 test(s) ran)`. riscv64 boxes not run: no riscv64 output
+    changes (the row never runs there; the artifact gate's riscv64 sums are
+    unchanged).
 
 ## Summary
 

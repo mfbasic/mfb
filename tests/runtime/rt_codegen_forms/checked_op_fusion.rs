@@ -55,7 +55,10 @@ fn checked_op_fusion_forms_the_carry_check_at_o2_only() {
     ] {
         let at_two = build_ncode_opt(&project, target, "append_growth_levels", "2");
         let (unfused, fused) = wrap_checks(&at_two, carry_branch);
-        assert_eq!(unfused, 0, "{target}: -O2 leaves no compare-based wrap check");
+        assert_eq!(
+            unfused, 0,
+            "{target}: -O2 leaves no compare-based wrap check"
+        );
         assert!(fused > 0, "{target}: -O2 fuses the append's size check");
         // `collections::append` is lowered inline: `main`'s growth checks are
         // among them.
@@ -64,7 +67,10 @@ fn checked_op_fusion_forms_the_carry_check_at_o2_only() {
             .filter(|f| field(f, "symbol") == Some("_mfb_fn_main"))
             .map(|f| wrap_checks(&json!({ "functions": [f] }), carry_branch).1)
             .sum::<usize>();
-        assert!(main > 0, "{target}: main's inline append size checks are fused");
+        assert!(
+            main > 0,
+            "{target}: main's inline append size checks are fused"
+        );
         let at_one = build_ncode_opt(&project, target, "append_growth_levels", "1");
         let (unfused, fused) = wrap_checks(&at_one, carry_branch);
         assert!(unfused > 0, "{target}: -O1 keeps add; cmp; b.lo");
@@ -143,7 +149,9 @@ fn checked_op_fusion_emulates_like_the_compare() {
         let b = if k % 2 == 0 {
             next()
         } else {
-            0u64.wrapping_sub(a).wrapping_add(next() % 5).wrapping_sub(2)
+            0u64.wrapping_sub(a)
+                .wrapping_add(next() % 5)
+                .wrapping_sub(2)
         };
         (a, b)
     }));
@@ -152,7 +160,12 @@ fn checked_op_fusion_emulates_like_the_compare() {
         ("linux-x86_64", "rdi", "rsi", "b.lo"),
     ] {
         let reg = |dst: &str, lhs: &str, rhs: &str, name: &str| {
-            vec![op(&[("op", name), ("dst", dst), ("lhs", lhs), ("rhs", rhs)])]
+            vec![op(&[
+                ("op", name),
+                ("dst", dst),
+                ("lhs", lhs),
+                ("rhs", rhs),
+            ])]
         };
         let compare = {
             let mut v = reg("x9", a, b, "add");
@@ -180,9 +193,8 @@ fn checked_op_fusion_emulates_like_the_compare() {
                 op(&[("op", carry), ("target", "over")]),
             ],
         );
-        let run = |dump: &Value, x: u64, y: u64| {
-            Machine::new(dump).call("f", &[x, y], &mut NoExternals)
-        };
+        let run =
+            |dump: &Value, x: u64, y: u64| Machine::new(dump).call("f", &[x, y], &mut NoExternals);
         for &(x, y) in &cases {
             let expected = u64::from(x.checked_add(y).is_none());
             assert_eq!(run(&compare, x, y), expected, "{target} cmp {x} {y}");
