@@ -723,6 +723,19 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::SHARED_EXITS,
         },
         Row {
+            name: "Checked-operation fusion",
+            level: 2,
+            stage: "machine",
+            summary: "The check that a size addition did not wrap (every list, \
+                      set, map and string growth makes one) adds, compares the \
+                      sum with an addend and branches if it is lower. The add \
+                      already reports the wrap, so on AArch64 and x86-64 the \
+                      add sets the flags itself and the compare goes, when \
+                      nothing reads those flags afterwards. An overflow still \
+                      raises the same error from the same place.",
+            counter: &stats::CHECKED_OPS_FUSED,
+        },
+        Row {
             name: "Instruction combining (machine)",
             level: 1,
             stage: "machine",

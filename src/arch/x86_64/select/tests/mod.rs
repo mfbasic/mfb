@@ -189,6 +189,28 @@ fn ordered_only_skip_labels_are_unique_per_branch_site() {
     assert_eq!(jps, skips);
 }
 
+/// plan-188-B: `b.hs` after a float compare is the complement of `b.lo`
+/// (>=, = or unordered): `jp L; jae L`. After an integer compare or an add it
+/// stays `b.hs` (`jae`).
+#[test]
+fn b_hs_after_a_float_compare_takes_unordered_too() {
+    let mnemonics = |out: &[CodeInstruction]| -> Vec<String> {
+        out.iter().map(|i| i.op.mnemonic().to_string()).collect()
+    };
+    let out = sel(&[
+        ci("fcmp_d", &[("lhs", "d0"), ("rhs", "d1")]),
+        ci("b.hs", &[("target", "L")]),
+        ci("ret", &[]),
+    ]);
+    assert_eq!(mnemonics(&out), ["fcmp_d", "x86.jp", "x86.jae", "ret"]);
+    let out = sel(&[
+        ci("cmp", &[("lhs", "x9"), ("rhs", "x10")]),
+        ci("b.hs", &[("target", "L")]),
+        ci("ret", &[]),
+    ]);
+    assert_eq!(mnemonics(&out), ["cmp", "b.hs", "ret"]);
+}
+
 #[test]
 fn fcmp_zero_branch_rewrite() {
     // A compare-against-zero fused branch also takes the float remap.

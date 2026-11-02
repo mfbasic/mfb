@@ -610,3 +610,13 @@ fn the_aarch64_pair_forms_are_refused() {
         assert!(err.contains("AArch64-only"), "{op}: {err}");
     }
 }
+
+/// plan-188-B: RV64GC has no flags, so the checked-operation fusion row never
+/// runs there (`Backend::has_carry_flag` is `false`); an `adds_imm` that
+/// arrived anyway is refused by name.
+#[test]
+fn adds_imm_is_refused() {
+    let ins = ci("adds_imm", &[("dst", "s1"), ("src", "s2"), ("imm", "16")]);
+    let err = try_encode(vec![ins, ci("ret", &[])]).unwrap_err();
+    assert!(err.contains("adds_imm is a flag-setting form"), "{err}");
+}

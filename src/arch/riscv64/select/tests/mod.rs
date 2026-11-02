@@ -142,6 +142,30 @@ fn float_compare_branch_uses_fcmp_and_br() {
     assert!(vals.contains(&"fa1".to_string()));
 }
 
+/// plan-188-B: `b.hs` after an integer compare is `bgeu`; after a float
+/// compare it is the complement of `b.lo` (`flt` then branch when false: >=,
+/// = or unordered).
+#[test]
+fn b_hs_selects_after_integer_and_float_compares() {
+    let out = sel(&[
+        build("cmp", &[("lhs", "x9"), ("rhs", "x10")]),
+        build("b.hs", &[("target", "L")]),
+        build("ret", &[]),
+    ]);
+    let br = out.iter().find(|i| i.op == CodeOp::RvBr).unwrap();
+    assert_eq!(br.get("cond").as_deref(), Some("geu"));
+    let out = sel(&[
+        build("fcmp_d", &[("lhs", "d0"), ("rhs", "d1")]),
+        build("b.hs", &[("target", "L")]),
+        build("ret", &[]),
+    ]);
+    let fcmp = out.iter().find(|i| i.op == CodeOp::RvFcmp).unwrap();
+    assert_eq!(fcmp.get("cmp").as_deref(), Some("lt"));
+    assert_eq!(fcmp.get("lhs").as_deref(), Some("fa0"));
+    let br = out.iter().find(|i| i.op == CodeOp::RvBr).unwrap();
+    assert_eq!(br.get("cond").as_deref(), Some("eq"));
+}
+
 #[test]
 fn overflow_add_expands_with_detection() {
     let out = sel(&[

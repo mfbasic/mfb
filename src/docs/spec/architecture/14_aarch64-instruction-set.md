@@ -79,6 +79,7 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `LsrImm` | `lsr_imm` | `dst`,`src`,`shift` | `0xD3400000` | `ubfm`; `immr=s`, `imms=63` |
 | `AsrImm` | `asr_imm` | `dst`,`src`,`shift` | `0x93400000` | `sbfm`; `immr=s`, `imms=63` |
 | `AddImm` | `add_imm` | `dst`,`src`,`imm` | `0x91000000` | `imm12=bits[21:10]`, `sh=bit22`; multi-word |
+| `AddsImm` | `adds_imm` | `dst`,`src`,`imm` | `0xB1000000` | `adds #imm12{, lsl #12}`, flags set; one word only — another immediate, or `dst` = `sp` (register 31 is XZR), is refused (plan-188-B) |
 | `SubImm` | `sub_imm` | `dst`,`src`,`imm` | `0xD1000000` | as `add_imm`; multi-word |
 | `AndImm` | `and_imm` | `dst`,`src`,`imm` | `0x92000000` | `and #bitmask`: `N=bit22`, `immr=bits[21:16]`, `imms=bits[15:10]`; see *Worked encodings* (plan-171-C) |
 | `OrrImm` | `orr_imm` | `dst`,`src`,`imm` | `0xB2000000` | `orr #bitmask` |
@@ -105,6 +106,7 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `BranchVc` | `b.vc` | `target` | `0x54000007` | cond=`7` (no overflow) |
 | `BranchHi` | `b.hi` | `target` | `0x54000008` | cond=`8` (unsigned >) |
 | `BranchLo` | `b.lo` | `target` | `0x54000003` | cond=`3` (unsigned <) |
+| `BranchHs` | `b.hs` | `target` | `0x54000002` | cond=`2` (C set: unsigned >= after a compare, carry after `adds`; plan-188-B) |
 | `BranchMi` | `b.mi` | `target` | `0x54000004` | cond=`4` (N set; IEEE float `<`) |
 | `BranchLs` | `b.ls` | `target` | `0x54000009` | cond=`9` (C clear or Z set; IEEE float `<=`) |
 | `Cbz` | `cbz` | `register`,`target` | `0xB4000000` | branch if `Xt` is zero; `imm19<<5`; label-patched (plan-171-B) |
@@ -491,6 +493,10 @@ exact. [[src/arch/aarch64/encode/sizing.rs:instruction_size]]
   of `add`/`sub` chunks accumulating the full value, chaining `Rd` as the source
   of each subsequent chunk. `encode_add_sub_imm` decides the single-word case;
   `next_add_sub_chunk` drives the chain. [[src/arch/aarch64/encode/emitter/scalar.rs:emit_add_imm]]
+  `adds_imm` never chains: its flags must be the whole sum's, so it is one word
+  or an encode error, and its producer, the Level-2 row "Checked-operation
+  fusion", asks `Backend::adds_imm_encodable` first.
+  [[src/arch/aarch64/encode/emitter/scalar.rs:emit_adds_imm]]
 - **`cmp_imm`.** A 12-bit immediate encodes directly as
   `subs xzr,Rn,#imm`; otherwise the value is loaded with `mov_imm` into a
   scratch register (`scratch_excluding`) and compared register-to-register.

@@ -12,8 +12,8 @@
 //! * **readers** — every flag-reading `b.<cond>` (`mir::is_flag_reading_branch`)
 //!   and the x86-64 float branches `x86.j*` `select_x86` writes. A reader makes
 //!   the flags live before it.
-//! * **setters** — `cmp`, `cmp_imm`, `adds`, `subs`, `fcmp_d`, `fcmp_zero_d`,
-//!   which write every flag a reader can read on every backend (AArch64 NZCV;
+//! * **setters** — `cmp`, `cmp_imm`, `adds`, `adds_imm`, `subs`, `fcmp_d`,
+//!   `fcmp_zero_d`, which write every flag a reader can read on every backend (AArch64 NZCV;
 //!   x86-64 `cmp`/`add`/`sub`/`ucomisd`/`test` write ZF, SF, CF, OF and PF). A
 //!   setter kills: the flags before it are not the ones after it.
 //! * **everything else is transparent**, calls and `svc` included, even where
@@ -72,6 +72,8 @@ fn sets_flags(op: CodeOp) -> bool {
         CodeOp::Cmp
             | CodeOp::CmpImm
             | CodeOp::Adds
+            // plan-188-B: AArch64 `adds #imm`; x86-64 `add r/m64, imm`.
+            | CodeOp::AddsImm
             | CodeOp::Subs
             | CodeOp::FCmpD
             | CodeOp::FCmpZeroD

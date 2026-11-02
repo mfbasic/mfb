@@ -50,6 +50,11 @@ pub(crate) enum CodeOp {
     LsrImm,
     AsrImm,
     AddImm,
+    /// plan-188-B: `adds_imm dst, src, #imm` — `dst = src + imm`, setting the
+    /// flags (AArch64 `ADDS #imm12`, x86-64 `add r/m64, imm`). Produced only by
+    /// the Level-2 checked-operation fusion row (`opt2::checkfuse`), with an
+    /// immediate `Backend::adds_imm_encodable` accepts; riscv64 refuses it.
+    AddsImm,
     SubImm,
     /// plan-171-C: `and_imm dst, src, #imm` — `dst = src & imm`, the logical
     /// immediate forms (AArch64 `and #bitmask`, x86-64 `and r/m64, imm32`,
@@ -93,6 +98,12 @@ pub(crate) enum CodeOp {
     BranchVs,
     BranchHi,
     BranchLo,
+    /// plan-188-B: `b.hs` — branch if C is set (AArch64 `HS`/`CS`). After a
+    /// compare it is unsigned `>=`; after an `adds` it is "the add carried".
+    /// x86-64 encodes it as `jae` (CF = 0), the compare meaning only — the
+    /// carry branch after an x86 `add` is `b.lo` (`jb`); ask
+    /// `Backend::carry_set_branch`.
+    BranchHs,
     /// `b.mi` — branch if N (negative) is set. After `fcmp` an ordered
     /// less-than sets N and every other ordered relation (and an unordered NaN)
     /// clears it, so this is the IEEE float `<` (unordered ⇒ false; plan-17).
@@ -409,6 +420,7 @@ impl CodeOp {
             CodeOp::LsrImm => "lsr_imm",
             CodeOp::AsrImm => "asr_imm",
             CodeOp::AddImm => "add_imm",
+            CodeOp::AddsImm => "adds_imm",
             CodeOp::SubImm => "sub_imm",
             CodeOp::AndImm => "and_imm",
             CodeOp::OrrImm => "orr_imm",
@@ -429,6 +441,7 @@ impl CodeOp {
             CodeOp::BranchVs => "b.vs",
             CodeOp::BranchHi => "b.hi",
             CodeOp::BranchLo => "b.lo",
+            CodeOp::BranchHs => "b.hs",
             CodeOp::BranchMi => "b.mi",
             CodeOp::BranchLs => "b.ls",
             CodeOp::X86Jae => "x86.jae",
@@ -613,6 +626,7 @@ impl CodeOp {
             "lsr_imm" => Ok(CodeOp::LsrImm),
             "asr_imm" => Ok(CodeOp::AsrImm),
             "add_imm" => Ok(CodeOp::AddImm),
+            "adds_imm" => Ok(CodeOp::AddsImm),
             "sub_imm" => Ok(CodeOp::SubImm),
             "and_imm" => Ok(CodeOp::AndImm),
             "orr_imm" => Ok(CodeOp::OrrImm),
@@ -633,6 +647,7 @@ impl CodeOp {
             "b.vs" => Ok(CodeOp::BranchVs),
             "b.hi" => Ok(CodeOp::BranchHi),
             "b.lo" => Ok(CodeOp::BranchLo),
+            "b.hs" => Ok(CodeOp::BranchHs),
             "b.mi" => Ok(CodeOp::BranchMi),
             "b.ls" => Ok(CodeOp::BranchLs),
             "x86.jae" => Ok(CodeOp::X86Jae),
@@ -888,8 +903,10 @@ impl CondCode {
         }
     }
 
-    /// The `b.<cond>` branch that reads the same condition, where one exists
-    /// (there is no `b.hs` op).
+    /// The `b.<cond>` branch the loop lowering may emit for the condition.
+    /// `Hs` has none: `b.hs` exists since plan-188-B, but only the Level-2
+    /// checked-operation fusion row produces it, so the loop lowering (the
+    /// only caller) keeps its `-O0`/`-O1` code unchanged.
     pub(crate) fn branch_mnemonic(self) -> Option<&'static str> {
         Some(match self {
             CondCode::Eq => "b.eq",
@@ -949,6 +966,7 @@ mod tests {
             CodeOp::LsrImm,
             CodeOp::AsrImm,
             CodeOp::AddImm,
+            CodeOp::AddsImm,
             CodeOp::SubImm,
             CodeOp::AndImm,
             CodeOp::OrrImm,
@@ -969,6 +987,7 @@ mod tests {
             CodeOp::BranchVs,
             CodeOp::BranchHi,
             CodeOp::BranchLo,
+            CodeOp::BranchHs,
             CodeOp::BranchMi,
             CodeOp::BranchLs,
             CodeOp::X86Jae,

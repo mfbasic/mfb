@@ -77,6 +77,7 @@ function's stream (a label is an instruction, so nothing adjacent spans a label)
 | `x86_alu3_mov`, `x86_alu3_mov:<op>` | x86-64 only: `add`/`sub`/`and`/`orr`/`eor` whose `dst` is neither input (no `xzr`) — the extra `mov` before plan-171-J, a `lea` for `add` after |
 | `x86_load_fold`, `x86_load_fold:<op>` | x86-64 only: plan-171-J's R7, `ldr_u64 t, [b, #o]` then `add`/`sub`/`and`/`orr`/`eor`/`mul` reading `t` once (`sub`: as `rhs`), `o` in 0…`i32::MAX`, `dst` not the base unless also the other operand, `t` dead after |
 | `x86_offset_fold`, `x86_sib_index`, `x86_lea_shift_add` | x86-64 only: R1 `add_imm`/`sub_imm t` then an access through `t` with the folded offset in 0…`i32::MAX`; R2 `add t, b, i` then an access `[t, #0]` (no `rsp`); R3 `lsl_imm t, s, #1–3` then `add d, a, t`; each with `t` dead after |
+| `wrap_check`, `wrap_check_fused` | plan-188-B: the unsigned-wrap check `add`/`add_imm d, …; cmp d, X; b.lo` with `X` an operand of the add other than `d`; and `adds`/`adds_imm` directly followed by the carry branch (`b.hs`; `b.lo` on x86-64), the form the Level-2 checked-operation fusion row makes of it (an `adds` before a `b.lo` on x86-64 is counted whatever produced it) |
 
 The `.ncode` dump carries no instruction `source`: `CodeInstruction.source` is the
 compiler's own emitting call site (`#[track_caller]` audit metadata, never serialized), so

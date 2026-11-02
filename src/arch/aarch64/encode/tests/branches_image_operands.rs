@@ -97,7 +97,7 @@ fn all_conditional_branches_patch() {
     // Every conditional-branch condition patches its imm19 field distinctly.
     for op in [
         "b.eq", "b.ne", "b.ge", "b.lt", "b.gt", "b.le", "b.vc", "b.vs", "b.hi", "b.lo", "b.mi",
-        "b.ls",
+        "b.ls", "b.hs",
     ] {
         let mut enc = fresh_encoder();
         enc.labels.insert("L".to_string(), 4);

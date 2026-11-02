@@ -74,6 +74,7 @@ fn is_flag_branch(op: CodeOp) -> bool {
             | CodeOp::BranchVs
             | CodeOp::BranchHi
             | CodeOp::BranchLo
+            | CodeOp::BranchHs
             | CodeOp::BranchMi
             | CodeOp::BranchLs
     )

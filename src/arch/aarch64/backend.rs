@@ -58,6 +58,14 @@ impl Backend for Aarch64Backend {
     fn has_conditional_select(&self) -> bool {
         true
     }
+
+    fn carry_set_branch(&self) -> Option<crate::arch::ops::CodeOp> {
+        Some(crate::arch::ops::CodeOp::BranchHs)
+    }
+
+    fn adds_imm_encodable(&self, imm: u64) -> bool {
+        crate::arch::aarch64::encode::add_sub_immediate_encodable(imm)
+    }
 }
 
 #[cfg(test)]

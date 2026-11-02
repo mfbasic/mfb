@@ -37,8 +37,8 @@ The family's prerequisites are in plan-188-A. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-188-A complete | `ls planning/completed/plan-188-A-* → no matches` (archived) | NOT MET (2026-10-26) |
-| plan-171 complete — B's flags liveness exists and K's final branch-form tables are in place, so the new ops are added once into the finished tables | `ls planning/plan-171-* → no matches` and `ls src/optimizer/opt2/plans/flagslive.rs` → exists | NOT MET (2026-10-26: plan-171-B is being executed) |
+| plan-188-A complete | `ls planning/completed/plan-188-A-*` → `plan-188-A-division-by-constant.md` (archived) | MET (2026-11-02) |
+| plan-171 complete — B's flags liveness exists and K's final branch-form tables are in place, so the new ops are added once into the finished tables | `ls planning/completed/plan-171-*` → A–I archived; `ls planning/plan-171-*` → J and K, both done in this tree (worktree `opts-188B`, HEAD `c7b9901d5`, which carries all of plan-171 A–K) but not yet archived — they land on main with this batch; `ls src/optimizer/opt2/plans/flagslive.rs` → exists | MET (2026-11-02: J and K complete, archival pending with this batch) |
 
 Everything below is written against the world where these hold.
 
@@ -199,15 +199,25 @@ that now contains the fused form would otherwise panic or mis-branch.
 
 ### Phase 1 — the ops
 
-- [ ] `adds_imm` and `b.hs` through §2.3's tables, the `mir_ops!` mirror list, the
+- [x] `adds_imm` and `b.hs` through §2.3's tables, the `mir_ops!` mirror list, the
       three encoders (§4.1), relaxation, `flag_preserving`, `flagslive`, and
       `Backend::adds_imm_encodable` / `Backend::carry_set_branch` /
-      `Backend::has_carry_flag` with their three impls.
-- [ ] Tests: AArch64 encoder round trip (`adds_imm` at `0`, `4095`, `4096`,
+      `Backend::has_carry_flag` with their three impls. (`flag_preserving`
+      needed no edit — Correction 2; x86 select's float `b.hs` arm added —
+      Correction 3.) `cargo build --release` → 0 warnings.
+- [x] Tests: AArch64 encoder round trip (`adds_imm` at `0`, `4095`, `4096`,
       `0xfff000`, refusal at `4097`; `b.hs` near and relaxed); x86-64 encoder
       bytes (`imm8`, `imm32`, `d ≠ s` move, `jae` short/near); riscv64 encoder
       refusal of `adds_imm`; riscv64 select of `b.hs` (int and float);
       `flagslive` unit (an `adds_imm` kills, a `b.hs` reads); emulator (§4.3).
+      Words/bytes from `clang -c` + `objdump -d`. `cargo test --bin mfb --
+      checkfuse adds_imm b_hs flagslive checked_fusion mnemonic_round_trips` →
+      35 passed; `cargo test --bin mfb -- arch::aarch64::decode
+      all_conditional_branches_patch` → 17 passed (decoder table rows for
+      `adds_imm`, `b.hs` cond 2). Emulator: `cargo test --release --test
+      rt_codegen_forms checked_op_fusion` → 2 passed (its
+      `checked_op_fusion_emulates_like_the_compare` runs fused and compare forms
+      over 2,008 operand pairs on both ABIs).
 
 Acceptance: every backend encodes or refuses the ops exactly as §4.1 says.
   Check: `cargo test --bin mfb -- adds_imm b_hs flagslive` → pass (est. 3 min);
@@ -215,39 +225,65 @@ Acceptance: every backend encodes or refuses the ops exactly as §4.1 says.
   (the three binaries that use `ncode_emu`, `rg -l ncode_emu tests`) → pass
   (est. 5 min); `scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)`
   (est. 20 min — the only proof that adding the ops moved no `-O1` byte).
-Commit: —
+Commit: a806728cc
 
 ### Phase 2 — the row
 
-- [ ] `src/optimizer/opt2/checkfuse.rs` (§4.2), called from `machine::finish`;
+- [x] `src/optimizer/opt2/checkfuse.rs` (§4.2), called from `machine::finish`;
       catalog row "Checked-operation fusion" (level 2, stage `machine`);
-      `stats::CHECKED_OPS_FUSED`.
-- [ ] Unit tests `src/optimizer/opt2/checkfuse/tests/mod.rs`: `add` and `add_imm`
+      `stats::CHECKED_OPS_FUSED`. `mfb build -O2 -v` of
+      `allocator-02-size-overflow` prints `Checked-operation fusion: 5`.
+- [x] Unit tests `src/optimizer/opt2/checkfuse/tests/mod.rs`: `add` and `add_imm`
       forms fuse; `cmp d, l` (compare with lhs) fuses; declines when `d` equals the
       compared operand, when the immediate is not encodable, when a flag reader
       follows on the fallthrough edge, when one follows at the target, when the
       branch is not `b.lo`, when an instruction sits between; riscv64 and `-O1`
-      untouched.
-- [ ] `tests/runtime/rt_codegen_forms.rs::checked_op_fusion`: an `-O2` aarch64
+      untouched. Plus: declines the zero register / `sp` (Correction 5), every
+      site of a stream fuses. `cargo test --bin mfb -- checkfuse` → 14 passed.
+- [x] `tests/runtime/rt_codegen_forms.rs::checked_op_fusion`: an `-O2` aarch64
       dump of a program that appends in a loop has `adds` + `b.hs` at the append's
       size check and no `cmp` there; the `-O1` dump keeps `add; cmp; b.lo`; the
-      linux-riscv64 `-O2` dump has no `adds_imm`.
-- [ ] `rt_regalloc_levels_agree`: add `tests/rt-behavior/security/allocator-02-size-overflow`
+      linux-riscv64 `-O2` dump has no `adds_imm`. In
+      `tests/runtime/rt_codegen_forms/checked_op_fusion.rs` (Correction 7): macos-
+      and linux-aarch64 (`b.hs`), linux- and windows-x86_64 (`b.lo`), no
+      compare-based wrap check left at `-O2`, some at `-O1`; plus the emulator
+      differential. `cargo test --release --test rt_codegen_forms --
+      x86_memory_operands checked_op_fusion` → 3 passed.
+- [x] `rt_regalloc_levels_agree`: add `tests/rt-behavior/security/allocator-02-size-overflow`
       (it drives the checked size add to its overflow edge —
       `strings::repeat("ab", i64::MAX)` raises 77050002 at the per-site check — and
       then churns the heap), compared across `-O0`..`-O3`; and a collection-growth
       loop fixture (`tests/rt-behavior/collections/append-growth-levels`: append
-      100,000 Integers and 10,000 Strings, print `len` and a checksum).
-- [ ] Gate: `scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` with no
+      100,000 Integers and 10,000 Strings, print `len` and a checksum). Also the
+      boundary fixture `tests/rt-behavior/strings/checked-size-add-edge` (the sum
+      at 2^64 − 1 and 2^64 + 1 for 2-, 3- and 4-byte strings) and its rt-error
+      twin `tests/rt-error/general/checked-size-add-wrap-rt` (same code, same
+      `Location: src/main.mfb:15:22` at every level). `cargo test --release
+      --test rt_regalloc_levels_agree checked_size` → 1 passed.
+- [x] Gate: `scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` with no
       regeneration (the goldens are `-O1`; Level 2 must not move them).
-- [ ] Measure: rerun `/tmp/p188/probe.py`'s pattern (ported into
+      → `artifact-gate [all]: 1752 tests, 1983 build(s), 2490 golden(s) checked,
+      0 diff(s)` (the three new fixtures' goldens synced first with
+      `scripts/sync-goldens.sh`, `.run` from their `build.log`).
+- [~] Measure: rerun `/tmp/p188/probe.py`'s pattern (ported into
       `tools/ncode-census/census.py` as metric `wrap_check` in this phase) with
       `-O2` on macos-aarch64 and linux-x86_64; record before/after in Corrections.
-- [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188b-accept`;
+      Ported (`wrap_check`, `wrap_check_fused`); measured on `examples/ai_chat`
+      (Correction 8). The corpus census is deferred to the parent's batch gate
+      (owner directive 2026-10-31).
+- [x] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188b-accept`;
       `linux-runtime-proof.sh` is `-O1`, so instead build the
       `rt_regalloc_levels_agree` fixtures with `-O2 -target` each of
       linux-aarch64 (run on 2223), linux-x86_64 (2227), windows-x86_64
-      (192.168.1.206) and compare with `-O0`.
+      (192.168.1.206) and compare with `-O0`. Done wider (Correction 11):
+      test-accept → `acceptance tests passed (1787 test(s) ran)`; 2226 full
+      proof at `-O1` and, through a `-O 2` wrapper, at `-O2` → 930 passed, the
+      same 5 failed + 1 not run both times, all five failing identically with
+      the start compiler; 2227 at `-O2`, FILTER arithmetic 32/0, math 56/0,
+      collections 98/0, money 20/0, checked-size-add 2/0, allocator-02 1/0;
+      box 206, 743 runnable rt-behavior fixtures + the rt-error twin at `-O2`,
+      base vs new: 731 identical, 12 differing only in thread addresses, the
+      run directory, or the print order of two threads' error reports.
 
 Acceptance: the idiom is fused at `-O2` on AArch64 and x86-64 and every output is
 unchanged.
@@ -255,22 +291,27 @@ unchanged.
   `cargo test --release --test rt_codegen_forms checked_op_fusion` → pass (est. 2 min);
   the three remote `-O2`/`-O0` comparisons → equal (est. 15 min; the only execution
   of fused code on Linux and Windows).
-Commit: —
+Commit: dcda9c4bb
 
 ### Phase 3 — docs
 
-- [ ] `mfb spec architecture aarch64-instruction-set`, `x86_64-instruction-set`,
+- [x] `mfb spec architecture aarch64-instruction-set`, `x86_64-instruction-set`,
       `riscv64-instruction-set` (refusal), `mir-instruction-set`: the two ops.
       `mfb spec architecture native`: the row in the machine hook paragraph.
-- [ ] `.ai/codegen-invariants.md`: "after an `adds` the carry branch is `b.hs` on
+      `cargo test --bin mfb spec` → 73 passed (citations resolve); each topic
+      renders with 0 leaked `[[`.
+- [x] `.ai/codegen-invariants.md`: "after an `adds` the carry branch is `b.hs` on
       AArch64 and `b.lo` on x86-64 — condition names describe a compare; ask
       `Backend::carry_set_branch()`".
-- [ ] `planning/optimizations.md`: row "Checked-operation fusion" `Imp` → `~` with
+- [x] `planning/optimizations.md`: row "Checked-operation fusion" `Imp` → `~` with
       the landing note (the unsigned-wrap idiom only), and the checked-op clause of
-      "Carry / borrow chain formation" pointed here.
+      "Carry / borrow chain formation" pointed here. Header count re-run (`awk …`
+      → `88 13 5 194`).
 
-Acceptance: `target/release/mfb man optimizations | grep -c 'Checked-operation fusion'` → 1 (est. 1 min).
-Commit: —
+Acceptance: `COLUMNS=400 target/release/mfb man optimizations | grep -c 'Checked-operation fusion'` → 1 (est. 1 min).
+  → 1 (Correction 10: without `COLUMNS` the table wraps the name and every row
+  counts 0).
+Commit: 927ecf5ce
 
 ## Validation Plan
 
@@ -293,7 +334,95 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **`Backend::carry_set_branch` returns `Option<CodeOp>`** and `has_carry_flag`
+   is a provided method, `carry_set_branch().is_some()`: riscv64 has no carry
+   branch to name, so `None` is its answer rather than a dummy op
+   (`src/codegen/engine/mir/mir.rs:Backend`).
+2. **`flag_preserving` needed no edit.** `b.hs` is a block terminator, so the
+   existing `op if is_block_terminator(op) => true` arm answers for it exactly as
+   for `b.lo` (a branch writes no flags; §4.1's "neither preserves" was wrong for
+   the branch), and `adds_imm` falls to the mnemonic arm (`false`).
+3. **x86-64 selection gained a float arm for `b.hs` too** (`x86_float_branch`:
+   `jp target; jae target`, the complement of `b.lo`'s ordered-only `jb`), not
+   only riscv64's: an unmapped float condition panics there, so "real on every
+   backend" needed both (`b_hs_after_a_float_compare_takes_unordered_too`).
+4. **Two tables deliberately keep `b.hs` out**, because joining them would move
+   `-O1` bytes (§3: byte identity is the gate): `shared_exit::inverse` (plan-171-H
+   inverts a skip-over test; it has no `b.lo` arm either, and a `b.lo ↔ b.hs`
+   pair would let H fire on new `-O1` sites) and `CondCode::branch_mnemonic`
+   (`Hs` stays `None`; its one caller is the loop lowering at every level — the
+   doc comment now says why).
+5. **One more guard than §4.2:** no operand of the fused add, and not the
+   compared register, may be the zero register or the stack pointer. x86-64 has
+   no zero register — `alu3` turns `add d, xzr, r` into a bare `mov` that sets no
+   flags — and AArch64 `ADDS` reads register 31 as XZR where `ADD #imm` reads
+   `sp` (`checkfuse::plain_register`, `declines_the_zero_register_and_the_stack_pointer`).
+6. **Placement.** plan-171-B's compare-and-branch row runs from
+   `machine::finish_selected` (after the last selection), not `machine::finish`;
+   the fusion row sits in `finish` after the AArch64 combine and the pairing rows
+   and before shared exits, as §4.2 intends.
+7. **The append's size check is in `main`.** `collections::append` is lowered
+   inline, so the `-O2` dump has no `list_append` helper to inspect; the test
+   asserts `_mfb_fn_main` holds fused checks and that no compare-based wrap
+   check is left anywhere. The test lives in
+   `tests/runtime/rt_codegen_forms/checked_op_fusion.rs`, a `#[path]` module:
+   the file was over the 1,000-line test budget with it, so plan-171-J's
+   `x86_memory_operands` test moved to `rt_codegen_forms/x86_memory_operands.rs`
+   unchanged (`cargo test --test file_size_budget` → `1 over` before the move,
+   clean after).
+8. **Measured (`examples/ai_chat`, `-O2`, `python3 -I
+   tools/ncode-census/census.py`):** macos-aarch64 `wrap_check` 245 →
+   `wrap_check` 0 / `wrap_check_fused` 245, instructions 163,609 → 163,364
+   (−245); linux-x86_64 `wrap_check` 192 → 0 / `wrap_check_fused` 194 (2
+   `adds; b.lo` pairs pre-exist), instructions 172,274 → 172,082 (−192). Base
+   `/tmp/188b-base` at `c7b9901d5`. The 52,058 / 23,422 corpus figures of §2.2
+   are not re-measured here (census deferred, owner directive 2026-10-31).
+9. **Correctness bar (owner):** every fused site raises from the same raise
+   block, so the code and `Location:` are the compare's; the boundary fixture
+   pins the cases (sum exactly 2^64 − 1 does not wrap, 2^64 + 1 does, for three
+   string widths), its rt-error twin the reported location at `-O0`..`-O3`.
+   A randomized differential (`/tmp/188b-tools/gen.py`, 12 seeds × 60 random
+   size checks near and far from the wrap, built base `-O2`, new `-O2` and new
+   `-O0`) printed identical output on macos-aarch64 (local) and linux-aarch64
+   (2226), 12/12 each.
+10. **Phase 3's check needs a wide terminal.** `mfb man optimizations` renders
+    the catalog as a table at the terminal width, which splits
+    "Checked-operation fusion" over two lines (`grep -c` → 0, as for "Shared
+    function exits"); the acceptance check sets `COLUMNS=400`.
+11. **Runtime proof, wider than §Phase 2 named (owner directive for this
+    batch).** aarch64 ran on 2226 (Debian 12, glibc), not 2223: the full
+    `scripts/linux-runtime-proof.sh` once with the compiler as built (`-O1`)
+    and once through `/tmp/188b-tools/mfb-new-O2` (inserts `-O 2` after
+    `build`), so every runnable fixture executed fused code against its golden.
+    Both: 930 passed; `libsnd-open-file-info-rt` not built,
+    `libsnd-read-samples-rt`, `func_net_ping_valid`,
+    `func_net_ping_range_invalid`, `http-tcp-transport-rt` failed — the start
+    compiler (`c7b9901d5`) fails the same five on 2226 (`FILTER` reruns: libsnd
+    absent, no ICMP permission, loopback TLS timing). x86-64 (2227, musl) ran the
+    owner's four groups plus the new fixtures at `-O2`, all passing. Windows
+    (206): every runnable rt-behavior fixture + the rt-error twin, base `-O2` vs
+    new `-O2`, outputs compared (`/tmp/188b-winres`). The randomized
+    differential of Correction 9 also ran on 2227 (linux-x86_64 musl): 12/12
+    identical. Validation's `cargo test --workspace` is replaced by the owner's
+    gate list (never the workspace run in this batch).
+12. **Final gates (once, at `927ecf5ce` + `cargo fmt`):** `bash
+    scripts/test-fast.sh` → ok (the first run failed only `fmt` on three new
+    test files; `cargo fmt --all` fixed them, formatting only); `cargo test
+    --bin mfb` → 6,539 ok, 0 failed, 5 ignored before the 30-minute background
+    limit stopped it during the `nir_fault` group, which then passed alone
+    (`cargo test --bin mfb -- nir_fault` → 16 passed); `cargo test --release`
+    of `rt_codegen_forms` (38), `rt_regalloc_levels_agree` (15),
+    `rt_entry_error_location`, `codegen_helper_scratch_release`,
+    `codegen_return_interior_temp_drop`, `cli_win_app_term_fidelity`,
+    `app_special_keys`, `codegen_canvas_metal_off_frame_path`,
+    `codegen_canvas_vulkan_off_frame_path`, `file_size_budget` → all ok, 0
+    failed; `bash tools/x86-pool-check/run.sh` → `599052 runs, 0 wrong`;
+    `scripts/artifact-gate.sh target/release/mfb all` → `1752 tests, 1983
+    build(s), 2490 golden(s) checked, 0 diff(s)` (nothing to classify);
+    `scripts/test-accept.sh target/release/mfb /tmp/188b-accept` → `acceptance
+    tests passed (1787 test(s) ran)`. riscv64 boxes not run: no riscv64 output
+    changes (the row never runs there; the artifact gate's riscv64 sums are
+    unchanged).
 
 ## Summary
 

@@ -25,7 +25,10 @@
 //!   panics naming the call. There is deliberately no "return 0 for unknown
 //!   externals" default: a guessed answer is exactly how an emulator lies.
 //! - Condition flags are the last compare's operands; each conditional branch
-//!   evaluates its own predicate over them (signed or unsigned).
+//!   evaluates its own predicate over them (signed or unsigned). After a
+//!   flag-setting add (`adds`/`adds_imm`, plan-188-B) they are its sum and
+//!   carry instead: `b.hs` reads the carry, as does `b.lo` on an x86-64 ABI
+//!   (where CF = 1 is both "borrowed" and "carried").
 //! - An op this interpreter does not know panics with the op's JSON.
 //!
 //! It does not model the instruction ENCODING — a correct `.ncode` stream that
@@ -142,9 +145,17 @@ pub struct Machine<'a> {
     address_symbol: HashMap<u64, String>,
     next_external: u64,
     next_heap: u64,
-    flags: (u64, u64),
+    flags: Flags,
     steps: u64,
     halted: bool,
+}
+
+/// What the last flag setter left: a compare's operands, or an add's sum and
+/// carry.
+#[derive(Clone, Copy)]
+enum Flags {
+    Compare(u64, u64),
+    Add { sum: u64, carried: bool },
 }
 
 fn field<'v>(instruction: &'v Value, name: &str) -> &'v str {
@@ -210,7 +221,7 @@ impl<'a> Machine<'a> {
             address_symbol: HashMap::new(),
             next_external: EXTERNAL_BASE,
             next_heap: HEAP_BASE,
-            flags: (0, 0),
+            flags: Flags::Compare(0, 0),
             steps: 0,
             halted: false,
         };
@@ -290,9 +301,23 @@ impl<'a> Machine<'a> {
         }
     }
 
-    /// Whether condition `cc` (`eq`, `lt`, `hs`, …) holds on the last compare.
+    /// Whether condition `cc` (`eq`, `lt`, `hs`, …) holds on the last flag
+    /// setter.
     fn holds(&self, cc: &str, symbol: &str) -> bool {
-        let (l, r) = self.flags;
+        let (l, r) = match self.flags {
+            Flags::Compare(l, r) => (l, r),
+            Flags::Add { sum, carried } => {
+                let x86 = matches!(self.abi, Abi::SysV | Abi::Win64);
+                return match cc {
+                    "hs" | "cs" => carried,
+                    "lo" if x86 => carried,
+                    "lo" => !carried,
+                    "eq" => sum == 0,
+                    "ne" => sum != 0,
+                    other => panic!("{symbol}: condition {other} after an add is not modeled"),
+                };
+            }
+        };
         let (sl, sr) = (l as i64, r as i64);
         match cc {
             "eq" => l == r,
@@ -636,14 +661,31 @@ impl<'a> Machine<'a> {
                         self.write_uint(address, width, value);
                     }
                 }
+                // plan-188-B: the flag-setting adds of the checked-operation
+                // fusion row.
+                "adds" | "adds_imm" => {
+                    let lhs = if op == "adds" {
+                        self.reg(field(instruction, "lhs"))
+                    } else {
+                        self.reg(field(instruction, "src"))
+                    };
+                    let rhs = if op == "adds" {
+                        self.reg(field(instruction, "rhs"))
+                    } else {
+                        parse_int(field(instruction, "imm"))
+                    };
+                    let (sum, carried) = lhs.overflowing_add(rhs);
+                    self.set_reg(field(instruction, "dst"), sum);
+                    self.flags = Flags::Add { sum, carried };
+                }
                 "cmp" => {
-                    self.flags = (
+                    self.flags = Flags::Compare(
                         self.reg(field(instruction, "lhs")),
                         self.reg(field(instruction, "rhs")),
                     );
                 }
                 "cmp_imm" => {
-                    self.flags = (
+                    self.flags = Flags::Compare(
                         self.reg(field(instruction, "lhs")),
                         parse_int(field(instruction, "rhs")),
                     );

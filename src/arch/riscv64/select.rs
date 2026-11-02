@@ -166,6 +166,8 @@ fn float_branch(cond: &str, lhs: &Operand, rhs: &Operand, target: &str) -> Vec<C
         "b.gt" => vec![cmp(T1, "lt", rhs, lhs), br(T1, "ne")], // rhs < lhs
         "b.ge" => vec![cmp(T1, "le", rhs, lhs), br(T1, "ne")], // rhs <= lhs
         "b.mi" | "b.lo" => vec![cmp(T1, "lt", lhs, rhs), br(T1, "ne")], // lhs < rhs (ordered)
+        // plan-188-B: C set — the exact complement of `b.lo`: >=, = or NaN.
+        "b.hs" => vec![cmp(T1, "lt", lhs, rhs), br(T1, "eq")], // NOT(ordered lhs<rhs)
         "b.ls" => vec![cmp(T1, "le", lhs, rhs), br(T1, "ne")], // lhs <= rhs (ordered)
         "b.eq" => vec![cmp(T1, "eq", lhs, rhs), br(T1, "ne")], // lhs == rhs (ordered)
         // Unordered-including relations: branch when the ordered complement is false.
@@ -698,6 +700,7 @@ pub(crate) fn select_riscv64(instructions: Vec<MirInstruction>) -> Vec<CodeInstr
                 | CodeOp::BranchLe
                 | CodeOp::BranchHi
                 | CodeOp::BranchLo
+                | CodeOp::BranchHs
                 | CodeOp::BranchLs),
             ) => {
                 // A standalone integer flag-reading branch consuming a bare

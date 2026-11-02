@@ -151,3 +151,40 @@ fn the_x86_float_branches_are_readers() {
     ];
     assert!(!dead_after(&stream)[1]);
 }
+
+/// plan-188-B: an `adds_imm` kills (it writes every flag), and a `b.hs` reads.
+#[test]
+fn adds_imm_kills_and_b_hs_reads() {
+    let adds_imm = CodeInstruction::new("adds_imm")
+        .physical_field("dst", "x9")
+        .physical_field("src", "x10")
+        .field("imm", "16");
+    // `cmp; b.eq a; adds_imm; b.hs b`: the `adds_imm` resets the flags the
+    // `b.hs` reads, so after the `b.eq` they are dead on the fall-through path.
+    let stream = vec![
+        cmp0("x9"),
+        branch("b.eq", "a"),
+        adds_imm,
+        branch("b.hs", "b"),
+        ret(),
+        label("a"),
+        ret(),
+        label("b"),
+        ret(),
+    ];
+    let dead = dead_after(&stream);
+    assert!(dead[1], "adds_imm sets the flags before b.hs reads them");
+    assert!(!dead[2], "b.hs reads what adds_imm wrote");
+    // A `b.hs` at the target of a compare-and-branch keeps that compare live.
+    let stream = vec![
+        cmp0("x9"),
+        branch("b.eq", "a"),
+        ret(),
+        label("a"),
+        branch("b.hs", "b"),
+        ret(),
+        label("b"),
+        ret(),
+    ];
+    assert!(!dead_after(&stream)[1]);
+}

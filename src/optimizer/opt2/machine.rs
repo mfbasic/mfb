@@ -19,7 +19,7 @@
 //! function's registers final, hand-written bodies included, and x86-64's
 //! instruction combining (plan-171-J), which needs x86 register names.
 
-use super::{cbranch, combine, logimm, pairing, shared_exit};
+use super::{cbranch, checkfuse, combine, logimm, pairing, shared_exit};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -46,6 +46,10 @@ pub(crate) fn finish(
         let formed = pairing::pair_adjacent_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_load_store_pairs(formed);
     }
+    // plan-188-B: Level 2, after combining and pairing (their forms never
+    // match the check) and before shared exits, which compare final text.
+    let fused = checkfuse::fuse(instructions);
+    crate::optimizer::stats::count_checked_ops_fused(fused);
     // plan-171-H: last, on every exit's final text.
     let shared = shared_exit::share_exits(instructions);
     crate::optimizer::stats::count_shared_exits(shared);

@@ -633,6 +633,18 @@ def census_function(instructions, arch=None):
               and t in (b.get("lhs"), b.get("rhs")) and "zero" in (b.get("lhs"), b.get("rhs"))):
             counts["multi_bit_test"] += 1
     for k in range(n - 2):
+        # plan-188-B: the unsigned-wrap check `add|add_imm d; cmp d, X; b.lo`
+        # with X the add's other operand (not d), and its fused form.
+        a, c, br = instructions[k:k + 3]
+        if (a["op"] in ("add", "add_imm") and c["op"] == "cmp" and br["op"] == "b.lo"
+                and c.get("lhs") == a.get("dst") and c.get("rhs") != a.get("dst")
+                and c.get("rhs") in (a.get("lhs"), a.get("rhs"), a.get("src"))):
+            counts["wrap_check"] += 1
+    for k in range(n - 1):
+        if (instructions[k]["op"] in ("adds", "adds_imm")
+                and instructions[k + 1]["op"] == ("b.lo" if arch == "x86_64" else "b.hs")):
+            counts["wrap_check_fused"] += 1
+    for k in range(n - 2):
         z, c, br = instructions[k:k + 3]
         if (z["op"] == "mov_imm" and is_zero(z.get("value"))
                 and br["op"] in ("b.eq", "b.ne") and c["op"] == "cmp"

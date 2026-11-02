@@ -79,6 +79,14 @@ impl Backend for X86_64Backend {
     fn has_conditional_select(&self) -> bool {
         true
     }
+
+    fn carry_set_branch(&self) -> Option<crate::arch::ops::CodeOp> {
+        Some(crate::arch::ops::CodeOp::BranchLo)
+    }
+
+    fn adds_imm_encodable(&self, imm: u64) -> bool {
+        adds_imm_fits(imm)
+    }
 }
 
 /// The Win64 x86-64 backend singleton (plan-47-B): the same ISA selection as
@@ -157,6 +165,21 @@ impl Backend for Win64Backend {
     fn has_conditional_select(&self) -> bool {
         true
     }
+
+    fn carry_set_branch(&self) -> Option<crate::arch::ops::CodeOp> {
+        Some(crate::arch::ops::CodeOp::BranchLo)
+    }
+
+    fn adds_imm_encodable(&self, imm: u64) -> bool {
+        adds_imm_fits(imm)
+    }
+}
+
+/// plan-188-B: `add r/m64, imm32` sign-extends its immediate, so an unsigned
+/// immediate is carried exactly — and its carry is the unsigned add's — only
+/// when it is a non-negative `i32`.
+fn adds_imm_fits(imm: u64) -> bool {
+    imm <= i32::MAX as u64
 }
 
 /// plan-171-C: `and`/`or`/`xor r/m64, imm32` sign-extend their immediate, so

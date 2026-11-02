@@ -209,6 +209,7 @@ impl CodeFunction {
                     | CodeOp::BranchLt
                     | CodeOp::BranchHi
                     | CodeOp::BranchLo
+                    | CodeOp::BranchHs
                     | CodeOp::BranchLs
                     | CodeOp::BranchMi
                     | CodeOp::BranchVc

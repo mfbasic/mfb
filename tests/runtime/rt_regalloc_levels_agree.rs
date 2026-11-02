@@ -35,6 +35,12 @@
 //! plan-171-J adds `tests/rt-behavior/collections/x86-memory-operand-forms`
 //! (indexed accesses at every width, reloads folded into ALU operands) and
 //! `tests/rt-behavior/functions/frame-order` (a frame re-laid out by use).
+//!
+//! plan-188-B adds `tests/rt-behavior/security/allocator-02-size-overflow`,
+//! `tests/rt-behavior/strings/checked-size-add-edge`,
+//! `tests/rt-behavior/collections/append-growth-levels` and the rt-error twin
+//! `tests/rt-error/general/checked-size-add-wrap-rt`: from -O2 their size checks
+//! are the add's carry, and every level prints (or raises) the same.
 
 #![cfg(unix)]
 
@@ -707,4 +713,85 @@ fn x86_memory_operands_and_frame_order_agree_at_every_level() {
             wrong.join("\n  ")
         );
     }
+}
+
+/// plan-188-B: from -O2 the unsigned-wrap check of every size addition is the
+/// add's own carry on AArch64 and x86-64. The overflow fixture drives that
+/// check to its overflow edge and then churns the heap; the edge fixture walks
+/// the sum across 2^64 - 1 / 2^64 + 1 for 2-, 3- and 4-byte strings; the growth
+/// fixture grows lists, a map and a string through the checks' success edge.
+/// Every level prints the same.
+const SIZE_OVERFLOW: &str =
+    include_str!("../rt-behavior/security/allocator-02-size-overflow/src/main.mfb");
+const SIZE_OVERFLOW_OUTPUT: &str = "repeat-huge caught 77010001\nhuge len 0\n\
+     repeat-wrap caught 77050002\nwrap len 0\n\
+     repeat-negative caught 77050002\nnegative len 0\nchurn total 4626";
+const SIZE_ADD_EDGE: &str =
+    include_str!("../rt-behavior/strings/checked-size-add-edge/src/main.mfb");
+const SIZE_ADD_EDGE_OUTPUT: &str = "ab x 9223372036854775800 -> 77010001\n\
+     ab x 9223372036854775801 -> 77010001\n\
+     ab x 9223372036854775802 -> 77010001\n\
+     ab x 9223372036854775803 -> 77010001\n\
+     ab x 9223372036854775804 -> 77050002\n\
+     ab x 9223372036854775805 -> 77050002\n\
+     ab x 9223372036854775806 -> 77050002\n\
+     ab x 9223372036854775807 -> 77050002\n\
+     abc x 6148914691236517202 -> 77010001\n\
+     abc x 6148914691236517203 -> 77050002\n\
+     abcd x 4611686018427387901 -> 77010001\n\
+     abcd x 4611686018427387902 -> 77050002\n\
+     x x 9223372036854775807 -> 77010001\n\
+     ab x -1 -> 77050002\nab x 0 -> len 0\nab x 1 -> len 2\nab x 2 -> len 4\ntotal 20";
+const APPEND_GROWTH: &str =
+    include_str!("../rt-behavior/collections/append-growth-levels/src/main.mfb");
+const APPEND_GROWTH_OUTPUT: &str =
+    "ints 100000 sum 50386266\ntexts 10000 chars 48890\nmap 4099\njoined 9000";
+const SIZE_ADD_WRAP: &str =
+    include_str!("../rt-error/general/checked-size-add-wrap-rt/src/main.mfb");
+
+#[test]
+fn checked_size_adds_agree_at_every_level() {
+    for (name, source, expected) in [
+        ("size_overflow", SIZE_OVERFLOW, SIZE_OVERFLOW_OUTPUT),
+        ("size_add_edge", SIZE_ADD_EDGE, SIZE_ADD_EDGE_OUTPUT),
+        ("append_growth", APPEND_GROWTH, APPEND_GROWTH_OUTPUT),
+    ] {
+        let project = common::temp_project(&format!("{name}_levels"), source);
+        let mut wrong = Vec::new();
+        for level in ["0", "1", "2", "3"] {
+            let got = run_at(&project, level);
+            if got != expected {
+                wrong.push(format!("-O{level}: {got:?}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&project);
+        assert!(
+            wrong.is_empty(),
+            "plan-188-B: {name} must print {expected:?} at every level; got:\n  {}",
+            wrong.join("\n  ")
+        );
+    }
+    // The untrapped wrap raises the same error at the same Location.
+    let project = common::temp_project("size_add_wrap_levels", SIZE_ADD_WRAP);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let exe = common::build_project_opt(&project, level);
+        let run = Command::new(&exe).output().expect("run program");
+        let stdout = String::from_utf8_lossy(&run.stdout);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        let report = format!("{stdout}{stderr}");
+        if run.status.code() != Some(255)
+            || !stdout.starts_with("below 77010001\nbelow len 0\n")
+            || !report.contains("Error:    7-705-0002")
+            || !report.contains("Location: src/main.mfb:15:22")
+        {
+            wrong.push(format!("-O{level}: {:?} {report:?}", run.status.code()));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-188-B: the wrap must raise 7-705-0002 at 15:22; got:\n  {}",
+        wrong.join("\n  ")
+    );
 }

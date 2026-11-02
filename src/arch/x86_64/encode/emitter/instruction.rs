@@ -421,6 +421,29 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             bytes.extend_from_slice(&enc_alu_imm32(0, dst, imm)); // /0 = ADD
             Ok(Encoded::plain(bytes))
         }
+        // plan-188-B: the flag-setting add of an unsigned immediate. Same bytes
+        // as `add_imm` (`mov` writes no flags, then `83 /0 ib` / `81 /0 id`), but
+        // CF must be the unsigned 64-bit carry of `src + imm`, which the
+        // sign-extended imm32 gives only for `0..=i32::MAX`
+        // (`Backend::adds_imm_encodable`); anything else is refused.
+        "adds_imm" => {
+            let dst = reg(field(instruction, "dst")?)?;
+            let src = reg(field(instruction, "src")?)?;
+            let value = immediate(field(instruction, "imm")?)?;
+            let imm = i32::try_from(value)
+                .ok()
+                .filter(|imm| *imm >= 0)
+                .ok_or_else(|| {
+                    format!("x86-64 adds_imm immediate {value} is not in 0..=i32::MAX")
+                })?;
+            let mut bytes = if dst == src {
+                Vec::new()
+            } else {
+                enc_mov(dst, src)
+            };
+            bytes.extend_from_slice(&enc_alu_imm32(0, dst, imm)); // /0 = ADD
+            Ok(Encoded::plain(bytes))
+        }
         "and_imm" => logical_immediate(instruction, 4), // 81 /4 = AND
         "orr_imm" => logical_immediate(instruction, 1), // 81 /1 = OR
         "eor_imm" => logical_immediate(instruction, 6), // 81 /6 = XOR
@@ -498,6 +521,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "b.le" => jmp_label(instruction, JccKind::Jle),
         "b.hi" => jmp_label(instruction, JccKind::Ja),
         "b.lo" => jmp_label(instruction, JccKind::Jb),
+        // plan-188-B: C set after a compare (no borrow) is CF clear on x86.
+        "b.hs" => jmp_label(instruction, JccKind::Jae),
         // Overflow / sign / unsigned-LE — the *_ovf checks and the IEEE float
         // flag-branches (plan-00-B/16/17). V→OF, N→SF, "C clear or Z" → BE.
         "b.vs" => jmp_label(instruction, JccKind::Jo),

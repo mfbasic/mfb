@@ -19,6 +19,7 @@ use super::{encode, operand, EncodedSection, EncodedSymbol};
 
 mod bit_branches;
 mod br_table;
+mod checked_fusion;
 mod conditional;
 mod float_v128_and_ranges;
 mod image_and_coverage;
