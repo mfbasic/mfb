@@ -57,3 +57,11 @@ is walked exactly once, under its real path, independent of `read_dir` order. Op
 patterns are relative to the source root and cannot name a path outside it; if the ruling cannot be expressed for
 include/exclude matching of an outside-root real path, STOP and report (the coordinator asks the owner) rather than
 choose.
+
+## Owner ruling (2026-11-01, replaces the earlier "follow 920" reading) - option C
+
+Outside-root directory links keep the project's existing link handling: files under a link that resolves outside the
+source root are matched and displayed under the LINK name (as `src/ext -> ../lib` gives `src/ext/d.mfb` today). When
+several links reach the same directory, the choice is deterministic and never depends on `read_dir` order: the
+lexicographically first link name wins (sort the directory entries before recursing, or pick the smallest name among
+aliases of one canonical directory). The spec's *Recursive Walk* states it; the in-root alias rule (bug-920) is unchanged.
