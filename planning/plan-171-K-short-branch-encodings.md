@@ -185,22 +185,33 @@ Commit: `2070b2ca4`
 
 ### Phase 4 — plan-171 cross-form review sweep
 
-- [ ] Census `--diff` from plan-171-A's baseline TSVs to now, per target, for
+- [x] Census `--diff` from plan-171-A's baseline TSVs to now, per target, for
       every pattern; a table of instructions-per-program before/after for the
-      examples and benchmark corpus goes into Corrections.
-- [ ] For each pattern still above zero, a one-line reason per remaining class
-      (e.g. "flags live", "non-encodable mask", "guarded MATCH").
-- [ ] Hand-written emitters outside `finalize_frame` (B Phase 5's list) re-checked
+      examples and benchmark corpus goes into Corrections. (Correction 7:
+      `KEEP=/tmp/171k-keep-<t> JOBS=4 tools/ncode-census/ncode-census.sh
+      /tmp/171k-new-mfb <t> /tmp/171k-census-<t>.tsv` for the four targets, then
+      `census.py --diff [--all-scopes]` against `tools/ncode-census/baseline-<t>.tsv`.)
+- [x] For each pattern still above zero, a one-line reason per remaining class
+      (e.g. "flags live", "non-encodable mask", "guarded MATCH"). (Correction 8.)
+- [x] Hand-written emitters outside `finalize_frame` (B Phase 5's list) re-checked
       against all forms (pairs, logical immediates, selects, tables, G's
       addressing/multiply-add/bitfield/`csinc`/`csneg` forms, H's shared exits,
-      I's register pool, J's memory-operand forms and frame order).
-- [ ] `planning/optimizations.md`: every row plan-171 touched is current.
-- [ ] Benchmark (macOS host): full `./benchmark/language/run.sh 10` vs.
+      I's register pool, J's memory-operand forms and frame order). (Correction 9.)
+- [x] `planning/optimizations.md`: every row plan-171 touched is current. (The
+      "Machine branch relaxation" and "Multi-instruction constant synthesis" rows
+      gained plan-171-K's forms and measurements; the "Source-location metadata
+      compression" note no longer calls x86 `movabs` current. A–J's rows were
+      re-read against the census below and stand.)
+- [~] Benchmark (macOS host): full `./benchmark/language/run.sh 10` vs.
       `benchmark/language/baseline/` with `rank.py`; regenerate `benchmark/language/baseline/`
-      only if the user asks (it is the committed reference).
+      only if the user asks (it is the committed reference). Deferred to the
+      parent's batch gate (owner directive 2026-10-31); plan-171-K changes no
+      macOS code (`git diff 6d4ae1696 -- src/arch/aarch64` → empty), so the
+      macOS benchmark measures A–J only.
 
 Acceptance: every remaining candidate class has a recorded reason.
   Check: Corrections contains the per-target census table (est. 30 min).
+  Result: Corrections 7–10.
 Commit: —
 
 ### Phase 5 — spec and docs
@@ -271,6 +282,123 @@ Commit: —
    stays), and the one disproved line now asserts the `rv.br` became one `beq`.
 6. **One vocabulary for both ISAs:** the x86 long form is `form = long`, not
    `near` (`encode_plan::FORM_FIELD`/`FORM_SHORT`/`FORM_LONG`, shared).
+7. **Closing census (Phase 4), plan-171-A's baselines (`89a4dce2c`/`f5eb4b557`)
+   → now (`2070b2ca4` compiler).** Instructions per program from the `-ncode`
+   dumps (labels included), so plan-171-K's encodings — which change no `-ncode`
+   op — are not in these numbers (its effect is in bytes: §2 and Correction 11):
+
+| program | macos-aarch64 | linux-aarch64 | linux-x86_64 | linux-riscv64 |
+|---|---|---|---|---|
+| benchmark/language/mfb | 3,718,262 → 3,198,471 (-14.0 %) | 3,718,028 → 3,198,290 (-14.0 %) | 4,405,904 → 3,340,727 (-24.2 %) | 0 → 3,939,714 |
+| examples/ai_chat | 207,452 → 190,884 (-8.0 %) | 207,565 → 191,006 (-8.0 %) | 246,298 → 199,091 (-19.2 %) | 214,529 → 213,083 (-0.7 %) |
+| examples/brogue | 554,917 → 495,752 (-10.7 %) | 555,179 → 496,023 (-10.7 %) | 745,548 → 527,835 (-29.2 %) | 558,282 → 552,453 (-1.0 %) |
+| examples/browser/app | 701,824 → 0 (-100.0 %) | 701,102 → 0 (-100.0 %) | 843,868 → 0 (-100.0 %) | 721,394 → 0 (-100.0 %) |
+| examples/canvas-demo | 7,131,968 → 6,792,383 (-4.8 %) | 7,127,163 → 6,787,580 (-4.8 %) | 7,983,468 → 6,993,667 (-12.4 %) | — |
+| examples/canvas/fire | 816,076 → 664,608 (-18.6 %) | 814,218 → 663,269 (-18.5 %) | 983,431 → 697,324 (-29.1 %) | — |
+| examples/canvas/fireworks | 819,075 → 667,820 (-18.5 %) | 817,217 → 666,481 (-18.4 %) | 986,928 → 701,322 (-28.9 %) | — |
+| examples/canvas/fog | 824,712 → 673,183 (-18.4 %) | 822,854 → 671,844 (-18.4 %) | 992,778 → 706,163 (-28.9 %) | — |
+| examples/canvas/rain | 813,101 → 661,650 (-18.6 %) | 811,243 → 660,311 (-18.6 %) | 980,256 → 694,456 (-29.2 %) | — |
+| examples/debug | 16,288 → 15,178 (-6.8 %) | 16,590 → 15,489 (-6.6 %) | 19,781 → 16,562 (-16.3 %) | 17,188 → 17,163 (-0.1 %) |
+| examples/dungeon | 948,173 → 776,315 (-18.1 %) | 946,437 → 775,099 (-18.1 %) | 1,146,071 → 814,885 (-28.9 %) | — |
+| examples/fractals | 752,035 → 604,105 (-19.7 %) | 750,185 → 602,774 (-19.6 %) | 914,622 → 636,481 (-30.4 %) | — |
+| examples/fractals-image | 865,007 → 700,788 (-19.0 %) | 863,157 → 699,457 (-19.0 %) | 1,049,242 → 737,571 (-29.7 %) | — |
+| examples/hangman | 48,225 → 46,055 (-4.5 %) | 48,473 → 46,312 (-4.5 %) | 60,495 → 49,246 (-18.6 %) | 49,430 → 49,450 (+0.0 %) |
+| examples/hello_input | 14,754 → 14,248 (-3.4 %) | 15,012 → 14,513 (-3.3 %) | 18,137 → 15,852 (-12.6 %) | 15,307 → 15,394 (+0.6 %) |
+| examples/hello_world | 5,836 → 5,708 (-2.2 %) | 6,096 → 5,977 (-2.0 %) | 7,026 → 6,156 (-12.4 %) | 6,140 → 6,170 (+0.5 %) |
+| examples/life | 87,665 → 82,671 (-5.7 %) | 87,912 → 82,927 (-5.7 %) | 105,481 → 89,394 (-15.3 %) | 89,540 → 88,655 (-1.0 %) |
+| examples/money-demo | 339,214 → 307,767 (-9.3 %) | 339,461 → 308,023 (-9.3 %) | 396,076 → 318,526 (-19.6 %) | 350,762 → 347,844 (-0.8 %) |
+| examples/network-client | 38,108 → 35,853 (-5.9 %) | 37,410 → 35,153 (-6.0 %) | 41,840 → 36,501 (-12.8 %) | 38,736 → 38,336 (-1.0 %) |
+| examples/network-server | 265,222 → 228,221 (-14.0 %) | 263,810 → 226,544 (-14.1 %) | 315,842 → 235,246 (-25.5 %) | 272,628 → 288,347 (+5.8 %) |
+| examples/snake | 61,907 → 57,456 (-7.2 %) | 62,154 → 57,712 (-7.1 %) | 76,425 → 61,787 (-19.2 %) | 63,634 → 62,971 (-1.0 %) |
+| examples/sorts | 852,613 → 689,438 (-19.1 %) | 850,763 → 688,107 (-19.1 %) | 1,037,735 → 726,717 (-30.0 %) | — |
+| examples/swat/canvas | 1,606,429 → 1,444,038 (-10.1 %) | 1,601,597 → 1,439,208 (-10.1 %) | 1,856,492 → 1,537,590 (-17.2 %) | — |
+| examples/swat/tui | 77,115 → 71,209 (-7.7 %) | 77,362 → 71,465 (-7.6 %) | 95,070 → 76,649 (-19.4 %) | 80,097 → 79,176 (-1.1 %) |
+| examples/tui-logo | 105,475 → 94,708 (-10.2 %) | 105,716 → 94,958 (-10.2 %) | 129,411 → 100,966 (-22.0 %) | 108,951 → 107,483 (-1.3 %) |
+| examples/water | 885,488 → 723,755 (-18.3 %) | 880,564 → 718,832 (-18.4 %) | 1,061,288 → 756,893 (-28.7 %) | — |
+| examples/weather | 1,579,384 → 1,366,135 (-13.5 %) | 1,573,530 → 1,360,272 (-13.6 %) | 1,849,619 → 1,415,107 (-23.5 %) | — |
+| examples/wide-demo | 50,002 → 47,146 (-5.7 %) | 50,252 → 47,405 (-5.7 %) | 63,566 → 50,843 (-20.0 %) | 51,449 → 51,095 (-0.7 %) |
+| examples/yaml-json | 162,607 → 125,790 (-22.6 %) | 162,866 → 126,058 (-22.6 %) | 184,809 → 131,271 (-29.0 %) | 171,755 → 152,653 (-11.1 %) |
+| all (corpus) | 25,959,859 → 22,196,917 (-14.5 %) | 25,928,765 → 22,170,768 (-14.5 %) | 30,483,677 → 23,162,018 (-24.0 %) | 4,586,942 → 7,810,149 (+70.3 %) |
+
+   `examples/browser/app` fails to build at the current tree on every target
+   (bug-1153, `TYPE_MEMBER_NOT_VISIBLE: astrings.AttrSpan`, filed before this
+   letter), so the corpus totals are not like for like; over the 56 projects
+   that built at both ends: macos-aarch64 25,258,035 → 22,196,917 (−12.1 %),
+   linux-aarch64 25,227,663 → 22,170,768 (−12.1 %), linux-x86_64 29,639,809 →
+   23,162,018 (−21.9 %). linux-riscv64's baseline failed 13 projects (the
+   benchmark and the canvas/app examples; 12 still do: riscv64 has no app mode),
+   so its +70 % total is corpus growth; over the 43 projects built at both ends
+   it is 3,865,548 → 3,870,435 (+0.1 %): riscv64 is outside H, I, J and G, and
+   the 26 runtime functions every target gained since the baseline (`functions`
+   327 → 353 in `network-server` on all four) are not offset there —
+   `network-server` +5.8 % on riscv64 is that (`op:bl` +1,105, no source change
+   since the baseline: `git diff --stat 89a4dce2c..HEAD -- examples/network-server`
+   → empty).
+8. **Why each remaining candidate class remains** (census totals, macos-aarch64 /
+   linux-aarch64 / linux-x86_64 / linux-riscv64):
+   - `cmp0_eq_branch` 112 / 64 / 1,018,940 / —, `cmp0_sign_branch` 44 / 62 /
+     31,802 / —: AArch64, flags live after the branch (`*_flags_dead` → 0; B
+     Correction 11 (a)); x86-64 has no compare-and-branch: `cmp_imm r, 0` is
+     encoded as the 3-byte `test r, r` (B §4.5), so the `-ncode` shape is the
+     final form.
+   - `multi_bit_test` 3,640 / 3,654 / 3,207 / 493: a multi-bit mask feeding a
+     zero test; `tst #imm` saves no instruction over `and #imm; cbz` (C §2.1,
+     Open Decision 1 deferred).
+   - `bool_diamond` 5,030 / 5,048 / 19 / 154, `select_*` (forms used, not
+     candidates): D Correction 9 and E Correction 6 (diamonds whose arms are not
+     both constants or moves; x86 float branches are `x86.j*`).
+   - `match_chains` 1,276 / 1,260 / 999 / —: F Correction 7 (key → value maps,
+     set-membership chains to one label, < 4 arms).
+   - `movimm_feeds_logical_encodable` 421 / 453 / 315 / 47: hand-written
+     physical bodies (C Correction 11 (b)); `_unencodable` 154 / 142 / 4,499 /
+     1,727: masks the ISA cannot encode (C).
+   - `ldr_pair_legal` 93,612 / 91,985, `str_pair_legal` 26,225 / 24,717 on
+     AArch64: the save-area slots bug-1113 keeps single on purpose (a pair access
+     loses store-to-load forwarding on M2, `6d61c78ef`; `pairing.rs:is_frame_slot`)
+     — e.g. `life`'s `patternFor` prologue `stp x21, x22; str x23; str x24; str
+     lr`; `pair_reject:range` 94,992: offsets past `imm7`. x86-64 and riscv64 have
+     no pair access, so their pair metrics are not candidates.
+   - `x86_alu3_mov` 48,003: two-address x86 needs the `mov` unless the op is an
+     `add` (a `lea`, J R3/§4.3: 37,768 of them are `lea`s now); `x86_load_fold`
+     56: J R7's leftovers where the loaded temporary is read twice or the base is
+     the destination (J).
+   - `set_then_branch` 1 / 1 / 1 / 0: `canvas::autoTimeout`'s `IF` (D
+     Correction 11).
+   - riscv64's rv.br forms: after plan-171-K, 0 long branches left within B-type
+     reach in the 34-program binary corpus (`rvequiv.py`'s check, 34 glibc
+     binaries → 0); x86-64: 0 `jcc rel32`, 0 `81 id` and 0 `disp32` operands that
+     would fit the short form (`x86census.py` `*_fit8` → 0), and 22 `jmp rel32`
+     that would fit — `br_table` entries, rel32 by design.
+9. **Hand-written emitters.** Every form A–J adds runs from
+   `route_function_through_mir`/`machine::finish`, which `lower_module` applies
+   to every function (B Correction 5); the only exceptions are recorded by their
+   letters: the AArch64 save pairs (by bug-1113's design) and C's encodable masks
+   in hand-written bodies (Correction 8). plan-171-K's forms are chosen by the
+   encoder and the target's relaxation pass over every function in the code
+   plan, hand-written bodies included, which the binary census proves (the
+   `*_fit8` → 0 and riscv64's 0 above count every byte of `.text`, runtime
+   helpers and `_main` included).
+10. **Closing-review findings** (no code changed for them; scope freeze):
+    (a) `Backend::shared_exit_min_length` (H) is 3 on x86-64 because `jmp rel32`
+    is 5 bytes; since plan-171-K a near shared exit is a 2-byte `jmp rel8`, so a
+    2-instruction tail (`add rsp, imm8; ret`, 5 bytes) would now shrink code when
+    the kept copy is near. Whether to share at 2 is a cost decision (the shared
+    path pays a taken branch every run, H §3), left to the owner; the doc comment
+    on the trait is still true (it states rel32).
+    (b) x86 `[base + 0]` with a base other than rbp/r13 still carries a `disp8 0`
+    (mod=01); mod=00 would save one more byte. J's `mem_sib` already does this
+    for SIB forms; `mem_disp32` follows the plan's `disp8` rule. Not done
+    (outside §1).
+    (c) x86 `tbz`/`tbnz` on bits 0–7 use `test r/m64, imm32` (7 bytes); `test
+    r/m8, imm8` is 3–4. Outside §1.
+    (d) bug-1153 (browser/app build) is the one census build failure.
+11. **Final figures, plan-171-K** (34 glibc programs, start compiler `6d4ae1696`
+    → `2070b2ca4`): riscv64 `.text` 12,214,564 → 11,650,948 bytes (−4.6 %);
+    x86-64 11,560,730 → 8,968,780 (−22.4 %). Decode equivalence of all 68
+    binaries per ISA (glibc + musl) with the start compiler: riscv64
+    (`rvequiv.py`) 68/68 with 0 mismatches, x86-64 (`x86equiv.py`) 68/68 with 0
+    differing instructions. `tools/x86-pool-check/run.sh` executes the encoder's
+    forms under Rosetta on every pool register: `599052 runs, 0 wrong`.
 
 ## Summary
 
