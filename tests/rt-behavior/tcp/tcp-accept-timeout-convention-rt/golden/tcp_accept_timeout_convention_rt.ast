@@ -71,33 +71,60 @@
       "kind": "func",
       "visibility": "public",
       "isolated": false,
-      "name": "acceptNegativeInvalid",
-      "line": 38,
+      "name": "acceptClient",
+      "line": 41,
       "params": [
-      { "name": "server", "type": "tcp.Listener", "default": null, "line": 38 }
+      { "name": "server", "type": "tcp.Listener", "default": null, "line": 41 },
+      { "name": "clientPort", "type": "Integer", "default": null, "line": 41 }
       ],
-      "returnType": "Integer",
+      "returnType": "tcp.Socket", "returnResource": true, "returnState": null,
       "body": [
-      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "s", "type": null, "value": { "kind": "call", "callee": "tcp.accept", "arguments": [{ "kind": "identifier", "value": "server" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] }, "line": 39 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 40 },
-      { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 41 }
-      ],
-      "trap": {
-      "name": "err",
-      "line": 42,
-      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "tcp.accept", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 42 },
       {
         "kind": "if",
-        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }, "right": { "kind": "number", "value": "77050002" } },
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "call", "callee": "tcp.remoteAddress", "arguments": [{ "kind": "identifier", "value": "conn" }] }, "member": "port" }, "right": { "kind": "identifier", "value": "clientPort" } },
         "line": 43,
         "then": [
-        { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 44 }
+        { "kind": "return", "value": { "kind": "identifier", "value": "conn" }, "line": 44 }
         ],
         "else": [
         ]
       },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "accept-neg wrong " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }] }, "line": 46 },
-      { "kind": "return", "value": { "kind": "number", "value": "2" }, "line": 47 }
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "conn" }] }, "line": 46 },
+      { "kind": "return", "value": { "kind": "call", "callee": "acceptClient", "arguments": [{ "kind": "identifier", "value": "server" }, { "kind": "identifier", "value": "clientPort" }] }, "line": 47 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "acceptNegativeInvalid",
+      "line": 51,
+      "params": [
+      { "name": "server", "type": "tcp.Listener", "default": null, "line": 51 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "s", "type": null, "value": { "kind": "call", "callee": "tcp.accept", "arguments": [{ "kind": "identifier", "value": "server" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 53 },
+      { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 54 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 55,
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }, "right": { "kind": "number", "value": "77050002" } },
+        "line": 56,
+        "then": [
+        { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 57 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "accept-neg wrong " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }] }, "line": 59 },
+      { "kind": "return", "value": { "kind": "number", "value": "2" }, "line": 60 }
       ]
     }
     },
@@ -106,41 +133,41 @@
       "visibility": "public",
       "isolated": false,
       "name": "main",
-      "line": 51,
+      "line": 64,
       "params": [
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": null, "value": { "kind": "call", "callee": "tcp.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 52 },
-      { "kind": "binding", "mutable": false, "name": "bound", "type": null, "value": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 53 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": null, "value": { "kind": "call", "callee": "tcp.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 65 },
+      { "kind": "binding", "mutable": false, "name": "bound", "type": null, "value": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 66 },
       {
         "kind": "if",
         "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "call", "callee": "acceptZeroTimeoutIgnoringProbes", "arguments": [{ "kind": "identifier", "value": "server" }] }, "right": { "kind": "number", "value": "0" } },
-        "line": 55,
+        "line": 68,
         "then": [
-        { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 56 }
+        { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 69 }
         ],
         "else": [
         ]
       },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "accept0 timeout" }] }, "line": 58 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "accept0 timeout" }] }, "line": 71 },
       {
         "kind": "if",
         "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "call", "callee": "acceptNegativeInvalid", "arguments": [{ "kind": "identifier", "value": "server" }] }, "right": { "kind": "number", "value": "0" } },
-        "line": 60,
+        "line": 73,
         "then": [
-        { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 61 }
+        { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 74 }
         ],
         "else": [
         ]
       },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "accept-neg invalid" }] }, "line": 63 },
-      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "client", "type": null, "value": { "kind": "call", "callee": "tcp.connect", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "bound" }, "member": "port" }] }, "line": 66 },
-      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "tcp.accept", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 67 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "accept-omit ok" }] }, "line": 68 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "conn" }] }, "line": 69 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "client" }] }, "line": 70 },
-      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 71 }
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "accept-neg invalid" }] }, "line": 76 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "client", "type": null, "value": { "kind": "call", "callee": "tcp.connect", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "bound" }, "member": "port" }] }, "line": 79 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "acceptClient", "arguments": [{ "kind": "identifier", "value": "server" }, { "kind": "memberAccess", "target": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "client" }] }, "member": "port" }] }, "line": 80 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "accept-omit ok" }] }, "line": 81 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "conn" }] }, "line": 82 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.close", "arguments": [{ "kind": "identifier", "value": "client" }] }, "line": 83 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 84 }
       ]
     }
     ]

@@ -181,78 +181,104 @@
     ]
   },
   {
-    "name": "acceptNegativeInvalid",
-    "line": 38,
+    "name": "acceptClient",
+    "line": 41,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "server", "line": 38, "type": "tcp.Listener", "default": null }
+    { "name": "server", "line": 41, "type": "tcp.Listener", "default": null },
+    { "name": "clientPort", "line": 41, "type": "Integer", "default": null }
+    ],
+    "returns": "tcp.Socket",
+    "body": [
+    { "op": "bind", "line": 42, "mutable": false, "name": "conn", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "tcp.accept", "args": [{ "kind": "local", "name": "server" }] } },
+    {
+      "op": "if",
+      "line": 43,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "call", "type": "net.Address", "target": "tcp.remoteAddress", "args": [{ "kind": "local", "name": "conn" }] }, "member": "port" }, "right": { "kind": "local", "name": "clientPort" } },
+      "then": [
+      { "op": "return", "line": 44, "value": { "kind": "local", "name": "conn" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "eval", "line": 46, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "conn" }] } },
+    { "op": "return", "line": 47, "value": { "kind": "call", "type": "tcp.Socket", "target": "acceptClient", "args": [{ "kind": "local", "name": "server" }, { "kind": "local", "name": "clientPort" }] } }
+    ]
+  },
+  {
+    "name": "acceptNegativeInvalid",
+    "line": 51,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "server", "line": 51, "type": "tcp.Listener", "default": null }
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 39, "mutable": false, "name": "s", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "tcp.accept", "args": [{ "kind": "local", "name": "server" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }] } },
-    { "op": "eval", "line": 40, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "s" }] } },
-    { "op": "return", "line": 41, "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    { "op": "bind", "line": 52, "mutable": false, "name": "s", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "tcp.accept", "args": [{ "kind": "local", "name": "server" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }] } },
+    { "op": "eval", "line": 53, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "s" }] } },
+    { "op": "return", "line": 54, "value": { "kind": "const", "type": "Integer", "value": "1" } },
     {
       "op": "trap",
-      "line": 42,
+      "line": 55,
       "name": "err",
       "body": [
       {
         "op": "if",
-        "line": 43,
+        "line": 56,
         "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "err" }, "member": "code" }, "right": { "kind": "const", "type": "Integer", "value": "77050002" } },
         "then": [
-        { "op": "return", "line": 44, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+        { "op": "return", "line": 57, "value": { "kind": "const", "type": "Integer", "value": "0" } }
         ],
         "else": [
         ]
       },
-      { "op": "eval", "line": 46, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "accept-neg wrong " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "err" }, "member": "code" }] } }] } },
-      { "op": "return", "line": 47, "value": { "kind": "const", "type": "Integer", "value": "2" } }
+      { "op": "eval", "line": 59, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "accept-neg wrong " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "err" }, "member": "code" }] } }] } },
+      { "op": "return", "line": 60, "value": { "kind": "const", "type": "Integer", "value": "2" } }
       ]
     }
     ]
   },
   {
     "name": "main",
-    "line": 51,
+    "line": 64,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 52, "mutable": false, "name": "server", "type": "tcp.Listener", "value": { "kind": "call", "type": "tcp.Listener", "target": "tcp.listen", "args": [{ "kind": "const", "type": "String", "value": "127.0.0.1" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
-    { "op": "bind", "line": 53, "mutable": false, "name": "bound", "type": "net.Address", "value": { "kind": "call", "type": "net.Address", "target": "tcp.localAddress", "args": [{ "kind": "local", "name": "server" }] } },
+    { "op": "bind", "line": 65, "mutable": false, "name": "server", "type": "tcp.Listener", "value": { "kind": "call", "type": "tcp.Listener", "target": "tcp.listen", "args": [{ "kind": "const", "type": "String", "value": "127.0.0.1" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "bind", "line": 66, "mutable": false, "name": "bound", "type": "net.Address", "value": { "kind": "call", "type": "net.Address", "target": "tcp.localAddress", "args": [{ "kind": "local", "name": "server" }] } },
     {
       "op": "if",
-      "line": 55,
+      "line": 68,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "acceptZeroTimeoutIgnoringProbes", "args": [{ "kind": "local", "name": "server" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "return", "line": 56, "value": { "kind": "const", "type": "Integer", "value": "1" } }
+      { "op": "return", "line": 69, "value": { "kind": "const", "type": "Integer", "value": "1" } }
       ],
       "else": [
       ]
     },
-    { "op": "eval", "line": 58, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "accept0 timeout" }] } },
+    { "op": "eval", "line": 71, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "accept0 timeout" }] } },
     {
       "op": "if",
-      "line": 60,
+      "line": 73,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "acceptNegativeInvalid", "args": [{ "kind": "local", "name": "server" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "return", "line": 61, "value": { "kind": "const", "type": "Integer", "value": "1" } }
+      { "op": "return", "line": 74, "value": { "kind": "const", "type": "Integer", "value": "1" } }
       ],
       "else": [
       ]
     },
-    { "op": "eval", "line": 63, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "accept-neg invalid" }] } },
-    { "op": "bind", "line": 66, "mutable": false, "name": "client", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "tcp.connect", "args": [{ "kind": "const", "type": "String", "value": "127.0.0.1" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "bound" }, "member": "port" }] } },
-    { "op": "bind", "line": 67, "mutable": false, "name": "conn", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "tcp.accept", "args": [{ "kind": "local", "name": "server" }] } },
-    { "op": "eval", "line": 68, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "accept-omit ok" }] } },
-    { "op": "eval", "line": 69, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "conn" }] } },
-    { "op": "eval", "line": 70, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "client" }] } },
-    { "op": "return", "line": 71, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    { "op": "eval", "line": 76, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "accept-neg invalid" }] } },
+    { "op": "bind", "line": 79, "mutable": false, "name": "client", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "tcp.connect", "args": [{ "kind": "const", "type": "String", "value": "127.0.0.1" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "bound" }, "member": "port" }] } },
+    { "op": "bind", "line": 80, "mutable": false, "name": "conn", "type": "tcp.Socket", "value": { "kind": "call", "type": "tcp.Socket", "target": "acceptClient", "args": [{ "kind": "local", "name": "server" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "call", "type": "net.Address", "target": "tcp.localAddress", "args": [{ "kind": "local", "name": "client" }] }, "member": "port" }] } },
+    { "op": "eval", "line": 81, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "accept-omit ok" }] } },
+    { "op": "eval", "line": 82, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "conn" }] } },
+    { "op": "eval", "line": 83, "value": { "kind": "call", "type": "Nothing", "target": "tcp.close", "args": [{ "kind": "local", "name": "client" }] } },
+    { "op": "return", "line": 84, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   },
   {

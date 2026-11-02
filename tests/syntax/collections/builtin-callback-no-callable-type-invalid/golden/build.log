@@ -27,12 +27,12 @@ tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:
   16 |   LET a AS Integer = useP(toString)
   17 |   LET b AS Integer = useP(isEmpty)
      | ^
-tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:17 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
-               Argument 1 for `useP` has type isEmpty, expected FUNC(Integer) AS Boolean.
+tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:17 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Built-in `isEmpty` is a value only as `FUNC(E) AS Boolean` over an element type `E` it accepts; here a `FUNC(Integer) AS Boolean` is expected.
   17 |   LET b AS Integer = useP(isEmpty)
   18 |   MUT fns AS List OF FUNC(Integer) AS Boolean = []
   19 |   fns = collections::append(fns, isEven)
      | ^
-tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:19 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
-               Call to `collections.append` has argument type(s) (List OF FUNC(Integer) AS Boolean, isEven), expected List OF T, T or List OF T, List OF T.
+tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:19 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Built-in `isEven` is a value only as `FUNC(E) AS Boolean` over an element type `E` it accepts; no callable type is expected here.
 [exit 1]

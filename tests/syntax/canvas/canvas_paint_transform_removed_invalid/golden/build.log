@@ -5,6 +5,12 @@ $ mfb build -ast -ir tests/syntax/canvas/canvas_paint_transform_removed_invalid
      | ^
 tests/syntax/canvas/canvas_paint_transform_removed_invalid/src/main.mfb:32 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `seen` does not have a known type.
+  31 |   LET turned AS canvas::Paint = WITH ink { transform := none }
+  32 |   LET seen AS canvas::Transform = ink.transform
+  33 |   LET egg AS canvas::DrawItem = canvas::Ellipse[id := "", position := vector::Float2[x := 8.0, y := 8.0], radiusX := 4.0, radiusY := 2.0, angle := 0.5, paint := ink, transform := none]
+     | ^
+tests/syntax/canvas/canvas_paint_transform_removed_invalid/src/main.mfb:33 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
+               record `canvas.Ellipse` has no member `angle`.
   29 |   LET none AS canvas::Transform = canvas::Transform[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
   30 |   LET ink AS canvas::Paint = canvas::fill(color::rgb(1, 2, 3))
   31 |   LET turned AS canvas::Paint = WITH ink { transform := none }
