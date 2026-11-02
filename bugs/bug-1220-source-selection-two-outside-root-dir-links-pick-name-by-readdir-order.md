@@ -1,0 +1,51 @@
+# bug-1220: Two directory symlinks to the same directory outside the source root pick their walked name by `read_dir` order
+
+Last updated: 2026-11-01
+Effort: small (<1h) once the owner picks a rule
+Severity: LOW
+Class: Correctness
+
+Status: Open (NEEDS AN OWNER DECISION)
+Regression Test: tests/cli/cli_source_selection_symlink_alias.rs (add a case)
+
+Found while fixing bug-920. The bug-920 ruling (option A) only covers directory
+symlinks that resolve INSIDE the walked source root; links resolving outside the root
+(but inside the project) "keep today's behavior". Today's behavior for two such links
+to the same directory is the bug-920 race: `collect_mfb_files` records the canonical
+directory as visited, so whichever link name `read_dir` lists first is walked and the
+other is skipped. That name is the file's root-relative path (what patterns match) and
+its display path, so it contradicts `mfb spec tooling source-selection`: "the same
+manifest over the same tree must select the same files in the same order".
+
+## Failing Reproduction
+
+```
+W=<worktree>/target/release/mfb
+for P in b:f x:m; do A=${P%%:*}; B=${P##*:}
+  rm -rf /tmp/s1220 && mkdir -p /tmp/s1220/src /tmp/s1220/lib && cd /tmp/s1220
+  printf '{"name":"s","version":"0.1.0","mfb":"1.0","kind":"executable","sources":[{"root":"src"}]}' > project.json
+  printf 'IMPORT io\n\nFUNC main() AS Integer\n  io::print("dot=" & toString(dot()))\n  RETURN 0\nEND FUNC\n' > src/main.mfb
+  printf 'FUNC dot() AS Integer\n  RETURN "x"\nEND FUNC\n' > lib/d.mfb
+  ln -s ../lib src/$A; ln -s ../lib src/$B
+  echo "links=$A,$B readdir: $(ls -f src | tr '\n' ' ')"; $W build 2>&1 | grep '^\./src'
+done
+```
+
+Observed (macOS APFS, bs29-agent-q build with the bug-920 fix):
+
+```
+links=b,f readdir: . .. f main.mfb b
+./src/f/d.mfb:2 error[2-203-0041 TYPE_RETURN_MISMATCH]: ...
+links=x,m readdir: . .. main.mfb m x
+./src/m/d.mfb:2 error[2-203-0041 TYPE_RETURN_MISMATCH]: ...
+```
+
+The walked name is the one `read_dir` lists first (`f` over `b`, `m` over `x`), not a
+fixed rule. With `include: ["main.mfb", "b/*.mfb"]` the first tree drops the file.
+
+## Open Decision (owner)
+
+- Walk every outside-root link under its own name and let the canonical-file
+  `MFB_SOURCE_OVERLAP` check reject the double selection; or
+- sort the directory entries so the lexicographically first link always wins; or
+- reject two in-project links to the same outside-root directory with a diagnostic.
