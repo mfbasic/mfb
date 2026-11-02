@@ -198,6 +198,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1270   | MED      | an `is*` predicate named as a value whose callable type does not fit an assignment (`f = isEven` into `FUNC(String) AS Integer`) or a record-constructor field fails with the unlocated `NIR local reference 'isEven' does not resolve` (found by bug-915 + bug-1260; needs where a predicate's fit is judged outside arguments decided) |
 | [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error |
 | [ ]  | 880    | LOW      | a native `LINK` wrapper with more than eight MFBASIC parameters fails the build with an internal aarch64 error, regardless of its ABI slot count |
 
