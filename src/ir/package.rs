@@ -44,17 +44,14 @@ pub fn prefix_package_symbols(
     });
     for function in &mut pir.functions {
         function.name = format!("{prefix}.{}", function.name);
-        function.package = prefix.clone();
     }
     for binding in &mut pir.bindings {
         binding.name = format!("{prefix}.{}", binding.name);
-        binding.package = prefix.clone();
     }
     // bug-848: every declaration the package compiled is homed in it, so the
-    // verifier can tell its files from the importer's (`IrType::package`).
-    for type_decl in &mut pir.types {
-        type_decl.package = prefix.clone();
-    }
+    // verifier can tell its files from the importer's (`IrType::package`) --
+    // except the builtin source it carries, which stays its builtin's (bug-1153).
+    home_declarations(pir, &prefix);
     if let Some(entry) = &mut pir.entry {
         entry.name = format!("{prefix}.{}", entry.name);
     }
@@ -72,6 +69,32 @@ pub fn prefix_package_symbols(
     }
     for (_, target) in &mut pir.link_aliases {
         *target = format!("{prefix}.{target}");
+    }
+}
+
+/// Home every declaration of `pir` (bug-848's `package` coordinate): in `unit`,
+/// the compiled unit it was lowered in (`""` for the project being built, the
+/// identity prefix for a merged package), unless it was declared in a builtin
+/// package's injected source (`Registry::injected_source_package`). That source is
+/// the builtin package's code whichever unit carries the copy, so it is homed in
+/// the builtin package, where that package's own types are homed too: every copy
+/// of a builtin's companion keeps its access to the builtin's non-`EXPORT`
+/// records, and no unit's own code gains it (bug-1153).
+pub(crate) fn home_declarations(pir: &mut IrProject, unit: &str) {
+    let registry = crate::codegen::registry::registry();
+    let home = |file: &str| {
+        registry
+            .injected_source_package(file)
+            .map_or_else(|| unit.to_string(), str::to_string)
+    };
+    for function in &mut pir.functions {
+        function.package = home(&function.file);
+    }
+    for binding in &mut pir.bindings {
+        binding.package = home(&binding.file);
+    }
+    for type_decl in &mut pir.types {
+        type_decl.package = home(&type_decl.file);
     }
 }
 

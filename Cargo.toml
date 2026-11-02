@@ -1109,6 +1109,10 @@ name = "rt_package_field_visibility"
 path = "tests/runtime/rt_package_field_visibility.rs"
 
 [[test]]
+name = "rt_builtin_record_package_home"
+path = "tests/runtime/rt_builtin_record_package_home.rs"
+
+[[test]]
 name = "rt_top_level_initializer_globals"
 path = "tests/runtime/rt_top_level_initializer_globals.rs"
 
