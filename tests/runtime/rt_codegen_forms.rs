@@ -778,6 +778,29 @@ const COMBINED_OPS: &[&str] = &[
     "csneg",
 ];
 
+/// plan-171-J: the combined forms the x86-64 rule set (`CombineRules::X86`)
+/// never produces: everything but the indexed accesses and `add_shift`.
+const AARCH64_ONLY_OPS: &[&str] = &[
+    "sub_shift",
+    "madd",
+    "ubfx",
+    "sbfx",
+    "ubfiz",
+    "sbfiz",
+    "csinc",
+    "csneg",
+];
+
+/// The combined forms `target` may never carry: all of them on riscv64, the
+/// AArch64-only ones on x86-64 (plan-171-J).
+fn foreign_ops(target: &str) -> &'static [&'static str] {
+    if target.contains("x86_64") {
+        AARCH64_ONLY_OPS
+    } else {
+        COMBINED_OPS
+    }
+}
+
 fn combined_dump(name: &str, source: &str, target: &str, level: &str) -> Value {
     let project = temp_project(name, source);
     let ncode = build_ncode_opt(&project, target, name, level);
@@ -811,7 +834,7 @@ fn unfolded_offsets(function: &Value) -> usize {
 /// plan-171-G — addressing. At `-O1` on AArch64 the indexed-access fixture
 /// reads and writes through register offsets, and `bump`'s globals load and
 /// store at `[base, #offset]` with no address computed first; at `-O0` and on
-/// x86-64 and riscv64 no combined form appears.
+/// riscv64 no combined form appears, and on x86-64 only its own (plan-171-J).
 #[test]
 fn indexed_access_forms_fold_the_address_into_the_access_on_aarch64() {
     for target in ["macos-aarch64", "linux-aarch64"] {
@@ -840,15 +863,16 @@ fn indexed_access_forms_fold_the_address_into_the_access_on_aarch64() {
     }
     for target in ["linux-x86_64", "linux-riscv64"] {
         let o1 = combined_dump("indexed_access_forms", INDEXED_ACCESS, target, "1");
-        for op in COMBINED_OPS {
-            assert_eq!(op_count(&o1, op), 0, "{target}: {op} is AArch64-only");
+        for op in foreign_ops(target) {
+            assert_eq!(op_count(&o1, op), 0, "{target}: {op} is not this target's");
         }
     }
 }
 
 /// plan-171-G — arithmetic, bitfield and select forms. At `-O1` on AArch64 the
 /// fixtures carry `add_shift`, `madd`, `ubfx`, `csinc` and `csneg`; at `-O0`
-/// and on x86-64 and riscv64 none.
+/// and on riscv64 none, and on x86-64 none of the AArch64-only ones
+/// (plan-171-J).
 #[test]
 fn arithmetic_bitfield_and_select_forms_on_aarch64_only() {
     for target in ["macos-aarch64", "linux-aarch64"] {
@@ -874,11 +898,11 @@ fn arithmetic_bitfield_and_select_forms_on_aarch64_only() {
             ("multiply_add_forms", MULTIPLY_ADD),
         ] {
             let o1 = combined_dump(name, source, target, "1");
-            for op in COMBINED_OPS {
+            for op in foreign_ops(target) {
                 assert_eq!(
                     op_count(&o1, op),
                     0,
-                    "{target}: {name}: {op} is AArch64-only"
+                    "{target}: {name}: {op} is not this target's"
                 );
             }
         }
