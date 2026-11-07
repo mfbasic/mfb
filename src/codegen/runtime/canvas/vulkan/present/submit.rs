@@ -129,8 +129,7 @@ pub(in crate::codegen::runtime::canvas::vulkan) fn emit_submit_and_present(
     ));
     builder.emit(abi::move_immediate(abi::c_arg(3), "Integer", "0"));
     emit_call_fn(builder, off_fn);
-    builder.emit(abi::compare_immediate(abi::c_return(0), "0"));
-    builder.emit(abi::branch_ne(declined));
+    emit_require_success(builder, declined);
 
     // bug-765: a pass with more of its frame to come stops here. It waits for the
     // queue, since the next pass refills the buffer its draws read and re-records the
@@ -155,6 +154,9 @@ pub(in crate::codegen::runtime::canvas::vulkan) fn emit_submit_and_present(
         abi::c_arg(0),
     );
     emit_call_fn(builder, off_fn);
+    // bug-1086: a pass whose queue reports an error is not in the image; the frame is
+    // declined (and the held image given up) like a refused submit.
+    emit_require_success(builder, declined);
     builder.emit(abi::load_u32(
         abi::SCRATCH[0],
         abi::stack_pointer(),
@@ -218,6 +220,8 @@ pub(in crate::codegen::runtime::canvas::vulkan) fn emit_submit_and_present(
         at.present,
     ));
     emit_call_fn(builder, off_fn);
+    // A `VkResult` is a C `int` (see `emit_require_success`).
+    builder.emit(abi::sign_extend_word(abi::c_return(0), abi::c_return(0)));
     builder.emit(abi::store_u64(
         abi::c_return(0),
         abi::stack_pointer(),
@@ -240,6 +244,9 @@ pub(in crate::codegen::runtime::canvas::vulkan) fn emit_submit_and_present(
         abi::c_arg(0),
     );
     emit_call_fn(builder, off_fn);
+    // bug-1086: a queue that reports an error did not finish the frame, whatever the
+    // present answered; it is declined, and the readback path then tries it.
+    emit_require_success(builder, declined);
     builder.emit(abi::load_u64(
         abi::SCRATCH[0],
         abi::stack_pointer(),

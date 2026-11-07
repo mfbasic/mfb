@@ -437,11 +437,24 @@ answer it gives when it has no texture or no drawable. `canvas::metalPresentScen
 `canvas::metalDrawScene` both report that as FALSE; a FALSE from the direct present
 sends the frame down the readback path, and a FALSE from the readback makes
 `__canvas_renderMetal` decline, so the frame is drawn in software and is not counted in
-`gpuFrames=`. The Vulkan readback path does not test the results of `vkQueueSubmit` and
-`vkQueueWaitIdle`. [[src/target/macos_aarch64/app/metal.rs:SEL_STATUS]]
+`gpuFrames=`. [[src/target/macos_aarch64/app/metal.rs:SEL_STATUS]]
 [[src/codegen/builtins/canvas/func_metal_draw.rs:lower_metal_draw_scene]]
 [[src/codegen/builtins/canvas/helper_render/gpu_passes.rs:__canvas_renderMetal]]
+
+**On Vulkan, a frame counts as drawn only when every submit and wait it depends on
+succeeded.** Each `vkQueueSubmit` and each `vkQueueWaitIdle` (and the present's
+`vkQueuePresentKHR`) answers a `VkResult`, a C `int`, which is sign-extended from its
+low word and tested. Any answer but `VK_SUCCESS` (0) on the readback path — or any
+but `VK_SUCCESS` and `VK_SUBOPTIMAL_KHR` from the present — means the target was
+written in part or not at all: the readback answers FALSE, as it does when an entry
+point is missing, and `__canvas_renderVulkan` declines the frame, so it is drawn in
+software and is not counted in `gpuFrames=`; the direct present answers FALSE, gives
+up its image, and the frame is tried again down the readback path.
+[[src/codegen/runtime/canvas/vulkan/calls.rs:emit_require_success]]
 [[src/codegen/runtime/canvas/vulkan/draw_scene/finish.rs:emit_finish_frame]]
+[[src/codegen/runtime/canvas/vulkan/present/submit.rs:emit_submit_and_present]]
+[[src/codegen/builtins/canvas/func_metal_draw.rs:lower_vulkan_draw_scene]]
+[[src/codegen/builtins/canvas/helper_render/gpu_passes.rs:__canvas_renderVulkan]]
 
 **No scene size is a limit on a GPU backend: a frame that does not fit the frame buffer
 is drawn in passes.** Every per-item payload travels in one frame buffer whose regions
@@ -517,10 +530,10 @@ Metal every pass renders into the offscreen target and only the last takes the
 window's drawable, copies the target into it and presents; on Vulkan the acquired
 image is drawn into by every pass and reaches the window only through the one
 `vkQueuePresentKHR` of the last. A pass that fails (on Metal, a command buffer that
-did not complete; on Vulkan's present path, a submit or present the driver refused,
-which also gives up the held image) fails the frame: a direct present then draws the
-frame again down the readback path from its first pass, and a failed readback pass on
-Metal makes the frame a software frame. `blocks=`, `draws=` and `gpuFrames=` on the
+did not complete; on Vulkan, a submit, wait or present the driver refused, which on
+the present path also gives up the held image) fails the frame: a direct present then
+draws the frame again down the readback path from its first pass, and a failed
+readback pass makes the frame a software frame. `blocks=`, `draws=` and `gpuFrames=` on the
 stats line describe the frame, not its passes.
 [[src/codegen/runtime/canvas/scene_layout.rs:CANVAS_DRAW_PASS_WORD]]
 [[src/codegen/builtins/canvas/helper_render/gpu_passes.rs:__canvas_renderMetal]]

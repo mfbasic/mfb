@@ -601,15 +601,22 @@ FUNC __canvas_renderVulkan(width AS Integer, height AS Integer) AS Boolean
   LET buffer AS List OF Byte = canvas::newSurface(width, height)
   ' plan-116-H: the BLOCK list, not the software walk's offsets. A shared group appears
   ' once in it; `__CANVAS_DRAWS` says who draws which slice and at what offset.
+  ' bug-1086: FALSE is a pass the GPU did not draw (a submit or wait reported an
+  ' error), so the frame is declined and drawn in software, as `__canvas_renderMetal`
+  ' does for bug-1024.
   IF passes = 1 THEN
-    canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_DRAW_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_DRAWS)
+    IF NOT canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_DRAW_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_DRAWS) THEN
+      RETURN FALSE
+    END IF
   ELSE
     ' Walked here for the reason `__canvas_renderMetal` gives.
     __canvas_passBegin()
     MUT more AS Boolean = TRUE
     WHILE more
       more = __canvas_passNext()
-      canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_PASS_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_PASS_DRAWS)
+      IF NOT canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_PASS_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_PASS_DRAWS) THEN
+        RETURN FALSE
+      END IF
     END WHILE
   END IF
   ' Damage mode only -- see `__canvas_renderScene`: a whole-frame copy otherwise paid

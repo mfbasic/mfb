@@ -369,6 +369,17 @@ pub(super) fn emit_addr_arg(
     ));
 }
 
+/// Leave for `failed` unless the call just made answered `VK_SUCCESS` (bug-1086).
+///
+/// A `VkResult` is a C `int`: the 64-bit result register's upper half is unspecified
+/// (AAPCS64 says so outright), so the word is sign-extended before the test, or a
+/// successful call could read as an error and an error as success.
+pub(super) fn emit_require_success(builder: &mut CodeBuilder, failed: &str) {
+    builder.emit(abi::sign_extend_word(abi::c_return(0), abi::c_return(0)));
+    builder.emit(abi::compare_immediate(abi::c_return(0), "0"));
+    builder.emit(abi::branch_ne(failed));
+}
+
 pub(super) fn emit_call_fn(builder: &mut CodeBuilder, off_fn: usize) {
     let callee = builder.temporary_vreg();
     builder.emit(abi::load_u64(&callee, abi::stack_pointer(), off_fn));
