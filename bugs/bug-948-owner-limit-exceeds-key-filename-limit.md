@@ -85,3 +85,10 @@ out (`store::create_challenge` validates too). Owner choice: (a) lower the limit
 existing accounts able to authenticate (they still cannot rotate), or (b) keep 255 and change the key-store file naming
 for long owners (e.g. a hash of the owner in the file name), which fixes register AND rotate for everyone. Independent
 of the choice: a registration that fails part-way leaves `.auth.*` files behind.
+
+## Owner ruling (2026-11-07)
+
+`OWNER_LIMIT` becomes 100 bytes, in the one validation the client and the server share (`wire/src/validation.rs`).
+No backward compatibility: existing owners longer than 100 bytes are not supported (registration, challenge and every
+owner-validated request refuse them with the ordinary invalid-owner error). Still part of this bug: a registration that
+fails part-way leaves no `.auth.*` (or any) key files behind. Spec and man state the 100-byte limit.
