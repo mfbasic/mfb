@@ -26,6 +26,7 @@ fn json_covers_every_op_and_value() {
         loc: loc(),
         file: String::new(),
         explicit_type: false,
+        resource: false,
     }];
     let json = project.to_json();
     // Every op label appears.

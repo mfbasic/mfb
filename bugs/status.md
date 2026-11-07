@@ -57,7 +57,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1031   | LOW      | `RES` on a non-resource type is not refused at the top level or on a return type (a record field that also carries `STATE` is now refused, as `TYPE_STATE_REQUIRES_RESOURCE`) |
 | [ ]  | 1330   | LOW      | a resource bound with `LET` at the top level, or returned through a bare `AS <resource>`, is not refused (`TYPE_RESOURCE_REQUIRES_RES`) |
 | [ ]  | 1331   | LOW      | `collections::reduce`/`reduceRight` never close the resource of a superseded resource-union accumulator (descriptor leak, 112 B record per step) |
 

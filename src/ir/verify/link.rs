@@ -235,6 +235,14 @@ impl TypeEnv {
                 );
             }
         }
+        // bug-1031: a native `AS RES T` return is a `RES` position like any other.
+        self.locate(file, spans.line);
+        self.check_res_marker(
+            function.return_resource,
+            &function.return_type,
+            &format!("Native function `{}` return is marked `RES`", function.name),
+            "drop the `RES`.",
+        );
         if is_c_abi_type(&function.return_type) {
             self.locate(file, spans.line);
             self.emit(

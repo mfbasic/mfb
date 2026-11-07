@@ -240,19 +240,12 @@ impl TypeEnv {
                                     "binding `{name}` holds resource `{base}`; bind it with `RES`, not `LET`/`MUT`."
                                 ),
                             );
-                        } else if is_res_declared
-                            && !is_resource
-                            && self.provably_data_type(&base_type)
-                        {
-                            // Only a POSITIVELY known data type rejects: an
-                            // unknown name may be an external package's
-                            // resource (e.g. sqlite3's Db), which the source
-                            // lowering has no table for.
-                            self.emit(
-                                "TYPE_RES_REQUIRES_RESOURCE",
-                                format!(
-                                    "binding `{name}` is declared `RES` but `{base}` is not a resource type; use `LET`/`MUT`."
-                                ),
+                        } else {
+                            self.check_res_marker(
+                                is_res_declared,
+                                &base_type,
+                                &format!("binding `{name}` is declared `RES`"),
+                                "use `LET`/`MUT`.",
                             );
                         }
                     }

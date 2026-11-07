@@ -283,6 +283,7 @@ fn union_converter(
         file: context.current_file.clone(),
         loc,
         resource_owners: HashMap::new(),
+        return_resource: false,
     });
     name
 }
@@ -430,6 +431,7 @@ fn omitted_field_default(
                 file: context.current_file.clone(),
                 loc,
                 resource_owners: HashMap::new(),
+                return_resource: false,
             });
             name
         }

@@ -115,6 +115,7 @@ fn fn_named(name: &str, body: Vec<IrOp>) -> IrFunction {
         file: "src/main.mfb".to_string(),
         resource_owners: HashMap::new(),
         loc: IrSourceLoc::default(),
+        return_resource: false,
     }
 }
 
@@ -261,6 +262,7 @@ fn package_bindings_initialize_dependencies_first() {
             loc: crate::ir::IrSourceLoc { line: 1, column: 1 },
             file: String::new(),
             explicit_type: true,
+            resource: false,
         }
     }
     fn set(names: &[&str]) -> HashSet<String> {
@@ -335,6 +337,7 @@ fn builtin_bindings_initialize_first() {
             loc: crate::ir::IrSourceLoc { line: 1, column: 1 },
             file: String::new(),
             explicit_type: true,
+            resource: false,
         }
     }
     let private = crate::internal_name::mangle_private(
@@ -388,6 +391,7 @@ fn a_package_s_builtin_bindings_initialize_first() {
             loc: crate::ir::IrSourceLoc { line: 1, column: 1 },
             file: String::new(),
             explicit_type: true,
+            resource: false,
         }
     }
     let private = format!(
@@ -646,6 +650,7 @@ fn json_binding_and_param_null_value_and_default() {
         loc: IrSourceLoc::default(),
         file: String::new(),
         explicit_type: false,
+        resource: false,
     });
     project.functions[0].params.push(IrParam {
         name: "p".to_string(),

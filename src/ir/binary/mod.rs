@@ -428,6 +428,8 @@ fn decode_binding(r: &mut IrReader) -> Result<IrBinding, String> {
         loc: get_loc(r)?,
         file: r.string()?,
         explicit_type: r.bool()?,
+        // bug-1031: the `RES` marker is a source-checker input, not encoded.
+        resource: false,
     })
 }
 
@@ -586,6 +588,8 @@ fn decode_function(r: &mut IrReader) -> Result<IrFunction, String> {
         file: r.string()?,
         loc: get_loc(r)?,
         resource_owners: decode_resource_owners(r)?,
+        // bug-1031: the `RES` marker is a source-checker input, not encoded.
+        return_resource: false,
     })
 }
 

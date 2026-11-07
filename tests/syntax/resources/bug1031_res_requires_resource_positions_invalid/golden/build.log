@@ -1,0 +1,80 @@
+$ mfb build -ast -ir tests/syntax/resources/bug1031_res_requires_resource_positions_invalid
+  30 | END FUNC
+  31 | 
+  32 | FUNC makeState() AS RES Integer STATE Cur       ' BAD: a return with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:32 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               FUNC `makeState` return attaches `STATE Cur` to `Integer`, which is not a resource; remove the STATE clause.
+  26 | END FUNC
+  27 | 
+  28 | FUNC make() AS RES Integer                      ' BAD: a return
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:28 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Function `make` return is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  30 | END FUNC
+  31 | 
+  32 | FUNC makeState() AS RES Integer STATE Cur       ' BAD: a return with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:32 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Function `makeState` return is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  36 | FUNC main AS Integer
+  37 |   RES f AS fs::File = opens()                   ' OK
+  38 |   RES n AS Integer = 2                          ' BAD: a local binding
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:38 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               binding `n` is declared `RES` but `Integer` is not a resource type; use `LET`/`MUT`.
+  37 |   RES f AS fs::File = opens()                   ' OK
+  38 |   RES n AS Integer = 2                          ' BAD: a local binding
+  39 |   LET xs AS List OF RES Integer = [3]           ' BAD: a collection element
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:39 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Collection element is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  38 |   RES n AS Integer = 2                          ' BAD: a local binding
+  39 |   LET xs AS List OF RES Integer = [3]           ' BAD: a collection element
+  40 |   LET ys AS List OF RES Integer STATE Cur = []  ' BAD: a collection element with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:40 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Collection element is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  38 |   RES n AS Integer = 2                          ' BAD: a local binding
+  39 |   LET xs AS List OF RES Integer = [3]           ' BAD: a collection element
+  40 |   LET ys AS List OF RES Integer STATE Cur = []  ' BAD: a collection element with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:40 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               binding `ys` attaches `STATE Cur` to `Integer`, which is not a resource; remove the STATE clause.
+  19 | 
+  20 | RES file AS fs::File = fs::createTempFile()    ' OK
+  21 | RES top AS Integer = 1                          ' BAD: a top-level binding
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:21 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               binding `top` is declared `RES` but `Integer` is not a resource type; use `LET`/`MUT`.
+  20 | RES file AS fs::File = fs::createTempFile()    ' OK
+  21 | RES top AS Integer = 1                          ' BAD: a top-level binding
+  22 | RES topState AS Integer STATE Cur = 1           ' BAD: a top-level binding with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:22 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               binding `topState` is declared `RES` but `Integer` is not a resource type; use `LET`/`MUT`.
+  20 | RES file AS fs::File = fs::createTempFile()    ' OK
+  21 | RES top AS Integer = 1                          ' BAD: a top-level binding
+  22 | RES topState AS Integer STATE Cur = 1           ' BAD: a top-level binding with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:22 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               binding `topState` attaches `STATE Cur` to `Integer`, which is not a resource; remove the STATE clause.
+  14 | TYPE Holder
+  15 |   ok AS RES fs::File STATE Cur                  ' OK
+  16 |   plain AS RES Integer                          ' BAD: a record field
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:16 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Record `Holder` field `plain` is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  15 |   ok AS RES fs::File STATE Cur                  ' OK
+  16 |   plain AS RES Integer                          ' BAD: a record field
+  17 |   field AS RES Integer STATE Cur                ' BAD: a record field with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:17 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Record `Holder` field `field` is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  15 |   ok AS RES fs::File STATE Cur                  ' OK
+  16 |   plain AS RES Integer                          ' BAD: a record field
+  17 |   field AS RES Integer STATE Cur                ' BAD: a record field with STATE
+     | ^
+tests/syntax/resources/bug1031_res_requires_resource_positions_invalid/src/main.mfb:17 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               Record `Holder` field `field` attaches `STATE Cur` to `Integer`, which is not a resource; remove the STATE clause.
+[exit 1]

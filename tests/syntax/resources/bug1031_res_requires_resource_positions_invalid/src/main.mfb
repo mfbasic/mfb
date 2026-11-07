@@ -1,0 +1,43 @@
+' bug-1031: `RES` on a type that is provably not a resource is refused with
+' TYPE_RES_REQUIRES_RESOURCE at every position `RES` can be written, by one
+' check. Every line marked BAD reports it once; a `STATE` clause on the same
+' line also reports TYPE_STATE_REQUIRES_RESOURCE for the clause (bug-998).
+'
+' The lines marked OK are the contrast: the same marker on a resource.
+IMPORT fs
+IMPORT io
+
+TYPE Cur
+  n AS Integer
+END TYPE
+
+TYPE Holder
+  ok AS RES fs::File STATE Cur                  ' OK
+  plain AS RES Integer                          ' BAD: a record field
+  field AS RES Integer STATE Cur                ' BAD: a record field with STATE
+END TYPE
+
+RES file AS fs::File = fs::createTempFile()    ' OK
+RES top AS Integer = 1                          ' BAD: a top-level binding
+RES topState AS Integer STATE Cur = 1           ' BAD: a top-level binding with STATE
+
+FUNC opens() AS RES fs::File                    ' OK
+  RETURN fs::createTempFile()
+END FUNC
+
+FUNC make() AS RES Integer                      ' BAD: a return
+  RETURN 1
+END FUNC
+
+FUNC makeState() AS RES Integer STATE Cur       ' BAD: a return with STATE
+  RETURN 1
+END FUNC
+
+FUNC main AS Integer
+  RES f AS fs::File = opens()                   ' OK
+  RES n AS Integer = 2                          ' BAD: a local binding
+  LET xs AS List OF RES Integer = [3]           ' BAD: a collection element
+  LET ys AS List OF RES Integer STATE Cur = []  ' BAD: a collection element with STATE
+  io::print(toString(top + make() + n + len(xs) + len(ys)))
+  RETURN 0
+END FUNC

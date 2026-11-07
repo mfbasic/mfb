@@ -55,6 +55,7 @@ fn fn_body(name: &str, body: Vec<IrOp>) -> IrFunction {
         file: "src/main.mfb".to_string(),
         resource_owners: HashMap::new(),
         loc: loc(),
+        return_resource: false,
     }
 }
 
@@ -475,6 +476,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             loc: loc(),
             file: "src/main.mfb".to_string(),
             explicit_type: true,
+            resource: false,
         }],
         types: vec![
             IrType {
@@ -569,6 +571,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             file: "src/main.mfb".to_string(),
             resource_owners,
             loc: loc(),
+            return_resource: false,
         }],
         native_resources: vec![IrNativeResource {
             name: "Db".to_string(),

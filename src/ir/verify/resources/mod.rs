@@ -901,16 +901,51 @@ impl TypeEnv {
                     "{subject} type `{inner_name}` is a resource; mark it `RES` (e.g. {example}), not a bare resource type."
                 ),
             );
-        } else if is_res_marked && !is_resource && self.provably_data_type(inner) {
-            self.emit(
-                "TYPE_RES_REQUIRES_RESOURCE",
-                format!(
-                    "{subject} is marked `RES` but `{inner_name}` is not a resource type; drop the `RES`."
-                ),
+        } else {
+            self.check_res_marker(
+                is_res_marked,
+                inner,
+                &format!("{subject} is marked `RES`"),
+                "drop the `RES`.",
             );
         }
         // Nested collections (`List OF List OF RES File`).
         self.check_collection_res_axis(inner);
+    }
+
+    /// `RES` marks only a resource: `TYPE_RES_REQUIRES_RESOURCE` (§15.6) when
+    /// `marked` and `type_` is provably data.
+    ///
+    /// The one decision for every position `RES` can be written — a local or
+    /// top-level binding, a function's return, a record field (with or without a
+    /// `STATE` clause), a collection element or map value (bug-1031: the
+    /// top-level, return and `STATE`-field positions never reached it). The
+    /// question is about the type the marker marks, so a `STATE` clause riding it
+    /// is not part of it: `RES Integer STATE Cur` marks `Integer`. Only a
+    /// POSITIVELY known data type rejects: an unknown name may be an external
+    /// package's resource (e.g. sqlite3's `Db`), which the source lowering has no
+    /// table for. `subject` names the position ("binding `h` is declared
+    /// `RES`"), `remedy` the fix.
+    pub(super) fn check_res_marker(
+        &self,
+        marked: bool,
+        type_: &ParameterType,
+        subject: &str,
+        remedy: &str,
+    ) {
+        if !marked {
+            return;
+        }
+        let base = strip_res(type_).without_state();
+        if !self.is_resource_or_resource_union(&base) && self.provably_data_type(&base) {
+            self.emit(
+                "TYPE_RES_REQUIRES_RESOURCE",
+                format!(
+                    "{subject} but `{}` is not a resource type; {remedy}",
+                    base.name()
+                ),
+            );
+        }
     }
 
     // ===========================================================================

@@ -808,6 +808,7 @@ fn lower_expression_unwrapped(
                 file: context.current_file.clone(),
                 loc,
                 resource_owners: HashMap::new(),
+                return_resource: false,
             });
             let params = params.iter().map(lambda_param_type).collect::<Vec<_>>();
             // A lambda is never `ISOLATED`, matching the un-prefixed

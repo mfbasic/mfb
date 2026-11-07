@@ -17,6 +17,7 @@ mod members_captures_unions_and_operators;
 mod module_init_thread_start;
 mod named_loop_exits;
 mod package_path_rules;
+mod res_marker_positions;
 mod state_bindings_and_native_links;
 mod state_clause_positions;
 mod thread_send_planes;
@@ -184,6 +185,7 @@ fn binding(
         loc: IrSourceLoc::default(),
         file: "src/main.mfb".to_string(),
         explicit_type: explicit,
+        resource: false,
     }
 }
 
@@ -204,6 +206,7 @@ fn func_returns(name: &str, returns: &str, params: Vec<IrParam>, body: Vec<IrOp>
         file: "src/main.mfb".to_string(),
         resource_owners: HashMap::new(),
         loc: IrSourceLoc::default(),
+        return_resource: false,
     }
 }
 

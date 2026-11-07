@@ -345,6 +345,12 @@ fn collect_diagnostics_with(
         // needs the RES element marking like any collection declaration).
         if !function.name.starts_with('$') {
             env.current_line.set(function.loc.line);
+            env.check_res_marker(
+                function.return_resource,
+                &function.returns,
+                &format!("Function `{}` return is marked `RES`", function.name),
+                "drop the `RES`.",
+            );
             env.check_collection_res_axis(&resource_base_type(&function.returns));
             env.check_return_state_declaration(function);
             env.check_thread_sendability(&function.returns.without_state());
@@ -549,6 +555,12 @@ fn collect_diagnostics_with(
         env.current_package.replace(binding.package.clone());
         env.current_line.set(binding.loc.line);
         let binding_type = &binding.type_;
+        env.check_res_marker(
+            binding.resource,
+            binding_type,
+            &format!("binding `{}` is declared `RES`", binding.name),
+            "use `LET`/`MUT`.",
+        );
         if binding.explicit_type {
             env.check_map_key_comparable(binding_type);
             env.check_collection_res_axis(&resource_base_type(binding_type));

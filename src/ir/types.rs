@@ -42,6 +42,11 @@ pub(crate) struct IrBinding {
     // Whether `type_` came from an explicit `AS T` annotation; only then is the
     // binding subject to `TYPE_BINDING_MISMATCH` (plan-20-Z).
     pub(crate) explicit_type: bool,
+    // Whether the binding was declared with `RES` (bug-1031). `type_` is the bare
+    // type, so this is the only record of the marker `ir::verify` holds to
+    // `TYPE_RES_REQUIRES_RESOURCE`. A checker input only: neither the IR JSON nor
+    // the `.mfp` encoding carries it, so a decoded binding reads `false`.
+    pub(crate) resource: bool,
 }
 
 #[derive(Clone)]
@@ -315,4 +320,9 @@ pub(crate) struct IrFunction {
     // its own scope, an outer collection's scope (runtime owned-list), or out via
     // a returned collection. Absent names are `Local`.
     pub(crate) resource_owners: HashMap<String, crate::ir::resource_escape::ResOwner>,
+    // Whether the return type was declared `AS RES T` (bug-1031). `returns` is the
+    // bare type, so this is the only record of the marker `ir::verify` holds to
+    // `TYPE_RES_REQUIRES_RESOURCE`. A checker input only, like
+    // `IrBinding::resource`: not in the IR JSON or the `.mfp`.
+    pub(crate) return_resource: bool,
 }

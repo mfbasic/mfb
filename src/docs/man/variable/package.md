@@ -230,6 +230,9 @@ payload is the one exception, and it has its own form; see below.
 An open file, socket, or audio stream is not a value you can copy — there is
 one real open thing behind it. Those are bound with `RES` instead of `LET` or
 `MUT`, and a second name for one is an **alias**: two names, one open thing.
+`RES` marks only such a handle: writing it on a plain value — `RES n AS
+Integer`, a function `AS RES Integer`, a field or a list element `RES String` —
+is refused (`TYPE_RES_REQUIRES_RESOURCE`) wherever it is written.
 
 Because it is an alias and not a copy, handing a handle to a call and using it
 afterwards works exactly as you would hope:
