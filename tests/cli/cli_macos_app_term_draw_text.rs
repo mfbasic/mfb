@@ -437,3 +437,63 @@ fn macos_app_write_string_keeps_its_own_walk() {
         "{WRITE_STRING_SYMBOL} must still test for '\\n'"
     );
 }
+
+const DRAW_GLYPH_SYMBOL: &str = "_mfb_macapp_term_drawGlyph";
+
+/// bug-1118: `mfb man term drawGlyph` says a wide glyph in the last column has its
+/// first cell on the surface, as the console and the Linux GTK backend draw it.
+/// The macOS IMP (`TermView mfbDrawGlyph:`) dropped it: before stamping anything
+/// it tested `col + 1 >= cols` and left. The window cannot be read back headlessly
+/// (see the file doc), so this pins the emitted IMP: no exit before the glyph is
+/// stored may be taken on `col + 1` reaching the edge — only the trailing cell's
+/// stamp may be skipped there. (The fix was checked in a real `--app` window.)
+#[test]
+fn macos_app_draw_glyph_stamps_a_wide_glyph_in_the_last_column() {
+    let functions = app_ncode_functions(
+        "bug1118_wide_last_column",
+        "IMPORT term\n\nFUNC main() AS Nothing\n  term::on()\n  \
+         term::drawGlyph(0, term::terminalSize().columns - 1, 23383)\n  \
+         term::sync()\n  term::off()\nEND FUNC\n",
+    );
+    let body = functions
+        .get(DRAW_GLYPH_SYMBOL)
+        .unwrap_or_else(|| panic!("premise: {DRAW_GLYPH_SYMBOL} is emitted"));
+    // The exit: the first `cbz` (no TermView state) leaves through it.
+    let exit = body
+        .iter()
+        .find(|instruction| op(instruction) == "cbz")
+        .map(|instruction| field(instruction, "target").to_string())
+        .expect("premise: the IMP leaves early through a `cbz`");
+    // The glyph register: the one the width lookup compares with 0x110000.
+    let limit = body
+        .iter()
+        .position(|instruction| {
+            op(instruction) == "mov_imm" && field(instruction, "value") == "1114112"
+        })
+        .expect("premise: the width lookup bounds the glyph by 0x110000");
+    assert_eq!(op(&body[limit + 1]), "cmp", "premise: the bound is a `cmp`");
+    let glyph = field(&body[limit + 1], "lhs").to_string();
+    // The primary cell's glyph store.
+    let store = body
+        .iter()
+        .position(|instruction| {
+            op(instruction) == "str_u32"
+                && field(instruction, "src") == glyph
+                && field(instruction, "offset") == "0"
+        })
+        .expect("premise: the glyph is stored into its cell");
+    for index in 2..store {
+        let (add, cmp, branch) = (&body[index - 2], &body[index - 1], &body[index]);
+        let edge_test = op(add) == "add_imm"
+            && field(add, "imm") == "1"
+            && op(cmp) == "cmp"
+            && field(cmp, "lhs") == field(add, "dst")
+            && is_conditional_branch(branch)
+            && field(branch, "target") == exit;
+        assert!(
+            !edge_test,
+            "{DRAW_GLYPH_SYMBOL} leaves on `col + 1` reaching the edge (instruction {index}) \
+             before it stores the glyph, so a wide glyph in the last column is dropped"
+        );
+    }
+}

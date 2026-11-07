@@ -798,7 +798,14 @@ pooled cluster via `stringWithCharacters:length:` from the cell's EGC pool slot
 rather than straddling the right edge), advances `col += width`, and pools a
 multi-scalar cluster (`getCharacters:range:` into the pool slot). The draw helpers
 `mfbDrawGlyph:`/`mfbDrawText:` are width/cluster-aware, and box/line/fill clear the
-orphaned half of an overwritten wide glyph. `setFrameSize:` (resize) and
+orphaned half of an overwritten wide glyph. At the right edge the two differ, as on
+the console and GTK: the shared stamp clips a wide cluster in the last column to its
+first cell (the primary is stamped width 2, the `WIDE_TRAIL` has no cell and is not
+written), which is what `drawGlyph` shows; `drawText`'s walk drops a wide cluster
+with one column left and ends the run before it reaches the stamp (bug-1118).
+`drawRect:` draws a cell's glyph at its origin unclipped, so the clipped half of such
+a glyph lands in any slack between the grid and the view's right edge.
+[[src/target/macos_aarch64/app/term_view.rs:app_stamp_cluster]] `setFrameSize:` (resize) and
 `term_scroll` carry the pool slots in lockstep with the cells. The whole
 width/table path is gated on `uses_term`, so a non-term app never embeds the
 ~1.5 MB utf8proc table.

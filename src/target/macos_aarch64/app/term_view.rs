@@ -2211,8 +2211,8 @@ fn app_clear_wide_pair(asm: &mut Asm, ctx: &AppStampCtx, row: Reg, col: Reg, tag
 /// (1 or 2) — the caller looks it up (from the base scalar, so a pooled-tag `glyph`
 /// still gets the right width). Clears any wide glyph it overwrites, stamps the
 /// primary at `(row,col)` with `w`, and for a width-2 cluster stamps a `WIDE_TRAIL` in
-/// the next cell (dropping the whole cluster if it would straddle the right edge).
-/// Branches to `skip` when off-grid or clipped. Mirrors the console C
+/// the next cell when there is one (in the last column the cluster is clipped to its
+/// first cell, bug-1118). Branches to `skip` when the primary cell is off-grid. Mirrors the console C
 /// `emit_draw_glyph`/`emit_draw_text` contract.
 #[allow(clippy::too_many_arguments)]
 fn app_stamp_cluster(
@@ -2234,13 +2234,6 @@ fn app_stamp_cluster(
     asm.push(abi::branch_lt(skip));
     asm.push(abi::compare_registers(col, ctx.cols));
     asm.push(abi::branch_ge(skip));
-    // A wide cluster needs col+1 on the grid, else it is dropped (never split).
-    asm.push(abi::compare_immediate(w, "2"));
-    asm.push(abi::branch_ne(&format!("{tag}_narrow")));
-    asm.push(abi::add_immediate(ctx.tmp, col, 1));
-    asm.push(abi::compare_registers(ctx.tmp, ctx.cols));
-    asm.push(abi::branch_ge(skip));
-    asm.push(abi::label(&format!("{tag}_narrow")));
     // Clear a wide glyph already sitting on the primary cell, then stamp.
     app_clear_wide_pair(asm, ctx, row, col, &format!("{tag}_pc0"));
     asm.push(abi::multiply_registers(ctx.idx, row, ctx.cols));
@@ -2251,6 +2244,13 @@ fn app_stamp_cluster(
     asm.push(abi::store_u8(w, ctx.cell, CELL_WIDTH_OFFSET)); // real width
     asm.push(abi::compare_immediate(w, "2"));
     asm.push(abi::branch_ne(&done));
+    // bug-1118: a wide cluster in the last column is clipped at the surface edge —
+    // its first cell is drawn, its trailing sentinel has no cell to go in — as the
+    // console and GTK stamps clip it. Dropping it at the edge is `drawText`'s rule
+    // for its run, applied by its walk before it calls this.
+    asm.push(abi::add_immediate(ctx.pos, col, 1));
+    asm.push(abi::compare_registers(ctx.pos, ctx.cols));
+    asm.push(abi::branch_ge(&done));
     // Wide: clear + stamp the trailing sentinel in the next cell.
     asm.push(abi::add_immediate(ctx.pos, col, 1));
     app_clear_wide_pair(asm, ctx, row, ctx.pos, &format!("{tag}_pc1"));
@@ -2911,7 +2911,17 @@ pub(super) fn emit_term_draw_text_helper(uses_term: bool) -> CodeFunction {
     // Left of the grid: skip the stamp but keep advancing.
     asm.push(abi::compare_immediate(col, "0"));
     asm.push(abi::branch_lt("dt_after_stamp"));
-    asm.push(abi::load_u64(width, abi::stack_pointer(), off_w)); // reload (pool clobbered it)
+    // Reload the width (the pool clobbered it). A wide cluster with one column left
+    // is dropped and ends the run: a clipped run never splits a wide glyph across
+    // the edge (`mfb man term drawText`). `drawGlyph` instead clips it to its first
+    // cell, which the stamp does (bug-1118).
+    asm.push(abi::load_u64(width, abi::stack_pointer(), off_w));
+    asm.push(abi::compare_immediate(width, "2"));
+    asm.push(abi::branch_ne("dt_fits"));
+    asm.push(abi::add_immediate(ctx.tmp, col, 1));
+    asm.push(abi::compare_registers(ctx.tmp, cols));
+    asm.push(abi::branch_ge("dt_done"));
+    asm.push(abi::label("dt_fits"));
     asm.push(abi::load_u64(y, state, TV_TEXT_Y_OFFSET));
     app_stamp_cluster(&mut asm, &ctx, y, col, cp, width, "dt_s", "dt_done");
     asm.push(abi::label("dt_after_stamp"));
