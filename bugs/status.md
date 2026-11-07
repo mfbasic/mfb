@@ -255,6 +255,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 850    | MED      | `mfb audit` exits 3 with spurious errors on any project that uses an imported package's exported types or globals, so `EXPORT MUT` is never surfaced |
 | [ ]  | 919    | MED      | `mfb audit` exits 0 with `errors: 0` for a program that does not type-check |
 | [ ]  | 941    | MED      | `mfb audit --locked` always fails a project with no registry dependencies, the state where `pkg update` deletes `mfb.lock` (after 925) |
+| [ ]  | 1310   | MED      | `mfb audit` cannot audit a project with a source-directory dependency: exit 3 without a stale `.mfp`, `AUDIT-DEP-MISSING` with one (owner decision: report model, and keeping the nested build off audit's stdout) |
 
 ## Formatter
 
