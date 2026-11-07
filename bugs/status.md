@@ -252,7 +252,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 918    | SECURITY | `mfb audit` misses `AUDIT-TLS-RELAXED-TRUST` when `allowSelfSigned` is passed positionally |
-| [ ]  | 941    | MED      | `mfb audit --locked` always fails a project with no registry dependencies, the state where `pkg update` deletes `mfb.lock` (after 925) |
 | [ ]  | 1310   | MED      | `mfb audit` cannot audit a project with a source-directory dependency: exit 3 without a stale `.mfp`, `AUDIT-DEP-MISSING` with one (owner decision: report model, and keeping the nested build off audit's stdout) |
 
 ## Formatter

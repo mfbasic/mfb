@@ -54,7 +54,7 @@ The exit status says whether the report found a problem:
 | Option | Description |
 | --- | --- |
 | `--format <type>` | `text` (default) or `json`. `--format=json` also works. |
-| `--locked` | Treat a missing or out-of-date `mfb.lock` as an `error` finding instead of a `warning`. |
+| `--locked` | Treat a missing or out-of-date `mfb.lock` as an `error` finding instead of a `warning`. A project with no registry dependencies needs no `mfb.lock`, so a missing one is not reported. |
 
 ## Parameters
 

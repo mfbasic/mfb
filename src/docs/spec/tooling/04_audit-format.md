@@ -28,7 +28,7 @@ mfb audit [--format text|json] [--locked] [path]
 | `--format text` | Human-readable text report (default) |
 | `--format json` | The `mfb.audit.v1` JSON document |
 | `--format=VALUE` | Same as `--format VALUE` |
-| `--locked` | Treat a missing/stale lockfile as an error, not a warning |
+| `--locked` | Treat a stale lockfile, or a missing one the project needs (it declares a registry dependency), as an error, not a warning |
 | `path` | Project directory (at most one; defaults to `.`) |
 
 Unknown `-`-prefixed options, a missing/invalid `--format` value, or a second
@@ -203,7 +203,7 @@ Category rank (lower sorts first):[[src/audit/report.rs:category_rank]]
 
 | Code | Category | Severity | When emitted |
 |---|---|---|---|
-| `AUDIT-LOCK-MISSING` | lockfile | error | `--locked` set but `mfb.lock` absent |
+| `AUDIT-LOCK-MISSING` | lockfile | error | `--locked` set, the project declares a registry dependency, and `mfb.lock` is absent |
 | `AUDIT-LOCK-STALE` | lockfile | error if `--locked`, else warning | lockfile present but `projectHash` mismatches `project.json` packages |
 | `AUDIT-LOCK-MALFORMED` | lockfile | error if `--locked`, else warning | lockfile present but unreadable or not a JSON object, so `projectHash` cannot be verified |
 | `AUDIT-DEP-MISSING` | dependency | error | declared package not installed under `packages/` |

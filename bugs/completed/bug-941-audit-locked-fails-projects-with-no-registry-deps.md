@@ -1,12 +1,12 @@
 # bug-941: `mfb audit --locked` always fails a project with no registry dependencies, the state where `pkg update` deletes `mfb.lock`
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Footgun
 
-Status: Open
-Regression Test: `src/audit/collect/findings.rs` tests (`lockfile_findings`), plus an acceptance golden for `mfb audit --locked` on a fresh `mfb init` project
+Status: Fixed
+Regression Test: `src/audit/collect/findings/tests/mod.rs` `an_absent_lock_with_nothing_to_lock_is_no_finding_under_locked`, `src/audit/tests/exits.rs` `locked_without_a_lock_exits_zero_when_nothing_needs_locking`; acceptance fixture `tests/syntax/packages/audit-locked-missing` (a fresh `mfb init`-shaped project, `--locked`)
 
 **Owner decision (2026-10-05):** with zero registry dependencies, a missing `mfb.lock` raises no finding under
 `--locked`, and audit exits 0. A present lock is checked as today. A project that does declare
@@ -104,3 +104,28 @@ no lock is needed.
 - `03_lockfile.md` *`--locked` policy* table and `04_audit-format.md` row: the spec
   text changes with the fix.
 - `src/cli/resolve.rs:install` has the inverse inconsistency (filed as bug-925).
+
+## Fix (bug-staging-34)
+
+`is_registry_dependency` and `registry_dependency_count` moved from
+`src/cli/resolve/closure.rs` to `src/manifest/package.rs` (beside
+`project_package_dependency`), unchanged; the resolver imports them from there, and
+`src/audit/collect/findings.rs:lockfile_findings` raises `AUDIT-LOCK-MISSING` only when
+`registry_dependency_count(manifest) > 0`. One predicate, no second copy.
+
+- Tests: the two new tests above were RED with the predicate disabled and GREEN with it.
+  `lock_missing_when_required` and `src/audit/tests/exits.rs:an_error_finding_exits_one` used a
+  project with no registry dependency to stand for "a lock is required", which the owner
+  decision above disproves; each now declares one registry dependency
+  (`ada#shape`), keeping the behaviour they protect (missing required lock = error, exit 1).
+- CLI: `mfb init` + `mfb pkg update` + `mfb audit --locked` exits 0 with no `AUDIT-LOCK-*`
+  line (the pre-change binary exits 1).
+- Golden expected to move (not regenerated): `tests/syntax/packages/audit-locked-missing/golden/audit_locked_missing.audit`,
+  its `--locked` run. The fixture declares no packages, so `lockfile_findings` no longer
+  raises `AUDIT-LOCK-MISSING`: `errors: 1` -> `errors: 0`, the `Findings:` block with the
+  `AUDIT-LOCK-MISSING` line goes away, `[exit 1]` -> `[exit 0]`
+  (`scripts/test-accept.sh target/release/mfb /tmp/bs34a-accept2 'audit-*'`: that one mismatch,
+  the other 9 pass).
+- Spec: `03_lockfile.md` (presence table, `--locked` policy table, the shared predicate) and
+  `04_audit-format.md` (`--locked` row, `AUDIT-LOCK-MISSING` row); man `tooling/audit.md`
+  `--locked` row.

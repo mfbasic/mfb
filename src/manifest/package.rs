@@ -965,6 +965,52 @@ fn package_dependencies(
         .collect()
 }
 
+/// Is this dependency a **registry** resolution node?
+///
+/// Two conditions, and both matter:
+///
+/// - The ident must be `<owner>#<package>`. A bare name has no registry
+///   coordinates to look up.
+/// - The source must not be a `file://` URL. **This is the plan-60-C §5 fix.**
+///   `add_package_from_file` copies the ident out of the `.mfp` *header*
+///   (`add_package_from_file` in `src/cli/pkg/add.rs`), not out of the URL, so a package that was published
+///   and then added by file carries a registry-shaped ident. Keying only on the
+///   ident therefore admitted it as a resolver node, and `mfb pkg update`
+///   silently replaced the user's local file with whatever version the registry
+///   currently served — a different package than the one they added, with no
+///   diagnostic. See `spike_file_added_package_with_registry_ident_survives_update`
+///   in `tests/repo_acceptance.rs` for the reproduction.
+///
+/// A `file://` dependency still contributes to `projectHash`, so it still
+/// requires the lock rewrite; it is simply not something the resolver selects.
+///
+/// **Single source of truth on purpose.** `resolve()`'s seeding,
+/// `registry_dependency_count` and audit's lockfile findings must agree exactly: if they drift,
+/// `apply_manifest_change` either calls `resolve()` on a set it will reject with
+/// "declares no registry dependencies to resolve", or takes the zero-dependency
+/// path while real dependencies still need locking.
+pub(crate) fn is_registry_dependency(dep: &ProjectPackageDependency) -> bool {
+    dep.ident.contains('#') && !dep.source.starts_with("file://")
+}
+
+/// How many registry dependencies does this manifest declare? See
+/// [`is_registry_dependency`] for what counts and why.
+///
+/// The one answer to "does this project need `mfb.lock`?" (bug-941): the
+/// lock-writing commands (`src/cli/resolve`) skip the lock when it is 0, and
+/// `mfb audit --locked` asks the same question before it calls an absent lock
+/// missing.
+pub(crate) fn registry_dependency_count(manifest: &HashMap<String, JsonValue>) -> usize {
+    manifest
+        .get("packages")
+        .and_then(|value| value.get::<Vec<JsonValue>>())
+        .into_iter()
+        .flatten()
+        .filter_map(project_package_dependency)
+        .filter(is_registry_dependency)
+        .count()
+}
+
 pub(crate) fn project_package_dependency(value: &JsonValue) -> Option<ProjectPackageDependency> {
     let package = value.get::<HashMap<String, JsonValue>>()?;
     // The shared name/ident/version/pin extraction, including the bug-195 name

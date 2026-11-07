@@ -6,7 +6,12 @@ pub(super) fn lockfile_findings(
     inputs: &AuditInputs,
     findings: &mut Vec<Finding>,
 ) {
-    if lockfile.locked && !lockfile.present {
+    // A project needs `mfb.lock` exactly when it declares registry
+    // dependencies — the same predicate the lock-writing commands use to skip
+    // (and delete) the lock (bug-941). Absent with nothing to lock is the
+    // correctly configured state, so `--locked` has nothing to report.
+    let needs_lock = crate::manifest::package::registry_dependency_count(inputs.manifest) > 0;
+    if lockfile.locked && !lockfile.present && needs_lock {
         findings.push(Finding {
             code: "AUDIT-LOCK-MISSING".to_string(),
             category: "lockfile".to_string(),
@@ -60,8 +65,6 @@ pub(super) fn lockfile_findings(
             package: None,
         });
     }
-
-    let _ = inputs;
 }
 
 pub(super) fn dependency_findings(dependencies: &[DependencyEntry], findings: &mut Vec<Finding>) {

@@ -86,13 +86,29 @@ fn an_unknown_argument_name_exits_three() {
     );
 }
 
-/// `--locked` without a lockfile is an error-severity finding: the report is
-/// printed and the audit exits 1.
+/// `--locked` without a lockfile, in a project that declares a registry
+/// dependency, is an error-severity finding: the report is printed and the
+/// audit exits 1.
 #[test]
 fn an_error_finding_exits_one() {
     assert_eq!(
-        audit_exit(CLEAN, "\"entry\": \"main\", ", true),
+        audit_exit(
+            CLEAN,
+            "\"entry\": \"main\", \"packages\": [{ \"name\": \"shape\", \"ident\": \
+             \"ada#shape\", \"version\": \"1.0.0\" }], ",
+            true
+        ),
         (1, Vec::new())
+    );
+}
+
+/// bug-941: a project with no registry dependency has nothing to lock, so
+/// `--locked` without `mfb.lock` raises no finding and the audit exits 0.
+#[test]
+fn locked_without_a_lock_exits_zero_when_nothing_needs_locking() {
+    assert_eq!(
+        audit_exit(CLEAN, "\"entry\": \"main\", ", true),
+        (0, Vec::new())
     );
 }
 
