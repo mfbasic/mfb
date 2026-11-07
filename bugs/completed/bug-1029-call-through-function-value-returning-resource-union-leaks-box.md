@@ -5,8 +5,8 @@ Effort: medium (1h–2h)
 Severity: LOW-MEDIUM
 Class: Correctness (memory leak)
 
-Status: Open
-Regression Test: (proposed) a `--debug` alloc/free test over the program below, asserting `live_bytes 0`
+Status: Fixed (bs35-agent-a)
+Regression Test: `rt_resource_union_box_owner::bug_1029_a_call_frees_the_box_it_returns_whatever_the_callee`
 
 `LET f = mkH` takes `mkH` (`FUNC mkH AS RES Handle`) as a function value, and `f()` is passed straight to a
 parameter. The union box that `f()` returns is never freed, and neither is the 112-byte tombstone of the closed file.
@@ -86,3 +86,30 @@ call, so a call through a function value gets no temporary. A builtin that retur
 same fail-closed path by that reading, but the builtin case was NOT measured; no repro was run for it.
 
 Found by the bug-1012 agent while fixing bug-1012 (batch 19).
+
+## Resolution (bs35-agent-a, 2026-11-07)
+
+- `pending_temps.rs:value_yields_fresh_union_box` decides a call from its result: every call node (`Call`,
+  `CallResult`, `RuntimeCall`) whose result type is a resource union yields a fresh box unless the result aliases a
+  live resource (`value_aliases_live_resource`: a borrowed `get`/`getOr`/`poll` element) or is another arena's
+  (`value_is_runtime_managed`). The named-function special case (`self.functions.get(target)`) is deleted.
+- The builtin case, measured (`--debug`, N=10, macOS aarch64, main = `/tmp/main-dbg-target/release/mfb`):
+  `which("x", collections::get(hs, 0))` and `getOr` were already balanced on main (alloc 52/52, 82/82);
+  `collections::reduce(hs, mkH(), pick)` over a one-element list leaked 16 B per call on main (alloc 112, free 102,
+  live 160). With the rule above alone, `reduce(empty, seed, f)` double-freed (`double_free_skips 10`): the native
+  fold returned the caller's seed box as its result. So `gen_memory.rs:lower_collection_reduce_impl` now keeps the
+  rule for a resource-union accumulator, as it already did for a block one: a superseded accumulator box it owns is
+  freed (box only), and a result still equal to the seed is a copy of the seed's box
+  (`emit_copy_resource_union_box`).
+- After: fnval N=10 alloc 42 free 42 live 0, N=20 82/82 live 0; get 52/52; getOr 82/82; reduce one-element
+  112/112, N=20 222/222; reduce over an empty list with a call seed 222/222 and a bound seed 192/192,
+  `double_free_skips 0`; reduce over three elements with `RETURN acc` 212/212 (main 212/182). A thread
+  resource-plane union fixture (`thread-transfer-union-stateless-rt`, `--debug`) reports identical counters on
+  both compilers.
+- Remaining, filed as bug-1331: a fold over more than one element whose reducer returns a new resource never closes
+  the superseded accumulators' resources (fd leak; same on main).
+- Spec `memory heap-values` ("Union", the statement bullet) states the call rule and the `reduce` rule.
+
+Expected golden moves: none. Only native code moves (a function-value/`RuntimeCall`/builtin call with a resource-
+union result now registers its box; `reduce`/`reduceRight` with a resource-union accumulator gains the box
+free/copy); `.ast`/`.ir`/`.run` goldens do not carry native code, and `--artifact collections` passed.

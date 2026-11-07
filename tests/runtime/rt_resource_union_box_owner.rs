@@ -721,3 +721,68 @@ fn a_trapped_binding_recovered_with_an_alias_owns_its_box() {
         48,
     );
 }
+
+/// bug-1029: the box a call hands back is the statement's whatever the callee is
+/// — a named function, a function value, or a builtin that folds through a
+/// callback (`collections::reduce`, whose result is the callback's box or a copy
+/// of its seed). A call through a function value leaked the 16 B box per call.
+#[test]
+fn bug_1029_a_call_frees_the_box_it_returns_whatever_the_callee() {
+    const MAKERS: &str = "FUNC mkH AS RES Handle\n\
+         \x20 RETURN openOne()\n\
+         END FUNC\n\
+         FUNC pick(acc AS Handle, h AS Handle) AS RES Handle\n\
+         \x20 RETURN mkH()\n\
+         END FUNC\n\
+         FUNC keep(acc AS Handle, h AS Handle) AS RES Handle\n\
+         \x20 RETURN acc\n\
+         END FUNC\n";
+    for (case, once) in [
+        (
+            "named",
+            "FUNC once() AS Integer\n\
+             \x20 RETURN which(\"x\", mkH())\n\
+             END FUNC\n",
+        ),
+        (
+            "function_value",
+            "FUNC once() AS Integer\n\
+             \x20 LET f = mkH\n\
+             \x20 RETURN which(\"x\", f())\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_one",
+            "FUNC once() AS Integer\n\
+             \x20 LET hs AS List OF RES Handle = [mkH()]\n\
+             \x20 RETURN which(\"x\", collections::reduce(hs, mkH(), pick))\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_empty_call_seed",
+            "FUNC once() AS Integer\n\
+             \x20 LET none AS List OF RES Handle = []\n\
+             \x20 RETURN which(\"x\", collections::reduce(none, mkH(), pick))\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_empty_bound_seed",
+            "FUNC once() AS Integer\n\
+             \x20 LET none AS List OF RES Handle = []\n\
+             \x20 RES seed AS Handle = mkH()\n\
+             \x20 LET n AS Integer = which(\"x\", collections::reduce(none, seed, pick))\n\
+             \x20 RETURN which(\"seed\", seed)\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_kept_accumulator",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES Handle = [mkH(), mkH(), mkH()]\n\
+             \x20 RES seed AS Handle = mkH()\n\
+             \x20 RETURN which(\"x\", collections::reduce(three, seed, keep))\n\
+             END FUNC\n",
+        ),
+    ] {
+        check(case, &format!("{MAKERS}{once}"), 1, 0);
+    }
+}

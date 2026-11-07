@@ -447,9 +447,17 @@ impl CodeBuilder<'_> {
         // through the ordinary owned-value drop; the `String` path keeps its own free.
         let acc_is_block = initial.type_ != ParameterType::String
             && (self.is_freeable_flat_value(&initial.type_) || self.owns_graph(&initial.type_));
+        // bug-1029: a resource-union accumulator is a 16-byte `{tag, record}` box
+        // the reducer's `RETURN` hands back fresh each step, so a superseded one
+        // is freed like a block (the box only: the record it names is the
+        // resource's, closed by its own owner), and a result that is still the
+        // seed is copied. The call's result is then a box of the caller's alone,
+        // which is what `value_yields_fresh_union_box` says of every call.
+        let acc_is_union_box = self.is_resource_union_type(&initial.type_);
         let manages_owned = initial.type_ == ParameterType::String
             || element_type == ParameterType::String
-            || acc_is_block;
+            || acc_is_block
+            || acc_is_union_box;
         let (item_slot, acc_owned_slot, new_slot, new_owned_slot) = if manages_owned {
             let item_slot = self.allocate_stack_object("reduce_item", 8);
             let acc_owned_slot = self.allocate_stack_object("reduce_acc_owned", 8);
@@ -516,7 +524,7 @@ impl CodeBuilder<'_> {
                 self.emit(abi::store_u64(reg, abi::stack_pointer(), *slot));
             }
             self.free_collection_loop_item(item_slot, &element_type)?;
-            if initial.type_ == ParameterType::String || acc_is_block {
+            if initial.type_ == ParameterType::String || acc_is_block || acc_is_union_box {
                 let owned = self.temporary_vreg();
                 let acc_not_owned = self.label("reduce_fail_acc_not_owned");
                 self.emit(abi::load_u64(&owned, abi::stack_pointer(), acc_owned_slot));
@@ -524,6 +532,8 @@ impl CodeBuilder<'_> {
                 self.emit(abi::branch_eq(&acc_not_owned));
                 if initial.type_ == ParameterType::String {
                     self.free_collection_loop_item(accumulator_slot, &ParameterType::String)?;
+                } else if acc_is_union_box {
+                    self.emit_union_box_free(accumulator_slot);
                 } else {
                     self.emit_owned_value_drop(&OwnedValueCleanup {
                         type_: initial.type_.clone(),
@@ -619,6 +629,21 @@ impl CodeBuilder<'_> {
                 self.free_collection_loop_item(accumulator_slot, &ParameterType::String)?;
                 self.emit(abi::label(&acc_kept));
             }
+            if acc_is_union_box {
+                let r_o = self.temporary_vreg();
+                let r_a = self.temporary_vreg();
+                let r_n = self.temporary_vreg();
+                let acc_kept = self.label("reduce_acc_box_kept");
+                self.emit(abi::load_u64(&r_o, abi::stack_pointer(), acc_owned_slot));
+                self.emit(abi::compare_immediate(&r_o, "0"));
+                self.emit(abi::branch_eq(&acc_kept));
+                self.emit(abi::load_u64(&r_a, abi::stack_pointer(), accumulator_slot));
+                self.emit(abi::load_u64(&r_n, abi::stack_pointer(), new_slot));
+                self.emit(abi::compare_registers(&r_a, &r_n));
+                self.emit(abi::branch_eq(&acc_kept));
+                self.emit_union_box_free(accumulator_slot);
+                self.emit(abi::label(&acc_kept));
+            }
             if acc_is_block {
                 let r_o = self.temporary_vreg();
                 let r_a = self.temporary_vreg();
@@ -699,6 +724,21 @@ impl CodeBuilder<'_> {
             let seed = self.temporary_vreg();
             self.emit(abi::load_u64(seed, abi::stack_pointer(), accumulator_slot));
             let copied = self.copy_flat_block(&initial.type_, seed)?;
+            self.emit(abi::store_u64(
+                copied,
+                abi::stack_pointer(),
+                accumulator_slot,
+            ));
+            self.emit(abi::label(&result_is_fresh));
+        }
+        // bug-1029: the same for a resource-union seed's box.
+        if let (true, Some(acc_owned_slot)) = (acc_is_union_box, acc_owned_slot) {
+            let owned = self.temporary_vreg();
+            let result_is_fresh = self.label("reduce_box_result_fresh");
+            self.emit(abi::load_u64(owned, abi::stack_pointer(), acc_owned_slot));
+            self.emit(abi::compare_immediate(owned, "0"));
+            self.emit(abi::branch_ne(&result_is_fresh));
+            let copied = self.emit_copy_resource_union_box(accumulator_slot)?;
             self.emit(abi::store_u64(
                 copied,
                 abi::stack_pointer(),
