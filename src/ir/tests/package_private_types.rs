@@ -67,7 +67,7 @@ const ID: &str = "pkgid42";
 fn prefixed() -> IrProject {
     let mut pir = lower_src(PACKAGE);
     pir.name = "geo".to_string();
-    prefix_package_symbols(&mut pir, ID, &Default::default());
+    prefix_package_symbols(&mut pir, ID, &Default::default(), &Default::default());
     pir
 }
 
@@ -199,7 +199,7 @@ fn an_already_file_private_type_is_rehashed_with_the_identity() {
             }
         }
     }
-    prefix_package_symbols(&mut pir, ID, &Default::default());
+    prefix_package_symbols(&mut pir, ID, &Default::default(), &Default::default());
     let want = mangle_private(&file_scope_hash(&format!("{ID}${file_hash}")), "Frame");
     let names = type_names(&pir);
     assert!(

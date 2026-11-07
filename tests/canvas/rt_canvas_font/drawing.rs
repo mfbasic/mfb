@@ -509,8 +509,9 @@ END FUNC
 #[test]
 fn text_on_the_gpu_matches_the_software_oracle() {
     let software = render_with("canvas_text_gpu_sw", GPU_TEXT, false);
-    let gpu = render_with("canvas_text_gpu_hw", GPU_TEXT, true);
-    if gpu.is_empty() {
+    // `render_with`'s GPU half, keeping the stats for the failure message (bug-1059).
+    let (gpu, stats) = render_env("canvas_text_gpu_hw", GPU_TEXT, &[("MFB_CANVAS_GPU", "1")]);
+    if !stats.contains("metalReady=TRUE") {
         eprintln!("skip: this host reports no Metal device");
         return;
     }
@@ -542,7 +543,10 @@ fn text_on_the_gpu_matches_the_software_oracle() {
     // quieter form, which is why this compares pixels rather than checking that the
     // renderer claimed the GPU.
     if let Err(diff) = compare_within_tolerance(&got, &want, Tolerance::GPU_DEFAULT) {
-        panic!("GPU text differs from the software oracle: {diff:?}");
+        panic!(
+            "GPU text differs from the software oracle: {diff:?}\n{}",
+            gpu_machine_state(&stats)
+        );
     }
 }
 
@@ -885,7 +889,8 @@ fn a_transformed_text_run_reaches_the_gpu_and_matches_the_oracle() {
              The inverse sample is the suspect: the shader maps the fragment back \
              through the run's inverse and reads the cached coverage there, so a \
              whole-run offset is a wrong translation, and a run that came out sheared \
-             or mirrored is a transposed matrix."
+             or mirrored is a transposed matrix.\n{}",
+            gpu_machine_state(&stats)
         );
     }
 }

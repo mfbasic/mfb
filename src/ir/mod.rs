@@ -48,6 +48,8 @@ mod docs;
 pub(crate) mod fallible;
 mod json;
 mod link;
+// bug-1094: which of a package's builtin entries share a definition already linked.
+mod link_once;
 mod lower;
 mod lower_link;
 // bug-847: the one definition of a constant map key and of a map literal whose
@@ -90,6 +92,7 @@ pub(crate) use link::{
 // the codegen and IR corpus tests still spell it through this path.
 #[cfg(test)]
 pub(crate) use link::BYTE_LIST_TYPE;
+pub use link_once::{link_once, DeclaredNames, LinkOnce, LinkOnceIndex};
 #[cfg(test)]
 pub use lower::lower_monomorphized_project;
 #[cfg(test)]

@@ -514,6 +514,31 @@ fn decode_param(r: &mut IrReader) -> Result<IrParam, String> {
     })
 }
 
+/// bug-1094: one function's wire encoding, the structural fingerprint
+/// `ir::link_once` compares. The encoding records every IR node of the function
+/// (a decoded package is rebuilt from nothing else), so two functions encode alike
+/// exactly when they are the same function.
+pub(crate) fn function_encoding(f: &IrFunction) -> Vec<u8> {
+    let mut out = Vec::new();
+    encode_function(&mut out, f);
+    out
+}
+
+/// bug-1094: one binding's wire encoding (type, mutability, initializer), as
+/// [`function_encoding`].
+pub(crate) fn binding_encoding(b: &IrBinding) -> Vec<u8> {
+    let mut out = Vec::new();
+    encode_binding(&mut out, b);
+    out
+}
+
+/// bug-1094: one type declaration's wire encoding, as [`function_encoding`].
+pub(crate) fn type_encoding(t: &IrType) -> Vec<u8> {
+    let mut out = Vec::new();
+    encode_type(&mut out, t);
+    out
+}
+
 fn encode_function(out: &mut Vec<u8>, f: &IrFunction) {
     put_str(out, &f.name);
     put_str(out, &f.visibility);

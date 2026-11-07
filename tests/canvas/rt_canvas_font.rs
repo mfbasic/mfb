@@ -351,6 +351,57 @@ fn stat(stats: &str, key: &str) -> i64 {
         .unwrap_or_else(|e| panic!("`{key}=` is not a number in `{last}`: {e}"))
 }
 
+/// bug-1059: the machine state a GPU frame was drawn under, for a GPU-vs-oracle
+/// failure message. A frame missing every glyph has been seen with no source change
+/// (bug-1059: 4,536 differing pixels, the oracle's whole ink count), so a mismatch
+/// has to say what the renderer and the display were doing, not only which pixels
+/// differ.
+///
+/// It names the last frame's renderer stats that bear on a glyph reaching the GPU
+/// (`metalReady`, `gpuFrames`, `glyphs`, `profTexels`), and the display power state
+/// as the I/O Registry reports it, read-only (`ioreg`): `IODisplayWrangler`'s
+/// `CurrentPowerState` where the machine publishes one, and the
+/// `IOMobileFramebufferAP` framebuffers' on Apple silicon. A field that is not there
+/// is named as missing rather than guessed.
+fn gpu_machine_state(stats: &str) -> String {
+    let last = stats
+        .lines()
+        .rfind(|line| line.contains("metalReady="))
+        .unwrap_or("");
+    let field = |key: &str| {
+        last.split_whitespace()
+            .find_map(|word| word.strip_prefix(&format!("{key}=")))
+            .map_or_else(|| format!("{key}=<missing>"), |v| format!("{key}={v}"))
+    };
+    let power = |class: &str| {
+        let out = Command::new("ioreg")
+            .args(["-r", "-d", "1", "-c", class])
+            .output();
+        let states: Vec<String> = match out {
+            Ok(out) => String::from_utf8_lossy(&out.stdout)
+                .split("\"CurrentPowerState\"=")
+                .skip(1)
+                .map(|rest| rest.chars().take_while(char::is_ascii_digit).collect())
+                .collect(),
+            Err(e) => return format!("{class} CurrentPowerState=<ioreg failed: {e}>"),
+        };
+        if states.is_empty() {
+            format!("{class} CurrentPowerState=<missing>")
+        } else {
+            format!("{class} CurrentPowerState=[{}]", states.join(","))
+        }
+    };
+    format!(
+        "machine state: {} {} {} {}; display: {}; {}",
+        field("metalReady"),
+        field("gpuFrames"),
+        field("glyphs"),
+        field("profTexels"),
+        power("IODisplayWrangler"),
+        power("IOMobileFramebufferAP"),
+    )
+}
+
 fn pixel(frame: &[u8], x: usize, y: usize) -> (u8, u8, u8, u8) {
     let at = (y * WIDTH + x) * 4;
     (frame[at], frame[at + 1], frame[at + 2], frame[at + 3])

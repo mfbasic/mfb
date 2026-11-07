@@ -13,16 +13,21 @@ use crate::types::ParameterType;
 /// The `<id>` segment makes the prefix content-addressed: identical packages
 /// reached via two dependency paths collapse to one copy at merge time, while
 /// two distinct packages that share a name stay separate instead of colliding.
+///
+/// Except an entry `links` names (bug-1094, [`link_once`]): it is the same as a
+/// definition already linked, so it takes that definition's name instead, and so
+/// does every reference to it. The merge then keeps one of the two.
 pub fn prefix_package_symbols(
     pir: &mut IrProject,
     id: &str,
     owners: &crate::manifest::package::PackageTypeOwners,
+    links: &LinkOnce,
 ) {
     // Private types are scoped FIRST: that pass gives them an identity-bearing
     // name, and `qualify_package_types` leaves an already-qualified spelling
     // alone, so the two compose instead of qualifying a private type twice.
     scope_private_types(pir, id);
-    qualify_package_types(pir, owners);
+    qualify_package_types(pir, owners, &links.types);
     let prefix = format!("{id}.{}", pir.name);
     let mut own_fns: HashSet<String> = pir.functions.iter().map(|f| f.name.clone()).collect();
     let own_globals: HashSet<String> = pir.bindings.iter().map(|b| b.name.clone()).collect();
@@ -39,14 +44,28 @@ pub fn prefix_package_symbols(
         own_fns.insert(format!("{}.{}", link.alias, link.name));
     }
 
-    visit_project_targets_mut(pir, &mut |target| {
-        qualify_owned_target(target, &own_fns, &own_globals, &prefix)
+    visit_project_targets_mut(pir, &mut |target| match target {
+        Target::Function(name) if links.functions.contains_key(name.as_str()) => {
+            *name = links.functions[name.as_str()].clone();
+        }
+        Target::Global(name) if links.bindings.contains_key(name.as_str()) => {
+            *name = links.bindings[name.as_str()].clone();
+        }
+        target => qualify_owned_target(target, &own_fns, &own_globals, &prefix),
     });
     for function in &mut pir.functions {
-        function.name = format!("{prefix}.{}", function.name);
+        function.name = links
+            .functions
+            .get(&function.name)
+            .cloned()
+            .unwrap_or_else(|| format!("{prefix}.{}", function.name));
     }
     for binding in &mut pir.bindings {
-        binding.name = format!("{prefix}.{}", binding.name);
+        binding.name = links
+            .bindings
+            .get(&binding.name)
+            .cloned()
+            .unwrap_or_else(|| format!("{prefix}.{}", binding.name));
     }
     // bug-848: every declaration the package compiled is homed in it, so the
     // verifier can tell its files from the importer's (`IrType::package`) --
@@ -116,9 +135,13 @@ pub(crate) fn home_declarations(pir: &mut IrProject, unit: &str) {
 /// every importer-side table already keys, and the import rules forbid two
 /// different packages of one name in one program. A name already containing a
 /// `.` is someone else's (a built-in value type, `net.Url`) and is left alone.
+///
+/// A type `linked` names (bug-1094, [`link_once`]) takes the name of the
+/// definition it shares instead of its package-qualified one.
 pub(crate) fn qualify_package_types(
     pir: &mut IrProject,
     owners: &crate::manifest::package::PackageTypeOwners,
+    linked: &HashMap<String, String>,
 ) {
     let package = pir.name.clone();
     // `owners` comes from the `.mfp` (its type-export and RESOURCE tables), which
@@ -147,6 +170,16 @@ pub(crate) fn qualify_package_types(
     if owned.is_empty() {
         return;
     }
+    let renamed: HashMap<String, String> = owned
+        .iter()
+        .map(|(name, owner)| {
+            let target = linked
+                .get(name)
+                .cloned()
+                .unwrap_or_else(|| format!("{owner}.{name}"));
+            (name.clone(), target)
+        })
+        .collect();
     // bug-624 gave the shared walk a `Target::Type` for every type annotation and
     // a `Target::TypeName` for the two VALUE positions that name a type by plain
     // string — a `CASE Variant(x)` pattern (`Local("Variant")`) and an enum member
@@ -155,14 +188,14 @@ pub(crate) fn qualify_package_types(
     // too, the same way `scope_private_types` rides it.
     let qualify = |type_: &mut ParameterType| {
         for_each_nominal(type_, &mut |name| {
-            if let Some(owner) = owned.get(name.resolve()) {
-                *name = Symbol::intern(&format!("{owner}.{}", name.resolve()));
+            if let Some(target) = renamed.get(name.resolve()) {
+                *name = Symbol::intern(target);
             }
         });
     };
     let rename_name = |name: &mut String| {
-        if let Some(owner) = owned.get(name.as_str()) {
-            *name = format!("{owner}.{name}");
+        if let Some(target) = renamed.get(name.as_str()) {
+            *name = target.clone();
         }
     };
     visit_project_targets_mut(pir, &mut |target| match target {

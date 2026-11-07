@@ -1,6 +1,7 @@
 use super::*;
 use crate::codegen::engine::mir::lower_to_mir;
 
+mod rvv_gpr_operand;
 mod set_select;
 mod v128_tail;
 
