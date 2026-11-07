@@ -177,13 +177,25 @@ ad-hoc code signature, even for a static, import-free image. The
 (magic `0xfade_0cc0`) wrapping a CodeDirectory (magic `0xfade_0c02`):
 
 - hash type SHA-256 (32-byte hashes),
-- identifier `mfb.<project>`,
+- identifier `mfb.<project>`, flags `adhoc | linker-signed`, no special slots,
 - one page hash per 4096-byte page of the unsigned image (note: the
   CodeDirectory page size is 4096, distinct from the 16 KiB Mach-O page size).
 
 The image is encoded once with a zero signature-size field to determine the
 signature length, then encoded again with that length in its load command. The
 final signature is computed over the second unsigned image and appended. [[src/os/macos/link/commands.rs:code_signature]]
+
+A bundle's main executable carries a **bundle signature** instead (bug-960), the
+shape `codesign -s -` gives one, because `codesign --verify` refuses a bundle whose
+executable binds nothing beyond its pages ("code has no resources but signature
+indicates they must be present"): identifier `dev.mfbasic.<project>` (the
+`CFBundleIdentifier`), flags `adhoc`, three special slots — `-1` the SHA-256 of
+`Contents/Info.plist`, `-2` that of an empty internal-requirements blob, `-3` that of
+`Contents/_CodeSignature/CodeResources` — and the requirements blob (`0xfade_0c01`)
+and an empty CMS wrapper (`0xfade_0b01`) in the SuperBlob after the CodeDirectory.
+Its length depends only on the image length and the identifier, so the bundle
+encode sizes `LC_CODE_SIGNATURE` for it with a placeholder seal. Both shapes come
+from one encoder. [[src/os/macos/link/commands.rs:bundle_code_signature]] [[src/os/macos/link/commands.rs:signature_superblob]]
 
 This ad-hoc signature is distinct from the optional `__MFB,.mfbsign` segment, which
 carries MFBASIC's own executable signing metadata when the build supplies it. On
@@ -252,13 +264,30 @@ directory: `build/<project>.app/Contents/MacOS` is created with one
 `create_dir_all` (so the intermediate `build` and `Contents` directories are
 materialized too). The Mach-O is encoded by
 the same `encode_executable_bytes` helper the console `build/<project>.out`
-path uses,
-so the executable written to `Contents/MacOS/<project>` is byte-identical to the
-console output for the same image — only the on-disk layout, the `Info.plist`,
-and the `Resources/AppIcon.icns` sidecar differ.
+path uses, for the bundle signature: the executable written to
+`Contents/MacOS/<project>` is the console output for the same image except for the
+signature — its bytes, and the `LC_CODE_SIGNATURE` and `__LINKEDIT` sizes that hold
+it. The on-disk layout, the `Info.plist`, the `Resources/AppIcon.icns` sidecar and the
+seal are the bundle's own.
 
-Byte identity applies only when both writers receive the same project name and
-encoded image. Actual app and console builds have different bootstrap code.
+**The seal.** The bundle is sealed over its contents as they stand: every file of
+`Contents/` but `Info.plist` (bound in its own slot), the main executable and
+`_CodeSignature/` is sealed in `_CodeSignature/CodeResources` under `codesign`'s
+default rules — a `files2` entry with its SHA-256 (`hash2`), or, for nested code
+(a Mach-O under `Frameworks/` and the other nested-code directories), the
+`cdhash` of its arm64 SHA-256 CodeDirectory and the requirement `cdhash H"…"`; and
+the version-1 `files` (SHA-1, `Resources/` and `version.plist` only) a verifier also
+requires. Then the executable's signature is rewritten in place with the
+`Info.plist` and `CodeResources` hashes. Nested code without such a signature cannot
+be sealed and fails the build, naming the file. The bundle writer seals once it has
+written the executable, `Info.plist` and icon, and the build seals again after it
+copies the vendored libraries into `Contents/Frameworks/` and the declared
+resources into `Contents/Resources/`, so `codesign --verify --deep --strict` passes
+on the finished `.app` and on its executable.
+[[src/os/macos/link/bundle_seal.rs:seal_app_bundle]] [[src/target/macos_aarch64/mod.rs:finalize_app_bundle]]
+
+Signature aside, byte identity applies only when both writers receive the same
+project name and encoded image. Actual app and console builds have different bootstrap code.
 Vendored libraries also select different `rpaths`: `@executable_path/vendor`
 for console output and `@executable_path/../Frameworks` for a bundle. Those paths
 change load commands and the code signature; a non-vendoring build has no

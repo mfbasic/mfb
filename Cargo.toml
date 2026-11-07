@@ -37,6 +37,7 @@ mfb_repository = { path = "repository" }
 # plan-126-B: the one home for the byte primitives and `.mfp`/MFPC framing this
 # crate and `mfb_repository` both need. It depends on neither of them.
 mfb_wire = { path = "wire" }
+sha1 = "0.10"
 sha2 = "0.10"
 tinyjson = "2.5"
 unicode-normalization = "0.1"

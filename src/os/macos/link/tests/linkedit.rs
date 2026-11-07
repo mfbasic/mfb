@@ -143,20 +143,26 @@ fn assert_canonical_linkedit(bytes: &[u8]) {
 #[test]
 fn dyld_info_linkedit_is_canonical_and_aligned() {
     let debug = debug_image();
-    assert_canonical_linkedit(&encode_executable_bytes("le", &debug).unwrap());
+    assert_canonical_linkedit(
+        &encode_executable_bytes(ExecutableShape::Console, "le", &debug).unwrap(),
+    );
     let plain = EncodedImage {
         debug_symbols: false,
         unwind: Vec::new(),
         ..debug_image()
     };
-    assert_canonical_linkedit(&encode_executable_bytes("le", &plain).unwrap());
+    assert_canonical_linkedit(
+        &encode_executable_bytes(ExecutableShape::Console, "le", &plain).unwrap(),
+    );
     for debug_symbols in [false, true] {
         let with_rebase = EncodedImage {
             initializers: vec!["_helper".to_string()],
             debug_symbols,
             ..debug_image()
         };
-        assert_canonical_linkedit(&encode_executable_bytes("le", &with_rebase).unwrap());
+        assert_canonical_linkedit(
+            &encode_executable_bytes(ExecutableShape::Console, "le", &with_rebase).unwrap(),
+        );
     }
 }
 
@@ -164,14 +170,17 @@ fn dyld_info_linkedit_is_canonical_and_aligned() {
 #[test]
 fn chained_fixups_linkedit_is_canonical_and_aligned() {
     assert_canonical_linkedit(
-        &encode_executable_bytes("le", &exit_zero_image(Vec::new())).unwrap(),
+        &encode_executable_bytes(ExecutableShape::Console, "le", &exit_zero_image(Vec::new()))
+            .unwrap(),
     );
     let debug = EncodedImage {
         debug_symbols: true,
         unwind: Vec::new(),
         ..exit_zero_image(Vec::new())
     };
-    assert_canonical_linkedit(&encode_executable_bytes("le", &debug).unwrap());
+    assert_canonical_linkedit(
+        &encode_executable_bytes(ExecutableShape::Console, "le", &debug).unwrap(),
+    );
 }
 
 /// `_main` calls the imported `_exit(0)`; `_init0` (an initializer, so a rebase

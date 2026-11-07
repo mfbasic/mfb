@@ -1,8 +1,36 @@
 use super::commands::*;
 use super::*;
 
+/// Which signature the encoded executable carries.
+#[derive(Clone, Copy)]
+pub(super) enum ExecutableShape {
+    /// `build/<name>.out`: the linker-signed CodeDirectory over the pages.
+    Console,
+    /// A `.app` bundle's main executable (bug-960): sized for the bundle
+    /// signature, written here with a placeholder seal that
+    /// [`super::seal_app_bundle`] replaces once the bundle's contents exist.
+    Bundle,
+}
+
+impl ExecutableShape {
+    fn sign(self, unsigned: &[u8], name: &str) -> Vec<u8> {
+        match self {
+            ExecutableShape::Console => code_signature(unsigned, name),
+            ExecutableShape::Bundle => bundle_code_signature(
+                unsigned,
+                &super::bundle_identifier(name),
+                &BundleSeal {
+                    info_plist: [0; 32],
+                    code_resources: [0; 32],
+                },
+            ),
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn encode_mach_o(
+    shape: ExecutableShape,
     name: &str,
     code_offset: usize,
     entry_offset: usize,
@@ -22,7 +50,7 @@ pub(super) fn encode_mach_o(
         image,
         debug,
     );
-    let signature = code_signature(&unsigned, name);
+    let signature = shape.sign(&unsigned, name);
     let mut unsigned = encode_unsigned_mach_o(
         code_offset,
         entry_offset,
@@ -39,7 +67,7 @@ pub(super) fn encode_mach_o(
     if let Some(signing) = &image.signing_metadata {
         crate::os::content_signature::seal(&mut unsigned, signing)?;
     }
-    let signature = code_signature(&unsigned, name);
+    let signature = shape.sign(&unsigned, name);
     let mut bytes = unsigned;
     bytes.extend_from_slice(&signature);
     Ok(bytes)

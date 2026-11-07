@@ -402,6 +402,19 @@ impl NativeBackend for Backend {
         )
     }
 
+    /// bug-960: seal the `.app` again now the build has copied the vendored
+    /// libraries and declared resources in, so its signature covers them. The
+    /// bundle stays the artifact `write_executable` reported.
+    fn finalize_app_bundle(
+        &self,
+        project_dir: &Path,
+        project_name: &str,
+        _keep_intermediate: bool,
+    ) -> Result<Vec<PathBuf>, String> {
+        crate::os::macos::seal_app_bundle(project_dir, project_name)?;
+        Ok(Vec::new())
+    }
+
     fn write_nir(
         &self,
         project_dir: &Path,

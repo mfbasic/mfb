@@ -658,8 +658,8 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // plan-51-C §3.2: seal the Linux AppDir into `build/<name>.AppImage`.
             // Must run *after* vendoring and the resource copy — an AppImage is a
             // sealed file, and everything that belongs inside it has to be there
-            // before it closes. macOS returns `None` (its `.app` is a directory
-            // and is already complete), as does every console build.
+            // before it closes. macOS re-seals its `.app` directory the same way
+            // (bug-960) and keeps it as the artifact; a console build does nothing.
             let executable_paths = match target::finalize_app_bundle(
                 output_dir,
                 &ir.name,
