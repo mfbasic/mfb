@@ -68,12 +68,12 @@ pub(crate) fn lower_should_close(
     push_symbol_address(
         &symbol,
         APP_CLOSE_SYMBOL,
-        &addr,
+        addr,
         &mut builder.instructions,
         &mut builder.relocations,
     );
     builder.instructions.extend([
-        abi::load_u64(RESULT_VALUE_REGISTER, &addr, APP_CLOSE_REQUESTED),
+        abi::load_u64(RESULT_VALUE_REGISTER, addr, APP_CLOSE_REQUESTED),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::return_(),
     ]);
