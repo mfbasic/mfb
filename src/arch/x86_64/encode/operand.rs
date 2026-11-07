@@ -3,6 +3,36 @@
 // `field`/`immediate`/`shift` are ISA-neutral and shared (bug-341-B7); the
 // register-name decoders below are x86-64-specific.
 pub(super) use crate::arch::encode_operand::{field, immediate, shift};
+use crate::arch::encode_operand::{register, RegisterClass, RegisterFile};
+use crate::codegen::engine::types::CodeInstruction;
+
+/// x86-64's two register files: the general-purpose `r*` file (with the
+/// neutral zero token) and the SSE `xmm` file (bug-1106).
+pub(super) struct Registers;
+
+impl RegisterFile for Registers {
+    const CLASSES: &'static [RegisterClass] = &[RegisterClass::General, RegisterClass::Float];
+
+    fn decode(class: RegisterClass, name: &str) -> Result<u8, String> {
+        match class {
+            RegisterClass::General => reg(name),
+            RegisterClass::Float => fp_reg(name),
+            RegisterClass::Vector => Err(format!(
+                "x86-64 has no vector file apart from its xmm registers ('{name}')"
+            )),
+        }
+    }
+}
+
+/// The general-purpose register in `instruction`'s field `name`.
+pub(super) fn gpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::General)
+}
+
+/// The xmm register in `instruction`'s field `name`.
+pub(super) fn fpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::Float)
+}
 
 /// x86-64 general-purpose register number (0..=15) for the canonical 64-bit
 /// register names. The numbering is the architectural encoding:

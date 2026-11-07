@@ -22,8 +22,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
     match m {
         "label" => Ok(Encoded::plain(Vec::new())),
         "mov" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             // `mov dst, xzr` means "materialize 0" (AArch64's hardwired zero
             // register); x86 has none, and `enc_mov` would encode the sentinel as
             // `r8`, moving the caller's leftover r8 instead. Reached in practice by
@@ -37,7 +37,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             Ok(Encoded::plain(enc_mov(dst, src)))
         }
         "mov_imm" => {
-            let dst = reg(field(instruction, "dst")?)?;
+            let dst = gpr(instruction, "dst")?;
             let value = immediate(field(instruction, "value")?)?;
             Ok(Encoded::plain(enc_mov_imm64(dst, value)))
         }
@@ -50,8 +50,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "eor" => alu3(instruction, 0x31),
         "mvn" => {
             // dst = ~src : mov dst,src ; not dst
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             // `mvn dst, xzr` is the portable "materialize -1" idiom: AArch64 has a
             // hardwired zero register, x86 does not. `reg` maps the zero token to
             // sentinel 16, which `enc_mov` would encode as `r8` (REX.B + reg 0) —
@@ -83,8 +83,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // backend already requires ~v3 unconditionally (it emits FMA3 and SSE4.1
         // `roundsd` with no feature gate); the effective baseline is v3, not v2.
         "clz" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             Ok(Encoded::plain(vec![
                 0xF3,
                 rex(true, dst >= 8, false, src >= 8),
@@ -101,8 +101,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // rdi/rcx/rax they are. DF is clear at every call boundary in both ABIs, so the
         // string op runs upward.
         "rep_stosb_zero" => {
-            let base = reg(field(instruction, "base")?)?;
-            let count = reg(field(instruction, "src")?)?;
+            let base = gpr(instruction, "base")?;
+            let count = gpr(instruction, "src")?;
             if is_zero_token(base) || is_zero_token(count) {
                 return Err("x86 rep_stosb_zero takes two real registers".to_string());
             }
@@ -153,8 +153,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // signed compare (bug-04); on x86 the same abstract op keeps the seam
         // encodable, though the x86 `cmp_imm` is already 32-bit.
         "sxtw" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             Ok(Encoded::plain(vec![
                 rex(true, dst >= 8, false, src >= 8),
                 0x63,
@@ -165,8 +165,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // 64-bit form takes REX.W). AArch64 `rev` has dst/src, x86 `bswap` is
         // in-place, so copy first when they differ.
         "rev_w" | "rev_x" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             let wide = m == "rev_x";
             let mut bytes = if dst == src {
                 Vec::new()
@@ -199,8 +199,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // an explicit push/pop. (dst is never rax/rdx — the algorithm overwrites
         // both — so the pop cannot clobber the result.)
         "rbit" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             // bug-284 C6: the bit-swap sequence uses rax as the mask register and
             // rdx as the scratch accumulator, both pushed and popped around it. A
             // `dst` coloured onto either is corrupted by that use and then restored
@@ -266,9 +266,9 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             // imul dst,rhs` corrupts the result when `dst == rhs` (the mov
             // clobbers rhs, giving lhs*lhs) — exactly what broke `index *
             // entry_size` in collection element addressing.
-            let dst = reg(field(instruction, "dst")?)?;
-            let lhs = reg(field(instruction, "lhs")?)?;
-            let rhs = reg(field(instruction, "rhs")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let lhs = gpr(instruction, "lhs")?;
+            let rhs = gpr(instruction, "rhs")?;
             let bytes = if dst == lhs {
                 enc_imul_rr(dst, rhs)
             } else if dst == rhs {
@@ -292,9 +292,9 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             // (except whichever is the destination, since that carries the result),
             // and when rhs aliases rax stage it in a stack slot and multiply from
             // memory.
-            let dst = reg(field(instruction, "dst")?)?;
-            let lhs = reg(field(instruction, "lhs")?)?;
-            let rhs = reg(field(instruction, "rhs")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let lhs = gpr(instruction, "lhs")?;
+            let rhs = gpr(instruction, "rhs")?;
             let ext = if instruction.op == crate::arch::ops::CodeOp::SMulH {
                 5
             } else {
@@ -366,10 +366,10 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             // every rand returned its min. When the minuend is rax, capture it into
             // dst first (dst is distinct from lhs/rhs there, so this is safe); keep
             // the product-first order otherwise (safe when dst aliases lhs/rhs).
-            let dst = reg(field(instruction, "dst")?)?;
-            let lhs = reg(field(instruction, "lhs")?)?;
-            let rhs = reg(field(instruction, "rhs")?)?;
-            let minuend = reg(field(instruction, "minuend")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let lhs = gpr(instruction, "lhs")?;
+            let rhs = gpr(instruction, "rhs")?;
+            let minuend = gpr(instruction, "minuend")?;
             // bug-284 C6: this expansion stages the product in rax. A `dst` on rax
             // is overwritten by `mov dst, minuend` and then subtracted from itself,
             // yielding 0; an `rhs` on rax is destroyed by `mov rax, lhs` before the
@@ -409,8 +409,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "lsr_imm" => shift_imm(instruction, 5),
         "asr_imm" => shift_imm(instruction, 7),
         "add_imm" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             let imm = checked_imm32(immediate(field(instruction, "imm")?)?)?;
             // mov dst,src (if different) ; add dst, imm32
             let mut bytes = if dst == src {
@@ -427,8 +427,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // sign-extended imm32 gives only for `0..=i32::MAX`
         // (`Backend::adds_imm_encodable`); anything else is refused.
         "adds_imm" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             let value = immediate(field(instruction, "imm")?)?;
             let imm = i32::try_from(value)
                 .ok()
@@ -448,8 +448,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "orr_imm" => logical_immediate(instruction, 1), // 81 /1 = OR
         "eor_imm" => logical_immediate(instruction, 6), // 81 /6 = XOR
         "sub_imm" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             let imm = checked_imm32(immediate(field(instruction, "imm")?)?)?;
             let mut bytes = if dst == src {
                 Vec::new()
@@ -468,8 +468,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             Ok(Encoded::plain(enc_alu_imm32(5, 4, imm))) // sub rsp, imm32
         }
         "cmp" => {
-            let lhs = reg(field(instruction, "lhs")?)?;
-            let rhs = reg(field(instruction, "rhs")?)?;
+            let lhs = gpr(instruction, "lhs")?;
+            let rhs = gpr(instruction, "rhs")?;
             // bug-397: a zero-token operand must never reach `alu_rr` — sentinel 16
             // encodes as r8 (`16 & 7 == 0` + REX), folding a caller's leftover r8
             // into the compare (same r8-collision family as bug-123/154). A zero
@@ -487,7 +487,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             Ok(Encoded::plain(alu_rr(0x39, lhs, rhs)))
         }
         "cmp_imm" => {
-            let lhs = reg(field(instruction, "lhs")?)?;
+            let lhs = gpr(instruction, "lhs")?;
             let imm = checked_imm32(immediate(field(instruction, "rhs")?)?)?;
             // bug-397: a zero-token `lhs` would encode via enc_alu_imm32's rm=16 as
             // r8. "cmp 0, imm" is a degenerate, unproduced compare — reject loudly.
@@ -568,7 +568,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         "blr" => {
             // call r/m64 : FF /2
-            let r = reg(field(instruction, "register")?)?;
+            let r = gpr(instruction, "register")?;
             let mut bytes = Vec::new();
             if r >= 8 {
                 bytes.push(rex(false, false, false, true));
@@ -582,7 +582,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "svc" => Ok(Encoded::plain(vec![0x0F, 0x05])), // syscall
         "adrp" => {
             // lea dst, [rip+disp32] ; disp32 patched by a data/GOT relocation.
-            let dst = reg(field(instruction, "dst")?)?;
+            let dst = gpr(instruction, "dst")?;
             let symbol = field(instruction, "symbol")?.into_owned();
             // REX.W + 0x8D /r, ModRM rip-relative. disp32 starts after REX(1)+
             // opcode(1)+modrm(1) = 3 bytes in.
@@ -606,20 +606,20 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // --- Scalar double (SSE2) — the AArch64 `dN` bank maps to `xmm` --------
         // movq xmm, r64 — reinterpret i64 bits as f64 (66 REX.W 0F 6E /r).
         "fmov_d_from_x" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             Ok(Encoded::plain(enc_movq_xmm_r64(dst, src)))
         }
         // movq r64, xmm — reinterpret f64 bits as i64 (66 REX.W 0F 7E /r, MR).
         "fmov_x_from_d" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_movq_r64_xmm(dst, src)))
         }
         // movaps xmm, xmm — register copy (0F 28 /r).
         "fmov_d_from_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_rr(None, 0x28, dst, src)))
         }
         // addsd / subsd / mulsd / divsd — dst = lhs OP rhs (2-operand SSE).
@@ -637,31 +637,31 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "fmaxnm_d" => sse_arith(instruction, 0x5f, false),
         // sqrtsd dst, src (F2 0F 51 /r).
         "fsqrt_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_rr(Some(0xf2), 0x51, dst, src)))
         }
         // cvtsd2ss dst, src (F2 0F 5A /r) — round to binary32 under MXCSR (RNE).
         "fcvt_s_from_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_rr(Some(0xf2), 0x5a, dst, src)))
         }
         // cvtss2sd dst, src (F3 0F 5A /r) — exact widening.
         "fcvt_d_from_s" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_rr(Some(0xf3), 0x5a, dst, src)))
         }
         // ucomisd lhs, rhs — ordered compare into EFLAGS (66 0F 2E /r).
         "fcmp_d" => {
-            let lhs = fp_reg(field(instruction, "lhs")?)?;
-            let rhs = fp_reg(field(instruction, "rhs")?)?;
+            let lhs = fpr(instruction, "lhs")?;
+            let rhs = fpr(instruction, "rhs")?;
             Ok(Encoded::plain(enc_sse_rr(Some(0x66), 0x2e, lhs, rhs)))
         }
         // fcmp against 0.0: zero the scratch xmm15 then ucomisd src, xmm15.
         "fcmp_zero_d" => {
-            let src = fp_reg(field(instruction, "src")?)?;
+            let src = fpr(instruction, "src")?;
             let mut b = enc_sse_rr(None, 0x57, 15, 15); // xorps xmm15, xmm15
             b.extend(enc_sse_rr(Some(0x66), 0x2e, src, 15)); // ucomisd src, xmm15
             Ok(Encoded::plain(b))
@@ -669,8 +669,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // -x: flip the sign bit. Build the 0x8000…0000 mask in xmm15 (all-ones
         // via pcmpeqd, then psllq 63) and xorpd it in — no memory mask.
         "fneg_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mut b = Vec::new();
             if dst != src {
                 b.extend(enc_sse_rr(Some(0xf2), 0x10, dst, src)); // movsd dst, src
@@ -683,8 +683,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // |x|: clear the sign bit by shifting the 64-bit lane left 1 then right 1
         // (psllq/psrlq imm), avoiding a memory-resident mask constant.
         "fabs_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mut b = Vec::new();
             if dst != src {
                 b.extend(enc_sse_rr(Some(0xf2), 0x10, dst, src)); // movsd dst, src
@@ -704,10 +704,10 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         //   fnmsub_d → vfnmadd231sd (BD)  addend - lhs*rhs
         //   fnmadd_d → vfnmsub231sd (BF)  -(lhs*rhs) - addend
         "fmadd_d" | "fmsub_d" | "fnmsub_d" | "fnmadd_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let addend = fp_reg(field(instruction, "addend")?)?;
-            let lhs = fp_reg(field(instruction, "lhs")?)?;
-            let rhs = fp_reg(field(instruction, "rhs")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let addend = fpr(instruction, "addend")?;
+            let lhs = fpr(instruction, "lhs")?;
+            let rhs = fpr(instruction, "rhs")?;
             let opcode = match m {
                 "fmadd_d" => 0xB9,
                 "fmsub_d" => 0xBB,
@@ -721,21 +721,21 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // cvtsi2sd xmm, r64 — signed i64 → f64 (F2 REX.W 0F 2A /r).
         "scvtf_d_from_x" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_cvt(0xf2, 0x2a, true, dst, src)))
         }
         // cvttsd2si r64, xmm — f64 → i64 toward zero (F2 REX.W 0F 2C /r).
         "fcvtzs_x_from_d" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_cvt(0xf2, 0x2c, false, dst, src)))
         }
         // f64 → i64 with a directed rounding mode: `roundsd xmm15, src, mode`
         // (SSE4.1, mode 1=−∞ floor / 2=+∞ ceil) then truncating `cvttsd2si`.
         "fcvtms_x_from_d" | "fcvtps_x_from_d" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mode = if m.starts_with("fcvtms") { 1 } else { 2 };
             let mut b = enc_roundsd(15, src, mode); // roundsd xmm15, src, mode
             b.extend(enc_sse_cvt(0xf2, 0x2c, false, dst, 15)); // cvttsd2si dst, xmm15
@@ -766,8 +766,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // xmm15 is the FP scratch (bug-17); one GPR is commandeered across the
         // sequence and restored, chosen to differ from `dst`.
         "fcvtas_x_from_d" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             // A commandeered GPR holds `d` for the final subtract. rax and rcx are
             // both non-allocatable (bug-284 pins that), so either is safe to
             // clobber under a push/pop; pick whichever is not `dst`.
@@ -789,16 +789,16 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "rorv_w" => var_shift_w(instruction, 1),
         // movsd xmm, [base+disp] / movsd [base+disp], xmm (F2 0F 10 / 11 /r).
         "ldr_d" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let base = reg(field(instruction, "base")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let base = gpr(instruction, "base")?;
             let disp = field(instruction, "offset")?
                 .parse::<i32>()
                 .map_err(|_| "x86 ldr_d: bad offset".to_string())?;
             Ok(Encoded::plain(enc_movsd_mem(0x10, dst, base, disp)))
         }
         "str_d" => {
-            let src = fp_reg(field(instruction, "src")?)?;
-            let base = reg(field(instruction, "base")?)?;
+            let src = fpr(instruction, "src")?;
+            let base = gpr(instruction, "base")?;
             let disp = field(instruction, "offset")?
                 .parse::<i32>()
                 .map_err(|_| "x86 str_d: bad offset".to_string())?;
@@ -808,16 +808,16 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // --- v128 SIMD (SSE2/SSE4.1) — plan-00-H Phase 3 --------------------
         // 128-bit unaligned load/store (movups, 0F 10 / 11). `v`/`q` map to xmm.
         "ldr_q" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let base = reg(field(instruction, "base")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let base = gpr(instruction, "base")?;
             let disp = field(instruction, "offset")?
                 .parse::<i32>()
                 .map_err(|_| "x86 ldr_q: bad offset".to_string())?;
             Ok(Encoded::plain(enc_movups_mem(0x10, dst, base, disp)))
         }
         "str_q" => {
-            let src = fp_reg(field(instruction, "src")?)?;
-            let base = reg(field(instruction, "base")?)?;
+            let src = fpr(instruction, "src")?;
+            let base = gpr(instruction, "base")?;
             let disp = field(instruction, "offset")?
                 .parse::<i32>()
                 .map_err(|_| "x86 str_q: bad offset".to_string())?;
@@ -839,15 +839,15 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "eor_v" => vec3_op(instruction, 0xEF, true),
         // Packed f64×2 unary sqrt (sqrtpd, 66 0F 51).
         "fsqrt_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             Ok(Encoded::plain(enc_sse_rr(Some(0x66), 0x51, dst, src)))
         }
         // fneg/fabs: xor/and each lane with the sign mask, built in xmm15 from
         // an all-ones vector shifted (psllq 63 = 0x8000…; psrlq 1 = 0x7FFF…).
         "fneg_v" | "fabs_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let neg = m == "fneg_v";
             let mut b = enc_sse_rr(Some(0x66), 0x76, 15, 15); // pcmpeqd xmm15,xmm15
             b.extend(enc_psxlq(
@@ -869,8 +869,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // Integer i64 negate: 0 - src (staged through xmm15 so dst may alias src).
         "neg_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mut b = enc_sse_rr(Some(0x66), 0xEF, 15, 15); // pxor xmm15,xmm15
             b.extend(enc_sse_rr(Some(0x66), 0xFB, 15, src)); // psubq xmm15, src
             b.extend(enc_movaps(dst, 15));
@@ -878,8 +878,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // Integer i64 absolute: mask = (0 > x) ? -1 : 0; |x| = (x ^ mask) - mask.
         "abs_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mut b = enc_sse_rr(Some(0x66), 0xEF, 15, 15); // pxor xmm15,xmm15
             b.extend(enc_sse38_rr(0x37, 15, src)); // pcmpgtq xmm15, src  (0 > src)
             if dst != src {
@@ -952,8 +952,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // Packed f64×2 compares against zero. xmm15 = 0.0×2.
         "fcmgt_zero_v" | "fcmge_zero_v" | "fcmlt_zero_v" | "fcmle_zero_v" | "fcmeq_zero_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mut b = enc_sse_rr(Some(0x66), 0xEF, 15, 15); // pxor xmm15,xmm15 (0.0)
             match m {
                 "fcmgt_zero_v" => {
@@ -992,8 +992,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // Directed rounding (roundpd, SSE4.1 66 0F 3A 09 /r ib).
         "frintp_v" | "frintm_v" | "frintz_v" | "frintn_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mode = match m {
                 "frintn_v" => 0, // nearest-even
                 "frintm_v" => 1, // floor
@@ -1013,8 +1013,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // needs neither the GPR nor the push/pop the old sequence used to
         // materialize its constants.
         "frinta_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let mut b = enc_roundpd(dst, src, 3); // dst = trunc(x) = t
             b.extend(enc_sse_rr(Some(0x66), 0x28, 15, dst)); // movapd xmm15, dst
             b.extend(enc_sse_rr(Some(0x66), 0x5C, 15, src)); // subpd xmm15, src → f = t − x
@@ -1025,8 +1025,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // Immediate lane shifts (i64): psllq /6, psrlq /2 (66 0F 73).
         "shl_v" | "ushr_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let shift: u8 = field(instruction, "shift")?
                 .parse()
                 .map_err(|_| "x86 shl_v/ushr_v: bad shift".to_string())?;
@@ -1051,16 +1051,16 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // Broadcast a GPR into both i64 lanes: movq xmm,r64 ; punpcklqdq xmm,xmm.
         "dup_v_from_x" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = gpr(instruction, "src")?;
             let mut b = enc_movq_xmm_r64(dst, src);
             b.extend(enc_sse_rr(Some(0x66), 0x6C, dst, dst)); // punpcklqdq dst,dst
             Ok(Encoded::plain(b))
         }
         // Extract a lane to a GPR. Lane 0 = movq; lane 1 = pextrq (SSE4.1).
         "umov_x_from_v" => {
-            let dst = reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = gpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let index: u8 = field(instruction, "index")?
                 .parse()
                 .map_err(|_| "x86 umov_x_from_v: bad index".to_string())?;
@@ -1120,8 +1120,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
             // dst[i] = trunc(src[i])  (cvttsd2si per lane). rax/rdx are the GPR
             // shuttle; preserve them (push/pop) — the kernels keep live pointers
             // there (they are only out of the *scratch pool*, not truly dead).
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let spill = Spill::of(instruction)?;
             let mut b = Vec::new();
             spill.save(&mut b, 0, 0); // rax
@@ -1138,8 +1138,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         "scvtf_v" => {
             // dst[i] = (f64) src[i]  (cvtsi2sd per lane); preserve rax/rdx.
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let spill = Spill::of(instruction)?;
             let mut b = Vec::new();
             spill.save(&mut b, 0, 0); // rax
@@ -1158,8 +1158,8 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         // `psrad`), so emulate: logical `psrlq` then OR in the sign fill for the
         // top `k` bits — sign_mask = (0 > src) per lane, shifted left by 64−k.
         "sshr_v" => {
-            let dst = fp_reg(field(instruction, "dst")?)?;
-            let src = fp_reg(field(instruction, "src")?)?;
+            let dst = fpr(instruction, "dst")?;
+            let src = fpr(instruction, "src")?;
             let k: u8 = field(instruction, "shift")?
                 .parse()
                 .map_err(|_| "x86 sshr_v: bad shift".to_string())?;

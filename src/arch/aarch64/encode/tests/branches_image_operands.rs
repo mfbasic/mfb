@@ -389,8 +389,10 @@ fn operand_reg_decoding() {
     assert_eq!(reg("x19".to_string()).unwrap(), 19);
     assert_eq!(reg("x30".to_string()).unwrap(), 30);
     assert_eq!(reg("lr".to_string()).unwrap(), 30);
-    // Scalar FP `dN` decodes to its number.
-    assert_eq!(reg("d5".to_string()).unwrap(), 5);
+    // A SIMD&FP `dN` is not a general-purpose name (bug-1106): `reg` took it as
+    // `xN`. The FP file's decoder, `vreg`, reads it.
+    assert!(reg("d5".to_string()).is_err());
+    assert_eq!(vreg("d5".to_string()).unwrap(), 5);
     assert!(reg("d99".to_string()).is_err());
     assert!(reg("bogus".to_string()).is_err());
     // vreg accepts v/q/d spellings and rejects out-of-range / non-vector names.

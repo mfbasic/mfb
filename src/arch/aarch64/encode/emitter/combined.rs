@@ -68,8 +68,16 @@ impl Encoder {
         } else {
             "src"
         };
-        let rt = u32::from(shifted_reg(field(instruction, data)?)?);
-        let rn = u32::from(reg(field(instruction, "base")?)?);
+        // The data register's file is the access's: `ldr_d_idx`/`str_d_idx`
+        // move a SIMD&FP `d` register, every other width a general-purpose one.
+        let rt = u32::from(
+            if matches!(instruction.op, CodeOp::LdrDIdx | CodeOp::StrDIdx) {
+                fpr(instruction, data)?
+            } else {
+                shifted_gpr(instruction, data)?
+            },
+        );
+        let rn = u32::from(gpr(instruction, "base")?);
         let index = field(instruction, "idx")?;
         if is_stack_pointer(&index) {
             return Err(format!(
@@ -78,7 +86,7 @@ impl Encoder {
                 instruction.op.mnemonic()
             ));
         }
-        let rm = u32::from(reg(index)?);
+        let rm = u32::from(gpr_spelled(instruction, "idx", &index)?);
         let scaled = scaled_flag(instruction)?;
         if scaled && size == 1 {
             return Err(format!(
@@ -118,18 +126,18 @@ impl Encoder {
                 instruction.op.mnemonic()
             ));
         }
-        let rd = u32::from(shifted_reg(field(instruction, "dst")?)?);
-        let rn = u32::from(shifted_reg(field(instruction, "lhs")?)?);
-        let rm = u32::from(shifted_reg(field(instruction, "rhs")?)?);
+        let rd = u32::from(shifted_gpr(instruction, "dst")?);
+        let rn = u32::from(shifted_gpr(instruction, "lhs")?);
+        let rm = u32::from(shifted_gpr(instruction, "rhs")?);
         self.emit_word(base | (kind << 22) | (rm << 16) | (amount << 10) | (rn << 5) | rd)
     }
 
     /// `madd dst, lhs, rhs, addend` — `dst = addend + lhs*rhs`.
     pub(super) fn emit_madd(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
-        let rd = u32::from(shifted_reg(field(instruction, "dst")?)?);
-        let rn = u32::from(shifted_reg(field(instruction, "lhs")?)?);
-        let rm = u32::from(shifted_reg(field(instruction, "rhs")?)?);
-        let ra = u32::from(shifted_reg(field(instruction, "addend")?)?);
+        let rd = u32::from(shifted_gpr(instruction, "dst")?);
+        let rn = u32::from(shifted_gpr(instruction, "lhs")?);
+        let rm = u32::from(shifted_gpr(instruction, "rhs")?);
+        let ra = u32::from(shifted_gpr(instruction, "addend")?);
         self.emit_word(0x9b00_0000 | (rm << 16) | (ra << 10) | (rn << 5) | rd)
     }
 
@@ -152,8 +160,8 @@ impl Encoder {
             CodeOp::Ubfx | CodeOp::Sbfx => (lsb, lsb + width - 1),
             _ => ((64 - lsb) & 63, width - 1),
         };
-        let rd = u32::from(shifted_reg(field(instruction, "dst")?)?);
-        let rn = u32::from(shifted_reg(field(instruction, "src")?)?);
+        let rd = u32::from(shifted_gpr(instruction, "dst")?);
+        let rn = u32::from(shifted_gpr(instruction, "src")?);
         self.emit_word(base | ((immr as u32) << 16) | ((imms as u32) << 10) | (rn << 5) | rd)
     }
 
@@ -169,9 +177,9 @@ impl Encoder {
             0xda80_0400
         };
         let cc = condition_bits(condition(instruction)?);
-        let rd = u32::from(shifted_reg(field(instruction, "dst")?)?);
-        let rn = u32::from(shifted_reg(field(instruction, "lhs")?)?);
-        let rm = u32::from(shifted_reg(field(instruction, "rhs")?)?);
+        let rd = u32::from(shifted_gpr(instruction, "dst")?);
+        let rn = u32::from(shifted_gpr(instruction, "lhs")?);
+        let rm = u32::from(shifted_gpr(instruction, "rhs")?);
         self.emit_word(base | (rm << 16) | (cc << 12) | (rn << 5) | rd)
     }
 }

@@ -33,10 +33,22 @@ Validation checks required fields before encoding.
 
 Operands are decoded by small helpers:
 
-- `reg` maps a register name to a 0–31 number. `x0..x30`, the `w0..w29` aliases, `fp` (29), and `lr` (30) map to their
+- `reg` maps a general-purpose register name to a 0–31 number. `x0..x30`, the `w0..w29` aliases, `fp` (29), and `lr` (30) map to their
   register numbers; `sp`/`raw_sp`/`x31`/`xzr` all map to
-  `31`; `d0..d31` map to `0..31`. The encoder accepts `x18` and `x29`; platform reservation is an ABI/allocation
+  `31`. The encoder accepts `x18` and `x29`; platform reservation is an ABI/allocation
   policy, not an encoding restriction. [[src/arch/aarch64/encode/operand.rs:reg]]
+- `vreg` maps a SIMD&FP register name to a 0–31 number: the `d0..d31` scalar view and the whole-register
+  `v0..v31`/`q0..q31` spellings. [[src/arch/aarch64/encode/operand.rs:vreg]]
+- **Register classes are checked, once, for every backend.** Each operand field is read as the class the
+  instruction takes there (general-purpose, floating-point, or riscv64's vector file), through the shared
+  `register`/`register_spelled`; each ISA supplies only its strict per-class name tables as a `RegisterFile`.
+  A spelling of another class fails to encode with an internal error naming the instruction, the field and
+  both classes (`instruction 'str_u64' field 'src' names the floating-point register 'd0'; it takes a
+  general-purpose register there`). It never encodes the other file's same-numbered register: `str_u64`
+  given `d0` would store `x0`. The data register of `ldr_d_idx`/`str_d_idx`, `ldp`/`stp` at width 16, and the
+  `d` operands of the scalar FP ops are floating-point; every other register field is general-purpose.
+  [[src/arch/encode_operand.rs:register_spelled]] [[src/arch/aarch64/encode/operand.rs:Registers]]
+  [[src/arch/x86_64/encode/operand.rs:Registers]] [[src/arch/riscv64/encode/operand.rs:Registers]]
 - `immediate` parses a `u64`, also accepting `"true"`→1 / `"false"`→0.
   [[src/arch/encode_operand.rs:immediate]]
 - `shift` parses a 0–63 shift amount. [[src/arch/encode_operand.rs:shift]]

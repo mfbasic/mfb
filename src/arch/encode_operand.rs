@@ -7,6 +7,10 @@
 //! `"rv64 "` prefix on the diagnostics. They carry no ISA-specific knowledge (the
 //! register-name decoders, which do, stay per-ISA), so they live here once with a
 //! single, unprefixed diagnostic convention.
+//!
+//! The register-class check is here too (bug-1106): each ISA supplies its strict
+//! per-class name tables as a [`RegisterFile`], and [`register`] refuses a
+//! spelling of the wrong class, naming the instruction, once for every backend.
 
 use std::borrow::Cow;
 
@@ -61,4 +65,77 @@ pub(crate) fn shift(value: impl AsRef<str>) -> Result<u8, String> {
         return Err(format!("shift immediate {value} is out of range"));
     }
     Ok(value)
+}
+
+/// The register files an instruction operand can name (bug-1106). Each is a
+/// separate namespace: AArch64 `x3` and `d3`, x86-64 `rbx` and `xmm3`, and
+/// riscv64 `s1`/`fs1`/`v9` share a NUMBER, never a register. AArch64's `v`/`q`
+/// spellings are its floating-point file viewed whole, so they are `Float`;
+/// riscv64's vector file is its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RegisterClass {
+    General,
+    Float,
+    Vector,
+}
+
+impl RegisterClass {
+    fn describe(self) -> &'static str {
+        match self {
+            RegisterClass::General => "general-purpose",
+            RegisterClass::Float => "floating-point",
+            RegisterClass::Vector => "vector",
+        }
+    }
+}
+
+/// One backend's register spellings, by class. `decode` is the ISA's strict
+/// per-class table; it never accepts a spelling of another class.
+pub(crate) trait RegisterFile {
+    /// The classes the ISA has.
+    const CLASSES: &'static [RegisterClass];
+
+    /// The number of `name` as a register of `class`, or the ISA's
+    /// unknown-register error.
+    fn decode(class: RegisterClass, name: &str) -> Result<u8, String>;
+}
+
+/// The register number in `instruction`'s field `name`, which the instruction
+/// takes as a register of `class`.
+pub(crate) fn register<F: RegisterFile>(
+    instruction: &CodeInstruction,
+    name: &str,
+    class: RegisterClass,
+) -> Result<u8, String> {
+    let spelled = field(instruction, name)?;
+    register_spelled::<F>(instruction, name, &spelled, class)
+}
+
+/// [`register`] for a field the caller has already read (`spelled`).
+///
+/// This is the one place an operand's register class is checked (bug-1106): a
+/// spelling of another class is an internal error naming the instruction, the
+/// field and both classes, never the other file's same-numbered register.
+pub(crate) fn register_spelled<F: RegisterFile>(
+    instruction: &CodeInstruction,
+    name: &str,
+    spelled: &str,
+    class: RegisterClass,
+) -> Result<u8, String> {
+    F::decode(class, spelled).map_err(|unknown| {
+        F::CLASSES
+            .iter()
+            .copied()
+            .filter(|other| *other != class)
+            .find(|other| F::decode(*other, spelled).is_ok())
+            .map_or(unknown, |found| {
+                format!(
+                    "instruction '{}' field '{name}' names the {} register '{spelled}'; \
+                     it takes a {} register there",
+                    instruction.op.mnemonic(),
+                    found.describe(),
+                    class.describe()
+                )
+            })
+    })
 }

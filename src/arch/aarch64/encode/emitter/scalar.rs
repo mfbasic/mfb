@@ -10,9 +10,11 @@ impl Encoder {
         Ok(())
     }
 
-    pub(super) fn emit_mov(&mut self, dst: &str, src: &str) -> Result<(), String> {
-        let rd = reg(dst.to_string())?;
-        let rn = reg(src.to_string())?;
+    pub(super) fn emit_mov(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
+        let (dst, src) = (field(instruction, "dst")?, field(instruction, "src")?);
+        let (dst, src) = (dst.as_ref(), src.as_ref());
+        let rd = gpr_spelled(instruction, "dst", dst)?;
+        let rn = gpr_spelled(instruction, "src", src)?;
         // bug-178 B: `mov` is encoded as `ORR rd, xzr, rn`, where register 31 is
         // XZR. Register 31 is *also* SP, so a mov to/from the stack pointer would
         // read/write zero instead of SP. When either operand is the stack pointer,
@@ -140,15 +142,10 @@ impl Encoder {
         let mnemonic = instruction.op.mnemonic();
         let dst = field(instruction, "dst")?;
         let src = field(instruction, "src")?;
-        if dst.starts_with('d') || src.starts_with('d') {
-            return Err(format!(
-                "AArch64 {mnemonic} needs general-purpose registers, not '{dst}', '{src}'"
-            ));
-        }
         let rd = if is_stack_pointer(&dst) {
             31
         } else {
-            match reg(&dst)? {
+            match gpr_spelled(instruction, "dst", &dst)? {
                 31 => {
                     return Err(format!(
                         "AArch64 {mnemonic} cannot write '{dst}': register 31 is SP as the \
@@ -158,7 +155,7 @@ impl Encoder {
                 rd => rd,
             }
         };
-        let rn = shifted_reg(&src)?;
+        let rn = shifted_gpr_spelled(instruction, "src", &src)?;
         let value = immediate(field(instruction, "imm")?)?;
         let (n, immr, imms) = crate::arch::aarch64::encode::bitmask::encode_logical_immediate(
             value,
@@ -258,14 +255,14 @@ impl Encoder {
                 instruction.op.mnemonic()
             )
         })?;
-        let rd = u32::from(shifted_reg(field(instruction, "dst")?)?);
+        let rd = u32::from(shifted_gpr(instruction, "dst")?);
         if instruction.op == crate::arch::ops::CodeOp::Cset {
             // csinc Xd, XZR, XZR, invert(cc)
             let inverted = condition_bits(cc.invert());
             return self.emit_word(0x9a80_0400 | (31 << 16) | (inverted << 12) | (31 << 5) | rd);
         }
-        let rn = u32::from(shifted_reg(field(instruction, "lhs")?)?);
-        let rm = u32::from(shifted_reg(field(instruction, "rhs")?)?);
+        let rn = u32::from(shifted_gpr(instruction, "lhs")?);
+        let rm = u32::from(shifted_gpr(instruction, "rhs")?);
         self.emit_word(0x9a80_0000 | (rm << 16) | (condition_bits(cc) << 12) | (rn << 5) | rd)
     }
 
