@@ -5,8 +5,8 @@ Effort: x-large (1d–3d)
 Severity: MEDIUM
 Class: Other (binary size; possible correctness — see Hypothesis H1)
 
-Status: Open — Phases 1 and 2 landed (bug-staging-34, agent B); one measured residue left (see "bs34-agent-b" below); Phase 3 is the coordinator's
-Regression Test: tests/runtime/rt_package_builtin_linked_once.rs; src/ir/tests/link_once.rs
+Status: Fixed (bug-staging-34, agent B; Goal measured below). Phase 3's golden regeneration is the coordinator's
+Regression Test: tests/runtime/rt_package_builtin_linked_once.rs; src/ir/tests/link_once.rs; src/ir/link_once/canonical_tests.rs
 
 A builtin package written in MFBASIC (`color`, `regex`, `astrings`, `http`, `encoding`,
 `json`, `datetime`, `net`, …) is compiled into an executable **once per compilation
@@ -442,22 +442,45 @@ Measured:
   2,719,304 → 2,618,968 bytes; duplicated builtin groups 16 → 5; release 2,528,824 both.
 - `rt_package_calls_software_curve_builtin` (bug-557) passes.
 
-### Left (not done): 5 identical groups remain in `browser.out`
+### The 5 groups left after Phase 2, and how they were closed (coordinator: option 2)
 
+After the first landing, `browser.out` still held 5 identical groups:
 `#astrings_addAttribute` (+`$own1`), `#astrings_encodeAttr`, `#astrings_flagMember`,
-`#astrings_numberMember` (the `display` package's copies). Measured with a temporary probe (removed)
-printing the first differing bytes of each refused pair: every refused pair differs only in a
-**generated local's number** — `$match9` vs `$match15`, `$match10` vs `$match16`, `$match11` vs
-`$match17`, `$match12` vs `$match18`, `$match31` vs `$match30`, `$match40`/`$match34` vs `$match33` —
-and its callers then differ by reference (fixed point). `LowerContext::next_temp_id`
-(`src/ir/lower/mod.rs`) numbers generated locals per UNIT, so the same builtin function lowered in two
-units gets different local names. Two ways to finish, neither taken (they need the coordinator's call):
-1. Number generated locals per top-level function (reset `next_temp_id` at each function, continuing
-   through its lambdas), so a function's lowering depends only on that function. This moves the `.ir`
-   (and `.ncode` local-name) goldens of nearly every fixture, which the doc's Phase 3 ("the diff should
-   be removals of `<id>.<pkg>.#…` entries") does not foresee.
-2. Compare up to a consistent renaming of each function's own bound locals (alpha-equivalence), which
-   needs a complete walk of every binding site in `IrOp`/`IrValue`; a missed site is a false "equal".
+`#astrings_numberMember` (the `display` package's copies). A temporary probe (removed) printing the
+first differing bytes of each refused pair showed every pair differing only in a **generated local's
+number** — `$match9` vs `$match15`, `$match10` vs `$match16`, `$match11` vs `$match17`, `$match12` vs
+`$match18`, `$match31` vs `$match30`, `$match40`/`$match34` vs `$match33` — with the callers then
+differing by reference. `LowerContext::next_temp_id` (`src/ir/lower/mod.rs`) numbers generated locals
+per UNIT.
+
+Fix (the coordinator chose comparison up to renaming, not per-function renumbering):
+`src/ir/link_once/canonical.rs:canonical_function` renames, on a clone, every name the function BINDS
+(parameters, `Bind`, `For`/`ForEach` variables, `Trap` names — every binding site the IR has) to a
+canonical NUL-bearing name in first-binding order, and every use of it to the same; any other name is
+left as written. A bound name used before its first binding, or in a type-name position (a `MATCH`
+case's `Local` pattern, an `Enum.Member` target), refuses (never equal). The existing wire-byte
+comparison then runs on the two canonical clones. The walks match every `IrOp`/`IrValue` variant with
+no catch-all. Tests (`cargo test --release --bin mfb -- link_once`, 10 pass):
+`a_copy_that_differs_only_in_generated_local_numbers_links` (an `astrings` copy renumbered by the
+package's own MATCHes; red with the comparison switched back to raw bytes: 1 failed, measured);
+`two_locals_with_their_roles_swapped_are_not_equal` (`x - y` vs `b - a`);
+`a_name_the_function_does_not_bind_must_match_as_written` (globals `g` vs `h`);
+`a_local_the_function_does_not_bind_must_match_as_written`; `a_use_before_the_binding_refuses`;
+`renamed_binders_with_the_same_roles_are_equal`.
+
+### Goal, measured (2026-11-07, macos-aarch64)
+
+- Reproduction: prints `0.21 0.21`; `--debug` `nm`: 6 `_mfb_ifn_color_*`, 0 `_2Eesc_2E_23color_*`
+  (6 + 6 with main's compiler). Release 182,568 bytes before and after: the release build had
+  already dropped the package copies there.
+- `examples/browser` (`--debug`, Appendix probe): duplicated builtin groups 16 → **0**
+  (`duplicated 0 identical modulo callee-prefix + global offset 0`); size 2,719,304 → 2,618,552
+  bytes. Release 2,528,824 bytes before and after. `browser.out` prints the same thing with both
+  compilers (`cmp` of the outputs; it asks for an interactive terminal).
+- A shared builtin global has one slot (`an_identical_copy_links_its_mutable_globals_to_one_slot`).
+- A differing copy keeps its own instance (`a_differing_entry_and_everything_reaching_it_keep_the_package_copy`,
+  `a_builtin_only_a_package_uses_keeps_its_package_copy`); bug-557's
+  `rt_package_calls_software_curve_builtin` passes.
 
 ### Goldens expected to move (Phase 3, coordinator)
 

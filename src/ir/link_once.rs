@@ -13,12 +13,23 @@
 //! identity can never equal one the linked copy spells otherwise, so an entry that
 //! reaches anything the package keeps for itself is not the same; dropping it can
 //! make its callers differ in turn, so the decision is iterated to a fixed point.
+//! A function is compared up to a bijective renaming of the local names it binds
+//! (`canonical`), because each unit numbers its generated locals from its own
+//! counter; every other name must match as written.
 //! Nothing here reads a builtin's, a package's or a sigil's name: only the
 //! [`is_builtin_internal`] candidate rule, which `prefix_package_symbols` and the
 //! verifier already share.
 
 use super::*;
 use crate::internal_name::is_builtin_internal;
+
+mod canonical;
+
+/// `function`'s wire encoding with the locals it binds renamed canonically, or
+/// `None` when it cannot be renamed with a single reading.
+fn canonical_encoding(function: &IrFunction) -> Option<Vec<u8>> {
+    canonical::canonical_function(function).map(|f| binary::function_encoding(&f))
+}
 
 /// The entries one package links to a definition already in the merged project:
 /// the package-side name of each, mapped to the name of the definition it shares.
@@ -155,38 +166,39 @@ pub fn link_once(
         let before = links.len();
         let differs = |table: &HashMap<String, String>,
                        original: &[String],
-                       renamed: &[Vec<u8>],
+                       renamed: &[Option<Vec<u8>>],
                        linked: &dyn Fn(&str) -> Option<Vec<u8>>| {
             original
                 .iter()
                 .zip(renamed)
                 .filter_map(|(name, bytes)| {
                     let target = table.get(name)?;
-                    (linked(target).as_ref() != Some(bytes)).then(|| name.clone())
+                    let same = bytes.is_some() && linked(target) == *bytes;
+                    (!same).then(|| name.clone())
                 })
                 .collect::<Vec<String>>()
         };
         let original = DeclaredNames::of(package);
-        let function_bytes: Vec<Vec<u8>> = renamed
-            .functions
-            .iter()
-            .map(binary::function_encoding)
-            .collect();
-        let binding_bytes: Vec<Vec<u8>> = renamed
+        // A function compares with the locals it binds renamed canonically
+        // ([`canonical::canonical_function`]): each unit numbers its generated
+        // locals itself. `None` (no single reading) never compares equal.
+        let function_bytes: Vec<Option<Vec<u8>>> =
+            renamed.functions.iter().map(canonical_encoding).collect();
+        let binding_bytes: Vec<Option<Vec<u8>>> = renamed
             .bindings
             .iter()
-            .map(binary::binding_encoding)
+            .map(|b| Some(binary::binding_encoding(b)))
             .collect();
-        let type_bytes: Vec<Vec<u8>> = renamed.types.iter().map(binary::type_encoding).collect();
+        let type_bytes: Vec<Option<Vec<u8>>> = renamed
+            .types
+            .iter()
+            .map(|t| Some(binary::type_encoding(t)))
+            .collect();
         for name in differs(
             &links.functions,
             &original.functions,
             &function_bytes,
-            &|t| {
-                merged_functions
-                    .get(t)
-                    .map(|f| binary::function_encoding(f))
-            },
+            &|t| merged_functions.get(t).and_then(|f| canonical_encoding(f)),
         ) {
             links.functions.remove(&name);
         }

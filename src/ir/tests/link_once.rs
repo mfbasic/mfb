@@ -209,3 +209,72 @@ END FUNC
         );
     }
 }
+
+/// The `examples/browser` case: the package's lowering of a builtin numbers its
+/// generated locals (`$matchN`) after the package's own code, so its copy differs
+/// from the program's only in those names. It still links, every function of it.
+#[test]
+fn a_copy_that_differs_only_in_generated_local_numbers_links() {
+    const PROGRAM: &str = r#"IMPORT astrings
+
+FUNC md(s AS String) AS String
+  RETURN astrings::toMarkdown(astrings::addAttribute(astrings::fromString(s), 0, 1, astrings::bold()))
+END FUNC
+"#;
+    // The same, after code of the package's own whose MATCHes take generated
+    // locals first.
+    const PACKAGE: &str = r#"IMPORT astrings
+
+UNION Shape
+  Integer
+  String
+END UNION
+
+FUNC kind(s AS Shape) AS Integer
+  MATCH s
+    CASE Integer(i)
+      RETURN i
+    CASE String(t)
+      RETURN len(t)
+  END MATCH
+END FUNC
+
+FUNC again(s AS Shape) AS Integer
+  MATCH s
+    CASE Integer(i)
+      RETURN i + 1
+    CASE String(t)
+      RETURN len(t) + 1
+  END MATCH
+END FUNC
+
+FUNC md(s AS String) AS String
+  RETURN astrings::toMarkdown(astrings::addAttribute(astrings::fromString(s), 0, 1, astrings::bold()))
+END FUNC
+"#;
+    let mut program = lower_src_concrete(PROGRAM, None);
+    program.name = "app".to_string();
+    let mut package = lower_src_concrete(PACKAGE, None);
+    package.name = "esc".to_string();
+    let builtins = builtin_functions(&package);
+    let renumbered: Vec<&String> = builtins
+        .iter()
+        .filter(|name| {
+            let encoding = |ir: &IrProject| {
+                ir.functions
+                    .iter()
+                    .find(|f| &&f.name == name)
+                    .map(crate::ir::binary::function_encoding)
+            };
+            encoding(&program) != encoding(&package)
+        })
+        .collect();
+    assert!(
+        !renumbered.is_empty(),
+        "the package's own MATCHes renumber some builtin's locals, or this proves nothing"
+    );
+    let links = decide(&program, &package);
+    for name in &builtins {
+        assert_eq!(links.functions.get(name), Some(name), "{name} is linked");
+    }
+}

@@ -29,14 +29,22 @@ that name: the executable's own copy, or else the first package's.
 
 "The same" is structural. The package's entry, with every name it reaches resolved the
 way this merge resolves it, must encode to exactly the bytes of the linked definition
-in the `.mfp` wire form (which records every IR node). A reference the package keeps
+in the `.mfp` wire form (which records every IR node), once the local names each
+function binds itself (parameters, `LET`/`MUT` and generated temporaries, loop, match
+and `TRAP` binders) are renamed canonically in binding order. Each unit numbers its
+generated locals from its own counter, so this is what lets two lowerings of one
+builtin meet; the renaming is one bijection between the two functions' bound names,
+every name a function does not bind (a global, function, type or field) must match as
+written, and a function with a bound name used before its binding, or used where a type
+name is read, is never the same as anything.
+[[src/ir/link_once/canonical.rs:canonical_function]] A reference the package keeps
 under its own identity can never equal one the linked copy spells otherwise, so an
 entry that reaches anything not linked is not linked either; that is repeated until
 nothing more drops out. A linked entry takes the linked definition's name, so the
 merge keeps one definition, and one storage slot and one initializer for a global;
 the global initializes with the unit that defined it first. Every other entry is
 renamed exactly as before, so a copy that differs in any way (another compiler
-version's body, a paired helper chunk, a differently numbered generated local) is
+version's body, a paired helper chunk, a different free name) is
 linked as its own instance. The rule runs at every `-O` level and does not change
 the `.mfp` format. [[src/ir/link_once.rs:link_once]]
 [[src/ir/package.rs:prefix_package_symbols]]
