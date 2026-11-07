@@ -323,6 +323,25 @@ vec2 inverseMap(vec2 p) {
                     + intBitsToFloat(item.xform1.y));
 }
 
+// bug-1090: the most item units one surface pixel spans -- the operator norm of the
+// composed inverse's linear part, the item's own after the groups'. Where the central
+// differences of a transformed distance vanish it is their divisor, so coverage stays
+// in surface pixels; it was 1, an item unit. The oracle's `__canvas_pixelSpan`, and
+// Metal's `pixelSpan`, operation for operation.
+float pixelSpan() {
+    vec2 g0 = grouped ? gi.xy : vec2(1.0, 0.0);
+    vec2 g1 = grouped ? gi.zw : vec2(0.0, 1.0);
+    if (hasTransform()) {
+        vec2 c0 = vec2(intBitsToFloat(item.xform0.x), intBitsToFloat(item.xform0.y));
+        vec2 c1 = vec2(intBitsToFloat(item.xform0.z), intBitsToFloat(item.xform0.w));
+        vec2 n0 = c0 * g0.x + c1 * g0.y;
+        vec2 n1 = c0 * g1.x + c1 * g1.y;
+        g0 = n0;
+        g1 = n1;
+    }
+    return (length(vec2(g0.x + g1.y, g0.y - g1.x)) + length(vec2(g0.x - g1.y, g0.y + g1.x))) / 2.0;
+}
+
 // bug-688: the edge list a polygon's shape-space point at height `y` visits, as (first
 // word in `edges`, length), or (-1, edgeCount) for "every edge" -- any other kind, or a
 // polygon the emitter gave no band index (`arcCaps.z` = 0). The band header is
@@ -1607,7 +1626,7 @@ ivec4 shapeCoverage(vec2 p) {
     // clip is divided by ITS OWN gradient (`__canvas_clipPathSurface`), not the shape's.
     // bug-995: the clip's CENTRE sample (5) past `clipReach` decides its coverage by its
     // sign, exactly as the shape's does, and its four neighbours are skipped: their
-    // central difference `cg` is at most `frob` (or the fallback 1.0), so
+    // central difference `cg` is at most `frob` (and so is the fallback `pixelSpan`), so
     // `|d5| > 0.5 * max(frob, 1)` puts `|d5 / cg|` past 0.5, where `coverage` has
     // clamped. The bound is argued in Metal's twin.
     int clipMode = item.clipPath.z & 3;
@@ -1646,7 +1665,7 @@ ivec4 shapeCoverage(vec2 p) {
     float g = 1.0;
     if (mapped) {
         g = length(vec2(d[1] - d[2], d[3] - d[4]));
-        if (!(g > 0.000001)) { g = 1.0; }
+        if (!(g > 0.000001)) { g = pixelSpan(); }
     }
     int fill = coverage(mapped ? d[0] / g : d[0]);
     int stroke = 0;
@@ -1664,7 +1683,7 @@ ivec4 shapeCoverage(vec2 p) {
         float cg = 1.0;
         if (clipMapped) {
             cg = length(vec2(d[6] - d[7], d[8] - d[9]));
-            if (!(cg > 0.000001)) { cg = 1.0; }
+            if (!(cg > 0.000001)) { cg = pixelSpan(); }
         }
         clipCov = coverage(clipMapped ? d[5] / cg : d[5]);
     }

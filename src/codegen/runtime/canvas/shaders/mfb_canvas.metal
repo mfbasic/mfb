@@ -407,6 +407,26 @@ static float2 inverseMap(constant MfbItem &item, float2 p) {
   return float2(as_type<float>(item.xform0.x) * p.x + as_type<float>(item.xform0.z) * p.y + as_type<float>(item.xform1.x),
                 as_type<float>(item.xform0.y) * p.x + as_type<float>(item.xform0.w) * p.y + as_type<float>(item.xform1.y));
 }
+// bug-1090: the most item units one surface pixel spans -- the operator norm of the
+// composed inverse's linear part, the item's own after the groups'. Where the central
+// differences of a transformed distance vanish it is their divisor, so coverage stays
+// in surface pixels; it was 1, an item unit, which under a large magnification lit a
+// column of pixels far from the shape. The oracle's `__canvas_pixelSpan`, operation for
+// operation: `(|(a + d, b - c)| + |(a - d, b + c)|) / 2` for the columns `(a, b)`,
+// `(c, d)`, which squares no squared sum again.
+static float pixelSpan(constant MfbItem &item, float4 gi, bool grouped) {
+  float2 g0 = grouped ? gi.xy : float2(1.0, 0.0);
+  float2 g1 = grouped ? gi.zw : float2(0.0, 1.0);
+  if (hasTransform(item)) {
+    float2 c0 = float2(as_type<float>(item.xform0.x), as_type<float>(item.xform0.y));
+    float2 c1 = float2(as_type<float>(item.xform0.z), as_type<float>(item.xform0.w));
+    float2 n0 = c0 * g0.x + c1 * g0.y;
+    float2 n1 = c0 * g1.x + c1 * g1.y;
+    g0 = n0;
+    g1 = n1;
+  }
+  return (length(float2(g0.x + g1.y, g0.y - g1.x)) + length(float2(g0.x - g1.y, g0.y + g1.x))) / 2.0;
+}
 // Every shape kind but the polygon, the polyline, the curves and the glyph, in fp32 -- the
 // twin of `__canvas_geoDistance` in the oracle, operation for operation, at the
 // shape-space point `p` from the item block's float32 words:
@@ -1043,7 +1063,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   //
   // bug-995: the clip's CENTRE sample (5) takes the shape's shortcut. Its coverage is
   // `coverage(d5 / cg)`, `cg` the central difference `|(d6 - d7, d8 - d9)|` of the
-  // clip's distance, or the fallback 1.0 when that is under 1e-6. The bound:
+  // clip's distance, or the fallback `pixelSpan` when that is under 1e-6. The bound:
   //
   // * A clip's distance is 1-Lipschitz in shape space: a path's is the distance to its
   //   edges with a sign that changes only where an edge is crossed (where it is 0), a
@@ -1058,8 +1078,9 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   //   the neighbours' crossings and nearest edges are in it, so what is sampled is
   //   Lipschitz too. This is the shape's premise as well (`polygonBand`).
   // * So with `clipReach = 0.5 * max(frob, 1)`, `|d5| > clipReach` gives
-  //   `|d5 / cg| > 0.5 * max(frob, 1) / cg >= 0.5` when `cg` is the difference, and
-  //   `|d5| > 0.5` when it is the fallback. Past 0.5 `coverage` has clamped: 0
+  //   `|d5 / cg| > 0.5 * max(frob, 1) / cg >= 0.5`, whether `cg` is the difference or
+  //   the fallback: `pixelSpan` is the composed inverse's operator norm, which is at
+  //   most its Frobenius norm and so at most `frob` (bug-1090). Past 0.5 `coverage` has clamped: 0
   //   outside, 255 inside, which is `coverage(d5)` -- the four neighbours cannot
   //   change it and are not evaluated (`clipMapped` goes false, as `mapped` does).
   //
@@ -1100,7 +1121,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   float g = 1.0;
   if (mapped) {
     g = length(float2(d[1] - d[2], d[3] - d[4]));
-    if (!(g > 0.000001)) { g = 1.0; }
+    if (!(g > 0.000001)) { g = pixelSpan(item, gi, grouped); }
   }
   int fill = coverage(mapped ? d[0] / g : d[0]);
   int stroke = 0;
@@ -1118,7 +1139,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
     float cg = 1.0;
     if (clipMapped) {
       cg = length(float2(d[6] - d[7], d[8] - d[9]));
-      if (!(cg > 0.000001)) { cg = 1.0; }
+      if (!(cg > 0.000001)) { cg = pixelSpan(item, gi, grouped); }
     }
     clipCov = coverage(clipMapped ? d[5] / cg : d[5]);
   }

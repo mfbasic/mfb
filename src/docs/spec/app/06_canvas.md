@@ -967,6 +967,19 @@ distance there. That divisor is what makes the rule direction-aware, and it is
 required rather than optional: under a non-uniform scale a single scalar such as
 `sqrt(|det M|)` is wrong by up to 37 coverage steps of 255 at the shape's edge.
 
+The divisor is the length `g` of the distance's central differences at ±0.5 px. Where
+`g` is at most `1e-6` — at a point equidistant from two parts of a shape the
+differences cancel — it says nothing about the stretch, and the divisor is instead the
+item's **pixel span**: the operator norm (larger singular value) of the composed
+inverse's linear part, the item's own inverse after the groups', computed as
+`(|(a + d, b − c)| + |(a − d, b + c)|) / 2` for its columns `(a, b)` and `(c, d)`. So
+coverage stays in surface pixels there too; a divisor of 1, an item unit, lit pixels
+wherever the distance was under half a unit, which under a 14,000-fold magnification is
+a column of pixels thousands of pixels from the shape. The same rule divides a
+transformed clip's distance and the hit test's `scale`, and the oracle, Metal and
+Vulkan compute it alike. The span is at most the Frobenius norm `F`, so the reach
+shortcuts that bound the divisor by `F` still hold. [[src/codegen/builtins/canvas/helper_items/geo_read.rs:GEO_READ]]
+
 Two consequences follow, both specified rather than left to the backend:
 
 * **A stroke is transformed with the shape it outlines.** `Paint.strokeWidth` is a
@@ -2020,8 +2033,8 @@ pixel.
 is already the distance to the band's edge (the half-width, header slot 6, taken off),
 so the slack is `3·scale − halfWidth`, which is negative — no slack — once the stroke is
 6 px wide. `scale` is shape units per surface pixel: 1 untransformed, otherwise the
-length of `d`'s gradient by central differences at ±0.5 px, the quantity
-`__canvas_drawGeometry` divides a transformed distance by. The 3 px are therefore
+length of `d`'s gradient by central differences at ±0.5 px (the item's pixel span where
+that vanishes), the quantity `__canvas_drawGeometry` divides a transformed distance by. The 3 px are therefore
 surface pixels under any transform. An open kind whose paint has no stroke builds no
 record (`__canvas_segmentHeader`, `__canvas_arcHeader`, `__canvas_polylineHeader`,
 `__canvas_curveBuild`) and is not hit.
