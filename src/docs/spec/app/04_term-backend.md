@@ -1044,6 +1044,19 @@ frame (`0x58 ≡ 8 mod 16`) that touches only volatile registers.
 [[src/target/win_x86_64/app/mod.rs:emit_term_resize]]
 [[src/target/win_x86_64/app/mod.rs:emit_wndproc]]
 
+**The window opens with a 900×640 client area**, the content size the macOS
+(`NSMakeRect(100, 100, 900, 640)`) and GTK (`gtk_window_set_default_size`) windows
+open with, so a windowed run seeds a 112×40 grid here too (bug-997). The pixels are
+the client pixels `GetClientRect` reports, which are what the canvas size reports;
+the process declares no DPI awareness, so at a display scaling above 100% Windows
+scales the window as a whole. The bootstrap passes `CreateWindowExW` the outer size
+`AdjustWindowRectEx(&{0, 0, 900, 640}, WS_OVERLAPPEDWINDOW, FALSE, 0)` gives for
+this theme, each dimension clamped to the primary monitor's work area
+(`SystemParametersInfoW(SPI_GETWORKAREA)`), so on a smaller screen the window fits
+it and the client is smaller; the position stays `CW_USEDEFAULT`.
+[[src/target/win_x86_64/app/mod.rs:emit_window_outer_size]]
+[[src/target/win_x86_64/app/mod.rs:WINDOW_CLIENT_WIDTH]]
+
 **`term::didResize` is a counter pair**, the `canvas::didResize` shape: the
 handler bumps `TUI_RESIZES_SYM` on a genuine change — only once `term::on` has
 built a surface (`TUI_MEMDC` non-zero), so nothing is reported before the first

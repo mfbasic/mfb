@@ -263,6 +263,19 @@ const CP_UTF8: &str = "65001";
 
 // WS_OVERLAPPEDWINDOW | WS_VISIBLE = 0x10CF0000; CW_USEDEFAULT = 0x80000000.
 const WS_OVERLAPPED_VISIBLE: &str = "282001408"; // 0x10CF0000
+/// `WS_OVERLAPPEDWINDOW` alone: the frame `AdjustWindowRectEx` sizes (bug-997).
+const WS_OVERLAPPEDWINDOW: &str = "13565952"; // 0x00CF0000
+/// bug-997: the window's initial CLIENT size, the content size macOS
+/// (`NSMakeRect(100, 100, 900, 640)`, `macos_aarch64/app/bootstrap.rs`) and GTK
+/// (`linux_gtk/mod.rs:WINDOW_WIDTH`/`WINDOW_HEIGHT`) open with, in the client pixels
+/// `GetClientRect` reports (what the canvas size reports).
+const WINDOW_CLIENT_WIDTH: &str = "900";
+const WINDOW_CLIENT_HEIGHT: &str = "640";
+/// `SystemParametersInfoW`'s query for the primary monitor's work area.
+const SPI_GETWORKAREA: &str = "48"; // 0x0030
+/// `0xFFFF_FFFF`: a `RECT` difference is a 32-bit `LONG`, loaded zero-extended, so
+/// the 64-bit difference of `right - left` is reduced to its low 32 bits.
+const LOW_32_BITS: &str = "4294967295";
 const CW_USEDEFAULT: &str = "2147483648"; // 0x80000000
 const FILE_FLAG_STDOUT_FD: usize = 11; // -(-11) STD_OUTPUT_HANDLE
 const STD_INPUT_FD: usize = 10; // -(-10) STD_INPUT_HANDLE
@@ -521,6 +534,97 @@ pub(super) fn emit_app_program_entry(
 /// stack args [0x20..0x60], WNDCLASSEXW [0x60..0xB0], MSG [0xB0..0xE0],
 /// hInstance @0xE0, hwnd @0xE8, worker HANDLE @0xF0. FRAME 0xF8 keeps the PE
 /// entry's `sp % 16 == 8` arrival 16-aligned before the first call.
+/// bug-997: byte offsets, within the 80-byte `WNDCLASSEXW` area of `_main`'s frame
+/// (free once `RegisterClassExW` has copied it), of the two `RECT`s and the outer size
+/// [`emit_window_outer_size`] leaves for `CreateWindowExW`.
+const CLIENT_RECT: usize = 0x00;
+const WORK_RECT: usize = 0x10;
+const OUTER_WIDTH: usize = 0x20;
+const OUTER_HEIGHT: usize = 0x28;
+
+/// bug-997: the top-level window's outer size, so that its client is
+/// `WINDOW_CLIENT_WIDTH x WINDOW_CLIENT_HEIGHT` like the macOS and GTK windows':
+/// `AdjustWindowRectEx(&{0, 0, 900, 640}, WS_OVERLAPPEDWINDOW, FALSE, 0)` grows the
+/// rectangle by the frame this theme and DPI give the window's own style, and each
+/// dimension is then clamped to the primary monitor's work area
+/// (`SystemParametersInfoW(SPI_GETWORKAREA)`), where `CW_USEDEFAULT` places it, so a
+/// small screen does not push the title bar off it. Leaves the width at
+/// `area + OUTER_WIDTH` and the height at `area + OUTER_HEIGHT`, `area` a frame offset
+/// with 32 free bytes. ARG[0..3] only (the volatile ones, see `CreateWindowExW` below).
+fn emit_window_outer_size(
+    area: usize,
+    from: &str,
+    ins: &mut Vec<CodeInstruction>,
+    rel: &mut Vec<CodeRelocation>,
+) {
+    let a = |r: usize| abi::mfb_arg(r);
+    // client = { 0, 0, 900, 640 } (four LONGs).
+    ins.push(abi::store_u64(
+        abi::ZERO,
+        abi::stack_pointer(),
+        area + CLIENT_RECT,
+    ));
+    ins.push(abi::move_immediate(a(0), "Integer", WINDOW_CLIENT_WIDTH));
+    ins.push(abi::store_u32(
+        a(0),
+        abi::stack_pointer(),
+        area + CLIENT_RECT + 8,
+    ));
+    ins.push(abi::move_immediate(a(0), "Integer", WINDOW_CLIENT_HEIGHT));
+    ins.push(abi::store_u32(
+        a(0),
+        abi::stack_pointer(),
+        area + CLIENT_RECT + 12,
+    ));
+    ins.push(abi::add_immediate(
+        a(0),
+        abi::stack_pointer(),
+        area + CLIENT_RECT,
+    ));
+    ins.push(abi::move_immediate(a(1), "Integer", WS_OVERLAPPEDWINDOW));
+    ins.push(abi::move_immediate(a(2), "Integer", "0"));
+    ins.push(abi::move_immediate(a(3), "Integer", "0"));
+    call_external(from, "AdjustWindowRectEx", USER32, ins, rel);
+    // The work area. A failed query leaves it zero, which is read as "no bound".
+    ins.push(abi::store_u64(
+        abi::ZERO,
+        abi::stack_pointer(),
+        area + WORK_RECT,
+    ));
+    ins.push(abi::store_u64(
+        abi::ZERO,
+        abi::stack_pointer(),
+        area + WORK_RECT + 8,
+    ));
+    ins.push(abi::move_immediate(a(0), "Integer", SPI_GETWORKAREA));
+    ins.push(abi::move_immediate(a(1), "Integer", "0"));
+    ins.push(abi::add_immediate(
+        a(2),
+        abi::stack_pointer(),
+        area + WORK_RECT,
+    ));
+    ins.push(abi::move_immediate(a(3), "Integer", "0"));
+    call_external(from, "SystemParametersInfoW", USER32, ins, rel);
+    // width = min(right - left, workRight - workLeft), and the same for the height.
+    for (low, high, out) in [(0, 8, OUTER_WIDTH), (4, 12, OUTER_HEIGHT)] {
+        let fits = format!("{from}_window_fits_{out}");
+        for (rect, dst) in [(area + CLIENT_RECT, a(0)), (area + WORK_RECT, a(1))] {
+            ins.push(abi::load_u32(dst, abi::stack_pointer(), rect + high));
+            ins.push(abi::load_u32(a(2), abi::stack_pointer(), rect + low));
+            ins.push(abi::subtract_registers(dst, dst, a(2)));
+            ins.push(abi::move_immediate(a(2), "Integer", LOW_32_BITS));
+            ins.push(abi::and_registers(dst, dst, a(2)));
+        }
+        ins.push(abi::compare_immediate(a(1), "0"));
+        ins.push(abi::branch_eq(&fits));
+        ins.push(abi::compare_registers(a(0), a(1)));
+        ins.push(abi::branch_le(&fits));
+        ins.push(abi::move_register(a(0), a(1)));
+        ins.push(abi::label(&fits));
+        ins.push(abi::store_u64(a(0), abi::stack_pointer(), area + out));
+    }
+}
+
 fn emit_main(
     initial_mode: PresentationMode,
     uses_canvas: bool,
@@ -617,7 +721,11 @@ fn emit_main(
     ));
     call_external(from, "RegisterClassExW", USER32, &mut ins, &mut rel);
 
-    // CreateWindowExW(0, &class, &title, style, CW, CW, 400, 300, 0, 0, hInst, 0).
+    // bug-997: the outer size of a 900x640 client (`emit_window_outer_size`), in the
+    // width and height slots of the (registered, now free) WNDCLASSEXW.
+    emit_window_outer_size(WNDCLASS, from, &mut ins, &mut rel);
+
+    // CreateWindowExW(0, &class, &title, style, CW, CW, width, height, 0, 0, hInst, 0).
     // Stage the seven stack args (5th..11th) at [sp+0x20..0x58] through ARG[2] as a
     // caller-saved scratch BEFORE it becomes lpClassName's sibling — the SCRATCH
     // pool and ARG[4..] must NOT be used (their Win64 realizations are callee-saved,
@@ -629,9 +737,17 @@ fn emit_main(
     ));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x20)); // x
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x28)); // y
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "400"));
+    ins.push(abi::load_u64(
+        abi::mfb_arg(2),
+        abi::stack_pointer(),
+        WNDCLASS + OUTER_WIDTH,
+    ));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x30)); // width
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "300"));
+    ins.push(abi::load_u64(
+        abi::mfb_arg(2),
+        abi::stack_pointer(),
+        WNDCLASS + OUTER_HEIGHT,
+    ));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x38)); // height
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), 0x40)); // hWndParent
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), 0x48)); // hMenu
@@ -660,15 +776,24 @@ fn emit_main(
 
     // Transcript = a multiline EDIT child filling the window (the stock
     // control that IS the scrollback — the Win32 analog of macOS's NSTextView).
-    // CreateWindowExW(0, L"EDIT", NULL, EDIT_STYLE, 0, 0, 400, 300, mainHwnd, 0,
-    //                 hInstance, NULL). SendMessage cross-thread marshaling (the
+    // CreateWindowExW(0, L"EDIT", NULL, EDIT_STYLE, 0, 0, 900, 640, mainHwnd, 0,
+    //                 hInstance, NULL) — the client size (`WM_SIZE` refits it to the
+    // client the window really got). SendMessage cross-thread marshaling (the
     // worker → this UI thread) makes io::print append synchronously.
     // Stage the stack args through ARG[2] (set to lpWindowName=NULL last).
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), 0x20)); // x = 0
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), 0x28)); // y = 0
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "400"));
+    ins.push(abi::move_immediate(
+        abi::mfb_arg(2),
+        "Integer",
+        WINDOW_CLIENT_WIDTH,
+    ));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x30)); // width
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "300"));
+    ins.push(abi::move_immediate(
+        abi::mfb_arg(2),
+        "Integer",
+        WINDOW_CLIENT_HEIGHT,
+    ));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x38)); // height
     ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), HWND));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x40)); // hWndParent = main
