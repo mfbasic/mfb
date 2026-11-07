@@ -360,7 +360,11 @@ pub(crate) fn freshened_clone(
         return copy;
     }
     let mut renames: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for name in &declared {
+    // In name order, not the set's hash order: each name takes the next salt, so
+    // hash order made the fresh spellings differ from build to build (bug-1281).
+    let mut ordered: Vec<&String> = declared.iter().collect();
+    ordered.sort();
+    for name in ordered {
         loop {
             *salt += 1;
             let fresh = format!("{name}$dup{salt}");
