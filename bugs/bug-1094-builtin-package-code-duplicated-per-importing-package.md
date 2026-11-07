@@ -1,12 +1,12 @@
 # bug-1094: a builtin package's code and globals are linked once per importing package, even when every copy is identical
 
-Last updated: 2026-10-17
+Last updated: 2026-11-07
 Effort: x-large (1d–3d)
 Severity: MEDIUM
 Class: Other (binary size; possible correctness — see Hypothesis H1)
 
-Status: Open
-Regression Test: (to add) tests/runtime/rt_package_builtin_linked_once.rs — a package and its consumer both call `color`; the executable holds one copy of each `#color_*` function and global
+Status: Open — Phases 1 and 2 landed (bug-staging-34, agent B); one measured residue left (see "bs34-agent-b" below); Phase 3 is the coordinator's
+Regression Test: tests/runtime/rt_package_builtin_linked_once.rs; src/ir/tests/link_once.rs
 
 A builtin package written in MFBASIC (`color`, `regex`, `astrings`, `http`, `encoding`,
 `json`, `datetime`, `net`, …) is compiled into an executable **once per compilation
@@ -323,7 +323,7 @@ Nothing else.
 
 Acceptance: the link-once test fails for the documented reason (prefixed copies
 present). The contrast test passes. H1 has a recorded verdict.
-Commit: —
+Commit: see the bs34-agent-b section.
 
 ### Phase 2 — the fix
 
@@ -391,3 +391,78 @@ print('duplicated',len(multi),'identical modulo callee-prefix + global offset',s
 glob=[k for k in multi if len({tuple(gl[n]) for n in g[k]})>1]
 print('groups reading different global slots',len(glob),glob[:6])
 ```
+
+
+## bs34-agent-b (bug-staging-34), 2026-11-07
+
+### Phase 1
+
+- `tests/runtime/rt_package_builtin_linked_once.rs`: `a_builtin_shared_by_a_package_and_its_program_is_linked_once`
+  (the reproduction; reads the executable's `--ncode` plan, so it runs on every target) was RED before
+  the fix (`cargo test --release --test rt_package_builtin_linked_once`: 1 failed at the
+  `package.is_empty()` assertion). Its contrast `a_builtin_only_a_package_uses_keeps_its_package_copy`
+  passed before and after.
+- The differing-body contrast is a unit test of the pass, `src/ir/tests/link_once.rs`
+  (`a_differing_entry_and_everything_reaching_it_keep_the_package_copy`): every paired gate is a
+  `canvas` helper (`grep -rn "HelperGate::When" src`), and a package cannot import `canvas` (below), so
+  no package build can produce a differing body for an end-to-end case.
+- Today's numbers (main's compiler, `nm` of the `--debug` build): 6 `_mfb_ifn_color_*` + 6
+  `_2Eesc_2E_23color_*` (the doc's 45 + 45 predates later pruning).
+
+**H1: eliminated.** A package cannot carry `canvas` (or `app`) state at all. Measured:
+`mfb build <pkg>` of a package whose source `IMPORT canvas` fails with "the `canvas` package requires
+app mode"; with `"mode": "app"` it fails with "app mode requires an executable project"
+(`src/cli/build/mod.rs`). The only other builtin with top-level `MUT` globals is `regex`
+(`grep -rlE '^(EXPORT |PRIVATE )?MUT ' src/codegen/builtins`: canvas 26 files, regex 2, tests 8), whose
+counters reset per call and whose cache only affects speed (unchanged from the doc's reading; not
+separately measured). Severity/Class stay MEDIUM / Other. With the fix an identical `regex` copy's
+mutable globals now have one slot (`an_identical_copy_links_its_mutable_globals_to_one_slot`).
+
+**Blast-radius re-check:** as written, except `qualify_package_types` qualifies builtin private types to
+`<package>.#name` (it is not `scope_private_types`, which skips builtin names), so a linked type is
+handled there.
+
+### Phase 2
+
+`src/ir/link_once.rs` (`link_once`, `LinkOnceIndex`, `LinkOnce`), called by `merge_packages` before
+`prefix_package_symbols`, which now takes the decision and gives each linked entry, and every reference
+to it, the linked definition's name. Equality is the `.mfp` wire encoding of the renamed entry
+(`binary::function_encoding`/`binding_encoding`/`type_encoding`), iterated to a fixed point; no name,
+package or sigil prefix is consulted beyond `is_builtin_internal`. A linked binding is left out of the
+package's `PackageInitialization::bindings` (it initializes with the unit that defined it first).
+`define_natively_called_helpers` is untouched: an unlinked copy is still prefixed exactly as before.
+Specs: `architecture native-ir` (*Link once*), `architecture internal-naming`, `tooling debugger`;
+`.ai/resources-packages.md`.
+
+Measured:
+- Reproduction: prints `0.21 0.21`; `--ncode` lists 42 functions, the 6 `_mfb_ifn_color_*` and no
+  `_2Eesc_2E_23color_*` (45 before). Release size 182,568 bytes before and after (the release build
+  had already pruned the package copies there); `--debug`: 6 package copies → 0 (`nm | grep -c`).
+- `examples/browser` (`/tmp/bs34b-drafts/browser.sh`, a copy under /tmp; Appendix probe): `--debug`
+  2,719,304 → 2,618,968 bytes; duplicated builtin groups 16 → 5; release 2,528,824 both.
+- `rt_package_calls_software_curve_builtin` (bug-557) passes.
+
+### Left (not done): 5 identical groups remain in `browser.out`
+
+`#astrings_addAttribute` (+`$own1`), `#astrings_encodeAttr`, `#astrings_flagMember`,
+`#astrings_numberMember` (the `display` package's copies). Measured with a temporary probe (removed)
+printing the first differing bytes of each refused pair: every refused pair differs only in a
+**generated local's number** — `$match9` vs `$match15`, `$match10` vs `$match16`, `$match11` vs
+`$match17`, `$match12` vs `$match18`, `$match31` vs `$match30`, `$match40`/`$match34` vs `$match33` —
+and its callers then differ by reference (fixed point). `LowerContext::next_temp_id`
+(`src/ir/lower/mod.rs`) numbers generated locals per UNIT, so the same builtin function lowered in two
+units gets different local names. Two ways to finish, neither taken (they need the coordinator's call):
+1. Number generated locals per top-level function (reset `next_temp_id` at each function, continuing
+   through its lambdas), so a function's lowering depends only on that function. This moves the `.ir`
+   (and `.ncode` local-name) goldens of nearly every fixture, which the doc's Phase 3 ("the diff should
+   be removals of `<id>.<pkg>.#…` entries") does not foresee.
+2. Compare up to a consistent renaming of each function's own bound locals (alpha-equivalence), which
+   needs a complete walk of every binding site in `IrOp`/`IrValue`; a missed site is a false "equal".
+
+### Goldens expected to move (Phase 3, coordinator)
+
+The `.nir`/`.ncode`/`.ncodesum` (and debugger symbol-listing) goldens of fixtures that link a manifest
+package sharing a builtin with the program: the package's `<id>.<pkg>.#…` builtin copies disappear,
+their callers' targets become the bare `#…`/`_mfb_ifn_…` names, and the global slot offsets and
+`__mfb_init_globals` stores of a linked builtin binding shift. `.ir`/`.ast` goldens are per unit and
+do not move.

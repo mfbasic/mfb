@@ -673,6 +673,10 @@ Type   | Address   | Symbol   | Written name
   function in a library the program loaded while running (via the dynamic
   loader)`.
   [[src/debugger/names.rs:Origin]]
+  A builtin function a package shares with the program is linked once, under its
+  bare `_mfb_ifn_` symbol, so it is listed once, as `MB`; a package copy that differs
+  keeps its `<id>.<package>.#name` symbol and is listed under the package
+  (`architecture native-ir`, *Link once*).
 
 Classification and the written name come from the symbol alone
 (`src/debugger/names.rs:classify_defined`), inverting

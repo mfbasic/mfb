@@ -4,6 +4,7 @@ use crate::types::ParameterType;
 mod expression_depth;
 mod inline_trap_hoist_shapes;
 mod inline_trap_short_circuit;
+mod link_once;
 
 /// Shared source-driven test helpers (plan-12 IR coverage). These write a
 /// throwaway project to a temp dir and run the real front-end pipeline
