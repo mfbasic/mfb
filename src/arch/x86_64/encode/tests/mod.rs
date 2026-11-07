@@ -29,6 +29,7 @@ mod lanes_plans_and_aliasing;
 mod logical_immediates;
 mod memory_forms;
 mod pool_registers;
+mod register_classes;
 mod scratch;
 mod short_forms;
 mod unwind;

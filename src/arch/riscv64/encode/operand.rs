@@ -3,6 +3,43 @@
 // (the old `"rv64 "` prefix was the inconsistent one). The register-name
 // decoders below are rv64-specific.
 pub(super) use crate::arch::encode_operand::{field, immediate, shift};
+use crate::arch::encode_operand::{register, RegisterClass, RegisterFile};
+use crate::codegen::engine::types::CodeInstruction;
+
+/// riscv64's three register files: integer `x*` (ABI names), FP `f*`, and the
+/// RVV `v*` file (bug-1106).
+pub(super) struct Registers;
+
+impl RegisterFile for Registers {
+    const CLASSES: &'static [RegisterClass] = &[
+        RegisterClass::General,
+        RegisterClass::Float,
+        RegisterClass::Vector,
+    ];
+
+    fn decode(class: RegisterClass, name: &str) -> Result<u8, String> {
+        match class {
+            RegisterClass::General => reg(name),
+            RegisterClass::Float => freg(name),
+            RegisterClass::Vector => vreg(name),
+        }
+    }
+}
+
+/// The integer register in `instruction`'s field `name`.
+pub(super) fn gpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::General)
+}
+
+/// The FP register in `instruction`'s field `name`.
+pub(super) fn fpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::Float)
+}
+
+/// The vector register in `instruction`'s field `name`.
+pub(super) fn vpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::Vector)
+}
 
 /// Decode a RISC-V integer register (lp64d ABI name) to its 0–31 number. The
 /// selected stream carries ABI names (`a0`, `t0`, `s11`, `sp`, `ra`, `zero`, …).

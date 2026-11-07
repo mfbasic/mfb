@@ -1,12 +1,13 @@
 # bug-1110: every `FOR` loop re-tests the sign of a constant `STEP` on each iteration, about half its loop cost
 
-Last updated: 2026-10-24
+Last updated: 2026-11-07
 Effort: medium
 Severity: MED
 Class: Other (Performance)
 
-Status: Open
-Regression Test: none yet; planned `tests/codegen/codegen_for_constant_step.rs` (Phase 1)
+Status: Fixed (bug-staging-33, agent C1; root cause 1 only, root cause 2 is bug-1301)
+Regression Test: `tests/codegen/codegen_for_constant_step.rs`
+(`cargo test --release --test codegen_for_constant_step`)
 
 Found while measuring whether a narrower list stride is faster (`/tmp/list-stride-probe`,
 see References). A sequential sum over a 128 MiB `List OF Integer` ran at the same speed
@@ -248,3 +249,68 @@ Commit: —
 The fix is small; the risk is in the opt2 lattice change (half 2) and in the
 broad, intended `.ncode` golden shift. Loop semantics, error attribution and the
 variable-step path stay untouched.
+
+
+## Fix (bug-staging-33, agent C1)
+
+Root cause 1, as the Cause note directs: the direction is decided where the test is
+built. `loops.rs:lower_numeric_for` asks `constant_step_is_negative` (the step's
+`local_constant_value`, a `Const` of the loop's own type, its text read as a number;
+`-0.0` is non-negative, as `-0.0 >= 0` holds) and builds only `iter <= end` or
+`iter >= end`; any other step keeps the direction-agnostic test. A constant of another
+numeric type keeps it too: the test itself promotes that step into the loop type
+(checked into `Fixed`, bug-816), and that check stays where it is. The FOR test now
+branches through `emit_branch_unless` like `WHILE`'s, so the one-direction integer
+compare fuses into `cmp; b.gt for_end` (its unfused form is the `cmp_imm R, 0; b.eq`
+FOR always emitted, so the general test's code is unchanged by that line).
+
+`-O0` runs no NIR folding, so a `STEP -1` arrives as `-(1)`, not a constant, and keeps
+the general test there (this doc's Non-goals allow it); the default step and positive
+literals are constants at every level and take one direction from `-O0` up.
+
+Root cause 2 (opt2 cannot fold a branch on a `Boolean` immediate) is not changed here; it
+still affects the blast-radius sites listed above and is filed as bug-1301.
+
+RED: `codegen_for_constant_step` against main's `mfb` (`MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb`)
+fails 4 of 5 (the variable-step control passes); with the fix, 5 of 5 pass.
+
+Semantics: a probe of default, `STEP 3`, `STEP -1`, `STEP -2` (never entered), run-time
+`STEP st`/`0 - st`, `CONTINUE FOR`, `Float` up/down, `Fixed` up/down, `Byte`, and
+`FOR i = 9223372036854775807 TO 9223372036854775807` (body once, then `ErrOverflow` at
+the `FOR` line) prints byte-identical output with main's and the fixed compiler at
+`-O0`..`-O3` (`/tmp/bs33-c1/sem`, `cmp` of the two outputs per level).
+
+### Measurements (the doc's `sum1`, macOS aarch64, this host)
+
+Instructions executed per iteration, counted from `objdump -d` of `_mfb_fn_sum1`
+(`mfb build --debug -O N`), main `53bf0347a` vs fixed:
+
+| Level | main | fixed |
+| --- | --- | --- |
+| -O1 | 25 | 18 |
+| -O2 | 18 | 12 |
+
+The -O2 header is now `cmp x10, x12 ; b.gt for_end`.
+
+x86-64 (`-target linux-x86_64 --ncode`, instructions from `for_loop` to the back edge,
+labels excluded; main's count is static, its taken path is shorter): -O1 41 → 18,
+-O2 24 → 12; `cmp`s in the loop 6 → 1 (-O1), 5 → 1 (-O2); `Boolean` `mov_imm` 3 → 0, 2 → 0.
+
+Wall time: `sum1` over a 1,000,000-element list, 2000 times (2·10^9 iterations), user
+seconds, 5 interleaved runs, median, load average 3.94 at start and 4.72 at end:
+-O1 2.32 → 1.31 (1.16 → 0.66 ns an iteration); -O2 1.74 → 1.15 (0.87 → 0.58 ns).
+
+### Expected golden movement (for the coordinator)
+
+`.ir`/`.nir` do not change (the test is built in native lowering). Every native
+artifact (`.ncode`, `.ncodesum`, `.mir`, `.nobj`) of a function with a counted `FOR`
+whose step is a constant of the loop type shrinks: its header loses the step-sign half
+and, for an integer loop, the `cset`/`cmp_imm` pair. At `-O0` that is the default and
+positive-literal steps. Native-golden fixtures whose source has a counted `FOR`
+(grep of every `golden/` dir holding `.ncode`/`.ncodesum`/`.mir`/`.nobj`/`.nplan`):
+`tests/rt-behavior/arithmetic/integer-div-by-constant`,
+`collections/indexed-access-forms`, `control-flow/if-select-shapes`,
+`control-flow/match-jump-table`, `math/multiply-add-forms`,
+`operators/integer-compare-values`, `vector/v128-loop-slot-pressure`. No
+`tests/byte-identity` source has a counted `FOR` (`artifact-gate.sh … collections`: 0
+diffs). `.run` outputs do not change.

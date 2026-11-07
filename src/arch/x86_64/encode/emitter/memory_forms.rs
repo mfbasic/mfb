@@ -56,9 +56,9 @@ pub(super) fn lea_add(dst: u8, lhs: u8, rhs: u8) -> Option<Vec<u8>> {
 /// R3: `add_shift dst, lhs, rhs, lsl, k` with `k` in 1–3 → `lea dst, [lhs +
 /// rhs*2^k]`. Every other kind/amount (and `sub_shift`) has no x86 form.
 pub(super) fn add_shift(instruction: &CodeInstruction) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let lhs = reg(field(instruction, "lhs")?)?;
-    let rhs = reg(field(instruction, "rhs")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let lhs = gpr(instruction, "lhs")?;
+    let rhs = gpr(instruction, "rhs")?;
     let kind = field(instruction, "kind")?;
     let k = shift(field(instruction, "shift")?)?;
     if kind != "lsl" || !(1..=3).contains(&k) {
@@ -104,12 +104,12 @@ pub(super) fn indexed_access(instruction: &CodeInstruction) -> Result<Encoded, S
     };
     let data_field = if load { "dst" } else { "src" };
     let data = if float {
-        fp_reg(field(instruction, data_field)?)?
+        fpr(instruction, data_field)?
     } else {
-        reg(field(instruction, data_field)?)?
+        gpr(instruction, data_field)?
     };
-    let base = reg(field(instruction, "base")?)?;
-    let index = reg(field(instruction, "idx")?)?;
+    let base = gpr(instruction, "base")?;
+    let index = gpr(instruction, "idx")?;
     if [base, index].into_iter().any(is_zero_token) || (!float && is_zero_token(data)) {
         return Err(format!(
             "x86-64 {} names the zero token",
@@ -181,9 +181,9 @@ pub(super) fn alu_memory(instruction: &CodeInstruction) -> Result<Encoded, Strin
             ))
         }
     };
-    let dst = reg(field(instruction, "dst")?)?;
-    let lhs = reg(field(instruction, "lhs")?)?;
-    let base = reg(field(instruction, "base")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let lhs = gpr(instruction, "lhs")?;
+    let base = gpr(instruction, "base")?;
     let disp = checked_disp32(immediate(field(instruction, "offset")?)?)?;
     if [dst, lhs, base].into_iter().any(is_zero_token) {
         return Err(format!(

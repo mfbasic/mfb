@@ -358,45 +358,63 @@ impl CodeBuilder<'_> {
         // operand is converted into `Fixed`, which is checked (bug-816). A failure
         // there, like the increment's below, carries the loop's location.
         let cmp = loc;
-        let condition = NirValue::Binary {
-            op: BinaryOp::Or,
-            left: Box::new(NirValue::Binary {
-                op: BinaryOp::And,
+        // bug-1110: a constant step's sign is known here, so the loop tests its
+        // bound in that one direction: `iter <= end` for a non-negative step,
+        // `iter >= end` for a negative one, exactly what the general test below
+        // computes for that step. A step known only at run time keeps the
+        // general test.
+        let condition = match self.constant_step_is_negative(step, type_) {
+            Some(negative) => NirValue::Binary {
+                op: if negative {
+                    BinaryOp::GreaterEqual
+                } else {
+                    BinaryOp::LessEqual
+                },
+                left: Box::new(iter.clone()),
+                right: Box::new(end.clone()),
+                loc: cmp,
+            },
+            None => NirValue::Binary {
+                op: BinaryOp::Or,
                 left: Box::new(NirValue::Binary {
-                    op: BinaryOp::GreaterEqual,
-                    left: Box::new(step.clone()),
-                    right: Box::new(zero.clone()),
+                    op: BinaryOp::And,
+                    left: Box::new(NirValue::Binary {
+                        op: BinaryOp::GreaterEqual,
+                        left: Box::new(step.clone()),
+                        right: Box::new(zero.clone()),
+                        loc: cmp,
+                    }),
+                    right: Box::new(NirValue::Binary {
+                        op: BinaryOp::LessEqual,
+                        left: Box::new(iter.clone()),
+                        right: Box::new(end.clone()),
+                        loc: cmp,
+                    }),
                     loc: cmp,
                 }),
                 right: Box::new(NirValue::Binary {
-                    op: BinaryOp::LessEqual,
-                    left: Box::new(iter.clone()),
-                    right: Box::new(end.clone()),
+                    op: BinaryOp::And,
+                    left: Box::new(NirValue::Binary {
+                        op: BinaryOp::Less,
+                        left: Box::new(step.clone()),
+                        right: Box::new(zero),
+                        loc: cmp,
+                    }),
+                    right: Box::new(NirValue::Binary {
+                        op: BinaryOp::GreaterEqual,
+                        left: Box::new(iter.clone()),
+                        right: Box::new(end.clone()),
+                        loc: cmp,
+                    }),
                     loc: cmp,
                 }),
                 loc: cmp,
-            }),
-            right: Box::new(NirValue::Binary {
-                op: BinaryOp::And,
-                left: Box::new(NirValue::Binary {
-                    op: BinaryOp::Less,
-                    left: Box::new(step.clone()),
-                    right: Box::new(zero),
-                    loc: cmp,
-                }),
-                right: Box::new(NirValue::Binary {
-                    op: BinaryOp::GreaterEqual,
-                    left: Box::new(iter.clone()),
-                    right: Box::new(end.clone()),
-                    loc: cmp,
-                }),
-                loc: cmp,
-            }),
-            loc: cmp,
+            },
         };
         let condition = self.lower_loop_condition(&condition)?;
-        self.emit(abi::compare_immediate(&condition, "0"));
-        self.emit(abi::branch_eq(&end_label));
+        // Like `WHILE`'s: a one-direction integer test fuses into `cmp; b.!cc`;
+        // anything else is the general `cmp_imm R, 0; b.eq` it always was.
+        self.emit_branch_unless(&condition, &end_label, None);
         self.clear_local_constants();
         self.loop_stack.push(LoopLabels {
             kind: crate::ast::LoopKind::For,
@@ -434,6 +452,27 @@ impl CodeBuilder<'_> {
         }
         self.clear_local_constants();
         Ok(())
+    }
+
+    /// bug-1110: whether a `FOR` step that is a compile-time constant is
+    /// negative, or `None` when its sign is decided only at run time.
+    ///
+    /// Only a constant already of the loop's type answers: one of another type
+    /// is promoted into the loop's type by the bound test itself, a checked
+    /// conversion for `Fixed` (bug-816), and that check stays where it is. `-0.0`
+    /// is not negative (`-0.0 >= 0` holds), and a constant whose text does not
+    /// read as a number answers `None`.
+    fn constant_step_is_negative(
+        &self,
+        step: &NirValue,
+        loop_type: &ParameterType,
+    ) -> Option<bool> {
+        match self.local_constant_value(step)? {
+            NirValue::Const { type_, value } if type_ == *loop_type => {
+                value.parse::<f64>().ok().map(|number| number < 0.0)
+            }
+            _ => None,
+        }
     }
 
     /// plan-146-G: the lambdas `ops` create a closure for, in source order.

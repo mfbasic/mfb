@@ -192,9 +192,9 @@ pub(super) fn enc_roundpd(dst: u8, src: u8, mode: u8) -> Vec<u8> {
 /// Parse the `dst`/`lhs`/`rhs` fields of a three-operand SIMD op as xmm indices.
 pub(super) fn three_fp(instruction: &CodeInstruction) -> Result<(u8, u8, u8), String> {
     Ok((
-        fp_reg(field(instruction, "dst")?)?,
-        fp_reg(field(instruction, "lhs")?)?,
-        fp_reg(field(instruction, "rhs")?)?,
+        fpr(instruction, "dst")?,
+        fpr(instruction, "lhs")?,
+        fpr(instruction, "rhs")?,
     ))
 }
 
@@ -272,9 +272,9 @@ pub(super) fn sse_arith(
     opcode: u8,
     commutative: bool,
 ) -> Result<Encoded, String> {
-    let dst = fp_reg(field(instruction, "dst")?)?;
-    let lhs = fp_reg(field(instruction, "lhs")?)?;
-    let rhs = fp_reg(field(instruction, "rhs")?)?;
+    let dst = fpr(instruction, "dst")?;
+    let lhs = fpr(instruction, "lhs")?;
+    let rhs = fpr(instruction, "rhs")?;
     if dst == lhs {
         return Ok(Encoded::plain(enc_sse_rr(Some(0xf2), opcode, dst, rhs)));
     }

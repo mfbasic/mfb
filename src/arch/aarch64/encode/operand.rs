@@ -1,6 +1,46 @@
 // `field`/`immediate`/`shift` are ISA-neutral and shared (bug-341-B7); the
 // register-name decoders below are AArch64-specific.
 pub(super) use crate::arch::encode_operand::{field, immediate, shift};
+use crate::arch::encode_operand::{register, register_spelled, RegisterClass, RegisterFile};
+use crate::codegen::engine::types::CodeInstruction;
+
+/// AArch64's two register files: the general-purpose `x`/`w` file and the
+/// SIMD&FP file (`d` scalar view, `v`/`q` whole). Register 3 of one is never
+/// register 3 of the other (bug-1106).
+pub(super) struct Registers;
+
+impl RegisterFile for Registers {
+    const CLASSES: &'static [RegisterClass] = &[RegisterClass::General, RegisterClass::Float];
+
+    fn decode(class: RegisterClass, name: &str) -> Result<u8, String> {
+        match class {
+            RegisterClass::General => reg(name),
+            RegisterClass::Float => vreg(name),
+            RegisterClass::Vector => Err(format!(
+                "AArch64 has no vector file apart from its SIMD&FP registers ('{name}')"
+            )),
+        }
+    }
+}
+
+/// The general-purpose register in `instruction`'s field `name`.
+pub(super) fn gpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::General)
+}
+
+/// [`gpr`] for a field already read as `spelled`.
+pub(super) fn gpr_spelled(
+    instruction: &CodeInstruction,
+    name: &str,
+    spelled: &str,
+) -> Result<u8, String> {
+    register_spelled::<Registers>(instruction, name, spelled, RegisterClass::General)
+}
+
+/// The SIMD&FP register in `instruction`'s field `name`.
+pub(super) fn fpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    register::<Registers>(instruction, name, RegisterClass::Float)
+}
 
 /// Is this operand spelled as the stack pointer (rather than the zero register)?
 ///
@@ -14,20 +54,30 @@ pub(super) fn is_stack_pointer(name: &str) -> bool {
     matches!(name, "sp" | "raw_sp")
 }
 
-/// `reg()` for an operand slot that will be encoded in a shifted-register form,
+/// [`gpr`] for an operand slot that will be encoded in a shifted-register form,
 /// where register 31 means XZR. Rejects an `sp`-spelled operand rather than
 /// silently encoding a read of zero (bug-284 C1).
-pub(super) fn shifted_reg(name: impl AsRef<str>) -> Result<u8, String> {
-    let name = name.as_ref();
-    if is_stack_pointer(name) {
+pub(super) fn shifted_gpr(instruction: &CodeInstruction, name: &str) -> Result<u8, String> {
+    shifted_gpr_spelled(instruction, name, &field(instruction, name)?)
+}
+
+/// [`shifted_gpr`] for a field already read as `spelled`.
+pub(super) fn shifted_gpr_spelled(
+    instruction: &CodeInstruction,
+    name: &str,
+    spelled: &str,
+) -> Result<u8, String> {
+    if is_stack_pointer(spelled) {
         return Err(format!(
-            "'{name}' cannot be used as a shifted-register operand: register 31 \
+            "'{spelled}' cannot be used as a shifted-register operand: register 31 \
              encodes XZR there, so the stack pointer would silently read as zero"
         ));
     }
-    reg(name)
+    gpr_spelled(instruction, name, spelled)
 }
 
+/// The general-purpose file's names. A SIMD&FP `dN` is not one of them: it
+/// shares only the 5-bit field, so taking it here would encode `xN` (bug-1106).
 pub(super) fn reg(name: impl AsRef<str>) -> Result<u8, String> {
     let name = name.as_ref();
     match name {
@@ -67,13 +117,6 @@ pub(super) fn reg(name: impl AsRef<str>) -> Result<u8, String> {
         "x28" | "w28" => Ok(28),
         "x29" | "w29" | "fp" => Ok(29),
         "x30" | "lr" => Ok(30),
-        // Scalar FP/SIMD `d0`..`d31` share the 5-bit register field with the
-        // vector registers; decode the number directly.
-        _ if name.starts_with('d') => name[1..]
-            .parse::<u8>()
-            .ok()
-            .filter(|n| *n < 32)
-            .ok_or_else(|| format!("unknown AArch64 register '{name}'")),
         other => Err(format!("unknown AArch64 register '{other}'")),
     }
 }

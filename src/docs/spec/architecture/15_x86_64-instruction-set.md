@@ -111,7 +111,10 @@ Register numbering is architectural: `rax=0, rcx=1, rdx=2, rbx=3, rsp=4, rbp=5,
 rsi=6, rdi=7, r8..r15=8..15` (with `r8`–`r15` setting the REX.B/R/X bit). A
 synthetic zero token (`xzr`/`x31`) decodes to the sentinel `16` ("no register"),
 used by explicit-carry ops for a "no carry-in" operand. `xmm0`–`xmm15` are
-decoded by `fp_reg`. [[src/arch/x86_64/encode/operand.rs:reg]] [[src/arch/x86_64/encode/operand.rs:fp_reg]]
+decoded by `fp_reg`. A field reads only its own class: an `xmm` name in a general-purpose field (or the
+reverse) is an internal error naming the instruction (the shared class check, `./mfb spec architecture
+aarch64-instruction-set`). [[src/arch/x86_64/encode/operand.rs:reg]] [[src/arch/x86_64/encode/operand.rs:fp_reg]]
+[[src/arch/x86_64/encode/operand.rs:Registers]]
 
 **Encoding correctness gate.** An encoder test asserts each op's
 exact byte sequence (for example `mov rax,rbx` = `48 89 D8`). Unlike AArch64's

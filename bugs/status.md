@@ -218,8 +218,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1151   | LOW      | every `bits` benchmark row reads ~23 % slower after plans 171-E..G / 188-A/D in an interleaved A/B at host load 31–50; re-measure on a quiet host, fix or prove placement |
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
-| [ ]  | 1106   | MED      | the native encoder accepts a floating-point register as the source of an integer store (`str_u64` with `d0`) and stores another register's bits |
-| [ ]  | 1110   | MED      | every `FOR` loop re-tests the sign of a constant `STEP` on each iteration (27 instructions an iteration where about 11 do the work, all targets, -O1 to -O3): the test is built after opt1, and opt2 does not fold a branch on a Boolean immediate |
+| [ ]  | 1300   | MED      | at `-O2`/`-O3` a linux-riscv64 build of a `math` SIMD program (5 `tests/rt-behavior/math` fixtures) fails with `unknown rv64 integer register '%vN'`: the RVV `vmv.v.x` expansion of `dup_v_from_x` carries an unallocated register |
+| [ ]  | 1301   | LOW      | opt2 cannot fold a branch on a `Boolean` immediate (`constant_folding::fold_one` admits only Integer immediates); split from bug-1110, whose `FOR` no longer needs it |
 | [ ]  | 930    | LOW      | the `.mir` dump documented as "target-neutral" contains the runtime helpers, which are hand-written per architecture with physical register names |
 | [ ]  | 1080   | LOW      | a defaulted record updated with `WITH` costs about 27 KB of machine code a statement (the program is right; the executable is large and slower to build) |
 

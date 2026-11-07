@@ -12,6 +12,7 @@ mod forms;
 mod logical_immediates;
 mod mov_imm;
 mod pairs;
+mod register_classes;
 mod vector_and_relax_edges;
 mod zero_bit_branches;
 

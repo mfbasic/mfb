@@ -5,7 +5,7 @@
 //! memory offsets, `msub`, …); every expansion is self-contained, so a value in
 //! `t0` never needs to survive to the next instruction.
 
-use super::operand::{field, freg, immediate, reg, shift, vreg};
+use super::operand::{field, fpr, gpr, immediate, shift, vpr};
 use super::sizing::{li_steps, LiStep};
 use super::*;
 use crate::codegen::engine::types::RelocIntent;
@@ -172,8 +172,8 @@ impl Encoder {
     }
 
     pub(super) fn emit_instruction(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
-        let r = |name: &str| -> Result<u8, String> { reg(field(instruction, name)?) };
-        let f = |name: &str| -> Result<u8, String> { freg(field(instruction, name)?) };
+        let r = |name: &str| -> Result<u8, String> { gpr(instruction, name) };
+        let f = |name: &str| -> Result<u8, String> { fpr(instruction, name) };
         let imm = |name: &str| -> Result<u64, String> { immediate(field(instruction, name)?) };
         // plan-171-A: RV64GC has no pair access; the producers are gated on
         // `Backend::supports_pair_access`, which riscv64 answers `false`.
@@ -618,10 +618,7 @@ impl Encoder {
         funct3: u32,
         instruction: &CodeInstruction,
     ) -> Result<(), String> {
-        let (rd, rs) = (
-            reg(field(instruction, "dst")?)?,
-            reg(field(instruction, "src")?)?,
-        );
+        let (rd, rs) = (gpr(instruction, "dst")?, gpr(instruction, "src")?);
         let value = immediate(field(instruction, "imm")?)?;
         let signed = value as i64;
         if !(-2048..=2047).contains(&signed) {
@@ -722,8 +719,8 @@ impl Encoder {
     fn emit_rv_vop(&mut self, inst: &CodeInstruction) -> Result<(), String> {
         // Operand decoders: `vr` a vector register, `xr` an integer register, and
         // `im5` a 5-bit immediate (masked; RVV sign-extends it), each by field.
-        let vr = |name: &str| -> Result<u32, String> { Ok(vreg(field(inst, name)?)? as u32) };
-        let xr = |name: &str| -> Result<u32, String> { Ok(reg(field(inst, name)?)? as u32) };
+        let vr = |name: &str| -> Result<u32, String> { Ok(vpr(inst, name)? as u32) };
+        let xr = |name: &str| -> Result<u32, String> { Ok(gpr(inst, name)? as u32) };
         let im5 = |name: &str| -> Result<u32, String> {
             Ok((immediate(field(inst, name)?)? & 0x1f) as u32)
         };
@@ -853,8 +850,8 @@ impl Encoder {
     /// B-type `b<cond> rs1, rs2, target` (±4 KiB). Long form: an inverted
     /// conditional branch over an unconditional `jal` to the target (±1 MiB).
     fn emit_rv_br(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
-        let rs1 = reg(field(instruction, "lhs")?)?;
-        let rs2 = reg(field(instruction, "rhs")?)?;
+        let rs1 = gpr(instruction, "lhs")?;
+        let rs2 = gpr(instruction, "rhs")?;
         let cond = field(instruction, "cond")?;
         let target = field(instruction, "target")?.into_owned();
         // Inverted-condition funct3 (so the short branch skips the jal when the
@@ -907,8 +904,8 @@ impl Encoder {
     /// total); long, an inverted short branch over a `jal zero, target` (the
     /// `jal` sits 8 bytes in, which `relax_rv64_branches` knows; 12 total).
     fn emit_rv_bit_branch(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
-        let rs = reg(field(instruction, "register")?)?;
-        let scratch = reg(field(instruction, "scratch")?)?;
+        let rs = gpr(instruction, "register")?;
+        let scratch = gpr(instruction, "scratch")?;
         if scratch == ZERO {
             return Err("rv64 tbz/tbnz scratch cannot be `zero`".to_string());
         }
@@ -960,9 +957,9 @@ impl Encoder {
     /// must differ. Each entry is an ordinary label-relative `jal`
     /// (`relax_rv64_branches` keeps every one in reach).
     fn emit_br_table(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
-        let src = u32::from(reg(field(instruction, "src")?)?);
-        let index = u32::from(reg(field(instruction, "dst2")?)?);
-        let address = u32::from(reg(field(instruction, "dst")?)?);
+        let src = u32::from(gpr(instruction, "src")?);
+        let index = u32::from(gpr(instruction, "dst2")?);
+        let address = u32::from(gpr(instruction, "dst")?);
         if index == address || address == u32::from(ZERO) || index == u32::from(ZERO) {
             return Err(format!(
                 "rv64 br_table needs two distinct scratch registers, not x{address}/x{index}"
