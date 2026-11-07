@@ -1,12 +1,14 @@
 # bug-949: an empty `MFB_HOME` (or empty `HOME`) puts the private key store in the current directory
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Footgun
 
-Status: Open
-Regression Test: (proposed) src/cli/mod.rs `local_paths_for_repo_rejects_empty_mfb_home`
+Status: Fixed (bug-staging-33)
+Regression Test: repository/src/local/tests/mod.rs `from_env_treats_an_empty_variable_as_unset`,
+`from_env_refuses_a_relative_store_base`; src/cli/mod.rs `local_paths_for_repo_treats_an_empty_mfb_home_as_unset`,
+`local_paths_for_repo_treats_an_empty_home_as_not_set`, `local_paths_for_repo_refuses_a_relative_mfb_home`
 
 `local_paths_for_repo` (and `LocalPaths::from_env`) take `MFB_HOME` whenever it is
 **set**, including when it is set to the empty string, and use it verbatim. The store
@@ -74,3 +76,22 @@ an empty value or a relative path.
 
 - `src/cli/mod.rs:local_paths_for_repo` (all CLI paths) — fixed by this bug.
 - `repository/src/local.rs:LocalPaths::from_env` — same pattern; fix together.
+
+## Fix
+
+`repository/src/local.rs:store_base_from_env` is the one environment reader;
+`LocalPaths::from_env` and `src/cli/mod.rs:local_paths_for_repo` both call it. An empty
+variable is unset (`var_os(..).filter(|v| !v.is_empty())`); a relative `MFB_HOME` is refused
+(`MFB_HOME must be an absolute path: '<value>'`); a relative or empty `HOME`/`USERPROFILE` is
+not a home, so with no absolute candidate the error is `HOME is not set`. Spec:
+`package-manager key-store` "Root Directory".
+
+Measured (local `mfb-repo` on 127.0.0.1:47933, fresh empty cwd each run):
+
+| command | main 53bf0347a | fixed |
+| --- | --- | --- |
+| `env -i … MFB_HOME= HOME=/tmp/bs33c2-somehome mfb repo register <o>` | 5 key files in the cwd, 0 in somehome | 0 in the cwd, 5 under `/tmp/bs33c2-somehome/.mfb/<hash>/` |
+| `env -i … HOME= mfb repo auth <o>` | 1 file (`server.pub`) in the cwd | `error: HOME is not set`, 0 files |
+
+Expected golden moves: none (no golden sets an empty or relative `MFB_HOME`; `test-accept.sh`
+exports an absolute `mktemp -d`).

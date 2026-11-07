@@ -16,13 +16,7 @@ impl LocalPaths {
     }
 
     pub fn from_env() -> Result<Self, String> {
-        if let Ok(home) = std::env::var("MFB_HOME") {
-            return Ok(Self::new(PathBuf::from(home)));
-        }
-        let home = std::env::var("HOME")
-            .or_else(|_| std::env::var("USERPROFILE"))
-            .map_err(|_| "HOME is not set".to_string())?;
-        Ok(Self::new(PathBuf::from(home).join(".mfb")))
+        Ok(Self::new(store_base_from_env()?))
     }
 
     pub fn keys_dir(&self) -> PathBuf {
@@ -96,6 +90,37 @@ impl LocalPaths {
     pub fn root_version_path(&self) -> PathBuf {
         self.home.join("root-version")
     }
+}
+
+/// The key store's base directory, read from the environment: `MFB_HOME`
+/// verbatim, else `$HOME/.mfb`, else `$USERPROFILE/.mfb` (bug-949).
+///
+/// The store holds the account's private keys, so its base is always an
+/// absolute path: a relative one would resolve against the current directory,
+/// typically a project checkout one `git add .` away from publishing them. An
+/// empty variable is unset (`MFB_HOME=` falls back to the home directory), a
+/// relative `MFB_HOME` is refused, and a relative `HOME`/`USERPROFILE` is not a
+/// home. `LocalPaths::from_env` and the CLI's per-repository store both read
+/// the environment through here, so the two can never disagree.
+pub fn store_base_from_env() -> Result<PathBuf, String> {
+    let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    if let Some(home) = var("MFB_HOME") {
+        let home = PathBuf::from(home);
+        if !home.is_absolute() {
+            return Err(format!(
+                "MFB_HOME must be an absolute path: '{}'",
+                home.display()
+            ));
+        }
+        return Ok(home);
+    }
+    ["HOME", "USERPROFILE"]
+        .into_iter()
+        .filter_map(var)
+        .map(PathBuf::from)
+        .find(|home| home.is_absolute())
+        .map(|home| home.join(".mfb"))
+        .ok_or_else(|| "HOME is not set".to_string())
 }
 
 /// Pin the registry id + root fingerprint (plan-10-C2). Written once by
