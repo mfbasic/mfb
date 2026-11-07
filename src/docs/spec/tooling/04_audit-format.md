@@ -6,10 +6,16 @@ package verifier results — without executing user code. This topic owns the
 reimplementable detail of its two output formats and its analysis model; the
 command surface is summarized in `./mfb spec architecture commands`.
 
-Audit runs the same front-end pipeline a build does (manifest validation, parse,
-resolve, monomorphize, re-resolve, entry validation, shape pass) and then collects
-a report from the parsed AST plus the installed `.mfp` packages. All collection is
-offline.[[src/audit/collect/mod.rs:collect]]
+Audit runs the same front-end pipeline a build does — manifest validation, then the
+one front end both commands call (parse, resolve, monomorphize, re-resolve, entry
+validation, the shape pass, lowering and `ir::verify`, with the imported packages'
+signatures, types and globals) — so it accepts and rejects the same programs a plain
+`mfb build` of the project does (no `-app` flag: the manifest's `mode` decides whether
+`IMPORT app`/`IMPORT canvas` are legal).[[src/cli/build/front_end.rs:front_end]] [[src/audit/mod.rs:run]] It then collects a report from the
+AST as parsed plus the installed `.mfp` packages; the lowered IR is discarded. All
+collection is offline.[[src/audit/collect/mod.rs:collect]] Unlike a build, audit does not
+compile source-directory dependencies first: such a dependency resolves only through a
+`.mfp` an earlier build left in the package cache.[[src/audit/mod.rs:run]]
 
 ## Invocation and Exit Status
 
@@ -48,7 +54,7 @@ so no surrogate pair encoding arises. [[src/audit/json.rs:write_string]]
 | `0` | Report produced, no error-severity findings |
 | `1` | Report produced, at least one error-severity finding |
 | `2` | Usage error (bad option / `--format` value) |
-| `3` | Unreadable or malformed input (manifest/parse/resolve/shape-pass failure) |
+| `3` | Unreadable or malformed input: any error diagnostic from the front end (manifest, parse, resolve, monomorphize, entry, shape pass, `ir::verify` type rules) |
 
 Exit `2` is raised by the caller when option parsing fails; exit `3` is returned
 when any front-end stage fails; `0`/`1` are decided by whether any finding has

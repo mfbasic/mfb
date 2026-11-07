@@ -135,13 +135,6 @@ fn walker_types_bindings_exactly_as_lowering_does() {
     assert_eq!(lowered_by_name["e"], ParameterType::Integer);
 }
 
-// The standalone entry renders nothing and passes on a clean program.
-#[test]
-fn check_project_accepts_clean_source() {
-    let hir = hir_from("FUNC main AS Integer\n  RETURN 0\nEND FUNC\n");
-    assert!(check_project(Path::new("/proj"), &hir, &HashMap::new()).is_ok());
-}
-
 // ---- named arguments: user functions ----------------------------------
 
 #[test]

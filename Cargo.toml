@@ -157,6 +157,10 @@ name = "cli_audit_audio_surface"
 path = "tests/cli/cli_audit_audio_surface.rs"
 
 [[test]]
+name = "cli_audit_front_end"
+path = "tests/cli/cli_audit_front_end.rs"
+
+[[test]]
 name = "cli_audit_malformed_lock"
 path = "tests/cli/cli_audit_malformed_lock.rs"
 

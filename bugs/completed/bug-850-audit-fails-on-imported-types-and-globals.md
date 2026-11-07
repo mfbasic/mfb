@@ -1,12 +1,12 @@
 # bug-850: `mfb audit` exits 3 with spurious errors on any project that uses an imported package's exported types or globals, so `EXPORT MUT` is never surfaced
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/<audit cli test> (proposed)
+Status: Fixed
+Regression Test: `tests/cli/cli_audit_front_end.rs` `audit_accepts_an_importer_of_exported_types_and_state`
 
 The spec makes exported package `MUT` state an audit concern: it "must be surfaced by
 audit tooling", and `src/audit/collect/findings.rs` implements
@@ -120,3 +120,29 @@ source dependencies first, or resolve through `resolved_package_file`.
 ## Summary
 
 The risk is the duplicated front end. The durable fix is sharing it with build.
+
+## Fix (bug-staging-34, fixed together with bug-919)
+
+`mfb build`'s front end (parse, the TESTING lowering, resolve, monomorphize, re-resolve,
+entry validation, the shape pass with the imported signatures/types/globals, lowering and
+`ir::verify`) moved out of `src/cli/build/mod.rs:build_project` into one function,
+`src/cli/build/front_end.rs:front_end`, which both `build_project` and
+`src/audit/mod.rs:run` call. Audit keeps the AST as parsed (`AstSnapshot::Parsed`) for its
+collector, discards the IR, and exits 3 on any error diagnostic.
+
+- Deleted: audit's private copy of the sequence in `src/audit/mod.rs:run`, and
+  `src/ir/shape/mod.rs:check_project` (its only caller was that copy) with its two unit
+  tests (`check_project_reports_whether_any_diagnostic_was_an_error`,
+  `check_project_accepts_clean_source`), which tested only that render-and-report wrapper.
+- Not included: compiling source-directory dependencies before audit. The nested build
+  prints `Wrote package to …` on audit's stdout (breaks `--format json`) and audit's report
+  has no model of a source dependency (`AUDIT-DEP-MISSING`, no EXPORTED-MUT for it). Filed as
+  bug-1310 for an owner decision.
+- Audit has no `-app` flag, so it checks a project as a plain `mfb build` of it would: the
+  manifest `mode` decides whether `IMPORT app`/`IMPORT canvas` are legal.
+- Goldens: none expected to move. The 13 `*.audit` goldens are byte-identical
+  (`bash scripts/test-accept.sh target/release/mfb /tmp/bs34a-accept 'audit-*'
+  native-link-free-rt bug96_audit_tls_http_crypto native-resource-link-valid
+  package-state-audit`: 14 passed). The build path runs the same statements in the same order.
+- Spec: `04_audit-format.md` first paragraph (the stage list now names lowering + verify and
+  the shared function) and the exit-3 row.

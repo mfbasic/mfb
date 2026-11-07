@@ -1,12 +1,12 @@
 # bug-919: `mfb audit` exits 0 with `errors: 0` for a program that does not type-check
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/cli/audit-type-error-exits-3 (new; name suggested)
+Status: Fixed
+Regression Test: `tests/cli/cli_audit_front_end.rs` `audit_exits_three_on_a_program_the_build_rejects_at_type_checking`
 
 `mfb build` rejects the program below with three type errors. `mfb audit` on the
 same project prints nothing on stderr, renders a full report with
@@ -94,3 +94,29 @@ because it makes the audit gate weaker than its spec.
 - Regression test: the repro as a CLI test asserting exit 3.
 - Full suite: audit goldens (`*.audit` under tests/) must stay byte-identical. There are 13 (`find tests -name '*.audit'`), and each has a sibling `.ir` golden, i.e. a project that lowers cleanly.
 - Doc sync: `04_audit-format.md` stage list (add lowering + verify) and the exit-3 row.
+
+## Fix (bug-staging-34, fixed together with bug-850)
+
+`mfb build`'s front end (parse, the TESTING lowering, resolve, monomorphize, re-resolve,
+entry validation, the shape pass with the imported signatures/types/globals, lowering and
+`ir::verify`) moved out of `src/cli/build/mod.rs:build_project` into one function,
+`src/cli/build/front_end.rs:front_end`, which both `build_project` and
+`src/audit/mod.rs:run` call. Audit keeps the AST as parsed (`AstSnapshot::Parsed`) for its
+collector, discards the IR, and exits 3 on any error diagnostic.
+
+- Deleted: audit's private copy of the sequence in `src/audit/mod.rs:run`, and
+  `src/ir/shape/mod.rs:check_project` (its only caller was that copy) with its two unit
+  tests (`check_project_reports_whether_any_diagnostic_was_an_error`,
+  `check_project_accepts_clean_source`), which tested only that render-and-report wrapper.
+- Not included: compiling source-directory dependencies before audit. The nested build
+  prints `Wrote package to …` on audit's stdout (breaks `--format json`) and audit's report
+  has no model of a source dependency (`AUDIT-DEP-MISSING`, no EXPORTED-MUT for it). Filed as
+  bug-1310 for an owner decision.
+- Audit has no `-app` flag, so it checks a project as a plain `mfb build` of it would: the
+  manifest `mode` decides whether `IMPORT app`/`IMPORT canvas` are legal.
+- Goldens: none expected to move. The 13 `*.audit` goldens are byte-identical
+  (`bash scripts/test-accept.sh target/release/mfb /tmp/bs34a-accept 'audit-*'
+  native-link-free-rt bug96_audit_tls_http_crypto native-resource-link-valid
+  package-state-audit`: 14 passed). The build path runs the same statements in the same order.
+- Spec: `04_audit-format.md` first paragraph (the stage list now names lowering + verify and
+  the shared function) and the exit-3 row.

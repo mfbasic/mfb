@@ -72,23 +72,6 @@ pub(crate) fn collect_diagnostics(
     walker.diagnostics
 }
 
-/// Standalone form for callers that render rather than merge (`mfb audit`):
-/// prints the diagnostics and reports whether any was an error.
-pub(crate) fn check_project(
-    project_dir: &Path,
-    hir: &HirProject,
-    imported_signatures: &HashMap<String, ExternalSignature>,
-) -> Result<(), ()> {
-    let diagnostics = collect_diagnostics(project_dir, hir, &[], &[], imported_signatures, &[]);
-    let had_error = diagnostics.iter().any(|d| crate::rules::is_error(&d.rule));
-    crate::rules::render_pending(diagnostics);
-    if had_error {
-        Err(())
-    } else {
-        Ok(())
-    }
-}
-
 /// A callee's parameter names as a rule needs them: the declared user/imported
 /// function's list, or a builtin's per-position alias table.
 enum CalleeParams {
