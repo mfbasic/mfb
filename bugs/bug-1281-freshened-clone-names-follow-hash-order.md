@@ -9,6 +9,13 @@ Status: Open (a candidate fix is on branch bs32-agent-b1, commit f4e679663; not 
 item 2 emitted no new code)
 Regression Test: `src/codegen/builtins/tests/opt_loop_facts.rs::a_freshened_clone_is_the_same_every_time`
 
+
+## Cause (coordinator, bug-staging-33)
+
+- Rule: compilation is deterministic: the same source and flags give byte-identical output.
+- Where: `src/optimizer/opt1/plans/loops.rs` `freshened_clone` hands out `$dupN` salts in HashSet order.
+- Fix: a candidate exists (bs32-agent-b1, commit f4e679663: salts in name order, with a test); review it and land it from a clean base.
+
 ## Failing Reproduction
 
 ```

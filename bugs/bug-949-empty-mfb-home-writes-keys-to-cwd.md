@@ -25,6 +25,13 @@ References:
 
 - src/docs/spec/package-manager/02_key-store.md "Root Directory": `MFB_HOME` "taken verbatim as the store base"; `HOME` "store base is `$HOME/.mfb`"; "none set — hard error: `HOME is not set`". "The store is private to the invoking user."
 
+
+## Cause (coordinator, bug-staging-33)
+
+- Rule: the private key store's base is always an absolute path; an empty `MFB_HOME` is unset (fall back to `HOME`), and an empty `HOME`/`USERPROFILE` is "HOME is not set".
+- Where: `local_paths_for_repo` and `LocalPaths::from_env` take a variable when it is SET, including the empty string, and use it verbatim (a relative store under the current directory).
+- Fix: one env-reading helper both use that treats empty as unset and refuses a non-absolute base; covers Windows `USERPROFILE` too.
+
 ## Failing Reproduction
 
 ```

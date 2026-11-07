@@ -39,6 +39,13 @@ References:
   committed). Its `seq` vs `seqw` rows are the runtime measure.
 - Sibling performance bug found in the same probe: bug-1111 (Byte sort).
 
+
+## Cause (coordinator, bug-staging-33)
+
+- Rule: a `FOR` with a compile-time-constant `STEP` (including the default 1; zero is already `TYPE_FOR_STEP_ZERO`) tests its bound in the one direction the sign says; the dead half of the direction-agnostic test is never executed.
+- Where: the FOR lowering builds `(step >= 0 AND i <= end) OR (step < 0 AND i >= end)` after opt1 (per the status row), and opt2 never folds a branch on a Boolean immediate.
+- Fix: decide the direction where the loop test is built when the step is a constant (emit only `i <= end` or `i >= end`); a non-constant step keeps the general test. Measure iteration instruction count before/after (the doc's sum loop) at -O1/-O2 on aarch64 and x86-64.
+
 ## Failing Reproduction
 
 ```

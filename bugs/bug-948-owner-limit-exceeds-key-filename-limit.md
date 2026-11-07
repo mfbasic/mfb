@@ -31,6 +31,13 @@ References:
 - 02_key-store.md "Layout": `keys/<owner>.ident.next.pub` / `.prv`; "All key file names are `format!("{owner}.{role}.ext")`".
 - 01_repository-protocol.md "Ident Rotation".
 
+
+## Cause (coordinator, bug-staging-33)
+
+- Rule: a name that passes validation must be usable for every operation it is validated for: an owner name's validated length leaves room for the longest key-store suffix (`.ident.next.prv`, 15 bytes) under the 255-byte path-component cap.
+- Where: `OWNER_LIMIT` (255) is checked without the key store's file-name suffixes, so 246-255-byte names fail registration half-way and 241-245-byte names can never rotate.
+- Fix: one limit derived from NAME_MAX minus the longest suffix the store writes (240), applied by the validation every client and the server share; a register that fails mid-way leaves no key files behind. Owner names already registered at 241-255 bytes (if any can exist) are the doc's open question: report rather than migrate.
+
 ## Failing Reproduction
 
 Local registry, MFB_HOME under /tmp (macOS APFS; Linux ext4 has the same 255-byte NAME_MAX):

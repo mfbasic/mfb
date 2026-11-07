@@ -21,6 +21,13 @@ so the next caller that does the same is silently wrong too.
 a floating-point register (or the reverse) fails to encode with an internal error naming
 the instruction, instead of encoding a different register.
 
+
+## Cause (coordinator, bug-staging-33)
+
+- Rule: an encoder never silently substitutes one register class for another: a general-purpose memory instruction given a floating-point register (or the reverse) fails to encode with an internal error naming the instruction (this doc's correct behavior).
+- Where: the native encoder's operand-to-register mapping (the per-arch `encode_operand` path) reads a register NUMBER and ignores its class, so `str_u64` with `d0` encodes as `x0`.
+- Fix: the operand decoder checks each field's register class against the instruction's operand kind, once, in the shared encoder path (every arch), and reports the mismatch; any emitter that trips it is a real bug to fix in that emitter (report it).
+
 ## Reproduction (main `c60f81037`; the symptom bug-845 fixes on staging)
 
 ```
