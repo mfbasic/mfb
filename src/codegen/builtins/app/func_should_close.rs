@@ -108,7 +108,7 @@ the app runs without a display there is nothing to close, and the answer stays
 `FALSE`. A signal sent to the
 process, such as an interrupt or a terminate, is not a close request and does
 not change the answer."#;
-const EX: &str = r#"Do a unit of work at a time, and stop cleanly when the user closes the window:
+const EX: &str = r#"Do a unit of work at a time, and stop early and cleanly when the user closes the window:
 
 ```
 IMPORT app
@@ -117,11 +117,15 @@ IMPORT os
 
 FUNC main AS Nothing
   MUT ticks AS Integer = 0
-  WHILE NOT app::shouldClose()
+  WHILE NOT app::shouldClose() AND ticks < 100
     ticks = ticks + 1
     os::sleep(10)
   END WHILE
-  io::print("closing after " & toString(ticks) & " ticks")
+  IF app::shouldClose() THEN
+    io::print("closed by the user after " & toString(ticks) & " ticks")
+  ELSE
+    io::print("finished all " & toString(ticks) & " ticks")
+  END IF
 END FUNC
 ```"#;
 
