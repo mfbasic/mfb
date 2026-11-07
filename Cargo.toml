@@ -443,6 +443,10 @@ name = "codegen_place_forward"
 path = "tests/codegen/codegen_place_forward.rs"
 
 [[test]]
+name = "codegen_for_constant_step"
+path = "tests/codegen/codegen_for_constant_step.rs"
+
+[[test]]
 name = "codegen_forwarded_field_fast_path"
 path = "tests/codegen/codegen_forwarded_field_fast_path.rs"
 
