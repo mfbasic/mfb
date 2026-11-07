@@ -75,3 +75,13 @@ Contrast: a 240-byte owner (`.ident.next.prv` = 255 bytes) works.
 
 - `local.rs` key paths (auth/ident/next) and `session/<owner>.ses` (+4, fits) — the 15-byte suffix is the binding one.
 - Server side has no filename dependency; the registry accepts 255-byte owners.
+
+## Coordinator (bug-staging-33, 2026-11-07): stopped for the owner (bs33-agent-c2)
+
+Accounts with 241-255-byte owners can already exist: the default registry is the public `https://mfb-repo.fly.dev`;
+the server validates owners against OWNER_LIMIT 255 (`wire/src/validation.rs`); the normal client registers 241-245
+end to end, and a direct API client can register 246-255. Lowering the shared limit to 240 would lock those accounts
+out (`store::create_challenge` validates too). Owner choice: (a) lower the limit for NEW registrations only and leave
+existing accounts able to authenticate (they still cannot rotate), or (b) keep 255 and change the key-store file naming
+for long owners (e.g. a hash of the owner in the file name), which fixes register AND rotate for everyone. Independent
+of the choice: a registration that fails part-way leaves `.auth.*` files behind.

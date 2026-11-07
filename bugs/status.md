@@ -48,6 +48,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 13: 1035, 1280, 1250, 1270, 1240, 1271 - on main (53bf0347a).
 * **Phase 14 (bug-staging-33, list fixed 2026-11-07):** 1106, 1110, 948, 949, 1281, and 1155 (owner 2026-11-07: option B, refuse
   thread::start in a module-level initializer). Nothing else joins it.
+  948 is stopped for the owner (existing 241-255-byte accounts; limit vs file naming).
 * Phase 15 (next): the next MED rows in table order, then LOW.
 * Later phases: the rest of MED, then LOW, in table order.
 
