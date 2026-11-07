@@ -16,7 +16,7 @@ Regression Test: the two tests themselves
 
 
 
-**Owner decision (2026-11-07):** do not test display sleep now (`pmset displaysleepnow` stays off-limits). The bug stays open with the diagnostics in the failure messages; the next failure's message settles the cause.
+**Owner decision (2026-11-07, morning):** do not test display sleep now. **Superseded the same day:** the owner allowed the test, and it was run (see *2026-11-07: display sleep does not reproduce it*). The bug stays open; the next failure's message settles the cause.
 
 ## Cause (coordinator, bug-staging-34)
 
@@ -94,3 +94,17 @@ failing with a different picture (unwritten `[0, 0, 0, 0]` tiles); take the two 
   `IOMobileFramebufferAP`, read with `ioreg` (nothing changed). No comparison was loosened and nothing
   is skipped. The next failure therefore says whether the glyph never reached the GPU
   (`glyphs=0`/`profTexels=0`) and whether the display was off.
+
+## 2026-11-07: display sleep does not reproduce it
+
+Owner-allowed run, main `bfa6f8a02`, main's compiler. `pmset displaysleepnow` at 10:38:18 HST; the power log
+(`pmset -g log | grep "Display is turned"`) recorded `Display is turned off` then and no `on` until after the runs.
+`cargo test --release --test rt_canvas_font -- text_on_the_gpu_matches_the_software_oracle
+a_transformed_text_run_reaches_the_gpu_and_matches_the_oracle` with `MFB_TEST_EXE` set to main's `mfb`:
+awake baseline `2 passed`, then three runs asleep (10:39:01, 10:39:21, 10:39:41), each `2 passed; 0 failed`.
+A display that slept on its own (`displaysleep 10`, unattended overnight) was not tested.
+
+The same run showed the phase-15 diagnostic could not see sleep: `IOMobileFramebufferAP` reported
+`CurrentPowerState=1` on all five entries with the display off, and `IODisplayWrangler` publishes none. The
+failure message now names the power log's last `Display is turned on|off` line instead
+(`tests/canvas/rt_canvas_font.rs:gpu_machine_state`).
