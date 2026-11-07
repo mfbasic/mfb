@@ -29,6 +29,9 @@ accepts (`04_audit-format.md`, first paragraph). Open questions: how a source de
 appears in `dependencies[]`/`packages[]` (status, path, verifier), whether its exported MUT is
 surfaced, and how the nested build stays off audit's stdout.
 
+
+**Owner decision (2026-11-07):** (a) a source-directory dependency is listed in `dependencies[]`/`packages[]` with a new status `source`, its path, and no verifier (there is no signed `.mfp`). Coordinator, following from the spec and not a new contract: (b) its `EXPORT MUT` raises `AUDIT-PKG-STATE-EXPORTED-MUT` like an installed package's (`13_modules-and-packages.md`: exported MUT "must be surfaced by audit tooling"); (c) a nested source-dependency build prints nothing on stdout, in `mfb audit` and `mfb doc` alike.
+
 ## Failing Reproduction
 
 ```

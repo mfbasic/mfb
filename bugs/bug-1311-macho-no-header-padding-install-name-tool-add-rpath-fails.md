@@ -31,6 +31,9 @@ commands and `__text` for at least one added `LC_RPATH` (ld64's default headerpa
 executable (self-consistent: everything derives from `code_offset`), but no `.ncode`/`.ncodesum`
 golden (those are pre-link).
 
+
+**Decision (coordinator, owner delegated 2026-11-07):** reserve the `-headerpad_max_install_names` amount ld64 uses, so `install_name_tool -add_rpath` and install-name edits fit after linking. `__text` moves in every macOS executable; no golden records the linked bytes. Update `linker/06_macos-aarch64.md`.
+
 ## Failing Reproduction
 
 ```

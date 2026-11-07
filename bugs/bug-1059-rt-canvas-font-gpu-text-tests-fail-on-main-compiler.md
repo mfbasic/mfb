@@ -15,6 +15,9 @@ Regression Test: the two tests themselves
 **Correct behavior:** both pass, as they did in the batch 20 gate.
 
 
+
+**Owner decision (2026-11-07):** do not test display sleep now (`pmset displaysleepnow` stays off-limits). The bug stays open with the diagnostics in the failure messages; the next failure's message settles the cause.
+
 ## Cause (coordinator, bug-staging-34)
 
 - Cause not traced yet. Guesses only (display asleep, another session's canvas tests sharing the GPU); bug-1024 (completed) is the same two tests with unwritten tiles. The agent traces it first and reports the cause to the coordinator before fixing anything.
