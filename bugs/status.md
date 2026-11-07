@@ -278,6 +278,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 959    | LOW      | `LINK … AS win` with a function named `pathbuf`/`vendorsep` fails the Windows vendoring build with an internal duplicate-symbol error |
 | [ ]  | 1096   | LOW      | a program that calls `math::seed` but never `math::rand` still draws OS entropy at startup and links the unused `_mfb_rng_next` (all five targets) |
 | [ ]  | 1097   | LOW      | linux-x86_64 declares a libc `getentropy` import for `math::rand`/`math::seed` that no emitted code calls (the seed uses the raw `getrandom` syscall); left by bug-71 |
+| [ ]  | 1311   | LOW      | a macOS executable has no header padding, so `install_name_tool -add_rpath` (or any edit that grows the load commands) refuses it (bug-958's `-add_rpath` goal item depends on it) |
 
 ## Test tooling
 
