@@ -72,10 +72,19 @@ const DEF_FIELDS: &[&str] = &["dst", "dst2", "carry_out", "borrow_out", "scratch
 /// are the explicit-carry input of `add_carry`/`sub_borrow`; `src2` is the second
 /// source of an `stp` (plan-171-A); `idx` is the register offset of a
 /// plan-171-G `ldr_*_idx`/`str_*_idx` (not `index`, which is the lane
-/// immediate of `umov_x_from_v`).
+/// immediate of `umov_x_from_v`); `gpr` is the integer source an riscv64
+/// `rv.vop` reads beside its vector operands (`vmv.v.x`, `vmv.s.x`, the `.vx`
+/// forms — bug-1300).
+///
+/// A field name a backend gives a register operand must be in one of these two
+/// lists: the allocator learns liveness from them and the optimizer rows rewrite
+/// only them, so a register anywhere else is invisible to both.
+/// [`assert_virtual_registers_in_register_fields`] refuses a selected stream that
+/// breaks this.
 const USE_FIELDS: &[&str] = &[
     "src",
     "idx",
+    "gpr",
     "src2",
     "lhs",
     "rhs",
@@ -91,6 +100,35 @@ const USE_FIELDS: &[&str] = &[
 /// set `CodeInstruction::field` refuses text for (bug-721).
 pub(crate) fn is_register_field(name: &str) -> bool {
     DEF_FIELDS.contains(&name) || USE_FIELDS.contains(&name)
+}
+
+/// Refuse a selected stream holding a virtual register in a field the
+/// allocator does not treat as a register (bug-1300). Such a register is
+/// neither counted as live nor reliably given a physical home: an optimizer row
+/// may delete its only visible definition, leaving the `%vN` for the encoder to
+/// reject long after the backend that named the field. Run at the allocator's
+/// entry, so the new field name fails the build where it is introduced. A plain
+/// `assert`, not a debug one (bug-550: CI builds release): one field-name scan
+/// per operand that renders as a virtual register.
+pub(crate) fn assert_virtual_registers_in_register_fields(instructions: &[CodeInstruction]) {
+    for instruction in instructions {
+        for (name, value) in &instruction.fields {
+            let virtual_register = match value {
+                Operand::VReg { .. } => true,
+                Operand::Raw(text) => {
+                    super::parse_vreg(text).is_some() || super::parse_fp_vreg(text).is_some()
+                }
+                Operand::Phys { .. } | Operand::Imm(_) | Operand::Abi { .. } => false,
+            };
+            assert!(
+                !virtual_register || is_register_field(name),
+                "virtual register {} in field `{name}` of `{}`, which the register allocator \
+                 does not treat as a register (regalloc::analysis DEF_FIELDS/USE_FIELDS)",
+                value.rendered(),
+                instruction.op.mnemonic()
+            );
+        }
+    }
 }
 
 /// Whether `name` is a field naming a register the instruction writes.

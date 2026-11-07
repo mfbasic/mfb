@@ -300,6 +300,8 @@ pub(crate) fn allocate(
         "a compare-with-zero/bit-test branch reached the register allocator \
          (plan-171-B forms them only after selection)"
     );
+    // bug-1300: every virtual register sits in a field this allocator reads.
+    analysis::assert_virtual_registers_in_register_fields(instructions);
     {
         // Allocate the integer class, then the FP class over the
         // already-integer-colored stream. The two physical files never

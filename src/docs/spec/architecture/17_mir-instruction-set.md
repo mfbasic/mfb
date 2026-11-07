@@ -30,9 +30,15 @@ A `MirInstruction` is `{ op: MirOp, fields: Vec<(&'static str, Operand)> }` — 
 op tag plus named typed operands (field order matters for fused operations). The register
 allocator's field-based liveness works unchanged across the seam: a register field is a
 *definition* when named `dst`, `dst2` (an `ldp`'s second destination), `carry_out`,
-`borrow_out` or `scratch` (a riscv64 `tbz`'s work register), and a *use* when named `src`, `src2` (an `stp`'s second source), `lhs`, `rhs`,
+`borrow_out` or `scratch` (a riscv64 `tbz`'s work register), and a *use* when named `src`, `src2` (an `stp`'s second source), `idx`
+(an `ldr_*_idx`/`str_*_idx` index register), `gpr` (the integer source of a riscv64 `rv.vop`:
+`vmv.v.x`, `vmv.s.x`, the `.vx` forms), `lhs`, `rhs`,
 `minuend`, `base`, `register`, `addend`, `carry_in` or `borrow_in`; a pre- or post-indexed
-pair's `base` is both. [[src/codegen/engine/regalloc/analysis.rs:effect]]
+pair's `base` is both. [[src/codegen/engine/regalloc/analysis.rs:effect]] These names are the
+whole vocabulary: a backend that gives a register operand any other field name makes it invisible
+to liveness and to the optimizer rows, so the allocator refuses a stream holding a virtual
+register in any other field, naming the op and the field, before it colors anything.
+[[src/codegen/engine/regalloc/analysis.rs:assert_virtual_registers_in_register_fields]]
 [[src/codegen/engine/mir/mir.rs:MirInstruction]] Two neutral conventions replace
 ISA-specific spellings in the field values:
 
