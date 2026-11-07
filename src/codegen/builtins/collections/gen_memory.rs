@@ -634,12 +634,12 @@ impl CodeBuilder<'_> {
                 let r_a = self.temporary_vreg();
                 let r_n = self.temporary_vreg();
                 let acc_kept = self.label("reduce_acc_box_kept");
-                self.emit(abi::load_u64(&r_o, abi::stack_pointer(), acc_owned_slot));
-                self.emit(abi::compare_immediate(&r_o, "0"));
+                self.emit(abi::load_u64(r_o, abi::stack_pointer(), acc_owned_slot));
+                self.emit(abi::compare_immediate(r_o, "0"));
                 self.emit(abi::branch_eq(&acc_kept));
-                self.emit(abi::load_u64(&r_a, abi::stack_pointer(), accumulator_slot));
-                self.emit(abi::load_u64(&r_n, abi::stack_pointer(), new_slot));
-                self.emit(abi::compare_registers(&r_a, &r_n));
+                self.emit(abi::load_u64(r_a, abi::stack_pointer(), accumulator_slot));
+                self.emit(abi::load_u64(r_n, abi::stack_pointer(), new_slot));
+                self.emit(abi::compare_registers(r_a, r_n));
                 self.emit(abi::branch_eq(&acc_kept));
                 self.emit_union_box_free(accumulator_slot);
                 self.emit(abi::label(&acc_kept));
