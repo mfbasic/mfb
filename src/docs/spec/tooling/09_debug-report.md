@@ -35,7 +35,10 @@ process prints at most one block.
 Every exit that reaches `_mfb_shutdown` therefore prints it: a normal return from
 the entry function, `os::exit(n)`, an untrapped error (after the error text),
 the SIGINT/SIGTERM handler of a Unix console program, and the finish of an app
-build's worker. The report never changes the exit status, stdout, or anything on
+build's worker. A user closing an app build's window, or quitting it, is one of
+these: the close never ends the program, it makes `app::shouldClose` answer `TRUE`,
+and the program ends through its normal return (`./mfb spec app window`, *Close
+requests*). The report never changes the exit status, stdout, or anything on
 stderr before the block.
 
 An exit that does **not** reach `_mfb_shutdown` prints no report. That includes a

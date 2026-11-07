@@ -31,6 +31,7 @@ use std::collections::HashMap;
 
 use crate::arch::aarch64::abi;
 use crate::arch::ops::CodeOp;
+use crate::codegen::builtins::app::{APP_CLOSE_FINISHED, APP_CLOSE_REQUESTED, APP_CLOSE_SYMBOL};
 use crate::codegen::engine::types::AppEntrySpec;
 use crate::codegen::engine::types::CodeDataObject;
 use crate::codegen::engine::types::CodeFrame;
@@ -266,6 +267,9 @@ const CW_USEDEFAULT: &str = "2147483648"; // 0x80000000
 const FILE_FLAG_STDOUT_FD: usize = 11; // -(-11) STD_OUTPUT_HANDLE
 const STD_INPUT_FD: usize = 10; // -(-10) STD_INPUT_HANDLE
 const WM_DESTROY: &str = "2";
+/// bug-972: the close button, Alt-F4 (`SC_CLOSE`), the taskbar's or a task
+/// manager's close -- every user close of a top-level window arrives as this.
+const WM_CLOSE: &str = "16"; // 0x0010
 /// `WM_SIZE`. `lParam` carries the new **client** size: width in the low word,
 /// height in the high word.
 const WM_SIZE: &str = "5";
@@ -1692,6 +1696,30 @@ fn emit_wndproc(
     ins.push(abi::return_());
 
     ins.push(abi::label("wnd_check_destroy"));
+    // bug-972: a close request never ends a running program. Record it in the
+    // `requested` word `app::shouldClose` reads and answer 0 without
+    // `DefWindowProcW`, whose `DestroyWindow` would post the quit. Once the program
+    // has finished (`finished` set by `emit_finish`) the close takes its default path.
+    ins.push(abi::compare_immediate(abi::mfb_arg(1), WM_CLOSE));
+    ins.push(abi::branch_ne("wnd_check_destroy_msg"));
+    load_addr(abi::mfb_arg(0), APP_CLOSE_SYMBOL, from, &mut ins, &mut rel);
+    ins.push(abi::load_u64(
+        abi::mfb_arg(1),
+        abi::mfb_arg(0),
+        APP_CLOSE_FINISHED,
+    ));
+    ins.push(abi::compare_immediate(abi::mfb_arg(1), "0"));
+    ins.push(abi::branch_ne("wnd_default"));
+    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "1"));
+    ins.push(abi::store_u64(
+        abi::mfb_arg(1),
+        abi::mfb_arg(0),
+        APP_CLOSE_REQUESTED,
+    ));
+    ins.push(abi::move_immediate(abi::c_return(0), "Integer", "0"));
+    ins.push(abi::add_stack(frame));
+    ins.push(abi::return_());
+    ins.push(abi::label("wnd_check_destroy_msg"));
     ins.push(abi::compare_immediate(abi::mfb_arg(1), WM_DESTROY));
     ins.push(abi::branch_ne("wnd_check_size"));
     ins.push(abi::move_immediate(abi::mfb_arg(0), "Integer", "0"));
@@ -2358,6 +2386,15 @@ fn emit_finish() -> CodeFunction {
     // take it). Publish it for the UI thread's `main_exit` before asking it to quit.
     load_addr(abi::mfb_arg(1), EXIT_CODE_SYM, from, &mut ins, &mut rel);
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::mfb_arg(1), 0));
+    // bug-972: the program has finished; a close request from here on takes the
+    // window's default close (`emit_wndproc`'s `WM_CLOSE` arm).
+    load_addr(abi::mfb_arg(1), APP_CLOSE_SYMBOL, from, &mut ins, &mut rel);
+    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "1"));
+    ins.push(abi::store_u64(
+        abi::mfb_arg(2),
+        abi::mfb_arg(1),
+        APP_CLOSE_FINISHED,
+    ));
     load_addr(abi::mfb_arg(0), MAIN_HWND_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
     // Headless has no window, and `PostMessageW(NULL, ...)` does not no-op: it posts
