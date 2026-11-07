@@ -506,6 +506,7 @@ advisories. Reserved entries remain lookupable but have no production emitter.
 | `2-203-0148` | `UNKNOWN_FOR_IDENTIFIER` | error | the name in EXIT FOR or CONTINUE FOR is not the variable of an enclosing FOR loop |
 | `2-203-0149` | `TYPE_EXPRESSION_TOO_DEEP` | error | an expression lowers to more than 256 nested levels (each union-wrapped argument adds a level the parser's source cap does not count) |
 | `2-203-0150` | `TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD` | error | a by-field constructor leaves out a field whose type has no default |
+| `2-203-0151` | `TYPE_MODULE_INIT_STARTS_THREAD` | error | a module-level initializer cannot start a thread (directly, or through a function it calls or hands to a call); every worker re-runs the module-level initializers |
 | `2-203-0089` | `RESOURCE_CLOSE_NOT_NATIVE` | error | a resource's CLOSE BY op must be a native LINK function |
 | `2-203-0090` | `RESOURCE_CLOSE_MISSING` | error | a resource's CLOSE BY op names no function in its LINK block |
 | `2-203-0091` | `RESOURCE_CLOSE_SIGNATURE` | error | a close op must consume exactly one parameter of its resource |

@@ -32,6 +32,20 @@ function pointers, which occupy slots in that region and are resolved per worker
 `./mfb spec threading thread-runtime-helpers` owns the mechanism.
 [[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
 
+Because every worker reruns them, a module-level initializer cannot start a
+thread: each worker it started would start one more, a chain bounded only by
+`options.maxThreads`. The verifier refuses an initializer whose evaluation can
+reach `thread::start` — directly, through a project function it calls, or
+through a function or lambda it hands to a call — with
+`TYPE_MODULE_INIT_STARTS_THREAD` at the binding's line, naming the function the
+start is reached through. Merely storing a function value that starts a thread
+is not starting one, and a call through a parameter is not taken for a call to
+a same-named function. A start reached through an imported package's function
+is refused on the merged project the native back end verifies, where every body
+is present; that diagnostic carries no source line. Start the thread from
+`main`, or from any function, instead.
+[[src/ir/verify/module_init.rs:ThreadStarters]]
+
 The worker must not depend on the parent stack frame. Values passed to a thread
 or through thread queues are transferred by the runtime representation rules for
 their type. Immutable owned values may be shared or copied only when that is

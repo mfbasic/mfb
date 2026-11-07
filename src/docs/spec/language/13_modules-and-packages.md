@@ -66,6 +66,14 @@ valid source-level default value.
 [[src/target/shared/nir/lower.rs:lower_global_initializer]]
 [[src/optimizer/opt1/globals.rs:substitute_outside_initialization]]
 
+Top-level initializers run once per program instance, and every started thread
+is a fresh instance that runs them again (§16). A top-level initializer
+therefore cannot start a thread, directly or through a function it calls or
+hands to a call: each worker would start another. It is refused with
+`TYPE_MODULE_INIT_STARTS_THREAD` at the binding; start the thread from `main`
+or any other function (`./mfb spec threading isolation`).
+[[src/ir/verify/module_init.rs:ThreadStarters]]
+
 ```basic
 LET first AS Integer = readLater()
 LET later AS Integer = 5

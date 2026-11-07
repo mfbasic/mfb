@@ -14,6 +14,7 @@ mod literals_bindings_and_loops;
 mod match_coverage_moves_and_annotations;
 mod matches_with_updates_and_money;
 mod members_captures_unions_and_operators;
+mod module_init_thread_start;
 mod named_loop_exits;
 mod package_path_rules;
 mod state_bindings_and_native_links;

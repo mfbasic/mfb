@@ -1,12 +1,13 @@
 # bug-1155: a module-level `RES … = thread::start(...)` re-runs in every worker, so each worker starts another
 
-Last updated: 2026-11-01
+Last updated: 2026-11-07
 Effort: unknown (localize first)
 Severity: MED
 Class: Correctness (threads, global initialization)
 
-Status: Open
-Regression Test: the probe below as an rt-behavior fixture (expected output: one `worker 7`, then `main 7`)
+Status: Fixed (bug-staging-33, owner ruling option B)
+Regression Test: `tests/syntax/threads/thread-start-module-level-invalid` (both a direct and a
+transitive start refused at the binding's line); `src/ir/verify/tests/module_init_thread_start.rs` (7 tests)
 
 ```
 IMPORT io
@@ -52,3 +53,31 @@ References: `mfb spec threading` (per-thread copy of top-level state), `bugs/com
 - Fix: refuse in the verifier's module-level-binding check (a new rule code if no existing one fits; register it and
   its spec row). The probe stops building; `worker 7` can no longer repeat. Spec (threading, language
   modules/globals) and `mfb man thread start` state it.
+
+## Fix
+
+`TYPE_MODULE_INIT_STARTS_THREAD` (`2-203-0151`, error), emitted by `ir::verify`'s module-level
+binding loop. `src/ir/verify/module_init.rs:ThreadStarters` solves, once per project, which
+functions can start a thread (a fixpoint over the call graph: a body that calls `thread::start`,
+calls a project function that can, or hands such a function or lambda to a call); an initializer
+is refused when its expression reaches a start, and the diagnostic names the function it goes
+through. Storing a function value is not an edge, nor is the entry `thread::start` is given, nor a
+call through a parameter/local that shares a project function's name. A start reached through an
+imported package's function is refused on the merged project (`verify_semantics` in NIR lowering),
+without a source line, the callee spelled `pkg::fn`.
+
+Spec: `threading isolation`, `threading validation`, `language modules-and-packages`,
+`language threads`, `diagnostics rule-codes`. Man: `mfb man thread start`.
+
+Measured (worktree compiler vs `/tmp/main-dbg-target/release/mfb` at main 53bf0347a):
+
+| probe | main | fixed |
+| --- | --- | --- |
+| the doc's probe (module-level `RES g = thread::start(work, 7)`) | builds; prints `worker 7` twice, `main 7`, exit 0; `dbg` shows each worker's `_mfb_rt_thread_trampoline` -> `__mfb_init_globals_modthr` -> `thread::start` | refused: `main.mfb:9 error[2-203-0151 TYPE_MODULE_INIT_STARTS_THREAD]` |
+| same start inside `main` | - | builds; `worker 7`, `main 7`, exit 0 |
+| `LET answer = startAndWait(7) + 1` (start inside a called FUNC) | builds; every worker fails `7-705-0029` (10 threads already running) | refused at line 14, "(through `startAndWait`)" |
+| initializer calls an imported package's `startAndWait` | - | refused at the merged gate: "(through `spawner::startAndWait`)" |
+
+Expected golden moves: none. All 129 committed projects that call `thread::start` (examples and
+tests) were built `-ast -ir` with the fixed compiler and none reports the new rule; no golden lists
+rule codes (`git grep -l 2-203-0150 -- tests` finds only a Rust test).

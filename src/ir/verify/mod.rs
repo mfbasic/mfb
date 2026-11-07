@@ -543,6 +543,7 @@ fn collect_diagnostics_with(
     // Global initializers are lowered into a synthetic function later; verify
     // their initializer expressions here with an empty local scope.
     env.current_sites.replace(Vec::new());
+    let thread_starters = module_init::ThreadStarters::solve(&project.functions);
     for binding in &project.bindings {
         env.current_file.replace(binding.file.clone());
         env.current_package.replace(binding.package.clone());
@@ -602,6 +603,22 @@ fn collect_diagnostics_with(
             }
         }
         if let Some(value) = &binding.value {
+            // bug-1155: every worker re-runs the module-level initializers, so an
+            // initializer that can start a thread would start one per worker.
+            if let Some(via) = thread_starters.initializer_starts(value) {
+                let via = via
+                    .map(|callee| format!(" (through `{callee}`)"))
+                    .unwrap_or_default();
+                env.emit(
+                    "TYPE_MODULE_INIT_STARTS_THREAD",
+                    format!(
+                        "Module-level binding `{}` starts a thread in its initializer{via}. \
+                         Every thread re-runs the module-level initializers, so each one would \
+                         start another; start the thread from `main` (or any function) instead.",
+                        binding.name
+                    ),
+                );
+            }
             // bug-297: a global initializer runs before any closure exists, so a
             // `Capture` in one is malformed IR for the same reason.
             env.check_value_captures(value, None);
@@ -1421,6 +1438,7 @@ mod compat;
 mod env;
 mod link;
 mod matching;
+mod module_init;
 mod ops;
 mod resources;
 mod trap_init;

@@ -343,7 +343,7 @@ impl Census<'_> {
 
 /// Visit every value an op list evaluates, nested bodies included. A lambda's
 /// body is a separate function and is not visited (`visit_value`'s contract).
-fn for_each_value_in_ops(ops: &[IrOp], f: &mut impl FnMut(&IrValue)) {
+pub(super) fn for_each_value_in_ops(ops: &[IrOp], f: &mut impl FnMut(&IrValue)) {
     for op in ops {
         let mut each = |value: &IrValue| crate::ir::value::visit_value(value, f);
         match op {
