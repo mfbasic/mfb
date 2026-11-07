@@ -28,13 +28,16 @@ const WS_OVERLAPPEDWINDOW: u64 = 0x00CF_0000;
 const SPI_GETWORKAREA: u64 = 0x30;
 const CW_USEDEFAULT: u64 = 0x8000_0000;
 
+/// A `RECT` as `(left, top, right, bottom)`.
+type Rect = (i32, i32, i32, i32);
+
 /// A frame of `(left, top, right, bottom)` pixels around the client, and a work area
 /// `(left, top, right, bottom)`.
 struct Desktop {
-    frame: (i32, i32, i32, i32),
-    work: (i32, i32, i32, i32),
+    frame: Rect,
+    work: Rect,
     /// What `AdjustWindowRectEx` was asked: the rect it was handed, style, menu, ex style.
-    adjusted: Vec<((i32, i32, i32, i32), u64, u64, u64)>,
+    adjusted: Vec<(Rect, u64, u64, u64)>,
     /// The first `CreateWindowExW`: style, x, y, width, height.
     created: Option<(u64, u64, u64, u64, u64)>,
 }
