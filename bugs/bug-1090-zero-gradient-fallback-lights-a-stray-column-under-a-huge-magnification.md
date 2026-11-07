@@ -20,6 +20,13 @@ under a large magnification that line is a visible column.
 **The single correct behavior a fix produces:** the scene below lights no pixel (both squares
 are off the surface), on software and on every GPU backend.
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: coverage is measured in surface pixels. Where the distance gradient vanishes, the fallback scale must still be the transform's item-units-per-pixel, never `1` in item units.
+- Where: `shapeCoverage` in `mfb_canvas.frag`, `metal.rs:METAL_SHADER_BODY` (`if (!(g.x > 0.000001)) { g = vec2(1.0, 0.0); }`) and the oracle's twin in `helper_items.rs:__canvas_drawGeometry`.
+- Fix: one fallback, derived from the composed transform's scale, identical in the three renderers (oracle first, GPU twins match it); the doc's scene lights no pixel on software, Metal and Vulkan.
+
 ## Reproduction (main's compiler at `471aaff16`, software)
 
 `bugs/repro/bug-1090/fallback_column.mfb`: one polygon of two small squares 0.9 units apart,

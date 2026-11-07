@@ -15,6 +15,13 @@ A direct call `which("x", mkH())` does not leak.
 **Correct behavior:** the box is registered as a statement-scope temporary and freed at the end of the statement;
 `alloc_calls == free_calls`, `live_bytes 0`.
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: a call whose result is a freshly boxed resource union hands that box to the statement, which frees it at statement end, whatever the callee is (a named program function, a function value, or a builtin).
+- Where: `src/codegen/engine/value/builder_values/pending_temps.rs:value_yields_fresh_union_box` registers the statement-scope temporary only for a call to a named program function (fail-closed for every other callee kind).
+- Fix: decide from the call's result (its type and whether the call produces a new box), not from the callee kind; delete the named-function special case. Measure the builtin case too (the doc never ran it); `--debug` `live_bytes 0` and `alloc_calls == free_calls` on every callee kind.
+
 ## Failing Reproduction
 
 Measured on 2026-10-10 with main's compiler (`/tmp/main-dbg-target/release/mfb`, main at 3fa35d543, macOS aarch64):

@@ -50,6 +50,13 @@ References:
 - `mfb spec linker macos-aarch64` ("Ad-hoc code signing", "App-mode bundle", "Bundle
   generation contract")
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: an `--app` bundle is signed as a bundle, so `codesign --verify` passes on the `.app` and the inner executable (owner decision above = option (a)): Info.plist bound in its special slot, a `_CodeSignature/CodeResources` seal over every bundle resource including `Contents/Frameworks/*`.
+- Where: `src/os/macos/link/commands.rs:code_signature` signs the Mach-O alone before the bundle exists; `src/os/macos/link/mod.rs:write_app_bundle` adds Info.plist/icons afterwards, so nothing binds them.
+- Fix: assemble the bundle's contents first, then sign the executable with the Info.plist and CodeResources hashes in their special slots (one signing path; console `.out` signature bytes must not change).
+
 ## Failing Reproduction
 
 ```

@@ -32,6 +32,13 @@ surfaced, and how the nested build stays off audit's stdout.
 
 **Owner decision (2026-11-07):** (a) a source-directory dependency is listed in `dependencies[]`/`packages[]` with a new status `source`, its path, and no verifier (there is no signed `.mfp`). Coordinator, following from the spec and not a new contract: (b) its `EXPORT MUT` raises `AUDIT-PKG-STATE-EXPORTED-MUT` like an installed package's (`13_modules-and-packages.md`: exported MUT "must be surfaced by audit tooling"); (c) a nested source-dependency build prints nothing on stdout, in `mfb audit` and `mfb doc` alike.
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: audit accepts every project `mfb build` accepts (`04_audit-format.md`, first paragraph), source-directory dependencies included; the owner's ruling and the coordinator's follow-ons are recorded above.
+- Where: `src/audit/mod.rs:run` never builds source dependencies; `src/cli/build/mod.rs:build_project` prints `Wrote package to` unconditionally, also for a nested dependency build; `src/audit/collect` models a dependency only as `packages/<name>.mfp`.
+- Fix: audit builds source dependencies through the same call the build uses; a nested dependency build is silent on stdout (one rule for audit and `mfb doc`); the collector models a dependency by its manifest source (status `source`, path, no verifier), and EXPORTED-MUT reads the dependency's compiled interface, whichever source it came from. Update the audit-format spec (schema + finding catalogue) and man.
+
 ## Failing Reproduction
 
 ```

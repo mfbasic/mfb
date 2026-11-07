@@ -18,6 +18,13 @@ drawn.
 an error (`VK_ERROR_DEVICE_LOST` and the like) is declined, and the caller draws it in
 software, as a scene the predicate refuses.
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: a GPU frame counts as drawn only when every submit and wait it depends on succeeded; otherwise it is declined and drawn in software (bug-1024's honesty rule for Metal).
+- Where: `src/codegen/runtime/canvas/vulkan.rs:emit_vulkan_draw_scene` ignores `vkQueueSubmit`'s and `vkQueueWaitIdle`'s results; `vulkan_present.rs` ignores `vkQueueWaitIdle`'s.
+- Fix: test every one of those results on both Vulkan paths and decline the frame on any error, through the same decline path a refused scene takes. Linux box run for the row.
+
 ## Evidence (by reading; no failing run exists)
 
 - `src/codegen/runtime/canvas/vulkan.rs:emit_vulkan_draw_scene`: the calls to `vkQueueSubmit`

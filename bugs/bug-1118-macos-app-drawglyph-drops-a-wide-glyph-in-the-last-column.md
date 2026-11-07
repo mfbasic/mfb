@@ -24,6 +24,13 @@ References:
   cluster needs col+1 … else it is dropped"), at the `"dgl_s"` call site;
   compare `src/target/linux_gtk/term_draw.rs:emit_term_glyph_helper`.
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: a wide glyph in the last column draws its first cell, clipped at the surface edge (`mfb man term drawGlyph`), on every backend.
+- Where: `src/target/macos_aarch64/app/term_view.rs:app_stamp_cluster` drops a wide cluster when `col+1` is off the grid; the console and `src/target/linux_gtk/term_draw.rs:emit_term_glyph_helper` clip it.
+- Fix: the macOS stamp clips the cluster to the grid as the others do; delete the drop branch. Verify in a real `--app` window (screenshot or pixel read).
+
 ## Failing Reproduction
 
 An `--app` build in `app::Mode.Console` that calls

@@ -50,6 +50,13 @@ References:
   ..." / "An exit that does not reach `_mfb_shutdown` ..." (window close absent from both).
 - `mfb spec memory program-startup` "Signal Dispositions".
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule (owner decision above): a close request (window close button, Cmd-Q/Quit, Alt-F4/WM close, taskbar close) sets one shared flag that `app::shouldClose()` reads and never ends the process; the program exits through `main`'s normal shutdown.
+- Where: `src/target/macos_aarch64/app/bootstrap.rs:emit_should_terminate_helper` returns YES; GTK `_mfb_gtkapp_window_closed` quits the GApplication; Windows `WM_CLOSE` reaches `DefWindowProc`, which destroys the window.
+- Fix: each backend's close path sets the one shared flag and refuses the close; add the `app::shouldClose` builtin (registry, spec app topics, debug-report exits list, man). Same behaviour on all three backends, verified on each (box 206 for Windows, a Linux box for GTK).
+
 ## Failing Reproduction
 
 ```

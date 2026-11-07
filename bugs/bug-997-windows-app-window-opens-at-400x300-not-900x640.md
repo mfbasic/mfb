@@ -32,6 +32,13 @@ References:
 - bug-688 (records the 384×261 client while fixing canvas size publication), bug-540 (records `before=48x16` as "the default 400x300 window's client")
 - Found while running `examples/canvas-demo` on box 206
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: an `--app` window opens with a 900×640 client area on every platform (the macOS and Linux spec value). **Coordinator decision on the doc's Open Decision:** physical client pixels, matching what the canvas size already reports, recorded in the spec.
+- Where: `src/target/win_x86_64/app/mod.rs` hard-codes the outer size `400, 300` in `CreateWindowExW`.
+- Fix: outer size from `AdjustWindowRectEx` of a 900×640 client, clamped to the monitor's work area; state the Windows size in `mfb spec app`; remove the canvas-demo's "Windows opens new windows at 400 by 300" workaround. Box 206 run reading the client size.
+
 ## Failing Reproduction
 
 Any canvas program, e.g. bug-996's `coldprobe` (`/tmp/coldprobe`), built

@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-34)
+## Phases (bug-staging-35)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -47,10 +47,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 12: 1153, 1100, 1220, 915 + 1260 - on main (8ab1469b3).
 * Phase 13: 1035, 1280, 1250, 1270, 1240, 1271 - on main (53bf0347a).
 * Phase 14: 1106, 1110, 948, 949, 1281, 1155 - on main (b80bc2cf4).
-* **Phase 15 (bug-staging-34, list fixed 2026-11-07):** 1300, 1094, 850 + 919 (one cause: audit's own copy of the
-  build front end), 941, 958, 1059. Nothing else joins it. 946 (after the behaviour fixes, with 930), 947 (paired
-  with SECURITY 954) and 1082 (blocked) stay out.
-* Phase 16 (next): the rest of MED in table order, then LOW.
+* Phase 15: 1300, 1094, 850 + 919, 941, 958 - on main (860b6db9f). 1059 traced, not reproduced, stays open (owner 2026-11-07: no display-sleep test now).
+* **Phase 16 (bug-staging-35, list fixed 2026-11-07):** 1310 (the last ready MED row), then LOW in table order: 1029, 1031, 1086,
+  1090, 1103, 960, 972, 997, 1118. Nothing else joins it.
+* Phase 17 (next): LOW rows in table order after 1118.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

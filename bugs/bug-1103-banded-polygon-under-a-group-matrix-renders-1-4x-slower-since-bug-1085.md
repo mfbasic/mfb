@@ -23,6 +23,13 @@ ms). Getting back to main's speed needs a tighter bound than the Frobenius-norm 
 **The single correct behavior a fix produces:** the probe renders within noise of main
 `7781cd71b` with the GPU frames still matching the software oracle.
 
+
+## Cause (coordinator, bug-staging-35)
+
+- Rule: the band reach is bounded by the composed transform's operator norm (largest singular value; 1 for a rotation), which is what the five-sample argument needs; the Frobenius norm over-estimates it by up to √2.
+- Where: bug-1085's band build (`F_built = max(F, √2)`, reach `half + 0.5 + 2·F_built`) in the Metal banded-polygon path and its oracle twin.
+- Fix: compute the operator norm of the composed 2×2 and use it everywhere F is used for the reach (one function, shared by every renderer that bands); GPU frames still match the oracle; measure the doc's probe against main `7781cd71b`.
+
 ## Reproduction (Metal, M2 Max, load about 4, warm runs)
 
 `/tmp/bs24-rev/bandrot/src/main.mfb` (kept below): 40 frames of 300 `canvas::Group`s, each
