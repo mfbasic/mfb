@@ -556,6 +556,14 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Error,
         message: "a constructor leaves out a field whose type has no default",
     },
+    // bug-1155: each worker re-runs the module-level initializers, so a start in
+    // one would chain workers (owner ruling 2026-11-07: refuse it).
+    Rule {
+        code: "2-203-0151",
+        name: "TYPE_MODULE_INIT_STARTS_THREAD",
+        severity: Severity::Error,
+        message: "a module-level initializer cannot start a thread",
+    },
     // 2-203-0102 (TYPE_INLINE_TRAP_ON_INLINED_BUILTIN) retired in plan-26-C: every
     // inline-lowered builtin is now trappable (raw-supported or infallible), so an
     // inline TRAP is legal on all of them. The code is now reused for

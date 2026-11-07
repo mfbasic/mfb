@@ -28,6 +28,12 @@ including its own top-level `MUT` state, set up from the same declarations your
 program starts from. Start the same function twice and you get two threads that
 share none of it, and neither one changes your copy.
 
+Because every new thread sets up its own top-level values again, a top-level
+`LET`, `MUT` or `RES` cannot start a thread, either itself or through a function
+it calls: each thread would start another as it set itself up. The compiler
+refuses it at that line. Start the thread from `main`, or from any other
+function, instead.
+
 `data` is copied into the thread, so it must be thread-sendable, and afterwards
 neither side can reach the other's copy.
 

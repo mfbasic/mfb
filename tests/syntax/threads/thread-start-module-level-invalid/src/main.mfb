@@ -1,0 +1,26 @@
+' bug-1155: every worker re-runs the module-level initializers, so a module-level
+' initializer that starts a thread would start one more in each worker. Both
+' bindings below are refused: `g` starts one itself, `answer` through a function
+' it calls. The same starts inside a function are fine (`main` below).
+IMPORT io
+IMPORT thread
+
+ISOLATED FUNC work(worker AS ThreadWorker OF Integer TO Integer, n AS Integer) AS Integer
+  io::print("worker " & toString(n))
+  RETURN n
+END FUNC
+
+FUNC startAndWait(n AS Integer) AS Integer
+  RES t AS Thread OF Integer TO Integer = thread::start(work, n)
+  RETURN thread::waitFor(t)
+END FUNC
+
+RES g AS Thread OF Integer TO Integer = thread::start(work, 7)
+
+LET answer AS Integer = startAndWait(7) + 1
+
+FUNC main AS Integer
+  RES local AS Thread OF Integer TO Integer = thread::start(work, 1)
+  io::print("main " & toString(thread::waitFor(local) + startAndWait(2)))
+  RETURN 0
+END FUNC

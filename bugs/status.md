@@ -186,7 +186,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1155   | MED      | a module-level `RES … = thread::start(...)` re-runs in every worker's copy of top-level state, so each worker starts another (probe prints `worker 7` 3×); owner: run once in main, or refuse it |
 | [ ]  | 903    | LOW      | a user `FUNC __mfb_init_globals_<project>` collides with the compiler's global initializer — unlocated internal error |
 
 ## Inline TRAP and runtime errors
