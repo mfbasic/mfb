@@ -88,6 +88,15 @@ pub fn run(options: &AuditOptions) -> i32 {
         .cloned()
         .expect("validate_project_manifest requires a string `name`");
 
+    // bug-1310: compile the source-directory dependencies first, through the
+    // call the build makes, so the front end resolves them against interfaces
+    // this audit just derived. The nested builds print nothing on stdout: it is
+    // the report's.
+    if crate::cli::build::build_source_dependency_interfaces(&options.location, &manifest).is_err()
+    {
+        return 3;
+    }
+
     // bug-850/bug-919: the build's own front end, so audit accepts exactly the
     // projects `mfb build` accepts and rejects (exit 3) exactly the ones it
     // rejects — type errors from `ir::verify` included.

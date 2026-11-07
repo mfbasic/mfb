@@ -125,12 +125,7 @@ pub(super) fn build_source_dependencies(
 }
 
 /// The `(name, directory)` of every dependency that must be compiled from
-/// source: declared by source directory, not already installed as a
-/// `packages/<name>.mfp`, and holding a readable `project.json`.
-///
-/// A dependency with an installed `.mfp` is skipped whatever its `source` says —
-/// the compiled form is what `resolved_package_file` will pick, so recompiling
-/// the sources beside it would produce an artifact nothing reads.
+/// source ([`source_dependency_dir`]).
 fn source_dependency_dirs(
     project_dir: &Path,
     manifest: &HashMap<String, JsonValue>,
@@ -147,30 +142,48 @@ fn source_dependency_dirs(
         // package name, so every name here is a single path component.
         .filter_map(crate::manifest::package::project_package_dependency)
         .filter_map(|dependency| {
-            if project_dir
-                .join("packages")
-                .join(format!("{}.mfp", dependency.name))
-                .is_file()
-            {
-                return None;
-            }
-            let source = Some(dependency.source.as_str());
-            match crate::manifest::package::source_dependency(project_dir, &dependency.name, source)
-            {
-                crate::manifest::package::SourceDependency::Directory(dir)
-                    if dir.join("project.json").is_file() =>
-                {
-                    Some((dependency.name, dir))
-                }
-                // A directory that does not exist, a non-absolute `local://`
-                // path, and a `.mfp`/registry source all belong to the resolver,
-                // which reports them against the `IMPORT` line that needs them.
-                // Not every declared dependency is imported, so refusing here
-                // would fail builds the resolver passes.
-                _ => None,
-            }
+            source_dependency_dir(project_dir, &dependency).map(|dir| (dependency.name, dir))
         })
         .collect()
+}
+
+/// The source directory one declared dependency is compiled from, or `None`
+/// when it is not a source dependency: it is declared by source directory, not
+/// already installed as a `packages/<name>.mfp`, and its directory holds a
+/// readable `project.json`.
+///
+/// The one predicate for "this dependency is built from source": the build
+/// compiles exactly these, and `mfb audit` reports exactly these as status
+/// `source` (bug-1310).
+///
+/// A dependency with an installed `.mfp` is skipped whatever its `source` says —
+/// the compiled form is what `resolved_package_file` will pick, so recompiling
+/// the sources beside it would produce an artifact nothing reads.
+pub(crate) fn source_dependency_dir(
+    project_dir: &Path,
+    dependency: &crate::manifest::package::ProjectPackageDependency,
+) -> Option<PathBuf> {
+    if project_dir
+        .join("packages")
+        .join(format!("{}.mfp", dependency.name))
+        .is_file()
+    {
+        return None;
+    }
+    let source = Some(dependency.source.as_str());
+    match crate::manifest::package::source_dependency(project_dir, &dependency.name, source) {
+        crate::manifest::package::SourceDependency::Directory(dir)
+            if dir.join("project.json").is_file() =>
+        {
+            Some(dir)
+        }
+        // A directory that does not exist, a non-absolute `local://`
+        // path, and a `.mfp`/registry source all belong to the resolver,
+        // which reports them against the `IMPORT` line that needs them.
+        // Not every declared dependency is imported, so refusing here
+        // would fail builds the resolver passes.
+        _ => None,
+    }
 }
 
 /// Compile one source dependency, writing its `.mfp` straight into the
@@ -247,6 +260,9 @@ fn build_source_dependency(
         allow_unsigned: options.allow_unsigned,
         mode: crate::testing::CompileMode::Build,
         verbosity: options.verbosity,
+        // Its importer's channel: a dependency of an interface-only build is
+        // as silent as the build that asked for it (bug-1310).
+        announce: options.announce,
     })
 }
 

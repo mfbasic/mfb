@@ -60,7 +60,7 @@ fn package_entry(name: &str, verifier: &str, signature: &str) -> PackageEntry {
         path: format!("packages/{name}.mfp"),
         signature: signature.to_string(),
         content_hash: String::new(),
-        verifier: verifier.to_string(),
+        verifier: Some(verifier.to_string()),
         exports: 0,
         imports: 0,
         cleanups: 0,

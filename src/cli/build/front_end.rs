@@ -8,9 +8,9 @@
 //! ([`validate_project_manifest_text`]) is shared; the build's config
 //! selection, source-dependency build ([`build_source_dependencies`]), package
 //! verification report and app-mode/icon gates stay in [`build_project`].
-//! `mfb audit` does not compile source dependencies yet (bug-1310: the nested
-//! build announces its `.mfp` on stdout, and audit's report has no model of a
-//! source dependency).
+//! `mfb audit` compiles the source dependencies through the same
+//! `build_source_dependencies`, silently ([`build_source_dependency_interfaces`],
+//! bug-1310).
 
 use super::*;
 

@@ -56,10 +56,15 @@ impl PackageClassification {
 /// file. Unsigned dependencies from a local source (`file:`/`local:`, or no
 /// source) are permitted; unsigned dependencies from a remote source require the
 /// `--unsigned` opt-in.
+///
+/// `announce` is the build's [`BuildOptions::announce`]: whether the per-package
+/// `uses <name> - [<state>]` lines reach stdout. The refusals are diagnostics
+/// and are reported either way.
 pub(crate) fn verify_and_report_packages(
     project_dir: &Path,
     manifest: &HashMap<String, JsonValue>,
     allow_unsigned: bool,
+    announce: bool,
 ) -> Result<(), ()> {
     let Some(packages) = manifest
         .get("packages")
@@ -142,7 +147,9 @@ pub(crate) fn verify_and_report_packages(
         }
 
         let classification = classify_installed_package(&package_file, trust_anchor);
-        println!("uses {name} - [{}]", classification.state.label());
+        if announce {
+            println!("uses {name} - [{}]", classification.state.label());
+        }
         match classification.state {
             PackageVerification::Verified => {}
             PackageVerification::Unsigned => {

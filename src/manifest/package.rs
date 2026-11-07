@@ -205,9 +205,10 @@ pub(crate) const SOURCE_PACKAGE_CACHE_DIR: &str = "packages";
 /// This is the single resolution point every reader must use. Hand-building
 /// `project_dir/packages/<name>.mfp` at a read site is what made a source
 /// dependency's exports resolve to nothing (bug-480 Defect A). The INSTALL side
-/// (`mfb pkg`, `mfb pkg install`, `mfb audit`) is deliberately not a caller: it
-/// manages what lives in `packages/`, which is a different question from what
-/// this build resolves an import against.
+/// (`mfb pkg`, `mfb pkg install`) is deliberately not a caller: it manages what
+/// lives in `packages/`, which is a different question from what this build
+/// resolves an import against. `mfb audit` reads a source dependency's
+/// interface through it (bug-1310).
 pub(crate) fn resolved_package_file(project_dir: &Path, name: &str) -> Option<PathBuf> {
     // `name` reaches here from a manifest entry and from an `IMPORT` line, and
     // is interpolated into a file name; refuse a traversing spelling before the

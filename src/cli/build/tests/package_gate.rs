@@ -87,8 +87,9 @@ fn a_pinned_dependency_at_its_pinned_version_verifies() {
         "1.0.0",
         "\"version\": \"1.0.0\", \"pin\": true, ",
     );
-    let (result, diagnostics) =
-        crate::rules::collecting_diagnostics(|| verify_and_report_packages(&app, &manifest, false));
+    let (result, diagnostics) = crate::rules::collecting_diagnostics(|| {
+        verify_and_report_packages(&app, &manifest, false, true)
+    });
     assert_eq!(result, Ok(()));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
@@ -99,8 +100,9 @@ fn a_pinned_dependency_at_its_pinned_version_verifies() {
 fn an_installed_package_that_breaks_an_importer_is_a_version_conflict() {
     let root = tempfile::tempdir().unwrap();
     let (app, manifest) = app_with(root.path(), "2.0.0", "\"version\": \"2.0.0\", ");
-    let (result, diagnostics) =
-        crate::rules::collecting_diagnostics(|| verify_and_report_packages(&app, &manifest, false));
+    let (result, diagnostics) = crate::rules::collecting_diagnostics(|| {
+        verify_and_report_packages(&app, &manifest, false, true)
+    });
     assert_eq!(result, Err(()));
     assert_eq!(
         diagnostics,
@@ -139,8 +141,9 @@ fn an_unreadable_dependency_closure_refuses_the_build() {
     .unwrap();
     let manifest =
         crate::manifest::validate_project_manifest(&app.join("project.json")).expect("manifest");
-    let (result, diagnostics) =
-        crate::rules::collecting_diagnostics(|| verify_and_report_packages(&app, &manifest, false));
+    let (result, diagnostics) = crate::rules::collecting_diagnostics(|| {
+        verify_and_report_packages(&app, &manifest, false, true)
+    });
     assert_eq!(result, Err(()));
     assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
     assert_eq!(diagnostics[0].0, "PACKAGE_DEPENDENCIES_INCONSISTENT");

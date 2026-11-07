@@ -257,7 +257,7 @@ fn packages(report: &AuditReport) -> Json {
                     ("name", Json::Str(package.name.clone())),
                     ("version", Json::Str(package.version.clone())),
                     ("path", Json::Str(package.path.clone())),
-                    ("verifier", Json::Str(package.verifier.clone())),
+                    ("verifier", opt_str(&package.verifier)),
                     ("signature", Json::Str(package.signature.clone())),
                     ("contentHash", Json::Str(package.content_hash.clone())),
                     ("exports", Json::Int(package.exports as i64)),

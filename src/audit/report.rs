@@ -102,7 +102,10 @@ pub struct PackageEntry {
     pub path: String,
     pub signature: String,
     pub content_hash: String,
-    pub verifier: String,
+    /// `ok`/`failed` for an installed `.mfp`; `None` for a source dependency,
+    /// whose compiled interface is a build intermediate with nothing to verify
+    /// (bug-1310).
+    pub verifier: Option<String>,
     pub exports: usize,
     pub imports: usize,
     pub cleanups: usize,

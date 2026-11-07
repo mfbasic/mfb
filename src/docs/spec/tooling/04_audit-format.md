@@ -6,16 +6,22 @@ package verifier results — without executing user code. This topic owns the
 reimplementable detail of its two output formats and its analysis model; the
 command surface is summarized in `./mfb spec architecture commands`.
 
-Audit runs the same front-end pipeline a build does — manifest validation, then the
-one front end both commands call (parse, resolve, monomorphize, re-resolve, entry
+Audit runs the same front-end pipeline a build does — manifest validation, the
+source-directory dependency build, then the one front end both commands call (parse, resolve, monomorphize, re-resolve, entry
 validation, the shape pass, lowering and `ir::verify`, with the imported packages'
 signatures, types and globals) — so it accepts and rejects the same programs a plain
 `mfb build` of the project does (no `-app` flag: the manifest's `mode` decides whether
-`IMPORT app`/`IMPORT canvas` are legal).[[src/cli/build/front_end.rs:front_end]] [[src/audit/mod.rs:run]] It then collects a report from the
-AST as parsed plus the installed `.mfp` packages; the lowered IR is discarded. All
-collection is offline.[[src/audit/collect/mod.rs:collect]] Unlike a build, audit does not
-compile source-directory dependencies first: such a dependency resolves only through a
-`.mfp` an earlier build left in the package cache.[[src/audit/mod.rs:run]]
+`IMPORT app`/`IMPORT canvas` are legal).[[src/cli/build/front_end.rs:front_end]] [[src/audit/mod.rs:run]] Like a build, audit compiles every dependency declared by source directory into
+`build/packages/<name>.mfp` first, through the build's own call, so the front end
+resolves it against an interface derived from its sources now, never one an earlier
+build left behind; a dependency that does not build exits `3`. Those nested builds
+print nothing on stdout, which carries only the report.[[src/audit/mod.rs:run]] [[src/cli/build/mod.rs:build_source_dependency_interfaces]]
+It then collects a report from the AST as parsed plus each dependency's compiled
+interface — the installed `packages/<name>.mfp`, or a source dependency's cached
+one; the lowered IR is discarded. All collection is offline.[[src/audit/collect/mod.rs:collect]]
+A dependency is a **source dependency** by the build's own predicate: no
+`packages/<name>.mfp` is installed, its `source` names a directory, and that
+directory holds a `project.json`.[[src/cli/build/source_packages.rs:source_dependency_dir]] [[src/audit/collect/dependencies.rs:dependency_form]]
 
 ## Invocation and Exit Status
 
@@ -125,12 +131,24 @@ manifest entry, i.e. per file copied into the build output. Sorted by
 
 **DependencyEntry** — `name`, `ident`, `requestedVersion`, `resolvedVersion`
 (nullable), `pin` (bool), `source`, `signature` (nullable), `contentHash`
-(nullable hex), `status` (`ok` / `needs-update` / `invalid` / `missing`). Sorted
-by `name`.[[src/audit/collect/dependencies.rs:collect_dependencies]]
+(nullable hex), `status` (`ok` / `needs-update` / `invalid` / `missing` /
+`source`). Sorted by `name`.[[src/audit/collect/dependencies.rs:collect_dependencies]]
+A source dependency has status `source`: it is compiled by this same command, so
+there is no installed artifact to check against the request, and
+`resolvedVersion`/`signature`/`contentHash` are read from its compiled interface
+(`null` when its directory's manifest names a different package, so no interface
+exists under the declared name).
 
-**PackageEntry** — `name`, `version`, `path` (`packages/<name>.mfp`), `verifier`
-(`ok` / `failed`), `signature`, `contentHash` (hex), `exports`, `imports`,
-`cleanups` (ints). Sorted by `name`.[[src/audit/collect/dependencies.rs:collect_packages]]
+**PackageEntry** — `name`, `version`, `path`, `verifier` (nullable: `ok` /
+`failed`), `signature`, `contentHash` (hex), `exports`, `imports`, `cleanups`
+(ints). Sorted by `name`.[[src/audit/collect/dependencies.rs:collect_packages]] An
+installed package's `path` is `packages/<name>.mfp`. A source dependency's `path` is
+its source directory (project-relative when it lies under the project) and its
+`verifier` is `null`: its compiled interface is an unsigned build intermediate,
+with no signed `.mfp` to verify; the other fields are read from that
+interface.[[src/audit/collect/dependencies.rs:dependency_artifact]] The text
+renderer prints `source=<path>` in place of `verifier=<verifier>` for such an
+entry.[[src/audit/text.rs:render]]
 
 **FlowFunction** — `function`, `path`, `line`, `fallible` (bool), `trap`
 (nullable `{ name, line, classification }`), `calls` (array of `{ callee, line,
@@ -206,13 +224,13 @@ Category rank (lower sorts first):[[src/audit/report.rs:category_rank]]
 | `AUDIT-LOCK-MISSING` | lockfile | error | `--locked` set, the project declares a registry dependency, and `mfb.lock` is absent |
 | `AUDIT-LOCK-STALE` | lockfile | error if `--locked`, else warning | lockfile present but `projectHash` mismatches `project.json` packages |
 | `AUDIT-LOCK-MALFORMED` | lockfile | error if `--locked`, else warning | lockfile present but unreadable or not a JSON object, so `projectHash` cannot be verified |
-| `AUDIT-DEP-MISSING` | dependency | error | declared package not installed under `packages/` |
+| `AUDIT-DEP-MISSING` | dependency | error | declared package neither installed under `packages/` nor a source dependency (`status == "missing"`) |
 | `AUDIT-DEP-INVALID` | dependency | error | package invalid or unreadable |
 | `AUDIT-DEP-OUTDATED` | dependency | warning | installed package does not satisfy requested version (`needs-update`) |
 | `AUDIT-PKG-VERIFY-FAILED` | package | error | package header/info failed to read (`verifier == "failed"`) |
 | `AUDIT-PKG-UNSIGNED` | package | info | package signature is `unsigned` |
-| `AUDIT-PKG-STATE-EXPORTED-MUT` | package | warning | package exports mutable global state |
-| `AUDIT-RESOURCE-SECONDARY-CLOSE` | resource | info | a package cleanup records secondary close failures |
+| `AUDIT-PKG-STATE-EXPORTED-MUT` | package | warning | package exports mutable global state (read from its compiled interface, installed or source) |
+| `AUDIT-RESOURCE-SECONDARY-CLOSE` | resource | info | a package cleanup records secondary close failures (same interface) |
 | `AUDIT-RESOURCE-CLOSE-MAY-FAIL` | resource | info | a resource is closed by lexical drop, so a close failure is unobservable without an explicit close op |
 | `AUDIT-TLS-RELAXED-TRUST` | network | warning | a `tls::connect` call passes `allowSelfSigned := TRUE`, so a chain whose root is not in the host trust store is accepted (the server name, the validity dates and the TLS 1.2 floor stay enforced) |
 | `AUDIT-PERM-FILESYSTEM` | permission | info | project uses the filesystem capability |

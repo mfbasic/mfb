@@ -115,7 +115,7 @@ pub(super) fn package_findings(
     findings: &mut Vec<Finding>,
 ) {
     for package in packages {
-        if package.verifier == "failed" {
+        if package.verifier.as_deref() == Some("failed") {
             findings.push(Finding {
                 code: "AUDIT-PKG-VERIFY-FAILED".to_string(),
                 category: "package".to_string(),
@@ -152,13 +152,16 @@ pub(super) fn package_findings(
         .iter()
         .filter_map(crate::manifest::package::project_package_dependency)
     {
-        let package_file = project_dir
-            .join("packages")
-            .join(format!("{}.mfp", dependency.name));
+        // The interface the build resolves, whichever form declared it: an
+        // installed `.mfp` or a source dependency's compiled one (bug-1310).
+        let Some((package_file, display)) =
+            super::dependencies::dependency_artifact(project_dir, &dependency)
+        else {
+            continue;
+        };
         let Ok(info) = crate::binary_repr::read_package_info(&package_file) else {
             continue;
         };
-        let display = format!("packages/{}.mfp", dependency.name);
         for global in &info.globals {
             if global.mutable && global.visibility == "export" {
                 findings.push(Finding {

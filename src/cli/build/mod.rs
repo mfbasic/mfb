@@ -241,6 +241,13 @@ pub(crate) struct BuildOptions {
     /// minimal artifact-line-only output; `-v`/`--verbose` adds per-phase
     /// timings. Never reaches codegen.
     pub(crate) verbosity: Verbosity,
+    /// Whether this build prints its artifact lines (`Wrote … to`, `uses …`)
+    /// on stdout. A source-dependency build inherits it from its importer's
+    /// build. Off only for [`build_source_dependency_interfaces`]: its callers
+    /// (`mfb audit`, `mfb doc`) read the dependencies' interfaces and own
+    /// stdout for their own report, which a nested build's lines would corrupt
+    /// (bug-1310: `mfb audit --format json` stopped being JSON).
+    pub(crate) announce: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,7 +329,12 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
     // project-pinned trust anchor before it is decoded, merged, or lowered, and
     // print a per-package verification report. A tampered signed dependency (or a
     // disallowed unsigned one) hard-fails the build with a non-zero exit.
-    verify_and_report_packages(&options.location, &manifest, options.allow_unsigned)?;
+    verify_and_report_packages(
+        &options.location,
+        &manifest,
+        options.allow_unsigned,
+        options.announce,
+    )?;
 
     // App mode is requested by either the `-app` CLI flag or `"mode": "app"` in
     // the manifest (plan-22-A §4.2); `-app` is additive, never subtractive, so the
@@ -758,7 +770,9 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             };
             reporter.phase("codegen+link", codegen_start.elapsed());
             reporter.trace_report();
-            println!("Wrote package to {}", package_path.display());
+            if options.announce {
+                println!("Wrote package to {}", package_path.display());
+            }
         } else {
             // bug-300 E8 reported this arm as unreachable ("validate_project_manifest
             // restricts kind to exactly executable|package") and proposed replacing
@@ -767,10 +781,12 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // (`PROJECT_JSON_UNKNOWN_KIND`, "continuing validation"), not an error, so
             // a project with e.g. `"kind": "program"` reaches here, builds nothing,
             // and exits 0. Verified by building one.
-            println!(
-                "Validated MFBASIC project at {}",
-                options.location.display()
-            );
+            if options.announce {
+                println!(
+                    "Validated MFBASIC project at {}",
+                    options.location.display()
+                );
+            }
         }
         return Ok(());
     }
@@ -1015,7 +1031,7 @@ pub(crate) fn native_libraries_for_test(
 /// each dependency's `.mfp` from `build/packages/`, and that cache is only as
 /// fresh as the last build. A stale one (left by an older compiler) fails
 /// resolution with `IMPORT_PACKAGE_INVALID`, while `mfb build` on the same project
-/// succeeds because it rebuilds the cache first. Callers: `mfb doc`, and
+/// succeeds because it rebuilds the cache first. Callers: `mfb audit`, `mfb doc`, and
 /// `testutil::fixture_project` (a fixture whose dependency has no committed
 /// `.mfp` otherwise resolved only when some earlier build left one behind).
 ///
@@ -1043,6 +1059,8 @@ pub(crate) fn build_source_dependency_interfaces(
             allow_unsigned: true,
             mode: crate::testing::CompileMode::Build,
             verbosity: Verbosity::Quiet,
+            // The caller's stdout is its own report (bug-1310).
+            announce: false,
         },
         manifest,
     )
@@ -1067,6 +1085,7 @@ use test_mode::*;
 pub(crate) use front_end::{front_end, AstSnapshot, FrontEnd, FrontEndRequest};
 pub(crate) use options::{parse_build_options, parse_test_options};
 pub(crate) use packages::{classify_installed_package, PackageVerification};
+pub(crate) use source_packages::source_dependency_dir;
 
 #[cfg(test)]
 mod tests;

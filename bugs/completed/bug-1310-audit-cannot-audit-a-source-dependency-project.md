@@ -5,8 +5,8 @@ Effort: medium (1h–2h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: tests/cli/cli_audit_front_end.rs (proposed: a source-dependency case)
+Status: Fixed (bs35-agent-a)
+Regression Test: `cli_audit_front_end::audit_reports_a_source_directory_dependency`
 
 Found while fixing bug-850/bug-919 (bug-staging-34, agent A). Audit now runs the build's
 own front end (`src/cli/build/front_end.rs:front_end`), but it still does not compile
@@ -73,3 +73,35 @@ mfb build -q . ; mfb audit . ; echo exit=$? # with the build's dep.mfp left behi
 
 - `src/audit/mod.rs:run`, `src/audit/collect/*` (dependency/package entries, findings).
 - `src/cli/doc.rs` (`mfb doc`) has the same stray stdout line.
+
+## Resolution (bs35-agent-a, 2026-11-07)
+
+- `src/audit/mod.rs:run` calls `build_source_dependency_interfaces` (the same
+  `build_source_dependencies` the build runs) before the front end; a dependency that
+  does not build exits 3.
+- Silence is one field, `BuildOptions::announce`: it gates every stdout artifact line a
+  build prints (`Wrote package to`, `Validated MFBASIC project at`, the `uses <name> -
+  [<state>]` verification lines). A nested source-dependency build inherits it from its
+  importer; `build_source_dependency_interfaces` (callers `mfb audit`, `mfb doc`,
+  `testutil::fixture_project`) sets it off. `mfb build` and `mfb test` stdout is unchanged
+  (their nested builds inherit `announce: true`).
+- "Is a source dependency" is one predicate, `source_packages.rs:source_dependency_dir`,
+  shared by the build (`source_dependency_dirs`) and the audit collector
+  (`collect/dependencies.rs:dependency_form`). The collector classifies each declared
+  dependency as installed / source / missing; `dependency_artifact` names the `.mfp` the
+  build resolves (installed, or the source dependency's compiled interface through
+  `resolved_package_file`), which `collect_packages` and `package_findings` (EXPORTED-MUT,
+  SECONDARY-CLOSE) both read.
+- Report: `dependencies[].status` = `source` (resolvedVersion/signature/contentHash read
+  from the compiled interface); `packages[].path` = the source directory
+  (project-relative), `packages[].verifier` = `null` (`PackageEntry::verifier` is now
+  `Option`); the text renderer prints `source=<path>` in place of `verifier=`. The
+  interface is unsigned, so `AUDIT-PKG-UNSIGNED` (info) is reported for it, as the build's
+  own `uses <name> - [Unsigned]` line says.
+- Spec `tooling audit-format` (intro, DependencyEntry, PackageEntry, finding catalogue),
+  `tooling doc-html`, and `mfb man tooling audit` updated.
+
+Expected golden moves: none. The 13 committed `*.audit` goldens were re-run with this
+compiler and compared byte-for-byte (`bash /tmp/bs35-a-auditcmp.sh ./target/release/mfb`:
+13 `SAME`); none declares a source-directory dependency. No `build.log` golden moves:
+`mfb build` keeps printing the nested `Wrote package to` line.

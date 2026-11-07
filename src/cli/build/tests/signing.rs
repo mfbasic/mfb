@@ -93,7 +93,7 @@ fn verify_and_report_no_packages_is_ok() {
     )
     .expect("manifest");
     let dir = tempfile::tempdir().expect("temp dir");
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_ok());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_ok());
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn verify_and_report_missing_dependency_file_is_skipped() {
     )
     .expect("manifest");
     let dir = tempfile::tempdir().expect("temp dir");
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_ok());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_ok());
 }
 
 #[test]
@@ -135,9 +135,9 @@ fn verify_and_report_unsigned_remote_requires_flag() {
     )
     .expect("copy fixture");
     // Remote source, unsigned, no --unsigned -> refused.
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_err());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_err());
     // With --unsigned -> allowed.
-    assert!(verify_and_report_packages(dir.path(), &manifest, true).is_ok());
+    assert!(verify_and_report_packages(dir.path(), &manifest, true, true).is_ok());
 }
 
 /// bug-491: a `pin: true` dependency whose installed version differs from the
@@ -182,7 +182,7 @@ fn verify_and_report_refuses_a_pinned_version_mismatch() {
     // RED: the fixture is 0.1.0; pinning it to 9.9.9 must refuse.
     let dir = install();
     assert!(
-        verify_and_report_packages(dir.path(), &manifest_for("9.9.9", "true"), true).is_err(),
+        verify_and_report_packages(dir.path(), &manifest_for("9.9.9", "true"), true, true).is_err(),
         "a pinned version mismatch must refuse the build"
     );
 
@@ -190,7 +190,7 @@ fn verify_and_report_refuses_a_pinned_version_mismatch() {
     // refusal above is the version and nothing else.
     let dir = install();
     assert!(
-        verify_and_report_packages(dir.path(), &manifest_for("0.1.0", "true"), true).is_ok(),
+        verify_and_report_packages(dir.path(), &manifest_for("0.1.0", "true"), true, true).is_ok(),
         "a pinned dependency at its pinned version must build"
     );
 
@@ -198,7 +198,7 @@ fn verify_and_report_refuses_a_pinned_version_mismatch() {
     // an ABI floor there, not an equality, so a newer selection is legitimate.
     let dir = install();
     assert!(
-        verify_and_report_packages(dir.path(), &manifest_for("9.9.9", "false"), true).is_ok(),
+        verify_and_report_packages(dir.path(), &manifest_for("9.9.9", "false"), true, true).is_ok(),
         "an unpinned dependency must not be version-compared"
     );
 }
@@ -223,7 +223,7 @@ fn verify_and_report_unsigned_local_is_allowed() {
     )
     .expect("copy fixture");
     // Local source, unsigned -> allowed without the flag.
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_ok());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_ok());
 }
 
 #[test]
@@ -599,7 +599,7 @@ fn verify_and_report_skips_malformed_package_entries() {
     )
     .expect("manifest");
     let dir = tempfile::tempdir().expect("temp dir");
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_ok());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_ok());
 }
 
 /// An installed, fully-verified dependency reports `[Verified]` and does not
@@ -627,7 +627,7 @@ fn verify_and_report_accepts_a_verified_dependency() {
         Path::new("project.json"),
     )
     .expect("manifest");
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_ok());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_ok());
 }
 
 /// An installed but tampered signed dependency reports `[Tampered]` and is a
@@ -651,5 +651,5 @@ fn verify_and_report_refuses_a_tampered_dependency() {
         Path::new("project.json"),
     )
     .expect("manifest");
-    assert!(verify_and_report_packages(dir.path(), &manifest, false).is_err());
+    assert!(verify_and_report_packages(dir.path(), &manifest, false, true).is_err());
 }

@@ -170,3 +170,104 @@ END FUNC
     }
     let _ = fs::remove_dir_all(&project);
 }
+
+/// An importer of `audpkg` declared by SOURCE DIRECTORY
+/// (`"source": "file:packages/audpkg"`): no `.mfp` is installed and no build
+/// has run, so nothing but the command itself compiles the dependency.
+fn importer_of_source_package() -> PathBuf {
+    let root = temp_project("bug1310_audit_source_dep", IMPORTER_SRC);
+    let package = root.join("packages").join("audpkg");
+    fs::create_dir_all(package.join("src")).expect("package src dir");
+    fs::write(
+        package.join("project.json"),
+        "{\"name\":\"audpkg\",\"version\":\"0.1.0\",\"mfb\":\"1.0\",\"kind\":\"package\",\
+         \"description\":\"bug-1310 fixture package\",\
+         \"sources\":[{\"root\":\"src\",\"role\":\"lib\",\"include\":[\"**/*.mfb\"]}],\
+         \"targets\":[\"native\"]}\n",
+    )
+    .expect("write package manifest");
+    fs::write(package.join("src").join("lib.mfb"), PACKAGE_SRC).expect("write package source");
+    let manifest = root.join("project.json");
+    let text = fs::read_to_string(&manifest).expect("read project.json");
+    let text = text.replacen(
+        "\"targets\":[\"native\"]",
+        "\"targets\":[\"native\"],\"packages\":[{\"name\":\"audpkg\",\"version\":\"=0.1.0\",\
+         \"source\":\"file:packages/audpkg\",\"direct\":true,\"requiredBy\":[]}]",
+        1,
+    );
+    fs::write(&manifest, text).expect("write project.json");
+    root
+}
+
+/// bug-1310: audit accepts a project whose dependency is a source directory,
+/// compiling it the way the build does, with nothing of that nested build on
+/// stdout; the dependency is listed as status `source` with its path and no
+/// verifier, and its exported mutable state is surfaced.
+#[test]
+fn audit_reports_a_source_directory_dependency() {
+    let project = importer_of_source_package();
+
+    let output = Command::new(mfb_exe())
+        .args(["audit", "--format", "json"])
+        .arg(&project)
+        .output()
+        .expect("run mfb audit");
+    assert_eq!(output.status.code(), Some(0), "{}", describe(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let root = stdout
+        .parse::<tinyjson::JsonValue>()
+        .unwrap_or_else(|err| panic!("audit stdout is not JSON ({err}):\n{}", describe(&output)));
+    let object = |value: &tinyjson::JsonValue| {
+        value
+            .get::<std::collections::HashMap<String, tinyjson::JsonValue>>()
+            .expect("object")
+            .clone()
+    };
+    let root = object(&root);
+    let first = |key: &str| {
+        let entries = root[key].get::<Vec<tinyjson::JsonValue>>().expect("array");
+        assert_eq!(entries.len(), 1, "one `{key}` entry:\n{stdout}");
+        object(&entries[0])
+    };
+    let dependency = first("dependencies");
+    assert_eq!(
+        dependency["status"].get::<String>().map(String::as_str),
+        Some("source"),
+        "{stdout}"
+    );
+    let package = first("packages");
+    assert_eq!(
+        package["path"].get::<String>().map(String::as_str),
+        Some("packages/audpkg"),
+        "{stdout}"
+    );
+    assert!(package["verifier"].is_null(), "no verifier:\n{stdout}");
+    assert!(
+        stdout.contains("AUDIT-PKG-STATE-EXPORTED-MUT")
+            && stdout.contains("package `audpkg` exports mutable state `state`"),
+        "expected the EXPORTED-MUT finding:\n{stdout}"
+    );
+    assert!(
+        !stdout.contains("AUDIT-DEP-MISSING"),
+        "a source dependency is not missing:\n{stdout}"
+    );
+
+    // `mfb doc` builds the same dependency the same way: its stdout is its own
+    // one line, with nothing of the nested build.
+    let out = project.join("doc.html");
+    let doc = Command::new(mfb_exe())
+        .arg("doc")
+        .arg(&project)
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .expect("run mfb doc");
+    assert!(doc.status.success(), "{}", describe(&doc));
+    assert_eq!(
+        String::from_utf8_lossy(&doc.stdout),
+        format!("Wrote documentation to {}\n", out.display()),
+        "{}",
+        describe(&doc)
+    );
+    let _ = fs::remove_dir_all(&project);
+}

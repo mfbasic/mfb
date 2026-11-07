@@ -31,6 +31,7 @@ pub(crate) fn publish_package_project(owner: &str, project_dir: &Path) -> Result
         allow_unsigned: false,
         mode: crate::testing::CompileMode::Build,
         verbosity: Verbosity::Quiet,
+        announce: true,
     })
     .map_err(|_| "package build failed".to_string())?;
 
@@ -331,6 +332,7 @@ pub(crate) fn check_abi(project_dir: &Path) -> Result<(), String> {
         allow_unsigned: false,
         mode: crate::testing::CompileMode::Build,
         verbosity: Verbosity::Quiet,
+        announce: true,
     })
     .map_err(|_| "package build failed".to_string())?;
 
