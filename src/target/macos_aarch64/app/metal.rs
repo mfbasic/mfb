@@ -59,11 +59,11 @@ use crate::codegen::runtime::canvas::metal::{
     METAL_FAILED, METAL_UNTRIED, MTL_CREATE_DEVICE,
 };
 use crate::codegen::runtime::canvas::{
-    emit_f32_bits, emit_f32_word_to_fixed, emit_fixed_to_f32_bits, emit_item_arc_flags,
-    emit_item_float_field, emit_item_polygon_rule, emit_item_stroke_sign, emit_square_cap_reach,
-    BAND_LIST_PER_EDGE, BAND_MAX, BAND_MIN_EDGES, ITEM_BAND_COUNT, ITEM_BAND_HEIGHT,
-    ITEM_BAND_NORM, ITEM_BAND_START, ITEM_BAND_TOP, ITEM_CLIP_BAND_NORM, ITEM_FLOAT_FIELDS,
-    METAL_BAND_BASE_WORDS, METAL_MAX_FRAME_BAND_WORDS,
+    emit_band_reach, emit_f32_bits, emit_f32_word_to_fixed, emit_fixed_to_f32_bits,
+    emit_item_arc_flags, emit_item_float_field, emit_item_polygon_rule, emit_item_stroke_sign,
+    emit_square_cap_reach, BAND_LIST_PER_EDGE, BAND_MAX, BAND_MIN_EDGES, ITEM_BAND_COUNT,
+    ITEM_BAND_HEIGHT, ITEM_BAND_NORM, ITEM_BAND_START, ITEM_BAND_TOP, ITEM_CLIP_BAND_NORM,
+    ITEM_FLOAT_FIELDS, METAL_BAND_BASE_WORDS, METAL_MAX_FRAME_BAND_WORDS,
 };
 use crate::codegen::runtime::canvas::{
     BLEND_MODE_COUNT, GRAPHICS_OFFSET_ATTR, GRAPHICS_OFFSET_MTL_DEVICE,
@@ -5634,24 +5634,29 @@ const TEXT_CLIP_BANDS: BandSet = BandSet {
 ///   `half = max(strokeHalf, 0)` (a non-stroking paint reports −1).
 /// * **Transformed**, the shader evaluates five shape-space points — the centre `q` and
 ///   `q ± M·(0.5, 0)`, `q ± M·(0, 0.5)`, M the inverse matrix — all against `q`'s band
-///   (`shapeCoverage`). With `F = ‖M‖_F`, each neighbour is within `F/2` of `q`,
-///   and the scale `g` the shader divides by is at most `F` (the distance is 1-Lipschitz)
-///   or the fallback 1.0. So: if `q` is within `r − F` of the nearest edge, every
-///   neighbour's nearest edge is within `r` of `q` and all five values are exact; if not,
-///   both loops' `|dRaw| > r − F`, and `r = half + 0.5 + 1.5·F` makes that past the
-///   clamp for any `g ≤ F` and for `g = 1`. Crossings are exact at the neighbours too,
-///   since `r ≥ F/2`, which also keeps the band's own distance function continuous across
-///   the neighbourhood, so its difference quotients stay at most `F` as well. The builder
-///   uses `2·F`, the margin rounded up.
+///   (`shapeCoverage`). With `N` the operator norm of `M` (bug-1103; its largest
+///   singular value, 1 for a rotation), each neighbour is within `N/2` of `q`, so its
+///   nearest edge is within `q`'s distance plus `N` of `q`. The scale `g` the shader
+///   divides by is the length of the central differences of a 1-Lipschitz distance, at
+///   most `‖M‖_F ≤ √2·N`, and the zero-gradient fallback is `N` itself (bug-1090). So:
+///   if `q` is within `r − N` of the nearest edge, every neighbour's nearest edge is
+///   within `r` of `q` and all five values are exact; if not, both loops'
+///   `|dRaw| > r − N`, and `r ≥ half + N + 0.5·√2·N` makes that past the clamp for any
+///   `g` the shader can take. Crossings are exact at the neighbours too, since
+///   `r ≥ N/2`, which also keeps the band's own distance function continuous across the
+///   neighbourhood, so its difference quotients obey the same bound. The builder uses
+///   `BAND_REACH_PER_NORM·N` = `1.75·N` for the `1.7071·N` (`emit_band_reach`).
 /// * **Under a group's matrix** (bug-1085) the five points are `q ± M·G·(0.5, 0)` and
-///   `q ± M·G·(0, 0.5)`, so the same argument holds with the COMPOSED norm `N` in place
-///   of `F` — and the builder cannot know it: a block is built once a pass and drawn
-///   under every group matrix that names it. So the reach is built for
-///   `F_built = max(F, √2)`, the identity's norm at least (untransformed `F` is 0), the
-///   header records it (`ITEM_BAND_NORM`, `ITEM_CLIP_BAND_NORM`), and the shader takes
-///   the band only when `1.5·N <= 2·F_built` (`polygonBand`, `clipBandAt`); otherwise it
-///   walks every edge, which is exact. No group, an identity, a rotation or a magnifying
-///   group keeps the band; only one that shrinks past the floor walks.
+///   `q ± M·G·(0, 0.5)`, so the same argument holds with the COMPOSED norm in place of
+///   `N` — and the builder cannot know it: a block is built once a pass and drawn under
+///   every group matrix that names it. So the reach is built for `N_built = max(N, 1)`,
+///   the identity's norm at least (untransformed `N` is 0), the header records it
+///   (`ITEM_BAND_NORM`, `ITEM_CLIP_BAND_NORM`), and the shader takes the band only when
+///   `1.71·N_pixel <= 1.75·N_built` (`polygonBand`, `clipBandAt`, `N_pixel` its
+///   `pixelSpan`); otherwise it walks every edge, which is exact. No group, an identity,
+///   a rotation or a magnifying group keeps the band; only one that shrinks past the
+///   floor walks. bug-1085 built for the Frobenius norm floored at `√2`, which is up to
+///   `√2` times the operator norm, and every reach paid for it (bug-1103).
 ///
 /// Plus a **1-unit guard** in shape space, for the float error of the shader's band
 /// lookup against these integer bands. `band.swift` (bug-686 section G) measured 0
@@ -5659,7 +5664,7 @@ const TEXT_CLIP_BANDS: BandSet = BandSet {
 ///
 /// ## Sizing
 ///
-/// Bands are `√2·F_built` tall (about two surface pixels; 2 px untransformed), and
+/// Bands are `2·N_built` tall (about two surface pixels; 2 px untransformed), and
 /// taller when the span needs more than `min(edges, BAND_MAX)` bands. If the list
 /// would pass `BAND_LIST_PER_EDGE` entries per edge — a shape whose edges each span
 /// most rows, like a star of long spikes — the height doubles until it fits; at one band
@@ -5768,72 +5773,17 @@ fn emit_band_index(asm: &mut Asm, set: BandSet) {
     asm.push(abi::load_double(f[2], s[0], HEADER_JOIN_REACH * 8));
     asm.push(abi::float_max_d(f[1], f[1], f[2]));
     asm.push(abi::label(&stroke_reach_done));
-    asm.push(abi::move_immediate(s[4], "Integer", "3"));
-    asm.push(abi::signed_convert_to_float_d(f[2], s[4]));
-    asm.push(abi::move_immediate(s[4], "Integer", "2"));
-    asm.push(abi::signed_convert_to_float_d(f[3], s[4]));
-    asm.push(abi::float_divide_d(f[2], f[2], f[3]));
-    // r = half + 0.5 (the clamp) + 1 (the guard)
-    asm.push(abi::float_add_d(f[1], f[1], f[2]));
-    asm.push(abi::float_move_d_from_d(f[4], f[3]));
-    // F (f6) is 0 untransformed, before the floor below (bug-1085).
-    asm.push(abi::move_immediate(s[4], "Integer", "0"));
-    asm.push(abi::signed_convert_to_float_d(f[6], s[4]));
-    let untransformed = label("untransformed");
-    asm.push(abi::load_double(f[5], s[0], HEADER_HAS_TRANSFORM * 8));
-    asm.push(abi::float_convert_to_signed_x(s[4], f[5]));
-    asm.push(abi::compare_immediate(s[4], "0"));
-    asm.push(abi::branch_eq(&untransformed));
-    // F = ||M||_F from the four matrix terms, which the header carries as float32 BIT
-    // PATTERNS (`__canvas_float32Bits`). This assembler has no single->double convert,
-    // so the bits are rebuilt as a double by hand: exponent rebiased by 1023 - 127 =
-    // 896, mantissa shifted up 52 - 23 = 29. The sign is dropped (the term is squared);
-    // a zero or subnormal term counts as 0, under 1.2e-38 short of its true size, which
-    // the 1-unit guard dwarfs; an infinite or NaN one gives the polygon no bands.
-    for slot in [
-        HEADER_TRANSFORM_IA,
-        HEADER_TRANSFORM_IB,
-        HEADER_TRANSFORM_IC,
-        HEADER_TRANSFORM_ID,
-    ] {
-        let zero_term = label(&format!("zero_term_{slot}"));
-        asm.push(abi::load_double(f[7], s[0], slot * 8));
-        asm.push(abi::float_convert_to_signed_x(s[4], f[7]));
-        asm.push(abi::shift_right_immediate(s[5], s[4], 23));
-        asm.push(abi::move_immediate(s[6], "Integer", "255"));
-        asm.push(abi::and_registers(s[5], s[5], s[6]));
-        asm.push(abi::compare_registers(s[5], s[6]));
-        asm.push(abi::branch_eq(&none));
-        asm.push(abi::compare_immediate(s[5], "0"));
-        asm.push(abi::branch_eq(&zero_term));
-        asm.push(abi::add_immediate(s[5], s[5], 896));
-        asm.push(abi::shift_left_immediate(s[5], s[5], 52));
-        asm.push(abi::move_immediate(s[6], "Integer", "8388607"));
-        asm.push(abi::and_registers(s[7], s[4], s[6]));
-        asm.push(abi::shift_left_immediate(s[7], s[7], 29));
-        asm.push(abi::or_registers(s[5], s[5], s[7]));
-        asm.push(abi::float_move_d_from_x(f[7], s[5]));
-        asm.push(abi::float_multiply_d(f[7], f[7], f[7]));
-        asm.push(abi::float_add_d(f[6], f[6], f[7]));
-        asm.push(abi::label(&zero_term));
+    // bug-1103: the reach, built for the operator norm of the item's own inverse
+    // floored at the identity's, and the minimum band height (`emit_band_reach`).
+    let prefix = label("norm");
+    for instruction in emit_band_reach(s[0], &none, &prefix) {
+        asm.push(instruction);
     }
-    asm.push(abi::float_sqrt_d(f[6], f[6]));
-    asm.push(abi::label(&untransformed));
-    // bug-1085: the reach is built for F_built = max(F, sqrt 2), the identity's norm at
-    // least, so a pixel drawn under no group or under an identity, rotation or magnifying
-    // group keeps the band (`0.75 N <= F_built`) and only a shrinking group walks every
-    // edge. r += 2 F_built; the minimum height is sqrt(2) F_built, about two surface
-    // pixels (exactly 2 untransformed, the height it always had).
-    asm.push(abi::float_sqrt_d(f[7], f[3]));
-    asm.push(abi::float_max_d(f[6], f[6], f[7]));
-    asm.push(abi::float_add_d(f[5], f[6], f[6]));
-    asm.push(abi::float_add_d(f[1], f[1], f[5]));
-    asm.push(abi::float_multiply_d(f[4], f[6], f[7]));
 
     // --- to 16.16, rounding UP: s4 = r, s5 = the minimum height ---------------------
     asm.push(abi::move_immediate(s[4], "Integer", FIXED_POINT_SCALE));
     asm.push(abi::signed_convert_to_float_d(f[7], s[4]));
-    // bug-1085: and F_built, as float32 bits, into the header's norm word -- what the
+    // bug-1085: and N_built, as float32 bits, into the header's norm word -- what the
     // shader holds a pixel's composed norm to before it takes the band. A reach past the
     // bound below sends the builder to `none`, which writes 0 over it.
     asm.push(abi::float_move_d_from_d(f[0], f[6]));

@@ -499,12 +499,17 @@ result is identical to testing them all. That holds for a pixel whose samples al
 within a band's reach, and the reach is built for the item's own inverse: a block is
 built once a pass and drawn under every group matrix that names it, so the builder
 cannot know the inverse a pixel is sampled with. So every reach is built for
-`F_built = max(F, √2)`, `F` the Frobenius norm of the item's inverse (0 for an item with
-no transform of its own) floored at the identity's norm, the band header records
-`F_built`, and a pixel takes its band only when `1.5·N ≤ 2·F_built`, `N` the Frobenius
-norm of the composed inverse it samples with (0 for a pixel that takes one sample); any
-other pixel tests every edge. An item under no group, or under an identity, rotation or
-magnifying group, keeps its band; only a group that shrinks past the floor walks. The region sizes are defined once, in Rust,
+`N_built = max(N, 1)`, `N` the operator norm (largest singular value) of the item's
+inverse (0 for an item with no transform of its own) floored at the identity's norm:
+the reach is `half + 1 + 1.75·N_built` (the 1 a guard for float error), which covers the
+five-sample argument's `half + N + 0.5·√2·N` (a neighbour sample is within `N/2` of the
+centre, and the divisor is at most the Frobenius norm, at most `√2·N`). The band header
+records `N_built`, and a pixel takes its band only when `1.71·S ≤ 1.75·N_built`, `S` the
+operator norm of the composed inverse it samples with (its pixel span; 0 for a pixel
+that takes one sample); any other pixel tests every edge. An item under no group, or
+under an identity, rotation or magnifying group, keeps its band; only a group that
+shrinks past the floor walks. Both builders compute the reach with one emitter, and
+both shaders the span with the oracle's formula. The region sizes are defined once, in Rust,
 and generated into the MFBASIC source. So are the region bases the shaders read: Metal
 formats them into its shader source when it compiles it, and Vulkan's checked-in SPIR-V
 declares them as specialization constants that the pipeline sets from the same
@@ -515,6 +520,7 @@ constants, so drawing in passes rebuilds no pipeline.
 [[src/target/macos_aarch64/app/metal.rs:emit_band_index]]
 [[src/codegen/runtime/canvas/vulkan/bands.rs:emit_band_index]]
 [[src/codegen/runtime/canvas/scene_layout.rs:ITEM_BAND_NORM]]
+[[src/codegen/runtime/canvas/scene_layout.rs:emit_band_reach]]
 
 **A pass is told from a whole frame by one word of its draw list.** The emitters are
 handed a pass's blocks and draw entries as they are handed a frame's. Word 12 of the
