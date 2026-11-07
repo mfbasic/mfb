@@ -39,3 +39,16 @@ a `thread::start` in a module-level initializer with a diagnostic - an owner dec
 the probe prints `worker 7` once.
 
 References: `mfb spec threading` (per-thread copy of top-level state), `bugs/completed/bug-1142-*`.
+
+
+## Cause (coordinator, bug-staging-33) - owner ruling 2026-11-07: option B
+
+- OWNER RULING: a `thread::start` in a module-level initializer is refused at compile time with a located diagnostic
+  (each worker runs its own fresh copy of the module-level initializers, `mfb spec threading`, so a module-level start
+  would chain workers). Start threads from `main` (or any function) instead; the diagnostic says so.
+- Rule restored: module-level initializers are re-run per worker instance; anything that must happen once per program
+  run does not belong there. The check is "this initializer (transitively, through the expression it evaluates) starts
+  a thread", asked once where module-level bindings are verified - not a name test on one binding shape.
+- Fix: refuse in the verifier's module-level-binding check (a new rule code if no existing one fits; register it and
+  its spec row). The probe stops building; `worker 7` can no longer repeat. Spec (threading, language
+  modules/globals) and `mfb man thread start` state it.
