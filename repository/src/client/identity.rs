@@ -72,16 +72,19 @@ pub fn register(
             ident: crypto::encode_bytes(&ident_proof),
         },
     };
-    local::write_auth_keypair(paths, owner, &auth_public, &auth_private)?;
-    local::write_ident_keypair(paths, owner, &ident_public, &ident_private)?;
-    let response = post_json::<RegisterResponse>(repo_url, "/accounts/register", &request);
-    match response {
-        Ok(response) => Ok(response),
-        Err(err) => {
-            local::remove_owner_keys(paths, owner);
-            Err(err)
-        }
+    // Every key file this call writes is removed again on ANY failure after the
+    // first write (bug-948): a keypair write that fails part-way, and a refused
+    // POST, alike. Left behind, a lone `.auth.*` pair made every retry fail with
+    // "keys already exist locally". The guard above proved none of the private
+    // keys pre-existed, so this only removes files this call wrote (or was
+    // about to write).
+    let registered = local::write_auth_keypair(paths, owner, &auth_public, &auth_private)
+        .and_then(|()| local::write_ident_keypair(paths, owner, &ident_public, &ident_private))
+        .and_then(|()| post_json::<RegisterResponse>(repo_url, "/accounts/register", &request));
+    if registered.is_err() {
+        local::remove_owner_keys(paths, owner);
     }
+    registered
 }
 
 pub fn auth(repo_url: &str, paths: &LocalPaths, owner: &str) -> Result<LoginResponse, String> {

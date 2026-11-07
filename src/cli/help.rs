@@ -153,6 +153,7 @@ Usage: mfb repo <command> [arguments]
 
 Repository:
   repo register <owner>   Register a new repository owner identity
+                          (letters, digits, _; at most 100 bytes)
   repo auth <owner>       Log in to an existing owner account
   repo link --start <owner>
                           (old machine) display a one-time pairing code

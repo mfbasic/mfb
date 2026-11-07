@@ -1,12 +1,15 @@
 # bug-948: owner names of 241–255 bytes pass validation but cannot register (246+) or ever rotate their ident (241–245)
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) repository/src/client.rs `max_length_owner_can_register_and_rotate`
+Status: Fixed (bug-staging-33, owner ruling 2026-11-07: OWNER_LIMIT = 100)
+Regression Test: wire/src/validation.rs `owner_names_are_limited_to_100_bytes`;
+repository/src/client/tests/owner_limit.rs (100 accepted / 101 refused, a key write that fails
+part-way and a refused POST both leave no key files); repository/src/store/tests/owner_limit.rs
+(registration and the login challenge refuse 101)
 
 `OWNER_LIMIT` is 255 bytes, but the key store names files `<owner>.<role>.<ext>`
 inside `keys/`, and a path component is capped at 255 bytes (NAME_MAX on macOS and Linux).
@@ -92,3 +95,30 @@ of the choice: a registration that fails part-way leaves `.auth.*` files behind.
 No backward compatibility: existing owners longer than 100 bytes are not supported (registration, challenge and every
 owner-validated request refuse them with the ordinary invalid-owner error). Still part of this bug: a registration that
 fails part-way leaves no `.auth.*` (or any) key files behind. Spec and man state the 100-byte limit.
+
+## Fix
+
+- `wire/src/validation.rs:OWNER_LIMIT` = 100, in the one `validate_owner_name` every client entry
+  point and the registry (`store::register_owner`, `store::create_challenge`, …) call. A longer
+  owner gets the ordinary `invalid owner name: owner name is too long` everywhere; no compatibility
+  path for accounts registered under 255.
+- `client::identity::register` removes every key file of the owner on ANY failure after the first
+  write: a keypair write that fails part-way, as well as a refused POST (which was the only case
+  cleaned up before). A registration whose keys could not be stored is never posted.
+- Spec: `package-manager owner-names` (limit, why, no compatibility), `package-manager
+  repository-protocol` (registration cleanup). `repository/README.md`. No `mfb man` page covers
+  `mfb repo`; its user reference is `mfb repo --help` (`src/cli/help.rs:REPO_HELP`), which now
+  states the grammar and the 100-byte limit.
+
+Measured (local `mfb-repo` built from the fix, 127.0.0.1:47934; fresh `MFB_HOME` per run):
+
+| case | main 53bf0347a client | fixed client |
+| --- | --- | --- |
+| 100-byte owner | registers, 4 key files | registers, auths, `mfb key rotate` succeeds, 4 key files |
+| 101-byte owner | refused by the fixed server (`owner name is too long`), 0 files left | refused before any request, 0 files |
+| 246-byte owner | `failed to write …ident.pub`, **2 key files left** | refused (`owner name is too long`), 0 files |
+| `keys/<o>.ident.pub` made a directory (forced mid-registration failure) | `failed to write`, **2 key files left** | `failed to write`, 0 files |
+
+Expected golden moves: none. No committed golden carries an owner over 100 bytes or the
+`mfb repo --help` text (`git grep -n "Register a new repository owner identity" -- tests` is empty;
+the short `USAGE` line in `audit-usage` is unchanged).

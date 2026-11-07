@@ -263,7 +263,7 @@ The contract lives in the compiler's spec tree. Read it with
 - [`03_signing.md`](../src/docs/spec/package-manager/03_signing.md): the four
   keys, signing domains, proof and attestation, and executable signing.
 - [`04_owner-names.md`](../src/docs/spec/package-manager/04_owner-names.md): the
-  owner-name grammar (`[A-Za-z_][A-Za-z0-9_]*`, at most 255 bytes, `std`
+  owner-name grammar (`[A-Za-z_][A-Za-z0-9_]*`, at most 100 bytes, `std`
   reserved).
 
 The `.mfp` byte format that the registry parses is specified separately under
