@@ -220,7 +220,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
 | [ ]  | 1106   | MED      | the native encoder accepts a floating-point register as the source of an integer store (`str_u64` with `d0`) and stores another register's bits |
 | [ ]  | 1110   | MED      | every `FOR` loop re-tests the sign of a constant `STEP` on each iteration (27 instructions an iteration where about 11 do the work, all targets, -O1 to -O3): the test is built after opt1, and opt2 does not fold a branch on a Boolean immediate |
-| [ ]  | 1281   | LOW      | `-O2`/`-O3` output is not deterministic: names minted when a loop is duplicated (`$dupN`) follow HashSet order (candidate fix on bs32-agent-b1) |
 | [ ]  | 930    | LOW      | the `.mir` dump documented as "target-neutral" contains the runtime helpers, which are hand-written per architecture with physical register names |
 | [ ]  | 1080   | LOW      | a defaulted record updated with `WITH` costs about 27 KB of machine code a statement (the program is right; the executable is large and slower to build) |
 
@@ -233,7 +232,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 955    | SECURITY | ident-authorized mutations (release-state, org role, token revoke) sign no nonce, so a captured signature can be replayed with any live session |
 | [ ]  | 947    | MED      | `/log/publish` returns another release's entry for idents/versions that differ only in ASCII case |
 | [ ]  | 948    | MED      | owner names of 241–255 bytes pass validation but cannot register (246+) or ever rotate their ident (241–245) |
-| [ ]  | 949    | MED      | an empty `MFB_HOME` (or empty `HOME`) puts the private key store in the current directory |
 | [ ]  | 1094   | MED      | a builtin package's code and globals are linked once per importing package even when identical: `color` used by a package and its program is in the binary twice (45 + 45 functions, 132,096 bytes release); `browser.out` carries 668,700 duplicate bytes. Each copy also has its own builtin globals - possible split `canvas` state (unverified) |
 | [ ]  | 856    | LOW      | §15 requires compiled cleanup metadata for drop-close failures, but the `.mfp` cleanup table is always empty, so `pkg info`'s secondary-close audit line can never fire (owner decided: remove the `.mfp` cleanup table and its `FUNCTION_TABLE` fields (format bump); derive the audit) |
 | [ ]  | 907    | LOW      | a package whose IR enum members disagree with its TYPE_TABLE is accepted, and `toString(<enum>)` then returns another member's name |

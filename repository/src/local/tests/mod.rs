@@ -98,6 +98,7 @@ fn pins_server_key_once_and_rejects_changes() {
 
 #[test]
 fn from_env_prefers_mfb_home_then_falls_back_to_platform_home() {
+    let _guard = env_guard();
     // MFB_HOME wins outright.
     std::env::set_var("MFB_HOME", "/tmp/mfb-home-test");
     let paths = LocalPaths::from_env().unwrap();
@@ -129,6 +130,96 @@ fn from_env_prefers_mfb_home_then_falls_back_to_platform_home() {
     if let Some(home) = prior_home {
         std::env::set_var("HOME", home);
     }
+}
+
+/// Restores `MFB_HOME`, `HOME` and `USERPROFILE` on drop, so a test that
+/// panics mid-way cannot leave the process with a mangled home (bug-949).
+struct HomeVars(Vec<(&'static str, Option<String>)>);
+
+impl HomeVars {
+    fn save() -> Self {
+        Self(
+            ["MFB_HOME", "HOME", "USERPROFILE"]
+                .into_iter()
+                .map(|name| (name, std::env::var(name).ok()))
+                .collect(),
+        )
+    }
+}
+
+impl Drop for HomeVars {
+    fn drop(&mut self) {
+        for (name, value) in &self.0 {
+            match value {
+                Some(value) => std::env::set_var(name, value),
+                None => std::env::remove_var(name),
+            }
+        }
+    }
+}
+
+/// bug-949: an empty variable is unset, and the store base is always absolute,
+/// so the private key store can never land under the current directory.
+#[test]
+fn from_env_treats_an_empty_variable_as_unset() {
+    let _guard = env_guard();
+    let _vars = HomeVars::save();
+
+    // MFB_HOME set, and empty: empty falls back to HOME/.mfb.
+    std::env::remove_var("USERPROFILE");
+    std::env::set_var("HOME", "/tmp/home-949");
+    std::env::set_var("MFB_HOME", "/tmp/mfb-home-949");
+    assert_eq!(
+        LocalPaths::from_env().unwrap().keys_dir(),
+        PathBuf::from("/tmp/mfb-home-949/keys")
+    );
+    std::env::set_var("MFB_HOME", "");
+    assert_eq!(
+        LocalPaths::from_env().unwrap().keys_dir(),
+        PathBuf::from("/tmp/home-949/.mfb/keys")
+    );
+
+    // HOME empty falls through to USERPROFILE, set and then empty.
+    std::env::remove_var("MFB_HOME");
+    std::env::set_var("HOME", "");
+    std::env::set_var("USERPROFILE", "/tmp/profile-949");
+    assert_eq!(
+        LocalPaths::from_env().unwrap().keys_dir(),
+        PathBuf::from("/tmp/profile-949/.mfb/keys")
+    );
+    std::env::set_var("USERPROFILE", "");
+    assert!(LocalPaths::from_env()
+        .unwrap_err()
+        .contains("HOME is not set"));
+    std::env::remove_var("USERPROFILE");
+    assert!(LocalPaths::from_env()
+        .unwrap_err()
+        .contains("HOME is not set"));
+}
+
+/// bug-949: a relative base would resolve against the current directory, so it
+/// is refused: a relative `MFB_HOME` is an error, and a relative `HOME` or
+/// `USERPROFILE` is not a home.
+#[test]
+fn from_env_refuses_a_relative_store_base() {
+    let _guard = env_guard();
+    let _vars = HomeVars::save();
+
+    std::env::remove_var("USERPROFILE");
+    std::env::set_var("HOME", "/tmp/home-949");
+    std::env::set_var("MFB_HOME", "relative/store");
+    let err = LocalPaths::from_env().unwrap_err();
+    assert!(err.contains("MFB_HOME must be an absolute path"), "{err}");
+
+    std::env::remove_var("MFB_HOME");
+    std::env::set_var("HOME", "relative-home");
+    assert!(LocalPaths::from_env()
+        .unwrap_err()
+        .contains("HOME is not set"));
+    std::env::set_var("USERPROFILE", "relative-profile");
+    assert!(LocalPaths::from_env()
+        .unwrap_err()
+        .contains("HOME is not set"));
 }
 
 #[test]

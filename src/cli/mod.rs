@@ -159,20 +159,14 @@ pub(crate) fn install_vendor_file(
 ///   ~/.mfb/<hash>/session/**
 /// where `<hash>` is the SHA-256 (hex) of the repo URL.
 ///
-/// The base directory mirrors `LocalPaths::from_env` (MFB_HOME, else the
-/// platform home directory plus `.mfb`); the repo hash is appended as an
-/// additional path component.
+/// The base directory is `LocalPaths::from_env`'s, read by the same
+/// `store_base_from_env` (MFB_HOME, else the platform home directory plus
+/// `.mfb`; empty is unset, the base is always absolute); the repo hash is
+/// appended as an additional path component.
 pub(crate) fn local_paths_for_repo(
     repo_url: &str,
 ) -> Result<mfb_repository::local::LocalPaths, String> {
-    let base = if let Ok(home) = std::env::var("MFB_HOME") {
-        PathBuf::from(home)
-    } else {
-        let home = std::env::var("HOME")
-            .or_else(|_| std::env::var("USERPROFILE"))
-            .map_err(|_| "HOME is not set".to_string())?;
-        PathBuf::from(home).join(".mfb")
-    };
+    let base = mfb_repository::local::store_base_from_env()?;
     let hash = mfb_repository::crypto::fingerprint(repo_url.as_bytes());
     Ok(mfb_repository::local::LocalPaths::new(base.join(hash)))
 }
@@ -372,6 +366,55 @@ pub(crate) mod tests {
         assert!(local_paths_for_repo("repo")
             .unwrap_err()
             .contains("HOME is not set"));
+    }
+
+    /// bug-949: an empty `MFB_HOME` is unset (the store falls back to
+    /// `HOME/.mfb`), never the relative `<repo-hash>/` under the current
+    /// directory.
+    #[test]
+    fn local_paths_for_repo_treats_an_empty_mfb_home_as_unset() {
+        let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _mfb = EnvVarGuard::set("MFB_HOME", "");
+        let _home = EnvVarGuard::set("HOME", "/tmp/home-949");
+        let paths = local_paths_for_repo("repo").expect("paths");
+        let hash = mfb_repository::crypto::fingerprint("repo".as_bytes());
+        assert_eq!(
+            paths.keys_dir(),
+            PathBuf::from("/tmp/home-949/.mfb").join(&hash).join("keys")
+        );
+    }
+
+    /// bug-949: an empty `HOME` (and an empty `USERPROFILE`) is "not set",
+    /// never the relative `.mfb/<repo-hash>/` under the current directory.
+    #[test]
+    fn local_paths_for_repo_treats_an_empty_home_as_not_set() {
+        let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _mfb = EnvVarGuard::unset("MFB_HOME");
+        let _home = EnvVarGuard::set("HOME", "");
+        let _profile = EnvVarGuard::set("USERPROFILE", "/tmp/profile-949");
+        let paths = local_paths_for_repo("repo").expect("paths");
+        let hash = mfb_repository::crypto::fingerprint("repo".as_bytes());
+        assert_eq!(
+            paths.keys_dir(),
+            PathBuf::from("/tmp/profile-949/.mfb")
+                .join(&hash)
+                .join("keys")
+        );
+        let _profile = EnvVarGuard::set("USERPROFILE", "");
+        assert!(local_paths_for_repo("repo")
+            .unwrap_err()
+            .contains("HOME is not set"));
+    }
+
+    /// bug-949: a relative `MFB_HOME` would put the store under the current
+    /// directory, so it is refused.
+    #[test]
+    fn local_paths_for_repo_refuses_a_relative_mfb_home() {
+        let _lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _mfb = EnvVarGuard::set("MFB_HOME", "relative/store");
+        let _home = EnvVarGuard::set("HOME", "/tmp/home-949");
+        let err = local_paths_for_repo("repo").unwrap_err();
+        assert!(err.contains("MFB_HOME must be an absolute path"), "{err}");
     }
 
     #[test]
