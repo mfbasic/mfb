@@ -353,7 +353,7 @@ fn code_offset_and_layout_helpers_vary_with_presence() {
 }
 
 /// A hand-built image that exits 0, used by the `LC_RPATH` tests below.
-fn exit_zero_image(rpaths: Vec<String>) -> EncodedImage {
+pub(super) fn exit_zero_image(rpaths: Vec<String>) -> EncodedImage {
     let words: [u32; 3] = [
         0xD280_0000, // movz x0, #0
         0xD280_0030, // movz x16, #1   (SYS_exit)
@@ -678,7 +678,7 @@ fn section_addr(parsed: &ParsedSymtab, name: &str) -> u64 {
 
 /// Two functions, one constant and one writable data object, and one import:
 /// every section kind a local can land in, plus the stub/GOT path.
-fn debug_image() -> EncodedImage {
+pub(super) fn debug_image() -> EncodedImage {
     let main = code_fn(
         "_main",
         vec![

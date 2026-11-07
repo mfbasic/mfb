@@ -69,6 +69,36 @@ first-seen library order), the symbol name, and the slot offset. The
 `__mod_init_func` pointers are rebased (not bound) by dyld so the load slide is
 applied before `_main` runs.
 
+## `__LINKEDIT` layout
+
+`__LINKEDIT` starts page-aligned and holds its tables in ld64's order, each one
+starting exactly where the one before it ends:
+
+```text
+rebase opcodes + bind opcodes   (LC_DYLD_INFO_ONLY)    or  chained fixups (LC_DYLD_CHAINED_FIXUPS)
+export trie                     (empty)
+function starts                 (LC_FUNCTION_STARTS)
+data in code                    (empty)
+symbol table                    (LC_SYMTAB nlist_64 entries)
+indirect symbol table           (LC_DYSYMTAB)
+string table                    (LC_SYMTAB)
+code signature                  (LC_CODE_SIGNATURE, at the next 16-byte boundary)
+```
+
+Every size before the indirect symbol table, and the string table's, is rounded
+up to 8 with zero bytes (a zero is the DONE opcode of the rebase and bind streams),
+and the load commands record the rounded sizes, so the symbol table is 8-aligned
+and the indirect symbol table 4-aligned. A missing rebase stream has offset 0.
+This is the order and alignment `strip`/`install_name_tool` (cctools) and dyld's
+linkedit validation (`dyld_info`) require; they refuse a file whose tables are out
+of order or misaligned. [[src/os/macos/link/commands.rs:linkedit_layout]]
+[[src/os/macos/link/macho.rs:encode_unsigned_mach_o]]
+
+The writer leaves no padding after the load commands (`__text` follows them at
+the next 4-byte boundary), so a tool that adds a load command, such as
+`install_name_tool -add_rpath`, has no room for it; one that rewrites a command in
+place at the same size works. [[src/os/macos/link/macho.rs:code_offset]]
+
 ## Debug symbol table
 
 A `--debug` build lists every symbol of the shared debug model (see

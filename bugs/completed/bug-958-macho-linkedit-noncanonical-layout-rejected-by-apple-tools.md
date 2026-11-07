@@ -1,12 +1,12 @@
 # bug-958: Mach-O `__LINKEDIT` layout is non-canonical — `strip`, `install_name_tool`, `dyld_info` refuse every mfb macOS executable
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: src/os/macos/link/tests.rs (new: LINKEDIT ordering + 8-byte alignment assertion), plus a tools gate running `install_name_tool -add_rpath` on a built binary
+Status: Fixed (the `install_name_tool -add_rpath` goal item is bug-1311)
+Regression Test: `src/os/macos/link/tests/linkedit.rs` (`dyld_info_linkedit_is_canonical_and_aligned`, `chained_fixups_linkedit_is_canonical_and_aligned`, `apple_binary_tools_process_the_executable`); `tests/cli/cli_macho_apple_tools.rs` (console, `--debug`, `--app`)
 
 Every macOS executable the in-tree Mach-O writer emits (console and `--app`, with or without
 `--debug`) is rejected by Apple's binary tools:
@@ -86,3 +86,38 @@ require function-starts/data-in-code to precede the symbol table, and dyld's
 - `linkedit_layout` / `encode_unsigned_mach_o` — fixed by this bug.
 - The import-less `LC_DYLD_CHAINED_FIXUPS` path in the same function — same packing; unreachable
   from the CLI today (every console build imports `_exit`), not measured.
+
+## Fix (bug-staging-34)
+
+`src/os/macos/link/commands.rs:linkedit_layout` now places every table with one cursor, in
+ld64's order: rebase + bind (or chained fixups), export trie, function starts, data-in-code,
+symbol table, indirect symbol table, string table; each size is rounded up (8, the indirect
+table 4) and the load commands record the rounded sizes, so each table starts where the one
+before it ends, `symoff % 8 == 0` and `indirectsymoff % 4 == 0`. `LinkeditLayout` gained
+`function_starts_size` and `end`; the code signature sits at `align(end, 16)`.
+`encode_unsigned_mach_o` writes the tables in that order, one path for both fixup encodings
+(the import-less chained path included).
+
+- Deleted: the back-to-back packing (`exports_offset = fixups_offset + fixups_size`, function
+  starts after the string table), and the separate import-less write branch.
+- Measured on `mfb init h` outputs built by this tree (console, `--debug`, `--app`):
+  `dyld_info -fixups` rc 0 and lists the binds; `strip` rc 0;
+  `install_name_tool -change /usr/lib/libSystem.B.dylib /usr/lib/libSystem.B.dylib` rc 0 (the
+  pre-change binary: "function starts data out of place"); `codesign -f -s -` then running the
+  stripped console and `--debug` binaries prints `Hello World`. `install_name_tool -add_rpath`
+  still fails, now with "larger updated load commands do not fit": no header padding, filed as
+  bug-1311.
+- The `--debug` build still symbolizes under `mfb dbg` (`bp main`, `bt`, `list func main*`).
+- Tests: the two layout tests and both tools tests were RED before the fix
+  ("function starts out of place", "mis-aligned LINKEDIT content 'symbol table'" /
+  "'bind opcodes'") and GREEN after.
+- Observation, not reachable from the CLI: a hand-built image with exactly one import and no
+  `--debug` locals is refused by `strip` ("symbols referenced by indirect symbol table entries
+  that can't be stripped"), while the same image with locals, and every CLI output, strips. The
+  order check passes on it (`install_name_tool` succeeds), so this is not a layout issue; cause
+  not established.
+- Goldens: none expected to move. `.ncode`/`.ncodesum` are the pre-link code plan
+  (`tests/byte-identity/io`: `mfb build -ncode` gives the same sha256 with the pre-change and
+  the fixed binary, equal to `io_codegen_cover_rt.macos-aarch64.ncodesum`), and no golden kind
+  records the linked Mach-O's bytes (`scripts/artifact-kinds.sh`).
+- Spec: `linker/06_macos-aarch64.md` new *`__LINKEDIT` layout* section.

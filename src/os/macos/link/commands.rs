@@ -478,11 +478,16 @@ pub(super) struct LinkeditLayout {
     pub(super) fixups_size: usize,
     pub(super) exports_offset: usize,
     pub(super) function_starts_offset: usize,
+    /// The `LC_FUNCTION_STARTS` payload's size, its zero padding included.
+    pub(super) function_starts_size: usize,
     pub(super) data_in_code_offset: usize,
     pub(super) symtab_offset: usize,
     pub(super) indirect_symbol_offset: usize,
     pub(super) string_offset: usize,
     pub(super) string_size: usize,
+    /// Where the last table (the string table) ends; the code signature
+    /// follows at the next 16-byte boundary.
+    pub(super) end: usize,
     /// Every symtab entry: the `--debug` locals followed by the imports.
     pub(super) symbol_count: usize,
     /// The leading `--debug` locals (plan-166); 0 for every other build.
@@ -490,6 +495,15 @@ pub(super) struct LinkeditLayout {
     pub(super) indirect_symbol_count: usize,
 }
 
+/// `__LINKEDIT`'s tables in ld64's canonical order — the fixup streams
+/// (rebase + bind, or chained fixups), the export trie, function starts,
+/// data-in-code, the symbol table, the indirect symbol table, the string
+/// table — each starting exactly where the one before it ends, every size up to
+/// the symbol table padded to 8 so the `nlist_64` symbol table lands 8-aligned
+/// and the indirect table 4-aligned (bug-958). cctools (`strip`, `install_name_tool`) refuse a
+/// file whose tables are out of this order or not contiguous, and dyld's
+/// linkedit validation (`dyld_info`) refuses a misaligned symbol table. The
+/// code signature follows at the next 16-byte boundary ([`LinkeditLayout::end`]).
 pub(super) fn linkedit_layout(
     image: &EncodedImage,
     libraries: &[(String, String)],
@@ -499,45 +513,57 @@ pub(super) fn linkedit_layout(
     let local_symbol_count = debug.map_or(0, |debug| debug.entries.len());
     let has_imports = !libraries.is_empty();
     let needs_data_const = has_imports || !image.initializers.is_empty() || rodata_len(image) > 0;
+    let mut cursor = linkedit_file_offset;
+    // Places one table of `len` bytes at the cursor, its size (the bytes the
+    // load command claims, zero padding included) rounded up to `pad`.
+    let mut place = |len: usize, pad: usize| {
+        let offset = cursor;
+        let size = align(len, pad);
+        cursor += size;
+        (offset, size)
+    };
     // Rebase opcodes (for `__mod_init_func` pointers) lead the dyld_info payload,
     // followed by the bind opcodes. `rebase_offset` is 0 when there is nothing to
-    // rebase, leaving the bind stream exactly where it was for imports-only images.
-    let rebase_size = rebase_info(image).len();
-    let rebase_offset = if rebase_size > 0 {
-        linkedit_file_offset
+    // rebase. Both streams end in a DONE opcode (0x00), so their zero padding is
+    // more DONE opcodes.
+    let rebase_len = rebase_info(image).len();
+    let (rebase_offset, rebase_size) = if rebase_len > 0 {
+        place(rebase_len, 8)
     } else {
-        0
+        (0, 0)
     };
-    let fixups_offset = linkedit_file_offset + rebase_size;
-    let fixups_size = if needs_data_const {
+    let fixups_len = if needs_data_const {
         bind_info(image, libraries).len()
     } else {
         empty_chained_fixups().len()
     };
-    let exports_offset = fixups_offset + fixups_size;
-    let symtab_offset = exports_offset;
+    let (fixups_offset, fixups_size) = place(fixups_len, 8);
+    let (exports_offset, _) = place(0, 8);
+    let (function_starts_offset, function_starts_size) = place(function_starts(debug).len(), 8);
+    let (data_in_code_offset, _) = place(0, 8);
     let symbol_count = local_symbol_count
         + if needs_data_const {
             image.imports.len()
         } else {
             0
         };
-    let indirect_symbol_offset = symtab_offset + symbol_count * 16;
+    let (symtab_offset, _) = place(symbol_count * 16, 8);
     let indirect_symbol_count = if needs_data_const {
         image.imports.len()
     } else {
         0
     };
-    let string_offset = indirect_symbol_offset + indirect_symbol_count * 4;
+    // 4-byte entries, so the string table may start 4 past an 8 boundary, as
+    // in ld64's own output.
+    let (indirect_symbol_offset, _) = place(indirect_symbol_count * 4, 4);
     // The import-less chained-fixups path writes no symtab at all unless a
     // `--debug` build has locals to list.
-    let string_size = if needs_data_const || local_symbol_count > 0 {
+    let string_len = if needs_data_const || local_symbol_count > 0 {
         string_table(image, debug).len()
     } else {
         0
     };
-    let function_starts_offset = string_offset + string_size;
-    let data_in_code_offset = function_starts_offset + function_starts(debug).len();
+    let (string_offset, string_size) = place(string_len, 8);
     LinkeditLayout {
         rebase_offset,
         rebase_size,
@@ -545,11 +571,13 @@ pub(super) fn linkedit_layout(
         fixups_size,
         exports_offset,
         function_starts_offset,
+        function_starts_size,
         data_in_code_offset,
         symtab_offset,
         indirect_symbol_offset,
         string_offset,
         string_size,
+        end: cursor,
         symbol_count,
         local_symbol_count,
         indirect_symbol_count,

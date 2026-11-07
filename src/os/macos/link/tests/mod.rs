@@ -7,6 +7,7 @@ use crate::os::link_encode::{read_u32, symbol_vmaddr};
 
 mod bundles_and_debug;
 mod dylib_paths;
+mod linkedit;
 mod mach_o;
 mod write_failures;
 

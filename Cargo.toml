@@ -237,6 +237,10 @@ name = "cli_linux_app_mode"
 path = "tests/cli/cli_linux_app_mode.rs"
 
 [[test]]
+name = "cli_macho_apple_tools"
+path = "tests/cli/cli_macho_apple_tools.rs"
+
+[[test]]
 name = "cli_macos_app_io_input_imports"
 path = "tests/cli/cli_macos_app_io_input_imports.rs"
 
