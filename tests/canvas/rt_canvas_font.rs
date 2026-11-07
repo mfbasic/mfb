@@ -358,11 +358,12 @@ fn stat(stats: &str, key: &str) -> i64 {
 /// differ.
 ///
 /// It names the last frame's renderer stats that bear on a glyph reaching the GPU
-/// (`metalReady`, `gpuFrames`, `glyphs`, `profTexels`), and the display power state
-/// as the I/O Registry reports it, read-only (`ioreg`): `IODisplayWrangler`'s
-/// `CurrentPowerState` where the machine publishes one, and the
-/// `IOMobileFramebufferAP` framebuffers' on Apple silicon. A field that is not there
-/// is named as missing rather than guessed.
+/// (`metalReady`, `gpuFrames`, `glyphs`, `profTexels`), and the display's last
+/// on/off transition from the power log, read-only (`pmset -g log`, its last
+/// `Display is turned on|off` line). The I/O Registry's `CurrentPowerState` is not
+/// used: on Apple silicon `IOMobileFramebufferAP` kept reporting 1 with the display
+/// asleep, and `IODisplayWrangler` publishes none (measured 2026-11-07, bug-1059).
+/// A field that is not there is named as missing rather than guessed.
 fn gpu_machine_state(stats: &str) -> String {
     let last = stats
         .lines()
@@ -373,32 +374,23 @@ fn gpu_machine_state(stats: &str) -> String {
             .find_map(|word| word.strip_prefix(&format!("{key}=")))
             .map_or_else(|| format!("{key}=<missing>"), |v| format!("{key}={v}"))
     };
-    let power = |class: &str| {
-        let out = Command::new("ioreg")
-            .args(["-r", "-d", "1", "-c", class])
-            .output();
-        let states: Vec<String> = match out {
-            Ok(out) => String::from_utf8_lossy(&out.stdout)
-                .split("\"CurrentPowerState\"=")
-                .skip(1)
-                .map(|rest| rest.chars().take_while(char::is_ascii_digit).collect())
-                .collect(),
-            Err(e) => return format!("{class} CurrentPowerState=<ioreg failed: {e}>"),
-        };
-        if states.is_empty() {
-            format!("{class} CurrentPowerState=<missing>")
-        } else {
-            format!("{class} CurrentPowerState=[{}]", states.join(","))
-        }
+    let display = match Command::new("pmset").args(["-g", "log"]).output() {
+        Ok(out) => String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .rfind(|line| line.contains("Display is turned"))
+            .map_or_else(
+                || "<no display transition in the power log>".to_string(),
+                |line| line.split_whitespace().collect::<Vec<_>>().join(" "),
+            ),
+        Err(e) => format!("<pmset failed: {e}>"),
     };
     format!(
-        "machine state: {} {} {} {}; display: {}; {}",
+        "machine state: {} {} {} {}; display (last power-log transition): {}",
         field("metalReady"),
         field("gpuFrames"),
         field("glyphs"),
         field("profTexels"),
-        power("IODisplayWrangler"),
-        power("IOMobileFramebufferAP"),
+        display,
     )
 }
 
