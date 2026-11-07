@@ -428,6 +428,18 @@ name = "codegen_canvas_vulkan_off_frame_path"
 path = "tests/codegen/codegen_canvas_vulkan_off_frame_path.rs"
 
 [[test]]
+name = "codegen_canvas_vulkan_frame_result"
+path = "tests/codegen/codegen_canvas_vulkan_frame_result.rs"
+
+[[test]]
+name = "app_close_request"
+path = "tests/codegen/app_close_request.rs"
+
+[[test]]
+name = "app_windows_window_size"
+path = "tests/codegen/app_windows_window_size.rs"
+
+[[test]]
 name = "codegen_canvas_metal_off_frame_path"
 path = "tests/codegen/codegen_canvas_metal_off_frame_path.rs"
 

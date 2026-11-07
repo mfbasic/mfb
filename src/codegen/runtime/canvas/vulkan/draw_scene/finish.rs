@@ -3,7 +3,8 @@
 use super::*;
 
 /// `emit_vulkan_draw_scene` phase 5: issue the draw list, end the pass, then present, or copy
-/// out, submit, wait and swizzle the read-back.
+/// out, submit, wait and swizzle the read-back. Either way the answer (drawn or not) is left
+/// in `RESULT_VALUE_REGISTER`.
 pub(super) fn emit_finish_frame(
     builder: &mut CodeBuilder,
     platform: &dyn CodegenPlatform,
@@ -195,6 +196,11 @@ pub(super) fn emit_finish_frame(
     ));
     builder.emit(abi::move_immediate(abi::c_arg(3), "Integer", "0"));
     emit_call_fn(builder, s.off_fn);
+    // bug-1086: a frame counts as drawn only when every submit and wait it depends on
+    // succeeded (bug-1024's rule for Metal). Any `VkResult` but `VK_SUCCESS` — device
+    // lost, out of memory — leaves the target written in part or not at all, so the
+    // frame is declined and the caller draws it in software.
+    emit_require_success(builder, &s.unavailable);
 
     emit_dlsym(
         builder,
@@ -212,8 +218,10 @@ pub(super) fn emit_finish_frame(
         abi::c_arg(0),
     );
     emit_call_fn(builder, s.off_fn);
+    emit_require_success(builder, &s.unavailable);
     // bug-765: nothing was copied out of a pass with more to come.
-    emit_branch_on_pass(builder, s.off_pass, CANVAS_DRAW_PASS_MORE, true, &s.done);
+    let drawn = builder.label("vk_draw_drawn");
+    emit_branch_on_pass(builder, s.off_pass, CANVAS_DRAW_PASS_MORE, true, &drawn);
 
     // --- BGRA -> RGBA into the surface ---------------------------------------------
     // The attachment is the layer-compatible format, so the readback is B,G,R,A while
@@ -262,11 +270,16 @@ pub(super) fn emit_finish_frame(
     builder.emit(abi::add_immediate(abi::SCRATCH[5], abi::SCRATCH[5], 1));
     builder.emit(abi::branch(&s.swizzle_head));
     builder.emit(abi::label(&s.swizzle_done));
+    // The answer is TRUE: this pass is in the surface.
+    builder.emit(abi::label(&drawn));
+    builder.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"));
     builder.emit(abi::branch(&s.done));
 
     // A failure anywhere above leaves the surface exactly as `canvas::newSurface`
-    // made it — the cleared frame, not garbage.
+    // made it — the cleared frame, not garbage — and answers FALSE (bug-1086): the
+    // caller declines the frame, as for a scene no pass can hold.
     builder.emit(abi::label(&s.unavailable));
+    builder.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"));
     builder.emit(abi::label(&s.done));
     Ok(())
 }

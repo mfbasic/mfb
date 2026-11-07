@@ -863,3 +863,28 @@ fn the_shared_buffer_holds_every_region() {
         "a word index past i32::MAX cannot be read by the GLSL's `int` arithmetic"
     );
 }
+
+/// bug-1103: both shaders take a band only for a pixel whose composed operator norm the
+/// builders' reach covers -- `1.71 span <= BAND_REACH_PER_NORM * N_built`, the factor the
+/// five-sample argument needs (`1 + sqrt 2 / 2`, 1.7071) rounded up for float32 -- in the
+/// item's band lookup and the clip's. A shader that kept bug-1085's `0.75 norm <= F`
+/// against this reach would take the band where the reach does not cover the neighbours.
+#[test]
+fn the_shaders_take_a_band_only_within_the_reach_built() {
+    use crate::codegen::runtime::canvas::BAND_REACH_PER_NORM;
+    let test = format!("1.71 * span <= {BAND_REACH_PER_NORM} * fx(");
+    for (name, source) in [
+        ("GLSL", include_str!("../../shaders/mfb_canvas.frag")),
+        ("MSL", include_str!("../../shaders/mfb_canvas.metal")),
+    ] {
+        assert_eq!(
+            source.matches(&test).count(),
+            2,
+            "{name}: `polygonBand` and `clipBandAt` must each hold the pixel to `{test}`"
+        );
+        assert!(
+            !source.contains("norm * 0.75"),
+            "{name}: bug-1085's Frobenius test is gone with its reach"
+        );
+    }
+}

@@ -796,6 +796,9 @@ pub(super) fn emit_program_entries(
             // The `app` window members' process-global state (title, its lock, the
             // default title, the fullscreen word) plus the backend's sync data —
             // only for a program that uses one, so no other app program moves.
+            // bug-972: the close-request words every backend's close handlers write
+            // and `app::shouldClose` reads.
+            data_objects.push(crate::codegen::builtins::app::app_close_data_object());
             if uses_window {
                 data_objects.extend(crate::codegen::builtins::app::app_window_data_objects(
                     platform.family(),

@@ -1,12 +1,12 @@
 # bug-972: closing an `--app` window (or Cmd-Q) ends a running program with exit status 0 and no teardown — buffered file output is lost, no `--debug` report
 
-Last updated: 2026-10-05
+Last updated: 2026-11-07
 Effort: medium (1h–2h)
 Severity: LOW
 Class: Other (UNCLEAR — needs owner decision)
 
-Status: Open
-Regression Test: (proposed, after the decision) a GUI test that closes the window mid-program and asserts the chosen contract (status, buffered-file drain, debug report)
+Status: Fixed
+Regression Test: `app_close_request` (5 tests: `should_close_answers_the_requested_word`, `macos_refuses_a_close_while_the_program_runs`, `windows_refuses_a_close_while_the_program_runs`, `gtk_refuses_a_close_while_the_program_runs`, `the_finish_helper_marks_the_program_finished`); `mfb` unit `codegen::builtins::app::tests::should_close_signature`
 
 **Owner decision (2026-10-05):** deliver the close request to the program. Add
 `app::shouldClose() AS Boolean`, which returns `TRUE` once the user has tried to close the app
@@ -109,3 +109,61 @@ GTK `_mfb_gtkapp_window_closed` quits the GApplication → `main` returns 0 →
 ## Blast Radius
 
 - macOS delegate, GTK `close-request`, Windows `WM_CLOSE` — all quit paths.
+
+## Fix (bs35-agent-b, bug-staging-35)
+
+`app::shouldClose() AS Boolean` (`src/codegen/builtins/app/func_should_close.rs`) is a plain
+load of the `requested` word of `_mfb_rt_app_close` (`{ u64 requested; u64 finished }`),
+a writable data object every `--app` build carries (`module_layout.rs`). Each backend's
+close path stores `1` into `requested` and refuses the close while the program runs:
+
+- macOS: one IMP, `_mfb_macapp_close_request`, registered for the app delegate's
+  `applicationShouldTerminate:` (Cmd-Q, the app menu's Quit, the Dock; answers
+  `NSTerminateCancel`) and `windowShouldClose:` (the close button; answers `NO`). The app
+  delegate is now also the delegate of the startup window and of a window the reconcile
+  builds.
+- Windows: a `WM_CLOSE` arm in `_mfb_winapp_wndproc` answers 0 without `DefWindowProcW`.
+- GTK: `_mfb_gtkapp_window_closed` (`close-request`) returns `TRUE`.
+
+Each finish helper sets `finished` first; after that the handlers take the close's old
+path (allow / `DefWindowProcW` / `g_application_quit` + `FALSE`), so a `--debug` window kept
+open on the last output still closes.
+
+The doc's open points, as implemented:
+
+- **Repeated close attempts** store the same `1`; nothing else changes.
+- **No window**: a headless run has nothing to close, so `shouldClose` stays `FALSE`. In
+  `Mode.None` there is no close button, but a quit the system still offers (the Dock's
+  Quit on macOS reaches `applicationShouldTerminate:`) is a close request like the others.
+  Signals: app builds install no signal handlers (`module_layout.rs`,
+  `register_signal_handlers`), so a signal behaves exactly as before; it is not a close
+  request.
+- **Worker threads**: the words are process-global storage, so every thread reads the
+  same answer; each word has one writer.
+
+Spec: `mfb spec app window` (*Close requests*), `app macos-runtime` (delegate methods),
+`app linux-runtime` (handler table, the `setMode` wait), `app` reading order,
+`tooling debug-report` (exits). Man: `mfb man app shouldClose` and the package page.
+
+Verified on each platform with a program that writes a buffered file, polls
+`app::shouldClose()` and returns 7, and one that ignores it and returns 3 after 5 s:
+
+- macOS (this Mac): close button -> exit 7, file `buffered-data` + `closed=TRUE`; Cmd-Q
+  (System Events keystroke) -> the same; ignoring program: two close clicks leave it
+  running with 1 window, exit 3; `--debug` after finish: the kept-open window's close
+  quits (exit 0, debug report printed once); a `Mode.Canvas` program: close -> its exit 5.
+- Windows (box 206, console session via `schtasks /it`): `Process.CloseMainWindow()`
+  (`WM_CLOSE`) -> exit 7, file `buffered-data` + `closed=TRUE`; ignoring program: two
+  `CloseMainWindow()` calls, still running with its window after 1 s, exit 3.
+- Linux GTK (box 2226, `GDK_BACKEND=x11` on the session's Xwayland, `WM_DELETE_WINDOW`
+  sent with an Xlib ctypes script): exit 7 with the file drained; ignoring program still
+  running after two requests, exit 3.
+
+RED: `MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test --release --test
+app_close_request`: all 5 fail (main has no `app::shouldClose`). GREEN on this branch.
+
+Goldens expected to move (not regenerated): every `--app` fixture's native goldens, because
+every app build gains the `_mfb_rt_app_close` data object, the changed close handlers and
+finish helpers (and on macOS the new IMP, selectors and `setDelegate:` sends):
+`tests/syntax/app/{app-mouse-surface,app-window-surface,macos-app-mode-io,macos-app-mode-plumbing,macos-app-mode-term}/golden/*.{macos-aarch64,linux-aarch64,linux-x86_64,windows-x86_64}.app.{ncode,ncodesum,nplan}`.
+The `.nir`/`.ir` goldens do not move for this bug (no fixture calls `shouldClose`).

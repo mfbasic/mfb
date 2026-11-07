@@ -1,12 +1,12 @@
 # bug-997: Windows `--app` windows open at 400×300 (a 384×261 client) while macOS and Linux open at 900×640
 
-Last updated: 2026-10-06
+Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: LOW
 Class: Other (Platform parity)
 
-Status: Open
-Regression Test: planned `src/target/win_x86_64/app/mod.rs` unit test on the emitted `CreateWindowExW` size (outer size from `AdjustWindowRectEx` of a 900×640 client); box 206 windowed run reading `damage=` from `MFB_CANVAS_STATS`
+Status: Fixed
+Regression Test: `app_windows_window_size::the_window_opens_with_a_900_by_640_client`, `app_windows_window_size::the_window_is_clamped_to_the_work_area` (the emitted `_main` run in the `-ncode` interpreter against a model of `AdjustWindowRectEx` / `SystemParametersInfoW`); box 206 windowed run below
 
 An `--app` program on Windows opens a 400×300 *outer* window, whose client area is 384×261
 on box 206 (Win11, default theme). macOS opens a 900×640 *content* rect and Linux GTK a
@@ -150,3 +150,37 @@ Commit: —
 
 A one-constant fix with an `AdjustWindowRectEx` call. The only real risk is the golden
 re-baseline, which must show nothing but the size.
+
+## Fix (bs35-agent-b, bug-staging-35)
+
+- `src/target/win_x86_64/app/mod.rs:emit_window_outer_size` (called by `_main` after
+  `RegisterClassExW`, in the freed `WNDCLASSEXW` area): `AdjustWindowRectEx(&{0, 0, 900,
+  640}, WS_OVERLAPPEDWINDOW, FALSE, 0)`, then each dimension clamped to
+  `SystemParametersInfoW(SPI_GETWORKAREA)` (a failed query, a zero rect, means no bound).
+  The result is `CreateWindowExW`'s width and height; position stays `CW_USEDEFAULT`.
+  The 900/640 are `WINDOW_CLIENT_WIDTH`/`WINDOW_CLIENT_HEIGHT`, citing the macOS and GTK
+  values (no shared seam exists across the three backends). The transcript `EDIT` child is
+  created at the client size (`WM_SIZE` refits it). `plan.rs` imports the two user32 calls.
+- Coordinator decision on the Open Decision: the pixels are the client pixels
+  `GetClientRect` reports (what the canvas size reports). The process declares no DPI
+  awareness, so at a scaling above 100% Windows scales the window as a whole.
+- Spec: `mfb spec app term-backend` (Windows section) states the size, the adjustment, the
+  clamp and the pixel unit.
+- Deleted: `examples/canvas-demo/src/main.mfb`'s workaround (the `sizeChecked` flag and the
+  "a smaller one (Windows opens new windows at 400 by 300) goes full screen" check that
+  called `app::setFullscreen(TRUE)` below 720x480), and the README's "Windows: new windows
+  open at 400 by 300" known issue. The demo still builds (`mfb build --app`, macOS and
+  `--target windows-x86_64`).
+
+RED: against main's compiler (`MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test
+--release --test app_windows_window_size`) both fail: no `AdjustWindowRectEx` call, and
+`CreateWindowExW` gets `(400, 300)` where the clamp case wants `(800, 560)`. GREEN here.
+
+Box 206 (windowed, `schtasks /it`, `--debug`, `MFB_CANVAS_SYNC=1`, `MFB_CANVAS_GPU=0`): a
+canvas program printed `canvas::getSize()` = `900.00x640.00`, and all 30 stats lines read
+`damage=0,0,900,640` (it was `0,0,384,261`).
+
+Goldens expected to move (not regenerated): the five
+`tests/syntax/app/*/golden/*.windows-x86_64.app.ncodesum` (the `_main` bootstrap: the new
+`emit_window_outer_size` sequence, the two imports, the `EDIT` child's 900/640) -- the same
+files bug-972 moves.

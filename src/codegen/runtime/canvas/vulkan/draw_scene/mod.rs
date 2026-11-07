@@ -221,8 +221,8 @@ pub(crate) fn emit_vulkan_draw_scene(
     platform: &dyn CodegenPlatform,
     platform_imports: &std::collections::HashMap<String, String>,
     // `None` is `canvas::vulkanPresentScene` (bug-688 V6): no surface, the frame goes
-    // to the window's swapchain, and the answer (presented or not) is left in
-    // `RESULT_VALUE_REGISTER`.
+    // to the window's swapchain. Either way the answer (presented or drawn, or not) is
+    // left in `RESULT_VALUE_REGISTER` (bug-1086 for the readback).
     surface: Option<&Operand>,
     width: &Operand,
     height: &Operand,
@@ -234,9 +234,8 @@ pub(crate) fn emit_vulkan_draw_scene(
 ) -> Result<(), String> {
     let present_mode = surface.is_none();
     if !has_vulkan_backend(platform) || (present_mode && !present::has_present_path(platform)) {
-        if present_mode {
-            builder.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"));
-        }
+        // Nothing drawn, on either path.
+        builder.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "0"));
         return Ok(());
     }
     let s = DrawSceneSlots::allocate(builder, present_mode);

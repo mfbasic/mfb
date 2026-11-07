@@ -325,18 +325,19 @@ static bool hasTransform(constant MfbItem &item) { return item.xform1.z != 0; }
 // A point above the first band or below the last uses the end band, which the
 // emitter built to hold every edge that can matter there.
 //
-// bug-1085: `norm` is the pixel's composed inverse norm (0 for a pixel that takes
-// its centre sample alone), and the band is taken only when its reach covers it:
-// `0.75 norm <= F`, `F` the norm the reach was built for (`ellipse.x`,
-// `ITEM_BAND_NORM`). A block is built once a pass and drawn under any group's
+// bug-1085: `span` is the pixel's composed inverse norm (0 for a pixel that takes
+// its centre sample alone), and the band is taken only when its reach covers it.
+// bug-1103: the operator norm (`pixelSpan`), held as `1.71 span <= 1.75 N`, `N` the
+// norm the reach was built for (`ellipse.x`, `ITEM_BAND_NORM`;
+// `BAND_REACH_PER_NORM`). A block is built once a pass and drawn under any group's
 // matrix, so past that the edges a neighbour sample needs may be in no band of it,
 // and every edge is walked instead -- exact, as with no index.
-static int2 polygonBand(constant MfbItem &item, constant int *edges, float y, float norm) {
+static int2 polygonBand(constant MfbItem &item, constant int *edges, float y, float span) {
   int nb = item.arcCaps.z;
   // plan-164-C: kinds 11 and 12 too -- their pieces are banded as edges.
   int bk = item.misc.x;
   if ((bk != 4 && bk != 10 && bk != 11 && bk != 12) || nb <= 0) { return int2(-1, item.misc.w); }
-  if (!(norm * 0.75 <= fx(item.ellipse.x))) { return int2(-1, item.misc.w); }
+  if (!(1.71 * span <= 1.75 * fx(item.ellipse.x))) { return int2(-1, item.misc.w); }
   float k = floor((y - fx(item.arcCaps.x)) / fx(item.arcCaps.y));
   int band = int(clamp(k, 0.0, float(nb - 1)));
   int t = METAL_BAND_BASE + item.arcCaps.w;
@@ -354,10 +355,10 @@ static int2 polygonBand(constant MfbItem &item, constant int *edges, float y, fl
 // in `clipBand`, or every clip edge (band count 0) -- and, bug-1085, every clip edge
 // for a pixel whose composed norm the band's reach does not cover (`gradFocal.w`,
 // `ITEM_CLIP_BAND_NORM`).
-static int2 clipBandAt(constant MfbItem &item, constant int *edges, float y, float norm) {
+static int2 clipBandAt(constant MfbItem &item, constant int *edges, float y, float span) {
   int nb = item.clipBand.z;
   if (nb <= 0) { return int2(-1, item.clipPath.y); }
-  if (!(norm * 0.75 <= fx(item.gradFocal.w))) { return int2(-1, item.clipPath.y); }
+  if (!(1.71 * span <= 1.75 * fx(item.gradFocal.w))) { return int2(-1, item.clipPath.y); }
   float k = floor((y - fx(item.clipBand.x)) / fx(item.clipBand.y));
   int band = int(clamp(k, 0.0, float(nb - 1)));
   int t = METAL_BAND_BASE + item.clipBand.w;
@@ -406,6 +407,26 @@ static float2 polylineScan(constant MfbItem &item, constant int *edges, int2 ban
 static float2 inverseMap(constant MfbItem &item, float2 p) {
   return float2(as_type<float>(item.xform0.x) * p.x + as_type<float>(item.xform0.z) * p.y + as_type<float>(item.xform1.x),
                 as_type<float>(item.xform0.y) * p.x + as_type<float>(item.xform0.w) * p.y + as_type<float>(item.xform1.y));
+}
+// bug-1090: the most item units one surface pixel spans -- the operator norm of the
+// composed inverse's linear part, the item's own after the groups'. Where the central
+// differences of a transformed distance vanish it is their divisor, so coverage stays
+// in surface pixels; it was 1, an item unit, which under a large magnification lit a
+// column of pixels far from the shape. The oracle's `__canvas_pixelSpan`, operation for
+// operation: `(|(a + d, b - c)| + |(a - d, b + c)|) / 2` for the columns `(a, b)`,
+// `(c, d)`, which squares no squared sum again.
+static float pixelSpan(constant MfbItem &item, float4 gi, bool grouped) {
+  float2 g0 = grouped ? gi.xy : float2(1.0, 0.0);
+  float2 g1 = grouped ? gi.zw : float2(0.0, 1.0);
+  if (hasTransform(item)) {
+    float2 c0 = float2(as_type<float>(item.xform0.x), as_type<float>(item.xform0.y));
+    float2 c1 = float2(as_type<float>(item.xform0.z), as_type<float>(item.xform0.w));
+    float2 n0 = c0 * g0.x + c1 * g0.y;
+    float2 n1 = c0 * g1.x + c1 * g1.y;
+    g0 = n0;
+    g1 = n1;
+  }
+  return (length(float2(g0.x + g1.y, g0.y - g1.x)) + length(float2(g0.x - g1.y, g0.y + g1.x))) / 2.0;
 }
 // Every shape kind but the polygon, the polyline, the curves and the glyph, in fp32 -- the
 // twin of `__canvas_geoDistance` in the oracle, operation for operation, at the
@@ -1015,10 +1036,14 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   // bug-995: the clip's reach -- the shape's without the stroke half, and for any kind
   // (a clip's distance is 1-Lipschitz whatever the item is, an arc's too).
   float clipReach = 0.5;
-  // bug-1085: the composed inverse's norm, which the band lookups hold to the norm the
-  // band's reach was built for; 0 for a pixel that takes its centre sample alone.
+  // bug-995: the composed inverse's Frobenius norm, bounded by the product of the two,
+  // for the reach shortcuts below. bug-1103: and its operator norm (`pixelSpan`), which
+  // the band lookups hold to the norm the band's reach was built for; both 0 for a
+  // pixel that takes its centre sample alone.
   float norm = 0.0;
+  float span = 0.0;
   if (mapped) {
+    span = pixelSpan(item, gi, grouped);
     float2 c0 = itemMapped ? float2(as_type<float>(item.xform0.x), as_type<float>(item.xform0.y)) : float2(1.0, 0.0);
     float2 c1 = itemMapped ? float2(as_type<float>(item.xform0.z), as_type<float>(item.xform0.w)) : float2(0.0, 1.0);
     // The composed inverse's norm is at most the product of the two norms.
@@ -1029,7 +1054,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
     clipReach = 0.5 * max(frob, 1.0);
   }
   float2 cq = itemMapped ? inverseMap(item, p) : p;
-  int2 band = polygonBand(item, edges, cq.y, norm);
+  int2 band = polygonBand(item, edges, cq.y, span);
   // plan-163-B: a polygon, rectangle or picture with join records strokes from its own
   // distance (`joinedStroke`), which a miter can reach past `half` from the outline --
   // so the centre's shape distance cannot decide the neighbours there.
@@ -1043,7 +1068,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   //
   // bug-995: the clip's CENTRE sample (5) takes the shape's shortcut. Its coverage is
   // `coverage(d5 / cg)`, `cg` the central difference `|(d6 - d7, d8 - d9)|` of the
-  // clip's distance, or the fallback 1.0 when that is under 1e-6. The bound:
+  // clip's distance, or the fallback `pixelSpan` when that is under 1e-6. The bound:
   //
   // * A clip's distance is 1-Lipschitz in shape space: a path's is the distance to its
   //   edges with a sign that changes only where an edge is crossed (where it is 0), a
@@ -1053,13 +1078,14 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   //   of a composition is at most the product of the norms, which is `norm`, and
   //   `frob` widens it by 2^-8 for the float32 it is computed in.
   // * A path clip's samples walk the centre's band, which holds every edge within its
-  //   reach of the band (`emit_band_index`, `r >= 0.5 + 1.5 F`), or every clip edge
-  //   when that reach does not cover the composed `norm` (`clipBandAt`, bug-1085):
+  //   reach of the band (`emit_band_index`, `r >= 1.75 N`), or every clip edge
+  //   when that reach does not cover the composed `span` (`clipBandAt`, bug-1085):
   //   the neighbours' crossings and nearest edges are in it, so what is sampled is
   //   Lipschitz too. This is the shape's premise as well (`polygonBand`).
   // * So with `clipReach = 0.5 * max(frob, 1)`, `|d5| > clipReach` gives
-  //   `|d5 / cg| > 0.5 * max(frob, 1) / cg >= 0.5` when `cg` is the difference, and
-  //   `|d5| > 0.5` when it is the fallback. Past 0.5 `coverage` has clamped: 0
+  //   `|d5 / cg| > 0.5 * max(frob, 1) / cg >= 0.5`, whether `cg` is the difference or
+  //   the fallback: `pixelSpan` is the composed inverse's operator norm, which is at
+  //   most its Frobenius norm and so at most `frob` (bug-1090). Past 0.5 `coverage` has clamped: 0
   //   outside, 255 inside, which is `coverage(d5)` -- the four neighbours cannot
   //   change it and are not evaluated (`clipMapped` goes false, as `mapped` does).
   //
@@ -1068,7 +1094,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   bool clipMapped = itemMapped || grouped;
   // plan-172-H: a rectangle clip is sampled too, under a group matrix.
   bool clipSampled = clipMode == 2 || (clipMode == 1 && grouped);
-  int2 cband = clipMode == 2 ? clipBandAt(item, edges, cq.y, norm) : int2(-1, 0);
+  int2 cband = clipMode == 2 ? clipBandAt(item, edges, cq.y, span) : int2(-1, 0);
   float d[10];
   // bug-688: the shape's centre sample is taken here, outside the loop, and the loop is
   // entered only by a pixel that needs another sample -- the shape's four neighbours
@@ -1100,7 +1126,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
   float g = 1.0;
   if (mapped) {
     g = length(float2(d[1] - d[2], d[3] - d[4]));
-    if (!(g > 0.000001)) { g = 1.0; }
+    if (!(g > 0.000001)) { g = pixelSpan(item, gi, grouped); }
   }
   int fill = coverage(mapped ? d[0] / g : d[0]);
   int stroke = 0;
@@ -1118,7 +1144,7 @@ static int4 shapeCoverage(constant MfbItem &item, constant int *edges, float2 p,
     float cg = 1.0;
     if (clipMapped) {
       cg = length(float2(d[6] - d[7], d[8] - d[9]));
-      if (!(cg > 0.000001)) { cg = 1.0; }
+      if (!(cg > 0.000001)) { cg = pixelSpan(item, gi, grouped); }
     }
     clipCov = coverage(clipMapped ? d[5] / cg : d[5]);
   }

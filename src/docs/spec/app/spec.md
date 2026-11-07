@@ -40,7 +40,8 @@ Neither shape emits a console `.out`. See `./mfb spec architecture artifacts`.
   embedded.
 - `window` — the window title and fullscreen state behind `app::setTitle`/
   `getTitle`/`setFullscreen`/`getFullscreen`: the process-global state, the title
-  lock, and each backend's window sync.
+  lock, and each backend's window sync; and the close request every backend refuses
+  and delivers as `app::shouldClose`.
 
 ## See Also
 

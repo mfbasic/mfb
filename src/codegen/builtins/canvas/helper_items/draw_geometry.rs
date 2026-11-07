@@ -454,11 +454,8 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
         LET dym AS Float = __canvas_geoDistance(distKind, tail, edges, __canvas_invX(offset, px, py - 0.5), __canvas_invY(offset, px, py - 0.5), p0, p1, p2, p3, radius, sx, sy, ex, ey, turn, cap, capSX, capSY, capEX, capEY, ellCos, ellSin, dashed)
         LET gx AS Float = dxp - dxm
         LET gy AS Float = dyp - dym
-        LET g AS Float = math::sqrt(gx * gx + gy * gy)
         dRaw = d0
-        IF g > 0.000001 THEN
-          dScale = g
-        END IF
+        dScale = __canvas_pixelScale(offset, math::sqrt(gx * gx + gy * gy))
         distance = dRaw / dScale
       ELSE
         dRaw = __canvas_geoDistance(distKind, tail, edges, px, py, p0, p1, p2, p3, radius, sx, sy, ex, ey, turn, cap, capSX, capSY, capEX, capEY, ellCos, ellSin, dashed)

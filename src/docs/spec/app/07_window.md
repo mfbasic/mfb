@@ -1,10 +1,12 @@
-# Window Title and Fullscreen
+# Window Title, Fullscreen and Close Requests
 
 The `app` window members — `app::setTitle(String)`, `app::getTitle() AS String`,
 `app::setFullscreen(Boolean)`, `app::getFullscreen() AS Boolean` — make an `--app`
 program's window title and fullscreen state program-controlled. This topic
 specifies the state model, the worker-to-UI-thread sync, and each backend's
-mechanics. The per-function API is `./mfb man app setTitle` (and siblings).
+mechanics, and how a user's close request reaches the program as
+`app::shouldClose() AS Boolean` (*Close requests*). The per-function API is
+`./mfb man app setTitle` (and siblings).
 
 ## Process-global state
 
@@ -149,6 +151,59 @@ because each names the process-global data above.
 
 [[src/target/win_x86_64/app/window.rs:emit_window_sync]]
 [[src/target/win_x86_64/app/window.rs:WM_APP_SYNC_WINDOW]]
+
+## Close requests
+
+A close request never ends a running program (bug-972, owner decision
+2026-10-05). The close button, Cmd-Q or the app menu's Quit (and the Dock's Quit) on
+macOS, `WM_CLOSE` on Windows (the close button, Alt-F4's `SC_CLOSE`, the taskbar's
+close) and GTK's `close-request` (the window manager's close) all leave the window
+open and the process running. Each backend's UI thread refuses the close and stores
+`1` into the `requested` word of one writable data object that every `--app` build
+carries; `app::shouldClose() AS Boolean` is a plain load of that word, so it is
+`FALSE` until the first request and `TRUE` from then on. The program decides when to
+stop, normally by returning from `main`, which reaches `_mfb_shutdown` like any
+finished program: buffered `fs` output is drained, `RES` cleanup runs, a `--debug`
+build prints its report (`./mfb spec tooling debug-report`), and the exit status is
+the program's.
+
+| Symbol | Layout | Meaning |
+|---|---|---|
+| `_mfb_rt_app_close` | `u64 requested; u64 finished` | `requested`: `1` once a close was asked for; `finished`: `1` once the worker reached the finish helper |
+
+[[src/codegen/builtins/app/func_should_close.rs:APP_CLOSE_SYMBOL]]
+[[src/codegen/builtins/app/func_should_close.rs:app_close_data_object]]
+[[src/codegen/builtins/app/func_should_close.rs:lower_should_close]]
+
+* **Repeated requests** store the same `1`; nothing else changes, and the window
+  stays.
+* **Any thread** reads the same answer: the words are process-global storage, not
+  arena state, and each is written by one thread only (`requested` by the UI
+  thread, `finished` by the worker), as plain aligned words.
+* **No window**: in `Mode.None` there is no close button, but a quit the system
+  still offers (the Dock's Quit on macOS reaches `applicationShouldTerminate:`) is
+  a request like the others; a headless run has nothing to close, so the answer
+  stays `FALSE`. A signal is not a close request; an app build installs no
+  signal handlers, so a signal ends it as before
+  (`./mfb spec tooling debug-report`).
+* **After the program has finished** there is no program to tell. The finish
+  helper sets `finished` first, and each close handler then takes the close's old
+  path: a `--debug` window kept open on the last output closes and quits. A release
+  build has exited by then.
+
+The handlers, each a leaf that touches only scratch registers on the refusing path:
+
+* macOS: one IMP, `_mfb_macapp_close_request`, is the app delegate's
+  `applicationShouldTerminate:` (answering `NSTerminateCancel`, 0, or
+  `NSTerminateNow`, 1) and its `windowShouldClose:` (`NO`, 0, or `YES`, 1). The app
+  delegate is set as the delegate of the startup window and of a window the
+  reconcile builds. [[src/target/macos_aarch64/app/bootstrap.rs:emit_close_request_helper]]
+* Windows: the `WndProc`'s `WM_CLOSE` arm answers 0 without `DefWindowProcW`, whose
+  `DestroyWindow` would post the quit; once finished it chains to `DefWindowProcW`.
+  [[src/target/win_x86_64/app/mod.rs:WM_CLOSE]]
+* GTK: `_mfb_gtkapp_window_closed` returns `TRUE`, which stops the close; once
+  finished it quits the `GApplication` and returns `FALSE`.
+  [[src/target/linux_gtk/bootstrap.rs:emit_window_closed_handler]]
 
 ## See Also
 

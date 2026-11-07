@@ -1,12 +1,12 @@
 # bug-1103: a banded polygon drawn under a group matrix renders about 1.4x slower on Metal since bug-1085
 
-Last updated: 2026-10-17
+Last updated: 2026-11-07
 Effort: medium
 Severity: LOW
 Class: Other (Performance)
 
-Status: Open
-Regression Test: none yet; the instrument is the probe below
+Status: Fixed
+Regression Test: `mfb` unit `codegen::runtime::canvas::vulkan::tests::the_shaders_take_a_band_only_within_the_reach_built` (pins the shaders' band test to the builders' reach); the instrument is the probe below
 
 Found by the bug-staging-24 coordinator reviewing bug-1085, and placed in a later phase. The
 owner accepted bug-1085's cost on 2026-10-17 and asked for the speed-up as its own bug.
@@ -93,3 +93,52 @@ END FUNC
 ```
 
 The first run of each build pays bug-1087's cold pipeline compile; discard it.
+
+## Fix (bs35-agent-b, bug-staging-35)
+
+The band reach is built for, and a pixel held to, the **operator norm** (largest singular
+value) of the inverse, in place of the Frobenius norm:
+
+- Both builders (`metal.rs:emit_band_index`, `vulkan/bands.rs:emit_band_index`) now call one
+  emitter, `scene_layout.rs:emit_band_reach`: `N` = `(|(a + d, b - c)| + |(a - d, b + c)|) / 2`
+  from the item inverse's four float32 terms (sign kept), `N_built = max(N, 1)`,
+  `r = half + 1 (guard) + 1.75 * N_built`, minimum band height `2 * N_built` (2 untransformed,
+  as before). The header's norm word carries `N_built`.
+- Both shaders take the band only when `1.71 * span <= 1.75 * N_built`, `span` the pixel's
+  composed operator norm (`pixelSpan`, bug-1090's function, the oracle's
+  `__canvas_pixelSpan` formula); the bug-995 reach shortcuts keep the Frobenius bound.
+- The argument (Metal's `emit_band_index` doc): a neighbour sample is within `N/2` of the
+  centre, so its nearest edge is within the centre's distance plus `N`; the divisor `g` is
+  at most the Frobenius norm, at most `sqrt 2 * N` (and the zero-gradient fallback is `N`):
+  so `r >= half + (1 + sqrt 2 / 2) N = half + 1.7071 N`. 1.75 builds it with room, 1.71
+  covers float32. bug-1085's reach was `half + 1.5 + 2 * max(F, sqrt 2)`: 4.33 + half for an
+  untransformed polygon; now 2.75 + half.
+- SPIR-V regenerated (`MFB_SPIRV_PORT=2226 scripts/regen-spirv.sh`; `.vert` unchanged).
+- Spec: `mfb spec app canvas` (band reach paragraph).
+
+Measured, the doc's probe on this Mac (M2 Max, load 8-26 during the runs), 12 interleaved
+runs per cell after a warm-up, medians of the last stats line (`phaseRenderMs`;
+`profGpuUs` / 1000 = GPU ms over 40 frames); every run `gpuFrames=40`:
+
+| compiler | identity: render | identity: GPU | rotated: render | rotated: GPU |
+|---|---|---|---|---|
+| `7781cd71b` (built in a detached worktree for this) | 423.5 | 344 | 438.5 | 366 |
+| main `bfa6f8a02` | 279 | 183.5 | 315.5 | 224 |
+| this fix | 283.5 | 184 | 286 | 200 |
+
+So main already renders the probe well under `7781cd71b` (work since then, not this bug),
+and this fix takes the rotated case's GPU time down 11% (224 -> 200 ms) and its render
+phase 9% (315.5 -> 286), to the identity case's. The identity group is unchanged within
+noise. GPU frames still match the oracle: `test-fast --test rt_canvas_metal` 82/82
+(Metal against the oracle, the bug-1085 band-group scenes included), and on box 2226
+(Vulkan, lavapipe) `scripts/test-canvas-gpu-rows.sh target/release/mfb --target
+linux-aarch64 --rows bandgroups,xformclips,groupaffine,polygons,huge,edges` passed.
+
+RED: main's shaders hold the pixel with `norm * 0.75` (`grep -c "norm \* 0.75"`: 2 in each
+of `mfb_canvas.frag`, `mfb_canvas.metal`) and spell no `1.71 * span` (0 each), which the
+pin rejects.
+
+Goldens expected to move (not regenerated): none of the `.ir` goldens (the band builder is
+native code). The Metal and Vulkan GPU frames are expected to be byte-identical (the band
+is exact by the argument) but were compared only within the GPU rows' tolerance; no canvas
+golden is a GPU frame.

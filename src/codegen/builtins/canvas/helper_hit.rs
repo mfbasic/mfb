@@ -146,10 +146,7 @@ FUNC __canvas_hitCurrent(offset AS Integer, kind AS Integer, gdx AS Float, gdy A
     IF transformed THEN
       LET gx AS Float = __canvas_hitDistance(offset, kind, __canvas_invX(offset, px + 0.5, py), __canvas_invY(offset, px + 0.5, py)) - __canvas_hitDistance(offset, kind, __canvas_invX(offset, px - 0.5, py), __canvas_invY(offset, px - 0.5, py))
       LET gy AS Float = __canvas_hitDistance(offset, kind, __canvas_invX(offset, px, py + 0.5), __canvas_invY(offset, px, py + 0.5)) - __canvas_hitDistance(offset, kind, __canvas_invX(offset, px, py - 0.5), __canvas_invY(offset, px, py - 0.5))
-      LET g AS Float = math::sqrt(gx * gx + gy * gy)
-      IF g > 0.000001 THEN
-        scale = g
-      END IF
+      scale = __canvas_pixelScale(offset, math::sqrt(gx * gx + gy * gy))
     END IF
     RETURN d <= 3.0 * scale - __canvas_geoAt(offset, 6)
   END IF

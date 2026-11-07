@@ -117,8 +117,6 @@ The demo is written to the canvas's shape model throughout:
 
 ## Known issues
 
-- **Windows: new windows open at 400 by 300** (bug-997), so the demo switches
-  to full screen at startup when its window is that small.
 - **Linux and Windows: the mouse is reported only to a program that also reads
   the keyboard** (bug-1015). The demo reads the keyboard every frame.
 
