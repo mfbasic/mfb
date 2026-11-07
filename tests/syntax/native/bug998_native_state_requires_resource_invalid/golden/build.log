@@ -3,6 +3,12 @@ $ mfb build -ast -ir tests/syntax/native/bug998_native_state_requires_resource_i
   23 |   END FUNC
   24 |   FUNC count() AS RES Integer STATE Info
      | ^
+tests/syntax/native/bug998_native_state_requires_resource_invalid/src/lib.mfb:24 error[2-203-0083 TYPE_RES_REQUIRES_RESOURCE]: RES binds only resource types
+               Native function `count` return is marked `RES` but `Integer` is not a resource type; drop the `RES`.
+  22 |     SUCCESS_ON status = 0
+  23 |   END FUNC
+  24 |   FUNC count() AS RES Integer STATE Info
+     | ^
 tests/syntax/native/bug998_native_state_requires_resource_invalid/src/lib.mfb:24 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
                native FUNC `count` return attaches `STATE Info` to `Integer`, which is not a resource; remove the STATE clause.
   27 |     RETURN n
