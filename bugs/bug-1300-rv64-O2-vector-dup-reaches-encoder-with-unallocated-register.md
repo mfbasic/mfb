@@ -17,6 +17,13 @@ later phase).
 **The single correct behavior a fix produces:** the program builds for linux-riscv64 at
 every `-O` level, as it does at `-O0`/`-O1`.
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Rule: every register operand a selected instruction carries is visible to the register allocator. The allocator learns which fields hold registers only from the shared field vocabulary (`regalloc::analysis` `DEF_FIELDS`/`USE_FIELDS`, `is_register_field`).
+- Where: the RVV arm builds `rv.vop vmv.v.x` with its GPR source in a field named `gpr` (`src/arch/riscv64/v128/rvv.rs`, `DupVFromX` arm), and `gpr` is not in `USE_FIELDS`. The allocator neither counts the read as a use nor substitutes the register, so `%vN` reaches the encoder. Measured on the repro (`mfb build -O 2 --target linux-riscv64 --ncode .`): the scalar arm of the same dispatch reads the value from `t3` (`str_u64 src=t3`), while the RVV arm keeps `gpr=%v19`.
+- Fix: make `gpr` a use field of the vocabulary (one rule for every `rv.vop` that reads a GPR: `vmv.v.x`, `vmv.s.x`, the `.vx` forms), and make the selected-stream check reject a virtual register in any field the allocator does not treat as a register, so the next new field name fails at build time, not in the encoder. Delete nothing else. Record why `-O0`/`-O1` did not show it (measure, do not guess).
+
 ## Reproduction
 
 ```

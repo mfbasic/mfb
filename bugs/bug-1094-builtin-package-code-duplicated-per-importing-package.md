@@ -46,6 +46,13 @@ References:
 - Found while measuring `examples/browser/app/build/browser.out` (a `--debug`
   build: `nm` names exist only under `--debug`).
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Rule: link once. A builtin entry (function, binding, private type) whose copies are structurally identical has one definition in the executable, with one storage slot and one initializer run for a global, at every `-O` level.
+- Where: `src/ir/package.rs` `merge_package` keeps duplicates by exact name (`push_unique`), after `prefix_package_symbols` has renamed every package copy, so no two copies can ever match.
+- Fix: the doc's Fix Design: before prefixing, pair each `is_builtin_internal` candidate with the merged project's same-named entry, compare conservatively by structure (unknown node = not equal, `$ownN` by content), shrink to a fixed point over what each entry reaches, and leave matched entries unprefixed. Nothing is decided by builtin name, package name or sigil prefix. Settle H1 first (canvas harness) and record the verdict.
+
 ## Failing Reproduction
 
 ```sh

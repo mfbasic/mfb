@@ -14,6 +14,12 @@ Regression Test: the two tests themselves
 
 **Correct behavior:** both pass, as they did in the batch 20 gate.
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Cause not traced yet. Guesses only (display asleep, another session's canvas tests sharing the GPU); bug-1024 (completed) is the same two tests with unwritten tiles. The agent traces it first and reports the cause to the coordinator before fixing anything.
+- Rule to restore: a GPU text test fails only when the GPU's output disagrees with the oracle. A machine state that cannot render or present must be detected and named in the failure (or the test must wait for it), never reported as a pixel mismatch, and never hidden by loosening the comparison.
+
 ## Failing Reproduction
 
 Measured 2026-10-11 between 04:50 and 05:05 local time, macOS aarch64, with main's compiler

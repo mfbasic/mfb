@@ -49,6 +49,13 @@ References:
 - Related, not a duplicate: bug-925 (`pkg install` with no registry deps but a
   leftover lock).
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Rule: a project needs `mfb.lock` exactly when it declares registry dependencies (lockfile topic; owner decision 2026-10-05 in this doc).
+- Where: `src/audit/collect/findings.rs:lockfile_findings` raises `AUDIT-LOCK-MISSING` from `locked && !present` alone, while `src/cli/resolve.rs` decides the same question with `registry_dependency_count`.
+- Fix: both sides ask one shared predicate (move or reuse `registry_dependency_count`, never a second copy); with zero registry dependencies an absent lock raises nothing under `--locked`. Update the `--locked` policy table in `03_lockfile.md` and the `AUDIT-LOCK-MISSING` row in `04_audit-format.md`.
+
 ## Failing Reproduction
 
 ```

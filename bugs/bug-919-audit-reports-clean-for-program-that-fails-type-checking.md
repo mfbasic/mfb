@@ -32,6 +32,11 @@ References:
 - `src/audit/mod.rs` comment: "the shape pass gates audit as on the build path (its stream renders first; `ir::verify` runs over the lowered IR below it)". For audit there is no lowered IR below it.
 - commit d60640d73 (plan-107-D).
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Same cause as bug-850, fixed as one change: audit's private copy of the front end stops at the shape pass, so the type rules in `ir::verify` never run. Calling the shared build front end restores them; delete audit's copy. Clean projects' `*.audit` goldens must stay byte-identical.
+
 ## Failing Reproduction
 
 ```

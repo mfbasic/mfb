@@ -34,6 +34,13 @@ References:
 - src/docs/spec/language/13_modules-and-packages.md: "Exported top-level `MUT` ... is package state visible to importers and must be surfaced by audit tooling."
 - bugs/completed/bug-551-exported-package-constant-does-not-resolve-for-an-importer.md (fixed the build path only)
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Rule: audit runs the same front end a build does (`src/docs/spec/tooling/04_audit-format.md`, first paragraph), so it accepts exactly what the build accepts and rejects exactly what the build rejects (exit 3).
+- Where: `src/audit/mod.rs:run` holds its own copy of the front-end sequence, which has drifted from `src/cli/build/mod.rs`. It omits imported types and globals from the shape pass (this bug), never lowers or runs `ir::verify` (bug-919), and never builds source dependencies.
+- Fix (one fix with bug-919): factor the build's front end (manifest, source-dependency build, parse, resolve, monomorph, re-resolve, entry validation, shape with imported signatures/types/globals, lowering + `ir::verify`) into one function that build and audit both call, and delete audit's copy. Audit keeps the result it needs and exits 3 on any error diagnostic. The EXPORTED-MUT finding for a source dependency (Blast Radius) follows from the shared front end; if surfacing it changes the report contract beyond the spec, stop and report.
+
 ## Failing Reproduction
 
 ```

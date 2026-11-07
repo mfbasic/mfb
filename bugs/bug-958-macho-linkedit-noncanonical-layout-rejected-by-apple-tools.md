@@ -29,6 +29,13 @@ References:
   why the defect is uncovered.
 - Found during B15 linker hardening.
 
+
+## Cause (coordinator, bug-staging-34)
+
+- Rule: `__LINKEDIT` is laid out in ld64's canonical order with every table at its natural alignment, which is what dyld's linkedit validation and cctools require (function starts and data-in-code before the symbol table; `symoff` 8-aligned, `indirectsymoff` 4-aligned).
+- Where: `src/os/macos/link/commands.rs:linkedit_layout` packs the pieces back to back in its own order with no alignment; `src/os/macos/link/macho.rs:encode_unsigned_mach_o` writes at those offsets.
+- Fix: one layout function that places each table in canonical order and aligns it, used by every path including the import-less chained-fixups path. Delete the back-to-back packing. Verify with `install_name_tool -add_rpath`, `strip` and `dyld_info -fixups` on console, `--app` and `--debug` outputs, and that the re-signed binary runs.
+
 ## Failing Reproduction
 
 ```
