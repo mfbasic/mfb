@@ -26,8 +26,6 @@ use std::process::{Child, Command, Output, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-const PORT_ASYNC: u16 = 18473;
-const PORT_BLOCKING: u16 = 18474;
 const EXPECT_BODY: &str = "hello-async-stream-BODY";
 const PROCESS_TIMEOUT: Duration = Duration::from_secs(30);
 static DRIVE_LOCK: Mutex<()> = Mutex::new(());
@@ -49,7 +47,7 @@ fn have_python() -> bool {
 /// One-shot HTTP/1.1 server: serve the first connection that sends an HTTP request,
 /// draining its headers and replying with a fixed body sent in TWO writes (a small
 /// flush, a brief pause, then the rest) so an async client accumulates `state.raw`
-/// across pumps. Prints `READY` once listening.
+/// across pumps. Prints `READY <port>` once listening on an ephemeral port.
 ///
 /// bug-1303: another local process (a loopback port probe) may connect first. A
 /// connection that closes before sending a request line is not the client: it is
@@ -57,12 +55,11 @@ fn have_python() -> bool {
 /// nor end the server before the client connects (bug-1240's rule for the tcp fixtures).
 const SERVER_PY: &str = r#"
 import socket, sys, time
-port = int(sys.argv[1])
 srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-srv.bind(("127.0.0.1", port))
+srv.bind(("127.0.0.1", 0))
 srv.listen(8)
-print("READY", flush=True)
+print("READY %d" % srv.getsockname()[1], flush=True)
 while True:
     conn, _ = srv.accept()
     data = b""
@@ -141,9 +138,9 @@ fn build_client(root: &Path, source: &str) -> std::path::PathBuf {
 
 /// Build `source`, start the one-shot server on `port`, run the client with a hard
 /// deadline, and return its process output. Panics (not hangs) on timeout.
-fn drive(port: u16, source: &str) -> Output {
+fn drive(source: &str) -> Output {
     let _guard = DRIVE_LOCK.lock().unwrap_or_else(|err| err.into_inner());
-    let root = std::env::temp_dir().join(format!("mfb_p76d_{}_{}", port, nonce()));
+    let root = std::env::temp_dir().join(format!("mfb_p76d_{}", nonce()));
     fs::create_dir_all(&root).expect("create temp root");
     let py = root.join("server.py");
     fs::write(&py, SERVER_PY).expect("write server.py");
@@ -151,7 +148,6 @@ fn drive(port: u16, source: &str) -> Output {
 
     let mut server = Command::new("python3")
         .arg(&py)
-        .arg(port.to_string())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -182,7 +178,17 @@ fn drive(port: u16, source: &str) -> Output {
         "server did not report READY: {ready:?}"
     );
 
-    let out = output_with_timeout(&mut Command::new(&exe), "http client");
+    // The server binds an ephemeral port and reports it, so no other process on the
+    // machine can hold or probe the port this client connects to (bug-1303 class).
+    let port = ready
+        .trim()
+        .strip_prefix("READY ")
+        .unwrap_or("")
+        .to_string();
+    let out = output_with_timeout(
+        Command::new(&exe).env("MFB_HTTP_TEST_PORT", &port),
+        "http client",
+    );
     stop_child(&mut server);
     let _ = fs::remove_dir_all(&root);
     out
@@ -212,10 +218,10 @@ fn async_stream_client_drives_a_full_exchange_over_the_union() {
         eprintln!("skipping: python3 not available");
         return;
     }
-    let source = format!(
-        "IMPORT http\nIMPORT net\nIMPORT io\n\n\
+    let source = String::from(
+        "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT os\n\n\
          FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{PORT_ASYNC}/\")\n\
+        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:\" & os::getEnvOr(\"MFB_HTTP_TEST_PORT\", \"\") & \"/\")\n\
         \x20 RES s AS http::Stream STATE http::PendingState = http::startRead(u)\n\
         \x20 WHILE http::done(s) = FALSE\n\
         \x20   IF http::ready(s) THEN\n\
@@ -228,7 +234,7 @@ fn async_stream_client_drives_a_full_exchange_over_the_union() {
         \x20 RETURN 0\n\
          END FUNC\n",
     );
-    assert_ok_response(&drive(PORT_ASYNC, &source));
+    assert_ok_response(&drive(&source));
 }
 
 #[test]
@@ -238,15 +244,15 @@ fn blocking_read_over_the_async_core_yields_the_same_response() {
         return;
     }
     // The rewritten blocking wrapper (Phase 4) drives the same core internally.
-    let source = format!(
-        "IMPORT http\nIMPORT net\nIMPORT io\n\n\
+    let source = String::from(
+        "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT os\n\n\
          FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{PORT_BLOCKING}/\")\n\
+        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:\" & os::getEnvOr(\"MFB_HTTP_TEST_PORT\", \"\") & \"/\")\n\
         \x20 LET resp AS http::Response = http::read(u)\n\
         \x20 io::print(\"status=\" & toString(resp.status))\n\
         \x20 io::print(\"body=\" & toString(resp.body))\n\
         \x20 RETURN 0\n\
          END FUNC\n",
     );
-    assert_ok_response(&drive(PORT_BLOCKING, &source));
+    assert_ok_response(&drive(&source));
 }
