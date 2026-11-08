@@ -560,6 +560,10 @@ name = "app_term_grid_clip"
 path = "tests/codegen/app_term_grid_clip.rs"
 
 [[test]]
+name = "app_term_present_only_on_sync"
+path = "tests/codegen/app_term_present_only_on_sync.rs"
+
+[[test]]
 name = "codegen_thread_c_return_x86_64"
 path = "tests/codegen/codegen_thread_c_return_x86_64.rs"
 

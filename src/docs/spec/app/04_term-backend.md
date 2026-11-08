@@ -936,8 +936,9 @@ channel by 255 into `cairo_set_source_rgb`. [[src/target/linux_gtk/term_draw.rs:
 
 The surface swap and present run as main-loop idle callbacks (GTK calls must run on
 the main loop): `_mfb_gtkapp_term_show_idle` / `_hide_idle` / `_redraw_idle`. The
-present (`_redraw_idle`, scheduled by `term::sync` / `io::flush` / `term::off` /
-`clear` / cursor-visibility) marshals a consistent snapshot — three `memcpy`s of the
+present (`_redraw_idle`, scheduled by `term::sync` / `io::flush` / `term::off`;
+`term::clear` and the cursor-visibility calls only change the live state, which the
+next `term::sync` presents, as on macOS and Windows; bug-1128) marshals a consistent snapshot — three `memcpy`s of the
 live arrays into the snapshot arrays (preserving the COLOR_SET/bold/underline
 bit-packing) — then `queue_draw`. Because the draw only ever reads the snapshot and
 the snapshot is written solely on the main loop, a draw can **never** observe a

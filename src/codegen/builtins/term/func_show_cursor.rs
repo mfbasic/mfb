@@ -14,10 +14,9 @@ const INTRO: &str = r#"Make the terminal cursor visible in presented frames"#;
 const DESC: &str = r#"`term::showCursor` marks the cursor as visible. It takes no arguments.
 
 The change is not shown straight away. In a terminal program the cursor's
-visibility changes when `term::sync` presents the next frame, and a macOS or
-Windows `--app` build shows it at that same point, as a bar along the bottom of
-the cursor's cell; a Linux `--app` build repaints from this call itself. Each
-present leaves the terminal cursor at the position the next
+visibility changes when `term::sync` presents the next frame, and an `--app`
+build shows it at that same point, as a bar along the bottom of the cursor's
+cell. Each present leaves the terminal cursor at the position the next
 drawing would use, so a visible cursor always tracks that position.
 
 Visibility is independent of the colours and text attributes and of the cursor's
