@@ -52,6 +52,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 17 (bug-staging-36, list fixed 2026-11-07):** LOW in table order: 1330, 1331, 1132, 1332, 971, 973, 1117, 1128, 1002,
   1111. Nothing else joins it. All but 1117 on main (6b2f8c6640; gate green: artifact-gate all 0 diffs, test-accept 1794 passed).
   1117 landed after its own gate (one cell-cluster function and width table on every target).
+  Full suite at fbaaa75928: 415 binaries, one failure (rt_http_async_stream, a fixed test port), fixed on main
+  by giving that test an ephemeral port.
 * **Phase 18 (bug-staging-37, list fixed 2026-11-08):** MED 1360 (filed in phase 17), then LOW in table order:
   1350, 1351, 887, 888, 906, 1005, 837, 934, 828. Nothing else joins it. 839 and 878 wait for 977 and 978
   (their docs), and 879's exact `Fixed` rendering needs 878, so those five are phase 19.
