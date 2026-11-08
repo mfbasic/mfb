@@ -1,0 +1,14 @@
+$ mfb build -ast -ir tests/rt-behavior/astrings/tomarkdown-empty-font-rt
+Wrote AST to tests/rt-behavior/astrings/tomarkdown-empty-font-rt/tomarkdown_empty_font_rt.ast
+Wrote IR to tests/rt-behavior/astrings/tomarkdown-empty-font-rt/tomarkdown_empty_font_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/astrings/tomarkdown-empty-font-rt
+Wrote executable to tests/rt-behavior/astrings/tomarkdown-empty-font-rt/build/tomarkdown_empty_font_rt.out
+[exit 0]
+$ tests/rt-behavior/astrings/tomarkdown-empty-font-rt/build/tomarkdown_empty_font_rt.out
+empty+size=[::"";12::a::-;-::b]
+size-only=[::;12::a::;-::b]
+empty-only=[a::""::b]
+quotes=[::\"\"::a::-::b]
+inner-quote=[::My \"Font\"::a::-::b]
+[exit 0]

@@ -31,13 +31,13 @@ engine.
   size-only, `::-::` font reset, `::;-::` size reset; a negative size such as
   `::;-5::` is a value, not a reset). Flags always close at the end of their
   run, but font and size are never reset at the end of the text; the last marker
-  stays in force. A font set to the empty name is written with an empty slot
-  (`::::`, or `::;12::` together with a size), which reads the same as no
-  change; avoid empty font names if the output must be read back.
+  stays in force. A font set to the empty name is written `""` (`::""::`, or
+  `::"";12::` together with a size), so it never reads as an unchanged slot.
 - **Delimiter characters** (`\ * _ ~ ^ :`) in the visible text are backslash-
-  escaped; `;` and `-` in the text are not. In a font name `;` is escaped as
-  well, and a font whose whole name is `-` is written `\-` so it is not read as
-  a reset; a `-` inside a longer name is left as is.
+  escaped; `;`, `"` and `-` in the text are not. In a font name `;` and `"` are
+  escaped as well (a font named `""` is written `\"\"`), and a font whose whole
+  name is `-` is written `\-` so it is not read as a reset; a `-` inside a longer
+  name is left as is.
 
 Building the rendered text can raise `ErrOutOfMemory`, meaning the program ran
 out of memory."#;

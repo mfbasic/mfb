@@ -133,7 +133,10 @@ format is read by the `astrings` toolchain.
   and an omitted slot is left unchanged (`::font::` font-only, `::;size::`
   size-only, `::-::` font reset).
 - **Escaping**: `\ * _ ~ ^ :` in the visible text are backslash-escaped; font names
-  additionally escape `;` and a literal `-`.
+  additionally escape `;`, `"` and a literal `-`. The empty font name is an ordinary
+  stored name and renders as `""` (`::""::`, `::"";12::`), a spelling no other name
+  escapes to, so it is never read as an omitted slot; a font literally named `""`
+  renders `\"\"` (bug-888). [[src/codegen/builtins/astrings/helper_md_escape_font.rs:BODY]]
 
 ## See Also
 
