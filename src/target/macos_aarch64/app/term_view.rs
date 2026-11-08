@@ -637,6 +637,36 @@ pub(super) fn emit_term_view_draw_rect() -> CodeFunction {
         abi::LOCAL[0],
         TV_FRONT_COLS_OFFSET,
     ));
+    // bug-1332: nothing paints outside the grid. The view is rarely a whole number
+    // of cells, and a wide glyph in the last column would otherwise draw its second
+    // half into the slack past the grid edge; `term::drawGlyph` shows only its first
+    // cell there. Clip to (0, 0, round(cols*cellW), round(rows*cellH)), the far edge
+    // of the last cell as `emit_fill_current_cell` rounds it. The slack keeps the
+    // black fill above, which ran before the clip.
+    for (count, cell_off, extent) in [
+        (abi::LOCAL[3], TV_CELL_W_OFFSET, abi::FP_SCRATCH[2]),
+        (abi::LOCAL[2], TV_CELL_H_OFFSET, abi::FP_SCRATCH[3]),
+    ] {
+        asm.push(abi::load_u64(abi::SCRATCH[0], abi::LOCAL[0], cell_off));
+        asm.push(abi::float_move_d_from_x(
+            abi::FP_SCRATCH[4],
+            abi::SCRATCH[0],
+        ));
+        asm.push(abi::signed_convert_to_float_d(extent, count));
+        asm.push(abi::float_multiply_d(extent, extent, abi::FP_SCRATCH[4]));
+        asm.push(abi::float_round_to_signed_x(abi::SCRATCH[1], extent));
+        asm.push(abi::signed_convert_to_float_d(extent, abi::SCRATCH[1]));
+    }
+    asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "0"));
+    asm.push(abi::signed_convert_to_float_d(
+        abi::FP_SCRATCH[0],
+        abi::SCRATCH[0],
+    ));
+    asm.push(abi::signed_convert_to_float_d(
+        abi::FP_SCRATCH[1],
+        abi::SCRATCH[0],
+    ));
+    asm.call_external(NS_RECT_CLIP, LIB_APPKIT);
 
     // font = [NSFont fontWithName:@"Menlo-Regular" size:N], falling back to
     // [NSFont userFixedPitchFontOfSize:N] only if Menlo is unavailable — the SAME

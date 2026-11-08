@@ -28,6 +28,9 @@ References:
   touches each.
 
 
+
+**Owner decision (2026-11-07):** include the width table on Windows. All runtime logic is the same on all targets: one cluster-width function (with the shared width table and the same grapheme clustering) serves the console and every app backend, Windows included. A per-path regional-indicator rule is rejected.
+
 ## Cause (coordinator, bug-staging-36)
 
 - Rule: a cell width belongs to a grapheme cluster, not its base scalar. A pair of regional indicators is one two-column cluster; a lone indicator keeps width 1.

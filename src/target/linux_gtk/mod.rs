@@ -1205,6 +1205,8 @@ pub(crate) fn app_mode_imports(
         (CAIRO, "cairo_paint"),
         (CAIRO, "cairo_rectangle"),
         (CAIRO, "cairo_fill"),
+        // bug-1332: the term draw clips to the grid.
+        (CAIRO, "cairo_clip"),
         (CAIRO, "cairo_move_to"),
         // plan-70-E: Pango draws each cell's grapheme with font fallback (CJK/emoji)
         // that the Cairo toy API lacks; the layout is created once per draw/measure

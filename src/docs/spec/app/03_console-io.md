@@ -100,7 +100,10 @@ functional form `CSI 1 ; mods : event D`), through the shared encoder
 the modifiers ride on every one; a text key carries its typed text as the
 associated-text field. The key decoder reads the pipe exactly as it reads a kitty
 terminal, so an `--app` read reports `Press`/`Repeat`/`Release` on every
-platform (`./mfb spec stdlib io-input`). A modifier key alone writes nothing.
+platform (`./mfb spec stdlib io-input`). A modifier key alone writes nothing. The
+surfaces write every release they see; `readKey` drops one whose press it did not
+return (the shared reader's held keys, bug-973), so Return's release after a line
+read never reaches the program.
 [[src/codegen/io/input/encode.rs:lower_input_encode_key]]
 
 Each platform gathers the encoder's inputs its own way:

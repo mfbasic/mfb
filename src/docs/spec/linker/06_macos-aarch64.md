@@ -189,7 +189,7 @@ A bundle's main executable carries a **bundle signature** instead (bug-960), the
 shape `codesign -s -` gives one, because `codesign --verify` refuses a bundle whose
 executable binds nothing beyond its pages ("code has no resources but signature
 indicates they must be present"): identifier `dev.mfbasic.<project>` (the
-`CFBundleIdentifier`), flags `adhoc`, three special slots — `-1` the SHA-256 of
+sanitized `CFBundleIdentifier`), flags `adhoc`, three special slots — `-1` the SHA-256 of
 `Contents/Info.plist`, `-2` that of an empty internal-requirements blob, `-3` that of
 `Contents/_CodeSignature/CodeResources` — and the requirements blob (`0xfade_0c01`)
 and an empty CMS wrapper (`0xfade_0b01`) in the SuperBlob after the CodeDirectory.
@@ -227,7 +227,9 @@ The bundled executable then carries `LC_RPATH @executable_path/../Frameworks`; s
 `./mfb spec language native-libraries`.
 
 `Info.plist` sets `CFBundleName`, `CFBundleExecutable`, `CFBundleIdentifier`
-(`dev.mfbasic.<project>`), `CFBundlePackageType` `APPL`,
+(`dev.mfbasic.<project>`, with every character of the name outside Apple's bundle-ID
+set `A-Z a-z 0-9 - .` replaced by `-`, so `my_app` gives `dev.mfbasic.my-app`;
+bug-1132; [[src/os/macos/link/mod.rs:bundle_identifier]]), `CFBundlePackageType` `APPL`,
 `CFBundleShortVersionString` and `CFBundleVersion` (both the manifest `version`),
 `CFBundleIconFile` (`AppIcon`), and `NSPrincipalClass` `NSApplication`. In app
 mode `_main` is an AppKit bootstrap that creates the window and spawns a worker
@@ -301,7 +303,7 @@ permissions, not marked executable).
 
 The project name is substituted into every `Info.plist` string field
 (`CFBundleName`, `CFBundleExecutable`, and the `dev.mfbasic.<project>`
-identifier) after XML-escaping, as is the version (`CFBundleShortVersionString`,
+identifier, whose name part is first mapped onto the bundle-ID set) after XML-escaping, as is the version (`CFBundleShortVersionString`,
 `CFBundleVersion`). The escaper replaces the five XML predefined entities —
 `&`→`&amp;`, `<`→`&lt;`, `>`→`&gt;`, `"`→`&quot;`, `'`→`&apos;` — so a project
 name or version containing metacharacters produces a well-formed plist.

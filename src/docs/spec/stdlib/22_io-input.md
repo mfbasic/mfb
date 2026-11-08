@@ -38,13 +38,15 @@ delivers mouse reports on standard input). Its layout:
 | 0 | length of the buffered bytes |
 | 8 | pending — when the front of the buffer started waiting to be classified (monotonic ns), or 0 |
 | 16 | source — 0 unknown, 1 keyboard, 2 data |
-| 24 | the decoder's token record (192 bytes) |
-| 224 | the buffered bytes, oldest first, up to 4096 |
+| 24 | the decoder's token record (200 bytes), then one spare word |
+| 232 | the held keys: 16 words, each a key whose Press `readKey` returned and whose Release it has not, or 0 |
+| 360 | the buffered bytes, oldest first, up to 4096 |
 
 [[src/codegen/io/input/mod.rs:INPUT_STATE_LEN_OFFSET]]
 [[src/codegen/io/input/mod.rs:INPUT_STATE_PENDING_OFFSET]]
 [[src/codegen/io/input/mod.rs:INPUT_STATE_SOURCE_OFFSET]]
 [[src/codegen/io/input/mod.rs:INPUT_STATE_TOKEN_OFFSET]]
+[[src/codegen/io/input/mod.rs:INPUT_STATE_HELD_OFFSET]]
 [[src/codegen/io/input/mod.rs:INPUT_STATE_BUF_OFFSET]]
 [[src/codegen/io/input/mod.rs:INPUT_BUFFER_CAPACITY]]
 [[src/codegen/io/input/mod.rs:INPUT_BUFFER_READERS]]
@@ -65,7 +67,9 @@ reports press/repeat/release, so a sequence with no event field is a press rathe
 than `NotSupported`), `CLUSTER` (return a grapheme cluster, not one scalar) — that
 writes one token into the region's record: **need more**, **skip `n` bytes**, or
 **a key** with its `KeyName`, `KeyEvent`, modifier bits, grapheme and the text a
-text reader sees. It accepts UTF-8 (an ill-formed maximal subpart is a skip), the
+text reader sees, and — for a Unicode key from a kitty `CSI … u` — its kitty key
+number (the unshifted key, which its press and release agree on; 0 otherwise).
+[[src/codegen/io/input/decode/mod.rs:TOKEN_CODE]] It accepts UTF-8 (an ill-formed maximal subpart is a skip), the
 C0 keys, the legacy xterm/VT220/rxvt/Linux-console sequences with xterm modifier
 parameters and `modifyOtherKeys`, and kitty `CSI … u` with event types,
 modifiers and associated text. A decimal parameter is read up to a clamp —
@@ -141,7 +145,20 @@ read. [[src/codegen/builtins/io/gen_read_key_family.rs:lower_key_reader]]
 | `readRaw` | byte | the next byte as delivered | nothing |
 | `readScalar` | token | the first scalar of a text key; the rest go back to the buffer | releases, keys with no text, ill-formed UTF-8 |
 | `readGrapheme` | token, `CLUSTER` | the grapheme cluster of a text key (a fresh arena `String`) | the same |
-| `readKey` | token, `CLUSTER` | every key event, as an `io::Key` record | ill-formed UTF-8 |
+| `readKey` | token, `CLUSTER` | every key event, as an `io::Key` record | ill-formed UTF-8, a Release whose Press it did not return |
+
+**A Release reaches the program only after its Press did** (bug-973), on every
+source. A Press can miss `readKey`: a line read consumed it — an `--app` line
+editor before it became a key event, or the line reader itself, which assembles a
+line from key events on a canvas, after a `readKey` left an `--app` window raw, and
+under the kitty protocol — or it came before the program read keys. Its Release
+would then be a key the program never saw go down: Return's, right after a
+`readLine`. So each thread's region keeps the held keys: a Press `readKey` returns
+adds its key, a Release whose key is held is returned and removes it, and any other
+Release is consumed and skipped. A key is named by its `KeyName`, or a Unicode key by
+its kitty key number (a Unicode key with none — text in a form without events — is
+not tracked). With all 16 entries taken, a new Press replaces the first.
+[[src/codegen/io/input/held.rs:emit_held_key_filter]]
 
 The `io::Key` record's fields, in declaration order: `key` (`KeyName`),
 `grapheme` (`String`), `event` (`KeyEvent`), `shift`, `ctrl`, `alt`, `meta`. The

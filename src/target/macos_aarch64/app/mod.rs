@@ -615,6 +615,9 @@ const CLASS_NS_LAYOUT_MANAGER: &str = "_OBJC_CLASS_$_NSLayoutManager";
 /// `void NSRectFill(NSRect)` — fills the rect (passed in d0..d3) with the current
 /// graphics-context colour. An AppKit C function, not an Obj-C method.
 const NS_RECT_FILL: &str = "_NSRectFill";
+/// `void NSRectClip(NSRect)` — intersects the graphics context's clip with the rect
+/// (d0..d3). `drawRect:` bounds every cell it paints to the grid with it (bug-1332).
+const NS_RECT_CLIP: &str = "_NSRectClip";
 const STR_TERMVIEW_CLASS_NAME: (&str, &str) = ("_mfb_macapp_str_termviewClassName", "TermView");
 /// Obj-C method type encodings: `drawRect:` is `void (id, SEL, NSRect)`,
 /// `isFlipped` is `BOOL (id, SEL)`.

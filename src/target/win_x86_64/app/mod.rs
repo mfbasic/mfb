@@ -1547,16 +1547,20 @@ fn emit_wndproc(
     ));
     call_external(from, "BeginPaint", USER32, &mut ins, &mut rel);
     ins.push(abi::store_u64(abi::c_return(0), abi::stack_pointer(), HDC));
-    // BitBlt(hdc, 0, 0, W, H, memDC, 0, 0, SRCCOPY) — args 5..9 on the stack. W/H
-    // are the whole backing bitmap, not the live surface (bug-540 WIN-02): the
-    // destination clips to the client, and everything past the live surface is kept
-    // black, so the partial cell at the right and bottom edges paints black rather
-    // than whatever the window held.
-    ins.push(abi::move_immediate(
+    // BitBlt(hdc, 0, 0, cols*CELL_W, rows*CELL_H, memDC, 0, 0, SRCCOPY) — args 5..9
+    // on the stack. bug-1332: nothing paints outside the live grid. A wide glyph
+    // stamped in the last column leaves its second half in the bitmap past the grid
+    // edge (`term::drawGlyph` shows only its first cell there), so only the grid is
+    // copied, and the slack past it — the partial cell at the right and bottom edges
+    // (bug-540 WIN-02) — is painted black below rather than whatever the window or
+    // the bitmap held.
+    load_addr(abi::mfb_arg(2), GRID_ROWS_SYM, from, &mut ins, &mut rel);
+    ins.push(abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(2), 0));
+    ins.push(abi::shift_left_immediate(
         abi::mfb_arg(2),
-        "Integer",
-        &(TUI_MAX_ROWS * TUI_CELL_H).to_string(),
-    ));
+        abi::mfb_arg(2),
+        4,
+    )); // rows*16
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x20)); // height (5th)
     load_addr(abi::mfb_arg(2), TUI_MEMDC_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(2), 0));
@@ -1566,14 +1570,43 @@ fn emit_wndproc(
     ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", SRCCOPY));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x40)); // rop (9th)
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), HDC)); // hdcDest
+    load_addr(abi::mfb_arg(3), GRID_COLS_SYM, from, &mut ins, &mut rel);
+    ins.push(abi::load_u64(abi::mfb_arg(3), abi::mfb_arg(3), 0));
+    ins.push(abi::shift_left_immediate(
+        abi::mfb_arg(3),
+        abi::mfb_arg(3),
+        3,
+    )); // width = cols*8
     ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "0")); // xDest
     ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "0")); // yDest
-    ins.push(abi::move_immediate(
-        abi::mfb_arg(3),
-        "Integer",
-        &(TUI_MAX_COLS * TUI_CELL_W).to_string(),
-    )); // width
     call_external(from, "BitBlt", GDI32, &mut ins, &mut rel);
+    // The slack, black: PatBlt(hdc, cols*CELL_W, 0, MAX_W, MAX_H, BLACKNESS) right of
+    // the grid, then PatBlt(hdc, 0, rows*CELL_H, MAX_W, MAX_H, BLACKNESS) below it.
+    // The destination clips to the client, so the backing maximum covers any size.
+    for (grid_sym, shift, x_arg, y_arg) in [
+        (GRID_COLS_SYM, 3u8, abi::mfb_arg(1), abi::mfb_arg(2)),
+        (GRID_ROWS_SYM, 4u8, abi::mfb_arg(2), abi::mfb_arg(1)),
+    ] {
+        ins.push(abi::move_immediate(
+            abi::mfb_arg(3),
+            "Integer",
+            &(TUI_MAX_ROWS * TUI_CELL_H).to_string(),
+        ));
+        ins.push(abi::store_u64(abi::mfb_arg(3), abi::stack_pointer(), 0x20)); // height (5th)
+        ins.push(abi::move_immediate(abi::mfb_arg(3), "Integer", BLACKNESS));
+        ins.push(abi::store_u64(abi::mfb_arg(3), abi::stack_pointer(), 0x28)); // rop (6th)
+        load_addr(x_arg, grid_sym, from, &mut ins, &mut rel);
+        ins.push(abi::load_u64(x_arg, x_arg, 0));
+        ins.push(abi::shift_left_immediate(x_arg, x_arg, shift)); // the grid's far edge
+        ins.push(abi::move_immediate(y_arg, "Integer", "0"));
+        ins.push(abi::move_immediate(
+            abi::mfb_arg(3),
+            "Integer",
+            &(TUI_MAX_COLS * TUI_CELL_W).to_string(),
+        )); // width
+        ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), HDC));
+        call_external(from, "PatBlt", GDI32, &mut ins, &mut rel);
+    }
     // bug-730: while `term::showCursor` is in effect, paint a 2px white caret bar
     // along the bottom of the cursor cell — on the window DC, never into the grid
     // bitmap, so it moves with the cursor and leaves no trail. Same bar the console
@@ -2943,8 +2976,8 @@ fn emit_win_scroll_if_past_bottom(
 /// Immediate mode has no cells to shift, so the memDC scrolls itself:
 /// `BitBlt(memDC, 0, 0, W, (rows-1)*16, memDC, 0, 16, SRCCOPY)` moves rows
 /// `1 .. rows-1` up one, and `PatBlt(..., BLACKNESS)` blanks the freed last row,
-/// the blank `term::clear` paints. The width is the bitmap's — past the live
-/// surface it is already black.
+/// the blank `term::clear` paints. The width is the bitmap's; `WM_PAINT` never shows
+/// what lies past the live surface.
 ///
 /// Frame: shadow `[0,0x20)`, `BitBlt`'s five stack arguments `[0x20,0x48)` at their
 /// real offsets (a hand-built frame never reaches the finalizer that resolves
@@ -5673,8 +5706,8 @@ fn emit_term_did_resize(
 /// surface; before that there is nothing to have resized — counts the resize for
 /// `term::didResize` and blanks the bitmap outside the overlap of the old and new
 /// surfaces: cells a grow exposes start blank, as the console's resize keeps only
-/// the top-left overlap, and anything past a shrink stays black, which is what
-/// `WM_PAINT` shows past the live surface.
+/// the top-left overlap. `WM_PAINT` copies only the live surface and paints the
+/// slack past it black (bug-1332), so what the bitmap holds past it never shows.
 ///
 /// Runs on the UI thread (or `_main`), concurrently with a worker drawing into the
 /// same memDC — the arrangement `WM_PAINT`'s `BitBlt` from it already has. The bitmap

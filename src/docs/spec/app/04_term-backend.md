@@ -686,7 +686,11 @@ rect immediately (the FP arg regs are clobbered by the first call). [[src/target
 1. Fill the dirty rect black: `[[NSColor blackColor] set]; NSRectFill(rect)`.
 2. If no state or no front grid (`TV_FRONT_CELLS`, nothing presented yet), stop
    (clean black surface). Everything below reads the front grid, its dimensions
-   and its pool, never the back grid.
+   and its pool, never the back grid. Then clip to the grid:
+   `NSRectClip(0, 0, round(cols*cellW), round(rows*cellH))`, the far edge of the
+   last cell as the cell fills round it. Nothing below paints outside the grid, so
+   a wide glyph's clipped half in the last column never reaches the slack between
+   the grid and the view's edge, which keeps step 1's black (bug-1332).
 3. `font = [NSFont fontWithName:@"Menlo-Regular" size:N]`, falling back to
    `userFixedPitchFontOfSize:N` only when Menlo is missing — the same font
    `_mfb_macapp_term_init` sized the cells with. (Drawing in the user fixed-pitch
@@ -811,8 +815,8 @@ the console and GTK: the shared stamp clips a wide cluster in the last column to
 first cell (the primary is stamped width 2, the `WIDE_TRAIL` has no cell and is not
 written), which is what `drawGlyph` shows; `drawText`'s walk drops a wide cluster
 with one column left and ends the run before it reaches the stamp (bug-1118).
-`drawRect:` draws a cell's glyph at its origin unclipped, so the clipped half of such
-a glyph lands in any slack between the grid and the view's right edge.
+`drawRect:` clips its painting to the grid (step 2 above), so only the first cell of
+such a glyph shows, as on GTK and Windows (bug-1332).
 [[src/target/macos_aarch64/app/term_view.rs:app_stamp_cluster]] `setFrameSize:` (resize) and
 `term_scroll` carry the pool slots in lockstep with the cells. The whole
 width/table path is gated on `uses_term`, so a non-term app never embeds the
@@ -928,7 +932,10 @@ and treats `bg == 0` as "no background fill". [[src/target/linux_gtk/mod.rs:COLO
 ### Renderer + ops
 
 `_mfb_gtkapp_term_draw(area, cr, w, h, user)` is the `gtk_drawing_area_set_draw_func`
-callback: paint the whole area black (`cairo_paint`), then per active cell fill
+callback: paint the whole area black (`cairo_paint`), clip to the grid
+(`cairo_rectangle(cr, 0, 0, cols*cellW, rows*cellH); cairo_clip(cr)`, so nothing,
+in particular the second half of a wide glyph in the last column, paints into the
+slack past it; bug-1332), then per active cell fill
 the bg rect (when COLOR_SET) and `cairo_show_text` the glyph using
 `cairo_select_font_face("monospace", …, weight)` at `TERM_FONT_SIZE=16`, in the
 cell's fg colour. It reads the **snapshot** arrays (never the worker's live arrays),
@@ -937,8 +944,9 @@ channel by 255 into `cairo_set_source_rgb`. [[src/target/linux_gtk/term_draw.rs:
 
 The surface swap and present run as main-loop idle callbacks (GTK calls must run on
 the main loop): `_mfb_gtkapp_term_show_idle` / `_hide_idle` / `_redraw_idle`. The
-present (`_redraw_idle`, scheduled by `term::sync` / `io::flush` / `term::off` /
-`clear` / cursor-visibility) marshals a consistent snapshot — three `memcpy`s of the
+present (`_redraw_idle`, scheduled by `term::sync` / `io::flush` / `term::off`;
+`term::clear` and the cursor-visibility calls only change the live state, which the
+next `term::sync` presents, as on macOS and Windows; bug-1128) marshals a consistent snapshot — three `memcpy`s of the
 live arrays into the snapshot arrays (preserving the COLOR_SET/bold/underline
 bit-packing) — then `queue_draw`. Because the draw only ever reads the snapshot and
 the snapshot is written solely on the main loop, a draw can **never** observe a
@@ -1040,11 +1048,14 @@ The **backing bitmap is allocated once at a maximum** — `TUI_MAX_COLS` ×
 *logical* surface inside it; the size is clamped to `1 ..= max` on each axis. The
 bitmap is never recreated, because the resize runs on the UI thread while the
 worker may be drawing into the same memDC: swapping the bitmap under a
-`TextOutW` is the race this design avoids. Everything outside the logical surface
-is kept black (`term::on` and `term::clear` blank the whole bitmap, and a resize
-blanks right of and below the old/new overlap), so `WM_PAINT` `BitBlt`s the whole
-bitmap and lets the client clip it. Cells a grow exposes therefore start blank —
-the console's "keep the top-left overlap" rule.
+`TextOutW` is the race this design avoids. `term::on` and `term::clear` blank the
+whole bitmap, and a resize blanks right of and below the old/new overlap, so cells a
+grow exposes start blank — the console's "keep the top-left overlap" rule. The
+bitmap past the logical surface is not guaranteed black: a wide glyph stamped in the
+last column leaves its second half there. So `WM_PAINT` `BitBlt`s only the logical
+surface (`cols*8` × `rows*16`) and `PatBlt`s `BLACKNESS` over the client right of
+and below it: nothing paints outside the grid, and the partial cell at the right and
+bottom edges is black rather than whatever the window held (bug-1332, bug-540).
 [[src/target/win_x86_64/app/mod.rs:TUI_MAX_COLS]]
 [[src/target/win_x86_64/app/mod.rs:emit_term_on]]
 

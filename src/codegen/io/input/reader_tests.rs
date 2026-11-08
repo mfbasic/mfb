@@ -347,3 +347,52 @@ fn a_negative_timeout_is_an_invalid_argument() {
         );
     }
 }
+
+// --- bug-973: a Release reaches the program only after its Press did ----------
+
+/// The doc's fixture: a line read consumes Return's Press (as a key event, the
+/// way a canvas line read or a console line read under the kitty protocol does),
+/// so the Return Release that follows is not the first key `readKey` returns;
+/// `a`'s Press is.
+#[test]
+fn read_key_skips_the_release_of_a_press_a_line_read_consumed() {
+    let mut run = Run::new(b"", b"hi\x1b[13;1:1u\x1b[13;1:3u\x1b[97;1:1u");
+    run.process.tty = true;
+    let (tag, block) = run.call(READ_LINE, &[UNBOUNDED]);
+    assert_eq!((tag, run.string(block)), (0, b"hi".to_vec()));
+    let (tag, record) = run.call(READ_KEY, &[UNBOUNDED]);
+    assert_eq!(tag, 0, "readKey succeeds");
+    assert_eq!(run.key(record), (0, b"a".to_vec(), 0, 0), "`a` Press");
+}
+
+/// A Release whose Press never came (the press went to an `--app` line editor,
+/// or happened before the program read keys) is skipped too.
+#[test]
+fn read_key_skips_a_release_whose_press_never_arrived() {
+    let mut run = Run::new(b"", b"\x1b[13;1:3u\x1b[A");
+    let (tag, record) = run.call(READ_KEY, &[UNBOUNDED]);
+    assert_eq!(tag, 0);
+    assert_eq!(run.key(record).0, 1, "Up, not the unpaired Enter release");
+}
+
+/// A Press `readKey` returned pairs with its Release by the key, not its text:
+/// Shift held at the press and let go before the release gives `A` then `a`,
+/// and the release still arrives — once.
+#[test]
+fn read_key_delivers_the_release_of_a_press_it_returned() {
+    let mut run = Run::new(b"", b"\x1b[97;2:1u\x1b[97;1:3u\x1b[97;1:3u\x1b[B");
+    let (tag, record) = run.call(READ_KEY, &[UNBOUNDED]);
+    assert_eq!((tag, run.key(record)), (0, (0, b"A".to_vec(), 0, 1)));
+    let (tag, record) = run.call(READ_KEY, &[UNBOUNDED]);
+    assert_eq!(
+        (tag, run.key(record)),
+        (0, (0, b"a".to_vec(), 2, 0)),
+        "`a` Release"
+    );
+    let (tag, record) = run.call(READ_KEY, &[UNBOUNDED]);
+    assert_eq!(
+        (tag, run.key(record).0),
+        (0, 2),
+        "the second release has no press left: Down is next"
+    );
+}

@@ -40,7 +40,12 @@ The fields:
   `ctrl` set (`io::readGrapheme` returns U+0001), and a release still carries the
   character (`io::readGrapheme` skips a release).
 - `event` is `Press`, `Repeat` (the key is held down and repeating) or `Release`
-  — or `NotSupported` when the input cannot tell them apart.
+  — or `NotSupported` when the input cannot tell them apart. A key's `Release`
+  comes only after `io::readKey` returned its `Press`: when the press went to
+  something else — an `io::readLine` or `io::input` that the key ended, such as
+  the Return that finished a line, or a key already down before the program
+  started reading keys — its release is skipped too, and the next key comes
+  instead.
 - `shift`, `ctrl`, `alt` and `meta` report the modifiers. `alt` is Option on
   macOS; `meta` is Command on macOS and the Windows or Super key elsewhere.
 

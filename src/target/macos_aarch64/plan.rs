@@ -161,6 +161,7 @@ impl plan::NativePlanPlatform for Platform {
             ("AppKit", "_NSUnderlineStyleAttributeName"),
             ("AppKit", "_NSStrokeWidthAttributeName"),
             ("AppKit", "_NSRectFill"),
+            ("AppKit", "_NSRectClip"),
             ("Foundation", "_OBJC_CLASS_$_NSString"),
             ("Foundation", "_OBJC_CLASS_$_NSMutableString"),
             ("Foundation", "_OBJC_CLASS_$_NSDictionary"),

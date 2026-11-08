@@ -80,13 +80,15 @@ GLib/GObject type system GTK requires — then calls `main`. It never returns
    launcher-to-window association silently fail.
 
    **It does *not* always match the macOS `CFBundleIdentifier`.** macOS
-   interpolates the project name into `dev.mfbasic.{name}` **verbatim**, with no
-   sanitization, so for any name containing `-`, `.`, or a space the two
-   platforms produce different identifiers: `my-app` is `dev.mfbasic.my_app` on
-   Linux and `dev.mfbasic.my-app` on macOS. Linux cannot simply follow suit —
+   sanitizes the name the other way, to Apple's bundle-ID set `[A-Za-z0-9.-]`
+   with every other character becoming `-` (bug-1132), so for any name
+   containing `-`, `.`, or `_` the two platforms produce different identifiers:
+   `my-app` is `dev.mfbasic.my_app` on Linux and `dev.mfbasic.my-app` on macOS,
+   and `my_app` is `dev.mfbasic.my_app` on Linux and `dev.mfbasic.my-app` on
+   macOS. Linux cannot simply follow suit —
    an invalid GTK id is fatal at runtime (below) — so a project that needs one
    identifier across both platforms must use a name that is already
-   `[A-Za-z0-9_]`. [[src/os/macos/link/mod.rs:app_info_plist]] The accepted
+   `[A-Za-z0-9]`. [[src/os/macos/link/mod.rs:bundle_identifier]] The accepted
    character set is deliberately narrower than `g_application_id_is_valid`
    accepts, because `g_application_new` emits a `g_critical` and the app dies
    before its first frame on an invalid id, with nothing at build time to catch

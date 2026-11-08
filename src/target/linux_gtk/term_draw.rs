@@ -391,6 +391,19 @@ pub(super) fn emit_term_draw_helper() -> Result<CodeFunction, String> {
     asm.state_array(abi::LOCAL[6], ST_TERM_SNAP_BG);
     asm.load_state(abi::LOCAL[7], ST_TERM_COLS);
     asm.load_state(abi::LOCAL[8], ST_TERM_ROWS);
+    // bug-1332: nothing paints outside the grid. The drawing area is rarely a whole
+    // number of cells, and a wide glyph in the last column would otherwise draw its
+    // second half into the slack past the grid edge; `term::drawGlyph` shows only its
+    // first cell there. cairo_rectangle(cr, 0, 0, cols*cellW, rows*cellH);
+    // cairo_clip(cr) — after the black paint above, so the slack stays black.
+    asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[0]));
+    emit_const_to_d(&mut asm, abi::FP_SCRATCH[0], 0);
+    emit_const_to_d(&mut asm, abi::FP_SCRATCH[1], 0);
+    emit_cell_dim_to_d(&mut asm, abi::FP_SCRATCH[2], abi::LOCAL[7], ST_TERM_CELL_W);
+    emit_cell_dim_to_d(&mut asm, abi::FP_SCRATCH[3], abi::LOCAL[8], ST_TERM_CELL_H);
+    asm.call_external("cairo_rectangle");
+    asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[0]));
+    asm.call_external("cairo_clip");
 
     asm.push(abi::move_immediate(abi::LOCAL[1], "Integer", "0")); // row
     asm.push(abi::label("d_row"));

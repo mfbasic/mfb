@@ -472,6 +472,10 @@ fn emit_csi_final(d: &mut Dec, fin: impl Into<abi::Reg>, params: &Params, exits:
     d.push(abi::move_immediate(&t, "Integer", NONE));
     d.push(abi::compare_registers(&params.f00, &t));
     d.push(abi::branch_eq(&exits.skip));
+    // The key number names the key for `readKey`'s press/release pairing
+    // (bug-973); a named key's exit clears it.
+    let code = d.code;
+    d.push(abi::move_register(code, params.f00));
     let no_text = d.label("kitty_no_text");
     let text_token = d.label("kitty_text_token");
     d.beq(&params.text_count, 0, &no_text);

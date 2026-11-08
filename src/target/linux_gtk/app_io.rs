@@ -304,23 +304,21 @@ fn emit_app_term_set_attr(
     relocations.extend(asm.rel);
 }
 
-/// `term::showCursor`/`hideCursor`: store the cursor-visible flag and redraw.
+/// `term::showCursor`/`hideCursor`: store the cursor-visible flag. Nothing is
+/// presented: the change shows at the next `term::sync` (bug-1128), the one
+/// operation that presents a frame.
 fn emit_app_term_set_cursor(
     symbol: &str,
     visible: &str,
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
 ) {
-    // Append shape (plan-101): the finalizer builds the frame and saves lr across
-    // g_idle_add. The visible flag is stored before the call, so no vreg is needed;
-    // scratch is the neutral SCRATCH pool.
+    // Append shape (plan-101): no calls, so no vreg is needed; scratch is the
+    // neutral SCRATCH pool.
     let mut asm = Asm::new(symbol);
     emit_gtk_term_active_gate(&mut asm, "cur_inactive"); // §4.2.1 no-op gate (bug-111)
     asm.push(abi::move_immediate(abi::SCRATCH[1], "Integer", visible));
     asm.store_state(abi::SCRATCH[1], ST_TERM_CURSOR_VISIBLE);
-    asm.local_address(abi::c_arg(0), TERM_REDRAW_IDLE_SYMBOL);
-    asm.push(abi::move_immediate(abi::c_arg(1), "Integer", "0"));
-    asm.call_external("g_idle_add");
     asm.push(abi::label("cur_inactive"));
     asm.push(abi::move_immediate(abi::c_arg(0), "Integer", "0")); // RESULT_OK_TAG
     asm.push(abi::return_());
@@ -483,15 +481,16 @@ fn emit_app_term_did_resize(
 }
 
 /// `term::clear`: blank chars to spaces, reset fg/bg cells to default (0), home the
-/// cursor, schedule a redraw.
+/// cursor. Nothing is presented: the blank shows at the next `term::sync`
+/// (bug-1128), which snapshots the live grid this writes.
 fn emit_app_term_clear(
     symbol: &str,
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
 ) {
     // Append shape (plan-101): the finalizer builds the frame and saves lr across
-    // the three memset calls and g_idle_add; nothing is held across any of them, so
-    // no vreg is needed.
+    // the three memset calls; nothing is held across any of them, so no vreg is
+    // needed.
     let mut asm = Asm::new(symbol);
     emit_gtk_term_active_gate(&mut asm, "clr_inactive"); // §4.2.1 no-op gate (bug-111)
                                                          // Blank the whole backing store (chars/fg/bg = 0). chars clears to 0 rather
@@ -525,9 +524,6 @@ fn emit_app_term_clear(
     asm.store_state(abi::SCRATCH[1], ST_TERM_ROW);
     asm.push(abi::move_immediate(abi::SCRATCH[1], "Integer", "0"));
     asm.store_state(abi::SCRATCH[1], ST_TERM_COL);
-    asm.local_address(abi::c_arg(0), TERM_REDRAW_IDLE_SYMBOL);
-    asm.push(abi::move_immediate(abi::c_arg(1), "Integer", "0"));
-    asm.call_external("g_idle_add");
     asm.push(abi::label("clr_inactive"));
     asm.push(abi::move_immediate(abi::c_arg(0), "Integer", "0")); // RESULT_OK_TAG
     asm.push(abi::return_());

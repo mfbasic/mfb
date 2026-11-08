@@ -75,16 +75,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1132   | LOW      | the macOS `--app` `CFBundleIdentifier` is `dev.mfbasic.<name>` unsanitized, so a project named `my_app` ships the invalid bundle ID `dev.mfbasic.my_app` |
-| [ ]  | 1332   | LOW      | macOS `--app` draws the clipped half of a wide glyph in the last column past the grid edge (`drawRect:` has no clip) |
+| [ ]  | 1360   | MED      | Windows `--app`: `term::` draws made right after `term::on()` never show (a 1.5 s sleep after `term::on()` makes them show) |
 
 ## Terminal and input
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 973    | LOW      | in an `--app` window, `io::readKey` right after `io::readLine`/`io::input` (or a canvas `readLine`) first returns the Return key's `Release`, a release whose press was never reported |
 | [ ]  | 1117   | LOW      | a flag emoji measures and draws as one terminal cell; terminals show it as two |
-| [ ]  | 1128   | LOW      | Linux `--app` `term::clear`/`hideCursor`/`showCursor` present a frame without `term::sync` |
 
 ## Collections
 
