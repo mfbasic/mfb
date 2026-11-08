@@ -110,6 +110,28 @@ full case folding (`src/unicode/casefold_cf.txt`). [[src/unicode/runtime_tables.
 [[src/unicode/runtime_tables.rs:array_body]]
 [[src/unicode/runtime_tables.rs:build_mapping_tables]]
 
+The grapheme boundary class (`boundclass`) of every code point, assigned or not, is
+its value in `GraphemeBreakProperty.txt`, else `EXTENDED_PICTOGRAPHIC` when
+`emoji-data.txt` lists it as Extended_Pictographic, else `OTHER` — both files vendored
+from Unicode 17.0.0, the release utf8proc 2.11.3's data tracks
+(`third_party/unicode/GraphemeBreakProperty-17.0.0.txt`, `emoji-data-17.0.0.txt`).
+utf8proc's table gives every unassigned code point its default record, whose class is
+`OTHER`, while the UCD assigns reserved Default_Ignorable code points `Control` (3,769
+of them: U+2065, U+FFF0..U+FFF8, U+E0000, U+E0002..U+E001F, U+E0080..U+E0FFF) and
+reserved emoji-block code points Extended_Pictographic (1,453). `parse_tables` lays the
+UCD class over the scraped trie (`with_ucd_boundclasses`): a code point whose record
+carries another class gets a copy of that record with the UCD class — one copy per
+(record, class) pair — and a stage-2 block that changes is appended, shared between
+stage-1 slots when identical, never rewritten in place (utf8proc shares blocks between
+slots, so an in-place edit would reach code points the UCD does not name). For every
+assigned code point utf8proc's class already equals the UCD's, so the overlay changes
+only unassigned ones, and runtime and folded segmentation agree on them (bug-906).
+Every reader of the trie — `strings::graphemes`/`graphemesCount`/`graphemeAt`,
+`displayWidth`, and terminal placement through `_mfb_rt_cell_cluster` — gets the
+class from the table; the emitters carry no per-code-point case.
+[[src/unicode/runtime_tables.rs:with_ucd_boundclasses]]
+[[src/unicode/runtime_tables.rs:ucd_boundclasses]]
+
 ## Two-stage property lookup
 
 The packed properties below come from a two-level trie keyed by the
@@ -136,8 +158,11 @@ individual fields are then read with `load_u16` at fixed offsets.
 [[src/codegen/string/unicode_props/properties.rs:emit_unicode_property_lookup]]
 [[src/codegen/string/unicode_props/properties.rs:emit_unicode_property_u16]]
 
-Reference table sizes (asserted by tests): stage1 = 4352 u16, stage2 = 46336
-u16, properties = 8385 records, combinations = 961 entries each.
+Reference table sizes (asserted by tests): utf8proc's arrays as scraped are stage1 =
+4352 u16, stage2 = 46336 u16, properties = 8385 records, combinations = 961 entries
+each; the shipped trie, after the boundary-class overlay, is stage1 = 4352 u16, stage2 =
+49920 u16 (14 appended blocks) and properties = 8387 records (two copies of the
+unassigned record, one `CONTROL` and one `EXTENDED_PICTOGRAPHIC`).
 [[src/unicode/runtime_tables.rs:parses_utf8proc_runtime_tables]]
 
 ## PackedProperty record

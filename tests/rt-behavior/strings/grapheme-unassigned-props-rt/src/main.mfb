@@ -1,0 +1,18 @@
+' bug-906: the runtime grapheme trie took its boundary class from utf8proc, which
+' gives every unassigned code point OTHER. The UCD gives reserved Default_Ignorable
+' code points Control (GB4/GB5) and reserved emoji-block code points
+' Extended_Pictographic (GB11). Each line compares the constant-folded count
+' (unicode_segmentation, the oracle) with the runtime count of the same string.
+IMPORT io
+IMPORT strings
+FUNC rt(s AS String) AS Integer
+  RETURN len(strings::graphemes(s))
+END FUNC
+FUNC main() AS Integer
+  io::print("U+2065 U+0301 folded=" & toString(len(strings::graphemes("\u{2065}\u{301}"))) & " runtime=" & toString(rt("\u{2065}\u{301}")))
+  io::print("U+E0080 U+0301 folded=" & toString(len(strings::graphemes("\u{E0080}\u{301}"))) & " runtime=" & toString(rt("\u{E0080}\u{301}")))
+  io::print("U+E0FFF U+0301 folded=" & toString(len(strings::graphemes("\u{E0FFF}\u{301}"))) & " runtime=" & toString(rt("\u{E0FFF}\u{301}")))
+  io::print("U+1F600 U+200D U+1F02C folded=" & toString(len(strings::graphemes("\u{1F600}\u{200D}\u{1F02C}"))) & " runtime=" & toString(rt("\u{1F600}\u{200D}\u{1F02C}")))
+  io::print("U+1F600 U+200D U+1FAFA folded=" & toString(len(strings::graphemes("\u{1F600}\u{200D}\u{1FAFA}"))) & " runtime=" & toString(rt("\u{1F600}\u{200D}\u{1FAFA}")))
+  RETURN 0
+END FUNC

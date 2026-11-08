@@ -1,7 +1,13 @@
+use std::collections::HashMap;
 use std::sync::OnceLock;
 use unicode_normalization::UnicodeNormalization;
 
 const UTF8PROC_DATA: &str = include_str!("../../third_party/utf8proc/utf8proc_data.c");
+/// The Unicode release of the vendored utf8proc data (bug-906): the grapheme
+/// boundary class of every code point, assigned or not, comes from these two.
+const GRAPHEME_BREAK_PROPERTY: &str =
+    include_str!("../../third_party/unicode/GraphemeBreakProperty-17.0.0.txt");
+const EMOJI_DATA: &str = include_str!("../../third_party/unicode/emoji-data-17.0.0.txt");
 const U16_MAX: u16 = u16::MAX;
 
 pub(crate) struct UnicodeRuntimeTables {
@@ -179,16 +185,21 @@ fn parse_tables() -> UnicodeRuntimeTables {
             .map(|ch| ch as u32)
             .collect()
     });
+    let (stage1, stage2, properties) = with_ucd_boundclasses(
+        parse_numeric_array("utf8proc_stage1table")
+            .into_iter()
+            .map(to_u16)
+            .collect(),
+        parse_numeric_array("utf8proc_stage2table")
+            .into_iter()
+            .map(to_u16)
+            .collect(),
+        parse_properties(),
+    );
     UnicodeRuntimeTables {
-        stage1: parse_numeric_array("utf8proc_stage1table")
-            .into_iter()
-            .map(to_u16)
-            .collect(),
-        stage2: parse_numeric_array("utf8proc_stage2table")
-            .into_iter()
-            .map(to_u16)
-            .collect(),
-        properties: parse_properties(),
+        stage1,
+        stage2,
+        properties,
         combinations_second: parse_numeric_array("utf8proc_combinations_second")
             .into_iter()
             .map(to_u32)
@@ -306,6 +317,122 @@ fn parse_properties() -> Vec<PackedProperty> {
             })
         })
         .collect()
+}
+
+/// bug-906: the utf8proc trie with every code point's boundary class set to its
+/// [`ucd_boundclasses`] value. utf8proc gives an unassigned code point its default
+/// record, whose class is OTHER, while the UCD gives reserved Default_Ignorable
+/// code points `Control` and reserved emoji-block ones Extended_Pictographic.
+///
+/// A code point whose record carries another class gets a copy of that record with
+/// the UCD class, added once per (record, class) pair. A 256-entry stage2 block
+/// that changes is appended (shared between stage1 slots when identical), never
+/// rewritten in place: utf8proc shares blocks between stage1 slots, so an in-place
+/// edit would reach code points the overlay does not name. Blocks that do not
+/// change keep their utf8proc offsets.
+fn with_ucd_boundclasses(
+    stage1: Vec<u16>,
+    mut stage2: Vec<u16>,
+    mut properties: Vec<PackedProperty>,
+) -> (Vec<u16>, Vec<u16>, Vec<PackedProperty>) {
+    let ucd = ucd_boundclasses();
+    let mut derived: HashMap<(u16, u16), u16> = HashMap::new();
+    let mut appended: HashMap<Vec<u16>, u16> = HashMap::new();
+    let mut new_stage1 = Vec::with_capacity(stage1.len());
+    for (high, &base) in stage1.iter().enumerate() {
+        let base = base as usize;
+        let original = &stage2[base..base + 256];
+        let block: Vec<u16> = original
+            .iter()
+            .enumerate()
+            .map(|(low, &index)| {
+                let class = ucd[(high << 8) | low];
+                let record = properties[index as usize];
+                if record.boundclass == class {
+                    return index;
+                }
+                *derived.entry((index, class)).or_insert_with(|| {
+                    properties.push(PackedProperty {
+                        boundclass: class,
+                        ..record
+                    });
+                    to_u16((properties.len() - 1) as i64)
+                })
+            })
+            .collect();
+        if block == original {
+            new_stage1.push(base as u16);
+            continue;
+        }
+        let offset = *appended.entry(block).or_insert_with_key(|block| {
+            let offset = to_u16(stage2.len() as i64);
+            stage2.extend_from_slice(block);
+            offset
+        });
+        new_stage1.push(offset);
+    }
+    (new_stage1, stage2, properties)
+}
+
+/// The UAX #29 boundary class of every code point U+0000..=U+10FFFF, in
+/// utf8proc's `UTF8PROC_BOUNDCLASS_*` numbering: its GraphemeBreakProperty.txt
+/// value, else EXTENDED_PICTOGRAPHIC when emoji-data.txt lists it, else OTHER.
+/// The two files list unassigned code points too, which utf8proc's table does not.
+fn ucd_boundclasses() -> Vec<u16> {
+    let other = boundclass_value("UTF8PROC_BOUNDCLASS_OTHER");
+    let mut classes = vec![other; 0x110000];
+    let mut pictographic = vec![false; 0x110000];
+    for (range, value) in ucd_records(GRAPHEME_BREAK_PROPERTY) {
+        let class = match value {
+            "Prepend" => "PREPEND",
+            "CR" => "CR",
+            "LF" => "LF",
+            "Control" => "CONTROL",
+            "Extend" => "EXTEND",
+            "Regional_Indicator" => "REGIONAL_INDICATOR",
+            "SpacingMark" => "SPACINGMARK",
+            "L" => "L",
+            "V" => "V",
+            "T" => "T",
+            "LV" => "LV",
+            "LVT" => "LVT",
+            "ZWJ" => "ZWJ",
+            other => panic!("unknown Grapheme_Cluster_Break value `{other}`"),
+        };
+        let class = boundclass_value(&format!("UTF8PROC_BOUNDCLASS_{class}"));
+        for codepoint in range {
+            classes[codepoint] = class;
+        }
+    }
+    for (range, value) in ucd_records(EMOJI_DATA) {
+        if value == "Extended_Pictographic" {
+            for codepoint in range {
+                pictographic[codepoint] = true;
+            }
+        }
+    }
+    let extended_pictographic = boundclass_value("UTF8PROC_BOUNDCLASS_EXTENDED_PICTOGRAPHIC");
+    for (class, pictographic) in classes.iter_mut().zip(pictographic) {
+        if pictographic && *class == other {
+            *class = extended_pictographic;
+        }
+    }
+    classes
+}
+
+/// The `range ; value` records of a UCD data file, comments and blanks skipped.
+fn ucd_records(file: &str) -> impl Iterator<Item = (std::ops::RangeInclusive<usize>, &str)> {
+    file.lines().filter_map(|line| {
+        let data = line.split('#').next()?.trim();
+        if data.is_empty() {
+            return None;
+        }
+        let (range, value) = data.split_once(';')?;
+        let range = range.trim();
+        let (first, last) = range.split_once("..").unwrap_or((range, range));
+        let parse = |hex: &str| usize::from_str_radix(hex, 16).expect("UCD code point");
+        Some((parse(first)..=parse(last), value.trim()))
+    })
 }
 
 fn array_body(name: &str) -> &'static str {
@@ -439,10 +566,16 @@ mod tests {
 
     #[test]
     fn parses_utf8proc_runtime_tables() {
+        // The scrape of the vendored utf8proc arrays.
+        assert_eq!(parse_numeric_array("utf8proc_stage1table").len(), 4352);
+        assert_eq!(parse_numeric_array("utf8proc_stage2table").len(), 46336);
+        assert_eq!(parse_properties().len(), 8385);
+        // The shipped trie: utf8proc's, plus the stage2 blocks and records the UCD
+        // boundary-class overlay adds (bug-906).
         let tables = tables();
         assert_eq!(tables.stage1.len(), 4352);
-        assert_eq!(tables.stage2.len(), 46336);
-        assert_eq!(tables.properties.len(), 8385);
+        assert_eq!(tables.stage2.len(), 49920);
+        assert_eq!(tables.properties.len(), 8387);
         assert_eq!(
             tables.combinations_second.len(),
             tables.combinations_combined.len()
@@ -450,6 +583,46 @@ mod tests {
         assert_eq!(tables.combinations_second.len(), 961);
         assert!(!tables.nfd_entries.is_empty());
         assert!(!tables.nfd_sequences.is_empty());
+    }
+
+    #[test]
+    fn unassigned_codepoints_carry_their_ucd_boundclass() {
+        // bug-906: utf8proc gives every unassigned code point its default record
+        // (OTHER), but GraphemeBreakProperty.txt assigns reserved Default_Ignorable
+        // code points `Control` and emoji-data.txt marks reserved emoji-block code
+        // points Extended_Pictographic. The runtime trie carries the UCD value.
+        for control in [
+            0x2065, 0xfff0, 0xfff8, 0xe0000, 0xe0002, 0xe001f, 0xe0080, 0xe0fff,
+        ] {
+            assert_eq!(
+                property_for_codepoint(control).boundclass,
+                4,
+                "U+{control:X}"
+            );
+        }
+        for pictographic in [0x1f02c, 0x1f02f, 0x1fa58, 0x1fafa, 0x1fffd] {
+            assert_eq!(
+                property_for_codepoint(pictographic).boundclass,
+                19,
+                "U+{pictographic:X}"
+            );
+        }
+        // Every other field of such a code point is still the unassigned record's.
+        let mut unassigned = tables().properties[0];
+        unassigned.boundclass = 4;
+        assert_eq!(property_for_codepoint(0xe0fff), unassigned);
+    }
+
+    #[test]
+    fn every_codepoint_boundclass_matches_the_vendored_ucd() {
+        let ucd = ucd_boundclasses();
+        for codepoint in 0..=0x10ffff_u32 {
+            assert_eq!(
+                property_for_codepoint(codepoint).boundclass,
+                ucd[codepoint as usize],
+                "U+{codepoint:04X}"
+            );
+        }
     }
 
     #[test]

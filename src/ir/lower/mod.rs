@@ -50,7 +50,7 @@ pub(super) use statement::{
     assignment_expected_type, collection_iteration_type, make_temp_local_name, match_case_binding,
     match_expression_type, state_assign_expected_type,
 };
-pub(super) use typing::{expression_type, lambda_param_type};
+pub(super) use typing::{concat_operands, expression_type, lambda_param_type, ConcatOperands};
 
 /// The type environment `ir::lower`'s `expression_type` oracle consults.
 ///

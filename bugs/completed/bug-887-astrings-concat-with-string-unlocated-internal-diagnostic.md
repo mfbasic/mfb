@@ -1,14 +1,14 @@
 # bug-887: `AttributedString & String` fails with an unlocated diagnostic naming the internal helper `#astrings_concat`; `String & AttributedString` gives a different, generic error
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
 Class: Other (diagnostic quality)
 
-Status: Open
+Status: Fixed (bs37-agent-a, 2026-11-08)
 Duplicate report: bug-1116 (withdrawn 2026-10-31, `bugs/completed/`) filed the `a & "y"` half again on 2026-10-26 and recorded that `"y" & a` then gave the right diagnostic; recheck that order when fixing.
 
-Regression Test: tests/compile-error/astrings/concat-mixed-string (to add)
+Regression Test: tests/syntax/astrings/concat-mixed-string-invalid
 
 The spec says `AttributedString & AttributedString` concatenates and "There is no
 mixing with `String`". The mix is rejected, but the diagnostic depends on operand
@@ -81,3 +81,26 @@ left operand alone, and the binary verifier's Concat check (`src/ir/verify/value
 operand types (and suggesting `astrings::fromString`), before any `__astrings_concat` call is formed. The
 self-update path (`s = s & t`, `src/codegen/collection/assign/self_update.rs`) asks the same function. No
 internal name may reach the message.
+
+## Fix (bs37-agent-a, 2026-11-08)
+
+`concat_operands` (`src/ir/lower/typing.rs`) decides what `&` is from both operand types:
+two Strings, two AttributedStrings (an unknown operand stands for either), or a mix.
+`expression_type`'s Concat arm types AttributedStrings as `AttributedString` (which the value
+lowering routes to `__astrings_concat`, unchanged) and anything else as `String`, so a mix
+lowers to a plain `&`. The verifier's Concat operand check (`src/ir/verify/values.rs`) asks the
+same function, and its message now reads "requires two String or two AttributedString
+operands, got X and Y", with "`astrings::fromString` makes an AttributedString from a String."
+when an operand is an AttributedString. Deleted: the left-operand-only test. `s = s & t` lowers
+through the same arm. Spec: `mfb spec stdlib astrings`.
+
+RED (main `/tmp/main-dbg-target/release/mfb build`): only line 9 (`"x" & a`) was reported;
+`a & "x"`, `a & 5` and `s = s & "y"` got nothing located (the full build's first error stops
+the run before the unlocated `#astrings_concat` message). GREEN: all four are one located
+`TYPE_BINARY_OPERATOR_MISMATCH` at the `&`, in both orders, followed by the existing cascade
+(`TYPE_UNKNOWN_VALUE` for an untyped binding, as every operator mismatch already gives;
+`TYPE_ASSIGNMENT_MISMATCH` for the self-update). No internal name reaches a message.
+
+Existing goldens expected to move: none (`grep -rln 'Operator `&`' tests` finds no golden
+with the `&` message; the IR of valid programs changes only for `<unknown> & AttributedString`,
+which now routes to the concat body as `AttributedString & <unknown>` already did).

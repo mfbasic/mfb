@@ -1,0 +1,50 @@
+$ mfb build -ast -ir tests/syntax/astrings/concat-mixed-string-invalid
+   6 | FUNC main AS Integer
+   7 |   LET a AS AttributedString = astrings::fromString("ab")
+   8 |   LET left = a & "x"
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:8 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
+               Operator `&` requires two String or two AttributedString operands, got AttributedString and String. `astrings::fromString` makes an AttributedString from a String.
+   6 | FUNC main AS Integer
+   7 |   LET a AS AttributedString = astrings::fromString("ab")
+   8 |   LET left = a & "x"
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:8 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `left` does not have a known type.
+   7 |   LET a AS AttributedString = astrings::fromString("ab")
+   8 |   LET left = a & "x"
+   9 |   LET right = "x" & a
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:9 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
+               Operator `&` requires two String or two AttributedString operands, got String and AttributedString. `astrings::fromString` makes an AttributedString from a String.
+   7 |   LET a AS AttributedString = astrings::fromString("ab")
+   8 |   LET left = a & "x"
+   9 |   LET right = "x" & a
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:9 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `right` does not have a known type.
+   8 |   LET left = a & "x"
+   9 |   LET right = "x" & a
+  10 |   LET number = a & 5
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:10 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
+               Operator `&` requires two String or two AttributedString operands, got AttributedString and Integer. `astrings::fromString` makes an AttributedString from a String.
+   8 |   LET left = a & "x"
+   9 |   LET right = "x" & a
+  10 |   LET number = a & 5
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:10 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `number` does not have a known type.
+  10 |   LET number = a & 5
+  11 |   MUT s AS AttributedString = a
+  12 |   s = s & "y"
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:12 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
+               Operator `&` requires two String or two AttributedString operands, got AttributedString and String. `astrings::fromString` makes an AttributedString from a String.
+  10 |   LET number = a & 5
+  11 |   MUT s AS AttributedString = a
+  12 |   s = s & "y"
+     | ^
+tests/syntax/astrings/concat-mixed-string-invalid/src/main.mfb:12 error[2-203-0008 TYPE_ASSIGNMENT_MISMATCH]: assignment value type does not match binding type
+               Assignment to `s` has type String, expected AttributedString.
+[exit 1]

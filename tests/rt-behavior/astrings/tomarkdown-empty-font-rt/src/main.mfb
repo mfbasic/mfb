@@ -1,0 +1,34 @@
+REM bug-888: an empty font name is an ordinary stored name (owner 2026-10-05), so
+REM toMarkdown must keep it distinct from an omitted slot. It renders `""`, and `"`
+REM joins the characters a font name escapes, so a font literally named `""`
+REM renders `\"\"`.
+
+IMPORT astrings
+IMPORT io
+
+FUNC main AS Integer
+  ' font "" + size 12: ::"";12:: — not the size-only ::;12:: below
+  MUT a AS AttributedString = astrings::fromString("ab")
+  a = astrings::addAttribute(a, 0, 0, astrings::font(""))
+  a = astrings::addAttribute(a, 0, 0, astrings::fontSize(12))
+  io::print("empty+size=[" & astrings::toMarkdown(a) & "]")
+
+  MUT b AS AttributedString = astrings::fromString("ab")
+  b = astrings::addAttribute(b, 0, 0, astrings::fontSize(12))
+  io::print("size-only=[" & astrings::toMarkdown(b) & "]")
+
+  ' font "" alone: ::""::, not an empty ::::
+  MUT c AS AttributedString = astrings::fromString("ab")
+  c = astrings::addAttribute(c, 1, 1, astrings::font(""))
+  io::print("empty-only=[" & astrings::toMarkdown(c) & "]")
+
+  ' a font literally named `""`, and one with a quote inside
+  MUT d AS AttributedString = astrings::fromString("ab")
+  d = astrings::addAttribute(d, 0, 0, astrings::font("\"\""))
+  io::print("quotes=[" & astrings::toMarkdown(d) & "]")
+
+  MUT e AS AttributedString = astrings::fromString("ab")
+  e = astrings::addAttribute(e, 0, 0, astrings::font("My \"Font\""))
+  io::print("inner-quote=[" & astrings::toMarkdown(e) & "]")
+  RETURN 0
+END FUNC

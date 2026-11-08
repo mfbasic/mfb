@@ -1042,7 +1042,11 @@ impl TypeEnv {
         let spelling = op.name();
         let ok = match op {
             BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => boolean(&lt) && boolean(&rt),
-            BinaryOp::Concat => string(&lt) && string(&rt),
+            // bug-887: the lowering's own decision, so the two cannot disagree.
+            BinaryOp::Concat => {
+                crate::ir::lower::concat_operands(Some(&lt), Some(&rt))
+                    != crate::ir::lower::ConcatOperands::Mixed
+            }
             BinaryOp::Less | BinaryOp::Greater | BinaryOp::LessEqual | BinaryOp::GreaterEqual => {
                 (numeric(&lt) && numeric(&rt))
                     || (string(&lt) && string(&rt))
@@ -1092,7 +1096,7 @@ impl TypeEnv {
             }
             let requirement = match op {
                 BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => "Boolean operands",
-                BinaryOp::Concat => "String operands",
+                BinaryOp::Concat => "two String or two AttributedString operands",
                 BinaryOp::Less
                 | BinaryOp::Greater
                 | BinaryOp::LessEqual
@@ -1107,10 +1111,18 @@ impl TypeEnv {
                 | BinaryOp::IntDiv
                 | BinaryOp::Power => "numeric operands",
             };
+            // A mix with an AttributedString names the conversion that makes one.
+            let hint = if op == BinaryOp::Concat
+                && [&lt, &rt].iter().any(|t| t.is_named("AttributedString"))
+            {
+                " `astrings::fromString` makes an AttributedString from a String."
+            } else {
+                ""
+            };
             let (lt, rt) = (lt.name(), rt.name());
             self.emit(
                 "TYPE_BINARY_OPERATOR_MISMATCH",
-                format!("Operator `{spelling}` requires {requirement}, got {lt} and {rt}."),
+                format!("Operator `{spelling}` requires {requirement}, got {lt} and {rt}.{hint}"),
             );
         }
     }

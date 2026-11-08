@@ -1,8 +1,12 @@
 # third_party/unicode
 
-Unicode Character Database files, vendored unmodified, all from **Unicode 16.0.0** —
-the version the compiler's pinned tables use (`mfb spec unicode tables-and-algorithms`).
-The generators under `tools/unicode-tables/` read them; nothing reads them at run time.
+Unicode Character Database files, vendored unmodified. The **Unicode 16.0.0** files are
+the version the compiler's pinned tables use (`mfb spec unicode tables-and-algorithms`);
+the generators under `tools/unicode-tables/` read them. The two **Unicode 17.0.0** files
+are the release the vendored utf8proc 2.11.3 data tracks: the compiler includes them at
+build time (`src/unicode/runtime_tables.rs`) to give every code point, unassigned ones
+included, its grapheme boundary class in the runtime trie (bug-906). Nothing reads any of
+them at run time.
 
 | File | Source | Read by |
 |---|---|---|
@@ -12,12 +16,14 @@ The generators under `tools/unicode-tables/` read them; nothing reads them at ru
 | `emoji-data-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt> | `gen_linebreak_table.py` (Extended_Pictographic, LB30b) |
 | `LineBreakTest-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/auxiliary/LineBreakTest.txt> | `tests/runtime/rt_strings_line_breaks.rs` (the conformance oracle) |
 | `CaseFolding-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt> | `gen_casefold_table.py` (the C+F full case folding) |
+| `GraphemeBreakProperty-17.0.0.txt` | <https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt> | `src/unicode/runtime_tables.rs` (`ucd_boundclasses`) |
+| `emoji-data-17.0.0.txt` | <https://www.unicode.org/Public/17.0.0/ucd/emoji/emoji-data.txt> | `src/unicode/runtime_tables.rs` (`ucd_boundclasses`, Extended_Pictographic) |
 | `LICENSE.txt` | <https://www.unicode.org/license.txt> | — |
 
 The files are © Unicode, Inc. and are distributed under the Unicode License v3, which
 `LICENSE.txt` reproduces.
 
-SHA-256 of the files as downloaded (2026-10-17):
+SHA-256 of the files as downloaded (2026-10-17; the two 17.0.0 files 2026-11-08):
 
 ```
 6f1f9c588eb4a5c718d9e8f93b782685e5c7fec872cf05e8e6878053599e09bb  CaseFolding-16.0.0.txt
@@ -27,4 +33,6 @@ e97e4259d0d20fab150b9c7b4b28abfae5cd78ca97e7f4ac6ed20d685d5f4a7c  LineBreak-16.0
 910759a611a479f37df4f535d2e64d7589be3c5ac5f7491cf1fb4fa4cdb211e9  LineBreakTest-16.0.0.txt
 9e88f0a677df47311106340be8ede2ecdacd9c1c931831218d2be6d5508e0039  Scripts-16.0.0.txt
 f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a  emoji-data-16.0.0.txt
+d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89  GraphemeBreakProperty-17.0.0.txt
+2cb2bb9455cda83e8481541ecf5b6dfda66a3bb89efa3fa7c5297eccf607b72b  emoji-data-17.0.0.txt
 ```

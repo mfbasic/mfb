@@ -1,12 +1,12 @@
 # bug-888: `astrings::toMarkdown` renders an empty font name (documented as allowed) exactly like an omitted slot, so `font("")` + size reads as "font unchanged"
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (format ambiguity; owner chose (a))
 
-Status: Open
-Regression Test: tests/rt-behavior/astrings/tomarkdown-fontsize-rt (extend)
+Status: Fixed (bs37-agent-a, 2026-11-08)
+Regression Test: tests/rt-behavior/astrings/tomarkdown-empty-font-rt (new; the existing fontsize fixture is left as is)
 
 **Owner decision (2026-10-05):** an empty font name is treated the same as an unknown
 font name such as `font("sdgf")`. It is an ordinary stored name with no special
@@ -95,3 +95,27 @@ a font literally named `""` renders `\"\"`. It lives in `__astrings_mdEscapeFont
 The fix changes that helper only (`toMarkdown` keeps its `::font;size::` assembly) and updates the escaping
 sentence in `mfb spec stdlib astrings` and the `toMarkdown` man page. Existing non-empty markers do not
 change.
+
+## Fix (bs37-agent-a, 2026-11-08)
+
+`__astrings_mdEscapeFont` returns `""` for the empty name and escapes `"` (`\"`), so a bare
+`""` slot is reserved for the empty name and a font literally named `""` renders `\"\"`.
+`toMarkdown`'s `::font;size::` assembly is unchanged. Spec (`mfb spec stdlib astrings`,
+Escaping) and the `toMarkdown` man description updated; the man sentence that told users to
+avoid empty font names is deleted.
+
+RED (main): `empty+size=[::;12::a::-;-::b]` equals `size-only=[::;12::a::;-::b]`'s opening
+marker; `empty-only=[a::::b]`; a font named `""` printed `::""::`. GREEN:
+`[::"";12::a::-;-::b]`, `[a::""::b]`, `[::\"\"::a::-::b]`, `[::My \"Font\"::a::-::b]`;
+non-empty names without `"` are unchanged.
+
+Existing goldens expected to move (not regenerated here): the `.ir` of the 19 fixtures that
+embed the helper body (`grep -rln astrings_mdEscapeFont tests`), measured by
+`scripts/test-fast.sh`'s `build_replay` shards: attribute-model-rt, color-payload-rt,
+copy-drop-rt, fromstring-print-rt, mutate-split-rt, tier-a-queries-rt, tier-b-replace-rt,
+tier-b-transforms-rt, tomarkdown-flags-rt, tomarkdown-fontsize-rt (rt-behavior/astrings),
+negative-index-rule-rt, strings-display-width-rt, regex-surface-parity-rt,
+replace-empty-pattern-rt, strings-empty-needle-rt, strings-pad-to-width-rt,
+func_term_drawText_attr_valid, inline-trap-unproved-builtin-rt, and
+rt-error/astrings/attribute-bounds-rt. The diff (inspected in color_payload_rt.ir) is the new
+`IF s = ""` arm of `__astrings_mdEscapeFont` and a 4-line shift of the source lines after it.

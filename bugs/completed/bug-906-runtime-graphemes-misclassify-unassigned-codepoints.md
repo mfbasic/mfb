@@ -1,12 +1,12 @@
 # bug-906: runtime grapheme segmentation treats 5,222 unassigned code points as Other — diverges from UAX #29 and from the folded path
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/strings/grapheme-unassigned-props-rt (proposed)
+Status: Fixed (bs37-agent-a, 2026-11-08)
+Regression Test: tests/rt-behavior/strings/grapheme-unassigned-props-rt; `unicode::runtime_tables::tests::unassigned_codepoints_carry_their_ucd_boundclass`, `every_codepoint_boundclass_matches_the_vendored_ucd`
 
 UAX #29 assigns Grapheme_Cluster_Break and Extended_Pictographic to **unassigned** code
 points too: 3,769 reserved Default_Ignorable code points are `Control`
@@ -105,3 +105,35 @@ built (data from the same Unicode version as utf8proc; if those files are not in
 files under `third_party/` with their version noted). The emitters (`emit_grapheme_break_branch_free`) do not
 change. Every reader of the trie (graphemes, displayWidth, term placement, bug-1117's `_mfb_rt_cell_cluster`)
 gets it from the table, with no case added in code.
+
+## Fix (bs37-agent-a, 2026-11-08)
+
+`parse_tables` lays the UCD boundary class over the scraped utf8proc trie
+(`with_ucd_boundclasses`, fed by `ucd_boundclasses`): every code point's class is its
+GraphemeBreakProperty.txt value, else Extended_Pictographic from emoji-data.txt, else OTHER.
+A code point whose record carries another class gets a copy of the record with the UCD
+class (one per (record, class) pair: two were needed, the unassigned record as CONTROL and
+as EXTENDED_PICTOGRAPHIC), and a changed stage-2 block is appended rather than rewritten in
+place (utf8proc shares blocks between stage-1 slots). No emitter changed.
+
+Data: `third_party/unicode/GraphemeBreakProperty-17.0.0.txt` and `emoji-data-17.0.0.txt`,
+vendored unmodified (README rows + SHA-256). Version check: decoding utf8proc's trie against
+these files (`/tmp/bs37a-906/scripts/cmp.py`) gives 0 mismatches on assigned code points and
+exactly the 3,769 Control + 1,453 Extended_Pictographic unassigned ones this bug lists, so
+utf8proc 2.11.3's data is 17.0.0 and the overlay changes no assigned code point.
+
+Shipped trie sizes: stage2 46336 -> 49920 u16 (14 appended blocks), properties 8385 -> 8387.
+`parses_utf8proc_runtime_tables` keeps its utf8proc-size assertions (now on the raw scrape,
+same numbers) and adds the shipped sizes; the spec's "Reference table sizes" says both.
+
+RED -> GREEN: the unit tests failed (`left: 1, right: 4` at U+2065) before the overlay and
+pass after (`cargo test --release --bin mfb -- unicode::runtime_tables`: 15 passed); the
+fixture printed `runtime=1`/`runtime=2` with main's compiler and matches `folded=` on every
+line with the fix.
+
+Existing goldens expected to move (not regenerated here):
+`tests/syntax/app/macos-app-mode-io/golden/macos_app_mode_io.macos-aarch64.app.ncode` — it
+embeds the `_mfb_unicode_stage2` (size 92672 -> 99840) and `_mfb_unicode_properties`
+(100620 -> 100644) data objects (`unicode_runtime_data_objects`), the only golden that
+names them (`grep -rlE "_mfb_unicode_(stage1|stage2|properties)" tests`). Any native artifact
+that embeds those tables moves with them, for the same reason.
