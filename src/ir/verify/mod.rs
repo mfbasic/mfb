@@ -451,6 +451,7 @@ fn collect_diagnostics_with(
                 // stray-capture rejection -- and it is checked with no locals.
                 let no_locals = HashMap::new();
                 env.check_value_captures(default, None);
+                env.mark_declared_literal(&param.type_, default);
                 env.check_value(default, &no_locals);
                 // A parameter default must match the declared parameter type —
                 // the former source checker's TYPE_DEFAULT_VALUE_MISMATCH (skip-if-unknown).
@@ -646,6 +647,9 @@ fn collect_diagnostics_with(
             // bug-297: a global initializer runs before any closure exists, so a
             // `Capture` in one is malformed IR for the same reason.
             env.check_value_captures(value, None);
+            if binding.explicit_type {
+                env.mark_declared_literal(binding_type, value);
+            }
             env.check_value(value, &HashMap::new());
             let range_errored =
                 env.check_literal_range_errored(&resource_base_type(binding_type), value);
@@ -889,6 +893,10 @@ struct TypeEnv {
     /// the source path — the user-FUNC call arity — is `ir::shape`'s there and
     /// verify's structural check here only on the package path (plan-107-E).
     source_path: Cell<bool>,
+    /// bug-1002: the collection literals whose ownership rule is already judged
+    /// (`TypeEnv::mark_declared_literal`) during the one `check_value` walk in
+    /// progress — identity of IR nodes the walk borrows, emptied when it ends.
+    judged_literals: RefCell<Vec<*const IrValue>>,
     /// Whether this run's type tables are missing the imported types (the source
     /// path lowers with empty external maps; the package path does not). When set,
     /// a type name absent from every table is treated as an unresolvable *import*

@@ -240,6 +240,7 @@ impl TypeEnv {
             current_muts: RefCell::new(HashMap::new()),
             poisoned: Cell::new(false),
             source_path: Cell::new(false),
+            judged_literals: RefCell::new(Vec::new()),
             // Strict by default: the package path (and every unit test) builds the
             // env directly and has the full merged type table. Only
             // `collect_source_diagnostics` opts into the leniency.

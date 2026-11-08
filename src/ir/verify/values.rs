@@ -10,6 +10,7 @@ impl TypeEnv {
     /// rule so the innermost violation surfaces first.
     pub(super) fn check_value(&self, value: &IrValue, locals: &HashMap<String, ParameterType>) {
         self.check_value_depth(value, locals, 0);
+        self.judged_literals.borrow_mut().clear();
     }
 
     /// Depth-bounded body of `check_value`. Value expressions can nest as deeply
@@ -232,13 +233,18 @@ impl TypeEnv {
                 }
             }
             IrValue::ListLiteral { type_, values } => {
+                // Asked before the elements are checked: it records this
+                // literal's literal elements as judged (bug-1002).
+                let judged = self.literal_ownership_judged(value);
                 for v in values {
                     self.check_value_depth(v, locals, depth + 1);
                 }
                 // The literal's element type is checked like a declared one
-                // (the former source checker's `infer_list_literal`): no `ThreadWorker`.
-                if let ParameterType::ListOf(element) = type_ {
-                    self.check_collection_element_worker_free(element, "element");
+                // (the former source checker's `infer_list_literal`): no
+                // `ThreadWorker` — unless a declaration types this literal, whose
+                // own type check judges it (bug-1002).
+                if !judged {
+                    self.check_map_key_rules(type_, false, true);
                 }
                 // plan-59-E: storing a non-`RES`-binding in a resource collection
                 // used to be rejected here (`TYPE_RESOURCE_ELEMENT_NOT_OWNER`,
@@ -265,6 +271,7 @@ impl TypeEnv {
                 }
             }
             IrValue::SetLiteral { type_, values } => {
+                let judged = self.literal_ownership_judged(value);
                 for v in values {
                     self.check_value_depth(v, locals, depth + 1);
                 }
@@ -273,8 +280,9 @@ impl TypeEnv {
                 // `infer_set_literal`) and it must be comparable. The same check the
                 // `MapLiteral` arm applies to its key type, so every literal is
                 // checked whatever its annotation (bug-832); the explicit-annotation
-                // path in `ops.rs` reports the same finding once.
-                self.check_map_key_comparable(type_);
+                // path in `ops.rs` reports the same finding once. The ownership
+                // half is the declaration's when one types the literal (bug-1002).
+                self.check_map_key_rules(type_, true, !judged);
                 // A `Set OF T` element is laid out and read uniformly by the
                 // declared element type, so a crafted mismatch is a type
                 // confusion (mirrors the `List OF T` element check above).
@@ -294,11 +302,14 @@ impl TypeEnv {
                 }
             }
             IrValue::MapLiteral { type_, entries, .. } => {
+                let judged = self.literal_ownership_judged(value);
                 for (k, v) in entries {
                     self.check_value_depth(k, locals, depth + 1);
                     self.check_value_depth(v, locals, depth + 1);
                 }
-                self.check_map_key_comparable(type_);
+                // Comparability is the literal's (bug-832); the ownership half
+                // is the declaration's when one types the literal (bug-1002).
+                self.check_map_key_rules(type_, true, !judged);
                 // A map never holds two entries with equal keys: a literal that
                 // names the same constant key twice is refused (bug-847, owner
                 // decision 2026-10-05) — the same VALUE, however it is spelled
@@ -1164,49 +1175,124 @@ impl TypeEnv {
 
     /// Every `Map OF K TO V` nested anywhere in `type_` must have a comparable
     /// key — the former source checker's map-key arm of `TYPE_REQUIRES_COMPARABLE` (an
-    /// incomparable key breaks the map's hash/equality contract at runtime).
+    /// incomparable key breaks the map's hash/equality contract at runtime) — and
+    /// every collection in it obeys the ownership rule
+    /// (`TYPE_COLLECTION_OWNERSHIP_VIOLATION`).
     pub(super) fn check_map_key_comparable(&self, type_: &ParameterType) {
-        self.check_map_key_rules(type_, true);
+        self.check_map_key_rules(type_, true, true);
     }
 
     /// The annotated-binding form (bug-832): the declared type's comparability is
     /// checked once, at the collection literal that initializes it
     /// ([`check_map_key_comparable`](Self::check_map_key_comparable)), so this
-    /// repeats only the ownership/thread half.
+    /// repeats only the ownership/thread half — which is the declaration's
+    /// (bug-1002, [`mark_declared_literal`](Self::mark_declared_literal)).
     pub(super) fn check_map_key_ownership(&self, type_: &ParameterType) {
-        self.check_map_key_rules(type_, false);
+        self.check_map_key_rules(type_, false, true);
     }
 
-    fn check_map_key_rules(&self, type_: &ParameterType, comparable: bool) {
+    /// One walk over a collection type for its two rule families: `comparable`
+    /// asks the Set-element / Map-key comparability rule, `ownership` the
+    /// collection ownership rule. bug-1002: each offending collection type is
+    /// reported once — the `ThreadWorker` half is reported by the collection
+    /// whose element (or value) holds the worker, not again by every collection
+    /// around it, since the walk reaches the inner one itself.
+    fn check_map_key_rules(&self, type_: &ParameterType, comparable: bool, ownership: bool) {
         let t = resource_base_type(type_);
         match &t {
             ParameterType::ListOf(inner) => {
-                self.check_map_key_rules(inner, comparable);
+                self.check_map_key_rules(inner, comparable, ownership);
                 // A `List` element may be a resource pointer (§15.6), a parent
                 // `Thread` included; only a `ThreadWorker` is forbidden — the
                 // TYPE_COLLECTION_OWNERSHIP_VIOLATION element arm.
-                self.check_collection_element_worker_free(inner, "element");
+                if ownership && !walk_descends_into(inner) {
+                    self.check_collection_element_worker_free(inner, "element");
+                }
             }
             // A `Set OF T` element must be comparable — it is the Set's hash/equality
             // key exactly as a Map key is (plan-63, §4.2). Same diagnostic *code* as
             // the map-key check (`TYPE_REQUIRES_COMPARABLE`), distinct message.
             ParameterType::SetOf(inner) => {
-                self.check_collection_element_comparable(inner, "element", comparable);
-                self.check_map_key_rules(inner, comparable);
+                self.check_collection_element_comparable(inner, "element", comparable, ownership);
+                self.check_map_key_rules(inner, comparable, ownership);
             }
             ParameterType::MapOf(key, value) => {
                 // A resource/thread may never be a Map key (handles are not
                 // comparable and ordinary collections cannot own them) —
                 // the former source checker's TYPE_COLLECTION_OWNERSHIP_VIOLATION key arm.
-                self.check_collection_element_comparable(key, "key", comparable);
-                self.check_map_key_rules(key, comparable);
-                self.check_map_key_rules(value, comparable);
+                self.check_collection_element_comparable(key, "key", comparable, ownership);
+                self.check_map_key_rules(key, comparable, ownership);
+                self.check_map_key_rules(value, comparable, ownership);
                 // A `Map` value may be a resource pointer (§15.6) but never a
                 // `ThreadWorker` — the rule's value arm.
-                self.check_collection_element_worker_free(value, "value");
+                if ownership && !walk_descends_into(value) {
+                    self.check_collection_element_worker_free(value, "value");
+                }
             }
             _ => {}
         }
+    }
+
+    /// bug-1002: `TYPE_COLLECTION_OWNERSHIP_VIOLATION` judges a collection
+    /// type, once, by the check that types it. A declared type is the
+    /// declaration's (its type check walks every collection nested in it), so a
+    /// collection literal whose type IS a declaration's — the initializer of an
+    /// `AS T` binding (local or top-level) or of a parameter default — is
+    /// recorded here before the value is checked, and its arm leaves the
+    /// ownership rule to the declaration. A literal no declaration types
+    /// (`LET e = [t]`, `len([t])`) judges its own type the same way, and either
+    /// way its literal elements, typed by that judged type, are recorded too
+    /// ([`literal_ownership_judged`](Self::literal_ownership_judged)).
+    pub(super) fn mark_declared_literal(&self, declared: &ParameterType, value: &IrValue) {
+        if let IrValue::ListLiteral { type_, .. }
+        | IrValue::SetLiteral { type_, .. }
+        | IrValue::MapLiteral { type_, .. } = value
+        {
+            if resource_base_type(type_) == resource_base_type(declared) {
+                self.judged_literals
+                    .borrow_mut()
+                    .push(value as *const IrValue);
+            }
+        }
+    }
+
+    /// Whether the collection literal `value`'s type was already judged for the
+    /// ownership rule (by a declaration, or by the literal it is an element
+    /// of). The literal's own literal elements are recorded as judged either
+    /// way: the walk over this literal's type — the declaration's or the one the
+    /// caller is about to run — reaches their types.
+    fn literal_ownership_judged(&self, value: &IrValue) -> bool {
+        let judged = self
+            .judged_literals
+            .borrow()
+            .iter()
+            .any(|marked| std::ptr::eq(*marked, value));
+        match value {
+            IrValue::ListLiteral {
+                type_: ParameterType::ListOf(element),
+                values,
+            }
+            | IrValue::SetLiteral {
+                type_: ParameterType::SetOf(element),
+                values,
+            } => {
+                for v in values {
+                    self.mark_declared_literal(element, v);
+                }
+            }
+            IrValue::MapLiteral {
+                type_: ParameterType::MapOf(key, element),
+                entries,
+                ..
+            } => {
+                for (k, v) in entries {
+                    self.mark_declared_literal(key, k);
+                    self.mark_declared_literal(element, v);
+                }
+            }
+            _ => {}
+        }
+        judged
     }
 
     /// The thread-only half of the collection ownership rule, for the positions
@@ -1253,12 +1339,15 @@ impl TypeEnv {
         type_: &ParameterType,
         role: &str,
         comparable: bool,
+        ownership: bool,
     ) {
         let name = type_.name();
         if name.is_empty() || matches!(type_, ParameterType::Unknown) {
             return;
         }
-        self.check_collection_element_ownership(type_, role);
+        if ownership {
+            self.check_collection_element_ownership(type_, role);
+        }
         if comparable && !self.is_comparable(type_) {
             let subject = if role == "element" {
                 "Set element type"
@@ -1359,4 +1448,14 @@ fn constant_key_text(key: &IrValue) -> String {
         IrValue::Unary { operand, .. } => format!("-{}", constant_key_text(operand)),
         _ => String::new(),
     }
+}
+
+/// bug-1002: whether the collection-rule walk (`check_map_key_rules`) descends
+/// into `type_` itself — a nested `List`/`Set`/`Map`, which then reports its own
+/// `ThreadWorker` element, so the collection around it does not report it again.
+fn walk_descends_into(type_: &ParameterType) -> bool {
+    matches!(
+        resource_base_type(type_),
+        ParameterType::ListOf(_) | ParameterType::SetOf(_) | ParameterType::MapOf(..)
+    )
 }

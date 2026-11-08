@@ -120,6 +120,11 @@ impl TypeEnv {
                     if let Some(value) = value {
                         self.poisoned.set(false);
                         self.check_value_captures(value, closure_slots);
+                        // bug-1002: the declaration's type check below judges
+                        // the ownership rule for a literal of its own type.
+                        if *explicit_type {
+                            self.mark_declared_literal(type_, value);
+                        }
                         self.check_value(value, locals);
                         // the former source checker's cascade: an initializer whose type could
                         // not be determined *because it is erroneous* also gets
