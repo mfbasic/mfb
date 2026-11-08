@@ -28,7 +28,7 @@
       "line": 14,
       "params": [
       ],
-      "returnType": "Stream",
+      "returnType": "Stream", "returnResource": true, "returnState": null,
       "body": [
       { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "s", "type": "Stream", "value": { "kind": "call", "callee": "fs.createTempFile", "arguments": [] }, "line": 15 },
       { "kind": "return", "value": { "kind": "identifier", "value": "s" }, "line": 16 }
