@@ -302,7 +302,7 @@ fn emit_body(d: &mut Dec) {
     let glen = d.glen;
     d.imm(&glen, 0);
     let code = d.code;
-    d.imm(&code, 0);
+    d.imm(code, 0);
     // The event a sequence with no event field reports.
     let events_done = d.label("events_done");
     d.imm(&evdef, KeyEvent::NotSupported as u64);
@@ -495,7 +495,7 @@ fn emit_exits(d: &mut Dec, exits: &Exits) {
     d.at(&exits.named);
     d.imm(&glen, 0);
     let code = d.code;
-    d.imm(&code, 0);
+    d.imm(code, 0);
     d.imm(&text_kind, TEXT_NONE);
     let g = d.r();
     let has = d.label("named_has");
@@ -557,7 +557,7 @@ fn emit_exits(d: &mut Dec, exits: &Exits) {
     d.push(abi::store_u64(&mods, &out, TOKEN_MODS));
     d.push(abi::store_u64(&text_kind, &out, TOKEN_TEXT_KIND));
     d.push(abi::store_u64(&glen, &out, TOKEN_GRAPHEME_LEN));
-    d.push(abi::store_u64(&code, &out, TOKEN_CODE));
+    d.push(abi::store_u64(code, out, TOKEN_CODE));
 
     d.at(&ret);
     d.push(abi::load_u64(abi::return_register(), &out, TOKEN_STATUS));
