@@ -77,7 +77,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1360   | MED      | Windows `--app`: `term::` draws made right after `term::on()` never show (a 1.5 s sleep after `term::on()` makes them show) |
-| [ ]  | 1332   | LOW      | macOS `--app` draws the clipped half of a wide glyph in the last column past the grid edge (`drawRect:` has no clip) |
 
 ## Terminal and input
 
