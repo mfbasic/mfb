@@ -93,6 +93,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1351   | LOW      | a top-level `AS Map OF K TO V` with an incomparable key initialized by a map literal reports `TYPE_REQUIRES_COMPARABLE` twice (bug-832's split exists only on the local path) |
+| [ ]  | 1390   | LOW      | `collections::reduce(ks, [mkH()], pickL)` with `pickL(acc AS List OF RES Handle, ...) AS List OF RES Handle` is `TYPE_CALL_ARGUMENT_MISMATCH`: the list literal's `List OF Handle` does not bind `U` with the reducer's `RES` marker (a direct call accepts it) |
 
 ## Strings and Unicode
 
