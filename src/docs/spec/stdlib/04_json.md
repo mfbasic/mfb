@@ -156,7 +156,9 @@ Notable parse rules and deviations:
   tail-call optimization, an adversarially deep document would overflow that stack
   and crash the process, so the parser caps structural nesting at an explicit fixed
   depth (256 levels of arrays and objects combined) and rejects anything deeper
-  with `77050024` (`ErrDepthExceeded`), which is deliberately distinct from
+  with `77050024` (`ErrDepthExceeded`). The count is of containers: entering a
+  257th enclosing `[` or `{` is refused whatever that container holds, an empty
+  one included, and a scalar never counts. The code is deliberately distinct from
   `77050003`: the text is well-formed JSON, it is simply nested deeper than this
   reader descends, and a caller can act on that.
   [[src/codegen/builtins/json/helper_parse_value.rs:__json_parseValue]]

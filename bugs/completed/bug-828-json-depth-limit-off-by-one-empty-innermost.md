@@ -1,12 +1,13 @@
 # bug-828: json::parse depth cap admits 257 nested containers when the innermost is empty
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/json/json-parse-deep-nesting-rt (extend with the 256/257 boundary)
+Status: Fixed (bs37-agent-b)
+Regression Test: `tests/rt-behavior/json/bug828-json-parse-depth-counts-containers-rt` (new: the 256/257 boundary for
+arrays, objects and a mix, empty and non-empty innermost; `json-parse-deep-nesting-rt` is left as it was)
 
 The structural depth guard is documented as "256 levels of arrays and objects
 combined", rejecting anything deeper with `77050024`. In fact the guard fires on
@@ -97,3 +98,29 @@ whatever it contains (`mfb spec stdlib json`, "256 levels of arrays and objects 
 entry, so a container is never checked itself and an empty innermost one slips through. The fix moves the
 check to entering a container (`[`/`{`), where the depth increases, and deletes it from the value entry
 (a scalar does not nest).
+
+## Fix (bs37-agent-b, bug-staging-37)
+
+`__json_parseValue` (`src/codegen/builtins/json/helper_parse_value.rs`) checks the limit where the depth increases:
+after reading the value's first byte, `IF (code = 91 OR code = 123) AND depth >= __JSON_DEPTH_LIMIT THEN FAIL
+error(77050024, ...)`. `depth` counts the containers enclosing the value (`json::parse` starts at 0), so the 257th
+nested `[`/`{` is refused whatever it holds and a scalar never trips the guard. Deleted: the `IF depth >
+__JSON_DEPTH_LIMIT` at the value's entry. The rationale is a Rust comment above `BODY`, not MFBASIC comment lines, so
+the assembled `builtins/json.mfb` keeps its line count: only `__json_parseValue`'s own statements move (an earlier
+draft with the comment in the body shifted every later helper's `ErrorLoc` line by 4). Spec: `mfb spec stdlib json`
+"Parse acceptance grammar" now says the count is of containers.
+
+Measured (`target/release/mfb build -q`, the new fixture's program): on the pre-fix compiler `257 arrays, empty
+innermost`, `256 objects around {}` and `129 arrays in 128 objects` printed `ok`; after, all three print
+`err:77050024`, and the six 256-level shapes and the scalar still print `ok`.
+
+Expected golden moves (measured: `bash scripts/test-fast.sh --artifact json --accept 'bug828-*'`, whose `tests` step's
+`build_replay` shards and `artifact-json` step fail on exactly these, and nothing else): the `.ir` of the nine
+fixtures whose program carries `__json_parseValue` (`rt-behavior/json/json-behavior`, `json-number-rendering-rt`,
+`json-number-roundtrip-rt`, `json-parse-deep-nesting-rt`, `json-parse-deep-scalar-scan-rt`,
+`json-parse-reviver-isolated-rt`, `rt-behavior/scope/global-init-calls-builtin-tables-valid`,
+`rt-behavior/trap/inline-trap-union-bind-rt`, `rt-error/json/func_json_stringify_invalid_runtime`) and
+`byte-identity/json`'s `.ir` and five `.ncode` sha256s. Reason: `__json_parseValue`'s body (the guard moved below the
+`code` binding; `json-parse-deep-nesting-rt`'s `.ir` diff, inspected, is 16 lines, all inside that function). Any
+`.ncodesum` of those nine fixtures moves for the same reason (guess: not checked by the run). No program output
+changes for them (`json-parse-deep-nesting-rt`'s 5000- and 200-level cases are unaffected).
