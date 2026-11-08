@@ -34,6 +34,9 @@ References:
   toggles".
 
 
+
+**Coordinator decision (2026-11-07, from the owner's rule "all runtime logic should be the same on all targets"):** the Release-suppression rule lives in the shared reader in the worker, which is the one place that knows whether a Press was delivered to the program or consumed by a line read. It applies to every backend, the console included. A per-backend key set cannot satisfy the owner's 2026-10-05 rule (bs36-agent-b: the canvas line read consumes the Enter Press as a key event).
+
 ## Cause (coordinator, bug-staging-36)
 
 - Rule (owner decision above): a key Release is delivered only when its Press was delivered as a key event. Every app backend tracks pressed keys, as GTK already does with `_mfb_gtkapp_keys_held`, and drops a Release whose Press a line read consumed or that was never delivered.
