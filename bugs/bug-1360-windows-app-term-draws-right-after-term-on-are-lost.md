@@ -56,5 +56,11 @@ run on box 206 through an `/it` scheduled task with `tools/win-screen-capture/ru
   `WM_SIZE` → `emit_term_resize` blank of the bitmap outside the old/new overlap, or the
   window's first show), or never reach it. The cursor bar at (0, 0) shows that `WM_PAINT`
   runs with the TUI surface live.
+- Measured by bs36-agent-c (2026-11-08, box 206, bug-1117 probes, captures at 1-4 s): the loss
+  is intermittent and not limited to draws right after `term::on()`. One program compiled
+  by main (`c0ef47f596`) showed every row in one run and only rows 0-1 or 0-2 in three
+  others; with `os::sleep(1500)` after `term::on()` a run still lost its last rows (row 3's
+  `drawText` and a following `io::write`) while the cursor stood where that `io::write`
+  left it — so the walk ran and its `TextOutW` stamps did not reach the screen.
 - First step: run the program under `mfb dbg` on box 206 (or a `--debug` build that logs)
   with breakpoints on `_mfb_winapp_term_resize` and the `TextOutW` stamps, to see the order.
