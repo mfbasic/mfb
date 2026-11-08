@@ -81,7 +81,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1360   | MED      | Windows `--app`: `term::` draws made right after `term::on()` never show (a 1.5 s sleep after `term::on()` makes them show) |
+| [ ]  | 1360   | MED      | Windows `--app`: `term::` draws are lost because the worker and the UI thread use the memDC at once (worker `TextOutW` returns FALSE; traced 2026-11-08); fix changes the term-backend spec contract and awaits a ruling |
 
 ## Terminal and input
 
