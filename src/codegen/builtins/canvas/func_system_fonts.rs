@@ -219,7 +219,7 @@ END FUNC"#;
 
 #[rustfmt::skip]
 const LOAD_SYSTEM_FONT: &str =
-r#"FUNC __canvas_loadSystemFont(name AS String) AS canvas::Font
+r#"FUNC __canvas_loadSystemFont(name AS String) AS RES canvas::Font
   LET fields AS List OF String = __canvas_systemFontFields()
   MUT found AS Boolean = FALSE
   MUT bestKey AS String = ""

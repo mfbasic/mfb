@@ -483,7 +483,7 @@ fn a_returned_box_is_freed_by_its_caller() {
         "FUNC mkH AS RES Handle\n\
          \x20 RETURN openOne()\n\
          END FUNC\n\
-         FUNC pick(b AS HB) AS Handle\n\
+         FUNC pick(b AS HB) AS RES Handle\n\
          \x20 RETURN b.h\n\
          END FUNC\n\
          FUNC once() AS Integer\n\

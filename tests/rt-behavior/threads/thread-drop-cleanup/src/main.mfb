@@ -45,7 +45,7 @@ FUNC failTrapDrop AS Integer
   END TRAP
 END FUNC
 
-FUNC makeThread AS Thread OF String TO Integer
+FUNC makeThread AS RES Thread OF String TO Integer
   RES t AS Thread OF String TO Integer = thread::start(thread_runtime_workers::waitForCancel, "return", 1, 1)
   RETURN t
 END FUNC

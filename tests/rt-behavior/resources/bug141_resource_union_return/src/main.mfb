@@ -11,7 +11,7 @@ UNION Stream
   tcp::Socket
 END UNION
 
-FUNC openIt() AS Stream
+FUNC openIt() AS RES Stream
   RES s AS Stream = fs::createTempFile()
   RETURN s
 END FUNC

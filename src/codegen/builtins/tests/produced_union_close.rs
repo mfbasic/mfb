@@ -32,7 +32,7 @@ UNION Stream
   tcp::Socket
 END UNION
 
-FUNC openStream() AS Stream
+FUNC openStream() AS RES Stream
   RES f AS fs::File = fs::createTempFile()
   RETURN f
 END FUNC

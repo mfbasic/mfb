@@ -87,7 +87,7 @@ END FUNC
 /// readable, instead of spelling it in loads and compares.
 #[rustfmt::skip]
 const LOAD_FONT: &str =
-r#"FUNC __canvas_loadFont(path AS String) AS canvas::Font
+r#"FUNC __canvas_loadFont(path AS String) AS RES canvas::Font
   LET bytes AS List OF Byte = fs::readBytes(path)
   MUT dir AS Integer = 0
   IF __canvas_isCollection(bytes) THEN
@@ -102,7 +102,7 @@ r#"FUNC __canvas_loadFont(path AS String) AS canvas::Font
   RETURN __canvas_loadFontBytes(path, bytes, dir)
 END FUNC
 
-FUNC __canvas_loadFontBytes(path AS String, bytes AS List OF Byte, dir AS Integer) AS canvas::Font
+FUNC __canvas_loadFontBytes(path AS String, bytes AS List OF Byte, dir AS Integer) AS RES canvas::Font
   LET face AS List OF Byte = __canvas_extractFace(path, bytes, dir)
   IF NOT __canvas_isTrueType(face) THEN
     ' 77050022 is errorCode.ErrBadFontFile. The literal rather than the name because
@@ -143,7 +143,7 @@ END FUNC"#;
 /// a perfectly good font, it is the face that is missing, and the fix is a different name.
 #[rustfmt::skip]
 const LOAD_FONT_NAMED: &str =
-r#"FUNC __canvas_loadFontNamed(path AS String, face AS String) AS canvas::Font
+r#"FUNC __canvas_loadFontNamed(path AS String, face AS String) AS RES canvas::Font
   LET bytes AS List OF Byte = fs::readBytes(path)
   LET faces AS List OF Integer = __canvas_sfntFaces(bytes)
   FOR EACH nameId IN [6, 4]

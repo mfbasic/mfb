@@ -29,8 +29,9 @@ it does not choose it:
 - A resource appears only in `RES` positions — binding, parameter (`RES f AS
   File`), return (`AS RES fs::File`), a collection element or map value
   (`List OF RES fs::File`), and a record field (`handle AS RES fs::File`). In
-  every one of them the marker is required: a **bare** resource in a collection
-  slot or a record field is an error (`TYPE_RESOURCE_REQUIRES_RES`).
+  every one of them the marker is required: a **bare** resource binding (local or
+  top-level), return, collection slot or record field is an error
+  (`TYPE_RESOURCE_REQUIRES_RES`).
 - A `RES` binding may carry a `STATE`, a copyable, defaultable record `TYPE` (§15):
   `RES f AS fs::File STATE FileState = …`.
 

@@ -55,7 +55,7 @@ LET FADE_SECONDS AS Float = 0.35
 LET AT_MENU AS Integer = -1
 LET NO_TARGET AS Integer = -2
 
-FUNC loadFace(file AS String) AS canvas::Font
+FUNC loadFace(file AS String) AS RES canvas::Font
   RETURN canvas::loadFont(os::appResourcePath("fonts/" & file))
 END FUNC
 

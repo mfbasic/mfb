@@ -69,7 +69,7 @@ END FUNC
 /// the image at whatever the packing allows, for no reason but the container.
 #[rustfmt::skip]
 const LOAD_IMAGE: &str =
-r#"FUNC __canvas_loadImage(path AS String) AS canvas::Image
+r#"FUNC __canvas_loadImage(path AS String) AS RES canvas::Image
   LET bytes AS List OF Byte = fs::readBytes(path)
   LET size AS List OF Integer = __canvas_pngSize(bytes)
   IF len(size) < 2 THEN

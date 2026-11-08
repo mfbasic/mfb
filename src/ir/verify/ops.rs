@@ -229,25 +229,20 @@ impl TypeEnv {
                         )
                     );
                     let base_type = resource_base_type(type_);
-                    let base = base_type.name();
                     let is_resource = self.is_resource_or_resource_union(&base_type);
                     if !synthesized_bind && !compiler_default && !name.starts_with('$') {
                         let is_res_declared = self.current_owners.borrow().contains(name.as_str());
-                        if is_resource && !is_res_declared {
-                            self.emit(
-                                "TYPE_RESOURCE_REQUIRES_RES",
+                        self.check_res_marker(
+                            is_res_declared,
+                            &base_type,
+                            |base| {
                                 format!(
                                     "binding `{name}` holds resource `{base}`; bind it with `RES`, not `LET`/`MUT`."
-                                ),
-                            );
-                        } else {
-                            self.check_res_marker(
-                                is_res_declared,
-                                &base_type,
-                                &format!("binding `{name}` is declared `RES`"),
-                                "use `LET`/`MUT`.",
-                            );
-                        }
+                                )
+                            },
+                            &format!("binding `{name}` is declared `RES`"),
+                            "use `LET`/`MUT`.",
+                        );
                     }
                     // A STATE clause names a copyable, defaultable record TYPE
                     // (bug-1013). plan-74 lifted the

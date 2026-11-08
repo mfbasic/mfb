@@ -41,7 +41,7 @@ UNION Stream
   tcp::Socket
 END UNION
 
-FUNC pick(n AS Integer) AS Stream
+FUNC pick(n AS Integer) AS RES Stream
   IF n < 0 THEN
     FAIL error(77070001, \"no stream\")
   END IF

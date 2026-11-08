@@ -333,7 +333,7 @@ fn a_list_of_floated_resource_unions_frees_its_block_and_records() {
 fn a_case_binding_that_leaves_keeps_its_list_from_freeing_the_record() {
     check(
         "case_binding_returned",
-        "FUNC pick(h AS Handle) AS fs::File\n\
+        "FUNC pick(h AS Handle) AS RES fs::File\n\
          \x20 MATCH h\n\
          \x20   CASE fs::File(f)\n\
          \x20     RETURN f\n\

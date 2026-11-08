@@ -65,7 +65,7 @@ FUNC copyF(files AS List OF RES fs::File) AS List OF RES fs::File
   NEXT
   RETURN out
 END FUNC
-FUNC idH(h AS Handle) AS Handle
+FUNC idH(h AS Handle) AS RES Handle
   RETURN h
 END FUNC
 UNION Shape
