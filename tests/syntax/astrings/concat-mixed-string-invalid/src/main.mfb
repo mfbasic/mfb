@@ -1,0 +1,16 @@
+' bug-887: `&` concatenates two Strings or two AttributedStrings; a mix is one
+' located diagnostic at the `&`, the same in either operand order, naming both
+' types and never the internal `#astrings_concat` helper.
+IMPORT astrings
+IMPORT io
+FUNC main AS Integer
+  LET a AS AttributedString = astrings::fromString("ab")
+  LET left = a & "x"
+  LET right = "x" & a
+  LET number = a & 5
+  MUT s AS AttributedString = a
+  s = s & "y"
+  LET both = a & a
+  io::print(toString(left) & toString(right) & toString(number) & toString(s) & toString(both))
+  RETURN 0
+END FUNC

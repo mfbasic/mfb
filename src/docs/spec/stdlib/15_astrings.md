@@ -107,7 +107,17 @@ trimmed on write, removing a covering winner can reveal a lower-start loser.
 
 `AttributedString & AttributedString` concatenates: the text joins and both
 overlays are kept, the right operand's spans shifted by the left's scalar length.
-There is no mixing with `String`.
+There is no mixing with `String`. What `&` is follows from **both** operands, decided
+in one place (`concat_operands`): two Strings make a String, two AttributedStrings
+(an operand of unknown type standing for either) make an AttributedString and route
+to the `__astrings_concat` body, and any other pair — `AttributedString & String` in
+either order, `AttributedString & Integer` — is one `TYPE_BINARY_OPERATOR_MISMATCH`
+located at the `&`, naming both operand types and pointing at `astrings::fromString`.
+The verifier's operand check asks the same function, so the lowering and the
+diagnostic cannot disagree, and `s = s & t` takes the same path. Before bug-887 the
+choice looked at the left operand alone, so `a & "x"` formed the internal call and
+failed with an unlocated message naming `#astrings_concat`.
+[[src/ir/lower/typing.rs:concat_operands]]
 
 ## `toMarkdown`
 
