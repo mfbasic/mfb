@@ -50,7 +50,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 15: 1300, 1094, 850 + 919, 941, 958 - on main (860b6db9f). 1059 traced, not reproduced, stays open (display sleep tested 2026-11-07 with owner consent: not the cause).
 * Phase 16: 1310, 1029, 1031, 1086, 1090, 1103, 960, 972, 997, 1118 - on main (85edcf481; full suite green at c0ef47f59 after 997's test model and bug-1303).
 * **Phase 17 (bug-staging-36, list fixed 2026-11-07):** LOW in table order: 1330, 1331, 1132, 1332, 971, 973, 1117, 1128, 1002,
-  1111. Nothing else joins it.
+  1111. Nothing else joins it. All but 1117 on main (6b2f8c6640; gate green: artifact-gate all 0 diffs, test-accept 1794 passed).
+  1117 lands separately after its own gate.
 * Phase 18 (next): LOW rows in table order after 1111.
 * Later phases: the rest of MED, then LOW, in table order.
 
