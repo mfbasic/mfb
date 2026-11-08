@@ -63,8 +63,8 @@ FUNC main() AS Integer
 END FUNC
 ```"#;
 
-/// plan-146-D: what the repeat measure half leaves for its caller: `byteLen(value)
-/// * times` (every raise this row has already emitted), plus the slots and labels
+/// plan-146-D: what the repeat measure half leaves for its caller: the product
+/// `byteLen(value) * times` (every raise this row has already emitted), plus the slots and labels
 /// the copying path goes on to use — created here so the copying path and the
 /// in-place arm keep one allocation order.
 pub(crate) struct RepeatMeasure {
@@ -153,18 +153,18 @@ pub(crate) fn emit_repeat_fill(
     let src = builder.temporary_vreg();
     let dst = builder.temporary_vreg();
     builder.emit(abi::label(&top));
-    builder.emit(abi::subtract_registers(&chunk, total, written)); // still to write
-    builder.emit(abi::compare_immediate(&chunk, "0"));
+    builder.emit(abi::subtract_registers(chunk, total, written)); // still to write
+    builder.emit(abi::compare_immediate(chunk, "0"));
     builder.emit(abi::branch_le(&done));
-    builder.emit(abi::compare_registers(&chunk, written));
+    builder.emit(abi::compare_registers(chunk, written));
     builder.emit(abi::branch_lt(&whole));
-    builder.emit(abi::move_register(&chunk, written)); // min(written, left)
+    builder.emit(abi::move_register(chunk, written)); // min(written, left)
     builder.emit(abi::label(&whole));
-    builder.emit(abi::load_u64(&src, abi::stack_pointer(), base_slot));
-    builder.emit(abi::add_immediate(&src, &src, 8));
-    builder.emit(abi::add_registers(&dst, &src, written));
-    builder.emit_copy_bytes(&dst, &src, &chunk, &format!("{prefix}_fill_copy"));
-    builder.emit(abi::add_registers(written, written, &chunk));
+    builder.emit(abi::load_u64(src, abi::stack_pointer(), base_slot));
+    builder.emit(abi::add_immediate(src, src, 8));
+    builder.emit(abi::add_registers(dst, src, written));
+    builder.emit_copy_bytes(dst, src, chunk, &format!("{prefix}_fill_copy"));
+    builder.emit(abi::add_registers(written, written, chunk));
     builder.emit(abi::branch(&top));
     builder.emit(abi::label(&done));
 }
@@ -201,7 +201,7 @@ pub(crate) fn lower(
         total,
     } = repeat_measure(builder, value_slot, times_slot)?;
     // allocate total + 9.
-    builder.emit_checked_size_add_immediate(abi::return_register(), &total, 9, &invalid);
+    builder.emit_checked_size_add_immediate(abi::return_register(), total, 9, &invalid);
     builder.emit(abi::move_immediate(abi::c_arg(1), "Integer", "8"));
     builder.emit_arena_alloc_call();
     builder.emit(abi::branch_eq(&alloc_ok));
@@ -209,14 +209,14 @@ pub(crate) fn lower(
     builder.emit(abi::label(&alloc_ok));
     // Capture the allocation result while x1 is unambiguously the call result.
     let result_ptr = builder.allocate_register();
-    builder.emit(abi::move_register(&result_ptr, abi::mfb_return(1)));
+    builder.emit(abi::move_register(result_ptr, abi::mfb_return(1)));
     builder.emit(abi::store_u64(
-        &result_ptr,
+        result_ptr,
         abi::stack_pointer(),
         result_slot,
     ));
-    builder.emit(abi::load_u64(&total, abi::stack_pointer(), total_slot));
-    builder.emit(abi::store_u64(&total, &result_ptr, 0));
+    builder.emit(abi::load_u64(total, abi::stack_pointer(), total_slot));
+    builder.emit(abi::store_u64(total, result_ptr, 0));
 
     // bug-1005: the copy is bounded by the output. The first copy is
     // `min(len, total)` bytes of `value` (none when `times` is 0), and
@@ -225,24 +225,24 @@ pub(crate) fn lower(
     let first_ok = builder.label("strings_repeat_first");
     let src = builder.temporary_vreg();
     let dst = builder.temporary_vreg();
-    builder.emit(abi::load_u64(&val_ptr, abi::stack_pointer(), value_slot));
-    builder.emit(abi::load_u64(&len, &val_ptr, 0));
-    builder.emit(abi::move_register(&first, &len));
-    builder.emit(abi::compare_registers(&first, &total));
+    builder.emit(abi::load_u64(val_ptr, abi::stack_pointer(), value_slot));
+    builder.emit(abi::load_u64(len, val_ptr, 0));
+    builder.emit(abi::move_register(first, len));
+    builder.emit(abi::compare_registers(first, total));
     builder.emit(abi::branch_le(&first_ok));
-    builder.emit(abi::move_register(&first, &total));
+    builder.emit(abi::move_register(first, total));
     builder.emit(abi::label(&first_ok));
-    builder.emit(abi::add_immediate(&src, &val_ptr, 8));
-    builder.emit(abi::add_immediate(&dst, &result_ptr, 8));
-    builder.emit_copy_bytes(&dst, &src, &first, "strings_repeat_first_copy");
+    builder.emit(abi::add_immediate(src, val_ptr, 8));
+    builder.emit(abi::add_immediate(dst, result_ptr, 8));
+    builder.emit_copy_bytes(dst, src, first, "strings_repeat_first_copy");
     emit_repeat_fill(builder, result_slot, &first, &total, "strings_repeat");
     // The terminator after the `total` bytes.
-    builder.emit(abi::load_u64(&dst, abi::stack_pointer(), result_slot));
-    builder.emit(abi::add_registers(&dst, &dst, &total));
-    builder.emit(abi::move_immediate(&src, "Integer", "0"));
-    builder.emit(abi::store_u8(&src, &dst, 8));
+    builder.emit(abi::load_u64(dst, abi::stack_pointer(), result_slot));
+    builder.emit(abi::add_registers(dst, dst, total));
+    builder.emit(abi::move_immediate(src, "Integer", "0"));
+    builder.emit(abi::store_u8(src, dst, 8));
     let result = builder.allocate_register();
-    builder.emit(abi::load_u64(&result, abi::stack_pointer(), result_slot));
+    builder.emit(abi::load_u64(result, abi::stack_pointer(), result_slot));
     let after = builder.label("strings_repeat_after");
     builder.emit(abi::branch(&after));
     builder.emit(abi::label(&invalid));

@@ -502,7 +502,7 @@ impl CodeBuilder<'_> {
                     // far end, so the copy never overwrites a byte it has yet to
                     // read; then the pads go at the front.
                     self.emit_string_move_right(&block, &len, &newlen);
-                    self.emit(abi::add_immediate(&dst, &block, 8));
+                    self.emit(abi::add_immediate(dst, block, 8));
                 }
                 self.emit_pad_copies(&dst, *pad_slot, *pad_len_slot, *pad_count_slot);
             }
@@ -513,9 +513,9 @@ impl CodeBuilder<'_> {
                 let block = self.temporary_vreg();
                 let written = self.temporary_vreg();
                 let newlen = self.temporary_vreg();
-                self.emit(abi::load_u64(&block, abi::stack_pointer(), block_slot));
-                self.emit(abi::load_u64(&written, &block, 0));
-                self.emit(abi::load_u64(&newlen, abi::stack_pointer(), newlen_slot));
+                self.emit(abi::load_u64(block, abi::stack_pointer(), block_slot));
+                self.emit(abi::load_u64(written, block, 0));
+                self.emit(abi::load_u64(newlen, abi::stack_pointer(), newlen_slot));
                 crate::codegen::builtins::strings::func_repeat::emit_repeat_fill(
                     self,
                     block_slot,
