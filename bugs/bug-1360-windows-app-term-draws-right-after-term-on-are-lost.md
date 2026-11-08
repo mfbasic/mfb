@@ -117,3 +117,13 @@ cross-thread user32 call (`ShowWindow`, `UpdateWindow`, `InvalidateRect` would t
 present, as on macOS and GTK; or (b) the macOS/GTK shape: a worker-owned back memDC and a UI-owned front
 one that only the present (`term::sync`/`io::flush`) copies into, under the lock, so `WM_PAINT` never
 touches the worker's DC.
+
+## Ruling (coordinator, 2026-11-08): option (b)
+
+The owner's standing principle (2026-11-07: "all runtime logic should be the same on all targets") settles it:
+the Windows `--app` term surface takes the macOS/GTK shape. The worker draws only into a back surface it owns;
+the UI thread's `WM_PAINT` and resize touch only a front surface; the present (`term::sync`) is the one point
+where the back is copied to the front, under the same handshake the other backends use. No GDI DC is used by two
+threads. The per-draw `invalidate_main` calls go (only the present invalidates). Update `mfb spec app
+term-backend` ("Windows: GDI memDC") to describe the new ownership, in the same words the macOS/GTK sections use
+where the logic is the same. Option (a) (a lock around a shared DC) is rejected: it keeps a Windows-only shape.
