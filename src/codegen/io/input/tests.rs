@@ -232,6 +232,7 @@ impl Emitted {
                         TEXT_NONE => Text::None,
                         other => panic!("text kind {other}"),
                     },
+                    code: field(TOKEN_CODE),
                 })
             }
             other => panic!("status {other}"),

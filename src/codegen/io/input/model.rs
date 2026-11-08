@@ -43,6 +43,8 @@ pub(crate) struct Token {
     pub(crate) mods: u64,
     pub(crate) grapheme: Vec<u8>,
     pub(crate) text: Text,
+    /// A Unicode key from a kitty `CSI … u`: its key number; else 0 (bug-973).
+    pub(crate) code: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +81,7 @@ fn named(consumed: usize, key: KeyName, event: KeyEvent, mods: u64) -> Token {
         } else {
             Text::None
         },
+        code: 0,
     }
 }
 
@@ -101,6 +104,7 @@ fn unicode(consumed: usize, grapheme: Vec<u8>, event: KeyEvent, mods: u64) -> To
         mods,
         grapheme,
         text,
+        code: 0,
     }
 }
 
@@ -374,7 +378,12 @@ fn csi(buf: &[u8], flags: u64) -> Outcome {
                 .get(2)
                 .map(|f| f.iter().flatten().copied().collect())
                 .unwrap_or_default();
-            kitty_token(consumed, code, shifted, &text, event, mods)
+            match kitty_token(consumed, code, shifted, &text, event, mods) {
+                Outcome::Token(token) if token.key == KeyName::Unicode => {
+                    Outcome::Token(Token { code, ..token })
+                }
+                other => other,
+            }
         }
         _ => Outcome::Skip(consumed),
     }

@@ -305,6 +305,14 @@ pub(crate) fn lower_key_reader(
                 abi::compare_immediate(outcome, &OUT_INVALID.to_string()),
                 abi::branch_eq(&next),
             ]);
+            // bug-973: a Release whose Press the program was not given is skipped.
+            crate::codegen::io::input::held::emit_held_key_filter(
+                symbol,
+                state_offset,
+                &next,
+                &mut instructions,
+                &mut vregs,
+            );
             emit_build_key(
                 symbol,
                 state_offset,

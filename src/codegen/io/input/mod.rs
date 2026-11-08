@@ -15,6 +15,7 @@
 pub(crate) mod buffer;
 pub(crate) mod decode;
 pub(crate) mod encode;
+pub(crate) mod held;
 pub(crate) mod keys;
 pub(crate) mod reader;
 
@@ -67,10 +68,18 @@ pub(crate) const INPUT_STATE_SOURCE_OFFSET: usize = 16;
 /// The decoder's token record ([`decode::TOKEN_BYTES`]), where every look-ahead
 /// reader's last token lands.
 pub(crate) const INPUT_STATE_TOKEN_OFFSET: usize = 24;
-/// Byte offset of the buffered bytes. One spare word follows the token record,
-/// so a NUL can always be written after its grapheme — which makes the record's
+/// The keys whose Press `readKey` delivered and whose Release it has not
+/// (bug-973): [`INPUT_HELD_KEYS`] words, each a key name ([`held::key_id`]) or 0
+/// for a free entry. One spare word follows the token record before it, so a NUL
+/// can always be written after the record's grapheme — which makes the record's
 /// `{length, bytes}` pair a complete `String` block.
-pub(crate) const INPUT_STATE_BUF_OFFSET: usize = INPUT_STATE_TOKEN_OFFSET + decode::TOKEN_BYTES + 8;
+pub(crate) const INPUT_STATE_HELD_OFFSET: usize =
+    INPUT_STATE_TOKEN_OFFSET + decode::TOKEN_BYTES + 8;
+/// How many keys can be down at once, as far as `readKey` keeps track: more
+/// than a keyboard reports together (most stop at 6 to 10).
+pub(crate) const INPUT_HELD_KEYS: usize = 16;
+/// Byte offset of the buffered bytes.
+pub(crate) const INPUT_STATE_BUF_OFFSET: usize = INPUT_STATE_HELD_OFFSET + INPUT_HELD_KEYS * 8;
 /// Bytes the buffer holds at most. A decoded token never needs more than a key
 /// sequence (a kitty `CSI … u` with alternates and text is well under 64 bytes)
 /// or one grapheme (capped at [`GRAPHEME_CAP`]); the rest is room for a line a
