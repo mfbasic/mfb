@@ -205,6 +205,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1041   | LOW      | `PRIVATE_SHADOWS_PUBLIC` fires on a legal `PRIVATE`+`PUBLIC` overload set in one file (NEEDS AN OWNER DECISION; item 1, the `#<hash>$r` in a no-match call, no longer reproduces at main `9494e20a3`; with 836) |
 | [ ]  | 1058   | LOW      | `wantsCur(1)` (an Integer to an `fs::File STATE Cur` parameter) reports a second, misleading `TYPE_STATE_MISMATCH` after the argument mismatch |
 | [ ]  | 1062   | LOW      | `TYPE_STATE_MISMATCH` for a bare file given to an imported FUNC value (`LET j = pkg::bump`) has no file and line |
+| [ ]  | 1391   | LOW      | a mismatched `error(...)` call's `TYPE_CALL_ARGUMENT_MISMATCH` says `expected supported overload`: `error` is the one general builtin outside bug-837's accepted-signature table (needs the coordinator's call: the message change is outside bug-837's doc) |
 
 ## Codegen internals
 
