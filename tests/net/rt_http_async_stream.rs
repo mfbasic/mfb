@@ -46,25 +46,34 @@ fn have_python() -> bool {
         .unwrap_or(false)
 }
 
-/// One-shot HTTP/1.1 server: accept one connection, drain the request headers,
-/// reply with a fixed body sent in TWO writes (a small flush, a brief pause, then
-/// the rest) so an async client accumulates `state.raw` across pumps. Prints
-/// `READY` once listening.
+/// One-shot HTTP/1.1 server: serve the first connection that sends an HTTP request,
+/// draining its headers and replying with a fixed body sent in TWO writes (a small
+/// flush, a brief pause, then the rest) so an async client accumulates `state.raw`
+/// across pumps. Prints `READY` once listening.
+///
+/// bug-1303: another local process (a loopback port probe) may connect first. A
+/// connection that closes before sending a request line is not the client: it is
+/// closed and the server accepts again, so the probe can neither take the one reply
+/// nor end the server before the client connects (bug-1240's rule for the tcp fixtures).
 const SERVER_PY: &str = r#"
 import socket, sys, time
 port = int(sys.argv[1])
 srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("127.0.0.1", port))
-srv.listen(1)
+srv.listen(8)
 print("READY", flush=True)
-conn, _ = srv.accept()
-data = b""
-while b"\r\n\r\n" not in data:
-    chunk = conn.recv(4096)
-    if not chunk:
+while True:
+    conn, _ = srv.accept()
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    if data.startswith(b"GET ") and b"\r\n\r\n" in data:
         break
-    data += chunk
+    conn.close()
 body = b"hello-async-stream-BODY"
 head = b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
 conn.sendall(head + body[:5])

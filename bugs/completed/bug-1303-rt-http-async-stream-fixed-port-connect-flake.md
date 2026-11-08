@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Test (flaky; bug-1240 / bug-1290 class)
 
-Status: Open
+Status: Fixed
 Regression Test: the test itself, repeated under load
 
 Found by the coordinator in the full suite on main `85edcf481` (`scripts/test-full.sh 85edcf481`,
@@ -31,3 +31,19 @@ is listening, and the server serves the client's own connection (not the first o
   `srv.accept()`).
 - A fixed port can be taken by another process or a parallel test, and one `accept` can be taken by
   a port probe (the bug-1240 / bug-1290 hazard). Which of these happened here is not measured.
+
+## Cause and fix (coordinator, 2026-11-07)
+
+A second full suite on main `582577cf0` failed the other test in the binary
+(`blocking_read_over_the_async_core_yields_the_same_response`) the same way. `builtins/http.mfb:557` is
+`#http_startExchange`'s `tcp.connect` (found in the `-ir` of a one-line `http::read` program), so the OS
+refused the connection before any client code ran. The server accepted exactly once: a connection that closed
+without a request (a loopback port probe) was served the reply, and the server exited, so the real client was
+refused.
+
+Repro (python, both server scripts, a probe that connects and closes, then a real GET): the old script gives
+the client `[Errno 61] Connection refused`; the new one serves it `HTTP/1.1 200 OK` with the body.
+
+Fix: the server serves only a connection that sends a `GET` request with its headers, closes any other and
+accepts again, with a backlog of 8 (bug-1240's rule for the tcp fixtures). `cargo test --release --test
+rt_http_async_stream`: 2 passed.
