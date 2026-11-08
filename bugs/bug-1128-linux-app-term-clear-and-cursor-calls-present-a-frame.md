@@ -22,3 +22,9 @@ until `term::sync`; the three pages then drop their Linux repaint sentence.
 References:
 
 - Found by the plan-125 B recheck (`term` package), finding 1 (source only).
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: `term::sync` is the one operation that presents a frame (`mfb man term`, `mfb man term sync`), on every backend.
+- Where: `src/target/linux_gtk/app_io.rs:emit_app_term_clear` and `emit_app_term_set_cursor` schedule `TERM_REDRAW_IDLE_SYMBOL` with `g_idle_add`.
+- Fix: delete those two redraw schedules; the change becomes visible at the next `term::sync`. Drop the Linux repaint sentence from the `clear` and cursor man pages. Linux box run.
