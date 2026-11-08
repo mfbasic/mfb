@@ -37,25 +37,17 @@ pub(crate) fn emit_grid_write(
     let t: Reg = vregs.next().into();
     let idx: Reg = vregs.next().into();
     let cell: Reg = vregs.next().into();
-    // plan-70-B width path: codepoint decode + charwidth lookup + wide handling.
-    let cp: Reg = vregs.next().into();
+    // plan-70-B width path: the cluster's width + wide handling.
     let width: Reg = vregs.next().into();
     let sa: Reg = vregs.next().into();
     let sb: Reg = vregs.next().into();
     let trail: Reg = vregs.next().into();
-    // plan-70-B Phase 2 cluster walk + EGC pool.
-    let prop: Reg = vregs.next().into();
-    let state_bc: Reg = vregs.next().into();
-    let state_icb: Reg = vregs.next().into();
+    // The scroll's other three scratch words.
+    let scroll_dst: Reg = vregs.next().into();
+    let scroll_word: Reg = vregs.next().into();
+    let scroll_cnt: Reg = vregs.next().into();
+    // plan-70-B Phase 2 cluster + EGC pool.
     let clen: Reg = vregs.next().into(); // total cluster byte length
-    let pptr: Reg = vregs.next().into(); // peek: pointer at ptr + clen
-    let pb0: Reg = vregs.next().into(); // peek: lead byte
-    let plen: Reg = vregs.next().into(); // peek: scalar byte length
-    let pcp: Reg = vregs.next().into(); // peek: codepoint
-    let pprop: Reg = vregs.next().into(); // peek: property ptr
-    let pbc: Reg = vregs.next().into(); // peek: boundclass
-    let picb: Reg = vregs.next().into(); // peek: indic-conjunct-break
-    let pwidth: Reg = vregs.next().into(); // peek: charwidth
     let sc: Reg = vregs.next().into(); // scratch
     let sd: Reg = vregs.next().into(); // scratch
     let sd2: Reg = vregs.next().into(); // scratch byte
@@ -70,9 +62,9 @@ pub(crate) fn emit_grid_write(
         ncells: sa,
         moved: sb,
         src: trail,
-        dst: prop,
-        word: state_bc,
-        cnt: state_icb,
+        dst: scroll_dst,
+        word: scroll_word,
+        cnt: scroll_cnt,
     };
     let done = format!("{symbol}_gw_done");
     let loop_top = format!("{symbol}_gw_loop");
@@ -86,17 +78,8 @@ pub(crate) fn emit_grid_write(
     let col_ok = format!("{symbol}_gw_colok");
     let row_ok = format!("{symbol}_gw_rowok");
     let nl_ok = format!("{symbol}_gw_nlok");
-    let w_have = format!("{symbol}_gw_whave");
     let wide_edge = format!("{symbol}_gw_wideedge");
     let after_trail = format!("{symbol}_gw_aftertrail");
-    let peek_top = format!("{symbol}_gw_peek");
-    let peek_done = format!("{symbol}_gw_peekdone");
-    let peek_nobreak = format!("{symbol}_gw_peeknb");
-    let peek_l2 = format!("{symbol}_gw_pl2");
-    let peek_l3 = format!("{symbol}_gw_pl3");
-    let peek_clamp = format!("{symbol}_gw_pclamp");
-    let peek_have_len = format!("{symbol}_gw_phlen");
-    let peek_wok = format!("{symbol}_gw_pwok");
     let pool_copy_loop = format!("{symbol}_gw_pcopy");
     let pool_copy_done = format!("{symbol}_gw_pcopydone");
     let store_inline = format!("{symbol}_gw_inline");
@@ -183,137 +166,21 @@ pub(crate) fn emit_grid_write(
         abi::or_registers(glyph, glyph, t),
         abi::label(&cellw),
     ]);
-    // plan-70-B Phase 2: build the whole extended grapheme cluster starting at the
-    // base scalar, then place it width-aware. The base scalar's bytes are already
-    // packed into `glyph` (inline path); `clen` grows as following non-breaking
-    // scalars are folded in, and a multi-scalar cluster is stored in the cell's
-    // pool slot instead. Base scalar: codepoint, then boundclass/icb/charwidth.
-    crate::codegen::string::unicode_props::emit_utf8_codepoint_by_len(
-        &format!("{symbol}_gwd"),
+    // bug-1117: the cluster starting at the base scalar (whose bytes are already
+    // packed into `glyph` for the inline path) and its width, from the one
+    // cell-cluster function every measuring and drawing path calls. A
+    // multi-scalar cluster is stored in the cell's pool slot instead.
+    crate::codegen::term::cluster::emit_cell_cluster_call(
         ptr,
-        len,
-        b0,
-        cp,
-        sa,
-        sb,
-        instrs,
-    );
-    crate::codegen::string::unicode_props::emit_unicode_property_ptr_free(
-        symbol,
-        &format!("{symbol}_gwb"),
-        cp,
-        prop,
+        rem,
+        clen,
+        width,
         sa,
         instrs,
         relocations,
-    );
-    crate::codegen::string::unicode_props::emit_read_boundclass_icb_charwidth_free(
-        prop, state_bc, state_icb, width, sa, instrs,
-    );
-    crate::codegen::string::unicode_props::emit_seed_indic_conjunct_state_free(
-        &format!("{symbol}_gws"),
-        state_icb,
-        instrs,
-    );
-    instrs.push(abi::move_register(clen, len));
-    // Peek: fold following scalars into the cluster while there is no UAX #29
-    // grapheme boundary, capping the cluster at POOL_BYTES_PER_CELL bytes.
-    instrs.push(abi::label(&peek_top));
-    instrs.extend([
-        abi::subtract_registers(sc, rem, clen),
-        abi::compare_immediate(sc, "0"),
-        abi::branch_eq(&peek_done),
-        abi::add_registers(pptr, ptr, clen),
-        abi::load_u8(pb0, pptr, 0),
-        // A newline/CR always ends the cluster (handled by the outer loop next).
-        abi::compare_immediate(pb0, "10"),
-        abi::branch_eq(&peek_done),
-        abi::compare_immediate(pb0, "13"),
-        abi::branch_eq(&peek_done),
-        // UTF-8 length of the peeked scalar, clamped to what remains.
-        abi::move_immediate(plen, "Integer", "1"),
-        abi::compare_immediate(pb0, "128"),
-        abi::branch_lo(&peek_have_len),
-        abi::compare_immediate(pb0, "224"),
-        abi::branch_lo(&peek_l2),
-        abi::compare_immediate(pb0, "240"),
-        abi::branch_lo(&peek_l3),
-        abi::move_immediate(plen, "Integer", "4"),
-        abi::branch(&peek_clamp),
-        abi::label(&peek_l2),
-        abi::move_immediate(plen, "Integer", "2"),
-        abi::branch(&peek_clamp),
-        abi::label(&peek_l3),
-        abi::move_immediate(plen, "Integer", "3"),
-        abi::label(&peek_clamp),
-        abi::compare_registers(plen, sc),
-        abi::branch_ls(&peek_have_len),
-        abi::move_immediate(plen, "Integer", "1"),
-        abi::label(&peek_have_len),
-        // Graceful cap: never let a cluster exceed the pool slot.
-        abi::add_registers(sc, clen, plen),
-        abi::move_immediate(sd, "Integer", &POOL_BYTES_PER_CELL.to_string()),
-        abi::compare_registers(sc, sd),
-        abi::branch_hi(&peek_done),
-    ]);
-    crate::codegen::string::unicode_props::emit_utf8_codepoint_by_len(
-        &format!("{symbol}_gwpd"),
-        pptr,
-        plen,
-        pb0,
-        pcp,
-        sa,
-        sb,
-        instrs,
-    );
-    crate::codegen::string::unicode_props::emit_unicode_property_ptr_free(
         symbol,
-        &format!("{symbol}_gwpl"),
-        pcp,
-        pprop,
-        sa,
-        instrs,
-        relocations,
     );
-    crate::codegen::string::unicode_props::emit_read_boundclass_icb_charwidth_free(
-        pprop, pbc, picb, pwidth, sa, instrs,
-    );
-    crate::codegen::string::unicode_props::emit_grapheme_break_branch_free(
-        &format!("{symbol}_gwpb"),
-        state_bc,
-        state_icb,
-        pbc,
-        picb,
-        &peek_done,
-        &peek_nobreak,
-        instrs,
-    );
-    instrs.push(abi::label(&peek_nobreak));
     instrs.extend([
-        abi::add_registers(clen, clen, plen),
-        // Cluster width = its first non-zero-width scalar's width.
-        abi::compare_immediate(width, "0"),
-        abi::branch_ne(&peek_wok),
-        abi::move_register(width, pwidth),
-        abi::label(&peek_wok),
-    ]);
-    crate::codegen::string::unicode_props::emit_grapheme_state_update_free(
-        &format!("{symbol}_gwps"),
-        state_bc,
-        state_icb,
-        pbc,
-        picb,
-        instrs,
-    );
-    instrs.push(abi::branch(&peek_top));
-    instrs.push(abi::label(&peek_done));
-    instrs.extend([
-        // An all-zero-width cluster (a lone combining mark) still takes one cell
-        // and advances one column.
-        abi::compare_immediate(width, "0"),
-        abi::branch_ne(&w_have),
-        abi::move_immediate(width, "Integer", "1"),
-        abi::label(&w_have),
         // Wrap at the right edge.
         abi::compare_registers(col, cols),
         abi::branch_lo(&wide_edge),

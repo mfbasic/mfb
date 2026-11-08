@@ -414,10 +414,9 @@ bold/underline/fg/bg afterwards, and it needs no new backend code.
 `term::measureText` is the query counterpart to `drawText`: it returns the
 number of grid columns the text occupies without changing any cell, cursor,
 attribute, or presented frame. It accepts `String`, or `AttributedString` when
-`astrings` is imported; attributes do not affect the answer. Its shared grapheme
-walk selects the first non-zero scalar width in each cluster and contributes one
-column for a cluster containing only zero-width scalars, exactly matching grid
-placement. The public ABI function first enforces `app::Mode.Console`, then
+`astrings` is imported; attributes do not affect the answer. It sums the widths
+the shared cell-cluster function (below, "Cell clusters") gives each cluster in
+turn — the function every grid placement uses, so the two cannot disagree. The public ABI function first enforces `app::Mode.Console`, then
 requires an active terminal, raising `ErrWrongMode` before `ErrUnsupported` when
 both conditions are false. Compiler-internal ungated measurement and raw scalar
 width operations serve string padding without granting user source a way around
@@ -462,6 +461,39 @@ cell, lifecycle-free; the cell's glyph field holds a pooled tag); the renderer
 rebuilds the whole cluster from the pool so it composes as one glyph. Width comes
 from the utf8proc `charwidth` field (`(flags>>4)&3`, see
 `01_tables-and-algorithms.md`).
+
+### Cell clusters (bug-1117)
+
+Which bytes make one cell and how many columns it takes is decided in **one
+place** for every target: `_mfb_rt_cell_cluster(ptr, bytesLeft)`, a pure runtime
+function (no I/O, no allocation, no arena state, so an app's UI thread may call it).
+`term::measureText` (and the string padding built on it), the console grid writer
+behind `io::write`/`io::print`, the console `drawText`/`drawGlyph`, and the macOS,
+GTK and Windows writers and positioned draws all call it; none keeps a width table
+read or a cluster rule of its own. It returns, packed in the MFB result register,
+the cluster's UTF-8 byte length (bits 0–15), its column width (bits 16–23) and its
+UTF-16 unit count (bits 32–47, what the macOS and Windows walks advance their
+UTF-16 index by).
+
+- **The cluster** is a base scalar plus each following scalar with no UAX #29
+  grapheme boundary before it (the shared segmentation, `01_tables-and-algorithms.md`),
+  except that a byte below U+0020 never joins one — every surface draws a control
+  character as its own column, so CR LF are two cells — and a cluster stops before
+  the scalar that would take it past 64 bytes (`CLUSTER_MAX_BYTES`, the console
+  pool slot); the rest starts the next cell.
+- **The width** is that of the first scalar with a non-zero `charwidth`, or 1 when
+  every scalar is zero-width. A pair of regional indicators joined by GB12/GB13 (a
+  flag) is one two-column glyph in a terminal though each indicator's own
+  `charwidth` is 1, so the pair is 2; a lone indicator keeps 1.
+
+A surface whose own storage is smaller than the cluster keeps what fits and still
+gives the cell the cluster's width: GTK's 32-byte pool slot keeps the longest
+whole-scalar prefix of a longer cluster. Because the function reads the property
+trie, every build that calls it embeds the base trie (`stage1`/`stage2`/`properties`),
+Windows `--app` builds included.
+[[src/codegen/term/cluster.rs:lower_cell_cluster_helper]]
+[[src/codegen/term/cluster.rs:CLUSTER_MAX_BYTES]]
+[[src/codegen/engine/builder/module_finish.rs:lower_relocation_gated_helpers]]
 
 ### Console shadow-grid header block
 
@@ -793,9 +825,9 @@ off the grid fills its visible part. Present-driven — no redraw request. [[src
 `TV_GLYPH_G`/`X`/`Y`; the IMP stamps that one cell (clamped) with the current
 attributes. `term::drawText` parks the start cell in `TV_TEXT_X`/`Y` and passes the
 text as an NSString `withObject:` argument (built like `mfbWriteString:`); the IMP
-walks the string by composed character sequence, stamping each cluster at the
-running column and advancing it by the cluster's display width, clipping at the
-right edge; a control character takes one column and stamps nothing — without
+walks the string one cell cluster at a time (the shared function, over the
+NSString's `UTF8String`), stamping each cluster at the running column and
+advancing it by the cluster's display width, clipping at the right edge; a control character takes one column and stamps nothing — without
 moving the cursor. Both
 are marshaled (`waitUntilDone:YES`) and present-driven. Control code points are
 skipped so they cannot corrupt the surface. [[src/target/macos_aarch64/app/term_view.rs:emit_term_draw_glyph_helper]] [[src/target/macos_aarch64/app/term_view.rs:emit_term_draw_text_helper]] [[src/target/macos_aarch64/app/app_io.rs:emit_app_draw_text]]
@@ -804,11 +836,14 @@ skipped so they cannot corrupt the surface. [[src/target/macos_aarch64/app/term_
 
 `drawRect:` decodes an astral scalar's surrogate pair as one glyph and rebuilds a
 pooled cluster via `stringWithCharacters:length:` from the cell's EGC pool slot
-(`TV_POOL_OFFSET`, 64 B/cell). `mfbWriteString:` segments graphemes via AppKit
-`rangeOfComposedCharacterSequenceAtIndex:`, looks up the cluster base's utf8proc
-`charwidth`, writes the primary cell plus a `WIDE_TRAIL` for a wide glyph (wrapping
-rather than straddling the right edge), advances `col += width`, and pools a
-multi-scalar cluster (`getCharacters:range:` into the pool slot). The draw helpers
+(`TV_POOL_OFFSET`, 64 B/cell). `mfbWriteString:` and `mfbDrawText:` read the
+NSString's UTF-8 (`UTF8String`, `lengthOfBytesUsingEncoding:`) and ask the shared
+cell-cluster function for each cluster's bytes, width and UTF-16 unit count,
+advancing a byte cursor and the UTF-16 index in step; `mfbWriteString:` writes the
+primary cell plus a `WIDE_TRAIL` for a wide glyph (wrapping rather than straddling
+the right edge), advances `col += width`, and pools a multi-scalar cluster
+(`getCharacters:range:` into the pool slot). `mfbDrawGlyph:` asks the same
+function for its one scalar's width. The draw helpers
 `mfbDrawGlyph:`/`mfbDrawText:` are width/cluster-aware, and box/line/fill clear the
 orphaned half of an overwritten wide glyph. At the right edge the two differ, as on
 the console and GTK: the shared stamp clips a wide cluster in the last column to its
@@ -818,9 +853,9 @@ with one column left and ends the run before it reaches the stamp (bug-1118).
 `drawRect:` clips its painting to the grid (step 2 above), so only the first cell of
 such a glyph shows, as on GTK and Windows (bug-1332).
 [[src/target/macos_aarch64/app/term_view.rs:app_stamp_cluster]] `setFrameSize:` (resize) and
-`term_scroll` carry the pool slots in lockstep with the cells. The whole
-width/table path is gated on `uses_term`, so a non-term app never embeds the
-~1.5 MB utf8proc table.
+`term_scroll` carry the pool slots in lockstep with the cells. The
+cell-cluster calls are gated on `uses_term`, so a non-term app never embeds the
+property trie.
 
 ### `term_scroll` and `term_clear`
 
@@ -966,8 +1001,10 @@ against a cached "monospace 16" `PangoFontDescription`, replacing the Cairo toy
 font API — so CJK/emoji cascade across fonts (no tofu). The cell **width** rides in
 the fg word's free bits 27–28 (`WIDTH_SHIFT`); a wide glyph reserves a
 `GTK_WIDE_TRAIL` (`0xFFFFFFFF`) char sentinel and wraps rather than straddling the
-edge. Multi-scalar clusters fold combining marks into a per-cell length-prefixed
-**EGC pool** slot (`ST_TERM_POOL`, 32 B/cell) rebuilt via `pango_layout_set_text`.
+edge. The writer asks the shared cell-cluster function for each cluster's bytes and
+width; a cluster longer than its base scalar goes to a per-cell length-prefixed
+**EGC pool** slot (`ST_TERM_POOL`, 32 B/cell, its whole-scalar prefix when longer)
+rebuilt via `pango_layout_set_text`.
 Cell metrics come from `pango_layout_get_pixel_extents`; scroll shifts the pool
 with the char/fg/bg arrays and resize is free (fixed stride).
 
@@ -979,8 +1016,8 @@ and clamps a span and is what every line, box edge and fill row is built from;
 `_mfb_gtkapp_term_hline`/`_vline`/`_box`/`_fill` resolve their glyphs from the
 shared `TERM_*_CODEPOINTS` tables at EMIT time (converted to the packed-UTF-8 cell
 form by `pack_codepoint`, so a style can never drift from the console or macOS
-backend), and `_mfb_gtkapp_term_glyph` encodes one scalar and looks its width up
-through the same `charwidth` trie the writer uses. `term::drawText` is
+backend), and `_mfb_gtkapp_term_glyph` encodes one scalar and asks the same
+cell-cluster function for its width. `term::drawText` is
 `_mfb_gtkapp_term_draw_text` — **the write helper's own cluster walk, emitted a
 second time** under `TermWriteMode::DrawText`: absolute start cell, clipped at both
 edges instead of wrapping, control bytes taking a column without stamping, no
@@ -1004,13 +1041,12 @@ supplies CJK from the system fallback (replacing the glyph-less
 `SYSTEM_FIXED_FONT`).
 
 The write path (`emit_app_io_write`) converts UTF-8→UTF-16 once
-(`MultiByteToWideChar`), then iterates UTF-16 units: it decodes an astral
-surrogate pair (drawn as its 2-unit pair = one glyph), computes display width via a
-compact East-Asian-Wide **range check** (`emit_win_wide_width` — the Win64 backend
-has no SCRATCH pool, so utf8proc's two-stage trie is impractical, and a range test
-also keeps the ~1.5 MB table out of every Windows app), and folds trailing
-combining marks (U+0300..U+036F) plus ZWJ sequences into one `TextOutW` so GDI
-composes them. Cursor movement follows the console grid writer's order exactly:
+(`MultiByteToWideChar`), then walks the string one cell cluster at a time: the
+shared cell-cluster function, called on the UTF-8 at a byte cursor, gives the
+cluster's bytes, width and UTF-16 unit count, and one `TextOutW` of those units
+draws it so GDI composes it (bug-1117 replaced this backend's own East-Asian-Wide
+range check and its combining-mark/ZWJ fold, so a Windows app now embeds the base
+property trie like the other targets). Cursor movement follows the console grid writer's order exactly:
 a cursor left past the right edge wraps when the **next** cluster arrives (not
 when the last one is stamped), a width-2 cluster that would straddle the edge
 wraps first, and a cursor below the last row scrolls the surface one row; `\n`
@@ -1023,7 +1059,6 @@ grow by `BitBlt`'s five stack arguments. Until bug-540 this path wrapped eagerly
 scrolled (text past the bottom was stamped below the surface) and `io::print`
 did not end its line on the grid.
 [[src/target/win_x86_64/app/mod.rs:emit_app_io_write]]
-[[src/target/win_x86_64/app/mod.rs:emit_win_wide_width]]
 [[src/target/win_x86_64/app/mod.rs:emit_term_scroll]]
 [[src/target/win_x86_64/app/mod.rs:emit_win_grid_newline]]
 [[src/codegen/term/grid/term_grid/mod.rs:emit_scroll_back]]
@@ -1140,24 +1175,22 @@ handles `\n`/`\r`, and leaves the new cursor in the globals. `DrawText` starts a
 arguments (a row off the surface draws nothing), ends the run at the right edge and
 when a width-2 cluster has only one column left, advances a negative start column
 without stamping, gives a control unit one column and no stamp, and never touches
-the cursor. The UTF-16 conversion, surrogate decode, combining-mark/ZWJ fold, width
-lookup and `TextOutW` of the whole cluster are the same instructions — down to the
+the cursor. The UTF-16 conversion, the cell-cluster call and `TextOutW` of the
+whole cluster are the same instructions — down to the
 stack slots (`WALK_*`) — in both bodies. The emitted `rsp` offsets of those slots
 differ by one constant per body: the frame finalizer shifts each function's scratch
 above its own outgoing-argument and callee-save area, and `io::write`'s headless
 write loop keeps two values in callee-saved registers. [[src/codegen/engine/util/vreg_frame.rs:finalize_frame]] Every label the walk emits carries its
-specialization's prefix (`term_*`/`ww_*` for `Write`, the spellings that walk always
-had, and `dt_*`/`dt_ww_*` for `DrawText`); labels are function-scoped, and each
+specialization's prefix (`term_*` for `Write`, the spelling that walk always had,
+and `dt_*` for `DrawText`); labels are function-scoped, and each
 member emits the walk once. Until bug-540 `emit_term_draw_text_at` carried its own
 walk over UTF-16 units, so `io::write` and `term::drawText` disagreed about the same
 string on this one backend.
 [[src/target/win_x86_64/app/mod.rs:emit_win_term_cluster_walk]]
 [[src/target/win_x86_64/app/mod.rs:WinTermWriteMode]]
 
-The walk's cluster rule is this backend's own approximation, not UAX #29: it folds
-combining marks in U+0300..U+036F and a ZWJ plus the scalar it joins. A mark outside
-that block (U+20D0.., U+FE0F) is its own cluster, on `io::write` and `term::drawText`
-alike.
+The walk's clusters are the shared function's (UAX #29, above), the same on
+`io::write`, `term::drawText` and every other target.
 
 ## See Also
 

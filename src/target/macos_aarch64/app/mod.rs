@@ -227,12 +227,11 @@ const SEL_KEY_DOWN: (&str, &str) = ("_mfb_macapp_sel_keyDown", "keyDown:");
 const SEL_CHARACTERS: (&str, &str) = ("_mfb_macapp_sel_characters", "characters");
 const SEL_LENGTH: (&str, &str) = ("_mfb_macapp_sel_length", "length");
 const SEL_CHAR_AT_INDEX: (&str, &str) = ("_mfb_macapp_sel_characterAtIndex", "characterAtIndex:");
-// plan-70-D Phase 2: AppKit's own extended-grapheme-cluster segmentation. Returns
-// the NSRange of the composed character sequence (grapheme cluster) at an index —
-// groups a base + combining marks and emoji ZWJ sequences into one cluster.
-const SEL_RANGE_COMPOSED: (&str, &str) = (
-    "_mfb_macapp_sel_rangeOfComposedCharacterSequenceAtIndex",
-    "rangeOfComposedCharacterSequenceAtIndex:",
+// bug-1117: a TermView text walk reads the NSString's UTF-8 (`UTF8String`) and its
+// byte count, the form the shared cell-cluster function segments.
+const SEL_LENGTH_OF_BYTES: (&str, &str) = (
+    "_mfb_macapp_sel_lengthOfBytesUsingEncoding",
+    "lengthOfBytesUsingEncoding:",
 );
 // Copy a range of UTF-16 units into a caller buffer (for pooling a cluster).
 const SEL_GET_CHARACTERS: (&str, &str) =
@@ -745,7 +744,7 @@ const CELL_FG_OFFSET: usize = 4; // u32 packed r|g<<8|b<<16
 const CELL_BG_OFFSET: usize = 8; // u32 packed r|g<<8|b<<16
 const CELL_BOLD_OFFSET: usize = 12; // u8
 const CELL_UNDERLINE_OFFSET: usize = 13; // u8
-                                         // plan-70-D: display width (0/1/2) of the cell's scalar, from A's charwidth table.
+                                         // plan-70-D: display width (0/1/2) of the cell's cluster (the cell-cluster function).
 const CELL_WIDTH_OFFSET: usize = 14; // u8
                                      // A wide scalar occupies its primary cell (width 2) plus this wide-trailing
                                      // sentinel in the next column; drawRect skips it. 0xFFFF_FFFF is not a valid
@@ -1231,7 +1230,7 @@ pub(crate) fn app_mode_data_objects(
         SEL_CHARACTERS,
         SEL_LENGTH,
         SEL_CHAR_AT_INDEX,
-        SEL_RANGE_COMPOSED,
+        SEL_LENGTH_OF_BYTES,
         SEL_GET_CHARACTERS,
         SEL_APPEND_STRING,
         SEL_SET_STRING,

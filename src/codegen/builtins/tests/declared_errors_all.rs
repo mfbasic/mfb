@@ -335,9 +335,19 @@ const IO_RAISES_NOTHING: &[(&str, &str)] = &[
         "decodes buffered bytes into a scalar/grapheme/key value; no raise_error site",
     ),
     (
+        "_mfb_rt_cell_cluster",
+        "bug-1117: a pure segmentation/width query over bytes the caller owns; no \
+         raise_error site",
+    ),
+    (
         "_mfb_rt_stdin_next_byte",
         "returns an EOF/ErrInvalidContext status the caller raises off, per its own \
          doc comment; no raise_error site of its own",
+    ),
+    (
+        "_mfb_rt_cell_cluster",
+        "bug-1117: a pure segmentation/width query over bytes the caller owns; no \
+         raise_error site",
     ),
 ];
 
@@ -395,6 +405,11 @@ const TERM_RAISES_NOTHING: &[(&str, &str)] = &[
         "_mfb_rt_stdin_next_byte",
         "returns an EOF/ErrInvalidContext status the caller raises off, per its own \
          doc comment; no raise_error site of its own",
+    ),
+    (
+        "_mfb_rt_cell_cluster",
+        "bug-1117: a pure segmentation/width query over bytes the caller owns; no \
+         raise_error site",
     ),
 ];
 

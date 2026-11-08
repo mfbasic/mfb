@@ -25,10 +25,12 @@ The compile-time and runtime paths use the data as follows:
   [[src/codegen/builtins/strings/func_graphemes.rs:lower]]
 - **Terminal measurement.** `term::measureText` always executes its runtime
   function, even for a statically known string, so its presentation-mode and
-  active-terminal gates cannot be folded away. Its grapheme walk reads the same
-  packed property trie as terminal drawing.
+  active-terminal gates cannot be folded away. It sums the widths of the one
+  cell-cluster function every terminal surface draws with (`mfb spec app
+  term-backend`, "Cell clusters"), which reads the packed property trie.
   [[src/codegen/builtins/term/func_measure_text.rs:lower_measure_text]]
   [[src/codegen/builtins/term/func_measure_text.rs:measure_text_of]]
+  [[src/codegen/term/cluster.rs:lower_cell_cluster_helper]]
 - **Runtime tables.** When the argument is dynamic, the compiler emits code that
   uses the algorithms below against the embedded tables: a two-stage lookup for
   packed properties, binary search for mappings and category/Script ranges, and

@@ -81,7 +81,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1117   | LOW      | a flag emoji measures and draws as one terminal cell; terminals show it as two |
 
 ## Collections
 

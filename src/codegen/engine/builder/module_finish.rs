@@ -285,6 +285,18 @@ pub(crate) fn lower_relocation_gated_helpers(
             code_functions.push(lower());
         }
     }
+    // bug-1117: the one terminal-cell cluster function, called by `term::measureText`
+    // (and the string padding built on it), the console grid writer and draws, and
+    // every `--app` term surface. Emitted when some lowered function calls it.
+    let uses_cell_cluster = code_functions.iter().any(|function| {
+        function
+            .relocations
+            .iter()
+            .any(|relocation| relocation.to == crate::codegen::term::cluster::CELL_CLUSTER_SYMBOL)
+    });
+    if uses_cell_cluster {
+        code_functions.push(crate::codegen::term::cluster::lower_cell_cluster_helper());
+    }
     // plan-118-D: one `construct.T` per record type the census qualified, gated
     // on the relocation like every other internal `bl` target — a type can
     // qualify on site count and still have every site fold away.

@@ -2,6 +2,10 @@
 //! emitters, cell-geometry helpers, and idle show/hide/redraw (plan-11 split).
 
 use super::*;
+use crate::codegen::string::unicode_props::{UTF8_CONTINUATION_MASK, UTF8_CONTINUATION_TAG};
+use crate::codegen::term::cluster::{
+    CELL_CLUSTER_SYMBOL, CLUSTER_FIELD_MASK, CLUSTER_WIDTH_MASK, CLUSTER_WIDTH_SHIFT,
+};
 
 /// Decode the UTF-8 code point at `ptr` (= `&text[index]`), whose lead byte is
 /// already in `glyph` (bug-203).
@@ -54,205 +58,70 @@ fn emit_utf8_decode_at(asm: &mut Asm, glyph: Reg, ptr: Reg, len: Reg, index: Reg
     asm.push(abi::label("u8_pack_done"));
 }
 
-/// plan-70-E: `out` = display width (1 or 2) of the grapheme whose UTF-8 bytes are
-/// packed little-endian in `packed` (the char-cell form) with byte length `len`.
-/// First decodes the Unicode scalar from those bytes, then looks up A's charwidth via
-/// the two-stage property trie (`(flags@16 >> 4) & 3`, width 0 folded to 1). Uses
-/// `s1`/`s2`/`s3` as scratch and does not clobber `packed`/`len`; `tag` makes the
-/// internal labels unique. The `_mfb_unicode_*` relocations these `local_address`
-/// loads emit make the shared build embed the ~1.5 MB property table — call ONLY when
-/// the app uses `term::` (the writer gates on `uses_term`).
-fn emit_gtk_charwidth(
-    asm: &mut Asm,
-    packed: Reg,
-    len: Reg,
-    out: Reg,
-    s1: Reg,
-    s2: Reg,
-    s3: Reg,
-    tag: &str,
-) {
-    use crate::codegen::error::constants::UNICODE_PROPERTIES_SYMBOL;
-    use crate::codegen::error::constants::UNICODE_STAGE1_SYMBOL;
-    use crate::codegen::error::constants::UNICODE_STAGE2_SYMBOL;
-    let n2 = format!("{tag}_n2");
-    let n3 = format!("{tag}_n3");
-    let n4 = format!("{tag}_n4");
-    let sdone = format!("{tag}_sdone");
-    let lookup = format!("{tag}_lk");
-    let done = format!("{tag}_done");
-    // --- decode the scalar from the packed UTF-8 bytes into `out` ---
-    // b0=packed&0xFF, b1=(packed>>8)&0x3F, b2=(packed>>16)&0x3F, b3=(packed>>24)&0x3F.
-    asm.push(abi::compare_immediate(len, "1"));
-    asm.push(abi::branch_ne(&n2));
-    asm.push(abi::move_immediate(s1, "Integer", "127"));
-    asm.push(abi::and_registers(out, packed, s1)); // ASCII
-    asm.push(abi::branch(&sdone));
-    asm.push(abi::label(&n2));
-    asm.push(abi::compare_immediate(len, "2"));
-    asm.push(abi::branch_ne(&n3));
-    asm.push(abi::move_immediate(s1, "Integer", "31"));
-    asm.push(abi::and_registers(out, packed, s1)); // b0 & 0x1F
-    asm.push(abi::shift_left_immediate(out, out, 6));
-    asm.push(abi::shift_right_immediate(s2, packed, 8));
-    asm.push(abi::move_immediate(s1, "Integer", "63"));
-    asm.push(abi::and_registers(s2, s2, s1)); // b1 & 0x3F
-    asm.push(abi::or_registers(out, out, s2));
-    asm.push(abi::branch(&sdone));
-    asm.push(abi::label(&n3));
-    asm.push(abi::compare_immediate(len, "3"));
-    asm.push(abi::branch_ne(&n4));
-    asm.push(abi::move_immediate(s1, "Integer", "15"));
-    asm.push(abi::and_registers(out, packed, s1)); // b0 & 0x0F
-    asm.push(abi::shift_left_immediate(out, out, 12));
-    asm.push(abi::move_immediate(s1, "Integer", "63"));
-    asm.push(abi::shift_right_immediate(s2, packed, 8));
-    asm.push(abi::and_registers(s2, s2, s1));
-    asm.push(abi::shift_left_immediate(s2, s2, 6));
-    asm.push(abi::or_registers(out, out, s2));
-    asm.push(abi::shift_right_immediate(s2, packed, 16));
-    asm.push(abi::and_registers(s2, s2, s1));
-    asm.push(abi::or_registers(out, out, s2));
-    asm.push(abi::branch(&sdone));
-    asm.push(abi::label(&n4));
-    // len 4 (or any other): b0 & 0x07.
-    asm.push(abi::move_immediate(s1, "Integer", "7"));
-    asm.push(abi::and_registers(out, packed, s1));
-    asm.push(abi::shift_left_immediate(out, out, 18));
-    asm.push(abi::move_immediate(s1, "Integer", "63"));
-    asm.push(abi::shift_right_immediate(s2, packed, 8));
-    asm.push(abi::and_registers(s2, s2, s1));
-    asm.push(abi::shift_left_immediate(s2, s2, 12));
-    asm.push(abi::or_registers(out, out, s2));
-    asm.push(abi::shift_right_immediate(s2, packed, 16));
-    asm.push(abi::and_registers(s2, s2, s1));
-    asm.push(abi::shift_left_immediate(s2, s2, 6));
-    asm.push(abi::or_registers(out, out, s2));
-    asm.push(abi::shift_right_immediate(s2, packed, 24));
-    asm.push(abi::and_registers(s2, s2, s1));
-    asm.push(abi::or_registers(out, out, s2));
-    asm.push(abi::label(&sdone));
-    // --- two-stage trie lookup: `out` (scalar) -> width ---
-    asm.push(abi::move_immediate(s1, "Integer", "1114112")); // 0x110000
-    asm.push(abi::compare_registers(out, s1));
-    asm.push(abi::branch_lt(&lookup));
-    asm.push(abi::move_immediate(out, "Integer", "1"));
-    asm.push(abi::branch(&done));
-    asm.push(abi::label(&lookup));
-    asm.push(abi::shift_right_immediate(s1, out, 8));
-    asm.push(abi::shift_left_immediate(s1, s1, 1));
-    asm.local_address(s2, UNICODE_STAGE1_SYMBOL);
-    asm.push(abi::add_registers(s2, s2, s1));
-    asm.push(abi::load_u16(s1, s2, 0));
-    asm.push(abi::move_immediate(s3, "Integer", "255"));
-    asm.push(abi::and_registers(s3, out, s3));
-    asm.push(abi::add_registers(s1, s1, s3));
-    asm.push(abi::shift_left_immediate(s1, s1, 1));
-    asm.local_address(s2, UNICODE_STAGE2_SYMBOL);
-    asm.push(abi::add_registers(s2, s2, s1));
-    asm.push(abi::load_u16(s1, s2, 0));
-    // Property record: 6 live u16 fields = 12 bytes, flags @ offset 6 (plan-77 U1
-    // repacked it from 24 bytes / flags @ 16). Must match the shared reader's
-    // UNICODE_PROPERTY_OFFSET_FLAGS in target/shared/code/private/unicode.rs.
-    asm.push(abi::move_immediate(s3, "Integer", "12")); // property record size
-    asm.push(abi::multiply_registers(s1, s1, s3));
-    asm.local_address(s2, UNICODE_PROPERTIES_SYMBOL);
-    asm.push(abi::add_registers(s2, s2, s1));
-    asm.push(abi::load_u16(out, s2, 6)); // flags @ 6
-    asm.push(abi::shift_right_immediate(out, out, 4));
-    asm.push(abi::move_immediate(s3, "Integer", "3"));
-    asm.push(abi::and_registers(out, out, s3)); // (flags>>4)&3 -> raw width 0/1/2
-    asm.push(abi::label(&done));
-    // NOTE: width 0 (a combining mark / zero-width scalar) is returned raw; the
-    // writer folds it into the previous cell's EGC pool (plan-70-E Phase 3), or, if
-    // there is no base to attach to, treats it as a lone width-1 cell.
-}
-
-/// plan-70-E Phase 3: fold a combining mark (UTF-8 bytes packed LE in `mark`, length
-/// `marklen`) into the previous base cell's EGC pool slot. `charoff` is the base
-/// cell's byte offset into the CHAR array (`idx*4`); the parallel pool slot is at
-/// `idx*32 == charoff*8`. The slot is length-prefixed: `pool[0]` = total byte length,
-/// `pool[1..]` = the cluster's UTF-8 bytes. On the first mark the base's own bytes seed
-/// the slot and its CHAR word becomes `GTK_POOL_TAG`; a cluster that would exceed the
-/// slot drops the tail (rare, long ZWJ). Uses caller-saved x11-x17; preserves
-/// `mark`/`marklen`/`charoff` and the callee-saved loop registers.
-fn emit_gtk_pool_append(asm: &mut Asm, charoff: Reg, mark: Reg, marklen: Reg, tag: &str) {
-    let pooled = format!("{tag}_pooled");
-    let bl = format!("{tag}_bl");
-    let write = format!("{tag}_write");
-    let skip = format!("{tag}_skip");
-    // pool slot addr (x11) = ST_TERM_POOL + charoff*8; base char addr (x12).
-    asm.state_array(abi::SCRATCH[2], ST_TERM_POOL);
-    asm.push(abi::shift_left_immediate(abi::SCRATCH[8], charoff, 3));
-    asm.push(abi::add_registers(
+/// bug-1117: store a multi-scalar cluster into the cell's EGC pool slot. Runs right
+/// after the write path stamped the cell at `idx*4` (`SCRATCH[4]`) of the CHAR array
+/// (`LOCAL[5]`): when the cluster (`LOCAL[0]` bytes at `LOCAL[4] + LOCAL[2]`) is
+/// longer than its base scalar (the length parked at `sp + off_baselen`), its bytes
+/// go to the slot at `ST_TERM_POOL + idx*32` — `pool[0]` = the stored length,
+/// `pool[1..]` = the bytes — and the CHAR word becomes `GTK_POOL_TAG`, which the
+/// draw rebuilds the cluster from. The slot holds `GTK_POOL_BYTES - 1` bytes, so a
+/// longer cluster keeps its whole-scalar prefix that fits: the cell (and its width)
+/// is still the one cluster. Uses the caller-saved scratch except `SCRATCH[4]`
+/// (the trail stamp reads it) and `SCRATCH[6]` (the width).
+fn emit_gtk_pool_cluster(asm: &mut Asm, off_baselen: usize) {
+    let (slot, n, src, j, t, byte) = (
         abi::SCRATCH[2],
-        abi::SCRATCH[2],
-        abi::SCRATCH[8],
-    ));
-    asm.state_array(abi::SCRATCH[3], ST_TERM_CHARS);
-    asm.push(abi::add_registers(
         abi::SCRATCH[3],
-        abi::SCRATCH[3],
-        charoff,
-    ));
-    asm.push(abi::load_u32(abi::SCRATCH[4], abi::SCRATCH[3], 0)); // base word (packed bytes OR POOL_TAG)
-    asm.push(abi::move_immediate(
         abi::SCRATCH[5],
-        "Integer",
-        GTK_POOL_TAG,
-    ));
-    asm.push(abi::compare_registers(abi::SCRATCH[4], abi::SCRATCH[5]));
-    asm.push(abi::branch_eq(&pooled));
-    // First mark: seed the slot with the base's UTF-8 bytes. blen from the lead byte.
-    asm.push(abi::move_immediate(abi::SCRATCH[5], "Integer", "255"));
-    asm.push(abi::and_registers(
-        abi::SCRATCH[6],
-        abi::SCRATCH[4],
-        abi::SCRATCH[5],
-    )); // lead byte
-    asm.push(abi::move_immediate(abi::SCRATCH[8], "Integer", "1"));
-    asm.push(abi::compare_immediate(abi::SCRATCH[6], "192"));
-    asm.push(abi::branch_lt(&bl));
-    asm.push(abi::move_immediate(abi::SCRATCH[8], "Integer", "2"));
-    asm.push(abi::compare_immediate(abi::SCRATCH[6], "224"));
-    asm.push(abi::branch_lt(&bl));
-    asm.push(abi::move_immediate(abi::SCRATCH[8], "Integer", "3"));
-    asm.push(abi::compare_immediate(abi::SCRATCH[6], "240"));
-    asm.push(abi::branch_lt(&bl));
-    asm.push(abi::move_immediate(abi::SCRATCH[8], "Integer", "4"));
-    asm.push(abi::label(&bl));
-    // base bytes at pool[1..] — via an address register (offset 1 is an unaligned u32).
-    asm.push(abi::add_immediate(abi::SCRATCH[6], abi::SCRATCH[2], 1));
-    asm.push(abi::store_u32(abi::SCRATCH[4], abi::SCRATCH[6], 0));
-    asm.push(abi::store_u8(abi::SCRATCH[8], abi::SCRATCH[2], 0)); // pool[0] = blen
-    asm.push(abi::move_immediate(
-        abi::SCRATCH[5],
-        "Integer",
-        GTK_POOL_TAG,
-    ));
-    asm.push(abi::store_u32(abi::SCRATCH[5], abi::SCRATCH[3], 0)); // CHAR = POOL_TAG
-    asm.push(abi::branch(&write));
-    asm.push(abi::label(&pooled));
-    asm.push(abi::load_u8(abi::SCRATCH[8], abi::SCRATCH[2], 0)); // current length
-    asm.push(abi::label(&write));
-    // Guard the 4-byte store against the 32-byte slot end (curlen <= 27 leaves room).
-    asm.push(abi::compare_immediate(abi::SCRATCH[8], "27"));
-    asm.push(abi::branch_gt(&skip));
-    // write pos = pool + 1 + curlen; store the mark's ≤4 bytes; pool[0] += marklen.
-    asm.push(abi::add_immediate(abi::SCRATCH[4], abi::SCRATCH[2], 1));
-    asm.push(abi::add_registers(
-        abi::SCRATCH[4],
-        abi::SCRATCH[4],
+        abi::SCRATCH[7],
         abi::SCRATCH[8],
+        abi::SCRATCH[1],
+    );
+    asm.push(abi::load_u64(
+        abi::SCRATCH[0],
+        abi::stack_pointer(),
+        off_baselen,
     ));
-    asm.push(abi::store_u32(mark, abi::SCRATCH[4], 0));
-    asm.push(abi::add_registers(
-        abi::SCRATCH[5],
-        abi::SCRATCH[8],
-        marklen,
-    ));
-    asm.push(abi::store_u8(abi::SCRATCH[5], abi::SCRATCH[2], 0));
-    asm.push(abi::label(&skip));
+    asm.push(abi::compare_registers(abi::LOCAL[0], abi::SCRATCH[0]));
+    asm.push(abi::branch_eq("tw_pool_done"));
+    asm.state_array(slot, ST_TERM_POOL);
+    asm.push(abi::shift_left_immediate(t, abi::SCRATCH[4], 3)); // idx*32
+    asm.push(abi::add_registers(slot, slot, t));
+    asm.push(abi::add_registers(src, abi::LOCAL[4], abi::LOCAL[2]));
+    // n = min(cluster length, slot room), then back to a scalar boundary.
+    let room = GTK_POOL_BYTES - 1;
+    asm.push(abi::move_register(n, abi::LOCAL[0]));
+    asm.push(abi::compare_immediate(n, &room.to_string()));
+    asm.push(abi::branch_ls("tw_pool_trim"));
+    asm.push(abi::move_immediate(n, "Integer", &room.to_string()));
+    asm.push(abi::label("tw_pool_trim"));
+    asm.push(abi::compare_registers(n, abi::LOCAL[0]));
+    asm.push(abi::branch_ge("tw_pool_copy"));
+    asm.push(abi::add_registers(t, src, n));
+    asm.push(abi::load_u8(byte, t, 0));
+    asm.push(abi::move_immediate(t, "Integer", UTF8_CONTINUATION_MASK));
+    asm.push(abi::and_registers(byte, byte, t));
+    asm.push(abi::compare_immediate(byte, UTF8_CONTINUATION_TAG));
+    asm.push(abi::branch_ne("tw_pool_copy"));
+    asm.push(abi::subtract_immediate(n, n, 1));
+    asm.push(abi::branch("tw_pool_trim"));
+    asm.push(abi::label("tw_pool_copy"));
+    asm.push(abi::store_u8(n, slot, 0));
+    asm.push(abi::move_immediate(j, "Integer", "0"));
+    asm.push(abi::label("tw_pool_loop"));
+    asm.push(abi::compare_registers(j, n));
+    asm.push(abi::branch_ge("tw_pool_tag"));
+    asm.push(abi::add_registers(t, src, j));
+    asm.push(abi::load_u8(byte, t, 0));
+    asm.push(abi::add_registers(t, slot, j));
+    asm.push(abi::store_u8(byte, t, 1));
+    asm.push(abi::add_immediate(j, j, 1));
+    asm.push(abi::branch("tw_pool_loop"));
+    asm.push(abi::label("tw_pool_tag"));
+    asm.push(abi::add_registers(t, abi::LOCAL[5], abi::SCRATCH[4]));
+    asm.push(abi::move_immediate(byte, "Integer", GTK_POOL_TAG));
+    asm.push(abi::store_u32(byte, t, 0));
+    asm.push(abi::label("tw_pool_done"));
 }
 
 /// Emit `cairo_set_source_rgb(cr, r/255, g/255, b/255)` from a packed RGB value in
@@ -1221,8 +1090,8 @@ pub(super) fn emit_term_resize_helper() -> Result<CodeFunction, String> {
 /// | bottom of the grid | scrolls up | unreachable (one row) |
 /// | on return | commits the cursor | leaves the cursor untouched |
 ///
-/// Everything else — the UTF-8 decode, the `charwidth` lookup, the combining-mark
-/// fold into the EGC pool, the `GTK_WIDE_TRAIL` sentinel, the fg/bg/bold/underline/
+/// Everything else — the UTF-8 decode, the cell-cluster call (bug-1117), the EGC pool
+/// store, the `GTK_WIDE_TRAIL` sentinel, the fg/bg/bold/underline/
 /// width packing — is literally the same emitted code, which is the point: a second
 /// hand-written walk for `drawText` is how the two would silently start disagreeing
 /// about the same string.
@@ -1253,8 +1122,8 @@ pub(super) enum TermWriteMode {
 /// bug-539: the same body is emitted a second time, specialized as
 /// [`TermWriteMode::DrawText`], to serve `term::drawText`. The two differ only in
 /// where the run starts and what happens at an edge — everything that decides how a
-/// string becomes cells (the UTF-8 decode, the `charwidth` lookup, the combining-mark
-/// fold into the EGC pool, the wide-cell sentinel, the attribute packing) is shared
+/// string becomes cells (the UTF-8 decode, the cell-cluster call, the EGC pool store,
+/// the wide-cell sentinel, the attribute packing) is shared
 /// verbatim, which is what keeps `io::write` and `term::drawText` from disagreeing
 /// about the same string. Specialized at EMIT time, not by a runtime flag, so the
 /// `Write` body stays byte-identical.
@@ -1280,9 +1149,9 @@ pub(super) fn emit_term_write_helper(
     let frame = 128;
     let (off_fgval, off_bgval) = (80usize, 88usize);
     let (off_glyph, off_width) = (104usize, 112usize);
-    // plan-70-E Phase 3: byte offset (idx*4) of the last base cell written, or -1 —
-    // a following combining mark (width 0) folds into its pool slot.
-    let off_lastbase = 120usize;
+    // bug-1117: the base scalar's byte length, against which the cluster's own
+    // length (`LOCAL[0]` once the cell-cluster function answered) says "pooled".
+    let off_baselen = 120usize;
     asm.push(abi::label("entry"));
     asm.push(abi::subtract_stack(frame));
     asm.push(abi::store_u64(
@@ -1374,14 +1243,6 @@ pub(super) fn emit_term_write_helper(
         off_bgval,
     ));
     asm.push(abi::move_immediate(abi::LOCAL[2], "Integer", "0")); // i
-                                                                  // plan-70-E Phase 3: last base cell = none (-1) — a combining mark folds into it.
-    asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "0"));
-    asm.push(abi::bitwise_not(abi::SCRATCH[0], abi::SCRATCH[0])); // -1
-    asm.push(abi::store_u64(
-        abi::SCRATCH[0],
-        abi::stack_pointer(),
-        off_lastbase,
-    ));
 
     asm.push(abi::label("tw_loop"));
     asm.push(abi::compare_registers(abi::LOCAL[2], abi::LOCAL[3]));
@@ -1445,42 +1306,64 @@ pub(super) fn emit_term_write_helper(
         asm.push(abi::branch_ls("tw_control_scalar"));
         asm.push(abi::label("tw_not_c1"));
     }
-    // plan-70-E: display width (0/1/2 -> 1/1/2) of this scalar, in x15. Gated on
-    // uses_term so a non-term GTK app never references the property table.
+    // bug-1117: the cluster starting at this scalar, and its width (x15), from the
+    // shared cell-cluster function every measuring and drawing path calls. Gated on
+    // uses_term so a non-term GTK app never references the property table: there a
+    // scalar is a width-1 cell. `LOCAL[0]` becomes the cluster's byte length (what
+    // `tw_next` advances by); the base scalar's own length is parked at
+    // `off_baselen`, and a cluster longer than it is pooled when it is stamped.
     if uses_term {
-        emit_gtk_charwidth(
-            &mut asm,
+        asm.push(abi::store_u64(
             abi::SCRATCH[1],
+            abi::stack_pointer(),
+            off_glyph,
+        ));
+        asm.push(abi::store_u64(
             abi::LOCAL[0],
+            abi::stack_pointer(),
+            off_baselen,
+        ));
+        asm.push(abi::add_registers(
+            abi::c_arg(0),
+            abi::LOCAL[4],
+            abi::LOCAL[2],
+        ));
+        asm.push(abi::subtract_registers(
+            abi::c_arg(1),
+            abi::LOCAL[3],
+            abi::LOCAL[2],
+        ));
+        asm.call_internal(CELL_CLUSTER_SYMBOL);
+        asm.push(abi::move_immediate(
+            abi::SCRATCH[7],
+            "Integer",
+            CLUSTER_FIELD_MASK,
+        ));
+        asm.push(abi::and_registers(
+            abi::LOCAL[0],
+            abi::c_arg(0),
+            abi::SCRATCH[7],
+        ));
+        asm.push(abi::shift_right_immediate(
+            abi::SCRATCH[6],
+            abi::c_arg(0),
+            CLUSTER_WIDTH_SHIFT,
+        ));
+        asm.push(abi::move_immediate(
+            abi::SCRATCH[7],
+            "Integer",
+            CLUSTER_WIDTH_MASK,
+        ));
+        asm.push(abi::and_registers(
+            abi::SCRATCH[6],
             abi::SCRATCH[6],
             abi::SCRATCH[7],
-            abi::SCRATCH[8],
-            abi::SCRATCH[5],
-            "tw_cw",
-        );
-        // plan-70-E Phase 3: width 0 = combining mark. Fold it into the previous base
-        // cell's EGC pool (so Pango composes the cluster), advancing i but not the
-        // column. With no base to attach to, fall through as a lone width-1 cell.
-        asm.push(abi::compare_immediate(abi::SCRATCH[6], "0"));
-        asm.push(abi::branch_ne("tw_not_combine"));
-        asm.push(abi::load_u64(
-            abi::SCRATCH[7],
-            abi::stack_pointer(),
-            off_lastbase,
         ));
-        asm.push(abi::compare_immediate(abi::SCRATCH[7], "0"));
-        asm.push(abi::branch_lt("tw_lone_combine")); // -1 => no base
-        emit_gtk_pool_append(
-            &mut asm,
-            abi::SCRATCH[7],
+        asm.push(abi::load_u64(
             abi::SCRATCH[1],
-            abi::LOCAL[0],
-            "tw_pa",
-        );
-        asm.push(abi::branch("tw_next")); // fold complete; advance i, keep the column
-        asm.push(abi::label("tw_lone_combine"));
-        asm.push(abi::move_immediate(abi::SCRATCH[6], "Integer", "1"));
-        asm.push(abi::label("tw_not_combine"));
+            abi::stack_pointer(),
+            off_glyph,
+        ));
     } else {
         asm.push(abi::move_immediate(abi::SCRATCH[6], "Integer", "1"));
     }
@@ -1531,17 +1414,9 @@ pub(super) fn emit_term_write_helper(
     if draw_text {
         // Clip at the LEFT edge: a run that starts off-grid advances through its
         // hidden cells without stamping, so the part that reaches column 0 lands in
-        // the right place. The pooled base is reset so a following combining mark
-        // cannot fold into a cell this run never wrote.
+        // the right place.
         asm.push(abi::compare_immediate(abi::LOCAL[7], "0"));
         asm.push(abi::branch_ge("tw_oncell"));
-        asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "0"));
-        asm.push(abi::bitwise_not(abi::SCRATCH[0], abi::SCRATCH[0])); // -1
-        asm.push(abi::store_u64(
-            abi::SCRATCH[0],
-            abi::stack_pointer(),
-            off_lastbase,
-        ));
         asm.push(abi::branch("tw_advance"));
         asm.push(abi::label("tw_oncell"));
     }
@@ -1604,13 +1479,9 @@ pub(super) fn emit_term_write_helper(
         abi::SCRATCH[4],
     ));
     asm.push(abi::store_u32(abi::SCRATCH[0], abi::SCRATCH[5], 0));
-    // plan-70-E Phase 3: this cell is now the base a following combining mark folds
-    // into (x13 = idx*4, the CHAR/pool byte offset).
-    asm.push(abi::store_u64(
-        abi::SCRATCH[4],
-        abi::stack_pointer(),
-        off_lastbase,
-    ));
+    if uses_term {
+        emit_gtk_pool_cluster(&mut asm, off_baselen);
+    }
     // Wide (width 2): the next cell is a WIDE_TRAIL sentinel (col+1 is on the grid
     // after the wide-at-edge wrap above). char[idx+1]=0xFFFFFFFF, fg/bg copied, width 0.
     asm.push(abi::compare_immediate(abi::SCRATCH[6], "2"));
@@ -1665,13 +1536,6 @@ pub(super) fn emit_term_write_helper(
         // DEL or a C1 control: `LOCAL[0]` already holds its byte length.
         asm.push(abi::label("tw_control_scalar"));
         asm.push(abi::add_immediate(abi::LOCAL[7], abi::LOCAL[7], 1));
-        asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "0"));
-        asm.push(abi::bitwise_not(abi::SCRATCH[0], abi::SCRATCH[0])); // -1
-        asm.push(abi::store_u64(
-            abi::SCRATCH[0],
-            abi::stack_pointer(),
-            off_lastbase,
-        ));
     } else {
         // col += width; wrap to next row at the active cols.
         asm.push(abi::add_registers(
@@ -2319,8 +2183,8 @@ pub(super) fn emit_term_fill_helper() -> Result<CodeFunction, String> {
 /// `void _mfb_gtkapp_term_glyph(row /*x0*/, column /*x1*/, codepoint /*x2*/)` —
 /// `term::drawGlyph`.
 ///
-/// Encodes the scalar into the cell's packed-UTF-8 form, looks its display width up
-/// through the same `charwidth` trie the write path uses, and stamps it. Control
+/// Encodes the scalar into the cell's packed-UTF-8 form, asks the shared cell-cluster
+/// function (bug-1117) for its display width, as the write path does, and stamps it. Control
 /// code points (below U+0020) are skipped — they would corrupt the presented frame —
 /// matching the console emitter, and a width-2 scalar reserves the neighbouring cell
 /// as a `GTK_WIDE_TRAIL` sentinel.
@@ -2376,22 +2240,24 @@ pub(super) fn emit_term_glyph_helper() -> Result<CodeFunction, String> {
         "dg_enc",
         &mut asm.ins,
     );
-    // plan-70-E: the display width (0/1/2) of this one scalar; a zero-width scalar
-    // stamped on its own still takes one cell.
-    emit_gtk_charwidth(
-        &mut asm,
-        packed,
-        length,
+    // bug-1117: the scalar is one cluster; its width is what the shared cell-cluster
+    // function gives its UTF-8 bytes (parked at sp+40). A zero-width scalar stamped
+    // on its own still takes one cell.
+    asm.push(abi::store_u32(packed, abi::stack_pointer(), 40));
+    asm.push(abi::add_immediate(abi::c_arg(0), abi::stack_pointer(), 40));
+    asm.push(abi::move_register(abi::c_arg(1), length));
+    asm.call_internal(CELL_CLUSTER_SYMBOL);
+    asm.push(abi::shift_right_immediate(
         width,
+        abi::c_arg(0),
+        CLUSTER_WIDTH_SHIFT,
+    ));
+    asm.push(abi::move_immediate(
         abi::SCRATCH[3],
-        abi::SCRATCH[4],
-        abi::SCRATCH[5],
-        "dg_cw",
-    );
-    asm.push(abi::compare_immediate(width, "0"));
-    asm.push(abi::branch_ne("dg_have_width"));
-    asm.push(abi::move_immediate(width, "Integer", "1"));
-    asm.push(abi::label("dg_have_width"));
+        "Integer",
+        CLUSTER_WIDTH_MASK,
+    ));
+    asm.push(abi::and_registers(width, width, abi::SCRATCH[3]));
     asm.push(abi::move_register(abi::c_arg(0), row));
     asm.push(abi::move_register(abi::c_arg(1), col));
     asm.push(abi::move_register(abi::c_arg(2), packed));

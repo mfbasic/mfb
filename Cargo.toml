@@ -564,6 +564,10 @@ name = "app_term_grid_clip"
 path = "tests/codegen/app_term_grid_clip.rs"
 
 [[test]]
+name = "term_cell_cluster"
+path = "tests/codegen/term_cell_cluster.rs"
+
+[[test]]
 name = "app_term_present_only_on_sync"
 path = "tests/codegen/app_term_present_only_on_sync.rs"
 
@@ -1432,6 +1436,10 @@ path = "tests/runtime/rt_term_draw_glyph_scalar.rs"
 [[test]]
 name = "rt_term_draw_control_skip"
 path = "tests/runtime/rt_term_draw_control_skip.rs"
+
+[[test]]
+name = "rt_term_flag_cluster_width"
+path = "tests/runtime/rt_term_flag_cluster_width.rs"
 
 [[test]]
 name = "rt_folded_branch_runtime_helper"
