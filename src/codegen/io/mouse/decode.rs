@@ -470,18 +470,18 @@ fn emit_parse_and_enqueue(
     let cursor = vregs.next();
     ctx.instructions
         .push(abi::move_immediate(&cursor, "Integer", "3"));
-    let b = emit_parse_decimal(&l("b"), buf, len, &cursor, false, invalid, ctx, vregs);
-    let x = emit_parse_decimal(&l("x"), buf, len, &cursor, false, invalid, ctx, vregs);
-    let y = emit_parse_decimal(&l("y"), buf, len, &cursor, true, invalid, ctx, vregs);
+    let b = emit_parse_decimal(&l("b"), buf, len, cursor, false, invalid, ctx, vregs);
+    let x = emit_parse_decimal(&l("x"), buf, len, cursor, false, invalid, ctx, vregs);
+    let y = emit_parse_decimal(&l("y"), buf, len, cursor, true, invalid, ctx, vregs);
 
     // Coordinates are 1-based on the wire, in both units: a 0 is no cell or
     // pixel, so the report is unreadable (bug-971). Subtract before the ring sees
     // them, so every consumer reads the 0-based convention the rest of `term::`
     // and `canvas::` already use.
     ctx.instructions.extend([
-        abi::compare_immediate(&x, "0"),
+        abi::compare_immediate(x, "0"),
         abi::branch_eq(invalid),
-        abi::compare_immediate(&y, "0"),
+        abi::compare_immediate(y, "0"),
         abi::branch_eq(invalid),
         abi::subtract_immediate(&x, &x, 1),
         abi::subtract_immediate(&y, &y, 1),
@@ -655,8 +655,8 @@ fn emit_parse_decimal(
     ctx.instructions.extend([
         abi::move_immediate(&value, "Integer", "0"),
         abi::move_immediate(&ten, "Integer", "10"),
-        abi::move_immediate(&max, "Integer", &CSI_PARAM_MAX.to_string()),
-        abi::move_register(&start, cursor),
+        abi::move_immediate(max, "Integer", &CSI_PARAM_MAX.to_string()),
+        abi::move_register(start, cursor),
         abi::label(&loop_head),
     ]);
     branch_unsigned_ge(cursor, len, &loop_done, ctx);
@@ -673,13 +673,13 @@ fn emit_parse_decimal(
     ]);
     // Past the clamp after any digit: the value is unreadable, and stopping here
     // keeps the next multiply from wrapping.
-    branch_unsigned_gt(&value, &max, invalid, ctx);
+    branch_unsigned_gt(value, max, invalid, ctx);
     ctx.instructions.extend([
         abi::add_immediate(cursor, cursor, 1),
         abi::branch(&loop_head),
         abi::label(&loop_done),
         // No digit: a missing field.
-        abi::compare_registers(cursor, &start),
+        abi::compare_registers(cursor, start),
         abi::branch_eq(invalid),
     ]);
     if last {

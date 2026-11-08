@@ -174,7 +174,7 @@ pub(super) fn emit_csi(d: &mut Dec, exits: &Exits) {
     let params = emit_parse_params(d, &base, &pe);
     // bug-971: a parameter past its clamp is unreadable, so the sequence is an
     // unrecognised one (`cons` is already the whole sequence).
-    d.bne(&params.overflow, 0, &exits.skip);
+    d.bne(params.overflow, 0, &exits.skip);
     // Modifiers and event, from the second field.
     let mods = d.mods;
     emit_modifier_bits(d, &params.f10, &mods);
@@ -228,7 +228,7 @@ fn emit_parse_params(d: &mut Dec, from: impl Into<abi::Reg>, to: impl Into<abi::
     }
     d.imm(&params.text_count, 0);
     d.imm(&params.text_bad, 0);
-    d.imm(&params.overflow, 0);
+    d.imm(params.overflow, 0);
     d.imm(&text_full, 0);
     let (fi, si, acc, has) = (d.r(), d.r(), d.r(), d.r());
     d.imm(&fi, 0);
@@ -257,12 +257,12 @@ fn emit_parse_params(d: &mut Dec, from: impl Into<abi::Reg>, to: impl Into<abi::
     d.push(abi::subtract_immediate(&dv, &c, 48));
     d.push(abi::add_registers(&acc, &acc, &dv));
     let clamped = d.label("pp_clamped");
-    d.imm(&cap, CSI_PARAM_MAX);
+    d.imm(cap, CSI_PARAM_MAX);
     d.push(abi::compare_registers(&acc, &cap));
     d.push(abi::branch_ls(&clamped));
     // Held at the clamp so the next digit cannot wrap; the flag is the verdict.
     d.push(abi::move_register(&acc, &cap));
-    d.imm(&params.overflow, 1);
+    d.imm(params.overflow, 1);
     d.at(&clamped);
     d.imm(&has, 1);
     d.goto(&next);
@@ -576,7 +576,7 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
     let (value, has, overflow) = (d.r(), d.r(), d.r());
     d.imm(&value, 0);
     d.imm(&has, 0);
-    d.imm(&overflow, 0);
+    d.imm(overflow, 0);
     let top = d.label("ss3_top");
     let digits_done = d.label("ss3_digits_done");
     d.at(&top);
@@ -591,11 +591,11 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
     d.push(abi::subtract_immediate(&dv, &b, 48));
     d.push(abi::add_registers(&value, &value, &dv));
     let clamped = d.label("ss3_clamped");
-    d.imm(&cap, SS3_PARAM_MAX);
+    d.imm(cap, SS3_PARAM_MAX);
     d.push(abi::compare_registers(&value, &cap));
     d.push(abi::branch_ls(&clamped));
     d.push(abi::move_register(&value, &cap));
-    d.imm(&overflow, 1);
+    d.imm(overflow, 1);
     d.at(&clamped);
     d.imm(&has, 1);
     d.push(abi::add_immediate(&j, &j, 1));
@@ -632,7 +632,7 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
     // bug-971: a modifier past its clamp names no key, so the final takes the
     // unrecognised-final path below.
     let unrecognised = d.label("ss3_unrecognised");
-    d.bne(&overflow, 0, &unrecognised);
+    d.bne(overflow, 0, &unrecognised);
     d.lookup(&fin, &table_of(SS3_KEYS), &key, &exits.named);
     let rxvt = d.label("ss3_rxvt");
     d.lookup(&fin, &table_of(RXVT_ARROWS), &key, &rxvt);
