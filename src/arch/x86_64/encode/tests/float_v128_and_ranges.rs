@@ -281,6 +281,42 @@ fn v128_load_store_and_bad_offset() {
     assert!(enc_err(&ins).contains("str_q"));
 }
 
+/// bug-934: `fmin_v`/`fmax_v` are minpd/maxpd in both operand orders combined
+/// with orpd/andpd, so each lane orders the zeros (`-0.0 < +0.0`). Disjoint
+/// dst=xmm0, lhs=xmm1, rhs=xmm2: movaps xmm15,xmm1 ; minpd xmm15,xmm2 ;
+/// movaps xmm0,xmm2 ; minpd xmm0,xmm1 ; orpd xmm0,xmm15.
+#[test]
+fn v128_min_max_order_the_zeros() {
+    for (op, opcode, combine) in [("fmin_v", 0x5D, 0x56), ("fmax_v", 0x5F, 0x54)] {
+        assert_eq!(
+            bytes(op, &[("dst", "xmm0"), ("lhs", "xmm1"), ("rhs", "xmm2")]),
+            [
+                0x44, 0x0F, 0x28, 0xF9, 0x66, 0x44, 0x0F, opcode, 0xFA, 0x0F, 0x28, 0xC2, 0x66,
+                0x0F, opcode, 0xC1, 0x66, 0x41, 0x0F, combine, 0xC7
+            ],
+            "{op} disjoint"
+        );
+        // dst==lhs: xmm15 takes the rhs-first order, dst the lhs-first in place.
+        assert_eq!(
+            bytes(op, &[("dst", "xmm0"), ("lhs", "xmm0"), ("rhs", "xmm1")]),
+            [
+                0x44, 0x0F, 0x28, 0xF9, 0x66, 0x44, 0x0F, opcode, 0xF8, 0x66, 0x0F, opcode, 0xC1,
+                0x66, 0x41, 0x0F, combine, 0xC7
+            ],
+            "{op} dst==lhs"
+        );
+        // dst==rhs: xmm15 reads rhs before dst's in-place op overwrites it.
+        assert_eq!(
+            bytes(op, &[("dst", "xmm1"), ("lhs", "xmm0"), ("rhs", "xmm1")]),
+            [
+                0x44, 0x0F, 0x28, 0xF8, 0x66, 0x44, 0x0F, opcode, 0xF9, 0x66, 0x0F, opcode, 0xC8,
+                0x66, 0x41, 0x0F, combine, 0xCF
+            ],
+            "{op} dst==rhs"
+        );
+    }
+}
+
 #[test]
 fn v128_three_operand_arith() {
     // Drive every vec3_op mnemonic through the disjoint arm: each is
@@ -290,8 +326,6 @@ fn v128_three_operand_arith() {
         ("fmul_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0x59, 0xC2]), // mulpd
         ("fsub_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0x5C, 0xC2]), // subpd
         ("fdiv_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0x5E, 0xC2]), // divpd
-        ("fmin_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0x5D, 0xC2]), // minpd
-        ("fmax_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0x5F, 0xC2]), // maxpd
         ("add_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0xD4, 0xC2]),  // paddq
         ("sub_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0xFB, 0xC2]),  // psubq
         ("and_v", [0x0F, 0x28, 0xC1, 0x66, 0x0F, 0xDB, 0xC2]),  // pand

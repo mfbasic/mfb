@@ -1,13 +1,14 @@
 # bug-934: `math::min`/`math::max` on `Float` give a different signed zero on x86-64 than on AArch64/riscv64 (`min(-0.0, 0.0)` prints `0.00` on x86, `-0.00` elsewhere)
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (cross-target determinism)
 
-Status: Open
+Status: Fixed (bs37-agent-b)
 Coordinator note: the x86-64 result was measured by the review agent only; the coordinator did not re-run it.
-Regression Test: tests/rt-behavior/math/float-min-max-signed-zero-rt (new; name suggested — run on every backend)
+Regression Test: `tests/rt-behavior/math/bug934_float_min_max_signed_zero` (run it on every backend), and the x86 encoder
+unit tests `scalar_double_min_max` and `v128_min_max_order_the_zeros`
 
 `math::min(Float)` / `math::max(Float)` (scalar and `List OF Float`) lower to `fminnm_d`/`fmaxnm_d`
 (and the `.2d` lane forms). AArch64 `fminnm`/`fmaxnm` and RISC-V `fmin.d`/`fmax.d` order the zeros
@@ -102,3 +103,29 @@ x86 encoding of those ops order the zeros (e.g. on an equal compare, OR the sign
 so every caller gets it; it does not touch `math::min` lowering or the other backends. Delete the "neither
 reachable" sentence in `mfb spec architecture x86_64-instruction-set`. Run the reproduction on linux-x86_64
 (box or ncode emulator) and on aarch64.
+
+## Fix (bs37-agent-b, bug-staging-37)
+
+`src/arch/x86_64/encode/emitter/sse.rs:sse_min_max_ordered_zeros` encodes `fminnm_d`/`fmaxnm_d` (`F2`, `minsd`/`maxsd`)
+and `fmin_v`/`fmax_v` (`66`, `minpd`/`maxpd`) as the op in both operand orders, one in the reserved `xmm15`, combined
+with `orpd` (min) or `andpd` (max). The orders agree when the operands differ; on a tie each holds one operand, and
+equal values differ only in a zero's sign, so OR gives `-0.0` and AND `+0.0` when either operand is. 4 instructions
+(5 for a disjoint destination) instead of 1-2. `math::min`/`max` lowering and the other backends are untouched; every
+x86 caller of the four ops gets it. Deleted: the bare `sse_arith`/`vec3_op` encodings of the four ops, and the spec's
+"neither reachable" sentence (`mfb spec architecture x86_64-instruction-set` now states the ordering).
+
+Measured (one box run, 2227 Alpine x86_64 musl, `--target linux-x86_64` musl builds of the fixture's program): main's
+compiler prints `min(-0,+0)=0.00`, `max(+0,-0)=-0.00`, `lmin 0.00`, `lmax -0.00` (the divergence above); bs37-agent-b's
+prints exactly the macOS-aarch64 output, which is the fixture's golden (`min(±0 pair) = -0.00`, `max = 0.00`, both
+argument orders, scalar and list; non-zero results unchanged). 2228 refused the connection.
+
+Tests edited (the four AGENTS.md questions): `scalar_double_min_max` (`image_and_coverage.rs`), the `fmin_v`/`fmax_v`
+rows of `v128_three_operand_arith` (`float_v128_and_ranges.rs`) and of `v128_load_store_and_arith`
+(`image_and_coverage.rs`) pinned the bare `minsd`/`maxsd`/`minpd`/`maxpd` bytes (plan-02 §4, plan-176-J moved them);
+they protect the encoding only, nothing else depends on those bytes, and the repro above proves the encoding wrong
+against the AArch64/riscv64 sibling contract. Only those lines changed: the scalar test's assertions now pin the new
+sequence (adding the `dst==rhs` case), and the vector rows moved into the new `v128_min_max_order_the_zeros`
+(disjoint, `dst==lhs`, `dst==rhs`).
+
+Expected golden moves: none in `.ncodesum` (`test-fast --artifact math` ok: the plan names the same ops). Guess: no
+other golden pins x86 machine-code bytes for these ops.
