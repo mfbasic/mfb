@@ -32,6 +32,13 @@ References:
 - History: the copying lowering is bug-767 A (`lower_copying_sort`); the word path is
   plan-86 A1.
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: a sort compares two elements in the cheapest form their ordering allows. An element ordered as an unsigned integer lane of width w (Byte is 1, Scalar is 4) loads each side directly at `values + (idx << log2 w)` and branches on an unsigned compare, the same shape as the Integer word path.
+- Where: `src/codegen/builtins/collections/builder_inplace_sort.rs:emit_sort_buffer` / `emit_sort_compare`, the `SortCompare::Operator { values: OperatorValues::Lanes, .. }` arm (multiply by width, generic payload load, stack round-trip, Boolean per compare).
+- Fix: the doc's `UnsignedLanes { values_slot, width }`, chosen from the element type's lane width and signedness, not from a list of type names. Measure the doc's 1M-element Byte vs Integer probe before and after on aarch64 and x86-64.
+
 ## Failing Reproduction
 
 ```

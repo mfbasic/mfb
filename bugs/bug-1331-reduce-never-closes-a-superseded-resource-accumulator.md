@@ -15,6 +15,13 @@ A fold whose accumulator is a resource union, over a list of more than one eleme
 NEW resource each step, never closes the resource of the accumulator each step supersedes. Each such resource stays
 open (descriptor leak) and its 112-byte record stays live.
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: the owner of a resource closes it (`mfb spec language resource-management`, rule 5, "The owner of a resource"). A reducer's superseded accumulator is owned by the reduce and is not in its result, so the reduce closes the resource it names when the next step replaces it, exactly once; the final accumulator goes to the result.
+- Where: `src/codegen/builtins/collections/gen_memory.rs:lower_collection_reduce_impl` tracks a superseded accumulator's ownership (`reduce_acc_owned`) and frees its String, block or union box, but never closes the resource inside.
+- Fix: release a superseded accumulator through the same path the statement uses for a resource it owns (close, then free its storage), for every accumulator type that holds a resource: a concrete `RES` type as well as a union. Measure both. `reduceRight` uses the same code.
+
 ## Failing Reproduction
 
 Measured 2026-11-07 with main's compiler (`/tmp/main-dbg-target/release/mfb`, main at bfa6f8a02, macOS aarch64),

@@ -33,6 +33,13 @@ References:
 - `src/docs/spec/app/03_console-io.md` "Key events in the kitty form" and "Mode
   toggles".
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule (owner decision above): a key Release is delivered only when its Press was delivered as a key event. Every app backend tracks pressed keys, as GTK already does with `_mfb_gtkapp_keys_held`, and drops a Release whose Press a line read consumed or that was never delivered.
+- Where: `src/target/macos_aarch64/app/keys.rs:emit_key_up_helper` checks only the current input mode; check the Windows backend the same way.
+- Fix: one pressed-key set per backend, fed where a Press is delivered as an event, and the key-up path tests it. The doc's fixture: Return-down, Return-up, `a` after a `readLine`; the first `readKey` is `a` Press. Verify on macOS and Windows (box 206).
+
 ## Failing Reproduction
 
 `/tmp/hardening/B17/ki` (input, readLine, 6× readKey, input) driven with posted key

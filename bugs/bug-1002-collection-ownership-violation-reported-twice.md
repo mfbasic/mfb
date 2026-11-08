@@ -18,6 +18,13 @@ the bind arm (`check_map_key_comparable`, `src/ir/verify/ops.rs`) and the `ListL
 (`src/ir/verify/values.rs`) each report it, and `check_map_key_comparable` can also report a
 nested worker more than once on its own. A fix must decide which check owns the report.
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: each diagnostic is raised by one check, the one that judges the thing it names. `TYPE_COLLECTION_OWNERSHIP_VIOLATION` judges a declaration's declared collection type, so the declaration's type check owns it, and a nested worker is reported once.
+- Where: the bind arm's `check_map_key_comparable` (`src/ir/verify/ops.rs`) and the `ListLiteral` arm (`src/ir/verify/values.rs`) both report it; `check_map_key_comparable` can also report one nested worker more than once.
+- Fix: the value arm stops reporting what the declared-type check owns (it keeps reporting a literal with no declared type, if that path exists; measure), and the type walk reports each offending type once. Never deduplicate rendered diagnostics after the fact.
+
 ## Failing Reproduction
 
 Measured by the coordinator on 2026-10-06 with main 468ff0f94 (`/tmp/main-dbg-target/release/mfb`).

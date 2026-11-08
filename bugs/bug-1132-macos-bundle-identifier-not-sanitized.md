@@ -33,6 +33,13 @@ References:
 - Found during the 2026-10-31 review of `planning/app.md`.
 - Related: bug-960 (`--app` bundles fail `codesign --verify`).
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: the default `CFBundleIdentifier` passes Apple's character rule: `dev.mfbasic.<name>` with every character outside `A-Z a-z 0-9 - .` replaced by `-`.
+- Where: `src/os/macos/link/mod.rs:app_info_plist` formats the name with only `plist_escape`; bug-960 moved the identifier into one `bundle_identifier` function, which the signature also uses.
+- Fix: map the name in `bundle_identifier` (one function for the plist and the code signature); `codesign --verify` still passes.
+
 ## Failing Reproduction
 
 ```

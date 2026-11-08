@@ -16,6 +16,13 @@ in the last column, but `TermView drawRect:` draws every cell's glyph with `draw
 clip, so the glyph's right half is drawn too, into the slack between the grid's right edge and the view's (the window
 is not a whole number of cells wide).
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: nothing draws outside the term grid. A wide glyph in the last column shows only its first cell (bug-1118's contract), on every backend.
+- Where: `src/target/macos_aarch64/app/term_view.rs`, the `drawRect:` cell loop (`draw_have_string` then `drawAtPoint:withAttributes:`) has no clip.
+- Fix: clip drawing to the grid (`cols*cellW x rows*cellH`) in `drawRect:`. Measure GTK and Windows for the same call and report (a same-cause defect there joins this fix).
+
 ## Failing Reproduction
 
 macOS aarch64, the bug-1118 fix applied (bs35-agent-a), `mfb build -q --app`:

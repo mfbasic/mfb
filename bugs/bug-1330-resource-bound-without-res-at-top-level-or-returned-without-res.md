@@ -17,6 +17,13 @@ never with `LET`/`MUT`", and "A function returns a resource with an explicit `AS
 `TYPE_RESOURCE_REQUIRES_RES`. The same missing marker builds without a diagnostic on a top-level binding and on a
 function's return type.
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: a binding or return whose type is a resource (or resource union) is written `RES`; a bare `AS <resource>` is `TYPE_RESOURCE_REQUIRES_RES` at every position, as a local binding already is (`mfb spec language resource-management`).
+- Where: `src/ir/verify/resources/mod.rs` has the shared marker check (`check_res_marker`, from bug-1031) that emits both `TYPE_RESOURCE_REQUIRES_RES` and `TYPE_RES_REQUIRES_RESOURCE`; bug-1031 carried the `RES` marker into the IR (`IrBinding::resource`, `IrFunction::return_resource`) but the top-level binding and return positions only read it for the `RES`-on-data direction.
+- Fix: those positions run the same shared check in both directions. Grep every committed fixture, example and builtin `.mfb` for a bare resource return or top-level `LET` first; each one the rule now refuses is a source bug to correct (cite the spec in the commit), never an exemption.
+
 ## Failing Reproduction
 
 Measured 2026-11-07 with main's compiler (`/tmp/main-dbg-target/release/mfb`, main at bfa6f8a02, macOS aarch64),

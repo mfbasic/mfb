@@ -34,6 +34,13 @@ References:
   are zero-based cells.
 - `src/docs/spec/stdlib/22_io-input.md` "The decoder" (silent on overflow).
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: a report the decoder cannot read as a valid mouse or key report (a missing field, a zero coordinate, a parameter past its clamp) is treated exactly as any other unrecognised escape sequence is today. It never becomes a synthesized event. Coordinator decision on the doc's "dropped (or passed through)": whatever the decoder already does for an unrecognised sequence, so there is one rule.
+- Where: `src/codegen/io/mouse/decode.rs:emit_parse_and_enqueue` (`emit_parse_decimal` never fails; an absent field becomes 0, then -1) and `src/codegen/io/input/decode.rs` (a clamped parameter goes through `emit_modifier_bits` as if valid).
+- Fix: the parse reports failure (missing digits, value 0 where 1-based, overflow past the clamp), and both decoders route a failed parse to their existing unrecognised-sequence path.
+
 ## Failing Reproduction
 
 Mouse: `/tmp/hardening/B17/mo1` (term::on, enableMouse, loop `readKey(30)` + drain

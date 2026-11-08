@@ -27,6 +27,13 @@ References:
   grid writer and the three app backends compute it the same way, so the fix
   touches each.
 
+
+## Cause (coordinator, bug-staging-36)
+
+- Rule: a cell width belongs to a grapheme cluster, not its base scalar. A pair of regional indicators is one two-column cluster; a lone indicator keeps width 1.
+- Where: `src/codegen/builtins/term/func_measure_text.rs:measure_text_of` and the shared charwidth table give the base scalar's width; the console grid writer and the three app backends compute it the same way.
+- Fix: one cluster-width function that every measuring and stamping path calls (`measureText`, `drawText`, `io::write` on the console and every app backend). Delete the per-path base-scalar width reads it replaces.
+
 ## Failing Reproduction
 
 Under a pty, after `term::on()`:
