@@ -627,14 +627,11 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "fmul_d" => sse_arith(instruction, 0x59, true),
         "fsub_d" => sse_arith(instruction, 0x5c, false),
         "fdiv_d" => sse_arith(instruction, 0x5e, false),
-        // minsd / maxsd — dst = min/max(lhs, rhs). Treated as non-commutative so
-        // `lhs` stays the destination-accumulator and `rhs` the source, matching
-        // AArch64 `fminnm`/`fmaxnm` and RISC-V `fmin.d`/`fmax.d` for the finite,
-        // distinct operands MFBASIC produces. (minsd/maxsd differ from fminnm on a
-        // NaN input or a ±0 tie — neither is a value MFBASIC exposes through
-        // `math::min`/`max`; see 15_x86_64-instruction-set.md.)
-        "fminnm_d" => sse_arith(instruction, 0x5d, false),
-        "fmaxnm_d" => sse_arith(instruction, 0x5f, false),
+        // minsd / maxsd in both operand orders, combined so the zeros are ordered
+        // as AArch64 `fminnm`/`fmaxnm` and RISC-V `fmin.d`/`fmax.d` order them
+        // (bug-934, `sse_min_max_ordered_zeros`): orpd for min, andpd for max.
+        "fminnm_d" => min_max_ordered_zeros(instruction, 0xf2, 0x5d, 0x56),
+        "fmaxnm_d" => min_max_ordered_zeros(instruction, 0xf2, 0x5f, 0x54),
         // sqrtsd dst, src (F2 0F 51 /r).
         "fsqrt_d" => {
             let dst = fpr(instruction, "dst")?;
@@ -828,8 +825,9 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "fmul_v" => vec3_op(instruction, 0x59, true),
         "fsub_v" => vec3_op(instruction, 0x5C, false),
         "fdiv_v" => vec3_op(instruction, 0x5E, false),
-        "fmin_v" => vec3_op(instruction, 0x5D, false),
-        "fmax_v" => vec3_op(instruction, 0x5F, false),
+        // minpd / maxpd per lane, the zeros ordered as for the scalar ops (bug-934).
+        "fmin_v" => min_max_ordered_zeros(instruction, 0x66, 0x5d, 0x56),
+        "fmax_v" => min_max_ordered_zeros(instruction, 0x66, 0x5f, 0x54),
         // Packed integer i64×2 add/sub (paddq/psubq).
         "add_v" => vec3_op(instruction, 0xD4, true),
         "sub_v" => vec3_op(instruction, 0xFB, false),

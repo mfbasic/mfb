@@ -1,0 +1,51 @@
+{
+  "project": "bug934_float_min_max_signed_zero",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 },
+    { "module": "math", "line": 6 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 8,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "z", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 9 },
+      { "kind": "binding", "mutable": false, "name": "nz", "type": "Float", "value": { "kind": "binary", "operator": "*", "left": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "right": { "kind": "identifier", "value": "z" } }, "line": 10 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "min(+0,-0)=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.min", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "nz" }] }] } }, "right": { "kind": "string", "value": " min(-0,+0)=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.min", "arguments": [{ "kind": "identifier", "value": "nz" }, { "kind": "identifier", "value": "z" }] }] } }] }, "line": 11 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "max(+0,-0)=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.max", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "nz" }] }] } }, "right": { "kind": "string", "value": " max(-0,+0)=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.max", "arguments": [{ "kind": "identifier", "value": "nz" }, { "kind": "identifier", "value": "z" }] }] } }] }, "line": 12 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "min(-0,-0)=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.min", "arguments": [{ "kind": "identifier", "value": "nz" }, { "kind": "identifier", "value": "nz" }] }] } }, "right": { "kind": "string", "value": " max(+0,+0)=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.max", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "z" }] }] } }] }, "line": 13 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "min(1,2)=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.min", "arguments": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "2.0" }] }] } }, "right": { "kind": "string", "value": " max(1,2)=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.max", "arguments": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "2.0" }] }] } }] }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "min(-3,-0)=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.min", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3.0" } }, { "kind": "identifier", "value": "nz" }] }] } }, "right": { "kind": "string", "value": " max(3,+0)=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.max", "arguments": [{ "kind": "number", "value": "3.0" }, { "kind": "identifier", "value": "z" }] }] } }] }, "line": 15 },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "call", "callee": "math.min", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "nz" }, { "kind": "number", "value": "1.0" }] }, { "kind": "list", "values": [{ "kind": "identifier", "value": "nz" }, { "kind": "identifier", "value": "z" }, { "kind": "number", "value": "2.0" }] }] },
+        "line": 16,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "lmin " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "v" }] } }] }, "line": 17 }
+        ]
+      },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "call", "callee": "math.max", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "nz" }, { "kind": "number", "value": "1.0" }] }, { "kind": "list", "values": [{ "kind": "identifier", "value": "nz" }, { "kind": "identifier", "value": "z" }, { "kind": "number", "value": "2.0" }] }] },
+        "line": 19,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "lmax " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "v" }] } }] }, "line": 20 }
+        ]
+      }
+      ]
+    }
+    ]
+  }
+  ]
+}

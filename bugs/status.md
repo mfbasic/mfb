@@ -64,7 +64,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1350   | LOW      | `collections::reduce` never closes the resources a superseded aggregate accumulator (a record with a `RES` field) reaches (descriptor leak, 112 B record per step) |
 
 ## Canvas and graphics
 
@@ -92,7 +91,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1351   | LOW      | a top-level `AS Map OF K TO V` with an incomparable key initialized by a map literal reports `TYPE_REQUIRES_COMPARABLE` twice (bug-832's split exists only on the local path) |
+| [ ]  | 1390   | LOW      | `collections::reduce(ks, [mkH()], pickL)` with `pickL(acc AS List OF RES Handle, ...) AS List OF RES Handle` is `TYPE_CALL_ARGUMENT_MISMATCH`: the list literal's `List OF Handle` does not bind `U` with the reducer's `RES` marker (a direct call accepts it) |
 
 ## Strings and Unicode
 
@@ -107,11 +106,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 837    | LOW      | `toString` argument-mismatch diagnostic lists accepted types without `Money` |
 | [ ]  | 839    | LOW      | `LET b AS Byte = -0` is `TYPE_BINDING_MISMATCH`, while the spec and the range checker treat `-0` as an in-range Byte literal (with 978) |
 | [ ]  | 878    | LOW      | `toString(Fixed, n)` does not round the exact Q32.32 value: it truncates at n >= 10 (not "trailing zeros") and over-rounds just below a midpoint at n < 10 (after 977) |
 | [ ]  | 879    | LOW      | `mfb test` equality-failure detail renders Float/Fixed/Money with 2 decimals, so a failing `expectFloat` reads "expected 0.30, got 0.30" |
-| [ ]  | 934    | LOW      | `math::min`/`math::max` on `Float` give a different signed zero on x86-64 than on AArch64/riscv64 (`min(-0.0, 0.0)` prints `0.00` on x86, `-0.00` elsewhere) |
 | [ ]  | 977    | LOW      | `toString`'s `precision` is a `Byte` — a number typed as data; make it an `Integer` with a checked 0..32 range (owner-confirmed language change; first of 977 → 878, 978 + 839) |
 | [ ]  | 978    | LOW      | there is no `Byte` literal suffix, and an Integer literal silently becomes a `Byte` argument — add `3b` and stop the coercion (owner-confirmed language change) |
 | [ ]  | 1109   | LOW      | the general conversion `toInt` is the only `to*` builtin not named after its result type; rename it `toInteger` (mechanical but large: about 8,100 occurrences, about 330 golden files) |
@@ -120,7 +117,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 828    | LOW      | json::parse depth cap admits 257 nested containers when the innermost is empty |
 | [ ]  | 829    | LOW      | csv::stringify → csv::parse drops a trailing single-empty-cell row and turns a zero-cell row into a one-cell row |
 | [ ]  | 869    | LOW      | `encoding::base64Decode` accepts excess `=` padding (`"AAAA===="`, `"AA======"`) |
 
@@ -206,6 +202,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1041   | LOW      | `PRIVATE_SHADOWS_PUBLIC` fires on a legal `PRIVATE`+`PUBLIC` overload set in one file (NEEDS AN OWNER DECISION; item 1, the `#<hash>$r` in a no-match call, no longer reproduces at main `9494e20a3`; with 836) |
 | [ ]  | 1058   | LOW      | `wantsCur(1)` (an Integer to an `fs::File STATE Cur` parameter) reports a second, misleading `TYPE_STATE_MISMATCH` after the argument mismatch |
 | [ ]  | 1062   | LOW      | `TYPE_STATE_MISMATCH` for a bare file given to an imported FUNC value (`LET j = pkg::bump`) has no file and line |
+| [ ]  | 1391   | LOW      | a mismatched `error(...)` call's `TYPE_CALL_ARGUMENT_MISMATCH` says `expected supported overload`: `error` is the one general builtin outside bug-837's accepted-signature table (needs the coordinator's call: the message change is outside bug-837's doc) |
 
 ## Codegen internals
 

@@ -6,6 +6,12 @@
 
 use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
+// bug-828: the depth guard counts containers. `depth` is how many containers
+// enclose the value being parsed, so the guard refuses entering one more `[` or
+// `{` at the limit, whatever the new container holds (an empty one parses no value
+// of its own); a scalar does not nest and never trips it. The rationale lives here,
+// not in the body, so the assembled `builtins/json.mfb` keeps its line count and
+// every later helper's `ErrorLoc` line is unchanged.
 #[rustfmt::skip]
 const BODY: &str =
 r#"' bug-510 (DEC-03/04): the scanners index the document's UTF-8 bytes, not a
@@ -25,15 +31,15 @@ FUNC __json_parseValue(bytes AS List OF Byte, index AS Integer, depth AS Integer
   ' plan-120-A: reported as 77050024 ErrDepthExceeded rather than the generic
   ' 77050003, because the document is well-formed -- it is only nested deeper
   ' than this reader descends, which is a limit the caller can act on.
-  IF depth > __JSON_DEPTH_LIMIT THEN
-    FAIL error(77050024, "invalid JSON format: nested too deeply")
-  END IF
   LET nextIndex AS Integer = __json_skipWhitespace(bytes, index)
   IF nextIndex >= len(bytes) THEN
     FAIL error(77050003, "invalid JSON format")
   END IF
 
   LET code AS Integer = toInt(collections::get(bytes, nextIndex))
+  IF (code = 91 OR code = 123) AND depth >= __JSON_DEPTH_LIMIT THEN
+    FAIL error(77050024, "invalid JSON format: nested too deeply")
+  END IF
   IF code = 110 THEN
     LET endIndex AS Integer = __json_expectLiteral(bytes, nextIndex, "null")
     LET value AS Json = JsonNull[NOTHING]

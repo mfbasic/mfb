@@ -335,13 +335,17 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   (`fcvt_s_from_d`/`fcvt_d_from_s`), SSE4.1 `roundsd` for directed rounding, and ties-away
   emulated as `trunc(x + copysign(0.5, x))`. `fneg`/`fabs` build the sign mask in
   `xmm15` — no memory-mask constant. `fminnm_d`/`fmaxnm_d` (`math::min`/`max(Float)`)
-  use `minsd`/`maxsd` — order-preserving `min/max(lhs, rhs)`, correct for the finite
-  operands MFBASIC produces; they differ from AArch64 `fminnm`/`fmaxnm` only on a NaN
-  input or a ±0 tie (neither reachable through `math::min`/`max`).
-  [[src/arch/x86_64/encode/emitter/sse.rs:sse_arith]]
+  order the zeros as AArch64 `fminnm`/`fmaxnm` and RISC-V `fmin.d`/`fmax.d` do
+  (`-0.0 < +0.0`): a bare `minsd`/`maxsd` returns its second operand on a ±0 tie
+  (`-1.0 * 0.0` reaches one), so each runs in both operand orders, one in `xmm15`,
+  and the two results are combined with `orpd` for min (`-0.0` when either operand
+  is) and `andpd` for max (`+0.0` when either is). The orders agree whenever the
+  operands differ. A NaN operand is outside the contract.
+  [[src/arch/x86_64/encode/emitter/sse.rs:sse_min_max_ordered_zeros]]
 - **v128 SIMD (SSE2 / SSE4.1 / SSE4.2).** 128-bit load/store is `movups`. Packed
-  f64×2 arithmetic uses the `66 0F` forms (`addpd`/`subpd`/`mulpd`/`divpd`/`minpd`/
-  `maxpd`), packed i64×2 uses `paddq`/`psubq`, bitwise uses `pand`/`por`/`pxor`,
+  f64×2 arithmetic uses the `66 0F` forms (`addpd`/`subpd`/`mulpd`/`divpd`, and
+  `minpd`/`maxpd` combined per lane exactly as the scalar `minsd`/`maxsd` above, so
+  `fmin_v`/`fmax_v` order the zeros too), packed i64×2 uses `paddq`/`psubq`, bitwise uses `pand`/`por`/`pxor`,
   plus `sqrtpd`, `roundpd`, and NaN-correct `cmppd`/`pcmpgtq`/`pcmpeqq`. Lane
   extract is `movq`/`pextrq`; broadcast is `movq`+`punpcklqdq`. [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]]
 - **FMA3.** `fmla_v`/`fmls_v` use `vfmadd231pd`/`vfnmadd231pd` (3-byte VEX,

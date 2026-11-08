@@ -80,6 +80,10 @@ Comparability/orderability constraints (enforced on the IR by the semantic verif
 - A `Map OF K TO V` key type `K` must be comparable, enforced by
   the semantic verifier ("Map key type"); a resource
   handle may never be a `Map` key. [[src/ir/verify/values.rs:check_map_key_comparable]]
+  A declared `Set`/`Map` type breaking the rule is reported once per declaration:
+  when an `AS T` binding, local or top-level, is initialized by a `Set`/`Map`
+  literal of exactly `T`, the literal reports it, and otherwise the declaration
+  does. [[src/ir/verify/values.rs:check_declared_binding_type]]
 - A type is comparable when it is `Boolean`, `Byte`, `Error`, `ErrorLoc`,
   `Fixed`, `Float`, `Integer`, `Money`, `Scalar`, `Nothing`, `String`, an `ENUM`, or a `TYPE`
   record whose fields are all comparable. `List`, `Set`, `Map`, function values,
