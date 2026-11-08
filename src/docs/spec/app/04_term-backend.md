@@ -252,6 +252,14 @@ replay queue with its own cursor. The drain resets the queue the moment it
 hands over the last owed byte, so a zero cursor always means "nothing owed".
 [[src/codegen/error/constants/error_constants.rs:MOUSE_STATE_DRAIN_POS_OFFSET]]
 [[src/codegen/io/mouse/decode.rs:emit_drain_pending]]
+A sequence of the report's shape that cannot be read as one is not a recognised
+report either, and takes the same path (bug-971): exactly three decimal fields
+`b;x;y` are required, each with at least one digit and no larger than the CSI
+parameter clamp (1 000 000 000), and both coordinates are 1-based, so a `0` is no
+cell or pixel. `ESC [ < 0 ; 5 M`, `ESC [ < 0 ; 0 ; 0 M` and a report with a fourth
+field reach the program byte for byte, never as an event at row or column `-1`.
+[[src/codegen/io/mouse/decode.rs:emit_parse_decimal]]
+[[src/codegen/io/input/mod.rs:CSI_PARAM_MAX]]
 
 **A held prefix is settled by silence or by end of input** (bug-669). Only the
 *next* byte can show that an `ESC` is not a report, and the Esc key sends no next

@@ -96,6 +96,16 @@ const _: () = assert!(GRAPHEME_CAP < INPUT_BUFFER_CAPACITY);
 /// and dropped (no key sequence comes near it).
 pub(crate) const CSI_PARAM_CAP: usize = 64;
 
+/// The clamp on one decimal CSI parameter (no key number, modifier or mouse
+/// coordinate comes near it). A parameter past it is not a value a decoder can
+/// read, so the sequence holding it is not a recognised one (bug-971): the key
+/// decoder drops it and the SGR mouse decoder hands its bytes back, exactly as
+/// each does with any other sequence it does not recognise.
+pub(crate) const CSI_PARAM_MAX: u64 = 1_000_000_000;
+
+/// The clamp on an SS3 modifier parameter, whose modifier bits are its only use.
+pub(crate) const SS3_PARAM_MAX: u64 = 1_000_000;
+
 /// The runtime symbols of the readers that read through the input buffer
 /// (bug-699 Phase 4): the key and text readers look ahead through the decoder,
 /// and the two line readers give a half-read line back to the buffer when their

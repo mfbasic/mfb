@@ -761,6 +761,39 @@ pub(crate) fn cases() -> Vec<Case> {
         vec![skip(6), u(1, "h", NS, 0), u(1, "i", NS, 0), skip(6)],
     ));
     c.push(stream("unknown CSI final", b"\x1b[5y", 0, vec![skip(4)]));
+    // bug-971: a parameter past its clamp is not a value the decoder can read,
+    // so the sequence is unrecognised and dropped like any other — never a key
+    // with every modifier the clamped value's low bits would set.
+    c.push(stream(
+        "CSI modifier past the clamp is dropped",
+        b"\x1b[1;999999999999999999999A",
+        0,
+        vec![skip(26)],
+    ));
+    c.push(stream(
+        "CSI modifier past u64 is dropped",
+        b"\x1b[1;18446744073709551617A",
+        0,
+        vec![skip(25)],
+    ));
+    c.push(stream(
+        "CSI modifier one past the clamp is dropped, the next key is read",
+        b"\x1b[1;1000000001Aq",
+        0,
+        vec![skip(15), u(1, "q", NS, 0)],
+    ));
+    c.push(stream(
+        "kitty key number past the clamp is dropped",
+        b"\x1b[99999999999999999999999u",
+        EVENTS,
+        vec![skip(26)],
+    ));
+    c.push(stream(
+        "SS3 modifier past the clamp is dropped",
+        b"\x1bO1000001A",
+        0,
+        vec![skip(10)],
+    ));
     c.push(stream(
         "CSI with an intermediate",
         b"\x1b[1 q",

@@ -68,7 +68,11 @@ writes one token into the region's record: **need more**, **skip `n` bytes**, or
 text reader sees. It accepts UTF-8 (an ill-formed maximal subpart is a skip), the
 C0 keys, the legacy xterm/VT220/rxvt/Linux-console sequences with xterm modifier
 parameters and `modifyOtherKeys`, and kitty `CSI … u` with event types,
-modifiers and associated text. It never waits. The grapheme-cluster code (and so
+modifiers and associated text. A decimal parameter is read up to a clamp —
+1 000 000 000 in a CSI, 1 000 000 for an SS3 modifier — and a sequence holding one
+past it is not one the decoder recognises: it is handled
+the way an unrecognised sequence of its shape is (a CSI is skipped whole), never as a key whose modifiers
+are the clamped value's low bits (bug-971). It never waits. The grapheme-cluster code (and so
 the Unicode property tables) is emitted only when a program calls
 `readGrapheme` or `readKey`.
 [[src/codegen/io/input/decode/mod.rs:lower_input_decode]]
@@ -76,6 +80,7 @@ the Unicode property tables) is emitted only when a program calls
 [[src/codegen/io/input/keys.rs:KeyName]]
 [[src/codegen/io/input/keys.rs:KeyEvent]]
 [[src/codegen/io/input/mod.rs:CLUSTER_READERS]]
+[[src/codegen/io/input/mod.rs:CSI_PARAM_MAX]]
 
 ## The read engine
 

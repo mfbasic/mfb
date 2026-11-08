@@ -270,6 +270,46 @@ fn native_term_mouse_leaves_other_input_untouched() {
     );
 }
 
+#[test]
+fn bug_971_a_malformed_mouse_report_reaches_the_program_unchanged() {
+    // A report the SGR decoder cannot read is not a recognised report, so it is
+    // handed back byte for byte like `ESC [ Z` above — never synthesized into an
+    // event at row/column -1 or with a wrapped coordinate. One shape per way a
+    // report can be unreadable, then a well-formed one that must still decode.
+    let malformed = [
+        "\x1b[<0;5M",            // a missing field
+        "\x1b[<0;0;0M",          // zero coordinates (the wire is 1-based)
+        "\x1b[<0;5;0m",          // a zero row
+        "\x1b[<0;1000000001;1M", // a coordinate past the clamp
+        "\x1b[<0;1;2;3M",        // an extra field
+        "\x1b[<;5;3M",           // an empty button field
+    ];
+    let mut input = String::from("a");
+    for report in malformed {
+        input.push_str(report);
+        input.push('b');
+    }
+    input.push_str("\x1b[<0;5;3Mc");
+    let chars = input.len() - "\x1b[<0;5;3M".len();
+    let project = temp_project("bug971_mouse_malformed", &mouse_decoder_source(chars));
+    let executable = build_project(&project);
+    let out = run_with_stdin(&executable, input.as_bytes());
+    let expected: String = input.replace("\x1b[<0;5;3M", "");
+    assert!(
+        out.contains(&format!("CHARS:{expected}")),
+        "every malformed report must reach the program byte for byte, got {out:?}"
+    );
+    assert_eq!(
+        out.matches("EVENT ").count(),
+        1,
+        "only the well-formed report is an event, got {out:?}"
+    );
+    assert!(
+        out.contains("EVENT Down Left 2,4"),
+        "the well-formed report after them must still decode, got {out:?}"
+    );
+}
+
 /// A program that reads with a timeout, the shape every TUI draw loop has: wait
 /// up to a deadline for input, and stop when none comes. Each byte is echoed
 /// with ESC spelled out so the output stays printable.

@@ -27,7 +27,7 @@
 //! returned in the result register.
 
 use super::keys::*;
-use super::{CSI_PARAM_CAP, GRAPHEME_CAP};
+use super::{CSI_PARAM_CAP, CSI_PARAM_MAX, GRAPHEME_CAP, SS3_PARAM_MAX};
 use crate::codegen::engine::operand::VirtualRegister;
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
@@ -93,8 +93,6 @@ pub(crate) const TEXT_NONE: u64 = 2;
 
 /// "Absent" for a parsed CSI parameter.
 const NONE: &str = "18446744073709551615";
-/// Clamp for a parsed decimal parameter (no key number comes near it).
-const PARAM_MAX: u64 = 1_000_000_000;
 const ESC: u64 = 0x1B;
 
 /// Emission state: the instruction/relocation sinks, a vreg source, and a

@@ -5,9 +5,10 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
+Status: Fixed (bs36-agent-a)
 Coordinator note: measured by the review agent only (Linux runs in podman, or a macOS window screenshot); the coordinator did not re-run it.
-Regression Test: (proposed) pty tests next to the mouse/key decoder suites feeding the sequences below
+Regression Test: `rt_native_term_runtime::bug_971_a_malformed_mouse_report_reaches_the_program_unchanged`; five
+`codegen::io::input::corpus` cases (run against the model, the emitted decoder and every backend's lowering)
 
 Two console-input decoders turn malformed sequences into plausible-looking events
 instead of treating them as "not a recognised report":
@@ -85,3 +86,39 @@ Contrast (correct): `ESC [ < 0 ; 5 ; 3 M` → `Down Left r2 c4`; `ESC [ 1 ; 5 : 
 
 - App backends inject well-formed reports (their own encoder), so only console input
   (a terminal, a pipe, `MFB_MOUSE_INJECT`) can reach these paths.
+
+
+## Resolution (bs36-agent-a, 2026-11-07)
+
+- One clamp per parameter kind, shared: `CSI_PARAM_MAX` (1 000 000 000) and `SS3_PARAM_MAX` (1 000 000) now live in
+  `src/codegen/io/input/mod.rs`; the key decoder, its Rust model and the SGR mouse decoder all read them. A
+  parameter past its clamp is unreadable, which is what makes the sequence unrecognised.
+- Key decoder (`src/codegen/io/input/decode/csi.rs`, and the model `src/codegen/io/input/model.rs`, which is the
+  specification the emitted code is tested against): `emit_parse_params` sets `Params::overflow` (still holding the
+  accumulator at the clamp so it cannot wrap) and `emit_csi` takes the CSI's existing skip exit with it, the same
+  `Skip(consumed)` an unknown final gets. SS3: an overflowed modifier skips the key lookups and takes the existing
+  unrecognised-final path (`Skip` for a final in `0x40..=0x7E`, Alt+O otherwise). The model's `decimal` answers
+  `None` past the clamp; `parse_params` answers `None` for the whole.
+- SGR mouse decoder (`src/codegen/io/mouse/decode.rs`): `emit_parse_decimal` fails a field with no digit, one past
+  `CSI_PARAM_MAX` (checked after every digit, so the multiply cannot wrap), a first/second field with no `;`
+  after it, or a third field with anything after it; `emit_parse_and_enqueue` fails a `0` coordinate. A failure
+  branches to the decoder's existing `flush` path, so the bytes reach the program unchanged, exactly as `ESC [ Z`
+  does — nothing is enqueued.
+- RED (main c0ef47f596): the mouse probe `/tmp/bs36a/m1` (the test's program and input) printed `CHARS:abbbbbbc`
+  and seven events including `Down Left -1,4`, `Down Left -1,-1` and `Down Left 0,1000000000`; fixed: the malformed
+  bytes in `CHARS:` and the one well-formed event `Down Left 2,4`. Key decoder: the new corpus cases failed on the
+  emitted decoder before the emitted change (`CSI modifier past the clamp is dropped: got [Token(... key: Up ...
+  mods: 15 ...)]`) and pass now, against the model, the emitted decoder, the random model/emitted agreement test and
+  every backend's lowering.
+- Spec `app term-backend` (the mouse decoder paragraph) and `stdlib io-input` (the decoder) updated.
+
+### Expected golden moves (coordinator)
+
+The emitted `_mfb_rt_input_decode` grows by the overflow checks (+10 instructions on macos-aarch64); nothing else
+moves in the fixtures checked (`test-accept` over app-mouse-surface, app-window-surface, macos-app-mode-term: pass):
+
+- `tests/syntax/app/macos-app-mode-io/golden/macos_app_mode_io.macos-aarch64.app.ncode` — only `_mfb_rt_input_decode`
+  differs (3004 → 3014 instructions); its `windows-x86_64.app.ncodesum` likely moves for the same reason (not
+  checked on this host).
+- `tests/byte-identity/io/golden/io_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,windows-x86_64}.ncodesum`
+  (`scripts/artifact-gate.sh target/release/mfb io`: 5 diffs); `term`'s artifact gate passes.

@@ -54,6 +54,7 @@ use crate::codegen::error::constants::*;
 use crate::target::shared::abi;
 
 use super::ring::{emit_enqueue, MouseEventRegs};
+use crate::codegen::io::input::CSI_PARAM_MAX;
 
 /// The byte is not part of a mouse report; deliver it.
 pub(crate) const DECODE_PASS: u64 = 0;
@@ -145,6 +146,20 @@ fn branch_unsigned_ge(
     let rhs: abi::Reg = rhs.into();
     ctx.instructions.push(abi::compare_registers(rhs, lhs));
     ctx.instructions.push(abi::branch_ls(target));
+}
+
+/// Branch to `target` when `lhs > rhs`, unsigned: `rhs < lhs`, the `lo` the
+/// three targets all lower (bug-971).
+fn branch_unsigned_gt(
+    lhs: impl Into<abi::Reg>,
+    rhs: impl Into<abi::Reg>,
+    target: &str,
+    ctx: &mut EmitCtx,
+) {
+    let lhs: abi::Reg = lhs.into();
+    let rhs: abi::Reg = rhs.into();
+    ctx.instructions.push(abi::compare_registers(rhs, lhs));
+    ctx.instructions.push(abi::branch_lo(target));
 }
 
 /// Hand back the next byte the program is owed from a flushed prefix.
@@ -388,12 +403,16 @@ pub(crate) fn emit_decode_byte(
         abi::branch(&done),
     ]);
 
-    // Complete: parse `b;x;y`, enqueue, reset.
+    // Complete: parse `b;x;y`, enqueue, reset. A report the parse cannot read
+    // (bug-971: a missing or extra field, a zero coordinate, a parameter past
+    // the clamp) is not a recognised report, so it takes the flush above and
+    // reaches the program byte for byte like any other sequence.
     ctx.instructions.push(abi::label(&complete));
     emit_parse_and_enqueue(
         byte,
         &buf,
         &len,
+        &flush_prefix,
         mouse_state_offset,
         clock_scratch,
         ctx,
@@ -427,11 +446,15 @@ pub(crate) fn emit_decode_byte(
 /// Parse the buffered `ESC [ < b ; x ; y` and enqueue what `terminator` describes.
 ///
 /// `terminator` is `'M'` (press) or `'m'` (release) — the byte that completed the
-/// report, which is not itself in the buffer.
+/// report, which is not itself in the buffer. A buffer that is not exactly three
+/// decimal fields, each within [`CSI_PARAM_MAX`], with 1-based (non-zero)
+/// coordinates, branches to `invalid` before anything is enqueued (bug-971).
+#[allow(clippy::too_many_arguments)]
 fn emit_parse_and_enqueue(
     terminator: impl Into<abi::Reg>,
     buf: impl Into<abi::Reg>,
     len: impl Into<abi::Reg>,
+    invalid: &str,
     mouse_state_offset: usize,
     clock_scratch: usize,
     ctx: &mut EmitCtx,
@@ -447,14 +470,19 @@ fn emit_parse_and_enqueue(
     let cursor = vregs.next();
     ctx.instructions
         .push(abi::move_immediate(&cursor, "Integer", "3"));
-    let b = emit_parse_decimal(&l("b"), buf, len, &cursor, ctx, vregs);
-    let x = emit_parse_decimal(&l("x"), buf, len, &cursor, ctx, vregs);
-    let y = emit_parse_decimal(&l("y"), buf, len, &cursor, ctx, vregs);
+    let b = emit_parse_decimal(&l("b"), buf, len, &cursor, false, invalid, ctx, vregs);
+    let x = emit_parse_decimal(&l("x"), buf, len, &cursor, false, invalid, ctx, vregs);
+    let y = emit_parse_decimal(&l("y"), buf, len, &cursor, true, invalid, ctx, vregs);
 
-    // Coordinates are 1-based on the wire, in both units. Subtract before the ring
-    // sees them, so every consumer reads the 0-based convention the rest of
-    // `term::` and `canvas::` already use.
+    // Coordinates are 1-based on the wire, in both units: a 0 is no cell or
+    // pixel, so the report is unreadable (bug-971). Subtract before the ring sees
+    // them, so every consumer reads the 0-based convention the rest of `term::`
+    // and `canvas::` already use.
     ctx.instructions.extend([
+        abi::compare_immediate(&x, "0"),
+        abi::branch_eq(invalid),
+        abi::compare_immediate(&y, "0"),
+        abi::branch_eq(invalid),
         abi::subtract_immediate(&x, &x, 1),
         abi::subtract_immediate(&y, &y, 1),
     ]);
@@ -596,11 +624,19 @@ fn emit_parse_and_enqueue(
 
 /// Parse one decimal field out of `buf` starting at `cursor`, advancing `cursor`
 /// past the field and its separator. Returns the value's vreg.
+///
+/// bug-971: the field must have a digit, stay within [`CSI_PARAM_MAX`], and end
+/// where the grammar says — at a `;` for the first two fields, at the end of the
+/// buffer for the `last` one (the body admits only digits and `;`, so "not at
+/// the end" means another `;`). Anything else branches to `invalid`.
+#[allow(clippy::too_many_arguments)]
 fn emit_parse_decimal(
     label_base: &str,
     buf: impl Into<abi::Reg>,
     len: impl Into<abi::Reg>,
     cursor: impl Into<abi::Reg>,
+    last: bool,
+    invalid: &str,
     ctx: &mut EmitCtx,
     vregs: &mut Vregs,
 ) -> VirtualRegister {
@@ -613,10 +649,14 @@ fn emit_parse_decimal(
     let addr = vregs.next();
     let digit = vregs.next();
     let ten = vregs.next();
+    let max = vregs.next();
+    let start = vregs.next();
 
     ctx.instructions.extend([
         abi::move_immediate(&value, "Integer", "0"),
         abi::move_immediate(&ten, "Integer", "10"),
+        abi::move_immediate(&max, "Integer", &CSI_PARAM_MAX.to_string()),
+        abi::move_register(&start, cursor),
         abi::label(&loop_head),
     ]);
     branch_unsigned_ge(cursor, len, &loop_done, ctx);
@@ -630,12 +670,26 @@ fn emit_parse_decimal(
         abi::subtract_immediate(&digit, &digit, 48),
         abi::multiply_registers(&value, &value, &ten),
         abi::add_registers(&value, &value, &digit),
+    ]);
+    // Past the clamp after any digit: the value is unreadable, and stopping here
+    // keeps the next multiply from wrapping.
+    branch_unsigned_gt(&value, &max, invalid, ctx);
+    ctx.instructions.extend([
         abi::add_immediate(cursor, cursor, 1),
         abi::branch(&loop_head),
         abi::label(&loop_done),
-        // Step past the ';'. Past the end is harmless: the next field's loop
-        // re-tests the bound before it reads anything.
-        abi::add_immediate(cursor, cursor, 1),
+        // No digit: a missing field.
+        abi::compare_registers(cursor, &start),
+        abi::branch_eq(invalid),
     ]);
+    if last {
+        // Nothing may follow the last field.
+        ctx.instructions
+            .extend([abi::compare_registers(cursor, len), abi::branch_ne(invalid)]);
+    } else {
+        // The separator must be there; the next field starts past it.
+        branch_unsigned_ge(cursor, len, invalid, ctx);
+        ctx.instructions.push(abi::add_immediate(cursor, cursor, 1));
+    }
     value
 }
