@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-36)
+## Phases (bug-staging-37)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -52,7 +52,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 17 (bug-staging-36, list fixed 2026-11-07):** LOW in table order: 1330, 1331, 1132, 1332, 971, 973, 1117, 1128, 1002,
   1111. Nothing else joins it. All but 1117 on main (6b2f8c6640; gate green: artifact-gate all 0 diffs, test-accept 1794 passed).
   1117 landed after its own gate (one cell-cluster function and width table on every target).
-* Phase 18 (next): LOW rows in table order after 1111.
+* **Phase 18 (bug-staging-37, list fixed 2026-11-08):** MED 1360 (filed in phase 17), then LOW in table order:
+  1350, 1351, 887, 888, 906, 1005, 837, 934, 828. Nothing else joins it. 839 and 878 wait for 977 and 978
+  (their docs), and 879's exact `Fixed` rendering needs 878, so those five are phase 19.
+* Phase 19 (next): 977 -> 878, 978 + 839, 879; then LOW rows in table order after 828.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

@@ -70,3 +70,14 @@ under the internal name, and in this path the diagnostic loses the `loc`. With
 ## Blast Radius
 
 - Only the `&` operator with an `AttributedString` operand. The self-update arm (`src/codegen/collection/assign/self_update.rs`, `#astrings_concat`), which handles `s = s & t`, needs the same check (not run).
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: `&` concatenates two Strings or two AttributedStrings; any mix is rejected with one located diagnostic in
+either operand order (`mfb spec stdlib astrings`: "There is no mixing with `String`"). The decision lives in
+the `BinaryOp::Concat` arm of `expression_type` (`src/ir/lower.rs`), which picks AttributedString from the
+left operand alone, and the binary verifier's Concat check (`src/ir/verify/values.rs`). The fix: the type of
+`&` is decided from both operands in one place; a mix is reported there, located at the `&`, naming both
+operand types (and suggesting `astrings::fromString`), before any `__astrings_concat` call is formed. The
+self-update path (`s = s & t`, `src/codegen/collection/assign/self_update.rs`) asks the same function. No
+internal name may reach the message.

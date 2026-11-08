@@ -88,3 +88,12 @@ parseArray/parseObject).
 ## Blast Radius
 
 - `__json_parseValue` → `__json_parseArray` / `__json_parseObject` — fixed by this bug.
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: the json depth guard counts containers: the 257th nested array or object is rejected with `77050024`
+whatever it contains (`mfb spec stdlib json`, "256 levels of arrays and objects combined"). It lives in
+`__json_parseValue` (`src/codegen/builtins/json/helper_parse_value.rs`), which checks depth on every value's
+entry, so a container is never checked itself and an empty innermost one slips through. The fix moves the
+check to entering a container (`[`/`{`), where the depth increases, and deletes it from the value entry
+(a scalar does not nest).

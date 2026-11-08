@@ -52,3 +52,14 @@ Branch around the repeat-copy loop when the measured source byte length is zero,
 - Runtime proof: execute the generated program under a bounded timeout.
 - Doc sync: none expected; this restores the documented empty-input behavior.
 - Full suite: acceptance and runtime suites after implementation.
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: `strings::repeat` does work proportional to the bytes it produces (`mfb man strings repeat`: empty in,
+empty out, for any count). Coordinator decision: the copy loop is bounded by the output, not by the count —
+e.g. copy the source once, then double the written prefix until `total` bytes are written — so an empty source
+writes nothing and loops zero times, with no special case. It lives in `func_repeat.rs` `lower`
+(`src/codegen/builtins/strings/`). The same rule applies to `__astrings_repeat`
+(`src/codegen/builtins/astrings/helper_repeat.rs`: the span loop is bounded by the spans it writes) and to the
+in-place self-repeat (`src/codegen/collection/assign/string_self_update.rs`, `emit_string_grow_write`), if
+it has the same count-bounded loop. Validation, overflow and allocation errors are unchanged.

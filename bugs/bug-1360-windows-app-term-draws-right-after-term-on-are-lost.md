@@ -64,3 +64,16 @@ run on box 206 through an `/it` scheduled task with `tools/win-screen-capture/ru
   left it — so the walk ran and its `TextOutW` stamps did not reach the screen.
 - First step: run the program under `mfb dbg` on box 206 (or a `--debug` build that logs)
   with breakpoints on `_mfb_winapp_term_resize` and the `TextOutW` stamps, to see the order.
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: `term::sync` presents everything drawn before it, on every target, whatever the timing (`mfb man term sync`;
+owner 2026-11-07: "all runtime logic should be the same on all targets"). macOS and GTK keep it; the Windows
+`--app` term surface (`src/target/win_x86_64/app/mod.rs`: `emit_term_on`, `_mfb_winapp_term_resize`, the
+`WM_PAINT` blit from the memDC) loses stamps intermittently, with or without a sleep after `term::on()`.
+Not traced. First trace the order on box 206 (`mfb dbg`, breakpoints on `_mfb_winapp_term_resize`, the
+`TextOutW` stamps and the `WM_PAINT` blit): do the stamps reach the memDC and get blanked or replaced (a resize
+or a first show rebuilding the bitmap), or land on a DC that is not the one painted? The fix makes the Windows
+surface follow the same ordering contract as the other two (a resize keeps the overlap and the present shows
+the latest memDC), and deletes whatever path lets a stamp go to a stale surface. Report the traced cause
+before writing a fix that changes the term-backend spec contract (`mfb spec app term-backend`).

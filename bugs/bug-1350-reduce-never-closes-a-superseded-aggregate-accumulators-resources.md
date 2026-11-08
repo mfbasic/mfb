@@ -62,3 +62,16 @@ old and new accumulators name; an aggregate's new value may reach some of the ol
 { n := 1 }` keeps `acc.f`), so a pointer compare of the blocks is not enough: closing the old value's unowned
 resources needs the new value's resources taken (or excluded) first, e.g. through the owner word
 (`src/codegen/resource/owner.rs`). Not traced further.
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: rule 5 of `mfb spec language resource-management` ("The owner of a resource"): a value that is superseded
+and that nothing took has its unowned resources closed, whatever shape reaches them (a resource, a union, a
+record with a `RES` field, a list of them). It lives in the owner-word drop the statement path uses for a
+value nobody took (`emit_close_unowned_at` and the owner word, `src/codegen/resource/owner.rs`).
+`lower_collection_reduce_impl` (`src/codegen/builtins/collections/gen_memory.rs`) frees a superseded aggregate
+accumulator with `emit_owned_value_drop`, which closes nothing; bug-1331 added a pointer compare for the
+resource/union case only. The fix: the new accumulator's resources are owned (taken) first, then the superseded
+accumulator goes through the same close-unowned walk for every accumulator kind, so a resource the new value
+kept is left open and every other one is closed once. It deletes bug-1331's per-kind record compare if the
+general walk covers it (it must: same rule). reduceRight shares the path.

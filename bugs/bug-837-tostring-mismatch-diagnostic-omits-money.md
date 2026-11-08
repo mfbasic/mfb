@@ -55,3 +55,13 @@ the `TO_STRING` arm):
 ## Summary
 
 This is a text-only fix.
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: a general builtin's mismatch message lists exactly what the call checker accepts. The acceptance lives in
+`resolve_call` (`src/codegen/builtins/general/mod.rs`); the message comes from a separate hand-written string
+per builtin (`expected_arguments`), which has drifted: `toString` omits `Money[, Byte]` and
+`AttributedString`. The fix: each general builtin's accepted signatures are one table that both `resolve_call`
+and the message read, so the message is rendered from what is accepted; the hand-written strings are deleted
+(every arm of `expected_arguments`, not only `toString` — check each for the same drift and say which
+changed). Goldens that print a changed message move by exactly that line.

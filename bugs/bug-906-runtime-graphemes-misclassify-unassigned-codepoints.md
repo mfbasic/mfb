@@ -93,3 +93,15 @@ is correct for the classes it is given. The folded path
 - `strings::graphemes` / `graphemesCount` / `graphemeAt` (`gen_graphemes.rs`) — fixed by this bug
 - `strings::displayWidth` runtime path and `term::` grapheme placement (same boundclass lookups via `emit_grapheme_break_branch_free`) — fixed by this bug
 - regex — unaffected (does not segment graphemes)
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: the runtime grapheme boundclass of every code point, assigned or not, equals GraphemeBreakProperty.txt /
+emoji-data.txt Extended_Pictographic for the vendored Unicode version, so folded and runtime segmentation
+agree (`mfb spec unicode tables-and-algorithms`). It lives where the runtime trie is built
+(`src/unicode/runtime_tables.rs:parse_tables`), which copies utf8proc's boundclass, and utf8proc maps every
+unassigned code point to OTHER. The fix overlays the UCD ranges for unassigned code points when the table is
+built (data from the same Unicode version as utf8proc; if those files are not in the tree, vendor the two UCD
+files under `third_party/` with their version noted). The emitters (`emit_grapheme_break_branch_free`) do not
+change. Every reader of the trie (graphemes, displayWidth, term placement, bug-1117's `_mfb_rt_cell_cluster`)
+gets it from the table, with no case added in code.

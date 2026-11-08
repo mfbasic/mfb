@@ -40,3 +40,13 @@ END FUNC
 One judge per rule (the coordinator's bug-1002 ruling): the fix decides which check owns the comparability of a
 top-level declared type and makes the other not ask it; it does not filter rendered diagnostics. The ownership half
 is already single since bug-1002 (`mark_declared_literal`).
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: one judge per rule (bug-1002): a declared Set/Map type's key comparability is judged by the collection
+literal that initializes it (bug-832), and the binding then checks only ownership. The local Bind arm
+(`src/ir/verify/ops.rs`) does this; the top-level binding (`src/ir/verify/mod.rs`) still runs the full
+`check_map_key_comparable` on the declared type. The fix: top-level and local bindings check a declared type
+through the same function (the local one), so the split cannot exist on one path only; delete the top-level
+copy. A top-level binding whose initializer is not a literal must still get the comparability error once (the
+local path's rule for that case applies unchanged).

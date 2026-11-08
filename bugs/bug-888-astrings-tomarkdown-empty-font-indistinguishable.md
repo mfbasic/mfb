@@ -84,3 +84,14 @@ returns `""` for `""`. `src/codegen/builtins/astrings/func_to_markdown.rs` then 
 ## Blast Radius
 
 - `toMarkdown` only.
+
+## Cause (coordinator, bug-staging-37)
+
+Rule (owner 2026-10-05, option (a)): every distinct font/size state renders to a distinct marker; an empty font
+name is an ordinary stored name. Coordinator decision on the spelling: the empty name renders as `""`, and
+`"` joins the characters a font name escapes (`\"`), so a bare `""` slot is reserved for the empty name and
+a font literally named `""` renders `\"\"`. It lives in `__astrings_mdEscapeFont`
+(`src/codegen/builtins/astrings/helper_md_escape_font.rs`), which today maps `""` to the omitted-slot spelling.
+The fix changes that helper only (`toMarkdown` keeps its `::font;size::` assembly) and updates the escaping
+sentence in `mfb spec stdlib astrings` and the `toMarkdown` man page. Existing non-empty markers do not
+change.

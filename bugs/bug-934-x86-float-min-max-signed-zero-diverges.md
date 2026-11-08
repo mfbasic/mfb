@@ -90,3 +90,15 @@ re-run it.)
   them on a ±0 pair is exposed — not surveyed.
 - `math::clamp(Float)` — measured `clamp(-0.0, 0.0, 1.0)` = `-0.00` and `clamp(0.0, -0.0, -0.0)` =
   `0.00` on all three targets (no divergence observed for those two inputs).
+
+## Cause (coordinator, bug-staging-37)
+
+Rule: Float `math::min`/`max` (scalar and list) give one result on every target, the IEEE 754-2019
+minimumNumber/maximumNumber ordering AArch64 and riscv64 already have (`-0.0 < +0.0`), per the owner's
+principle (2026-11-07: "all runtime logic should be the same on all targets") and `mfb spec architecture
+math-kernels` "Determinism contract". It lives in the x86-64 encoding of `fminnm_d`/`fmaxnm_d` and the lane
+forms (`src/arch/x86_64/encode/emitter.rs:sse_arith`, `minsd`/`maxsd`/`minpd`/`maxpd`). The fix makes the
+x86 encoding of those ops order the zeros (e.g. on an equal compare, OR the sign bits for min, AND for max),
+so every caller gets it; it does not touch `math::min` lowering or the other backends. Delete the "neither
+reachable" sentence in `mfb spec architecture x86_64-instruction-set`. Run the reproduction on linux-x86_64
+(box or ncode emulator) and on aarch64.
