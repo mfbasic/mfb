@@ -239,7 +239,8 @@ one owner, which frees it exactly once:
   a value another thread's arena owns is that runtime's. `collections::reduce` and
   `reduceRight` keep the rule for a resource-union accumulator: each superseded
   accumulator box the reducer returned is freed as the fold moves on (after the
-  resource it names is closed when the fold owns it, bug-1331), and a result
+  resource it names is closed when nobody owns it and the new accumulator does
+  not reach it, bug-1331, bug-1350), and a result
   that is still the caller's seed is a copy of the seed's
   box. [[src/codegen/engine/value/builder_values/pending_temps.rs:value_yields_fresh_union_box]] [[src/codegen/builtins/collections/gen_memory.rs:lower_collection_reduce_impl]]
 - A **`RETURN`** hands the caller a box nothing else holds: it moves out the box a
@@ -436,6 +437,17 @@ the module token's argument: it equals no frame token, it is above every frame
 token, it is not `0`, and its frame part is `2^52`; and it is not the module
 token. Every other cleanup that names the record reads this word and skips.
 [[src/codegen/resource/owner.rs:RESOURCE_OWNER_TAKEN]]
+
+**The kept word.** A fold that supersedes an accumulator (`collections::reduce`,
+`reduceRight`) closes the unowned resources the old accumulator reaches, but not the
+ones the new accumulator still reaches. It first claims every unowned record the new
+accumulator reaches against the token `RESOURCE_OWNER_KEPT`, `1`: only `0` is below
+it, so exactly the unowned records take it. It then closes the old accumulator's
+unowned records, which skips the kept ones, and releases the new accumulator's records
+against the frame base `1`, which hands every kept record back unowned, as the
+reducer's `RETURN` left it. `1` equals no scope token (those are stack addresses
+shifted left), and no user code runs between the claim and the release.
+[[src/codegen/resource/owner.rs:RESOURCE_OWNER_KEPT]] [[src/codegen/resource/owner.rs:emit_close_superseded_value]]
 
 The instance lists each such record once, on taking it, in a singly linked list of
 32-byte arena nodes `{record@0, next@8, kind@16, tag@24}` headed by the

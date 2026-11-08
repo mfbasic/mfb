@@ -64,7 +64,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1350   | LOW      | `collections::reduce` never closes the resources a superseded aggregate accumulator (a record with a `RES` field) reaches (descriptor leak, 112 B record per step) |
 
 ## Canvas and graphics
 

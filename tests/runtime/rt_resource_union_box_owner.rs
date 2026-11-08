@@ -905,3 +905,108 @@ fn bug_1331_reduce_closes_a_superseded_resource_accumulator() {
         check(case, &format!("{MAKERS}{once}"), per_iteration, 0);
     }
 }
+
+/// bug-1350: rule 5 holds for an accumulator that only REACHES a resource. A
+/// reducer that hands back a new record (or list) supersedes the one it was
+/// given, and the resources the superseded one reaches that nobody took are the
+/// reduce's to close, once; the ones the new accumulator still reaches (`bump`'s
+/// `WITH acc { n := k }` keeps `acc.inner.h`) stay open. Before the fix every
+/// superseded aggregate's resources stayed open (224 B and two descriptors per
+/// call for `reduce_file_record`).
+#[test]
+fn bug_1350_reduce_closes_what_a_superseded_aggregate_accumulator_reaches() {
+    const MAKERS: &str = "TYPE FB\n\
+         \x20 f AS RES fs::File\n\
+         END TYPE\n\
+         FUNC mkH AS RES Handle\n\
+         \x20 RETURN openOne()\n\
+         END FUNC\n\
+         FUNC pickR(acc AS HB, k AS Integer) AS HB\n\
+         \x20 RETURN HB[mkH()]\n\
+         END FUNC\n\
+         FUNC pickF(acc AS FB, k AS Integer) AS FB\n\
+         \x20 RETURN FB[openOne()]\n\
+         END FUNC\n\
+         FUNC pickL(acc AS List OF RES Handle, k AS Integer) AS List OF RES Handle\n\
+         \x20 RETURN [mkH(), mkH()]\n\
+         END FUNC\n\
+         FUNC bump(acc AS Outer, k AS Integer) AS Outer\n\
+         \x20 IF k = 2 THEN\n\
+         \x20   RETURN Outer[k, HB[mkH()]]\n\
+         \x20 END IF\n\
+         \x20 RETURN WITH acc { n := k }\n\
+         END FUNC\n\
+         FUNC failAt3(acc AS HB, k AS Integer) AS HB\n\
+         \x20 IF k = 3 THEN\n\
+         \x20   FAIL error(7, \"three\")\n\
+         \x20 END IF\n\
+         \x20 RETURN HB[mkH()]\n\
+         END FUNC\n";
+    for (case, once, per_iteration) in [
+        (
+            "reduce_file_record",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS FB = collections::reduce(ks, FB[openOne()], pickF)\n\
+             \x20 RETURN which(\"b\", b.f)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_union_record",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS HB = collections::reduce(ks, HB[mkH()], pickR)\n\
+             \x20 RETURN which(\"b\", b.h)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_right_union_record",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS HB = collections::reduceRight(ks, HB[mkH()], pickR)\n\
+             \x20 RETURN which(\"b\", b.h)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_keeps_what_the_new_record_reaches",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3, 2, 1]\n\
+             \x20 LET o AS Outer = collections::reduce(ks, Outer[0, HB[mkH()]], bump)\n\
+             \x20 RETURN which(\"o\", o.inner.h)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_list_of_resources",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET xs AS List OF RES Handle = collections::reduce(ks, pickL([mkH()], 0), pickL)\n\
+             \x20 MUT n AS Integer = 0\n\
+             \x20 FOR EACH h IN xs\n\
+             \x20   n = n + which(\"h\", h)\n\
+             \x20 NEXT\n\
+             \x20 RETURN n\n\
+             END FUNC\n",
+            2,
+        ),
+        (
+            "reduce_record_failing_step",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS HB = collections::reduce(ks, HB[mkH()], failAt3) TRAP(e)\n\
+             \x20   IF e.code = 7 THEN\n\
+             \x20     RETURN 1\n\
+             \x20   END IF\n\
+             \x20   RETURN 1000\n\
+             \x20 END TRAP\n\
+             \x20 RETURN which(\"b\", b.h)\n\
+             END FUNC\n",
+            1,
+        ),
+    ] {
+        check(case, &format!("{MAKERS}{once}"), per_iteration, 0);
+    }
+}
