@@ -76,7 +76,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1132   | LOW      | the macOS `--app` `CFBundleIdentifier` is `dev.mfbasic.<name>` unsanitized, so a project named `my_app` ships the invalid bundle ID `dev.mfbasic.my_app` |
 | [ ]  | 1332   | LOW      | macOS `--app` draws the clipped half of a wide glyph in the last column past the grid edge (`drawRect:` has no clip) |
 
 ## Terminal and input

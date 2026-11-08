@@ -114,8 +114,22 @@ pub(crate) fn write_app_bundle(
 
 /// `CFBundleIdentifier` of the bundle for `project_name`: the `Info.plist` value
 /// and the identifier its main executable is signed under.
+///
+/// bug-1132: Apple allows only `A-Z a-z 0-9 - .` in a bundle ID, while a project
+/// name may also hold `_` (it is a path component), so every character outside
+/// that set becomes `-`.
 fn bundle_identifier(project_name: &str) -> String {
-    format!("dev.mfbasic.{project_name}")
+    let name: String = project_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("dev.mfbasic.{name}")
 }
 
 /// Encode the final Mach-O executable image to bytes, shared by the console

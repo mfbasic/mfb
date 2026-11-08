@@ -17,6 +17,26 @@ fn app_info_plist_has_required_bundle_keys() {
     ));
 }
 
+// bug-1132: an Apple bundle ID may hold only `A-Z a-z 0-9 - .`, while a project
+// name may also hold `_`. The default identifier maps every other character to
+// `-`; the executable and bundle name keep the name as written.
+#[test]
+fn app_info_plist_sanitizes_bundle_identifier() {
+    let plist = app_info_plist("my_app", "0.1.0");
+    assert!(plist.contains("<key>CFBundleIdentifier</key>\n  <string>dev.mfbasic.my-app</string>"));
+    assert!(plist.contains("<key>CFBundleExecutable</key>\n  <string>my_app</string>"));
+    assert!(plist.contains("<key>CFBundleName</key>\n  <string>my_app</string>"));
+    for name in ["my_app", "_lead", "a.b-c_d", "Mix3d_Case_9", "x__y"] {
+        let id = bundle_identifier(name);
+        assert!(
+            id.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.'),
+            "{name} -> {id}"
+        );
+    }
+    assert_eq!(bundle_identifier("hello-1.2"), "dev.mfbasic.hello-1.2");
+}
+
 // bug-248: App Store upload validation (`altool`) rejects a bundle whose
 // Info.plist omits CFBundleVersion or CFBundleShortVersionString. Both carry the
 // manifest `version`.

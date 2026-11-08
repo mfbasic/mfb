@@ -1,13 +1,13 @@
 # bug-1132: the macOS `--app` `CFBundleIdentifier` is the project name unsanitized, so a project name containing `_` gives an invalid bundle ID
 
-Last updated: 2026-10-31
+Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: — (a new unit test beside `app_info_plist_has_required_bundle_keys` in
-`src/os/macos/link/tests/bundles_and_debug.rs`)
+Status: Fixed
+Regression Test: `app_info_plist_sanitizes_bundle_identifier` in
+`src/os/macos/link/tests/bundles_and_debug.rs`
 
 A macOS `--app` build writes `CFBundleIdentifier` as `dev.mfbasic.<name>` with the
 project `name` copied in verbatim. The manifest accepts names matching
@@ -117,3 +117,26 @@ Found with `grep -rn "dev\.mfbasic" src`:
    no golden that records the plist, so no golden diff is expected; any diff
    is a bug-hunt trigger.
    Commit:
+
+## Resolution (2026-11-07)
+
+`src/os/macos/link/mod.rs:bundle_identifier` maps every character of the name outside
+`A-Z a-z 0-9 - .` to `-`. It is the one function both the `Info.plist`
+(`app_info_plist`) and the bundle code signature (`macho.rs:ExecutableShape::sign`,
+`bundle_seal.rs`) read, so the plist and the signed identifier agree.
+
+- RED at HEAD: `cargo test --release --bin mfb -- app_info_plist_sanitizes_bundle_identifier`
+  failed on the `dev.mfbasic.my-app` assertion; GREEN after the fix.
+- The reproduction above, built with the fixed compiler: `grep -A1 CFBundleIdentifier`
+  prints `<string>dev.mfbasic.my-app</string>`; `codesign --verify --strict --verbose=2
+  build/my_app.app` prints "valid on disk" and "satisfies its Designated Requirement";
+  `codesign -dv` reports `Identifier=dev.mfbasic.my-app`.
+- Goldens expected to move: none. `grep -rl CFBundleIdentifier tests` finds no golden that
+  records the plist, and `grep -rl "dev\.mfbasic" tests` finds only
+  `tests/cli/cli_macho_apple_tools.rs` and `tests/cli/cli_linux_app_mode.rs` (no golden
+  records the signed identifier). Any diff is a bug-hunt trigger.
+- Spec: `src/docs/spec/app/02_linux-runtime.md` (the "verbatim" paragraph now states the
+  macOS rule) and `src/docs/spec/linker/06_macos-aarch64.md` (`Info.plist` keys and the
+  escaping paragraph).
+- Deleted: nothing.
+
