@@ -194,23 +194,23 @@ impl CodeBuilder<'_> {
                 let address = self.temporary_vreg();
                 let val_i = self.temporary_vreg();
                 let val_j = self.temporary_vreg();
-                self.emit(abi::load_u64(&values, abi::stack_pointer(), *values_slot));
+                self.emit(abi::load_u64(values, abi::stack_pointer(), *values_slot));
                 for (position, value) in [(ii, &val_i), (jj, &val_j)] {
-                    self.emit(abi::shift_left_immediate(&address, position, 3));
-                    self.emit(abi::add_registers(&address, its, &address));
-                    self.emit(abi::load_u64(&address, &address, 0));
+                    self.emit(abi::shift_left_immediate(address, position, 3));
+                    self.emit(abi::add_registers(address, its, address));
+                    self.emit(abi::load_u64(address, address, 0));
                     if shift > 0 {
-                        self.emit(abi::shift_left_immediate(&address, &address, shift));
+                        self.emit(abi::shift_left_immediate(address, address, shift));
                     }
-                    self.emit(abi::add_registers(&address, &values, &address));
+                    self.emit(abi::add_registers(address, values, address));
                     self.emit(match width {
-                        1 => abi::load_u8(value, &address, 0),
-                        2 => abi::load_u16(value, &address, 0),
-                        4 => abi::load_u32(value, &address, 0),
-                        _ => abi::load_u64(value, &address, 0),
+                        1 => abi::load_u8(value, address, 0),
+                        2 => abi::load_u16(value, address, 0),
+                        4 => abi::load_u32(value, address, 0),
+                        _ => abi::load_u64(value, address, 0),
                     });
                 }
-                self.emit(abi::compare_registers(&val_j, &val_i));
+                self.emit(abi::compare_registers(val_j, val_i));
                 self.emit(abi::branch_lo(take_j));
                 self.emit(abi::branch(take_i));
             }
