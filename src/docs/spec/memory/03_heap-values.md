@@ -238,7 +238,8 @@ one owner, which frees it exactly once:
   (`collections::get`/`getOr`, a `poll`) is an address inside its collection, and
   a value another thread's arena owns is that runtime's. `collections::reduce` and
   `reduceRight` keep the rule for a resource-union accumulator: each superseded
-  accumulator box the reducer returned is freed as the fold moves on, and a result
+  accumulator box the reducer returned is freed as the fold moves on (after the
+  resource it names is closed when the fold owns it, bug-1331), and a result
   that is still the caller's seed is a copy of the seed's
   box. [[src/codegen/engine/value/builder_values/pending_temps.rs:value_yields_fresh_union_box]] [[src/codegen/builtins/collections/gen_memory.rs:lower_collection_reduce_impl]]
 - A **`RETURN`** hands the caller a box nothing else holds: it moves out the box a

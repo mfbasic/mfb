@@ -58,7 +58,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1331   | LOW      | `collections::reduce`/`reduceRight` never close the resource of a superseded resource-union accumulator (descriptor leak, 112 B record per step) |
 
 ## Canvas and graphics
 

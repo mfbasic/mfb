@@ -454,10 +454,19 @@ impl CodeBuilder<'_> {
         // seed is copied. The call's result is then a box of the caller's alone,
         // which is what `value_yields_fresh_union_box` says of every call.
         let acc_is_union_box = self.is_resource_union_type(&initial.type_);
+        // bug-1331: a resource accumulator (a concrete resource or a resource
+        // union) names a resource, and a superseded one the reducer produced is
+        // the reduce's to close (rule 5, "The owner of a resource"): the reducer's
+        // `RETURN` released it, it is not in the result, and nothing else took it.
+        // It is closed through the statement's own path for a resource nobody
+        // took (`emit_close_unowned_at`: close when unowned, then reclaim), once,
+        // as the next step replaces it; the final accumulator is the result.
+        let acc_is_resource =
+            acc_is_union_box || self.resource_cleanup_symbol(&initial.type_).is_some();
         let manages_owned = initial.type_ == ParameterType::String
             || element_type == ParameterType::String
             || acc_is_block
-            || acc_is_union_box;
+            || acc_is_resource;
         let (item_slot, acc_owned_slot, new_slot, new_owned_slot) = if manages_owned {
             let item_slot = self.allocate_stack_object("reduce_item", 8);
             let acc_owned_slot = self.allocate_stack_object("reduce_acc_owned", 8);
@@ -524,17 +533,22 @@ impl CodeBuilder<'_> {
                 self.emit(abi::store_u64(reg, abi::stack_pointer(), *slot));
             }
             self.free_collection_loop_item(item_slot, &element_type)?;
-            if initial.type_ == ParameterType::String || acc_is_block || acc_is_union_box {
+            if initial.type_ == ParameterType::String || acc_is_block || acc_is_resource {
                 let owned = self.temporary_vreg();
                 let acc_not_owned = self.label("reduce_fail_acc_not_owned");
                 self.emit(abi::load_u64(&owned, abi::stack_pointer(), acc_owned_slot));
                 self.emit(abi::compare_immediate(&owned, "0"));
                 self.emit(abi::branch_eq(&acc_not_owned));
+                if acc_is_resource {
+                    // bug-1331: the failed step leaves no result, so the
+                    // accumulator the previous step produced is superseded too.
+                    self.emit_close_unowned_at(accumulator_slot, &initial.type_)?;
+                }
                 if initial.type_ == ParameterType::String {
                     self.free_collection_loop_item(accumulator_slot, &ParameterType::String)?;
                 } else if acc_is_union_box {
                     self.emit_union_box_free(accumulator_slot);
-                } else {
+                } else if acc_is_block {
                     self.emit_owned_value_drop(&OwnedValueCleanup {
                         type_: initial.type_.clone(),
                         stack_offset: accumulator_slot,
@@ -627,6 +641,36 @@ impl CodeBuilder<'_> {
                 self.emit(abi::compare_registers(&r_a, &r_n));
                 self.emit(abi::branch_eq(&acc_kept));
                 self.free_collection_loop_item(accumulator_slot, &ParameterType::String)?;
+                self.emit(abi::label(&acc_kept));
+            }
+            if acc_is_resource {
+                // bug-1331: close the superseded accumulator's resource when this
+                // loop produced it (owned != 0: never the caller's seed) and the
+                // new accumulator does not name the same resource. A union box
+                // is fresh at every `RETURN`, so the resources are compared by
+                // the record each box names, not by the box.
+                let r_o = self.temporary_vreg();
+                let r_a = self.temporary_vreg();
+                let r_n = self.temporary_vreg();
+                let close = self.label("reduce_acc_res_close");
+                let acc_kept = self.label("reduce_acc_res_kept");
+                self.emit(abi::load_u64(r_o, abi::stack_pointer(), acc_owned_slot));
+                self.emit(abi::compare_immediate(r_o, "0"));
+                self.emit(abi::branch_eq(&acc_kept));
+                self.emit(abi::load_u64(r_a, abi::stack_pointer(), accumulator_slot));
+                self.emit(abi::load_u64(r_n, abi::stack_pointer(), new_slot));
+                if acc_is_union_box {
+                    self.emit(abi::compare_immediate(r_a, "0"));
+                    self.emit(abi::branch_eq(&acc_kept));
+                    self.emit(abi::load_u64(r_a, r_a, 8));
+                    self.emit(abi::compare_immediate(r_n, "0"));
+                    self.emit(abi::branch_eq(&close));
+                    self.emit(abi::load_u64(r_n, r_n, 8));
+                }
+                self.emit(abi::compare_registers(r_a, r_n));
+                self.emit(abi::branch_eq(&acc_kept));
+                self.emit(abi::label(&close));
+                self.emit_close_unowned_at(accumulator_slot, &initial.type_)?;
                 self.emit(abi::label(&acc_kept));
             }
             if acc_is_union_box {

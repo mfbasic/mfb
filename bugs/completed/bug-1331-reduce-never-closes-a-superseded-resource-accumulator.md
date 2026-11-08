@@ -5,9 +5,8 @@ Effort: medium (1h–2h)
 Severity: LOW-MEDIUM
 Class: Correctness (descriptor leak)
 
-Status: Open
-Regression Test: (proposed) a `rt_resource_union_box_owner`-style `check` case over the program below: no live-byte
-growth, and 300 iterations under `ulimit -n 64`
+Status: Fixed (bs36-agent-a)
+Regression Test: `rt_resource_union_box_owner::bug_1331_reduce_closes_a_superseded_resource_accumulator` (8 cases)
 
 Found by bs35-agent-a while fixing bug-1029 (bug-staging-35).
 
@@ -85,3 +84,36 @@ the resource a superseded accumulator names: the reducer's `RETURN` released it,
 next step replaces it. Rule 5 (`mfb spec language resource-management`, "The owner of a resource") has the statement
 take what a callback's `RETURN` releases into the result; a superseded accumulator is not in the result. Not traced
 further; whether a concrete `RES fs::File` accumulator leaks the same way was not measured.
+
+
+## Resolution (bs36-agent-a, 2026-11-07)
+
+- `lower_collection_reduce_impl` (`src/codegen/builtins/collections/gen_memory.rs`): an accumulator whose type is a
+  resource (`resource_cleanup_symbol`) or a resource union is `acc_is_resource` and joins the `reduce_acc_owned`
+  machinery. When a step supersedes an accumulator this loop produced (`owned != 0`, never the caller's seed) and the
+  new accumulator names a different record (a union's records are compared through the boxes, which are fresh at
+  every `RETURN`), the old one goes through `emit_close_unowned_at` — the statement's own path for a resource nobody
+  took: close when the owner word is `0`, then reclaim — before the union box is freed. A failing step does the same
+  for the accumulator the previous step left. `reduceRight` is the same code. A list element the reducer adopted and
+  a resource somebody else took keep their owner (their owner word is not `0`).
+- Measured with `/tmp/bs36a/r1` (the doc's program plus `reduceRight`, a concrete `RES fs::File` accumulator and a
+  step that fails at the third element), `build --debug -q`, macOS aarch64:
+
+  | mode | main live_bytes N=10 / N=20 | fixed | main `ulimit -n 64` N=300 | fixed | OS `open`/`close` per call, main → fixed (`mfb dbg`, `bp _open` / `bp _close`) |
+  | --- | --- | --- | --- | --- | --- |
+  | union `reduce` | 2240 / 4480 | 0 / 0 | `7-702-0001` | 300 | 7/5 → 7/7 |
+  | union `reduceRight` | 2240 / 4480 | 0 / 0 | `7-702-0001` | 300 | 7/5 → 7/7 |
+  | `fs::File` `reduce` | 2240 / 4480 | 0 / 0 | `7-702-0001` | 300 | 7/5 → 7/7 |
+  | `fs::File` `reduceRight` | 2240 / 4480 | 0 / 0 | `7-702-0001` | 300 | 7/5 → 7/7 |
+  | failing third step | 2240 / 4480 | 0 / 0 | 270030 (TRAP hit exhaustion) | 300 | 3/1 → 3/3 |
+
+  `double_free_skips` 0 in every fixed run: each descriptor is closed exactly once.
+- RED->GREEN: the new test fails on the shelved fix (`reduce_fresh: live bytes grew 6720 over 30 iterations`) and
+  passes with it; the bug-1029 cases in the same binary still pass.
+- An accumulator that only REACHES a resource (a record with a `RES` field) leaks the same way on main and here; it
+  needs the new value's resources excluded first and is filed as bug-1350, not fixed here.
+- Spec `language resource-management` ("The owner of a resource": the fold paragraph) and `memory heap-values`.
+
+Expected golden moves: none. The emitted code changes only for a reduce whose accumulator is a resource or resource
+union; no committed fixture's golden has one (`grep -rlE "collections::reduce(Right)?\(" tests/rt-behavior tests/syntax`
+over sources with a resource accumulator: none).
