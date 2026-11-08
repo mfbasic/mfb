@@ -8,6 +8,9 @@ use crate::codegen::memory::data::raise_error_into;
 use crate::codegen::registry::{
     AbiCtx, Body, DefaultValue, Implementation, Parameter, RegistryFunction, RegistryPackage,
 };
+use crate::codegen::term::cluster::{
+    CELL_CLUSTER_SYMBOL, CLUSTER_FIELD_MASK, CLUSTER_WIDTH_MASK, CLUSTER_WIDTH_SHIFT,
+};
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 
@@ -19,13 +22,15 @@ characters measure one cell; East Asian wide and fullwidth characters generally
 measure two. Each grapheme cluster is counted once: a base character plus its
 combining marks measures as the base alone (`e` plus a combining acute is `1`),
 and an emoji sequence joined with zero-width joiners measures as its first emoji
-(a family emoji is `2`). A cluster made entirely from zero-width scalars still
-measures one cell, matching the terminal drawing surface.
+(a family emoji is `2`). A flag, written as a pair of regional indicator letters
+(`"🇯🇵"`), measures `2`; a regional indicator on its own measures `1`. A cluster
+made entirely from zero-width scalars still measures one cell, matching the
+terminal drawing surface.
 
 Control characters, including newline, tab and the escape that starts a colour
 sequence, are not stripped: each one measures one cell, exactly as
 `term::drawText` advances one column and draws nothing for it, so `"a\nb"`
-measures `3`. Strip them before measuring.
+measures `3` and `"\r\n"` measures `2`. Strip them before measuring.
 
 When `astrings` is imported, `value` may also be an `AttributedString`; the
 answer is the width of its visible text, and its attributes never change it, so
@@ -50,96 +55,51 @@ FUNC main() AS Nothing
 END FUNC
 ```"#;
 
-/// Emit the terminal grid-cell width walk. A cluster contributes the first
-/// non-zero scalar width, or one when every scalar in it has raw width zero.
+/// Emit the terminal grid-cell width walk: the sum of the widths the shared
+/// cell-cluster function ([`CELL_CLUSTER_SYMBOL`]) gives each cluster in turn —
+/// the same function every drawing path stamps cells with (bug-1117).
 pub(crate) fn measure_text_of(
     builder: &mut CodeBuilder,
     value: &ValueResult,
 ) -> Result<ValueResult, String> {
-    let ptr = builder.temporary_vreg();
-    let len = builder.temporary_vreg();
-    let data = builder.temporary_vreg();
-    let pos = builder.temporary_vreg();
-    let total = builder.temporary_vreg();
-    let cluster_w = builder.temporary_vreg();
-    let cp = builder.temporary_vreg();
-    let adv = builder.temporary_vreg();
-    let prop = builder.temporary_vreg();
-    let bc_prev = builder.temporary_vreg();
-    let icb_prev = builder.temporary_vreg();
-    let bc_cur = builder.temporary_vreg();
-    let icb_cur = builder.temporary_vreg();
-    let cw = builder.temporary_vreg();
-    let addr = builder.temporary_vreg();
-    let (ptr, len, data, pos, total, cluster_w) = (&ptr, &len, &data, &pos, &total, &cluster_w);
-    let (cp, adv, prop, bc_prev, icb_prev, bc_cur, icb_cur, cw, addr) = (
-        &cp, &adv, &prop, &bc_prev, &icb_prev, &bc_cur, &icb_cur, &cw, &addr,
-    );
     let value = value.clone();
     builder.require_string("term.measureText value", &value)?;
     let value_slot = builder.spill_to_slot("term_measure_text_value", &value.location);
-
-    let empty = builder.label("term_measure_text_empty");
+    let ptr = builder.temporary_vreg();
+    let len = builder.temporary_vreg();
+    let pos = builder.temporary_vreg();
+    let total = builder.temporary_vreg();
+    let packed = builder.temporary_vreg();
+    let field = builder.temporary_vreg();
+    let mask = builder.temporary_vreg();
     let walk = builder.label("term_measure_text_loop");
-    let is_break = builder.label("term_measure_text_break");
-    let no_break = builder.label("term_measure_text_no_break");
-    let after = builder.label("term_measure_text_after");
-    let flush = builder.label("term_measure_text_flush");
-    let final_flush = builder.label("term_measure_text_final_flush");
-    let skip_set = builder.label("term_measure_text_skip_set");
-    let loop_done = builder.label("term_measure_text_loop_done");
     let done = builder.label("term_measure_text_done");
 
     builder.emit(abi::load_u64(ptr, abi::stack_pointer(), value_slot));
     builder.emit(abi::load_u64(len, ptr, 0));
-    builder.emit(abi::compare_immediate(len, "0"));
-    builder.emit(abi::branch_eq(&empty));
-    builder.emit(abi::add_immediate(data, ptr, 8));
+    builder.emit(abi::add_immediate(ptr, ptr, 8));
+    builder.emit(abi::move_immediate(pos, "Integer", "0"));
     builder.emit(abi::move_immediate(total, "Integer", "0"));
-    builder.emit_utf8_decode_next(data, cp, adv);
-    builder.emit_unicode_property_lookup(cp, prop);
-    builder.emit_unicode_property_boundclass(prop, bc_prev);
-    builder.emit_unicode_property_indic_conjunct_break(prop, icb_prev);
-    builder.emit_seed_indic_conjunct_state(icb_prev);
-    builder.emit_unicode_property_charwidth(prop, cw);
-    builder.emit(abi::move_register(cluster_w, cw));
-    builder.emit(abi::move_register(pos, adv));
     builder.emit(abi::label(&walk));
     builder.emit(abi::compare_registers(pos, len));
-    builder.emit(abi::branch_ge(&loop_done));
-    builder.emit(abi::add_registers(addr, data, pos));
-    builder.emit_utf8_decode_next(addr, cp, adv);
-    builder.emit_unicode_property_lookup(cp, prop);
-    builder.emit_unicode_property_boundclass(prop, bc_cur);
-    builder.emit_unicode_property_indic_conjunct_break(prop, icb_cur);
-    builder.emit_unicode_property_charwidth(prop, cw);
-    builder.emit_grapheme_break_branch(bc_prev, icb_prev, bc_cur, icb_cur, &is_break, &no_break);
-    builder.emit(abi::label(&is_break));
-    builder.emit(abi::compare_immediate(cluster_w, "0"));
-    builder.emit(abi::branch_ne(&flush));
-    builder.emit(abi::move_immediate(cluster_w, "Integer", "1"));
-    builder.emit(abi::label(&flush));
-    builder.emit(abi::add_registers(total, total, cluster_w));
-    builder.emit(abi::move_immediate(cluster_w, "Integer", "0"));
-    builder.emit(abi::branch(&after));
-    builder.emit(abi::label(&no_break));
-    builder.emit(abi::label(&after));
-    builder.emit(abi::compare_immediate(cluster_w, "0"));
-    builder.emit(abi::branch_ne(&skip_set));
-    builder.emit(abi::move_register(cluster_w, cw));
-    builder.emit(abi::label(&skip_set));
-    builder.emit_grapheme_state_update(bc_prev, icb_prev, bc_cur, icb_cur);
-    builder.emit(abi::add_registers(pos, pos, adv));
+    builder.emit(abi::branch_ge(&done));
+    builder.emit(abi::add_registers(abi::c_arg(0), ptr, pos));
+    builder.emit(abi::subtract_registers(abi::c_arg(1), len, pos));
+    builder.emit(abi::branch_link(CELL_CLUSTER_SYMBOL));
+    builder.push_internal_call_relocation(CELL_CLUSTER_SYMBOL);
+    builder.emit(abi::move_register(packed, abi::mfb_return(0)));
+    builder.emit(abi::move_immediate(mask, "Integer", CLUSTER_WIDTH_MASK));
+    builder.emit(abi::shift_right_immediate(
+        field,
+        packed,
+        CLUSTER_WIDTH_SHIFT,
+    ));
+    builder.emit(abi::and_registers(field, field, mask));
+    builder.emit(abi::add_registers(total, total, field));
+    builder.emit(abi::move_immediate(mask, "Integer", CLUSTER_FIELD_MASK));
+    builder.emit(abi::and_registers(field, packed, mask));
+    builder.emit(abi::add_registers(pos, pos, field));
     builder.emit(abi::branch(&walk));
-    builder.emit(abi::label(&loop_done));
-    builder.emit(abi::compare_immediate(cluster_w, "0"));
-    builder.emit(abi::branch_ne(&final_flush));
-    builder.emit(abi::move_immediate(cluster_w, "Integer", "1"));
-    builder.emit(abi::label(&final_flush));
-    builder.emit(abi::add_registers(total, total, cluster_w));
-    builder.emit(abi::branch(&done));
-    builder.emit(abi::label(&empty));
-    builder.emit(abi::move_immediate(total, "Integer", "0"));
     builder.emit(abi::label(&done));
 
     let result = builder.allocate_register();

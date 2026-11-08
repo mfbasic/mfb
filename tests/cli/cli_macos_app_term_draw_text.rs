@@ -29,6 +29,8 @@ use serde_json::Value;
 
 const DRAW_TEXT_SYMBOL: &str = "_mfb_macapp_term_drawText";
 const WRITE_STRING_SYMBOL: &str = "_mfb_macapp_term_writeString";
+/// bug-1117: the one terminal-cell cluster function every surface calls.
+const CELL_CLUSTER_SYMBOL: &str = "_mfb_rt_cell_cluster";
 
 /// A `term::` program: the IMP is built with the utf8proc width table (`uses_term`).
 const TERM_SOURCE: &str = "IMPORT io\nIMPORT term\n\nFUNC main() AS Nothing\n  \
@@ -394,20 +396,24 @@ fn macos_app_draw_text_printable_path_still_clips_and_advances_by_display_width(
              got {reload}"
         );
         let slot = field(reload, "offset");
-        let fill = (walk.control_cmp + 2..first_stamp)
+        let fill = (walk.loop_top..first_stamp)
             .find(|&k| {
                 op(&body[k]) == "str_u64"
                     && field(&body[k], "base") == "sp"
                     && field(&body[k], "offset") == slot
             })
             .unwrap_or_else(|| panic!("{name}: the printable path fills the width slot {slot}"));
-        let looked_up = (walk.control_cmp + 2..fill).any(|k| {
-            op(&body[k]) == "adrp" && field(&body[k], "symbol").starts_with("_mfb_unicode_")
+        // bug-1117: in a `term::` build the width is the shared cell-cluster function's
+        // answer for the cluster (it reads the utf8proc table); without it, a constant.
+        let from_cluster = (walk.loop_top..fill).any(|k| {
+            op(&body[k]) == "bl"
+                && (field(&body[k], "target") == CELL_CLUSTER_SYMBOL
+                    || field(&body[k], "symbol") == CELL_CLUSTER_SYMBOL)
         });
         assert_eq!(
-            looked_up, uses_term,
-            "{name}: the printable width comes from the utf8proc table exactly when the \
-             program uses term:: (uses_term = {uses_term})"
+            from_cluster, uses_term,
+            "{name}: the printable width comes from the shared cell-cluster function exactly \
+             when the program uses term:: (uses_term = {uses_term})"
         );
         // The loop itself is intact: its exit test is the first thing it does.
         assert_eq!(op(&body[walk.loop_top]), "label");
@@ -464,22 +470,15 @@ fn macos_app_draw_glyph_stamps_a_wide_glyph_in_the_last_column() {
         .find(|instruction| op(instruction) == "cbz")
         .map(|instruction| field(instruction, "target").to_string())
         .expect("premise: the IMP leaves early through a `cbz`");
-    // The glyph register: the one the width lookup compares with 0x110000.
-    let limit = body
-        .iter()
-        .position(|instruction| {
-            op(instruction) == "mov_imm" && field(instruction, "value") == "1114112"
-        })
-        .expect("premise: the width lookup bounds the glyph by 0x110000");
-    assert_eq!(op(&body[limit + 1]), "cmp", "premise: the bound is a `cmp`");
-    let glyph = field(&body[limit + 1], "lhs").to_string();
-    // The primary cell's glyph store.
+    // The first glyph store into the grid (bug-1117: the width is no longer looked up
+    // in the IMP, so the store is found by its shape: a 32-bit store at a cell's
+    // offset 0, off the frame).
     let store = body
         .iter()
         .position(|instruction| {
             op(instruction) == "str_u32"
-                && field(instruction, "src") == glyph
                 && field(instruction, "offset") == "0"
+                && field(instruction, "base") != "sp"
         })
         .expect("premise: the glyph is stored into its cell");
     for index in 2..store {

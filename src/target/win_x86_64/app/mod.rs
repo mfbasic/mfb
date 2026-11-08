@@ -53,6 +53,10 @@ use crate::codegen::error::constants::TERM_STATE_BOLD_OFFSET;
 use crate::codegen::error::constants::TERM_STATE_CURSOR_VISIBLE_OFFSET;
 use crate::codegen::error::constants::TERM_STATE_FG_OFFSET;
 use crate::codegen::error::constants::TERM_STATE_UNDERLINE_OFFSET;
+use crate::codegen::term::cluster::{
+    CELL_CLUSTER_SYMBOL, CLUSTER_FIELD_MASK, CLUSTER_UNITS_SHIFT, CLUSTER_WIDTH_MASK,
+    CLUSTER_WIDTH_SHIFT,
+};
 use crate::target::shared::abi::Reg;
 
 const KERNEL32: &str = "kernel32.dll";
@@ -398,60 +402,6 @@ fn arena_alloc(
         binding: "internal".to_string(),
         library: None,
     });
-}
-
-/// plan-70-F: store the display width (1 or 2) of the codepoint at `sp+cp_off` into
-/// `sp+w_off`. A compact East-Asian-Wide range check (the standard wcwidth-style
-/// approximation) instead of A's full utf8proc table — the Win64 backend has only
-/// ARG[0..3] usable (no SCRATCH pool), so the two-stage trie is impractical here, and
-/// a range test keeps the ~1.5 MB table out of every Windows app. Covers CJK
-/// ideographs, Kana, Hangul, fullwidth forms, and astral emoji/CJK-ext. Uses
-/// ARG[0]/ARG[1] only. Its labels are `{tag}_next_N` / `{tag}_done`; the cluster walk
-/// passes its specialization's width tag (`ww` for `io::write`, the spelling this
-/// always had, and `dt_ww` for `term::drawText`), so every label the walk emits
-/// carries that specialization's prefix.
-fn emit_win_wide_width(ins: &mut Vec<CodeInstruction>, cp_off: usize, w_off: usize, tag: &str) {
-    let done = format!("{tag}_done");
-    const WIDE_RANGES: [(u32, u32); 13] = [
-        (0x1100, 0x115F),
-        (0x2E80, 0x303E),
-        (0x3041, 0x33FF),
-        (0x3400, 0x4DBF),
-        (0x4E00, 0x9FFF),
-        (0xA000, 0xA4CF),
-        (0xAC00, 0xD7A3),
-        (0xF900, 0xFAFF),
-        (0xFE30, 0xFE4F),
-        (0xFF00, 0xFF60),
-        (0xFFE0, 0xFFE6),
-        (0x1F300, 0x1FAFF),
-        (0x20000, 0x3FFFD),
-    ];
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "1"));
-    ins.push(abi::store_u64(abi::mfb_arg(1), abi::stack_pointer(), w_off)); // width = 1
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), cp_off)); // cp
-    for (i, (lo, hi)) in WIDE_RANGES.iter().enumerate() {
-        let next = format!("{tag}_next_{i}");
-        ins.push(abi::move_immediate(
-            abi::mfb_arg(1),
-            "Integer",
-            &lo.to_string(),
-        ));
-        ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-        ins.push(abi::branch_lt(&next));
-        ins.push(abi::move_immediate(
-            abi::mfb_arg(1),
-            "Integer",
-            &hi.to_string(),
-        ));
-        ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-        ins.push(abi::branch_gt(&next));
-        ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "2"));
-        ins.push(abi::store_u64(abi::mfb_arg(1), abi::stack_pointer(), w_off)); // width = 2
-        ins.push(abi::branch(&done));
-        ins.push(abi::label(&next));
-    }
-    ins.push(abi::label(&done));
 }
 
 fn code_function(
@@ -2865,10 +2815,9 @@ pub(super) fn emit_app_io_write(
 /// | control unit | `\n` new row, `\r` col 0, others stamp | one column, no stamp |
 /// | on return | the globals hold the new cursor | the cursor is untouched |
 ///
-/// Everything else — the UTF-8 → UTF-16 conversion, the surrogate-pair decode, the
-/// combining-mark and ZWJ fold, the display-width lookup and the `TextOutW` stamp of
-/// the whole cluster — is literally the same emitted code. Specialized at EMIT time,
-/// not by a runtime flag, so the `Write` body is byte-identical to the walk it was
+/// Everything else — the UTF-8 → UTF-16 conversion, the cell-cluster call (bug-1117)
+/// and the `TextOutW` stamp of the whole cluster — is literally the same emitted
+/// code. Specialized at EMIT time, not by a runtime flag, so the `Write` body is byte-identical to the walk it was
 /// extracted from.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WinTermWriteMode {
@@ -2885,14 +2834,6 @@ impl WinTermWriteMode {
         match self {
             Self::Write => "term",
             Self::DrawText => "dt",
-        }
-    }
-
-    /// Prefix of [`emit_win_wide_width`]'s labels inside the walk.
-    fn width_tag(self) -> &'static str {
-        match self {
-            Self::Write => "ww",
-            Self::DrawText => "dt_ww",
         }
     }
 }
@@ -2914,9 +2855,10 @@ const WALK_GI: usize = 0x60;
 const WALK_MEMDC: usize = 0x70;
 /// UTF-16 unit count from `MultiByteToWideChar`.
 const WALK_WCCOUNT: usize = 0x78;
-/// Decoded base code point (astral-combined).
-const WALK_CP: usize = 0x80;
-/// UTF-16 units the cluster spans (base + folded marks/joined scalars).
+/// bug-1117: the byte offset in the UTF-8 string of the cluster at `WALK_GI` — where
+/// the shared cell-cluster function reads.
+const WALK_BYTE: usize = 0x80;
+/// UTF-16 units the cluster spans (the cell-cluster function's count).
 const WALK_UCOUNT: usize = 0x88;
 /// Display width of the cluster (1 or 2).
 const WALK_WIDTH: usize = 0x90;
@@ -3071,9 +3013,10 @@ fn emit_term_scroll() -> CodeFunction {
 /// once the string (or, for `DrawText`, the row) is exhausted, and the caller
 /// emits that label.
 ///
-/// Cluster rule (plan-70-F): a trailing combining mark in U+0300..U+036F, and a ZWJ
-/// (U+200D) plus the scalar it joins, fold into the base's unit run so one
-/// `TextOutW` composes them; the cluster keeps the base's width.
+/// Cluster rule (bug-1117): the shared cell-cluster function (`CELL_CLUSTER_SYMBOL`)
+/// decides each cluster from the UTF-8 string — its bytes, its width and how many
+/// UTF-16 units it spans — so one `TextOutW` of those units composes it, and the
+/// column advances by the width every other surface uses.
 fn emit_win_term_cluster_walk(
     ins: &mut Vec<CodeInstruction>,
     rel: &mut Vec<CodeRelocation>,
@@ -3086,18 +3029,16 @@ fn emit_win_term_cluster_walk(
     const GI: usize = WALK_GI;
     const GMEMDC: usize = WALK_MEMDC;
     const WCCOUNT: usize = WALK_WCCOUNT;
-    const CPSLOT: usize = WALK_CP;
+    const BYTE: usize = WALK_BYTE;
     const UCOUNT: usize = WALK_UCOUNT;
     const WIDTHSLOT: usize = WALK_WIDTH;
     let draw_text = mode == WinTermWriteMode::DrawText;
     let tag = mode.tag();
     let wc_ok = format!("{tag}_wc_ok");
     let top = format!("{tag}_loop");
-    let have_cp = format!("{tag}_have_cp");
-    let extend = format!("{tag}_extend");
-    let ext_zwj = format!("{tag}_ext_zwj");
-    let zwj_bmp = format!("{tag}_zwj_bmp");
-    let extend_done = format!("{tag}_extend_done");
+    let cluster = format!("{tag}_cluster");
+    let cluster_done = format!("{tag}_cluster_done");
+    let bytes_out = format!("{tag}_bytes_out");
     let edge_ok = format!("{tag}_edge_ok");
     let next = format!("{tag}_next");
     // `Write` only.
@@ -3148,6 +3089,7 @@ fn emit_win_term_cluster_walk(
         WCCOUNT,
     ));
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), GI));
+    ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), BYTE));
     ins.push(abi::label(&top));
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), GI));
     ins.push(abi::load_u64(
@@ -3170,7 +3112,83 @@ fn emit_win_term_cluster_walk(
         ins.push(abi::branch_ge(done));
         ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), GI));
     }
-    // unit = wbuf[i]; default cp = unit (BMP), unitCount = 1.
+    // bug-1117: the cluster starting at byte BYTE of the UTF-8 string — its byte
+    // length, its UTF-16 unit count (what GI advances by) and its width — from the
+    // shared cell-cluster function every measuring and drawing path calls.
+    ins.push(abi::label(&cluster));
+    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), STR));
+    ins.push(abi::load_u64(abi::mfb_arg(1), abi::mfb_arg(0), 0)); // len
+    ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), BYTE));
+    ins.push(abi::subtract_registers(
+        abi::mfb_arg(1),
+        abi::mfb_arg(1),
+        abi::mfb_arg(2),
+    )); // bytes left
+    ins.push(abi::compare_immediate(abi::mfb_arg(1), "0"));
+    ins.push(abi::branch_le(&bytes_out));
+    ins.push(abi::add_immediate(abi::mfb_arg(0), abi::mfb_arg(0), 8));
+    ins.push(abi::add_registers(
+        abi::mfb_arg(0),
+        abi::mfb_arg(0),
+        abi::mfb_arg(2),
+    )); // &str[8 + BYTE]
+    call_internal(symbol, CELL_CLUSTER_SYMBOL, ins, rel);
+    ins.push(abi::move_register(abi::mfb_arg(3), abi::mfb_return(0))); // packed
+    ins.push(abi::move_immediate(
+        abi::mfb_arg(1),
+        "Integer",
+        CLUSTER_FIELD_MASK,
+    ));
+    ins.push(abi::and_registers(
+        abi::mfb_arg(2),
+        abi::mfb_arg(3),
+        abi::mfb_arg(1),
+    )); // byte length
+    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), BYTE));
+    ins.push(abi::add_registers(
+        abi::mfb_arg(0),
+        abi::mfb_arg(0),
+        abi::mfb_arg(2),
+    ));
+    ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), BYTE));
+    ins.push(abi::shift_right_immediate(
+        abi::mfb_arg(2),
+        abi::mfb_arg(3),
+        CLUSTER_UNITS_SHIFT,
+    ));
+    ins.push(abi::and_registers(
+        abi::mfb_arg(2),
+        abi::mfb_arg(2),
+        abi::mfb_arg(1),
+    ));
+    ins.push(abi::store_u64(
+        abi::mfb_arg(2),
+        abi::stack_pointer(),
+        UCOUNT,
+    ));
+    ins.push(abi::shift_right_immediate(
+        abi::mfb_arg(2),
+        abi::mfb_arg(3),
+        CLUSTER_WIDTH_SHIFT,
+    ));
+    ins.push(abi::move_immediate(
+        abi::mfb_arg(1),
+        "Integer",
+        CLUSTER_WIDTH_MASK,
+    ));
+    ins.push(abi::and_registers(
+        abi::mfb_arg(2),
+        abi::mfb_arg(2),
+        abi::mfb_arg(1),
+    ));
+    ins.push(abi::store_u64(
+        abi::mfb_arg(2),
+        abi::stack_pointer(),
+        WIDTHSLOT,
+    ));
+    ins.push(abi::label(&cluster_done));
+    // unit = wbuf[i], the cluster's first UTF-16 unit, for the control tests.
+    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), GI));
     ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), WBUF));
     ins.push(abi::shift_left_immediate(
         abi::mfb_arg(1),
@@ -3183,17 +3201,6 @@ fn emit_win_term_cluster_walk(
         abi::mfb_arg(1),
     )); // &wbuf[i]
     ins.push(abi::load_u16(abi::mfb_arg(0), abi::mfb_arg(2), 0)); // unit
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "1"));
-    ins.push(abi::store_u64(
-        abi::mfb_arg(1),
-        abi::stack_pointer(),
-        UCOUNT,
-    ));
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        CPSLOT,
-    ));
     if draw_text {
         // Control characters (below U+0020, newline and tab included) advance one
         // column and stamp nothing — `mfb man term drawText`, and the console
@@ -3214,185 +3221,6 @@ fn emit_win_term_cluster_walk(
         ins.push(abi::compare_immediate(abi::mfb_arg(0), "13"));
         ins.push(abi::branch_eq(&cr));
     }
-    // astral: high surrogate 0xD800..0xDBFF followed by an in-bounds unit.
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "55296")); // 0xD800
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_lt(&have_cp));
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "56320")); // 0xDC00
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_ge(&have_cp));
-    ins.push(abi::load_u64(abi::mfb_arg(1), abi::stack_pointer(), GI));
-    ins.push(abi::add_immediate(abi::mfb_arg(1), abi::mfb_arg(1), 1));
-    ins.push(abi::load_u64(
-        abi::mfb_arg(3),
-        abi::stack_pointer(),
-        WCCOUNT,
-    ));
-    ins.push(abi::compare_registers(abi::mfb_arg(1), abi::mfb_arg(3)));
-    ins.push(abi::branch_ge(&have_cp));
-    // lo = wbuf[i+1]
-    ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), WBUF));
-    ins.push(abi::shift_left_immediate(
-        abi::mfb_arg(1),
-        abi::mfb_arg(1),
-        1,
-    )); // (i+1)*2
-    ins.push(abi::add_registers(
-        abi::mfb_arg(2),
-        abi::mfb_arg(2),
-        abi::mfb_arg(1),
-    ));
-    ins.push(abi::load_u16(abi::mfb_arg(1), abi::mfb_arg(2), 0)); // lo
-                                                                  // cp = 0x10000 + ((hi-0xD800)<<10) + (lo-0xDC00); hi=ARG[0], lo=ARG[1].
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "55296"));
-    ins.push(abi::subtract_registers(
-        abi::mfb_arg(0),
-        abi::mfb_arg(0),
-        abi::mfb_arg(2),
-    ));
-    ins.push(abi::shift_left_immediate(
-        abi::mfb_arg(0),
-        abi::mfb_arg(0),
-        10,
-    ));
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "56320"));
-    ins.push(abi::subtract_registers(
-        abi::mfb_arg(1),
-        abi::mfb_arg(1),
-        abi::mfb_arg(2),
-    ));
-    ins.push(abi::add_registers(
-        abi::mfb_arg(0),
-        abi::mfb_arg(0),
-        abi::mfb_arg(1),
-    ));
-    ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "65536"));
-    ins.push(abi::add_registers(
-        abi::mfb_arg(0),
-        abi::mfb_arg(0),
-        abi::mfb_arg(2),
-    ));
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        CPSLOT,
-    ));
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "2"));
-    ins.push(abi::store_u64(
-        abi::mfb_arg(1),
-        abi::stack_pointer(),
-        UCOUNT,
-    ));
-    ins.push(abi::label(&have_cp));
-    // plan-70-F: fold trailing combining marks (U+0300..U+036F) and ZWJ sequences
-    // (U+200D + the joined scalar) into this cluster's unit run so a single
-    // TextOutW composes them (café NFD, ZWJ emoji families). Combining marks are
-    // zero-width, so the cluster keeps the base's display width.
-    ins.push(abi::label(&extend));
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), GI));
-    ins.push(abi::load_u64(abi::mfb_arg(1), abi::stack_pointer(), UCOUNT));
-    ins.push(abi::add_registers(
-        abi::mfb_arg(0),
-        abi::mfb_arg(0),
-        abi::mfb_arg(1),
-    )); // j = i + uc
-    ins.push(abi::load_u64(
-        abi::mfb_arg(1),
-        abi::stack_pointer(),
-        WCCOUNT,
-    ));
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_ge(&extend_done));
-    ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), WBUF));
-    ins.push(abi::shift_left_immediate(
-        abi::mfb_arg(1),
-        abi::mfb_arg(0),
-        1,
-    ));
-    ins.push(abi::add_registers(
-        abi::mfb_arg(2),
-        abi::mfb_arg(2),
-        abi::mfb_arg(1),
-    ));
-    ins.push(abi::load_u16(abi::mfb_arg(0), abi::mfb_arg(2), 0)); // nextUnit
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "8205")); // ZWJ U+200D
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_eq(&ext_zwj));
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "768")); // U+0300
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_lt(&extend_done));
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "879")); // U+036F
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_gt(&extend_done));
-    // combining mark → extend by one unit and re-test.
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), UCOUNT));
-    ins.push(abi::add_immediate(abi::mfb_arg(0), abi::mfb_arg(0), 1));
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        UCOUNT,
-    ));
-    ins.push(abi::branch(&extend));
-    ins.push(abi::label(&ext_zwj));
-    // ZWJ: consume the joiner, then the joined scalar (BMP 1 / astral 2 units).
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), UCOUNT));
-    ins.push(abi::add_immediate(abi::mfb_arg(0), abi::mfb_arg(0), 1));
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        UCOUNT,
-    ));
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), GI));
-    ins.push(abi::load_u64(abi::mfb_arg(1), abi::stack_pointer(), UCOUNT));
-    ins.push(abi::add_registers(
-        abi::mfb_arg(0),
-        abi::mfb_arg(0),
-        abi::mfb_arg(1),
-    )); // k
-    ins.push(abi::load_u64(
-        abi::mfb_arg(1),
-        abi::stack_pointer(),
-        WCCOUNT,
-    ));
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_ge(&extend_done)); // ZWJ at end (defensive)
-    ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), WBUF));
-    ins.push(abi::shift_left_immediate(
-        abi::mfb_arg(1),
-        abi::mfb_arg(0),
-        1,
-    ));
-    ins.push(abi::add_registers(
-        abi::mfb_arg(2),
-        abi::mfb_arg(2),
-        abi::mfb_arg(1),
-    ));
-    ins.push(abi::load_u16(abi::mfb_arg(0), abi::mfb_arg(2), 0)); // unit after ZWJ
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "55296")); // 0xD800
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_lt(&zwj_bmp));
-    ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "56320")); // 0xDC00
-    ins.push(abi::compare_registers(abi::mfb_arg(0), abi::mfb_arg(1)));
-    ins.push(abi::branch_ge(&zwj_bmp));
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), UCOUNT));
-    ins.push(abi::add_immediate(abi::mfb_arg(0), abi::mfb_arg(0), 2)); // astral scalar
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        UCOUNT,
-    ));
-    ins.push(abi::branch(&extend));
-    ins.push(abi::label(&zwj_bmp));
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), UCOUNT));
-    ins.push(abi::add_immediate(abi::mfb_arg(0), abi::mfb_arg(0), 1)); // BMP scalar
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        UCOUNT,
-    ));
-    ins.push(abi::branch(&extend));
-    ins.push(abi::label(&extend_done));
-    emit_win_wide_width(ins, CPSLOT, WIDTHSLOT, mode.width_tag());
     if draw_text {
         // Wide-at-edge: a width-2 cluster with only one column left is DROPPED and
         // the run ends — never split across the edge, never wrapped
@@ -3575,6 +3403,9 @@ fn emit_win_term_cluster_walk(
     ));
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), GI));
     ins.push(abi::branch(&top));
+    // No byte of the string left for the next cluster: the walk is over.
+    ins.push(abi::label(&bytes_out));
+    ins.push(abi::branch(done));
 }
 
 /// App-mode `io.input` body (plan-66-J-4): render the prompt to the transcript
