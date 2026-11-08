@@ -47,7 +47,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * Phase 12: 1153, 1100, 1220, 915 + 1260 - on main (8ab1469b3).
 * Phase 13: 1035, 1280, 1250, 1270, 1240, 1271 - on main (53bf0347a).
 * Phase 14: 1106, 1110, 948, 949, 1281, 1155 - on main (b80bc2cf4).
-* Phase 15: 1300, 1094, 850 + 919, 941, 958 - on main (860b6db9f). 1059 traced, not reproduced, stays open (owner 2026-11-07: no display-sleep test now).
+* Phase 15: 1300, 1094, 850 + 919, 941, 958 - on main (860b6db9f). 1059 traced, not reproduced, stays open (display sleep tested 2026-11-07 with owner consent: not the cause).
 * Phase 16: 1310, 1029, 1031, 1086, 1090, 1103, 960, 972, 997, 1118 - on main (85edcf481; full suite green at c0ef47f59 after 997's test model and bug-1303).
 * **Phase 17 (bug-staging-36, list fixed 2026-11-07):** LOW in table order: 1330, 1331, 1132, 1332, 971, 973, 1117, 1128, 1002,
   1111. Nothing else joins it.
