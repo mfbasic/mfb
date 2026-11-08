@@ -575,12 +575,7 @@ fn collect_diagnostics_with(
             "use `LET`/`MUT`.",
         );
         if binding.explicit_type {
-            env.check_map_key_comparable(binding_type);
-            env.check_collection_res_axis(&resource_base_type(binding_type));
-            env.check_thread_sendability(&binding_type.without_state());
-            if let Some(state) = binding_type.state() {
-                env.check_thread_sendability(&state);
-            }
+            env.check_declared_binding_type(binding_type, binding.value.as_ref());
             // bug-1013: a top-level binding's `STATE` clause was the one a
             // function-local binding's check never reached.
             env.check_state_clauses(binding_type, &format!("binding `{}`", binding.name));

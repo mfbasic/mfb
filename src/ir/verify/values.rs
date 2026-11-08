@@ -1191,6 +1191,36 @@ impl TypeEnv {
         self.check_map_key_rules(type_, false, true);
     }
 
+    /// The declared type of an `AS T` binding, local or top-level (bug-1351: one
+    /// function for both, so the bug-832 split cannot exist on one path only).
+    /// A set/map literal of exactly the declared type judged its own
+    /// comparability (bug-832), so the declaration repeats only the ownership
+    /// half; any other initializer, or none, leaves the whole rule here. The
+    /// declaration also judges the collection `RES` axis and thread sendability
+    /// of the type and of its `STATE`.
+    pub(super) fn check_declared_binding_type(
+        &self,
+        type_: &ParameterType,
+        value: Option<&IrValue>,
+    ) {
+        if matches!(
+            value,
+            Some(
+                IrValue::SetLiteral { type_: literal, .. }
+                    | IrValue::MapLiteral { type_: literal, .. }
+            ) if literal == type_
+        ) {
+            self.check_map_key_ownership(type_);
+        } else {
+            self.check_map_key_comparable(type_);
+        }
+        self.check_collection_res_axis(&resource_base_type(type_));
+        self.check_thread_sendability(&type_.without_state());
+        if let Some(state) = type_.state() {
+            self.check_thread_sendability(&state);
+        }
+    }
+
     /// One walk over a collection type for its two rule families: `comparable`
     /// asks the Set-element / Map-key comparability rule, `ownership` the
     /// collection ownership rule. bug-1002: each offending collection type is

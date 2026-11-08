@@ -160,24 +160,7 @@ impl TypeEnv {
                     // the user's; the constructor answers for it, naming the field.
                     let compiler_default = value.is_none() && self.is_field_default_binding(type_);
                     if *explicit_type && !compiler_default {
-                        // A set/map literal of exactly the declared type checked its
-                        // own comparability (bug-832); repeat only the ownership half.
-                        if matches!(
-                            value,
-                            Some(
-                                IrValue::SetLiteral { type_: literal, .. }
-                                    | IrValue::MapLiteral { type_: literal, .. }
-                            ) if literal == type_
-                        ) {
-                            self.check_map_key_ownership(type_);
-                        } else {
-                            self.check_map_key_comparable(type_);
-                        }
-                        self.check_collection_res_axis(&resource_base_type(type_));
-                        self.check_thread_sendability(&type_.without_state());
-                        if let Some(state) = type_.state() {
-                            self.check_thread_sendability(&state);
-                        }
+                        self.check_declared_binding_type(type_, value.as_ref());
                     }
                     // The RES ownership axis (the former source checker's
                     // check_resource_declaration): a resource-typed binding
