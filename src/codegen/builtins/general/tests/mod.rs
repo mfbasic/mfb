@@ -493,11 +493,11 @@ fn expected_arguments_all_arms() {
     assert!(expected_arguments(TO_FIXED).is_some());
     assert!(expected_arguments(TO_BYTE).is_some());
     assert_eq!(
-        expected_arguments(TO_MONEY),
+        expected_arguments(TO_MONEY).as_deref(),
         Some("String, Integer, Float, Fixed, or Byte")
     );
     assert_eq!(
-        expected_arguments(TO_SCALAR),
+        expected_arguments(TO_SCALAR).as_deref(),
         Some("Integer, String, or Byte")
     );
     assert!(expected_arguments(IS_NUMERIC).is_some());
@@ -512,26 +512,55 @@ fn expected_arguments_all_arms() {
     assert!(expected_arguments("nope").is_none());
 }
 
+/// bug-837: each general builtin's mismatch message names exactly the forms
+/// `resolve_call` accepts. `toString` used to omit `Money[, Byte]` and
+/// `AttributedString`; every other message is unchanged.
 #[test]
-fn helpers_exact_and_one_of() {
+fn bug_837_expected_arguments_name_every_accepted_form() {
+    let collection = "String, List OF T, Set OF T, or Map OF K TO V";
+    let signed = "Integer, Float, or Fixed";
+    for (name, want) in [
+        (LEN, collection),
+        (TYPE_NAME, "T"),
+        (
+            TO_STRING,
+            "Integer, Float[, Byte], Fixed[, Byte], Money[, Byte], Boolean, String, Byte, \
+             Scalar, AttributedString, List OF Byte, or an enum",
+        ),
+        (
+            TO_INT,
+            "String[, Integer], Byte, Float, Fixed, Money, Scalar, or an enum",
+        ),
+        (TO_FLOAT, "String, Integer, Fixed, or Money"),
+        (TO_FIXED, "String, Integer, Float, or Money"),
+        (TO_BYTE, "Integer, Money, or Scalar"),
+        (TO_MONEY, "String, Integer, Float, Fixed, or Byte"),
+        (TO_SCALAR, "Integer, String, or Byte"),
+        (IS_NUMERIC, "String"),
+        (IS_EVEN, "Integer"),
+        (IS_ODD, "Integer"),
+        (IS_POSITIVE, signed),
+        (IS_NEGATIVE, signed),
+        (IS_ZERO, signed),
+        (IS_EMPTY, collection),
+        (IS_NOT_EMPTY, collection),
+    ] {
+        assert_eq!(expected_arguments(name).as_deref(), Some(want), "{name}");
+    }
+    // The forms the old `toString` message left out resolve.
+    for args in [&["Money"][..], &["Money", "Byte"], &["AttributedString"]] {
+        assert_eq!(rt(TO_STRING, args), Some("String".to_string()), "{args:?}");
+    }
+}
+
+#[test]
+fn helper_exact() {
     assert!(exact(
         &types(&["Integer", "String"]),
         &types(&["Integer", "String"])
     ));
     assert!(!exact(&types(&["Integer"]), &types(&["Integer", "String"])));
     assert!(!exact(&types(&["String"]), &types(&["Integer"])));
-    assert!(exact_one_of(
-        &types(&["String"]),
-        &types(&["String", "Integer"])
-    ));
-    assert!(!exact_one_of(
-        &types(&["Boolean"]),
-        &types(&["String", "Integer"])
-    ));
-    assert!(!exact_one_of(
-        &types(&["String", "Integer"]),
-        &types(&["String"])
-    ));
 }
 
 /// bug-175 F, repointed by plan-111-F.

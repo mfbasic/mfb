@@ -751,21 +751,14 @@ pub(crate) fn checks_call_arguments(callee: &str) -> bool {
 /// `vector` package's prose (`"two vectors of the same type"`) rides on the
 /// `RegistryFunction::expected_arguments` field, served by `registry::expected_arguments`.
 pub(crate) fn expected_arguments(name: &str) -> Option<String> {
-    // Every package that still owns an `expected_arguments` free function keeps its
-    // hand-authored phrasing — the `[optional]` bracket (`strings.find`'s
-    // `"String, String[, Integer]"`), the `"or"`-union, or prose — that the
-    // descriptor's per-position join cannot reproduce. Each returns `Some` only for
-    // its own calls, so the chain yields the owner's string. The migrated
-    // (clean-room registry) packages — csv/json/regex/collections/datetime/encoding/
-    // process — no longer own an `expected_arguments` seam: their bespoke phrasing
+    // `general` renders its message from the accepted-signature table its own
+    // `resolve_call` matches (bug-837), the `[optional]` bracket and the
+    // `"or"`-union included. It returns `Some` only for its own bare names, so the
+    // chain yields the owner's string. The registry packages' bespoke phrasing
     // rides on the `RegistryFunction::expected_arguments` descriptor field and is
     // served by the generic `registry::expected_arguments` below.
-    if let Some(text) = general::expected_arguments(name)
-        .or_else(|| crate::codegen::registry::expected_arguments(name))
-    {
-        return Some(text.to_string());
-    }
-    None
+    general::expected_arguments(name)
+        .or_else(|| crate::codegen::registry::expected_arguments(name).map(str::to_string))
 }
 
 /// The concrete per-position argument-type signature IR lowering uses for literal
