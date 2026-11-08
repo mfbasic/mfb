@@ -217,8 +217,8 @@ enum GrowWrite {
         pad_len_slot: usize,
         pad_count_slot: usize,
     },
-    /// `times - 1` further copies of the block's own bytes.
-    Repeat { times_slot: usize },
+    /// The block's own bytes, repeated out to the measured new length.
+    Repeat,
     /// A buffer holding the prefix bytes, and their count.
     Prefix { ptr_slot: usize, len_slot: usize },
     /// plan-157-B: the host base the `*Base` helper wrote into the self-update

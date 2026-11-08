@@ -764,7 +764,11 @@ into `s`'s own block:
 - **grow** — `strings::padLeft`, `padRight`, `padLeftToWidth`, `padRightToWidth`,
   `repeat`, `os::appResourcePath`: the added bytes are written into the block's spare
   capacity, which grows geometrically, so a loop that grows `s` allocates
-  `O(log n)` times;
+  `O(log n)` times. `repeat` writes its copies by doubling the bytes already
+  written, so its work is bounded by the bytes it produces and never by the count:
+  an empty `s` loops zero times for any count. The copying `strings::repeat` fills
+  through the same routine after its first copy (bug-1005);
+  [[src/codegen/builtins/strings/func_repeat.rs:emit_repeat_fill]]
 - **rewrite** — `strings::upper`, `lower`, `caseFold`, `normalizeNfc`,
   `strings::replace`, `fs::pathNormalize`: the result is built in the function's
   self-update scratch (a writer would otherwise overtake the reader — `ß`

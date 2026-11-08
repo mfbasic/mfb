@@ -98,7 +98,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1005   | LOW      | `strings::repeat("", n)` spends O(n) time copying zero bytes |
 
 ## Numbers (Float, Fixed, Byte, Money)
 

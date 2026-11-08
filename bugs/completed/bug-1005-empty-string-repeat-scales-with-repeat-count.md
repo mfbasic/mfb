@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness / Performance
 
-Status: Open
+Status: Fixed (bs37-agent-a, 2026-11-08)
 Regression Test: `tests/rt-behavior/strings/repeat-empty-large-count-rt` (proposed)
 
 `strings::repeat` documents that repeating an empty string produces the empty string for any valid nonnegative count. The current native lowering still runs its outer loop once per requested copy even when the source length is zero. Consequently, `strings::repeat("", 1000000000000)` does not return promptly, despite producing no bytes and requiring no allocation proportional to the count. `astrings::repeat` has a second loop over the requested count to duplicate attribute spans; when the attributed text is empty, that loop also does no useful work but still scales with `times`.
@@ -63,3 +63,32 @@ writes nothing and loops zero times, with no special case. It lives in `func_rep
 (`src/codegen/builtins/astrings/helper_repeat.rs`: the span loop is bounded by the spans it writes) and to the
 in-place self-repeat (`src/codegen/collection/assign/string_self_update.rs`, `emit_string_grow_write`), if
 it has the same count-bounded loop. Validation, overflow and allocation errors are unchanged.
+
+## Fix (bs37-agent-a, 2026-11-08)
+
+Rule restored: `strings::repeat` does work bounded by the bytes it produces.
+`emit_repeat_fill` (`src/codegen/builtins/strings/func_repeat.rs`) fills a block's bytes
+`[written, total)` by doubling the written prefix (`min(written, total - written)` bytes per
+pass, never overlapping). The copying `strings::repeat` copies `min(len, total)` bytes of
+`value` and then fills; the in-place `s = strings::repeat(s, n)` arm
+(`string_self_update/grow.rs`) fills from its existing copy 1 to the measured new length.
+An empty source makes `total` 0 and both loop zero times, with no special case. Deleted: the
+count-bounded `strings_repeat_outer`/`inner` loops, the `inplace_str_repeat_outer` loop, the
+`outer`/`inner` labels and the unused registers in `RepeatMeasure`, and `GrowWrite::Repeat`'s
+`times_slot`. `__astrings_repeat` loops once per span it writes (`len(spans) * times`
+passes, copy-major order kept) instead of once per count. Validation, overflow and
+allocation errors are unchanged (`repeat_measure` is unchanged apart from the trimmed
+struct). Spec: `mfb spec memory collections` (grow); man: `mfb man strings repeat`.
+
+RED: the fixture built by main (`/tmp/main-dbg-target/release/mfb`) was killed by a 5 s alarm
+(rc 142). GREEN: it finishes in 0.16 s and prints `[]` for the copying, in-place and
+AttributedString forms, with the non-empty contrasts unchanged
+(`tests/rt-behavior/strings/strings-repeat-empty-rt`).
+
+Existing goldens expected to move (not regenerated here), measured by
+`scripts/test-fast.sh --artifact strings` and its `build_replay` shards:
+`tests/byte-identity/strings/strings_codegen_cover_rt` `.ncode` for linux-aarch64,
+linux-riscv64, linux-x86_64, macos-aarch64 and windows-x86_64 (the repeat lowering's emitted
+code), and the `.ir` of the same 19 fixtures bug-888 lists (they embed the `__astrings_repeat`
+body). This commit also refreshes the `.ir` golden of bug-888's new fixture
+`tomarkdown-empty-font-rt`, created on this branch, for the same reason.

@@ -13,14 +13,16 @@ r#"FUNC __astrings_repeat(a AS AttributedString, times AS Integer) AS Attributed
   LET newText AS String = strings::repeat(text, times)
   LET n AS Integer = astrings::scalarLen(a)
   LET spans AS List OF AttrSpan = astrings::readSpans(a)
+  REM bug-1005: one pass per span written (copy-major), so no spans means no passes.
+  LET per AS Integer = len(spans)
+  LET total AS Integer = per * times
   MUT out AS List OF AttrSpan = []
-  MUT k AS Integer = 0
-  WHILE k < times
-    LET offset AS Integer = k * n
-    FOR EACH s IN spans
-      out = collections::append(out, AttrSpan[s.start + offset, s.endIndex + offset, s.seq, s.class, s.member, s.text, s.number])
-    NEXT
-    k = k + 1
+  MUT i AS Integer = 0
+  WHILE i < total
+    LET offset AS Integer = (i / per) * n
+    LET s AS AttrSpan = collections::get(spans, i MOD per)
+    out = collections::append(out, AttrSpan[s.start + offset, s.endIndex + offset, s.seq, s.class, s.member, s.text, s.number])
+    i = i + 1
   END WHILE
   RETURN __astrings_assemble(newText, out)
 END FUNC"#;
