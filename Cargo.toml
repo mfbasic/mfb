@@ -464,6 +464,10 @@ name = "codegen_place_forward"
 path = "tests/codegen/codegen_place_forward.rs"
 
 [[test]]
+name = "codegen_sort_narrow_lanes"
+path = "tests/codegen/codegen_sort_narrow_lanes.rs"
+
+[[test]]
 name = "codegen_for_constant_step"
 path = "tests/codegen/codegen_for_constant_step.rs"
 

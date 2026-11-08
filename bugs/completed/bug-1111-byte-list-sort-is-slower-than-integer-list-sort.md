@@ -5,8 +5,8 @@ Effort: small
 Severity: LOW
 Class: Other (Performance)
 
-Status: Open
-Regression Test: none yet; planned `tests/codegen/codegen_sort_narrow_lanes.rs` (Phase 1)
+Status: Fixed (bs36-agent-a)
+Regression Test: `tests/codegen/codegen_sort_narrow_lanes.rs` (3 tests) and `tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt`
 
 Found while measuring whether a narrower list stride is faster (`/tmp/list-stride-probe`,
 see References). Every other workload was the same speed or faster with the 1-byte
@@ -225,3 +225,39 @@ Commit: —
 
 A contained codegen change in one file. The risk is keeping the shared merge stable and
 leaving `Float`'s comparison semantics untouched.
+
+
+## Resolution (bs36-agent-a, 2026-11-07)
+
+- `src/codegen/collection/assign/builder_inplace_sort.rs`: `lane_order(type)` is the one decision — an ordered
+  type whose `<` is the integer order of its fixed-width lane has a `LaneOrder { width, signed }`: the width is the
+  list layout's (`kind2_payload_size`), `signed` is "an 8-byte two's-complement word", and a narrower lane is
+  unsigned because the layout loads it zero-extended. `Float` (IEEE order) and `String` (not fixed width) have none.
+  `emit_sort_buffer` picks `SignedWords` for a signed lane, the new `SortCompare::UnsignedLanes { values_slot, width }`
+  for an unsigned one (`values + (idx << log2 width)`, `ldr_u8`/`ldr_u32`, `cmp ; b.lo`), and `Operator` only when
+  there is no lane order. The name match `Integer | Fixed | Money` it replaced is gone from both arms.
+- `emit_sort_by_buffer` (the audit's `sortBy` site) takes the same decision for its parked key words: a Byte or Scalar
+  key is a zero-extended word, so it compares as one (`UnsignedLanes` width 8) instead of the `<` operator.
+- Audit verdicts: `emit_sort_buffer` + Byte/Scalar — fixed; + Float — keeps `Operator` (IEEE `<`; the codegen test's
+  control pins it); `emit_sort_by_buffer` + Byte/Scalar keys — word compare; + Float/String keys — `Operator`.
+- Codegen (`-O2`, macos-aarch64 `.ncode` of `_mfb_fn_main`, the probe below): Byte merge loop
+  `inplace_sort_merge` → `inplace_sort_take_j` 42 ops (`mul`, `cset`, `cmp_imm`, `b.ne`) → 19 (`ldr_u8_idx` ×2,
+  `cmp`, `b.lo`); the Integer word loop is 17.
+- Measured, the doc's 1M probe (`/tmp/bs36a/s1`, `build -O 2`), best of 5 per run, main c0ef47f596 vs this fix,
+  interleaved:
+
+  | host | Integer main / fix | Byte main | Byte fix |
+  | --- | --- | --- | --- |
+  | macos-aarch64 (this Mac, 3 runs each) | 54 / 54 ms | 70–71 ms | 58 ms |
+  | windows-x86_64 (Win11, 192.168.1.206, real hardware, 3 runs each) | 134–135 / 134–135 ms | 159–161 ms | 139–142 ms |
+
+  Byte's speed relative to Integer went from 77 % to 93 % on aarch64 (54/70.5, 54/58) and from 84 % to 96 % on x86-64 (134.5/160, 134.5/140.5). The compare is now the Integer loop's shape (19 vs 17 ops);
+  the remainder is the copying form's identity-permutation fill and permute pass, which the word path does not run —
+  outside the compare this bug is about. `check 85170` on every run.
+- RED->GREEN: `codegen_sort_narrow_lanes` fails on main's code (`the Byte merge loop still has mul`) and passes;
+  the runtime fixture's output (duplicates, 0/255, U+0000/U+10FFFF, lengths 0/1/2, copying and self-update forms,
+  `sortBy` with Byte/Scalar keys, stable) is identical before and after.
+- Spec `memory collections` (the copying-sort paragraph) records the compare rule.
+
+Expected golden moves: none (no committed fixture sorts a `List OF Byte`/`Scalar` or sorts by a Byte/Scalar key;
+`scripts/artifact-gate.sh` collections passes).

@@ -92,7 +92,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1351   | LOW      | a top-level `AS Map OF K TO V` with an incomparable key initialized by a map literal reports `TYPE_REQUIRES_COMPARABLE` twice (bug-832's split exists only on the local path) |
-| [ ]  | 1111   | LOW      | `collections::sort` of a `List OF Byte` is slower than of a `List OF Integer` with the same values (1M elements: 81–86 ms vs 66–69 ms): Byte and Scalar take the generic `<` compare, with a multiply, a stack round-trip and a Boolean per comparison |
 
 ## Strings and Unicode
 

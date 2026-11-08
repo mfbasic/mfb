@@ -1073,7 +1073,14 @@ does not take) copies the argument once — a tight copy, or the graph copy for 
 type-cycle element — and sorts that copy with the self-update arm's stable
 index-permutation merge, so it costs what `MUT s = xs` / `s = sortBy(s, keyFn)`
 costs. The source body stays for a function that cannot take the
-self-update scratch.
+self-update scratch. The merge compares two elements (or keys) in the
+cheapest form their `<` allows, decided by the value's lane: an integer-ordered
+fixed-width lane is loaded directly and compared once — a signed word compare for
+an 8-byte lane, an unsigned compare for a narrower one, which the list layout
+loads zero-extended (`Byte`, `Scalar`) — and only a value whose `<` is not its
+lane's integer order (`Float`'s IEEE order, a `String` key) goes through the `<`
+operator over two hidden locals (bug-1111).
+[[src/codegen/collection/assign/builder_inplace_sort.rs:lane_order]]
 [[src/codegen/collection/assign/builder_inplace_sort.rs:lower_copying_sort_by]]
 [[src/codegen/collection/assign/builder_inplace_sort.rs:lower_copying_sort]]
 

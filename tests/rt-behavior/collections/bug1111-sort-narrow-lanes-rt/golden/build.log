@@ -1,0 +1,21 @@
+$ mfb build -ast -ir tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt
+Wrote AST to tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt/bug1111_sort_narrow_lanes_rt.ast
+Wrote IR to tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt/bug1111_sort_narrow_lanes_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt
+Wrote executable to tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt/build/bug1111_sort_narrow_lanes_rt.out
+[exit 0]
+$ tests/rt-behavior/collections/bug1111-sort-narrow-lanes-rt/build/bug1111_sort_narrow_lanes_rt.out
+byte empty:
+byte one: 7
+byte two: 0 255
+byte dups: 0 0 3 3 127 128 255 255
+byte self: 0 1 129 200 200
+scalar empty:
+scalar one: 97
+scalar two: 0 1114111
+scalar dups: 0 97 97 122 122 65535 65536 1114111
+scalar self: 98 98 128 65535 65536
+sortBy byte key: a x e bb dd ccc fff
+sortBy scalar key: alpha abc beta zeta zulu
+[exit 0]
