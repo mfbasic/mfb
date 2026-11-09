@@ -62,33 +62,72 @@ Parsing the response's status line or headers can also raise
 `ErrIndexOutOfRange`/`ErrNotFound`. `ErrOutOfMemory` means the program ran
 out of memory."#;
 
-const EX: &str = r#"POST a JSON body with an explicit content type, then read the status:
+const EX: &str = r#"POST a JSON body with an explicit content type to a server the program starts
+itself, then read the status:
 
 ```
-IMPORT net
 IMPORT http
+IMPORT net
+IMPORT tcp
+IMPORT thread
 IMPORT io
 
-FUNC main() AS Nothing
+FUNC created(req AS http::Request) AS http::Response
+  RETURN http::status(201, "stored " & toString(len(req.body)) & " bytes")
+END FUNC
+
+' The server this example talks to, on a port the OS picks. It runs on its own
+' thread because the blocking call waits for the reply. It sends its port back,
+' then answers one request.
+ISOLATED FUNC serveOne(w AS ThreadWorker OF Integer TO Boolean, pattern AS String) AS Boolean
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  thread::send(w, tcp::localAddress(server).port)
+  http::handleRequest(server, [http::route(pattern, created)])
+  RETURN TRUE
+END FUNC
+
+FUNC main AS Integer
+  RES t AS Thread OF Integer TO Boolean = thread::start(serveOne, "/items")
+  LET port AS Integer = thread::receive(t)
   LET ct = Map OF String TO String { "Content-Type" := "application/json" }
-  LET r = http::write(net::toUrl("http://example.com/items"), "{\"name\":\"a\"}", ct)
-  io::print(toString(r.status))
+  LET r = http::write(net::toUrl("http://127.0.0.1:" & toString(port) & "/items"), "{\"name\":\"a\"}", ct)
+  io::print(toString(r.status) & " " & toString(r.body))
+  RETURN 0
 END FUNC
 ```
 
 PUT a body with an explicit method, then check success:
 
 ```
-IMPORT net
 IMPORT http
+IMPORT net
+IMPORT tcp
+IMPORT thread
 IMPORT io
 
-FUNC main() AS Nothing
+FUNC saved(req AS http::Request) AS http::Response
+  RETURN http::ok(req.method & " " & toString(req.body))
+END FUNC
+
+' The server this example talks to, on a port the OS picks. It runs on its own
+' thread because the blocking call waits for the reply. It sends its port back,
+' then answers one request.
+ISOLATED FUNC serveOne(w AS ThreadWorker OF Integer TO Boolean, pattern AS String) AS Boolean
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  thread::send(w, tcp::localAddress(server).port)
+  http::handleRequest(server, [http::route(pattern, saved)])
+  RETURN TRUE
+END FUNC
+
+FUNC main AS Integer
+  RES t AS Thread OF Integer TO Boolean = thread::start(serveOne, "/item/:id")
+  LET port AS Integer = thread::receive(t)
   LET headers AS Map OF String TO String = Map OF String TO String {}
-  LET r = http::write(net::toUrl("http://example.com/item/1"), "updated", headers, "PUT")
+  LET r = http::write(net::toUrl("http://127.0.0.1:" & toString(port) & "/item/1"), "updated", headers, "PUT")
   IF r.ok THEN
-    io::print("saved")
+    io::print("saved: " & toString(r.body))
   END IF
+  RETURN 0
 END FUNC
 ```"#;
 

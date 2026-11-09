@@ -10,22 +10,73 @@
 ' `rt-behavior/tcp/tcp-read-eof-raises-rt` pin the two contracts side by side so
 ' a later change to either transport cannot silently re-divide them.
 '
-' Network-gated (see test-gate.sh): proving a real close needs a real peer, and
-' an MFBASIC TLS server would need a certificate/key pair a static fixture
-' cannot carry. The plaintext twin runs offline.
+' bug-1304: proving a real close needs a real peer, and the peer is a TLS server
+' this fixture starts itself on an OS-chosen loopback port, never a public
+' host. It runs on its own thread because `tls::connect` returns only after the
+' handshake. The certificate/key pair a static fixture cannot carry is minted at
+' run time instead (test-gate.sh needs the `openssl` CLI). The client accepts it
+' with `allowSelfSigned`, which relaxes only the untrusted root; the name
+' `localhost` is still checked. The plaintext twin needs neither.
+IMPORT encoding
 IMPORT errorCode
+IMPORT fs
 IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT strings
+IMPORT thread
 IMPORT tls
 
-' Read to the server's close. `Connection: close` makes dns.google finish the
+' Mint a throwaway server identity for `localhost`. `-days 397` and the
+' serverAuth EKU are what macOS requires of any server certificate
+' (`.ai/net-tls.md`). Named with the pid so concurrent runs never share files.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlseof_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept the next connection that completes a TLS handshake and sends a request
+' head, answer it, and close the session: the clean EOF under test. A port probe
+' from another local process does neither, so it fails here and the peer
+' accepts again rather than serving the probe in place of its client.
+FUNC answerOne(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  MUT request AS String = ""
+  WHILE strings::contains(request, "\r\n\r\n") = FALSE
+    request = request & encoding::utf8Decode(tls::read(conn, 4096))
+  END WHILE
+  tls::write(conn, "HTTP/1.0 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+  tls::close(conn)
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The peer: send the bound port, then answer the client's one request.
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  WHILE answerOne(server) = FALSE
+  END WHILE
+  RETURN TRUE
+END FUNC
+
+' Read to the server's close. `Connection: close` makes the peer finish the
 ' response and shut the session down, which is the clean EOF under test. Output
 ' is reduced to stable booleans so the golden does not depend on response bytes.
-FUNC drainToEof AS String
+FUNC drainToEof(port AS Integer) AS String
   MUT total = 0
-  RES conn = tls::connect("8.8.8.8", 443, 5000, "dns.google")
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
   LET crlfBytes AS List OF Byte = [toByte(13), toByte(10)]
   LET crlf AS String = toString(crlfBytes)
-  tls::write(conn, "HEAD / HTTP/1.0" & crlf & "Host: dns.google" & crlf & "Connection: close" & crlf & crlf)
+  tls::write(conn, "HEAD / HTTP/1.0" & crlf & "Host: localhost" & crlf & "Connection: close" & crlf & crlf)
   WHILE TRUE
     LET chunk AS List OF Byte = tls::read(conn, 4096)
     IF len(chunk) = 0 THEN
@@ -42,6 +93,7 @@ FUNC drainToEof AS String
 END FUNC
 
 FUNC main AS Integer
-  io::print("eof " & drainToEof())
+  RES peer AS Thread OF Integer TO Boolean = thread::start(servePeer, identity())
+  io::print("eof " & drainToEof(thread::receive(peer)))
   RETURN 0
 END FUNC

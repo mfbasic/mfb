@@ -1,36 +1,17 @@
 #!/usr/bin/env bash
 # Environment gate for tls-connect-google-rt (consumed by scripts/test-accept.sh).
 #
-# The fixture performs a real TLS handshake against Google Public DNS
-# (8.8.8.8:443, whose dns.google certificate names the bare IP) and diffs stable
-# booleans against its golden. It can only pass on a machine that can actually
-# open that connection. On an offline, firewalled, or captive-portal host the
-# handshake fails and the fixture's build.log diverges from the golden — a red
-# that says nothing about the compiler. This gate probes TCP reachability to
-# 8.8.8.8:443; when it cannot be reached it exits non-zero, and test-accept.sh
-# skips the fixture (recording this reason) instead of failing it.
-#
-# perl performs the probe: it is already a hard dependency of test-accept.sh (the
-# per-fixture watchdog) and, unlike timeout(1), ships on macOS where this suite
-# runs. The alarm bounds a stuck connect so the gate can never hang the run.
+# bug-1304: this fixture needs no network. Its TLS peer is a server it starts
+# itself on an OS-chosen loopback port, and that server needs a certificate and
+# key, which the fixture mints at run time with the `openssl` CLI. Committing a
+# pair instead would turn the fixture red on a DATE: every certificate expires,
+# and macOS refuses a server certificate valid for more than ~398 days
+# (`.ai/net-tls.md`). The same reasoning as `tls-write-peer-closed-raises-rt`.
 set -u
 
-HOST=8.8.8.8
-PORT=443
-TIMEOUT=5
-
-if perl -e '
-    use strict; use warnings;
-    use IO::Socket::INET;
-    local $SIG{ALRM} = sub { exit 1 };
-    alarm shift;
-    my $s = IO::Socket::INET->new(
-        PeerAddr => shift, PeerPort => shift, Proto => "tcp");
-    alarm 0;
-    exit($s ? 0 : 1);
-  ' "$TIMEOUT" "$HOST" "$PORT" 2>/dev/null; then
+if command -v openssl >/dev/null 2>&1; then
   exit 0
 fi
 
-echo "no network: cannot reach $HOST:$PORT within ${TIMEOUT}s (live-TLS fixture needs outbound HTTPS to Google Public DNS)"
+echo "openssl not found on PATH (this fixture mints a throwaway TLS identity for its own loopback peer)"
 exit 1
