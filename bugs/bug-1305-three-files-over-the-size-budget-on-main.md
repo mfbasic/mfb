@@ -30,3 +30,16 @@ AGENTS.md: over 1000 code lines, split into modules; over 250 inline test lines,
 file. `values.rs`: split by concern (literal typing, binary/concat checks, call checks) after phase 19 merges,
 since both phase 19 agents edit it; the split moves code only (artifact gate and test-accept byte-identical).
 `linear_scan.rs`: split one concern out. `src/cli/mod.rs`: move its inline tests to `src/cli/tests/`.
+
+## Cause (coordinator, bug-staging-39)
+
+Rule: AGENTS.md file size: a code file holds at most 1000 code lines and 250 inline test lines; over that, split
+into modules (code) or move the tests to a test-only file. On main after phase 19, `src/ir/verify/values.rs` holds
+more than 1000 code lines (978 and 878 grew it), `src/codegen/engine/regalloc/linear_scan.rs` 1005, and
+`src/cli/mod.rs` 286 inline test lines. The fix moves code only: `values.rs` splits by concern into sibling modules
+under `src/ir/verify/` (e.g. literal typing and range checks; concat/binary operand checks; call/selector checks),
+`linear_scan.rs` moves one self-contained concern into its own module under `regalloc/`, and `src/cli/mod.rs`'s
+inline tests move to a test-only file. No behaviour changes: `scripts/artifact-gate.sh <mfb> all` and the full
+`scripts/test-accept.sh` show 0 diffs, `cargo test --release --test file_size_budget` prints no NEW row, and every
+spec citation that names a moved symbol is updated (`scripts/spec-census.sh --citations`: MISS-SYMBOL 0).
+
