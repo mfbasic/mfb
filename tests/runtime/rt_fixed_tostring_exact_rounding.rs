@@ -78,7 +78,7 @@ fn corpus() -> Vec<i64> {
     for n in 1..=12u32 {
         let unit = 10u128.pow(n);
         for k in [0u128, 1, unit / 3, unit - 1] {
-            let midpoint = ((2 * k + 1) << 32) as u128; // (k + 1/2) * 2^32 * 2
+            let midpoint = (2 * k + 1) << 32; // 2 * (k + 1/2) * 2^32
             let at = midpoint.div_ceil(2 * unit) as u64;
             for f in [at.saturating_sub(1), at, at + 1] {
                 if f <= MASK {

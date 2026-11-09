@@ -1463,6 +1463,7 @@ fn walk_captures(value: &IrValue, visit: &mut impl FnMut(u32)) {
 mod calls;
 mod compat;
 mod env;
+mod fixed_literal;
 mod link;
 mod matching;
 mod module_init;
