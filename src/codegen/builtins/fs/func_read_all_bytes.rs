@@ -56,11 +56,12 @@ Thread cancellation is cooperative: the runtime does not asynchronously interrup
 blocking host file read, so a worker that needs prompt cancellation around a
 blocking descriptor should check `thread::isCancelled` between operations.
 
-`ErrReadFailed` means the host could not measure or read the file — a pipe or
-another handle that cannot be repositioned, or a file that shrinks while it is
-read — `ErrResourceClosed` that `file` has been closed, and `ErrResourceMoved`
-that it was handed to another thread with `thread::transfer`. `ErrOutOfMemory`
-means the program ran out of memory."#;
+`ErrReadFailed` means the host could not measure or read the file — a `File`
+opened with a mode that does not read (`"w"`, `"a"`), even when nothing remains,
+a pipe or another handle that cannot be repositioned, or a file that shrinks
+while it is read — `ErrResourceClosed` that `file` has been closed, and
+`ErrResourceMoved` that it was handed to another thread with `thread::transfer`.
+`ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Read all remaining bytes from an open file. The file lives in a scratch
 directory under the temporary directory, and `fs::close` releases it before it
 is deleted:

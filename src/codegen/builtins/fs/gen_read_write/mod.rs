@@ -222,12 +222,14 @@ pub(crate) fn lower_fs_read_all_helper(
             relocations: &mut relocations,
         },
         RemainderRegs {
+            file: &file,
             fd: &fd,
             start: &start,
             end: &end,
             length: &length,
         },
         &seek_error,
+        &read_error,
     )?;
     instructions.extend([
         abi::add_immediate(abi::return_register(), &length, 9),
@@ -529,12 +531,14 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
             relocations: &mut relocations,
         },
         RemainderRegs {
+            file: &file,
             fd: &fd,
             start: &start,
             end: &end,
             length: &length,
         },
         &seek_error,
+        &read_error,
     )?;
     instructions.extend([
         abi::move_immediate(&scratch, "Integer", &byte_list_entry_stride().to_string()),
@@ -646,9 +650,11 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
     Ok((instructions, relocations, 0))
 }
 
-/// The vregs [`emit_measure_remainder`] reads (`fd`) and leaves set (`start`,
-/// `end`, `length`); the caller keeps them live across its alloc and read loop.
+/// The vregs [`emit_measure_remainder`] reads (`file`, `fd`) and leaves set
+/// (`start`, `end`, `length`); the caller keeps them live across its alloc and
+/// read loop.
 struct RemainderRegs<'a> {
+    file: &'a VirtualRegister,
     fd: &'a VirtualRegister,
     start: &'a VirtualRegister,
     end: &'a VirtualRegister,
@@ -665,12 +671,21 @@ struct RemainderRegs<'a> {
 /// reports `TRUE`), so `end < start` measures zero bytes rather than an error
 /// (bug-892). A file that shrinks under the read is caught where it costs bytes:
 /// the read loop's short read of the measured length.
+///
+/// First the host is asked whether `fd` reads at all, with a zero-length read, so
+/// a handle not opened for reading (`"w"`/`"a"`) raises `ErrReadFailed` at
+/// `read_error` even when nothing remains (bug-1123). The open mode is enforced by
+/// the host, not recorded in the `File`, and `fs::readLine` learns it the same way:
+/// its host read fails. A zero-length read transfers nothing and does not block;
+/// the buffer argument is the record itself, which it never touches.
 fn emit_measure_remainder(
     ctx: &mut EmitCtx,
     regs: RemainderRegs,
     seek_error: &str,
+    read_error: &str,
 ) -> Result<(), String> {
     let RemainderRegs {
+        file,
         fd,
         start,
         end,
@@ -678,6 +693,21 @@ fn emit_measure_remainder(
     } = regs;
     let symbol = ctx.symbol;
     let measured = format!("{symbol}_remainder_measured");
+    ctx.instructions.extend([
+        abi::move_register(abi::return_register(), fd),
+        abi::move_register(abi::c_arg(1), file),
+        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
+    ]);
+    ctx.platform.emit_read_file(
+        symbol,
+        ctx.platform_imports,
+        ctx.instructions,
+        ctx.relocations,
+    )?;
+    ctx.instructions.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_lt(read_error),
+    ]);
     emit_checked_seek(
         ctx,
         fd,

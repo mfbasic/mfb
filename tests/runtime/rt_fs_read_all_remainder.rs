@@ -5,6 +5,10 @@
 //! `fs::eof` then reports `TRUE`, but both whole-file reads measured the remainder
 //! and sent `end < start` to `ErrReadFailed`. A position past the end leaves zero
 //! bytes, the same as a position exactly at the end.
+//!
+//! bug-1123: on a handle not opened for reading the remainder measures 0, so both
+//! readers returned an empty value without ever asking the host to read, while
+//! `fs::readLine` raised `ErrReadFailed`. Every reader raises it.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -70,5 +74,58 @@ END FUNC
             "disk 2 eof=FALSE [cdef] 4",
         ],
         "a position at or past the end leaves zero bytes for readAll and readAllBytes"
+    );
+}
+
+/// A `"w"` or `"a"` handle, on disk and from `openData`, refuses every reader with
+/// `ErrReadFailed` (77020001), `readLine` and the whole-file readers alike.
+#[test]
+fn read_all_on_write_only_handle_fails() {
+    let out_dir = std::env::temp_dir().join(format!("mfb_bug1123_{}", common::unique_nonce()));
+    fs::create_dir_all(&out_dir).expect("create output dir");
+    let w = common::mfb_path_literal(&out_dir.join("w.txt"));
+    let a = common::mfb_path_literal(&out_dir.join("a.txt"));
+    let source = format!(
+        r#"IMPORT fs
+IMPORT io
+
+FUNC probe(label AS String, f AS fs::File) AS Nothing
+  LET line = fs::readLine(f) TRAP(e)
+    RECOVER "error " & toString(e.code)
+  END TRAP
+  LET text = fs::readAll(f) TRAP(e)
+    RECOVER "error " & toString(e.code)
+  END TRAP
+  LET bytes = toString(len(fs::readAllBytes(f))) TRAP(e)
+    RECOVER "error " & toString(e.code)
+  END TRAP
+  io::print(label & ": readLine " & line & "; readAll " & text & "; readAllBytes " & bytes)
+END FUNC
+
+FUNC main() AS Nothing
+  RES dw AS fs::File = fs::open("{w}", "w")
+  probe("disk w", dw)
+  fs::writeText("{a}", "data")
+  RES da AS fs::File = fs::open("{a}", "a")
+  probe("disk a", da)
+  RES mw AS fs::File = fs::openData("data", "w")
+  probe("data w", mw)
+  RES ma AS fs::File = fs::openData("data", "a")
+  probe("data a", ma)
+END FUNC
+"#
+    );
+    let lines = run("bug1123_read_all_write_only", &source);
+    let _ = fs::remove_dir_all(&out_dir);
+    let refused = "readLine error 77020001; readAll error 77020001; readAllBytes error 77020001";
+    assert_eq!(
+        lines,
+        vec![
+            format!("disk w: {refused}"),
+            format!("disk a: {refused}"),
+            format!("data w: {refused}"),
+            format!("data a: {refused}"),
+        ],
+        "a handle not opened for reading refuses readAll and readAllBytes as readLine does"
     );
 }
