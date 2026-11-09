@@ -36,7 +36,7 @@ fn temp_project(name: &str, out_dir: &Path) -> PathBuf {
     let bytes_path = out_dir.join("bytes.bin");
     let text_path = out_dir.join("text.txt");
     let source = format!(
-        "IMPORT fs\nIMPORT io\n\nFUNC main AS Integer\n  RES f = fs::open(\"{open}\", \"write\")\n  LET b AS List OF Byte = [65, 66]\n  fs::writeBytes(\"{bytes}\", b)\n  fs::writeText(\"{text}\", \"secret\")\n  io::print(\"done\")\n  RETURN 0\nEND FUNC\n",
+        "IMPORT fs\nIMPORT io\n\nFUNC main AS Integer\n  RES f = fs::open(\"{open}\", \"write\")\n  LET b AS List OF Byte = [65b, 66b]\n  fs::writeBytes(\"{bytes}\", b)\n  fs::writeText(\"{text}\", \"secret\")\n  io::print(\"done\")\n  RETURN 0\nEND FUNC\n",
         open = open_path.display(),
         bytes = bytes_path.display(),
         text = text_path.display(),

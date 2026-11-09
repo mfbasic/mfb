@@ -20,7 +20,7 @@ fn defaults_package() -> PackageBinaryRepr {
     std::fs::write(
         dir.path().join("src/lib.mfb"),
         "EXPORT FUNC f(b AS Boolean = TRUE, i AS Integer = 3, x AS Float = 1.5, \
-         d AS Fixed = 2.25F, s AS String = \"hi\", y AS Byte = 7, m AS Money = 1.5m, \
+         d AS Fixed = 2.25F, s AS String = \"hi\", y AS Byte = 7b, m AS Money = 1.5m, \
          c AS Scalar = `z`) AS Integer\n  RETURN i\nEND FUNC\n",
     )
     .unwrap();

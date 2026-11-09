@@ -578,7 +578,7 @@ FUNC pump AS String
       IF e.code <> errorCode::ErrTimeout THEN
         RETURN encoding::utf8Decode(bytes)
       END IF
-      RECOVER 0
+      RECOVER 0b
     END TRAP
     IF b <> 0 THEN
       bytes = collections::append(bytes, b)
@@ -857,7 +857,7 @@ FUNC main AS Integer
   MUT reading AS Boolean = TRUE
   WHILE reading
     LET b AS Byte = io::readRaw(0) TRAP(err)
-      RECOVER 0
+      RECOVER 0b
     END TRAP
     IF b = 0 THEN
       reading = FALSE

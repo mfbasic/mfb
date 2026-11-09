@@ -320,7 +320,7 @@ mod lower_construct_tests {
             "FUNC f() AS Integer\n\
                LET m AS Money = 1.25\n\
                LET x AS Fixed = 2.5\n\
-               LET b AS Byte = 200\n\
+               LET b AS Byte = 200b\n\
                RETURN 0\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",
