@@ -1082,28 +1082,28 @@
     ],
     "returns": "#json_Node",
     "body": [
+    { "op": "bind", "line": 448, "mutable": false, "name": "nextIndex", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#json_skipWhitespace", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "local", "name": "index" }] } },
     {
       "op": "if",
-      "line": 448,
-      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "depth" }, "right": { "kind": "global", "name": "#JSON_DEPTH_LIMIT" } },
-      "then": [
-      { "op": "fail", "line": 449, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050024" }, { "kind": "const", "type": "String", "value": "invalid JSON format: nested too deeply" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/json.mfb" }, { "kind": "const", "type": "Integer", "value": "449" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
-      ],
-      "else": [
-      ]
-    },
-    { "op": "bind", "line": 451, "mutable": false, "name": "nextIndex", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#json_skipWhitespace", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "local", "name": "index" }] } },
-    {
-      "op": "if",
-      "line": 452,
+      "line": 449,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "nextIndex" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "bytes" }] } },
       "then": [
-      { "op": "fail", "line": 453, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "invalid JSON format" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/json.mfb" }, { "kind": "const", "type": "Integer", "value": "453" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 450, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "invalid JSON format" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/json.mfb" }, { "kind": "const", "type": "Integer", "value": "450" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 456, "mutable": false, "name": "code", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.get", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "local", "name": "nextIndex" }] }] } },
+    { "op": "bind", "line": 453, "mutable": false, "name": "code", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.get", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "local", "name": "nextIndex" }] }] } },
+    {
+      "op": "if",
+      "line": 454,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "code" }, "right": { "kind": "const", "type": "Integer", "value": "91" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "code" }, "right": { "kind": "const", "type": "Integer", "value": "123" } } }, "right": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "depth" }, "right": { "kind": "global", "name": "#JSON_DEPTH_LIMIT" } } },
+      "then": [
+      { "op": "fail", "line": 455, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050024" }, { "kind": "const", "type": "String", "value": "invalid JSON format: nested too deeply" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/json.mfb" }, { "kind": "const", "type": "Integer", "value": "455" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      ],
+      "else": [
+      ]
+    },
     {
       "op": "if",
       "line": 457,
