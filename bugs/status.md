@@ -79,8 +79,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   canonical path, isWithin aliases, Windows process poll). Nothing else joins it. Agent numbers: A 1440-1449, B 1450-1459.
   On main (gate: artifact-gate all 0 diffs, test-accept 1817 passed, man 1145 passed; 52 proven goldens). 1127's
   negative-timeout fix landed, but its doc stays open: the `timeoutMs` rename waits on an owner ruling (spec §18.4).
-  Windows halves of 1123/893/1127 are unmeasured, because box 206 is unreachable.
-* Phase 22 (next): HIGH 1440 first, then 1127 + 1306 + 1450 together (one rule: spec §18.4 timeouts, owner
+  Windows halves of 1123/893/1127 are unmeasured, because box 206 is unreachable; 893 and 1123 stay open for them
+  (owner, 2026-11-09), along with 1127 and 1450's Windows half. They run when the box is back.
+* Phase 22 (next): HIGH 1440 first (the Windows-only rows 893, 1123 wait for box 206), then 1127 + 1306 + 1450 together (one rule: spec §18.4 timeouts, owner
   ruling 2026-11-09), then LOW rows in table order after 1127 (1126, 836, 870, 1032, 924, 1040, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
@@ -147,6 +148,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 893    | LOW      | Windows half: fs::canonicalPath / fs::isWithin on `file\`, `file\.`, `file\..` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
+| [ ]  | 1123   | LOW      | Windows half: `fs::readAll`/`fs::readAllBytes` on a write-only `File` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1127   | LOW      | Windows `process::poll` with a negative timeout returns at once instead of waiting with no deadline (owner: follows the timeout convention, `ms` -> `timeoutMs`, `< 0` rejected) |
 | [ ]  | 1306   | LOW      | `thread::poll`, `process::poll` and any other waiting built-in that does not follow the timeout convention (spec §18.4) conform: optional trailing `timeoutMs`, omitted = unbounded, `< 0` = `ErrInvalidArgument` (owner ruling) |
 | [ ]  | 1450   | LOW      | `process::poll` with an `ms` above 2,147,483,647 truncates on Unix (`2^32+50` waits 50 ms) and overflows the deadline on Windows |

@@ -5,7 +5,7 @@ Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness
 
-Status: Fixed on POSIX (bug-staging-40, agent b); Windows unmeasured (box 206 unreachable)
+Status: Open: fixed on POSIX (bug-staging-40, agent b, 4730ad8bb4); the Windows half is unmeasured and stays open (owner, 2026-11-09). Run `/tmp/bs40b/w893/build/w893.exe` on box 206 when it is reachable.
 Coordinator note: the Linux half was measured by the review agent in podman containers only; the coordinator did not re-run it.
 Regression Test: `cargo test --release --test rt_fs_resolve_non_directory -- file_used_as_directory_is_invalid_path_for_every_resolver`
 

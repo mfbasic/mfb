@@ -5,7 +5,7 @@ Effort: small (≤1h)
 Severity: LOW
 Class: Runtime (error reporting)
 
-Status: Fixed (bug-staging-40, agent b)
+Status: Open: fixed and measured on POSIX (bug-staging-40, agent b, bc31260a4f); the Windows half (`ReadFile` with a length of 0 on a write-only handle) is unmeasured and stays open (owner, 2026-11-09). Verify on box 206.
 Regression Test: `cargo test --release --test rt_fs_read_all_remainder -- read_all_on_write_only_handle_fails`
 
 ## Cause (coordinator, bug-staging-40)
