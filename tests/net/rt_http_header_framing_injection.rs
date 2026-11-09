@@ -50,7 +50,7 @@ FUNC echo(req AS http::Request) AS http::Response
   END IF
   LET code AS String = collections::getOr(req.query, "status", "")
   IF code <> "" THEN
-    r = WITH r { status := toInt(code) }
+    r = WITH r { status := toInteger(code) }
   END IF
   RETURN r
 END FUNC
