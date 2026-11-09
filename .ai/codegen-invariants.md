@@ -837,7 +837,7 @@ Build the helper with `CodeBuilder::for_synthetic_function` and call the same em
 
 ## "Left unchecked" in a type check means `Unknown`, and a comparison accepts `Unknown`
 
-The member-access check (`src/ir/verify/values.rs`) skipped unions as "unchecked", which made the field type `Unknown`. As a call argument `Unknown` is rejected, so the case looked covered; in a comparison (`s.label <> "hi"`) nothing rejects it and codegen reads a field that doesn't exist. When auditing a skip list, test the skipped case in a comparison and an assignment, not only as an argument.
+The member-access check (`src/ir/verify/members.rs`) skipped unions as "unchecked", which made the field type `Unknown`. As a call argument `Unknown` is rejected, so the case looked covered; in a comparison (`s.label <> "hi"`) nothing rejects it and codegen reads a field that doesn't exist. When auditing a skip list, test the skipped case in a comparison and an assignment, not only as an argument.
 
 ## `toFloat(String)` is correctly rounded
 

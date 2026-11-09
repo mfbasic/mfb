@@ -95,7 +95,7 @@ extensions); computation is portable-arithmetic only, identical across targets.
   (the verifier maps the rewritten internal target back to its public member).
   Every other occurrence reports, `hash` included, as does a selector nested
   inside the argument (`hmac(pick(Hash.SHA1), …)`).
-  [[src/codegen/builtins/crypto/mod.rs:CRYPTO]] [[src/ir/verify/values.rs:hash_selector_use_is_sound]]
+  [[src/codegen/builtins/crypto/mod.rs:CRYPTO]] [[src/ir/verify/members.rs:hash_selector_use_is_sound]]
 - **XOF** — `shake256(data, length)`: SHAKE256 (FIPS 202 §6.2; the same sponge
   at rate 1088 with domain suffix `0x1f`) squeezed to any `length ≥ 1`; a shorter
   output is a prefix of a longer one. It is also the Ed448 hash (RFC 8032 §5.2).

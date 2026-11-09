@@ -368,14 +368,14 @@ program must also satisfy the IR predicate above.
 
 Operator typing follows from these predicates rather than from `compatible`
 (the IR verifier's operand rules; lowering's `expression_type` mirrors the result
-types): [[src/ir/verify/values.rs]] [[src/ir/lower/typing.rs:expression_type]]
+types): [[src/ir/verify/operands.rs]] [[src/ir/lower/typing.rs:expression_type]]
 
 - **`=` / `<>`** accept **any two numerics** with *no* compatibility requirement
   (e.g. `Byte = Float` is allowed and yields `Boolean`). Otherwise the operands
   must be mutually `compatible` *and* both `is_comparable`.
 - **`<` `>` `<=` `>=`** accept **two numerics** or **two Strings**
   (`is_orderable_string` is `String` or `Unknown`). Mixed String/numeric is a
-  type error. [[src/ir/verify/values.rs]]
+  type error. [[src/ir/verify/operands.rs]]
 - **`AND` / `OR` / `XOR`** require `Boolean`-compatible operands; **`NOT`** a
   `Boolean` operand; **`&`** two `String`-compatible operands.
 - Other arithmetic operators require two numerics and produce
