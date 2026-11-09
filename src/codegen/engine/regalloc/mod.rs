@@ -27,6 +27,7 @@ pub(crate) mod builder_registers;
 mod call_reads;
 mod evict_edges;
 mod linear_scan;
+mod spill_costs;
 
 /// The sentinel prefix an integer virtual register carries in an instruction
 /// field. It cannot collide with any physical register name, immediate, symbol,

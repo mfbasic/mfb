@@ -484,7 +484,7 @@ of a spilled value is then scheduled as a one-instruction interval that must
 also get a register; when none is free, the lowest-priority value busy at that
 instruction and not named by it spills to make room. At `-O0` a value holds its
 register over its whole span and the value being colored always spills.
-[[src/codegen/engine/regalloc/linear_scan.rs:SpillCosts]] [[src/codegen/engine/regalloc/analysis.rs:Liveness]]
+[[src/codegen/engine/regalloc/spill_costs.rs:SpillCosts]] [[src/codegen/engine/regalloc/analysis.rs:Liveness]]
 A spilled value is reloaded into a free scratch register
 at each use; when every allocatable register is live there, the allocator
 **evicts** one the instruction does not name — saving it to an evict slot before
