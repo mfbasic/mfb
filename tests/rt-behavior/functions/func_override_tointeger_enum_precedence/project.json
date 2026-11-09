@@ -1,5 +1,5 @@
 {
-  "name": "func_override_toint_enum_precedence",
+  "name": "func_override_tointeger_enum_precedence",
   "version": "0.1.0",
   "mfb": "1.0",
   "kind": "executable",
