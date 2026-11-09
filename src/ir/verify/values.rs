@@ -1,3 +1,4 @@
+use super::compat::builtin_call_target;
 use super::*;
 use crate::operators::{BinaryOp, UnaryOp};
 
@@ -782,17 +783,18 @@ impl TypeEnv {
     /// and passed on, a `Hash.SHA1` nested deeper inside the argument — still warns.
     /// A false positive here is a warning on a sound use; a false negative is silence
     /// on a broken one, so the ambiguous cases keep warning.
-    /// **Two spellings, and only one of them is obvious.** A `crypto::hash(…)` call
+    /// **Judged by the public member the call names.** A `crypto::hash(…)` call
     /// reaches the IR as the dotted `crypto.hash`, but `hmac`/`hkdf`/`pbkdf2` are
-    /// `.mfb`-bodied and arrive as their package-internal sigil form —
-    /// `#crypto_hmac`, i.e. `internal_name::internalize("__crypto_hmac")`. Matching
-    /// only the dotted names looked right and suppressed NOTHING; the spike still
-    /// emitted all three warnings. Both forms are accepted, via the mangling
-    /// contract rather than a hardcoded `#` literal.
+    /// rewritten to their overload's internal body (`#crypto_hmac`, and
+    /// `#crypto_hmacText` for `hmac`'s String-data overload), so the target is
+    /// mapped back to the member it rewrites from (`builtin_call_target`, the
+    /// registry's `rewrite_owner`) before it is judged: every overload of a sound
+    /// member is sound (bug-871).
     fn hash_selector_use_is_sound(target: &str) -> bool {
-        let member = crate::internal_name::strip_sigil(target)
-            .and_then(|name| name.strip_prefix("crypto_"))
-            .or_else(|| target.strip_prefix("crypto."));
+        let public = builtin_call_target(target);
+        let member = public
+            .as_deref()
+            .and_then(|name| name.strip_prefix("crypto."));
         matches!(member, Some("hmac" | "hkdf" | "pbkdf2"))
     }
 
