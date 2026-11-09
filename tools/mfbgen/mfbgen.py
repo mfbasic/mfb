@@ -60,7 +60,7 @@ def chk(v):
 
 
 def idiv_trunc(a, b):
-    # Integer `/` (Integer result) and toInt(a DIV b) both truncate the quotient
+    # Integer `/` (Integer result) and toInteger(a DIV b) both truncate the quotient
     # toward zero (verified against the runtime).
     if b == 0:
         raise Overflow("div by zero")
@@ -142,9 +142,9 @@ def emit_expr(e):
         _, op, a, b = e
         return f"({emit_expr(a)} {op} {emit_expr(b)})"
     if tag == "divwrap":
-        # DIV returns Float; wrap in toInt to get an exact, printable Integer.
+        # DIV returns Float; wrap in toInteger to get an exact, printable Integer.
         _, a, b = e
-        return f"toInt(({emit_expr(a)} DIV {emit_expr(b)}))"
+        return f"toInteger(({emit_expr(a)} DIV {emit_expr(b)}))"
     if tag == "cmp":
         _, op, a, b = e
         return f"({emit_expr(a)} {op} {emit_expr(b)})"
@@ -204,7 +204,7 @@ def type_of(e):
         return "Money"
     if tag == "var":
         return "Integer"
-    if tag == "divwrap":  # toInt(a DIV b) -> Integer
+    if tag == "divwrap":  # toInteger(a DIV b) -> Integer
         return "Integer"
     if tag == "bin":
         _, op, a, b = e
@@ -580,7 +580,7 @@ def gen_recursion(rng):
 # ---- integer arithmetic ----------------------------------------------------
 # Expression trees over + - * / MOD DIV with parentheses. `/` (Integer result)
 # and MOD divide by a NONZERO literal so non-failing programs never fault; DIV
-# is wrapped in toInt(...) so its Float result becomes an exact printable
+# is wrapped in toInteger(...) so its Float result becomes an exact printable
 # Integer. Deliberately-failing programs (overflow, /0, MOD 0) are generated
 # separately and checked against the predicted runtime error code.
 

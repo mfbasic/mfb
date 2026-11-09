@@ -14,7 +14,7 @@ IMPORT os
 
 FUNC main() AS Nothing
   LET mode AS String = collections::get(os::args(), 0)
-  LET r AS Integer = toInt(collections::get(os::args(), 1))
+  LET r AS Integer = toInteger(collections::get(os::args(), 1))
   MUT subject AS String = ""
   MUT pattern AS String = "[a-c]+[0-9]+"
   MUT unit AS String = "abcab1234 "

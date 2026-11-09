@@ -8,7 +8,7 @@ TYPE Node
 END TYPE
 
 FUNC main() AS Nothing
-  LET n AS Integer = toInt(collections::get(os::args(), 0))
+  LET n AS Integer = toInteger(collections::get(os::args(), 0))
   MUT i AS Integer = 0
   WHILE i < n
     LET nd AS Node = Node[kids := [], tag := i]

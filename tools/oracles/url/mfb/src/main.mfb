@@ -171,8 +171,8 @@ FUNC main() AS Nothing
     RETURN
   END IF
   IF mode = "chunk-client" OR mode = "chunk-server" THEN
-    LET port AS Integer = toInt(os::getEnvOr("MFB_URL_PORT", "0"))
-    LET count AS Integer = toInt(os::getEnvOr("MFB_URL_COUNT", "0"))
+    LET port AS Integer = toInteger(os::getEnvOr("MFB_URL_PORT", "0"))
+    LET count AS Integer = toInteger(os::getEnvOr("MFB_URL_COUNT", "0"))
     IF mode = "chunk-client" THEN
       runClient(port, count)
     ELSE
