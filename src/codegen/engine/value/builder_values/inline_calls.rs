@@ -99,7 +99,9 @@ impl CodeBuilder<'_> {
     ) -> Option<Result<ValueResult, String>> {
         let convert: fn(&mut Self, &[NirValue]) -> Result<ValueResult, String> =
             match (target, args.len()) {
-                ("toInt", 1 | 2) => |builder, args| builder.lower_to_int(args),
+                (crate::codegen::builtins::general::TO_INTEGER, 1 | 2) => {
+                    |builder, args| builder.lower_to_int(args)
+                }
                 ("toFloat", 1) => |builder, args| builder.lower_to_float(&args[0]),
                 ("toFixed", 1) => |builder, args| builder.lower_to_fixed(&args[0]),
                 ("toByte", 1) => |builder, args| builder.lower_to_byte(&args[0]),

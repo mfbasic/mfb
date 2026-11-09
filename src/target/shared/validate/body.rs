@@ -647,7 +647,7 @@ pub(super) fn validate_value(
                 || target == "toByte"
                 || target == "toFixed"
                 || target == "toFloat"
-                || target == "toInt"
+                || target == crate::codegen::builtins::general::TO_INTEGER
                 || target == "toMoney"
                 || target == "toScalar"
                 || target == "toString"

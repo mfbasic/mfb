@@ -10,7 +10,12 @@ use super::*;
 fn is_trap_discard_conversion(target: &str) -> bool {
     matches!(
         target,
-        "toInt" | "toFloat" | "toFixed" | "toByte" | "toMoney" | "toScalar"
+        crate::codegen::builtins::general::TO_INTEGER
+            | "toFloat"
+            | "toFixed"
+            | "toByte"
+            | "toMoney"
+            | "toScalar"
     )
 }
 

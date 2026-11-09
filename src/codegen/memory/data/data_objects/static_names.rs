@@ -31,7 +31,7 @@ pub(crate) fn static_type_name_with_types(
         | NirValue::CallResult { target, .. }
         | NirValue::RuntimeCall { target, .. } => match target.as_str() {
             "typeName" | "toString" => Some(ParameterType::String),
-            "len" | "toInt" => Some(ParameterType::Integer),
+            "len" | crate::codegen::builtins::general::TO_INTEGER => Some(ParameterType::Integer),
             // Migrated find/mid/replace: strings:: returns Integer/String; the
             // collections:: List overloads return the list type and are resolved
             // by the precise type path, so only `find` (always Integer) is mapped

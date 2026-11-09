@@ -17,7 +17,7 @@ always-in-scope unqualified callables, whitelisting exactly the general built-in
 | `len(value)` | 1 | `Integer` | `String`, `List OF T`, `Set OF T`, `Map OF K TO V` |
 | `typeName(value)` | 1 | `String` | any `T` (never reads the value); an enum member literal `Color.Green` is of type `Color`, so `typeName(Color.Green)` is `"Color"` |
 | `toString(value[, precision])` | 1–2 | `String` | `Integer`/`Float`/`Fixed`/`Money`/`Boolean`/`String`/`Byte`/`Scalar`/`List OF Byte` (decoded as UTF-8), any enum (the bare member name); optional `Integer` `precision` (alias `decimals`, default 2) in 0..32 for `Float`/`Fixed`/`Money` — a constant outside it is `TYPE_ARGUMENT_OUT_OF_RANGE`, any other value outside it raises `ErrInvalidArgument` at the call [[src/codegen/builtins/general/mod.rs:argument_range]] [[src/codegen/string/repr/builder_strings/to_string.rs:emit_argument_range_check]] |
-| `toInt(value[, base])` | 1–2 | `Integer` | `String`, `Byte`, `Float`, `Fixed`, `Money`, `Scalar`, any enum (the member's 0-based declaration index; infallible); optional `Integer` `base` (2–36) for `String` radix parsing |
+| `toInteger(value[, base])` | 1–2 | `Integer` | `String`, `Byte`, `Float`, `Fixed`, `Money`, `Scalar`, any enum (the member's 0-based declaration index; infallible); optional `Integer` `base` (2–36) for `String` radix parsing |
 | `toFloat(value)` | 1 | `Float` | `String`, `Integer`, `Fixed`, `Money` |
 | `toFixed(value)` | 1 | `Fixed` | `String`, `Integer`, `Float`, `Money` |
 | `toByte(value)` | 1 | `Byte` | `Integer`, `Money`, `Scalar` |
@@ -45,7 +45,11 @@ always-in-scope unqualified callables, whitelisting exactly the general built-in
 > [[src/codegen/string/repr/builder_strings/numeric_text.rs:emit_fixed_to_string_value]]
 > [[src/numeric.rs:fixed_to_string_text]]
 >
-> The conversion name is `toInt` (not `toInteger`). String concatenation `&` is a
+> The Integer conversion is named `toInteger`, after the type it produces, like every
+> other `to*` conversion; `toInt` is not a builtin name, so a call to it is
+> `SYMBOL_UNKNOWN_IDENTIFIER` like any undeclared name. [[src/codegen/builtins/general/mod.rs:TO_INTEGER]]
+>
+> String concatenation `&` is a
 > binary **operator**, not a built-in
 > function — it is not in this set. [[src/lexer/mod.rs:TokenKind]]
 >
@@ -63,19 +67,19 @@ always-in-scope unqualified callables, whitelisting exactly the general built-in
 lowering one call per overload on every backend, which also
 pins each overload's own set. [[src/codegen/builtins/tests/general_declared_errors.rs:OVERLOADS]] `toString` raises `ErrOutOfMemory` on every form
 (it always builds a new `String`) and `ErrEncoding` only on `List OF Byte`;
-`toInt` raises `ErrInvalidFormat`/`ErrOverflow` on its `String` forms,
+`toInteger` raises `ErrInvalidFormat`/`ErrOverflow` on its `String` forms,
 `ErrOverflow` on `Float`, and nothing on `Fixed`, `Money`, `Byte`, `Scalar` or an
 enum; `error` raises `ErrOutOfMemory` (building the record), never anything about
 its arguments; `toFixed` raises `ErrOverflow` on every numeric source and
 `ErrInvalidFormat`/`ErrOverflow` on `String`; `toMoney` raises `ErrOverflow` on
 `Integer`/`Float` and `ErrInvalidFormat`/`ErrOverflow` on `String`, and nothing on
 `Fixed` (always below ±2³¹) or `Byte`; `len`, `typeName` and the `is*` predicates
-raise nothing. A `Float` argument of `toInt`, `toFixed`, `toMoney`, `isZero`,
+raise nothing. A `Float` argument of `toInteger`, `toFixed`, `toMoney`, `isZero`,
 `isPositive` or `isNegative` is an observation boundary like any call argument
 (./mfb spec language types), so a non-finite arithmetic argument fails with
 `ErrFloatOverflow`/`ErrFloatNaN` at the call and never reaches the conversion —
 which is why no `Float` overload lists `ErrInvalidFormat` (bug-807; before it,
-`toInt(1.0 / 0.0)` reported `ErrInvalidFormat` and `isNegative(0.0 / 0.0)`
+`toInteger(1.0 / 0.0)` reported `ErrInvalidFormat` and `isNegative(0.0 / 0.0)`
 answered `TRUE`). [[src/codegen/engine/convert/builder_conversions/to_int.rs:lower_to_int]]
 
 All eighteen except `error` are **overridable** (see §18.3). Every other built-in
@@ -127,7 +131,7 @@ Structured terminal / TUI control (`IMPORT term`): `term::on`, `term::off`, `ter
 Filesystem and file I/O (`IMPORT fs`): `fs::fileExists`, `fs::directoryExists`, `fs::exists`, `fs::readBytes`, `fs::readText`, `fs::writeBytes`, `fs::writeText`, `fs::writeBytesAtomic`, `fs::writeTextAtomic`, `fs::appendBytes`, `fs::appendText`, `fs::open`, `fs::openFile`, `fs::openFileNoFollow`, `fs::createTempFile`, `fs::tempDirectory`, `fs::readLine`, `fs::readAll`, `fs::readAllBytes`, `fs::readBytesAt`, `fs::size`, `fs::writeAll`, `fs::writeAllBytes`, `fs::setBuffered`, `fs::isBuffered`, `fs::flush`, `fs::close`, `fs::eof`, `fs::canonicalPath`, `fs::isWithin`, `fs::pathJoin`, `fs::pathDirName`, `fs::pathBaseName`, `fs::pathExtension`, `fs::pathNormalize`, `fs::deleteFile`, `fs::createDirectory`, `fs::createDirectories`, `fs::deleteDirectory`, `fs::listDirectory`, `fs::currentDirectory`, `fs::setCurrentDirectory`.
 Process environment and introspection (`IMPORT os`): `os::getEnv`, `os::getEnvOr`, `os::hasEnv`, `os::setEnv`, `os::unsetEnv`, `os::environ`, `os::args`, `os::name`, `os::arch`, `os::pid`, `os::cpuCount`, `os::hostName`, `os::userName`, `os::executablePath`, `os::sleep`, and the path family `os::appResourcePath`, `os::appDataPath`, `os::appCachePath`, `os::userHomePath`, `os::userDocumentsPath` (each `(relative = "") AS String`; see `mfb spec stdlib os`). [[src/codegen/builtins/os/mod.rs:register]] `os::getEnv` raises `ErrNotFound` for an unset variable; `os::getEnvOr`/`os::hasEnv` are the non-raising alternatives; `os::environ` returns a `Map OF String TO String` snapshot of the live environment. The introspection calls are nullary and read-only: `os::args` is a `List OF String` of the arguments after the program name; `os::name`/`os::arch` are build-target constants; `os::hostName`/`os::userName`/`os::executablePath` raise `ErrUnsupported` if the host lookup fails.
 Network (`IMPORT net`, `IMPORT tcp`, `IMPORT udp`, `IMPORT tls`): `net::lookup`, `net::ping`, `net::toUrl`, `net::percentDecode`, `net::parseQuery`; [[src/codegen/builtins/net/mod.rs:register]] `tcp::connect`, `tcp::listen`, `tcp::accept`, `tcp::read`, `tcp::write`, `tcp::poll`, `tcp::close`, `tcp::localAddress`, `tcp::remoteAddress`, `tcp::setReadTimeout`, `tcp::setWriteTimeout`; [[src/codegen/builtins/tcp/mod.rs:register]] `udp::bind`, `udp::send`, `udp::receive`, `udp::poll`, `udp::close`, `udp::localAddress`, `udp::setReadTimeout`, `udp::setWriteTimeout`; [[src/codegen/builtins/udp/mod.rs:register]] `tls::connect`, `tls::listen`, `tls::accept`, `tls::read`, `tls::write`, `tls::poll`, `tls::close`, `tls::localAddress`, `tls::remoteAddress`, `tls::setReadTimeout`, `tls::setWriteTimeout` (the additional `tls::closeListener` member is an internal listener-close dispatch target, not a user-callable surface — `tls::close` over a `tls::Listener` rewrites to it during IR lowering). [[src/codegen/builtins/tls/mod.rs:register]] `read` returns bytes and `write` also accepts a `String` overload. There is no `tls::wrap` member; TLS connections are created through `tls::connect` or `tls::accept`.
-Strings (`IMPORT strings`, representative subset — full set in the strings call matcher [[src/codegen/registry/mod.rs:is_member]]): `strings::find`, `strings::mid`, `strings::replace`, `strings::trim`, `strings::trimStart`, `strings::trimEnd`, `strings::trimChars`, `strings::upper`, `strings::lower`, `strings::caseFold`, `strings::normalizeNfc`, `strings::graphemes`, `strings::graphemeAt`, `strings::graphemesCount`, `strings::startsWith`, `strings::endsWith`, `strings::startsWithAny`, `strings::endsWithAny`, `strings::stripPrefix`, `strings::stripSuffix`, `strings::contains`, `strings::count`, `strings::left`, `strings::right`, `strings::repeat`, `strings::padLeft`, `strings::padRight`, `strings::split`, `strings::join`, `strings::byteLen`. (`len`, `toString`, `toInt`, `toFloat`, `toFixed`, `toByte`, `isNumeric` are general always-in-scope built-ins, §18.1; `&` is the concatenation operator.)
+Strings (`IMPORT strings`, representative subset — full set in the strings call matcher [[src/codegen/registry/mod.rs:is_member]]): `strings::find`, `strings::mid`, `strings::replace`, `strings::trim`, `strings::trimStart`, `strings::trimEnd`, `strings::trimChars`, `strings::upper`, `strings::lower`, `strings::caseFold`, `strings::normalizeNfc`, `strings::graphemes`, `strings::graphemeAt`, `strings::graphemesCount`, `strings::startsWith`, `strings::endsWith`, `strings::startsWithAny`, `strings::endsWithAny`, `strings::stripPrefix`, `strings::stripSuffix`, `strings::contains`, `strings::count`, `strings::left`, `strings::right`, `strings::repeat`, `strings::padLeft`, `strings::padRight`, `strings::split`, `strings::join`, `strings::byteLen`. (`len`, `toString`, `toInteger`, `toFloat`, `toFixed`, `toByte`, `isNumeric` are general always-in-scope built-ins, §18.1; `&` is the concatenation operator.)
 Regex (`IMPORT regex`): `regex::match`, `regex::find`, `regex::findAll`, `regex::findMatch`, `regex::findAllMatches`, `regex::replace`. The last two return the package's only exported types, `regex::MatchInfo` and `regex::Group`, carrying each match's span, its text and its capture groups; the index-only `find`/`findAll` locate the same matches.
 Collections (`IMPORT collections`): the native accessors `collections::forEach`, `collections::transform`, `collections::filter`, `collections::reduce`, `collections::sum`, `collections::get`, `collections::getOr`, `collections::find`, `collections::mid`, `collections::replace`, `collections::set`, `collections::append`, `collections::prepend`, `collections::insert`, `collections::removeAt`, `collections::removeKey`, `collections::keys`, `collections::values`, `collections::hasKey`, `collections::contains`, [[src/codegen/builtins/collections/mod.rs:register]] plus the MFBASIC-source generics `collections::sort`, `sortBy`, `take`, `drop`, `reduceRight`, `any`, `all`, `findIndex`, `findLastIndex`, `groupBy`, `mapValues`, `flatten`, `zip`, `chunks`, `window`, `distinct`, `merge`, `partition`. (`len` of a `List`/`Map` is the general built-in, §18.1.)
 Threads (`IMPORT thread`) [[src/codegen/builtins/thread/mod.rs:is_thread_call]]: `thread::start`, `thread::isRunning`, `thread::waitFor`, `thread::cancel`, `thread::send`, `thread::poll`, `thread::receive`, `thread::isCancelled`, and the resource/value transfer-plane members `thread::transfer` and `thread::accept`. Internal transfer dispatch names are not public members.
@@ -164,16 +168,16 @@ Error codes (`IMPORT errorCode`): `errorCode::ErrInvalidArgument`, `errorCode::E
 > CSV (`IMPORT csv`), HTTP (`IMPORT http`), and datetime (`IMPORT datetime`)
 > are additional import-gated packages; see their own documentation.
 
-Fallible built-ins (`fs::openFile`, `toInt`, `collections::get`, …) can fail and auto-propagate like any call.
+Fallible built-ins (`fs::openFile`, `toInteger`, `collections::get`, …) can fail and auto-propagate like any call.
 
 ## 18.3 Overriding general built-ins
 
-The **general (unqualified) built-ins** — `toString`, `len`, `typeName`, the `to*` conversions (`toInt`, `toFloat`, `toFixed`, `toByte`), and the `is*` predicates (`isNumeric`, `isEven`, `isOdd`, `isPositive`, `isNegative`, `isZero`, `isEmpty`, `isNotEmpty`) — are **overridable**: a program or package may declare, e.g., `FUNC toString(value AS Point) AS String` or `FUNC len(value AS Grid) AS Integer`, and a plain `toString(p)` / `len(g)` call binds to that declaration when its argument types match. Resolution is **gap-fill**: the scalar/collection built-in stays authoritative for the types it already supports (a user overload can never shadow `toString(42)`), and an override is consulted only when the built-in rejects the argument types. The override is selected by argument type like any overload. Enums are among the types the built-in `toInt` and `toString` support, so a `toInt` or `toString` override over an enum is never selected. A built-in **package**'s override (`toString(color::Color)`, `toString(net::Url)`, the nine `toString(vector::VecN)` renderers) is keyed by that type's package-qualified identity, so it is never selected for a user type that merely shares its bare name: a program's own `TYPE Color` is a `TYPE_CALL_ARGUMENT_MISMATCH` at the call, exactly as a `TYPE Colour` is. [[src/codegen/registry/lookup.rs:general_override_target]] `error` is **not** overridable — it is a reserved primitive that builds the read-only `Error` record (`FUNC error(…)` is a `SYMBOL_RESERVED_BUILTIN_NAME` error).
+The **general (unqualified) built-ins** — `toString`, `len`, `typeName`, the `to*` conversions (`toInteger`, `toFloat`, `toFixed`, `toByte`), and the `is*` predicates (`isNumeric`, `isEven`, `isOdd`, `isPositive`, `isNegative`, `isZero`, `isEmpty`, `isNotEmpty`) — are **overridable**: a program or package may declare, e.g., `FUNC toString(value AS Point) AS String` or `FUNC len(value AS Grid) AS Integer`, and a plain `toString(p)` / `len(g)` call binds to that declaration when its argument types match. Resolution is **gap-fill**: the scalar/collection built-in stays authoritative for the types it already supports (a user overload can never shadow `toString(42)`), and an override is consulted only when the built-in rejects the argument types. The override is selected by argument type like any overload. Enums are among the types the built-in `toInteger` and `toString` support, so a `toInteger` or `toString` override over an enum is never selected. A built-in **package**'s override (`toString(color::Color)`, `toString(net::Url)`, the nine `toString(vector::VecN)` renderers) is keyed by that type's package-qualified identity, so it is never selected for a user type that merely shares its bare name: a program's own `TYPE Color` is a `TYPE_CALL_ARGUMENT_MISMATCH` at the call, exactly as a `TYPE Colour` is. [[src/codegen/registry/lookup.rs:general_override_target]] `error` is **not** overridable — it is a reserved primitive that builds the read-only `Error` record (`FUNC error(…)` is a `SYMBOL_RESERVED_BUILTIN_NAME` error).
 
 Implementation: every general name except `error` is overridable; [[src/codegen/builtins/general/mod.rs:is_overridable]] the gap-fill routing consults a user
 override **only** when the built-in's own resolution rejects the argument
 types, so a user overload can never shadow a type the built-in already handles. [[src/monomorph/lower/resolve.rs:resolve_general_builtin_override]]
-`toInt` accepts an enum argument through the resolver's kind oracle, [[src/codegen/builtins/general/mod.rs:resolve_call]]
+`toInteger` accepts an enum argument through the resolver's kind oracle, [[src/codegen/builtins/general/mod.rs:resolve_call]]
 and lowers it to a register move of the value, which already is the member's
 0-based declaration index. [[src/codegen/engine/convert/builder_conversions/to_int.rs:lower_to_int]]
 `toString` of an enum selects the member's name by comparing that index against
@@ -289,7 +293,7 @@ this rule removes.) [[src/codegen/builtins/collections/func_find_last_index.rs:r
 
 ## See Also
 
-* ./mfb spec language types — the numeric conversions (`toInt`/`toFloat`/`toFixed`/…) these built-ins perform
+* ./mfb spec language types — the numeric conversions (`toInteger`/`toFloat`/`toFixed`/…) these built-ins perform
 * ./mfb spec language modules-and-packages — the `IMPORT` gating for the standard packages catalogued here
 * ./mfb man collections — a representative import-gated package surface
 * ./mfb man strings — another representative import-gated package surface

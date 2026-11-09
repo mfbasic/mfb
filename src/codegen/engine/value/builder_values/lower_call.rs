@@ -133,7 +133,8 @@ impl CodeBuilder<'_> {
         if target == "toString" && (args.len() == 1 || args.len() == 2) {
             return self.lower_to_string(args);
         }
-        if target == "toInt" && (1..=2).contains(&args.len()) {
+        if target == crate::codegen::builtins::general::TO_INTEGER && (1..=2).contains(&args.len())
+        {
             return self.lower_to_int(args);
         }
         if target == "toFloat" && args.len() == 1 {

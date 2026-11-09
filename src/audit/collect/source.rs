@@ -988,7 +988,7 @@ fn is_fallible_call(
     // through to it. This is the mirror of the inline-`TRAP` census's rule, kept
     // here because `mfb audit` answers over the AST (see `ir::fallible`'s module
     // doc on why the two are deliberately separate).
-    if callee == "toInt" && arguments.len() == 1 {
+    if callee == crate::codegen::builtins::general::TO_INTEGER && arguments.len() == 1 {
         let (CallArg::Positional(value) | CallArg::Named { value, .. }) = &arguments[0];
         if expression_is_enum_valued(value, enums, enum_locals) {
             return false;

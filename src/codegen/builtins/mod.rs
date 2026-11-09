@@ -319,7 +319,7 @@ fn inline_builtin_arg_fallibility_rule(target: &str) -> Option<ArgFallibility> {
     if native_builtin_target(target) == Some("replace") {
         return Some(ArgFallibility::ReplaceOverAnythingButAList);
     }
-    if target == "toInt" {
+    if target == crate::codegen::builtins::general::TO_INTEGER {
         return Some(ArgFallibility::ToIntOverAnEnum);
     }
     None
