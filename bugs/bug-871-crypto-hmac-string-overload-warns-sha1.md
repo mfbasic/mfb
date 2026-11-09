@@ -70,3 +70,11 @@ public member rather than the rewrite target).
 ## Blast Radius
 
 - Any other rewrite-target overload of the three members: `pbkdf2`/`hkdf` have single overloads (verified silent).
+
+## Cause (coordinator, bug-staging-38)
+
+Rule: the SHA-1 sound-use exemption (bug-517) is judged by the public member a call names (`hmac`, `hkdf`,
+`pbkdf2`), whatever overload body it lowers to. It lives in `hash_selector_use_is_sound`
+(`src/ir/verify/values.rs`), which matches the rewrite target's member (`hmacText` for the String overload).
+The fix makes the check read the public member the call was written as (carried on the call, or mapped back
+from the rewrite by the registry), not add `hmacText` to the list. Nested selectors still warn.

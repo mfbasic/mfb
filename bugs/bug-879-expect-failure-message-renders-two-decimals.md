@@ -60,3 +60,13 @@ using the one-argument `toString`, whose `Float`/`Fixed`/`Money` default is two 
 ## Blast Radius
 
 - `expand_eq` negated branch ("expected values to differ, but both were …") — same rendering; fix together.
+
+## Cause (coordinator, bug-staging-38)
+
+Rule: an equality failure's detail renders each operand so that two unequal values never print the same
+(`mfb spec language test-framework` "Running"). Coordinator decisions on the spelling: Float operands render in
+the shortest form that round-trips (the formatter `json::stringify` already uses for a number); Fixed and Money
+render their exact value (Fixed: `toString(x, 32)` after 878, trailing zeros removed down to one decimal place;
+Money: its stored digits). It lives in the desugar's detail builder (`src/testing/desugar/expect.rs:expand_eq`,
+the positive and negated branches); the fix asks one rendering function per numeric type there. Integer,
+String and Byte rendering do not change.

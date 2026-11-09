@@ -89,3 +89,12 @@ right, and so is everything that is not within ~0.5 ULP of a midpoint.
 
 - `fixed_default_to_string_text` (constant fold) — same ceil bias; must change in lockstep (A folded constant renders identically).
 - Money renderer it mirrors — not checked here (Money is decimal-scaled, so no binary midpoint issue).
+
+## Cause (coordinator, bug-staging-38)
+
+Rule (owner 2026-10-05): `toString(Fixed, n)` is the exact Q32.32 value rounded half away from zero at n places,
+for every n in 0..32 (977's range), folded and run time alike; inexact Fixed literals warn (the doc's part 2).
+It lives in the Fixed renderer's pre-round (the `precision >= 10` skip and the ceiling bias) and its constant
+fold twin `fixed_default_to_string_text`; the fix makes both compute the same exact rounding (one helper both
+use, or one shared algorithm with a test that pins fold == run time for every n), deletes the skip and the
+biased constant, and rewrites the §18.1 note. Money and Float renderers do not change.

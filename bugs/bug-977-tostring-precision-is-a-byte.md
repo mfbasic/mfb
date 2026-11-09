@@ -51,3 +51,13 @@ built-in overload selection coerce `3` to `Byte`.
 - Every `toString(…, toByte(…))` in tests/, examples/, packages/, man examples and spec.
 - bug-878 (Fixed `toString` rounding) touches the same lowering. Land in either order, but
   test both together.
+
+## Cause (coordinator, bug-staging-38)
+
+Rule (owner 2026-10-05): `toString`'s precision is a count, `precision AS Integer`, valid 0..32 for every
+precision-taking overload; one overload per value type (never a Byte and an Integer form). It lives in the
+general builtin's signature table (`src/codegen/builtins/general/mod.rs` `signature`, one table since bug-837)
+and the precision operand's lowering (`func_to_string.rs`). The fix changes the table entry's precision type to
+Integer, adds the range rule once (a constant out of 0..32 is a located compile error registered in the
+diagnostics registry; a non-constant one raises `ErrInvalidArgument` at the call site), and migrates every
+`toString(..., toByte(n))` to `n` (tests, examples, packages, man, spec). Do this first: 878 and 879 build on it.

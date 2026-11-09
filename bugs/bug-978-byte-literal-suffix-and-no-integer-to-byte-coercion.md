@@ -70,3 +70,17 @@ fixture and package source is migrated.
 - Every bare Integer literal in a Byte slot in tests/, examples/, packages/, man examples and
   spec (bindings, `List OF Byte` literals, arguments). After bug-977 removes the main one (`toString` precision),
   measure what remains with a build of the corpus.
+
+## Cause (coordinator, bug-staging-38)
+
+Rule (owner 2026-10-05): a Byte is data, so an untyped Integer literal never becomes a Byte anywhere (argument,
+binding, field, WITH, RETURN, collection element); a Byte literal is written with the suffix. Coordinator
+decisions the doc leaves open: the suffix is `b` or `B` (like `m`/`M`; `B` has no other meaning); it applies to
+decimal literals only, so after `0x` a `b`/`B` is a hex digit, and a binary (`0b`) or other radix literal
+followed by `b` is `MFB_LEX_MALFORMED_NUMBER`; both spellings stated in `mfb spec language lexical-structure`.
+It lives in the lexer's suffix scan, the literal typing (`src/ir/verify/values.rs:check_const_literal`), and
+inference's literal coercion (`mfb spec architecture type-inference` "Literal Coercion"). The fix adds the
+suffix there and deletes the untyped-literal -> Byte coercion path, so every Byte slot falls to its ordinary
+mismatch rule, with a detail that suggests `3b`. Then migrate the corpus (tests, examples, packages, man,
+spec) by building it, not by grep alone. 839 is the same rule (no negated Byte literal); do it in the same
+change.

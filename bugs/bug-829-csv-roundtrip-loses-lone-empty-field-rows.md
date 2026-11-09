@@ -110,3 +110,12 @@ produce the empty line.
 ## Blast Radius
 
 - `__csv_needsQuote` / `__csv_stringifyRow` — the only writer.
+
+## Cause (coordinator, bug-staging-38)
+
+Rule (owner 2026-10-05): `csv::parse(csv::stringify(x)) = x` exactly, for every grid whose first and last rows
+are not zero-cell rows; leading/trailing zero-cell rows and blank leading/trailing lines are dropped (the
+owner's refinement). It lives in the writer: `__csv_needsQuote` / `__csv_stringifyRow` must write a lone empty
+field so it cannot read as an empty line (quote it), and a zero-cell row is the empty line; and in `parse`'s
+trim of blank leading/trailing lines. The parser's dialect otherwise does not change. Update the spec's
+round-trip statement to the exact claim with no exceptions.

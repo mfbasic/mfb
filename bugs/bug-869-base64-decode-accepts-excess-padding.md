@@ -73,3 +73,11 @@ padding-tolerant per the spec and is out of scope.
 ## Blast Radius
 
 - `__encoding_base64Decode`: fixed. `__encoding_base32Decode`: same pad-count gap likely (whole extra pad group); fix together.
+
+## Cause (coordinator, bug-staging-38)
+
+Rule: a padded base64 (and base32) text carries exactly the pad count its symbol count implies
+(`(4 - symbols mod 4) mod 4` for base64, the base32 equivalent for groups of 8); anything else is
+`ErrInvalidFormat` (77050003). It lives in `__encoding_base64Decode` / `__encoding_base32Decode`, which check
+the total and the trailing-run placement but never the pad count. The fix adds that one comparison in each
+decoder. `base64UrlDecode`'s documented tolerance and the final-bits acceptance do not change.

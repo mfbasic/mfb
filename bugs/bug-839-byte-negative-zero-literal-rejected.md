@@ -66,3 +66,10 @@ Byte expectation into the negated literal, so the result is `Integer`. The verif
 ## Summary
 
 This is a corner-case disagreement. Either fix is small.
+
+## Cause (coordinator, bug-staging-38)
+
+Rule (owner 2026-10-05, option (b)): a negated literal is never a Byte literal; `-0` in a Byte slot is rejected
+like `-3`. It lives in `check_negated_const_literal` (`src/ir/verify/values.rs`), whose `value != "0"` arm
+is the dead exception: delete it, and say so in `mfb spec language types` §4.12. Lands with 978 (same rule,
+same function).

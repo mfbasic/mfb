@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-37)
+## Phases (bug-staging-38)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -60,7 +60,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   All but 1360 on main (1d97c5ff09; gate: artifact-gate all 0 diffs, man 1145 passed, test-accept 1801 ran with
   only bug-1304's live-remote fixtures failing, which main's compiler fails too). 1360 (ruled option (b)) landed
   after its own gate (5 proven Windows app goldens; the only other failures were bug-1304's live-remote fixtures).
-* Phase 19 (next): 977 -> 878, 978 + 839, 879; then LOW rows in table order after 828.
+* **Phase 19 (bug-staging-38, list fixed 2026-11-08):** 977 -> 878 -> 879, 978 + 839, then LOW in table order 829,
+  869, 871. Nothing else joins it.
+* Phase 20 (next): LOW rows in table order after 871 (865, 866, 867, ...), with 1390, 1391 and 1304 where they sit.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
