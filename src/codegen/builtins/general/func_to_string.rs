@@ -20,6 +20,10 @@ money-shaped output and surprising the first time you meet it. Pass `precision`
 to choose a different number of decimals: `toString(3.14159, 2)` is
 `"3.14"`. `Boolean` renders as `TRUE` or `FALSE` in capitals.
 
+A `Fixed` renders the value it really holds, rounded half away from zero, at
+every precision: `1.005F` holds `1.004999999888241291046142578125`, so
+`toString(1.005F)` is `"1.00"`, and 32 places show a `Fixed` exactly.
+
 `precision` is an `Integer` from 0 to 32, inclusive; `0` renders no decimal point.
 A `Money` value holds 5 decimal places, so past 5 it renders zeros. A precision
 written as a number outside 0..32 does not compile; one computed at run time

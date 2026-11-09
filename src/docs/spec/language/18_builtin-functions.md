@@ -28,13 +28,22 @@ always-in-scope unqualified callables, whitelisting exactly the general built-in
 | `isPositive` / `isNegative` / `isZero` | 1 | `Boolean` | `Integer`, `Float`, `Fixed` |
 | `isEmpty(value)` / `isNotEmpty(value)` | 1 | `Boolean` | `String`, `List OF T`, `Set OF T`, `Map OF K TO V` |
 
-> `toString` of a `Fixed` renders `decimals` places (default 2) of the exact
-> Q32.32 value rounded half away from zero; at 10 or more places the extra digits
-> are trailing zeros. The rounding is applied to the unsigned magnitude, so it
+> `toString` of a `Fixed` renders `precision` places (default 2) of the exact
+> Q32.32 value rounded half away from zero, at every precision 0..32: the digits
+> are the exact binary fraction's (a Q32.32 fraction has at most 32 decimal
+> digits, so 32 places is the exact value), and the place after the last one
+> decides the rounding against the true half, not a pre-rounding bias. `1.005F`
+> is stored as `1.004999999888241291046142578125`, so `toString(1.005F)` is
+> `1.00`; `toString(toFixed(1) / toFixed(3), 10)` is `0.3333333333`; the exact
+> tie `0.125F` is `0.13`. The rounding is applied to the unsigned magnitude, so it
 > holds at every magnitude including the range ends: `toString(2147483647.996F)`
-> is `2147483648.00`. A folded constant renders identically.
+> is `2147483648.00`. A folded constant renders identically: the fold and the
+> emitted renderer run the same algorithm (scan the digits to find the remainder,
+> carry into the integer part when every digit is 9, else add one to the last
+> digit). A `Fixed` literal whose spelling is not exact draws the warning
+> `TYPE_FIXED_LITERAL_INEXACT`.
 > [[src/codegen/string/repr/builder_strings/numeric_text.rs:emit_fixed_to_string_value]]
-> [[src/numeric.rs:fixed_default_to_string_text]]
+> [[src/numeric.rs:fixed_to_string_text]]
 >
 > The conversion name is `toInt` (not `toInteger`). String concatenation `&` is a
 > binary **operator**, not a built-in

@@ -572,6 +572,14 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Error,
         message: "a constant argument is outside the range its parameter accepts",
     },
+    // bug-878: a Fixed literal whose decimal spelling is not a Q32.32 value; the
+    // detail names the value it stores (modelled on TYPE_MONEY_LITERAL_PRECISION).
+    Rule {
+        code: "2-203-0153",
+        name: "TYPE_FIXED_LITERAL_INEXACT",
+        severity: Severity::Warn,
+        message: "Fixed literal is not exactly representable and is stored rounded",
+    },
     // 2-203-0102 (TYPE_INLINE_TRAP_ON_INLINED_BUILTIN) retired in plan-26-C: every
     // inline-lowered builtin is now trappable (raw-supported or infallible), so an
     // inline TRAP is legal on all of them. The code is now reused for

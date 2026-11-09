@@ -280,11 +280,12 @@ their unused message text. [[src/rules/table/mod.rs:rules]] Unless noted, severi
 
 The low block (`0001`-`0029`) validates `project.json`; the high block (`0100`/`0101`)
 reports orchestration failures. Note `2-200-0010` is the registry's only `info`, and
-`2-200-0009` one of exactly ten `warn` rules (with `2-200-0012
+`2-200-0009` one of exactly eleven `warn` rules (with `2-200-0012
 PROJECT_JSON_UNKNOWN_MODE`, `2-200-0028 PROJECT_JSON_ARENA_MEMORY_IGNORED`, `2-201-0017 PRIVATE_SHADOWS_PUBLIC`, `2-203-0104
 TYPE_INLINE_TRAP_DEAD_HANDLER`, `2-203-0108 TYPE_MONEY_LITERAL_PRECISION`, `2-203-0109
 MONEY_INEXACT_FLOAT_LITERAL`, `2-203-0115 NATIVE_LIBRARY_TARGET_UNCOVERED`, `2-203-0117
-NATIVE_LIBRARY_UNUSED`, and `2-203-0136 CRYPTO_SHA1_INSECURE`); every other rule is
+NATIVE_LIBRARY_UNUSED`, `2-203-0136 CRYPTO_SHA1_INSECURE`, and `2-203-0153
+TYPE_FIXED_LITERAL_INEXACT`); every other rule is
 `error`. `CRYPTO_SHA1_INSECURE` is the registry's enum-value advisory: a builtin enum
 variant may carry an `EnumVariant::advisory`, and a user-source occurrence of that value
 — an expression or a `MATCH` literal — reports it once, while the program still compiles
@@ -508,6 +509,7 @@ advisories. Reserved entries remain lookupable but have no production emitter.
 | `2-203-0150` | `TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD` | error | a by-field constructor leaves out a field whose type has no default |
 | `2-203-0151` | `TYPE_MODULE_INIT_STARTS_THREAD` | error | a module-level initializer cannot start a thread (directly, or through a function it calls or hands to a call); every worker re-runs the module-level initializers |
 | `2-203-0152` | `TYPE_ARGUMENT_OUT_OF_RANGE` | error | a constant argument (a literal, or a negated one) is outside the range the general builtin's signature table declares for its parameter: `toString`'s `precision` must be in 0..32. A non-constant one is checked when the call runs and raises `ErrInvalidArgument` [[src/ir/shape/calls.rs:check_constant_argument_ranges]] [[src/codegen/builtins/general/mod.rs:argument_range]] |
+| `2-203-0153` | `TYPE_FIXED_LITERAL_INEXACT` | warn | a `Fixed` literal (an `F` suffix, or a decimal that takes `Fixed` from its slot) whose decimal spelling is not exactly a Q32.32 value; the detail names the exact value stored (`1.005F` is stored as `1.004999999888241291046142578125`). Never for a `Float` [[src/ir/verify/values.rs:check_fixed_literal_exact]] [[src/numeric.rs:fixed_literal_stored_inexactly]] |
 | `2-203-0089` | `RESOURCE_CLOSE_NOT_NATIVE` | error | a resource's CLOSE BY op must be a native LINK function |
 | `2-203-0090` | `RESOURCE_CLOSE_MISSING` | error | a resource's CLOSE BY op names no function in its LINK block |
 | `2-203-0091` | `RESOURCE_CLOSE_SIGNATURE` | error | a close op must consume exactly one parameter of its resource |
