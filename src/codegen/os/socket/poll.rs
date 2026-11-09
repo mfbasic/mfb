@@ -298,10 +298,10 @@ pub(crate) fn lower_net_poll_list_helper(
         abi::load_u64(&v14, abi::stack_pointer(), DATABASE_OFF),
         abi::add_registers(&v9, &v14, &v9),
         abi::load_u64(&v9, &v9, 0),
-        abi::load_u64(&v10, &v9, FILE_OFFSET_CLOSED),
+        abi::load_u64(v10, v9, FILE_OFFSET_CLOSED),
     ]);
     instructions.extend(crate::codegen::resource::closed_or_moved_guard(
-        &v10,
+        v10,
         &elem_closed,
         &elem_moved,
     ));
