@@ -170,7 +170,7 @@ FUNC main AS Integer
   io::print("equalFlag " & toString(equalFlag(2, 2)) & " " & toString(equalFlag(2, 3)))
   io::print("capped " & toString(capped(50, 20)) & " " & toString(capped(5, 20)))
   io::print("unlessEqual " & toString(unlessEqual(6, 6)) & " " & toString(unlessEqual(6, 7)))
-  io::print("byteMax " & toString(byteMax(200, 100)) & " " & toString(byteMax(100, 200)))
+  io::print("byteMax " & toString(byteMax(200b, 100b)) & " " & toString(byteMax(100b, 200b)))
   io::print("isBelow " & flag(isBelow(-1, 0)) & flag(isBelow(0, 0)))
   io::print("minimumOf " & toString(minimumOf([4, -2, 9, -7, 3])) & " " & toString(minimumOf([])))
   io::print("grown " & toString(grown(0)) & " " & toString(grown(1)) & " " & toString(grown(100)))

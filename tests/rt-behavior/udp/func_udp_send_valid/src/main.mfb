@@ -15,7 +15,7 @@ FUNC main AS Integer
   LET dest = collections::get(net::lookup("127.0.0.1", bound.port), 0)
 
   ' Byte payload.
-  LET payload AS List OF Byte = [65, 66, 67]
+  LET payload AS List OF Byte = [65b, 66b, 67b]
   udp::send(client, dest, payload)
   LET dg = udp::receive(server, 16)
   io::print(toString(len(dg.bytes)))

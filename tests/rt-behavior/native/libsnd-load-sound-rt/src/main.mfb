@@ -16,13 +16,13 @@ IMPORT libsnd
 IMPORT collections
 
 FUNC probeWav() AS List OF Byte
-  LET bytes AS List OF Byte = [82, 73, 70, 70, 52, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 2, 0, 64, 31, 0, 0, 0, 125, 0, 0, 4, 0, 16, 0, 100, 97, 116, 97, 16, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  LET bytes AS List OF Byte = [82b, 73b, 70b, 70b, 52b, 0b, 0b, 0b, 87b, 65b, 86b, 69b, 102b, 109b, 116b, 32b, 16b, 0b, 0b, 0b, 1b, 0b, 2b, 0b, 64b, 31b, 0b, 0b, 0b, 125b, 0b, 0b, 4b, 0b, 16b, 0b, 100b, 97b, 116b, 97b, 16b, 0b, 0b, 0b, 0b, 1b, 2b, 3b, 4b, 5b, 6b, 7b, 8b, 9b, 10b, 11b, 12b, 13b, 14b, 15b]
   RETURN bytes
 END FUNC
 
 ' The same audio, FLAC-encoded by sndfile-convert.
 FUNC probeFlac() AS List OF Byte
-  LET bytes AS List OF Byte = [102, 76, 97, 67, 0, 0, 0, 34, 16, 0, 16, 0, 0, 0, 26, 0, 0, 26, 1, 244, 2, 240, 0, 0, 0, 4, 26, 193, 239, 1, 233, 108, 175, 27, 224, 211, 41, 51, 26, 79, 194, 168, 132, 0, 0, 40, 32, 0, 0, 0, 114, 101, 102, 101, 114, 101, 110, 99, 101, 32, 108, 105, 98, 70, 76, 65, 67, 32, 49, 46, 53, 46, 48, 32, 50, 48, 50, 53, 48, 50, 49, 49, 0, 0, 0, 0, 255, 248, 100, 24, 0, 3, 72, 3, 64, 64, 5, 4, 36, 32, 208, 192, 224, 96, 65, 193, 133, 133, 15, 14, 189, 232]
+  LET bytes AS List OF Byte = [102b, 76b, 97b, 67b, 0b, 0b, 0b, 34b, 16b, 0b, 16b, 0b, 0b, 0b, 26b, 0b, 0b, 26b, 1b, 244b, 2b, 240b, 0b, 0b, 0b, 4b, 26b, 193b, 239b, 1b, 233b, 108b, 175b, 27b, 224b, 211b, 41b, 51b, 26b, 79b, 194b, 168b, 132b, 0b, 0b, 40b, 32b, 0b, 0b, 0b, 114b, 101b, 102b, 101b, 114b, 101b, 110b, 99b, 101b, 32b, 108b, 105b, 98b, 70b, 76b, 65b, 67b, 32b, 49b, 46b, 53b, 46b, 48b, 32b, 50b, 48b, 50b, 53b, 48b, 50b, 49b, 49b, 0b, 0b, 0b, 0b, 255b, 248b, 100b, 24b, 0b, 3b, 72b, 3b, 64b, 64b, 5b, 4b, 36b, 32b, 208b, 192b, 224b, 96b, 65b, 193b, 133b, 133b, 15b, 14b, 189b, 232b]
   RETURN bytes
 END FUNC
 
@@ -33,7 +33,7 @@ END FUNC
 ' own geometry rather than assuming stereo, and that `frames * channels` is the
 ' right item count for a 1-channel file too.
 FUNC monoWav() AS List OF Byte
-  LET bytes AS List OF Byte = [82, 73, 70, 70, 44, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0, 2, 0, 16, 0, 100, 97, 116, 97, 8, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7]
+  LET bytes AS List OF Byte = [82b, 73b, 70b, 70b, 44b, 0b, 0b, 0b, 87b, 65b, 86b, 69b, 102b, 109b, 116b, 32b, 16b, 0b, 0b, 0b, 1b, 0b, 1b, 0b, 64b, 31b, 0b, 0b, 128b, 62b, 0b, 0b, 2b, 0b, 16b, 0b, 100b, 97b, 116b, 97b, 8b, 0b, 0b, 0b, 0b, 1b, 2b, 3b, 4b, 5b, 6b, 7b]
   RETURN bytes
 END FUNC
 
@@ -46,7 +46,7 @@ END FUNC
 ' (Tried; that is why the data is really written below.)
 FUNC oversizeHeader() AS List OF Byte
   ' RIFF | 36+71303168 | WAVE | fmt (PCM stereo 8000Hz) | data | 71303168
-  LET bytes AS List OF Byte = [82, 73, 70, 70, 36, 0, 64, 4, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 2, 0, 64, 31, 0, 0, 0, 125, 0, 0, 4, 0, 16, 0, 100, 97, 116, 97, 0, 0, 64, 4]
+  LET bytes AS List OF Byte = [82b, 73b, 70b, 70b, 36b, 0b, 64b, 4b, 87b, 65b, 86b, 69b, 102b, 109b, 116b, 32b, 16b, 0b, 0b, 0b, 1b, 0b, 2b, 0b, 64b, 31b, 0b, 0b, 0b, 125b, 0b, 0b, 4b, 0b, 16b, 0b, 100b, 97b, 116b, 97b, 0b, 0b, 64b, 4b]
   RETURN bytes
 END FUNC
 

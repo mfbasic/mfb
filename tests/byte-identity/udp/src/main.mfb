@@ -17,7 +17,7 @@ FUNC main AS Integer
 
   ' send: both overloads. List OF Byte lowers through `udp.send`, String through
   ' the `udp.sendText` code form.
-  LET payload AS List OF Byte = [1, 2, 3]
+  LET payload AS List OF Byte = [1b, 2b, 3b]
   udp::send(sock, at, payload)
   udp::send(sock, at, "ping")
 

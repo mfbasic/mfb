@@ -1,31 +1,31 @@
 IMPORT collections
 IMPORT io
 
-' An unsuffixed numeric literal at a generic collections parameter adopts the
-' slot type the collection argument pins (`mfb spec architecture
-' type-inference`): a Byte/Fixed/Money literal item, list-literal item, index
-' value, contains probe and getOr default all store and read back exactly.
+' A numeric literal at a generic collections parameter meets the slot type the
+' collection argument pins (`mfb spec architecture type-inference`): a `7b` Byte
+' literal by its suffix, a Fixed/Money one by adopting it. A literal item, list
+' item, index value, contains probe and getOr default store and read back exactly.
 
 FUNC addB(acc AS Integer, b AS Byte) AS Integer
   RETURN acc + b
 END FUNC
 
 FUNC main AS Integer
-  MUT xs AS List OF Byte = [1, 2]
-  xs = collections::append(xs, 7)
-  xs = collections::append(xs, [8, 255])
-  xs = collections::prepend(xs, 0)
-  xs = collections::insert(xs, 1, 9)
-  xs = collections::set(xs, 0, 3)
+  MUT xs AS List OF Byte = [1b, 2b]
+  xs = collections::append(xs, 7b)
+  xs = collections::append(xs, [8b, 255b])
+  xs = collections::prepend(xs, 0b)
+  xs = collections::insert(xs, 1, 9b)
+  xs = collections::set(xs, 0, 3b)
   MUT line AS String = ""
   FOR EACH b IN xs
     line = line & toString(b) & ","
   NEXT
   io::print(line)
-  io::print(toString(collections::contains(xs, 9)) & " " & toString(collections::contains(xs, 200)))
-  MUT m AS Map OF String TO Byte = Map OF String TO Byte { "a" := 1 }
-  m = collections::set(m, "b", 2)
-  io::print(toString(collections::getOr(m, "b", 5)) & " " & toString(collections::getOr(m, "z", 5)))
+  io::print(toString(collections::contains(xs, 9b)) & " " & toString(collections::contains(xs, 200b)))
+  MUT m AS Map OF String TO Byte = Map OF String TO Byte { "a" := 1b }
+  m = collections::set(m, "b", 2b)
+  io::print(toString(collections::getOr(m, "b", 5b)) & " " & toString(collections::getOr(m, "z", 5b)))
   MUT fx AS List OF Fixed = [1.5]
   fx = collections::append(fx, 2)
   fx = collections::append(fx, 2.25)

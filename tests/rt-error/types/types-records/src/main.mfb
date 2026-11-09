@@ -27,8 +27,8 @@ FUNC main AS Integer
   current = WITH current { x := 7, y := 8 }
   MUT defaults AS Point
 
-  LET flags AS Flags = Flags["ready", TRUE, 9]
-  LET renamed AS Flags = WITH flags { label := "done", active := FALSE, count := 10 }
+  LET flags AS Flags = Flags["ready", TRUE, 9b]
+  LET renamed AS Flags = WITH flags { label := "done", active := FALSE, count := 10b }
 
   io::print(typeName(positional))
   io::print(describeFlags(flags))

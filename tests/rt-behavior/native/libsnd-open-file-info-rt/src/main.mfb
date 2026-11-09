@@ -86,7 +86,7 @@ FUNC probeWav() AS List OF Byte
   ' "fmt " | size 16 | PCM | channels 2 | rate 8000 | byteRate 32000
   '        | blockAlign 4 | bits 16
   ' "data" | size 16 | 4 frames of interleaved L R
-  LET bytes AS List OF Byte = [82, 73, 70, 70, 52, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 2, 0, 64, 31, 0, 0, 0, 125, 0, 0, 4, 0, 16, 0, 100, 97, 116, 97, 16, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  LET bytes AS List OF Byte = [82b, 73b, 70b, 70b, 52b, 0b, 0b, 0b, 87b, 65b, 86b, 69b, 102b, 109b, 116b, 32b, 16b, 0b, 0b, 0b, 1b, 0b, 2b, 0b, 64b, 31b, 0b, 0b, 0b, 125b, 0b, 0b, 4b, 0b, 16b, 0b, 100b, 97b, 116b, 97b, 16b, 0b, 0b, 0b, 0b, 1b, 2b, 3b, 4b, 5b, 6b, 7b, 8b, 9b, 10b, 11b, 12b, 13b, 14b, 15b]
   RETURN bytes
 END FUNC
 

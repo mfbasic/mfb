@@ -68,7 +68,7 @@ TESTING
   END TGROUP
   TGROUP "byte coercion"
     TCASE "byte slot accepts 0xFF"
-      LET b AS Byte = 0xFF
+      LET b AS Byte = 255b
       expectInteger(toInt(b), 255)
     END TCASE
   END TGROUP

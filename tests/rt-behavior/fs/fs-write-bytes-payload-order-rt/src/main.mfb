@@ -43,8 +43,8 @@ END FUNC
 FUNC main() AS Integer
   ' The four-byte case from the bug report: logical Z A B C, which used to
   ' persist as A B C Z.
-  MUT small AS List OF Byte = [65, 66, 67]
-  LET z AS Byte = 90
+  MUT small AS List OF Byte = [65b, 66b, 67b]
+  LET z AS Byte = 90b
   small = collections::prepend(small, z)
   roundTrip("prepend n=4  ", "target/fs_order_small.bin", small)
 
@@ -54,7 +54,7 @@ FUNC main() AS Integer
   FOR i = 1 TO 100
     big = collections::append(big, toByte(i))
   NEXT
-  LET marker AS Byte = 200
+  LET marker AS Byte = 200b
   roundTrip("prepend n=101", "target/fs_order_big.bin", collections::prepend(big, marker))
 
   ' A mid-list insert permutes the same way a prepend does.

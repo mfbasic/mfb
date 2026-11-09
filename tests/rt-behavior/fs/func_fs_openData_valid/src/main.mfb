@@ -60,12 +60,12 @@ FUNC main AS Integer
   fs::writeAll(append, "+2")
   io::print("append size=" & toString(fs::size(append)))
 
-  MUT raw AS List OF Byte = [104, 105, 10, 0, 255]
+  MUT raw AS List OF Byte = [104b, 105b, 10b, 0b, 255b]
   RES b = fs::openData(raw, "rw")
-  raw = [1]
+  raw = [1b]
   LET back AS List OF Byte = fs::readAllBytes(b)
   io::print("bytes len=" & toString(len(back)) & " last=" & toString(collections::get(back, 4)) & " source len=" & toString(len(raw)))
-  LET bang AS List OF Byte = [33]
+  LET bang AS List OF Byte = [33b]
   fs::writeAllBytes(b, bang)
   fs::seek(b, 0)
   io::print("bytes after write len=" & toString(len(fs::readAllBytes(b))))

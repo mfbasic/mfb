@@ -6,7 +6,7 @@ IMPORT io
 ' closes it).
 FUNC ioRound(c AS tls::Socket) AS Integer
   tls::write(c, "GET / HTTP/1.0\r\n\r\n")
-  LET payload AS List OF Byte = [1, 2, 3]
+  LET payload AS List OF Byte = [1b, 2b, 3b]
   tls::write(c, payload)
   LET text = encoding::utf8Decode(tls::read(c, 16))
   LET bytes = tls::read(c, 16)

@@ -140,7 +140,7 @@ FUNC main() AS Integer
   FOR i = 1 TO 70
     bytes = collections::append(bytes, toByte(i))
   NEXT
-  LET marker AS Byte = 200
+  LET marker AS Byte = 200b
   MUT byteOrder AS String = ""
   FOR EACH v IN collections::prepend(bytes, marker)
     byteOrder = byteOrder & toString(v) & ","

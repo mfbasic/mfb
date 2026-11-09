@@ -65,7 +65,7 @@ END FUNC
 FUNC main AS Integer
   LET waited AS Byte = io::readRaw() TRAP(e)
     io::print("readRaw() " & outcome(e.code))
-    RECOVER 0
+    RECOVER 0b
   END TRAP
   FOR EACH t IN [0, 50, -1]
     io::print("readRaw(" & toString(t) & ") " & raw(t))

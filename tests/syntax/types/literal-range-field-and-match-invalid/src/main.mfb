@@ -17,7 +17,7 @@ END TYPE
 FUNC main() AS Nothing
   LET built AS Box = Box[300, 99999999999999999999, 3e9, 1e20]
   LET updated AS Box = WITH built { small := 256, ratio := -3e9, cash := 1e400 }
-  LET fine AS Box = Box[255, 1, 1.5, 2.5]
+  LET fine AS Box = Box[255b, 1, 1.5, 2.5]
   MATCH fine.small
     CASE 300
       io::print("unreachable")

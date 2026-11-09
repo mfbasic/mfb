@@ -48,8 +48,8 @@ FUNC main() AS Integer
 
   ' A byte list: the element type whose representation plan-57-D changes most
   ' (41 bytes per byte today, 1 after).
-  MUT bs AS List OF Byte = [1, 2]
-  LET three AS Byte = 3
+  MUT bs AS List OF Byte = [1b, 2b]
+  LET three AS Byte = 3b
   bs = collections::prepend(bs, three)
   MUT total AS Integer = 0
   FOR EACH b IN bs
