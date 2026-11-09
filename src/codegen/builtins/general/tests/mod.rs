@@ -286,18 +286,19 @@ fn resolve_type_name() {
 #[test]
 fn resolve_to_string() {
     assert_eq!(
-        rt(TO_STRING, &["Float", "Byte"]),
+        rt(TO_STRING, &["Float", "Integer"]),
         Some("String".to_string())
     );
     assert_eq!(
-        rt(TO_STRING, &["Fixed", "Byte"]),
+        rt(TO_STRING, &["Fixed", "Integer"]),
         Some("String".to_string())
     );
     assert_eq!(rt(TO_STRING, &["Integer"]), Some("String".to_string()));
     assert_eq!(rt(TO_STRING, &["Boolean"]), Some("String".to_string()));
     assert_eq!(rt(TO_STRING, &["List OF Byte"]), Some("String".to_string()));
     assert_eq!(rt(TO_STRING, &["Integer", "Byte"]), None);
-    assert_eq!(rt(TO_STRING, &["Float", "Integer"]), None);
+    // bug-977: the precision is an `Integer`; a `Byte` one is a mismatch.
+    assert_eq!(rt(TO_STRING, &["Float", "Byte"]), None);
     assert_eq!(rt(TO_STRING, &["List OF Integer"]), None);
 }
 
@@ -513,7 +514,7 @@ fn expected_arguments_all_arms() {
 }
 
 /// bug-837: each general builtin's mismatch message names exactly the forms
-/// `resolve_call` accepts. `toString` used to omit `Money[, Byte]` and
+/// `resolve_call` accepts. `toString` used to omit its `Money` precision form and
 /// `AttributedString`; every other message is unchanged.
 #[test]
 fn bug_837_expected_arguments_name_every_accepted_form() {
@@ -524,7 +525,7 @@ fn bug_837_expected_arguments_name_every_accepted_form() {
         (TYPE_NAME, "T"),
         (
             TO_STRING,
-            "Integer, Float[, Byte], Fixed[, Byte], Money[, Byte], Boolean, String, Byte, \
+            "Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, \
              Scalar, AttributedString, List OF Byte, or an enum",
         ),
         (
@@ -548,9 +549,35 @@ fn bug_837_expected_arguments_name_every_accepted_form() {
         assert_eq!(expected_arguments(name).as_deref(), Some(want), "{name}");
     }
     // The forms the old `toString` message left out resolve.
-    for args in [&["Money"][..], &["Money", "Byte"], &["AttributedString"]] {
+    for args in [&["Money"][..], &["Money", "Integer"], &["AttributedString"]] {
         assert_eq!(rt(TO_STRING, args), Some("String".to_string()), "{args:?}");
     }
+}
+
+/// bug-977: `toString`'s precision slot carries the `0..=32` range in the
+/// signature table, for every precision-taking overload and no other slot.
+#[test]
+fn bug_977_to_string_precision_range_is_in_the_table() {
+    for value in ["Float", "Fixed", "Money"] {
+        assert_eq!(
+            argument_range(TO_STRING, &types(&[value, "Integer"]), 1, &NoTypeKinds),
+            Some((0, 32)),
+            "{value}"
+        );
+        assert_eq!(
+            argument_range(TO_STRING, &types(&[value, "Integer"]), 0, &NoTypeKinds),
+            None,
+            "{value}"
+        );
+    }
+    assert_eq!(
+        argument_range(TO_STRING, &types(&["Float", "Byte"]), 1, &NoTypeKinds),
+        None
+    );
+    assert_eq!(
+        argument_range(TO_INT, &types(&["String", "Integer"]), 1, &NoTypeKinds),
+        None
+    );
 }
 
 #[test]

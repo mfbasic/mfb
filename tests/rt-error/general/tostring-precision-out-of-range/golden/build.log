@@ -1,0 +1,17 @@
+$ mfb build -ast -ir tests/rt-error/general/tostring-precision-out-of-range
+Wrote AST to tests/rt-error/general/tostring-precision-out-of-range/tostring_precision_out_of_range.ast
+Wrote IR to tests/rt-error/general/tostring-precision-out-of-range/tostring_precision_out_of_range.ir
+[exit 0]
+$ mfb build tests/rt-error/general/tostring-precision-out-of-range
+Wrote executable to tests/rt-error/general/tostring-precision-out-of-range/build/tostring_precision_out_of_range.out
+[exit 0]
+$ tests/rt-error/general/tostring-precision-out-of-range/build/tostring_precision_out_of_range.out
+low raised 77050002
+-
+1.50000000000000000000000000000000
+Thread:   0x00000000
+Error:    7-705-0002
+Message:  Argument value is not valid for the requested operation.
+Location: src/main.mfb:17:13
+
+[exit 255]

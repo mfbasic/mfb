@@ -44,7 +44,7 @@ r#"' plan-120-G: ECMAScript number rendering, byte-identical to JSON.stringify.
 ' succeeds and there is no failure path left -- the old FAIL is gone with the
 ' 25-place loop that needed it.
 FUNC __json_stringifyNumber(value AS Float) AS String
-  __json_requireFiniteNumberText(toString(value, toByte(0)))
+  __json_requireFiniteNumberText(toString(value, 0))
   IF value = 0.0 THEN
     ' Covers -0.0 as well: plan-120-C's rule that it serializes as 0, matching
     ' JSON.stringify(-0). The IEEE comparison treats the two zeros as equal.

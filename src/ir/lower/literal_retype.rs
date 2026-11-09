@@ -38,7 +38,7 @@ fn literal_number(expression: &HirExpression) -> Option<&str> {
 /// `Byte` is offered for any integer literal, in range or not: selection only
 /// decides the slot, and the range is then judged against that slot by the
 /// caller — so `append(bytes, 300)` is the argument mismatch a built-in's
-/// monomorphic Byte parameter gives (`toString(1.5, 300)`), and an out-of-range
+/// monomorphic Byte parameter gives an out-of-range literal, and an out-of-range
 /// element of `append(bytes, [4, 256])` lowers against `Byte` and reports the
 /// Byte overflow a typed list literal reports. A suffixed literal keeps its type,
 /// except that an `f`-suffixed one converts into a Fixed slot (never Money,

@@ -1,0 +1,53 @@
+{
+  "project": "tostring_precision_out_of_range",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 4 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "places",
+      "line": 6,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 6 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "30" } }, "line": 7 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 10,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "low", "type": "String", "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 11,
+        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "number", "value": "1.5" }, { "kind": "call", "callee": "places", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "31" } }] }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "low raised " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 12 },
+        { "kind": "recover", "value": { "kind": "string", "value": "-" }, "line": 13 }
+        ]
+      }, "line": 11 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "identifier", "value": "low" }] }, "line": 15 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "number", "value": "1.5" }, { "kind": "call", "callee": "places", "arguments": [{ "kind": "number", "value": "2" }] }] }] }, "line": 16 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "number", "value": "1.5F" }, { "kind": "call", "callee": "places", "arguments": [{ "kind": "number", "value": "3" }] }] }] }, "line": 17 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 18 }
+      ]
+    }
+    ]
+  }
+  ]
+}

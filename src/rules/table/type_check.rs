@@ -564,6 +564,14 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Error,
         message: "a module-level initializer cannot start a thread",
     },
+    // bug-977: a constant argument outside the range a general builtin's signature
+    // table declares for its slot (`toString`'s precision, 0..32).
+    Rule {
+        code: "2-203-0152",
+        name: "TYPE_ARGUMENT_OUT_OF_RANGE",
+        severity: Severity::Error,
+        message: "a constant argument is outside the range its parameter accepts",
+    },
     // 2-203-0102 (TYPE_INLINE_TRAP_ON_INLINED_BUILTIN) retired in plan-26-C: every
     // inline-lowered builtin is now trappable (raw-supported or infallible), so an
     // inline TRAP is legal on all of them. The code is now reused for

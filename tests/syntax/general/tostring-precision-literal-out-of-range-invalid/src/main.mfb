@@ -1,0 +1,13 @@
+' bug-977: a constant precision outside 0..32 is TYPE_ARGUMENT_OUT_OF_RANGE,
+' at every precision-taking overload and through either parameter name; a
+' negated literal counts. 0 and 32 are in range and draw nothing.
+FUNC main AS Integer
+  LET a AS String = toString(1.5, -1)
+  LET b AS String = toString(1.5F, 33)
+  LET c AS String = toString(1.5m, 255)
+  LET d AS String = toString(1.5, precision := 40)
+  LET e AS String = toString(1.5F, decimals := -5)
+  LET low AS String = toString(1.5, 0)
+  LET high AS String = toString(1.5m, 32)
+  RETURN len(a & b & c & d & e & low & high)
+END FUNC

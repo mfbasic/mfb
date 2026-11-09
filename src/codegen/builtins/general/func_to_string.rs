@@ -17,10 +17,13 @@ There is no implicit conversion anywhere in the language.
 An `Integer` renders exactly. A `Float` renders with **two decimal places by
 default** — `toString(1.5)` is `"1.50"`, not `"1.5"` — which is convenient for
 money-shaped output and surprising the first time you meet it. Pass `precision`
-to choose a different number of decimals: `toString(3.14159, toByte(2))` is
+to choose a different number of decimals: `toString(3.14159, 2)` is
 `"3.14"`. `Boolean` renders as `TRUE` or `FALSE` in capitals.
 
-`precision` is a `Byte`, so an `Integer` literal needs `toByte` around it.
+`precision` is an `Integer` from 0 to 32, inclusive; `0` renders no decimal point.
+A `Money` value holds 5 decimal places, so past 5 it renders zeros. A precision
+written as a number outside 0..32 does not compile; one computed at run time
+that falls outside it raises `ErrInvalidArgument`.
 
 An **enum** value renders as its member's name, spelled exactly as it is
 written in the `ENUM`, without the type name: `toString(Color.Green)` is
@@ -29,8 +32,7 @@ written in the `ENUM`, without the type name: `toString(Color.Green)` is
 
 A `List OF Byte` is read as UTF-8 text: bound as
 `LET b AS List OF Byte = [104, 105]`, `toString(b)` is `"hi"`. Bytes that are not
-well-formed UTF-8 raise `ErrEncoding` — this is the only form that can fail
-because of its argument.
+well-formed UTF-8 raise `ErrEncoding`.
 
 Every form builds a new `String`, so any of them can raise `ErrOutOfMemory`,
 which means the program ran out of memory."#;
@@ -43,7 +45,7 @@ IMPORT io
 FUNC main() AS Nothing
   io::print(toString(1))
   io::print(toString(1.5))
-  io::print(toString(3.14159, toByte(2)))
+  io::print(toString(3.14159, 2))
   io::print(toString(TRUE))
 END FUNC
 ```
@@ -102,7 +104,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         TO_STRING,
         (INTRO, DESC, EX),
         ParameterType::String,
-        vec!["ErrEncoding", "ErrOutOfMemory"],
+        vec!["ErrEncoding", "ErrInvalidArgument", "ErrOutOfMemory"],
         vec![
             req(
                 "value",
@@ -112,8 +114,8 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             opt(
                 "precision",
                 &["decimals"],
-                ParameterType::Byte,
-                "How many decimal places to render, for a number. A `Byte`, so wrap an integer literal in `toByte`.",
+                ParameterType::Integer,
+                "How many decimal places to render a `Float`, `Fixed` or `Money` with: 0 to 32. Outside that range raises `ErrInvalidArgument`.",
             ),
         ],
     ));

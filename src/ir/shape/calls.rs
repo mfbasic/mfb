@@ -762,6 +762,51 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// TYPE_ARGUMENT_OUT_OF_RANGE: a constant argument outside the range the
+    /// general builtin's signature table declares for its slot
+    /// (`general::argument_range`; `toString`'s precision is `0..=32`, bug-977).
+    /// A negated literal counts. Lowering erases the spelling: a negative literal
+    /// and `0 - 5` both become IR operator trees, and a value that is not a
+    /// literal is the run-time check's (`ErrInvalidArgument`).
+    pub(super) fn check_constant_argument_ranges(
+        &mut self,
+        callee: &str,
+        canonical: &str,
+        normalized: &[&HirExpression],
+        arg_types: &[ParameterType],
+        line: usize,
+    ) {
+        let kinds = ShapeKinds(&self.types);
+        let ranges: Vec<Option<(i64, i64)>> = (0..normalized.len())
+            .map(|index| {
+                crate::codegen::builtins::general::argument_range(
+                    canonical, arg_types, index, &kinds,
+                )
+            })
+            .collect();
+        for (index, (argument, range)) in normalized.iter().zip(ranges).enumerate() {
+            let (Some(value), Some((min, max))) = (integer_literal_value(argument), range) else {
+                continue;
+            };
+            if !(i128::from(min)..=i128::from(max)).contains(&value) {
+                let name = builtins::call_param_names(canonical)
+                    .and_then(|names| {
+                        names
+                            .get(index)
+                            .and_then(|aliases| aliases.first().copied())
+                    })
+                    .unwrap_or("argument");
+                self.emit(
+                    "TYPE_ARGUMENT_OUT_OF_RANGE",
+                    format!(
+                        "`{callee}`'s `{name}` must be in {min}..{max}; the constant {value} is outside it."
+                    ),
+                    line,
+                );
+            }
+        }
+    }
+
     fn report_unknown_name(&mut self, callee: &str, name: &str, line: usize) {
         self.emit(
             "TYPE_UNKNOWN_ARGUMENT_NAME",

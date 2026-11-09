@@ -192,7 +192,7 @@ wins. The shape pass then holds every re-typed literal to
 `prepend`/`insert`/`set`/`contains`/`getOr` with a Byte literal, `append(fixeds,
 2)` and `append(moneys, 2.25)` are accepted, while `append(bytes, 300)`,
 `append(bytes, -1)` and `append(moneys, 2.5f)` stay `TYPE_CALL_ARGUMENT_MISMATCH`
-(as `toString(1.5, 300)` is for a monomorphic `Byte` parameter). Lowering asks
+(the mismatch a monomorphic `Byte` parameter gives an out-of-range literal). Lowering asks
 rule 3 and the call's result type under the same re-typing, so the literal lowers
 as the slot's constant; an out-of-range list-literal element
 (`append(bytes, [4, 256])`) therefore also reports `TYPE_BYTE_LITERAL_OVERFLOW`, as

@@ -1,0 +1,28 @@
+' bug-977: `toString`'s precision is an `Integer` in 0..32, for every
+' precision-taking overload (Float, Fixed, Money). A literal, a named argument
+' (`precision :=` or its alias `decimals :=`), a binding and a computed value
+' all pass; 0 and 32 are the inclusive bounds. Money holds five places, so
+' past five it renders zeros. Each value is a binary fraction (or a Money
+' literal), so every rendering is exact; the two ties round half away.
+IMPORT io
+
+FUNC places(n AS Integer) AS Integer
+  RETURN n * 2
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(toString(2.5, 3))
+  io::print(toString(2.5, 0))
+  io::print(toString(0.375, 32))
+  io::print(toString(-1.25F, 1))
+  io::print(toString(0.5F, 32))
+  io::print(toString(1.25m, 5))
+  io::print(toString(1.25m, 32))
+  io::print(toString(-7.5m, 0))
+  io::print(toString(2.5, precision := 4))
+  io::print(toString(2.5F, decimals := 6))
+  LET p AS Integer = 3
+  io::print(toString(1.125, p))
+  io::print(toString(1.125F, places(16)))
+  io::print(toString(1.125m, places(0)))
+END FUNC
