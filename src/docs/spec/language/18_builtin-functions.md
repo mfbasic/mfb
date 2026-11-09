@@ -212,7 +212,8 @@ freedom is whether a given function is a *readiness query* or a *producing call*
   `tcp::poll`/`udp::poll`/`tls::poll` (which yields the first ready socket),
   `tcp::read`/`write`, `udp::receive`/`send`, `tls::read`/`write`
   (all under a socket read/write timeout), `tls::connect`, `tls::accept`, `audio::read`,
-  `thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`.
+  `thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`,
+  `process::send`, `process::sendBytes`.
 - **Expiry raises exactly one error, `ErrTimeout` (77050008)**, for every
   producing call. There is no family-specific expiry code.
 - The **socket-option setters** `setReadTimeout`/`setWriteTimeout` (on `tcp`,
@@ -235,7 +236,8 @@ value. [[src/codegen/error/constants/error_constants.rs:TIMEOUT_UNBOUNDED_SENTIN
 `tls::setWriteTimeout`, `audio::poll`, `audio::read`, `io::input`, `io::readLine`,
 `io::readRaw`, `io::readScalar`, `io::readGrapheme`, `io::readKey`,
 `thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`,
-`process::poll` (both forms, `poll(p, timeoutMs?)` and `poll(p, from, timeoutMs?)`).
+`process::poll` (both forms, `poll(p, timeoutMs?)` and `poll(p, from, timeoutMs?)`),
+`process::send`, `process::sendBytes`.
 
 The wait helpers share one normalization of the value: `route_timeout` sends the
 sentinel to the unbounded path and every other negative to the

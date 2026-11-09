@@ -1418,6 +1418,10 @@ name = "rt_process_poll_unbounded"
 path = "tests/runtime/rt_process_poll_unbounded.rs"
 
 [[test]]
+name = "rt_process_send_timeout"
+path = "tests/runtime/rt_process_send_timeout.rs"
+
+[[test]]
 name = "rt_map_list_value_grow_cost"
 path = "tests/runtime/rt_map_list_value_grow_cost.rs"
 

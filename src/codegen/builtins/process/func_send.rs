@@ -34,6 +34,10 @@ detached.
 
 `timeoutMs` bounds how long the call may wait for pipe space, in milliseconds;
 when the deadline passes with the payload not fully written it raises `ErrTimeout`.
+It follows the language timeout convention (see `mfb spec language
+builtin-functions` → "Timeout convention"): `0` does not wait for room (`ErrTimeout` when the pipe is full), a
+positive value waits up to that long (at most 2147483647 ms), and a negative value
+raises `ErrInvalidArgument`.
 On Windows the timeout is best-effort: anonymous pipes have no write-readiness poll,
 so a write to a draining reader returns immediately (the common case) but a write
 that fills the pipe is not preempted at the deadline."#;
@@ -120,14 +124,14 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "timeoutMs",
-                    desc: "Optional. The maximum time to wait for room in the child's input pipe, in milliseconds; on expiry the call raises `ErrTimeout`. Best-effort on Windows.",
+                    desc: "Optional. The maximum time to wait for room in the child's input pipe, in milliseconds; on expiry the call raises `ErrTimeout`. Omit to wait with no deadline; `0` writes only if there is room now; a negative value raises `ErrInvalidArgument`. Best-effort on Windows.",
                     aliases: &[],
                     ty: ParameterType::Integer,
                     default: DefaultValue::Optional,
                 },
             ],
             return_type: ParameterType::Nothing,
-            errors: vec!["ErrResourceClosed", "ErrTimeout"],
+            errors: vec!["ErrInvalidArgument", "ErrResourceClosed", "ErrTimeout"],
             body: Body::abi_function_aliased(lower_send, &["sendTimeout"]),
         }],
     });
