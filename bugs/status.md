@@ -77,7 +77,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 21 (bug-staging-40, list fixed 2026-11-09):** LOW in table order after 872. A: 986, 1003, 1304, 1130, 855
   (http framing, live-remote fixtures, poll guard, union self-narrowing). B: 892, 1123, 893, 1122, 1127 (fs readers,
   canonical path, isWithin aliases, Windows process poll). Nothing else joins it. Agent numbers: A 1440-1449, B 1450-1459.
-* Phase 22 (next): LOW rows in table order after 1127 (1126, 836, 870, 924, 1040, ...; 1032 needs an owner decision).
+* Phase 22 (next): LOW rows in table order after 1127 (1126, 836, 870, 1032, 924, 1040, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -166,7 +166,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 836    | LOW      | a call that matches no user overload reports `SYMBOL_UNKNOWN_IDENTIFIER: Callable `f` is not a top-level function` |
 | [ ]  | 870    | LOW      | a return-type overload (`encoding::utf8Encode`) loses its expected type under an inline TRAP |
-| [ ]  | 1032   | LOW      | a generic `FUNC gen OF T(x AS T STATE Cur)` called with a `fs::File STATE Cur` argument is rejected; the instantiation carries the clause twice (NEEDS AN OWNER DECISION: is `T STATE S` on a generic parameter legal at all?) |
+| [ ]  | 1032   | LOW      | a generic `FUNC gen OF T(x AS T STATE Cur)` called with a `fs::File STATE Cur` argument is rejected; the instantiation carries the clause twice (owner decided: STATE only on resources, never on a LET or MUT) |
 
 ## Modules, visibility and entry point
 

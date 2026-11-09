@@ -6,11 +6,15 @@ Severity: LOW-MEDIUM
 Class: Correctness (valid program rejected, if the form is legal)
 
 Status: Open
-Regression Test: (proposed) depends on the owner decision below
+Regression Test: (proposed) a compile-fail test: the repro gets one STATE-on-non-resource diagnostic at line 7; a `LET`/`MUT` with a STATE clause is rejected
 
-OPEN OWNER DECISION: whether `T STATE S` on a generic type parameter should be legal at all. If it is legal, the
-program below must build and print the state's `n`. If it is not, the declaration `x AS T STATE Cur` must get a
-diagnostic at line 7 and none of the three errors below.
+**Owner decision (2026-11-09): "STATE may only be used on Resources. A STATE may never be used on a LET or MUT."**
+So `T STATE S` on a generic type parameter that is not declared a resource is NOT legal. The declaration
+`x AS T STATE Cur` gets one diagnostic at line 7 (the STATE clause is on a non-resource), and none of the three errors
+below. A STATE clause on a `LET` or `MUT` binding is rejected everywhere, whatever its type. The rule belongs in the
+one place that checks where a STATE clause may appear, not in template instantiation. The doubled `STATE Cur STATE Cur`
+must not appear after the fix. Check whether a generic parameter can be declared a resource at all, and whether such a
+form exists; if it does and `T STATE S` there still doubles the clause, that is this bug too.
 
 When `T` is bound to `fs::File` from a `fs::File STATE Cur` argument, the instantiation `gen$fs$File$STATE$Cur` has a
 parameter type `Cur STATE Cur`: the clause is applied once from the argument and once from the declaration.
