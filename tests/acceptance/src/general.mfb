@@ -258,7 +258,7 @@ TESTING
 
   TGROUP "toFixed"
     TCASE "parse from string, integer, float"
-      LET p2 AS Byte = 2
+      LET p2 AS Byte = 2b
       expectFixed(toFixed("2.50"), toFixed("2.5"))
       expectFixed(toFixed("-3.75"), toFixed("-3.75"))
       expectFixed(toFixed("1.25e2"), toFixed("125.0"))
@@ -321,7 +321,7 @@ TESTING
 
   TGROUP "decimalExponent"
     TCASE "absurd exponents do not wrap the accumulator"
-      LET p1 AS Byte = 1
+      LET p1 AS Byte = 1b
       expectEqual(isNumeric("1e18446744073709551616"), FALSE)
       expectEqual(isNumeric("1e-18446744073709551616"), TRUE)
       expectEqual(isNumeric("9e999999"), FALSE)
