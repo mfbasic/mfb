@@ -16,7 +16,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "toMoney", "arguments": [{ "kind": "string", "value": "not-money" }] }] }, "line": 2 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "toMoney", "arguments": [{ "kind": "string", "value": "not-money" }] }] }, "line": 2 }
       ]
     }
     ]

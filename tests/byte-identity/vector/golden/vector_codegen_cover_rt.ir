@@ -388,7 +388,7 @@
       "else": [
       ]
     },
-    { "op": "bind", "line": 61, "mutable": true, "name": "seed", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Float", "target": "math.sqrt", "args": [{ "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "n" }] }] }] } },
+    { "op": "bind", "line": 61, "mutable": true, "name": "seed", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "Float", "target": "math.sqrt", "args": [{ "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "n" }] }] }] } },
     {
       "op": "if",
       "line": 62,

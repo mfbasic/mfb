@@ -1,7 +1,7 @@
 {
   "format": "mfb-ir",
   "version": 1,
-  "project": "func_override_toint_user",
+  "project": "func_override_tointeger_user",
   "entry": {
     "name": "main",
     "returns": "Integer",
@@ -82,7 +82,7 @@
   ],
   "functions": [
   {
-    "name": "toInt$Cash",
+    "name": "toInteger$Cash",
     "line": 7,
     "visibility": "public",
     "kind": "func",
@@ -104,8 +104,8 @@
     "returns": "Integer",
     "body": [
     { "op": "bind", "line": 12, "mutable": false, "name": "m", "type": "Cash", "value": { "kind": "constructor", "type": "Cash", "args": [{ "kind": "const", "type": "Integer", "value": "1995" }] } },
-    { "op": "eval", "line": 13, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt$Cash", "args": [{ "kind": "local", "name": "m" }] }] }] } },
-    { "op": "eval", "line": 14, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "const", "type": "String", "value": "7" }] }] }] } },
+    { "op": "eval", "line": 13, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger$Cash", "args": [{ "kind": "local", "name": "m" }] }] }] } },
+    { "op": "eval", "line": 14, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "const", "type": "String", "value": "7" }] }] }] } },
     { "op": "return", "line": 15, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   }

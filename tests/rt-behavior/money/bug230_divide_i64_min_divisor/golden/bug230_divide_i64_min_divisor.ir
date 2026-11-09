@@ -183,7 +183,7 @@
       "type": "Byte",
       "iterable": { "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "local", "name": "text" }] },
       "body": [
-      { "op": "assign", "line": 49, "name": "d", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "b" }] } },
+      { "op": "assign", "line": 49, "name": "d", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "b" }] } },
       {
         "op": "if",
         "line": 50,

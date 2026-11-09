@@ -25,7 +25,7 @@
       ],
       "returnType": "tcp.Socket", "returnResource": true, "returnState": null,
       "body": [
-      { "kind": "binding", "mutable": true, "name": "remainingMs", "type": "Integer", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "binary", "operator": "DIV", "left": { "kind": "binary", "operator": "-", "left": { "kind": "identifier", "value": "deadline" }, "right": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] } }, "right": { "kind": "number", "value": "1000000" } }] }, "line": 26 },
+      { "kind": "binding", "mutable": true, "name": "remainingMs", "type": "Integer", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "binary", "operator": "DIV", "left": { "kind": "binary", "operator": "-", "left": { "kind": "identifier", "value": "deadline" }, "right": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] } }, "right": { "kind": "number", "value": "1000000" } }] }, "line": 26 },
       {
         "kind": "if",
         "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "remainingMs" }, "right": { "kind": "number", "value": "0" } },

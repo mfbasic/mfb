@@ -29,7 +29,7 @@
           "kind": "trapped",
           "binding": "#err",
           "line": 14,
-          "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "bad" }] },
+          "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "bad" }] },
           "handler": [
           { "kind": "recover", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "3" } }, "line": 15 }
           ]

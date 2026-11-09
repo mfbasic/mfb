@@ -48,7 +48,7 @@
         "iterable": { "kind": "identifier", "value": "bs" },
         "line": 55,
         "body": [
-        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "b" }] } }, "line": 56 }
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "b" }] } }, "line": 56 }
         ]
       },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "total" }] }] }, "line": 58 },

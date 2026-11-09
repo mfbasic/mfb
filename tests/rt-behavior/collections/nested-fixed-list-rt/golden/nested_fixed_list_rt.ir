@@ -264,7 +264,7 @@
         "type": "Byte",
         "iterable": { "kind": "local", "name": "row" },
         "body": [
-        { "op": "assign", "line": 143, "name": "byteOut", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "byteOut" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "v" }] }] } }, "right": { "kind": "const", "type": "String", "value": "," } } }
+        { "op": "assign", "line": 143, "name": "byteOut", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "byteOut" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "v" }] }] } }, "right": { "kind": "const", "type": "String", "value": "," } } }
         ]
       },
       { "op": "assign", "line": 145, "name": "byteOut", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "byteOut" }, "right": { "kind": "const", "type": "String", "value": "|" } } }

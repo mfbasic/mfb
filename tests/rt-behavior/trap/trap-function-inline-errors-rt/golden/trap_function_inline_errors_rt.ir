@@ -82,14 +82,14 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 7, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "input" }] } },
+    { "op": "bind", "line": 7, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "input" }] } },
     { "op": "return", "line": 8, "value": { "kind": "local", "name": "n" } },
     {
       "op": "trap",
       "line": 10,
       "name": "err",
       "body": [
-      { "op": "eval", "line": 11, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "trap-toInt: " }, "right": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "err" }, "member": "message" } }] } },
+      { "op": "eval", "line": 11, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "trap-toInteger: " }, "right": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "err" }, "member": "message" } }] } },
       { "op": "return", "line": 12, "value": { "kind": "const", "type": "Integer", "value": "0" } }
       ]
     }
@@ -203,7 +203,7 @@
     "body": [
     { "op": "bind", "line": 64, "mutable": false, "name": "f", "type": "fs.File", "value": { "kind": "call", "type": "fs.File", "target": "fs.openFile", "args": [{ "kind": "local", "name": "path" }, { "kind": "const", "type": "String", "value": "write" }] } },
     { "op": "eval", "line": 65, "value": { "kind": "call", "type": "Nothing", "target": "fs.writeAll", "args": [{ "kind": "local", "name": "f" }, { "kind": "const", "type": "String", "value": "x" }] } },
-    { "op": "bind", "line": 66, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "input" }] } },
+    { "op": "bind", "line": 66, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "input" }] } },
     { "op": "return", "line": 67, "value": { "kind": "local", "name": "n" } },
     {
       "op": "trap",

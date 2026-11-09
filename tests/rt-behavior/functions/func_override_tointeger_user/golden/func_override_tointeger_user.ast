@@ -1,5 +1,5 @@
 {
-  "project": "func_override_toint_user",
+  "project": "func_override_tointeger_user",
   "files": [
   {
     "path": "src/main.mfb",
@@ -20,7 +20,7 @@
       "kind": "func",
       "visibility": "public",
       "isolated": false,
-      "name": "toInt",
+      "name": "toInteger",
       "line": 7,
       "params": [
       { "name": "m", "type": "Cash", "default": null, "line": 7 }
@@ -41,8 +41,8 @@
       "returnType": "Integer",
       "body": [
       { "kind": "binding", "mutable": false, "name": "m", "type": "Cash", "value": { "kind": "constructor", "type": "Cash", "arguments": [{ "kind": "number", "value": "1995" }] }, "line": 12 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "m" }] }] }] }, "line": 13 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "7" }] }] }] }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "m" }] }] }] }, "line": 13 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "7" }] }] }] }, "line": 14 },
       { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 15 }
       ]
     }

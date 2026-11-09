@@ -219,7 +219,7 @@
     },
     { "op": "bind", "line": 50, "mutable": false, "name": "small", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "250" } },
     { "op": "bind", "line": 51, "mutable": false, "name": "more", "type": "Byte", "value": { "kind": "binary", "type": "Byte", "op": "+", "left": { "kind": "local", "name": "small" }, "right": { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "k" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }] } } },
-    { "op": "return", "line": 52, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "more" }] } }
+    { "op": "return", "line": 52, "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "more" }] } }
     ]
   },
   {

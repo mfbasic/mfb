@@ -1,7 +1,7 @@
 {
   "format": "mfb-ir",
   "version": 1,
-  "project": "func_override_toint_enum_precedence",
+  "project": "func_override_tointeger_enum_precedence",
   "entry": {
     "name": "main",
     "returns": "Integer",
@@ -93,7 +93,7 @@
   ],
   "functions": [
   {
-    "name": "toInt$Cash",
+    "name": "toInteger$Cash",
     "line": 13,
     "visibility": "public",
     "kind": "func",
@@ -115,9 +115,9 @@
     "returns": "Integer",
     "body": [
     { "op": "bind", "line": 18, "mutable": false, "name": "m", "type": "Cash", "value": { "kind": "constructor", "type": "Cash", "args": [{ "kind": "const", "type": "Integer", "value": "1995" }] } },
-    { "op": "eval", "line": 19, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt$Cash", "args": [{ "kind": "local", "name": "m" }] }] }] } },
-    { "op": "eval", "line": 20, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Color", "target": { "kind": "local", "name": "Color" }, "member": "Blue" }] }] }] } },
-    { "op": "eval", "line": 21, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "const", "type": "String", "value": "7" }] }] }] } },
+    { "op": "eval", "line": 19, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger$Cash", "args": [{ "kind": "local", "name": "m" }] }] }] } },
+    { "op": "eval", "line": 20, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Color", "target": { "kind": "local", "name": "Color" }, "member": "Blue" }] }] }] } },
+    { "op": "eval", "line": 21, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "const", "type": "String", "value": "7" }] }] }] } },
     { "op": "return", "line": 22, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   }

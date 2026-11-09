@@ -31,7 +31,7 @@
       "returnType": "Integer",
       "body": [
       { "kind": "binding", "mutable": false, "name": "helper", "type": null, "value": { "kind": "lambda", "params": [], "body": { "kind": "number", "value": "7" } }, "line": 20 },
-      { "kind": "binding", "mutable": false, "name": "bad", "type": "Integer", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "nope" }] }, "line": 21 },
+      { "kind": "binding", "mutable": false, "name": "bad", "type": "Integer", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "nope" }] }, "line": 21 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "bad" }] }] }, "line": 22 },
       { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 23 }
       ],

@@ -38,7 +38,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "return", "line": 3, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Money", "target": "money.round", "args": [{ "kind": "const", "type": "Money", "value": "1.00" }, { "kind": "const", "type": "Integer", "value": "9" }] }] } }
+    { "op": "return", "line": 3, "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "Money", "target": "money.round", "args": [{ "kind": "const", "type": "Money", "value": "1.00" }, { "kind": "const", "type": "Integer", "value": "9" }] }] } }
     ]
   },
   {
@@ -117,7 +117,7 @@
       "type": "Byte",
       "iterable": { "kind": "call", "type": "List OF Byte", "target": "strings.toBytes", "args": [{ "kind": "local", "name": "text" }] },
       "body": [
-      { "op": "assign", "line": 49, "name": "d", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "b" }] } },
+      { "op": "assign", "line": 49, "name": "d", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "b" }] } },
       {
         "op": "if",
         "line": 50,

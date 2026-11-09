@@ -21,7 +21,7 @@
     "body": [
     { "op": "bind", "line": 2, "mutable": false, "name": "value", "type": "Byte", "value": { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "1" }] } },
     { "op": "bind", "line": 3, "mutable": false, "name": "negated", "type": "Byte", "value": { "kind": "unary", "type": "Byte", "op": "-", "operand": { "kind": "local", "name": "value" } } },
-    { "op": "return", "line": 4, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "negated" }] } }
+    { "op": "return", "line": 4, "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "negated" }] } }
     ]
   }
   ]

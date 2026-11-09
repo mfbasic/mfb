@@ -85,7 +85,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "b" }] }, "line": 51 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "b" }] }, "line": 51 }
       ]
     },
     {

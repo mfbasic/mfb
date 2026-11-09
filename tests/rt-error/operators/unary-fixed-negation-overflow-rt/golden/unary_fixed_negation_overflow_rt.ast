@@ -18,7 +18,7 @@
       "body": [
       { "kind": "binding", "mutable": false, "name": "value", "type": "Fixed", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2147483648.0" } }, "line": 2 },
       { "kind": "binding", "mutable": false, "name": "negated", "type": "Fixed", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "identifier", "value": "value" } }, "line": 3 },
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "negated" }] }, "line": 4 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "negated" }] }, "line": 4 }
       ]
     }
     ]

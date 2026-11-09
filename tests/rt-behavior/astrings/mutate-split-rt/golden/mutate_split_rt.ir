@@ -2339,7 +2339,7 @@
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "bind", "line": 32, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "sc" }] } },
+    { "op": "bind", "line": 32, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "sc" }] } },
     {
       "op": "if",
       "line": 33,
@@ -2364,7 +2364,7 @@
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "bind", "line": 41, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "sc" }] } },
+    { "op": "bind", "line": 41, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "sc" }] } },
     {
       "op": "if",
       "line": 42,
@@ -2388,7 +2388,7 @@
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "bind", "line": 49, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "sc" }] } },
+    { "op": "bind", "line": 49, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "sc" }] } },
     {
       "op": "if",
       "line": 50,
@@ -2443,7 +2443,7 @@
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "bind", "line": 67, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "sc" }] } },
+    { "op": "bind", "line": 67, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "sc" }] } },
     {
       "op": "if",
       "line": 68,
@@ -2467,7 +2467,7 @@
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "bind", "line": 75, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "sc" }] } },
+    { "op": "bind", "line": 75, "mutable": false, "name": "cp", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "sc" }] } },
     {
       "op": "if",
       "line": 76,
@@ -2600,7 +2600,7 @@
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 69, "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "value" }] } },
+    { "op": "bind", "line": 69, "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "value" }] } },
     { "op": "return", "line": 70, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "#color_hexDigit", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "v" }, "right": { "kind": "const", "type": "Integer", "value": "16" } }] }, "right": { "kind": "call", "type": "String", "target": "#color_hexDigit", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "v" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "v" }, "right": { "kind": "const", "type": "Integer", "value": "16" } }, "right": { "kind": "const", "type": "Integer", "value": "16" } } }] } } }
     ]
   },
@@ -2652,7 +2652,7 @@
     ],
     "returns": "Float",
     "body": [
-    { "op": "return", "line": 88, "value": { "kind": "binary", "type": "Float", "op": "/", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "channel" }] }] }, "right": { "kind": "const", "type": "Float", "value": "255.0" } } }
+    { "op": "return", "line": 88, "value": { "kind": "binary", "type": "Float", "op": "/", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "channel" }] }] }, "right": { "kind": "const", "type": "Float", "value": "255.0" } } }
     ]
   },
   {
@@ -2665,7 +2665,7 @@
     ],
     "returns": "Byte",
     "body": [
-    { "op": "return", "line": 92, "value": { "kind": "call", "type": "Byte", "target": "#color_clampByte", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "+", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "value" }, "right": { "kind": "const", "type": "Float", "value": "255.0" } }, "right": { "kind": "const", "type": "Float", "value": "0.5" } }] }] } }
+    { "op": "return", "line": 92, "value": { "kind": "call", "type": "Byte", "target": "#color_clampByte", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "+", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "value" }, "right": { "kind": "const", "type": "Float", "value": "255.0" } }, "right": { "kind": "const", "type": "Float", "value": "0.5" } }] }] } }
     ]
   },
   {
@@ -3069,7 +3069,7 @@
     ],
     "returns": "color.Color",
     "body": [
-    { "op": "return", "line": 229, "value": { "kind": "constructor", "type": "color.Color", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "255" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "red" }] } }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "255" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "green" }] } }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "255" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "blue" }] } }] }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] } }
+    { "op": "return", "line": 229, "value": { "kind": "constructor", "type": "color.Color", "args": [{ "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "255" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "red" }] } }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "255" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "green" }] } }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "255" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "blue" }] } }] }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] } }
     ]
   },
   {
@@ -3082,8 +3082,8 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 233, "mutable": false, "name": "high", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "bits.bor", "args": [{ "kind": "call", "type": "Integer", "target": "bits.sl", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }, { "kind": "const", "type": "Integer", "value": "24" }] }, { "kind": "call", "type": "Integer", "target": "bits.sl", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "red" }] }, { "kind": "const", "type": "Integer", "value": "16" }] }] } },
-    { "op": "bind", "line": 234, "mutable": false, "name": "low", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "bits.bor", "args": [{ "kind": "call", "type": "Integer", "target": "bits.sl", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "green" }] }, { "kind": "const", "type": "Integer", "value": "8" }] }, { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "blue" }] }] } },
+    { "op": "bind", "line": 233, "mutable": false, "name": "high", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "bits.bor", "args": [{ "kind": "call", "type": "Integer", "target": "bits.sl", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }, { "kind": "const", "type": "Integer", "value": "24" }] }, { "kind": "call", "type": "Integer", "target": "bits.sl", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "red" }] }, { "kind": "const", "type": "Integer", "value": "16" }] }] } },
+    { "op": "bind", "line": 234, "mutable": false, "name": "low", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "bits.bor", "args": [{ "kind": "call", "type": "Integer", "target": "bits.sl", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "green" }] }, { "kind": "const", "type": "Integer", "value": "8" }] }, { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "blue" }] }] } },
     { "op": "return", "line": 235, "value": { "kind": "call", "type": "Integer", "target": "bits.bor", "args": [{ "kind": "local", "name": "high" }, { "kind": "local", "name": "low" }] } }
     ]
   },
@@ -3136,7 +3136,7 @@
       "loop": "while",
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
       "body": [
-      { "op": "assign", "line": 257, "name": "d", "value": { "kind": "call", "type": "Integer", "target": "#color_hexValue", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.get", "args": [{ "kind": "local", "name": "data" }, { "kind": "local", "name": "i" }] }] }] } },
+      { "op": "assign", "line": 257, "name": "d", "value": { "kind": "call", "type": "Integer", "target": "#color_hexValue", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "Byte", "target": "collections.get", "args": [{ "kind": "local", "name": "data" }, { "kind": "local", "name": "i" }] }] }] } },
       {
         "op": "if",
         "line": 258,
@@ -3220,7 +3220,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "return", "line": 285, "value": { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "global", "name": "#COLOR_SRGB" }, { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "channel" }] }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+    { "op": "return", "line": 285, "value": { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "global", "name": "#COLOR_SRGB" }, { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "channel" }] }, { "kind": "const", "type": "Integer", "value": "0" }] } }
     ]
   },
   {
@@ -3272,7 +3272,7 @@
     "returns": "Byte",
     "body": [
     { "op": "bind", "line": 305, "mutable": false, "name": "lin", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#color_toLinear", "args": [{ "kind": "local", "name": "channel" }] } },
-    { "op": "return", "line": 306, "value": { "kind": "call", "type": "Byte", "target": "#color_fromLinear", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "lin" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "65535" }, "right": { "kind": "local", "name": "lin" } }] }, "right": { "kind": "local", "name": "amount" } }] } }] } }
+    { "op": "return", "line": 306, "value": { "kind": "call", "type": "Byte", "target": "#color_fromLinear", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "lin" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "65535" }, "right": { "kind": "local", "name": "lin" } }] }, "right": { "kind": "local", "name": "amount" } }] } }] } }
     ]
   },
   {
@@ -3302,7 +3302,7 @@
     "returns": "Byte",
     "body": [
     { "op": "bind", "line": 315, "mutable": false, "name": "lin", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#color_toLinear", "args": [{ "kind": "local", "name": "channel" }] } },
-    { "op": "return", "line": 316, "value": { "kind": "call", "type": "Byte", "target": "#color_fromLinear", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "lin" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "lin" }] }, "right": { "kind": "local", "name": "amount" } }] } }] } }
+    { "op": "return", "line": 316, "value": { "kind": "call", "type": "Byte", "target": "#color_fromLinear", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "lin" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "lin" }] }, "right": { "kind": "local", "name": "amount" } }] } }] } }
     ]
   },
   {
@@ -3334,7 +3334,7 @@
     "body": [
     { "op": "bind", "line": 325, "mutable": false, "name": "a", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#color_toLinear", "args": [{ "kind": "local", "name": "first" }] } },
     { "op": "bind", "line": 326, "mutable": false, "name": "b", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#color_toLinear", "args": [{ "kind": "local", "name": "second" }] } },
-    { "op": "return", "line": 327, "value": { "kind": "call", "type": "Byte", "target": "#color_fromLinear", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "a" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "b" }, "right": { "kind": "local", "name": "a" } }] }, "right": { "kind": "local", "name": "amount" } }] } }] } }
+    { "op": "return", "line": 327, "value": { "kind": "call", "type": "Byte", "target": "#color_fromLinear", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "a" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "b" }, "right": { "kind": "local", "name": "a" } }] }, "right": { "kind": "local", "name": "amount" } }] } }] } }
     ]
   },
   {
@@ -3350,9 +3350,9 @@
     "returns": "color.Color",
     "body": [
     { "op": "bind", "line": 331, "mutable": false, "name": "t", "type": "Float", "value": { "kind": "call", "type": "Float", "target": "#color_clampFraction", "args": [{ "kind": "local", "name": "amount" }] } },
-    { "op": "bind", "line": 332, "mutable": false, "name": "aa", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "alpha" }] } },
-    { "op": "bind", "line": 333, "mutable": false, "name": "ba", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "alpha" }] } },
-    { "op": "return", "line": 334, "value": { "kind": "constructor", "type": "color.Color", "args": [{ "kind": "call", "type": "Byte", "target": "#color_mixChannel", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "red" }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "red" }, { "kind": "local", "name": "t" }] }, { "kind": "call", "type": "Byte", "target": "#color_mixChannel", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "green" }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "green" }, { "kind": "local", "name": "t" }] }, { "kind": "call", "type": "Byte", "target": "#color_mixChannel", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "blue" }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "blue" }, { "kind": "local", "name": "t" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "aa" }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "ba" }, "right": { "kind": "local", "name": "aa" } }] }, "right": { "kind": "local", "name": "t" } }] } }] }] } }
+    { "op": "bind", "line": 332, "mutable": false, "name": "aa", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "alpha" }] } },
+    { "op": "bind", "line": 333, "mutable": false, "name": "ba", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "alpha" }] } },
+    { "op": "return", "line": 334, "value": { "kind": "constructor", "type": "color.Color", "args": [{ "kind": "call", "type": "Byte", "target": "#color_mixChannel", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "red" }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "red" }, { "kind": "local", "name": "t" }] }, { "kind": "call", "type": "Byte", "target": "#color_mixChannel", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "green" }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "green" }, { "kind": "local", "name": "t" }] }, { "kind": "call", "type": "Byte", "target": "#color_mixChannel", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "first" }, "member": "blue" }, { "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "second" }, "member": "blue" }, { "kind": "local", "name": "t" }] }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "aa" }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "ba" }, "right": { "kind": "local", "name": "aa" } }] }, "right": { "kind": "local", "name": "t" } }] } }] }] } }
     ]
   },
   {
@@ -3501,7 +3501,7 @@
     { "op": "bind", "line": 385, "mutable": false, "name": "a", "type": "Float", "value": { "kind": "call", "type": "Float", "target": "#color_clampFraction", "args": [{ "kind": "local", "name": "amount" }] } },
     { "op": "bind", "line": 386, "mutable": false, "name": "parts", "type": "color.Hsl", "value": { "kind": "call", "type": "color.Hsl", "target": "#color_colorToHsl", "args": [{ "kind": "local", "name": "base" }] } },
     { "op": "bind", "line": 387, "mutable": false, "name": "s", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "+", "left": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "saturation" }, "right": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "-", "left": { "kind": "const", "type": "Float", "value": "1.0" }, "right": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "saturation" } }, "right": { "kind": "local", "name": "a" } } } },
-    { "op": "return", "line": 388, "value": { "kind": "call", "type": "color.Color", "target": "#color_hslToColor", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "hue" }, { "kind": "local", "name": "s" }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "lightness" }, { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }] } }
+    { "op": "return", "line": 388, "value": { "kind": "call", "type": "color.Color", "target": "#color_hslToColor", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "hue" }, { "kind": "local", "name": "s" }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "lightness" }, { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }] } }
     ]
   },
   {
@@ -3518,7 +3518,7 @@
     { "op": "bind", "line": 392, "mutable": false, "name": "a", "type": "Float", "value": { "kind": "call", "type": "Float", "target": "#color_clampFraction", "args": [{ "kind": "local", "name": "amount" }] } },
     { "op": "bind", "line": 393, "mutable": false, "name": "parts", "type": "color.Hsl", "value": { "kind": "call", "type": "color.Hsl", "target": "#color_colorToHsl", "args": [{ "kind": "local", "name": "base" }] } },
     { "op": "bind", "line": 394, "mutable": false, "name": "s", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "-", "left": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "saturation" }, "right": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "saturation" }, "right": { "kind": "local", "name": "a" } } } },
-    { "op": "return", "line": 395, "value": { "kind": "call", "type": "color.Color", "target": "#color_hslToColor", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "hue" }, { "kind": "local", "name": "s" }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "lightness" }, { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }] } }
+    { "op": "return", "line": 395, "value": { "kind": "call", "type": "color.Color", "target": "#color_hslToColor", "args": [{ "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "hue" }, { "kind": "local", "name": "s" }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "lightness" }, { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }] } }
     ]
   },
   {
@@ -3533,7 +3533,7 @@
     "returns": "color.Color",
     "body": [
     { "op": "bind", "line": 399, "mutable": false, "name": "parts", "type": "color.Hsl", "value": { "kind": "call", "type": "color.Hsl", "target": "#color_colorToHsl", "args": [{ "kind": "local", "name": "base" }] } },
-    { "op": "return", "line": 400, "value": { "kind": "call", "type": "color.Color", "target": "#color_hslToColor", "args": [{ "kind": "binary", "type": "Float", "op": "+", "left": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "hue" }, "right": { "kind": "local", "name": "degrees" } }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "saturation" }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "lightness" }, { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }] } }
+    { "op": "return", "line": 400, "value": { "kind": "call", "type": "color.Color", "target": "#color_hslToColor", "args": [{ "kind": "binary", "type": "Float", "op": "+", "left": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "hue" }, "right": { "kind": "local", "name": "degrees" } }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "saturation" }, { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "parts" }, "member": "lightness" }, { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }] } }
     ]
   },
   {
@@ -3573,7 +3573,7 @@
     {
       "op": "if",
       "line": 412,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }, "right": { "kind": "const", "type": "Integer", "value": "255" } },
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] }, "right": { "kind": "const", "type": "Integer", "value": "255" } },
       "then": [
       { "op": "fail", "line": 413, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050004" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "a colour with alpha " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "base" }, "member": "alpha" }] } }, "right": { "kind": "const", "type": "String", "value": " has no CSS name" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/color.mfb" }, { "kind": "const", "type": "Integer", "value": "413" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],

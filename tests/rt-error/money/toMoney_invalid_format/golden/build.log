@@ -9,6 +9,6 @@ $ tests/rt-error/money/toMoney_invalid_format/build/toMoney_invalid_format.out
 Thread:   0x00000000
 Error:    7-705-0003
 Message:  Text parse or non-finite numeric representation conversion failed.
-Location: src/main.mfb:2:16
+Location: src/main.mfb:2:20
 
 [exit 255]

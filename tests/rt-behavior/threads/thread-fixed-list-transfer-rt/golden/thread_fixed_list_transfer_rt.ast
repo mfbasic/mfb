@@ -111,7 +111,7 @@
         "body": [
         {
           "kind": "if",
-          "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "echoed" }, { "kind": "identifier", "value": "m" }] }] }, "right": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "m" }, "right": { "kind": "number", "value": "251" } } },
+          "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "echoed" }, { "kind": "identifier", "value": "m" }] }] }, "right": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "m" }, "right": { "kind": "number", "value": "251" } } },
           "line": 64,
           "then": [
           { "kind": "assignment", "name": "badBytes", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "badBytes" }, "right": { "kind": "number", "value": "1" } }, "line": 65 }

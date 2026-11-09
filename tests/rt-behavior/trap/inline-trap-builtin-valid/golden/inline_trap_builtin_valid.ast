@@ -24,7 +24,7 @@
         "kind": "trapped",
         "binding": "e",
         "line": 12,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "value" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "value" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, "line": 13 }
         ]

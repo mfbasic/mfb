@@ -16,7 +16,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "300.00m" }] }] }, "line": 2 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "300.00m" }] }] }, "line": 2 }
       ]
     }
     ]

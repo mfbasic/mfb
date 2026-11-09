@@ -22,7 +22,7 @@
         "kind": "trapped",
         "binding": "e",
         "line": 8,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "s" }] },
         "handler": [
         { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR:" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "line": 9 }
         ]

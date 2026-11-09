@@ -22,7 +22,7 @@
         "kind": "trapped",
         "binding": "#err",
         "line": 11,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "s" }] },
         "handler": [
         { "kind": "propagate", "line": 12 }
         ]

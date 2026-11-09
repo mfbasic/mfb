@@ -17,11 +17,11 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "named", "name": "text", "value": { "kind": "string", "value": "ff" } }, { "kind": "named", "name": "base", "value": { "kind": "number", "value": "16" } }] }] }] }, "line": 7 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "named", "name": "text", "value": { "kind": "string", "value": "ff" } }, { "kind": "named", "name": "base", "value": { "kind": "number", "value": "16" } }] }] }] }, "line": 7 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "\n" }] }, "line": 8 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "named", "name": "base", "value": { "kind": "number", "value": "16" } }, { "kind": "named", "name": "text", "value": { "kind": "string", "value": "ff" } }] }] }] }, "line": 9 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "named", "name": "base", "value": { "kind": "number", "value": "16" } }, { "kind": "named", "name": "text", "value": { "kind": "string", "value": "ff" } }] }] }] }, "line": 9 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "\n" }] }, "line": 10 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "ff" }, { "kind": "number", "value": "16" }] }] }] }, "line": 11 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "ff" }, { "kind": "number", "value": "16" }] }] }] }, "line": 11 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "\n" }] }, "line": 12 },
       { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 13 }
       ]
