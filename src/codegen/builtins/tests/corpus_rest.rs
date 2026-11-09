@@ -90,7 +90,7 @@ const REST: &[&str] = &[
     "entry-func-nothing-fail-rt",
     "entry-func-nothing-valid",
     "func_overload_value_valid",
-    "func_override_toint_enum_precedence",
+    "func_override_tointeger_enum_precedence",
     "func_override_tostring_enum_precedence",
     "isolated-callable-call-rt",
     "isolated-callable-widening-rt",

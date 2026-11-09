@@ -261,7 +261,7 @@ pub(super) const CORPUS: &[&str] = &[
     "func_override_len_user",
     "func_override_no_hijack_valid",
     "func_override_overloaded",
-    "func_override_toint_user",
+    "func_override_tointeger_user",
     "func_override_tostring_user",
     "func_return_overload_valid",
     "func_typesystem_error_valid",
