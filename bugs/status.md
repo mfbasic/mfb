@@ -159,6 +159,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1127   | LOW      | Windows `process::poll` with a negative timeout returns at once instead of waiting with no deadline (owner: follows the timeout convention, `ms` -> `timeoutMs`, `< 0` rejected) |
 | [ ]  | 1306   | LOW      | `thread::poll`, `process::poll` and any other waiting built-in that does not follow the timeout convention (spec §18.4) conform: optional trailing `timeoutMs`, omitted = unbounded, `< 0` = `ErrInvalidArgument` (owner ruling) |
 | [ ]  | 1450   | LOW      | `process::poll` with an `ms` above 2,147,483,647 truncates on Unix (`2^32+50` waits 50 ms) and overflows the deadline on Windows |
+| [ ]  | 1470   | LOW      | built-ins that wait with no `timeoutMs` at all (`process::waitFor`/`receive`, `thread::waitFor`, `canvas::waitFrame`, `http::*`, `fs` reads): spec §18.4 says every waiting built-in takes one (needs an owner ruling) |
+| [ ]  | 1471   | LOW      | `process::send`/`sendBytes`'s `timeoutMs` bounds each write chunk on Unix and nothing on Windows, not the whole call |
 
 ## Types, records and unions
 
