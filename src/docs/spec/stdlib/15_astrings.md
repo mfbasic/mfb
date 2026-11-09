@@ -16,7 +16,7 @@ any field access (`a.text`, `a.foo`) is `TYPE_FIELD_ACCESS_REQUIRES_RECORD` at t
 access, exactly as on a primitive, `AttributedString[...]` is
 `TYPE_READ_ONLY_RECORD_CONSTRUCTOR`, and `WITH a { }` is
 `TYPE_READ_ONLY_RECORD_UPDATE`. The three rules ask one opaque-built-in predicate.
-[[src/ir/verify/mod.rs:is_opaque_builtin]] [[src/ir/verify/values.rs:check_member_access]] The visible text is reached only through
+[[src/ir/verify/mod.rs:is_opaque_builtin]] [[src/ir/verify/members.rs:check_member_access]] The visible text is reached only through
 `toString(a)` (or an explicit overload), never by implicit coercion.
 
 Internally it pairs a visible `String` with an attribute overlay — a list of

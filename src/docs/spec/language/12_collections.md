@@ -79,17 +79,17 @@ Comparability/orderability constraints (enforced on the IR by the semantic verif
   require a **comparable** element type.
 - A `Map OF K TO V` key type `K` must be comparable, enforced by
   the semantic verifier ("Map key type"); a resource
-  handle may never be a `Map` key. [[src/ir/verify/values.rs:check_map_key_comparable]]
+  handle may never be a `Map` key. [[src/ir/verify/operands.rs:check_map_key_comparable]]
   A declared `Set`/`Map` type breaking the rule is reported once per declaration:
   when an `AS T` binding, local or top-level, is initialized by a `Set`/`Map`
   literal of exactly `T`, the literal reports it, and otherwise the declaration
-  does. [[src/ir/verify/values.rs:check_declared_binding_type]]
+  does. [[src/ir/verify/operands.rs:check_declared_binding_type]]
 - A type is comparable when it is `Boolean`, `Byte`, `Error`, `ErrorLoc`,
   `Fixed`, `Float`, `Integer`, `Money`, `Scalar`, `Nothing`, `String`, an `ENUM`, or a `TYPE`
   record whose fields are all comparable. `List`, `Set`, `Map`, function values,
   resources, threads, and `UNION` types are not comparable. A
   `Set OF T` therefore requires a comparable element type `T`, exactly as a
-  `Map` key does. [[src/ir/verify/values.rs:is_comparable_seen]]
+  `Map` key does. [[src/ir/verify/operands.rs:is_comparable_seen]]
 - `collections::sort`/`collections::sortBy` order their elements/keys with the
   `<` operator, so the element (or key) type must be orderable; `distinct`
   relies on `contains` and therefore requires a comparable element type.

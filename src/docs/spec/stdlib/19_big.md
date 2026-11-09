@@ -52,7 +52,7 @@ first.
 
 The language operators do not apply to a `big::Int`, and cannot be made to:
 
-- Equality and inequality (`=`, `<>`) are rejected because a record is comparable only when every field is, and a `List` field is not. [[src/ir/verify/values.rs:is_comparable_seen]]
+- Equality and inequality (`=`, `<>`) are rejected because a record is comparable only when every field is, and a `List` field is not. [[src/ir/verify/operands.rs:is_comparable_seen]]
 - Ordering and arithmetic (`<`, `>`, `+`, `-`, `*`, `/`) are rejected because records are never orderable and have no arithmetic.
 - For the same comparability reason a `big::Int` cannot be a `Map` key or a `Set` element.
 

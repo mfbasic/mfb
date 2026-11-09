@@ -299,8 +299,8 @@ is what the advisory's text asserts. Every other occurrence reports — includin
 before being passed on. Suppression requires seeing the sound consumer at the occurrence
 itself; it is not a dataflow analysis, and the ambiguous cases warn.
 [[src/codegen/registry/descriptors.rs:EnumAdvisory]]
-[[src/ir/verify/values.rs:check_enum_member_advisory]]
-[[src/ir/verify/values.rs:hash_selector_use_is_sound]] [[src/rules/table/mod.rs:rules]]
+[[src/ir/verify/members.rs:check_enum_member_advisory]]
+[[src/ir/verify/members.rs:hash_selector_use_is_sound]] [[src/rules/table/mod.rs:rules]]
 
 | code | NAME | severity | message |
 | --- | --- | --- | --- |
