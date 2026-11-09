@@ -280,7 +280,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1401   | LOW      | `mfb spec architecture native` cites `linear_scan.rs:fresh_label`, which moved to `evict_edges.rs` |
 | [ ]  | 830    | LOW      | stdlib spec drift — regex/datetime/csv/json topics contradict the code |
 | [ ]  | 857    | LOW      | language spec §9–§15 drift — stale claims, misplaced/dangling citations, nonexistent §15.4 (was waiting on 975, which is fixed) |
 | [ ]  | 873    | LOW      | stdlib spec topics http/url/math-rng/encoding/vector drift from the code — two stale line citations and a dozen inaccurate claims (close after the networking bugs) |
@@ -299,4 +298,3 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 961    | LOW      | `mfb spec linker` drift — wrong macOS vendor rpath, wrong ELF stub registers, stale object-plan relocation kinds, dangling citations |
 | [ ]  | 974    | LOW      | `mfb spec app` drift (macOS runtime, Linux runtime, console-io, term-backend, presentation-mode, canvas): stale layouts and counts, a dangling citation, and a wrong enum-naming rule |
 | [ ]  | 1102   | LOW      | `mfb man os name` and `mfb spec stdlib os` say `os::name` is `"macos"` or `"linux"`; a Windows build returns `"windows"` |
-| [ ]  | 1410   | LOW      | `mfb spec architecture native` (06_native.md:498) cites `fresh_label` in `regalloc/linear_scan.rs`; it moved to `regalloc/evict_edges.rs` (stale by move) |

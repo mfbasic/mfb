@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Spec drift
 
-Status: Open
+Status: Fixed
 Regression Test: `./scripts/spec-census.sh --citations architecture` (MISS-SYMBOL 0)
 
 `./scripts/spec-census.sh --citations language diagnostics architecture` at
@@ -24,3 +24,8 @@ bug-staging-38 (`git log -1 -- src/docs/spec/architecture/06_native.md` is
 
 - Re-point the citation to `evict_edges.rs:fresh_label` and spot-check the claim
   (the eviction around a terminator retargets to a fresh label) still holds there.
+
+
+## Fixed (coordinator, 2026-11-08)
+
+The citation now reads `[[src/codegen/engine/regalloc/evict_edges.rs:fresh_label]]`; `scripts/spec-census.sh --citations` reports MISS-SYMBOL 0.

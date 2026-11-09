@@ -495,7 +495,7 @@ covers only the fall-through edge, so the taken edge is split: the branch is
 retargeted to a fresh label that restores the victim and jumps to the original
 target. No flag-reading branch has a register operand, so no other target ever
 evicts around a terminator.[[src/codegen/engine/regalloc/linear_scan.rs:run]]
-[[src/codegen/engine/regalloc/linear_scan.rs:fresh_label]]
+[[src/codegen/engine/regalloc/evict_edges.rs:fresh_label]]
 
 A call and a `ret` name no argument or result operand, so an argument register
 looks free between its setup and the call. A target whose register model sets

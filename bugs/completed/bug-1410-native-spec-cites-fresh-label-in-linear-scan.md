@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Other (spec citation drift)
 
-Status: Open
+Status: Fixed
 Regression Test: `./scripts/spec-census.sh --citations architecture` reports `MISS-SYMBOL 0`
 
 Found by bs38-agent-b (bug-staging-38) running the citation census after editing `architecture/22_type-inference.md`.
@@ -25,3 +25,8 @@ MISS-SYMBOL  src/docs/spec/architecture/06_native.md:498    [[src/codegen/engine
 Stale by move: re-point the citation to `[[src/codegen/engine/regalloc/evict_edges.rs:fresh_label]]` and
 spot-check that the surrounding claim still holds at the new site
 (`.ai/spec-content.md` §4.1). Not fixed here: outside this phase's bugs.
+
+
+## Fixed (coordinator, 2026-11-08)
+
+The citation now reads `[[src/codegen/engine/regalloc/evict_edges.rs:fresh_label]]`; `scripts/spec-census.sh --citations` reports MISS-SYMBOL 0. Duplicate of bug-1401 (both agents found it in phase 19).
