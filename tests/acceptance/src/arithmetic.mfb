@@ -441,7 +441,7 @@ TESTING
       TCASE "out-of-range narrowing overflows"
         expectTrap(toByte(300), errorCode::ErrOverflow)
         expectTrap(toByte(-1), errorCode::ErrOverflow)
-        expectTrap(toInt(toFloat("1e20")), errorCode::ErrOverflow)
+        expectTrap(toInteger(toFloat("1e20")), errorCode::ErrOverflow)
         expectNTrap(toByte(200))
       END TCASE
       TCASE "malformed or non-finite text fails to parse"
