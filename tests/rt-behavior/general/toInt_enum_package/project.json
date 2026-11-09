@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "mfb": "1.0",
   "kind": "executable",
-  "description": "plan-140-B: `toInt` of an enum declared PUBLIC in a second source file, and of one exported by a source-directory package (the package-IR path).",
+  "description": "plan-140-B: `toInteger` of an enum declared PUBLIC in a second source file, and of one exported by a source-directory package (the package-IR path).",
   "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
   "packages": [
     {

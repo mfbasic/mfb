@@ -127,11 +127,11 @@ END FUNC
 FUNC main() AS Integer
   LET args = os::args()
   IF len(args) = 3 AND collections::get(args, 0) = "rng" THEN
-    dumpRng(toInt(collections::get(args, 1)), toInt(collections::get(args, 2)))
+    dumpRng(toInteger(collections::get(args, 1)), toInteger(collections::get(args, 2)))
     RETURN 0
   END IF
   IF len(args) = 3 AND collections::get(args, 0) = "dig" THEN
-    dumpDig(toInt(collections::get(args, 1)), toInt(collections::get(args, 2)))
+    dumpDig(toInteger(collections::get(args, 1)), toInteger(collections::get(args, 2)))
     RETURN 0
   END IF
   usage()

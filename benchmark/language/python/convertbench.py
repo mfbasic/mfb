@@ -2,7 +2,7 @@
 
 Mirrors benchmark/language/mfb/src/convert.mfb (plan-87 Theme 3): a pure parse+render
 loop with no file IO. Python peers use str/int and "%.6f"/float in place of
-toString/toInt and toString(_,6)/toFloat.
+toString/toInteger and toString(_,6)/toFloat.
 
 Expected checksums: int=5000438890, float=624993751111120. The float row uses
 v = i/8 (an exact dyadic rational), so the "%.6f" rendering is exact and
@@ -28,7 +28,7 @@ def test_convert_int():
         acc = 0
         for i in range(CONV_N):
             s = str(i)          # toString(i)
-            back = int(s)       # toInt(s)
+            back = int(s)       # toInteger(s)
             acc += back + len(s)
         checksum = acc
         times.append(now_ns() - t0)

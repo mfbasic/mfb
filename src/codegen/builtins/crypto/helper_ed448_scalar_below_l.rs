@@ -16,12 +16,12 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"' TRUE iff the 57-byte little-endian scalar is canonical (top byte 0, value < L).
 FUNC __crypto_ed448ScalarBelowL(s AS List OF Byte) AS Boolean
-  IF toInt(collections::get(s, 56)) <> 0 THEN
+  IF toInteger(collections::get(s, 56)) <> 0 THEN
     RETURN FALSE
   END IF
   MUT i AS Integer = 55
   WHILE i >= 0
-    LET si AS Integer = toInt(collections::get(s, i))
+    LET si AS Integer = toInteger(collections::get(s, i))
     LET li AS Integer = collections::get(__CRYPTO_ED448_L, i)
     IF si < li THEN
       RETURN TRUE

@@ -5,7 +5,7 @@ Effort: large (3h–1d) (mechanical, but large: ~8,100 occurrences, ~330 golden 
 Severity: LOW
 Class: Other (language-surface naming inconsistency)
 
-Status: Open
+Status: Fixed (bug-staging-39, agent a); goldens await the coordinator's regeneration
 Regression Test: a new runtime fixture `tests/rt-behavior/general/to_integer_conversions/` (every
 source type `toInteger` accepts) and a new rt-error fixture pinning that a bare `toInt(...)` call is
 refused with `SYMBOL_UNKNOWN_IDENTIFIER`.
@@ -154,21 +154,27 @@ one builtin is the inconsistency this bug removes.
 
 ### Phase 1 — failing tests + audit (no behavior change)
 
-- [ ] Add `tests/rt-behavior/general/to_integer_conversions/` covering every overload. It fails
-      today with `SYMBOL_UNKNOWN_IDENTIFIER`.
-- [ ] Add an rt-error fixture asserting bare `toInt("1")` is refused with
-      `SYMBOL_UNKNOWN_IDENTIFIER`. It fails today because the call builds.
-- [ ] Re-run the `"toInt"` literal sweep and record any site missing from Root Cause.
+- [x] Add `tests/rt-behavior/general/to_integer_conversions/` covering every overload. It fails
+      today with `SYMBOL_UNKNOWN_IDENTIFIER` (RED: 12 of them, one per call).
+- [x] Add a refusal fixture asserting bare `toInt(...)` is refused with
+      `SYMBOL_UNKNOWN_IDENTIFIER`: `tests/syntax/general/toInt_name_removed_invalid` (compile-time,
+      so a syntax fixture). RED: the build succeeded.
+- [x] Re-run the `"toInt"` literal sweep and record any site missing from Root Cause. Missing
+      from the list above: `src/codegen/engine/analysis/module_analysis/mod.rs` (two match arms),
+      `src/codegen/engine/value/builder_values/inline_calls.rs`,
+      `src/codegen/engine/value/builder_values/lower_call.rs`,
+      `src/codegen/engine/function/function_lowering/trap_analysis.rs`,
+      `src/audit/collect/source.rs`. All twelve now name `general::TO_INTEGER`.
 
 Acceptance: both new tests fail for the documented reason; the literal list is complete.
 Commit: —
 
 ### Phase 2 — the rename
 
-- [ ] Registry constant, descriptor file and prose, hard-coded literals (Fix Design 1–2).
-- [ ] Source rewrite across `src`, `packages`, `examples`, `benchmark`, `tools`, `tests` fixtures
+- [x] Registry constant, descriptor file and prose, hard-coded literals (Fix Design 1–2).
+- [x] Source rewrite across `src`, `packages`, `examples`, `benchmark`, `tools`, `tests` fixtures
       (Fix Design 3); rename the override fixtures.
-- [ ] Spec: `18_builtin-functions.md` rule flips to `toInteger`; update other spec/man topics that
+- [x] Spec: `18_builtin-functions.md` rule flips to `toInteger`; update other spec/man topics that
       mention `toInt` (`src/docs/spec/**`, `src/docs/man/**`).
 
 Acceptance: Phase 1 tests pass; `cargo test` unit tests green; Goal grep finds nothing.
@@ -185,6 +191,35 @@ Commit: —
 
 Acceptance: all gates green; golden deltas are exactly the rename; reproduction passes.
 Commit: —
+
+### Goldens and package copies expected to move (coordinator regenerates; agent a did not)
+
+- Every golden whose fixture source, or whose pulled-in builtin body, spells the call: `.ir`
+  (`"target": "toInt"` → `"toInteger"`), `.ast` (`"callee"`), `.log`/`build.log` diagnostics
+  and the two renamed `func_override_tointeger_*` fixtures (path line, project name),
+  `syntax/general/toInt_invalid/golden/build.log` (messages name `toInteger`), `.nir`/`.nplan`
+  (one each), the acceptance `.testrun` (TGROUP label `"toInteger"`), and byte-identity
+  artifacts of builtins whose bodies changed spelling (canvas, crypto, compress, json, encoding,
+  color, http, net, regex, strings, tls, datetime, money, audio, io, fs, vector).
+- Committed package `.mfp` copies whose IR carries a `toInt` call target fail to lower with
+  `NIR call target 'toInt' does not resolve` until rebuilt with `scripts/sync-package-mfp.sh`
+  (measured on `thread-regex-rt`): `find . -name '*.mfp' -not -path './target/*' | xargs grep -l
+  'toInt[^e]'` lists 12, including `tests/syntax/packages/package-trap-builtin/golden/trap_builtin_pkg.mfp`
+  and `repository/tests/fixtures/libsnd.mfp` (not covered by that script).
+
+### Measured by agent a (bug-staging-39), before regeneration
+
+- `scripts/test-accept.sh target/release/mfb /tmp/bs39a-accept` (full): 368 mismatches in 1816
+  tests. 349 are identical to the golden once `\btoInt\b` → `toInteger` is applied to the golden;
+  7 rt-error `build.log`s differ only in the `Location:` column (+4, the longer name on that line);
+  6 are the renamed override fixtures (identifier + path/project name only); 4 `build.log`s are the
+  stale-`.mfp` consumers above (`NIR call target 'toInt' does not resolve`); 2 are
+  `package-trap-builtin`'s golden `.mfp`/`.info`.
+- `scripts/artifact-gate.sh target/release/mfb all`: 419 DIFF + 5 MISSING. The MISSING five are
+  `byte-identity/resource-xfer-slots` (stale `packages/xfer_tls_worker.mfp`). The 74 `.ncode`
+  sha diffs: localized on `byte-identity/audio` macos-aarch64 against an `aee0b50393` build — every
+  changed instruction is the `x2` error-site column `mov_imm`, +4.
+- `scripts/man-examples-gate.sh target/release/mfb`: 1145 checked, 0 failed.
 
 ## Validation Plan
 

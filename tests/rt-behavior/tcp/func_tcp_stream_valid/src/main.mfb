@@ -23,7 +23,7 @@ IMPORT io
 ' accept tried again, each accept bounded by what is left of one deadline
 ' (monotonic nanoseconds).
 FUNC acceptClientWithin(server AS tcp::Listener, clientPort AS Integer, deadline AS Integer) AS RES tcp::Socket
-  MUT remainingMs AS Integer = toInt((deadline - datetime::monotonicNanos()) DIV 1000000)
+  MUT remainingMs AS Integer = toInteger((deadline - datetime::monotonicNanos()) DIV 1000000)
   IF remainingMs < 0 THEN
     remainingMs = 0
   END IF

@@ -18,7 +18,7 @@ FUNC __crypto_packPoint(p AS List OF Integer) AS List OF Byte
   LET ty AS List OF Integer = __crypto_edM(py, zi)
   MUT r AS List OF Byte = __crypto_pack25519(ty)
   LET parity AS Integer = __crypto_par25519(tx)
-  LET r31 AS Integer = bits::bxor(toInt(collections::get(r, 31)), bits::sl(parity, 7))
+  LET r31 AS Integer = bits::bxor(toInteger(collections::get(r, 31)), bits::sl(parity, 7))
   r = collections::set(r, 31, toByte(r31))
   RETURN r
 END FUNC"#;

@@ -9,7 +9,7 @@ use super::*;
 fn inline_trap_bind_with_recover() {
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
                RETURN n\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",
@@ -36,7 +36,7 @@ fn inline_trap_assign_target() {
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
                MUT n AS Integer = 100\n\
-               n = toInt(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
+               n = toInteger(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
                RETURN n\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",
@@ -72,7 +72,7 @@ fn inline_trap_discard_bare_statement() {
 fn inline_trap_handler_with_if_then_fail() {
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  IF e.code = 404 THEN RECOVER 0\n\
                  FAIL e\n\
                END TRAP\n\
@@ -93,7 +93,7 @@ fn inline_trap_handler_with_if_then_fail() {
 fn inline_trap_handler_with_match_and_continuation() {
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  MATCH e.code\n\
                    CASE 404\n          RECOVER 0\n\
                  END MATCH\n\
@@ -121,7 +121,7 @@ fn inline_trap_handler_with_match_and_continuation() {
 fn inline_trap_handler_diverges_with_return() {
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n    RETURN 99\n  END TRAP\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n    RETURN 99\n  END TRAP\n\
                RETURN n\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",

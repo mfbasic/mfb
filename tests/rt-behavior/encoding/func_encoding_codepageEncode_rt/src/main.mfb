@@ -25,7 +25,7 @@ FUNC roundTrip(cp AS encoding::Codepage, b AS Integer) AS Integer
   IF len(back) <> 1 THEN
     RETURN -1
   END IF
-  IF toInt(collections::get(back, 0)) <> b THEN
+  IF toInteger(collections::get(back, 0)) <> b THEN
     RETURN -1
   END IF
   RETURN 1

@@ -35,7 +35,7 @@ END FUNC
 ' The byte at `i`, or -1 past the end.
 PUBLIC FUNC byteAt(bytes AS List OF Byte, i AS Integer) AS Integer
   IF i < 0 OR i >= len(bytes) THEN RETURN -1
-  RETURN toInt(collections::get(bytes, i))
+  RETURN toInteger(collections::get(bytes, i))
 END FUNC
 
 ' TRUE for a UTF-8 continuation byte (10xxxxxx).

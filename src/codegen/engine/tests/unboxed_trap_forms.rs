@@ -31,7 +31,7 @@ const INTEGER_PAYLOAD: &str = "\
 IMPORT io
 
 FUNC main() AS Integer
-  LET r = toInt(\"12x\") TRAP(e)
+  LET r = toInteger(\"12x\") TRAP(e)
     io::print(\"trapped\")
     RETURN 1
   END TRAP

@@ -25,7 +25,7 @@ FUNC __json_numberEnd(bytes AS List OF Byte, index AS Integer) AS Integer
   MUT code AS Integer = 0
   LET n AS Integer = len(bytes)
   WHILE finished = FALSE AND at < n
-    code = toInt(collections::get(bytes, at))
+    code = toInteger(collections::get(bytes, at))
     IF code = 44 THEN
       finished = TRUE
     ELSEIF code = 93 THEN

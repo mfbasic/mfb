@@ -44,7 +44,7 @@ FUNC __http_percentEncodeTarget(s AS String) AS String
       i = i + 1
     ELSE
       FOR EACH b IN strings::toBytes(c)
-        LET v AS Integer = toInt(b)
+        LET v AS Integer = toInteger(b)
         IF v = 32 OR v = 127 OR v >= 128 THEN
           out = out & __http_percentByteEncode(v)
         ELSE

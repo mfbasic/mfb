@@ -1,7 +1,7 @@
 //! The built-in `general` package — the **unqualified global** builtins.
 //!
 //! These are the bare-name builtins available in every program without an `IMPORT`:
-//! `error`, `len`, `typeName`, the numeric conversions (`toString`/`toInt`/`toFloat`/
+//! `error`, `len`, `typeName`, the numeric conversions (`toString`/`toInteger`/`toFloat`/
 //! `toFixed`/`toByte`/`toMoney`/`toScalar`), and the predicates (`isNumeric`/`isEven`/
 //! …/`isNotEmpty`). They are written as bare names (`len(xs)`), never
 //! `general::len`, and there is no writable `IMPORT general`.
@@ -58,7 +58,7 @@ mod func_len;
 mod func_to_byte;
 mod func_to_fixed;
 mod func_to_float;
-mod func_to_int;
+mod func_to_integer;
 mod func_to_money;
 mod func_to_scalar;
 mod func_to_string;
@@ -68,7 +68,7 @@ const ERROR: &str = "error";
 const LEN: &str = "len";
 const TYPE_NAME: &str = "typeName";
 const TO_STRING: &str = "toString";
-const TO_INT: &str = "toInt";
+pub(crate) const TO_INTEGER: &str = "toInteger";
 const TO_FLOAT: &str = "toFloat";
 const TO_FIXED: &str = "toFixed";
 const TO_BYTE: &str = "toByte";
@@ -116,7 +116,7 @@ pub(crate) fn is_general_call(name: &str) -> bool {
             | LEN
             | TYPE_NAME
             | TO_STRING
-            | TO_INT
+            | TO_INTEGER
             | TO_FLOAT
             | TO_FIXED
             | TO_BYTE
@@ -156,7 +156,7 @@ pub(crate) fn reserved_builtin_name(name: &str) -> bool {
 pub(crate) fn override_result_type(name: &str) -> Option<&'static str> {
     match name {
         TO_STRING | TYPE_NAME => Some("String"),
-        LEN | TO_INT => Some("Integer"),
+        LEN | TO_INTEGER => Some("Integer"),
         TO_FLOAT => Some("Float"),
         TO_FIXED => Some("Fixed"),
         TO_BYTE => Some("Byte"),
@@ -174,7 +174,7 @@ pub(crate) fn call_param_names(name: &str) -> Option<&'static [&'static [&'stati
         LEN => Some(&[&["value"]]),
         TYPE_NAME => Some(&[&["value"]]),
         TO_STRING => Some(&[&["value"], &["precision", "decimals"]]),
-        TO_INT => Some(&[&["value", "text"], &["base"]]),
+        TO_INTEGER => Some(&[&["value", "text"], &["base"]]),
         TO_FLOAT => Some(&[&["value"]]),
         TO_FIXED => Some(&[&["value"]]),
         TO_BYTE => Some(&[&["value"]]),
@@ -423,7 +423,7 @@ fn signature(name: &str) -> Option<Signature> {
             },
             || ParameterType::String,
         ),
-        TO_INT => (
+        TO_INTEGER => (
             const {
                 &[
                     first(&[Accepts::String, Accepts::Integer]),
@@ -552,7 +552,7 @@ pub(crate) fn resolve_return_type(
 /// `ReturnType::Fixed`/`Custom` split), consumed by `term_return_type`.
 pub(crate) fn nominal_return_type(name: &str) -> Option<ParameterType> {
     match name {
-        TO_INT => Some(ParameterType::Integer),
+        TO_INTEGER => Some(ParameterType::Integer),
         TO_FLOAT => Some(ParameterType::Float),
         TO_FIXED => Some(ParameterType::Fixed),
         TO_BYTE => Some(ParameterType::Byte),
@@ -577,7 +577,7 @@ pub(crate) fn arity(name: &str) -> Option<(usize, usize)> {
 
 /// Resolve a general call against its [`signature`] (`error` keeps its exact
 /// `(Integer, String)` arm). `kinds` (plan-140-A) tells an enum from any other
-/// declared type: `toInt` (plan-140-B) and `toString` (plan-140-C) accept any enum.
+/// declared type: `toInteger` (plan-140-B) and `toString` (plan-140-C) accept any enum.
 pub(crate) fn resolve_call(
     name: &str,
     arg_types: &[ParameterType],
@@ -704,7 +704,7 @@ const INTRO: &str = "The always-available global builtins (no `IMPORT` required)
 const DESC: &str =
     "The `general` builtins are the unqualified global functions available in every \
 program without an `IMPORT`: `error`, `len`, `typeName`, the numeric conversions \
-(`toString`/`toInt`/`toFloat`/`toFixed`/`toByte`/`toMoney`/`toScalar`), and the \
+(`toString`/`toInteger`/`toFloat`/`toFixed`/`toByte`/`toMoney`/`toScalar`), and the \
 predicates (`isNumeric`/`isEven`/…/`isNotEmpty`). They are written as bare names and \
 have no `general::` spelling.
 
@@ -712,7 +712,7 @@ Each conversion accepts several source types, and its page lists every form. \
 `toString` takes `Integer`, `Float`, `Fixed`, `Money`, `Boolean`, `String`, `Byte`, \
 `Scalar`, `AttributedString`, `List OF Byte`, or an enum (`Float`, `Fixed` and `Money` \
 also take an optional `Byte` second argument). \
-`toInt` takes `String` (with an optional `Integer` base), `Byte`, `Float`, `Fixed`, \
+`toInteger` takes `String` (with an optional `Integer` base), `Byte`, `Float`, `Fixed`, \
 `Money`, `Scalar`, or an enum. `toFloat` takes `String`, `Integer`, `Fixed`, or `Money`; \
 `toFixed` takes `String`, `Integer`, `Float`, or `Money`. `toByte` takes `Integer`, \
 `Money`, or `Scalar`. `toMoney` takes `String`, `Integer`, `Float`, `Fixed`, or \
@@ -734,7 +734,7 @@ pub(crate) fn register(r: &mut Registry) {
 
     // Conversions.
     func_to_string::register(&mut pkg);
-    func_to_int::register(&mut pkg);
+    func_to_integer::register(&mut pkg);
     func_to_float::register(&mut pkg);
     func_to_fixed::register(&mut pkg);
     func_to_byte::register(&mut pkg);

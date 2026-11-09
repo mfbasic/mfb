@@ -3,7 +3,7 @@ IMPORT io
 
 ' bug-486: `toString(List OF Byte)` decodes UTF-8 and raises ErrEncoding
 ' (7-702-0004) on invalid bytes, so an inline TRAP on it must catch — exactly as
-' one on the sibling conversion `toInt` does. It is the ONE `toString` overload
+' one on the sibling conversion `toInteger` does. It is the ONE `toString` overload
 ' that can fail; every other one stays provably infallible and keeps warning
 ' TYPE_INLINE_TRAP_DEAD_HANDLER (shape F below, and the sibling fixture
 ' `inline-trap-infallible-builtin-valid`).

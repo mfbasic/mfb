@@ -5,7 +5,7 @@ IMPORT io
 IMPORT thread
 
 FUNC wait(text AS String) AS Integer
-  RETURN toInt(text)
+  RETURN toInteger(text)
 END FUNC
 
 ISOLATED FUNC worker(t AS ThreadWorker OF String RES fs::File TO Integer, seed AS String) AS Integer

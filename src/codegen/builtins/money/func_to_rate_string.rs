@@ -33,7 +33,7 @@ r#"FUNC __money_toRateString(text AS String) AS Rate
   MUT fraction AS Integer = 0
   MUT d AS Integer = 0
   FOR EACH b IN strings::toBytes(text)
-    d = toInt(b)
+    d = toInteger(b)
     IF first AND d = 45 THEN
       negative = TRUE
     ELSEIF d = 46 AND NOT point AND wholeDigits > 0 THEN

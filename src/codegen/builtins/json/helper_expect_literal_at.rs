@@ -18,8 +18,8 @@ FUNC __json_expectLiteralAt(bytes AS List OF Byte, index AS Integer, literal AS 
     IF at >= len(bytes) THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
-    LET actual AS Integer = toInt(collections::get(bytes, at))
-    LET expected AS Integer = toInt(collections::get(literal, off))
+    LET actual AS Integer = toInteger(collections::get(bytes, at))
+    LET expected AS Integer = toInteger(collections::get(literal, off))
     IF actual <> expected THEN
       FAIL error(77050003, "invalid JSON format")
     END IF

@@ -1,5 +1,5 @@
 ' plan-41-D Phase 1: Scalar conversions — toScalar(Integer/String/Byte),
-' toInt(Scalar), toByte(Scalar), toString(Scalar) (UTF-8 encode across all four
+' toInteger(Scalar), toByte(Scalar), toString(Scalar) (UTF-8 encode across all four
 ' byte lengths), plus the fallible traps (surrogate/range/empty/multi-scalar).
 IMPORT io
 
@@ -7,21 +7,21 @@ FUNC scInt(n AS Integer) AS Integer
   LET s = toScalar(n) TRAP(err)
     RETURN err.code
   END TRAP
-  RETURN toInt(s)
+  RETURN toInteger(s)
 END FUNC
 
 FUNC scStr(s AS String) AS Integer
   LET sc = toScalar(s) TRAP(err)
     RETURN err.code
   END TRAP
-  RETURN toInt(sc)
+  RETURN toInteger(sc)
 END FUNC
 
 FUNC main() AS Integer
-  ' toScalar(Integer) valid + toInt round-trip
+  ' toScalar(Integer) valid + toInteger round-trip
   io::print("int65=" & toString(scInt(65)))
   ' toScalar(Byte) infallible
-  io::print("byte=" & toString(toInt(toScalar(toByte(122)))))
+  io::print("byte=" & toString(toInteger(toScalar(toByte(122)))))
   ' toScalar(String) single scalar
   io::print("str=" & toString(scStr("中")))
   ' toString(Scalar) UTF-8 encode: 1/2/3/4-byte

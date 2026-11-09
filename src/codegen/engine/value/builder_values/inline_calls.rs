@@ -85,12 +85,12 @@ impl CodeBuilder<'_> {
         self.materialize_current_result(success_type, "checked".to_string(), false, raw_success)
     }
 
-    /// Lower an inline conversion built-in (`toInt`/`toFloat`/`toFixed`/`toByte`/
+    /// Lower an inline conversion built-in (`toInteger`/`toFloat`/`toFixed`/`toByte`/
     /// `toMoney`/`toScalar`) for an inline `TRAP`: emit the normal inline
     /// conversion but capture its error return (which would otherwise
     /// auto-propagate) so the raw `Result` is left in the standard registers, then
     /// materialize it as a value. `None` when `target` over `args` is not one of
-    /// those conversions (every one takes a single argument; `toInt` also takes a
+    /// those conversions (every one takes a single argument; `toInteger` also takes a
     /// base) — the caller goes on to its other inline-`TRAP` lowerings.
     pub(super) fn lower_inline_conversion_raw(
         &mut self,
@@ -99,7 +99,9 @@ impl CodeBuilder<'_> {
     ) -> Option<Result<ValueResult, String>> {
         let convert: fn(&mut Self, &[NirValue]) -> Result<ValueResult, String> =
             match (target, args.len()) {
-                ("toInt", 1 | 2) => |builder, args| builder.lower_to_int(args),
+                (crate::codegen::builtins::general::TO_INTEGER, 1 | 2) => {
+                    |builder, args| builder.lower_to_int(args)
+                }
                 ("toFloat", 1) => |builder, args| builder.lower_to_float(&args[0]),
                 ("toFixed", 1) => |builder, args| builder.lower_to_fixed(&args[0]),
                 ("toByte", 1) => |builder, args| builder.lower_to_byte(&args[0]),
@@ -132,7 +134,7 @@ impl CodeBuilder<'_> {
             RESULT_OK_TAG,
         ));
         self.emit(abi::label(&capture));
-        // bug-566: `toInt`/`toFloat`/`toByte`/`toMoney`/`toScalar` produce scalars,
+        // bug-566: `toInteger`/`toFloat`/`toByte`/`toMoney`/`toScalar` produce scalars,
         // for which `result_payload_is_block` is false and nothing is emitted.
         // `toFixed` produces a `Fixed`, also a scalar. No conversion here allocates
         // a block, so there is none to own.
@@ -468,7 +470,7 @@ impl CodeBuilder<'_> {
     /// member proven total, which has an `abi_inline` body by construction
     /// (`totality_proof::inline_member_is_proven_total` asks exactly that), and
     /// the bare `len` and `typeName` (`RAISE_CHECKED_GENERAL_TOTAL`). `toString`
-    /// is not in it (it can raise `ErrOutOfMemory`, bug-807), and the `toInt`
+    /// is not in it (it can raise `ErrOutOfMemory`, bug-807), and the `toInteger`
     /// enum grant needs a kind oracle the caller does not pass (`NoTypeKinds`).
     /// Each yields a single-register value, so one success shape covers them all.
     /// Shared only by

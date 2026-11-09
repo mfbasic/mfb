@@ -198,7 +198,7 @@ END FUNC
 ' rather than failing lets every scanner write one bounds-free loop condition.
 PUBLIC FUNC byteAt(bytes AS List OF Byte, i AS Integer) AS Integer
   IF i < 0 OR i >= len(bytes) THEN RETURN -1
-  RETURN toInt(collections::get(bytes, i))
+  RETURN toInteger(collections::get(bytes, i))
 END FUNC
 
 ' The text of bytes [from, stop). Every slice this package takes is bounded by an

@@ -93,7 +93,7 @@ TESTING
         expectInteger(len(fromFile), count)
         expectEqual(sameBytes(fromFile, fromMemory), TRUE)
         ' and the bytes are the ones actually at that offset
-        expectInteger(toInt(collections::get(fromFile, 0)), offset)
+        expectInteger(toInteger(collections::get(fromFile, 0)), offset)
       NEXT
       fs::close(f)
     END TCASE

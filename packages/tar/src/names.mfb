@@ -24,7 +24,7 @@ PUBLIC FUNC isSafeEntryName(name AS String) AS Boolean
     RETURN FALSE
   END IF
   FOR EACH scalar IN strings::toScalars(name)
-    IF toInt(scalar) = 0 THEN
+    IF toInteger(scalar) = 0 THEN
       RETURN FALSE
     END IF
   NEXT
@@ -45,7 +45,7 @@ PRIVATE FUNC looksLikeDrive(name AS String) AS Boolean
   IF len(scalars) < 2 THEN
     RETURN FALSE
   END IF
-  IF toInt(collections::get(scalars, 1)) <> 58 THEN
+  IF toInteger(collections::get(scalars, 1)) <> 58 THEN
     RETURN FALSE
   END IF
   RETURN strings::isLetter(collections::get(scalars, 0))

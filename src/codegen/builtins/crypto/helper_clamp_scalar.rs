@@ -10,8 +10,8 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"FUNC __crypto_clampScalar(a AS List OF Byte) AS List OF Byte
   MUT r AS List OF Byte = a
-  r = collections::set(r, 0, toByte(bits::band(toInt(collections::get(r, 0)), 248)))
-  LET hi AS Integer = bits::bor(bits::band(toInt(collections::get(r, 31)), 127), 64)
+  r = collections::set(r, 0, toByte(bits::band(toInteger(collections::get(r, 0)), 248)))
+  LET hi AS Integer = bits::bor(bits::band(toInteger(collections::get(r, 31)), 127), 64)
   r = collections::set(r, 31, toByte(hi))
   RETURN r
 END FUNC"#;

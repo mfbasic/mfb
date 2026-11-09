@@ -19,13 +19,13 @@ FUNC __encoding_percentDecodeBytes(text AS String, plusSpace AS Boolean) AS Stri
   MUT hi AS Integer = 0
   MUT lo AS Integer = 0
   WHILE i < n
-    c = toInt(collections::get(data, i))
+    c = toInteger(collections::get(data, i))
     IF c = 37 THEN
       IF i + 2 >= n THEN
         FAIL error(77050003, "truncated percent escape")
       END IF
-      hi = __encoding_hexValue(toInt(collections::get(data, i + 1)))
-      lo = __encoding_hexValue(toInt(collections::get(data, i + 2)))
+      hi = __encoding_hexValue(toInteger(collections::get(data, i + 1)))
+      lo = __encoding_hexValue(toInteger(collections::get(data, i + 2)))
       IF hi < 0 OR lo < 0 THEN
         FAIL error(77050003, "invalid percent escape")
       END IF

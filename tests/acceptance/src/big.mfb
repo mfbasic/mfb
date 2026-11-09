@@ -62,7 +62,7 @@ TESTING
         expectString(big::toString(big::fromBytes(le, FALSE)), "197121")
         expectString(big::toString(big::fromBytes(be, FALSE, big::Endian.Big)), "197121")
         expectInteger(len(big::toBytes(big::fromBytes(le, FALSE), big::Endian.Big)), 3)
-        expectInteger(toInt(collections::get(big::toBytes(big::fromBytes(le, FALSE), big::Endian.Big), 0)), 3)
+        expectInteger(toInteger(collections::get(big::toBytes(big::fromBytes(le, FALSE), big::Endian.Big), 0)), 3)
       END TCASE
       TCASE "a MUT big::Int with no initializer is zero"
         MUT x AS big::Int

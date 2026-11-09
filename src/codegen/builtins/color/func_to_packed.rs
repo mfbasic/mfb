@@ -71,8 +71,8 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __color_toPacked(base AS Color) AS Integer
-  LET high AS Integer = bits::bor(bits::sl(toInt(base.alpha), 24), bits::sl(toInt(base.red), 16))
-  LET low AS Integer = bits::bor(bits::sl(toInt(base.green), 8), toInt(base.blue))
+  LET high AS Integer = bits::bor(bits::sl(toInteger(base.alpha), 24), bits::sl(toInteger(base.red), 16))
+  LET low AS Integer = bits::bor(bits::sl(toInteger(base.green), 8), toInteger(base.blue))
   RETURN bits::bor(high, low)
 END FUNC"#;
 

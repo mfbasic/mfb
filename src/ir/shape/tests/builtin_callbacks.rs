@@ -189,7 +189,7 @@ fn no_general_builtin_is_a_callback_member() {
         "len",
         "typeName",
         "toString",
-        "toInt",
+        "toInteger",
         "toFloat",
         "toFixed",
         "toByte",

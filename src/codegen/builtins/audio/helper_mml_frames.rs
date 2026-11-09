@@ -14,7 +14,7 @@ FUNC __audio_mmlFrames(tempo AS Integer, lengthN AS Integer, dots AS Integer) AS
   LET wholeSeconds AS Float = (60.0 / toFloat(tempo)) * 4.0
   LET base AS Float = wholeSeconds / toFloat(lengthN)
   LET dotFactor AS Float = 2.0 - math::pow(0.5, toFloat(dots))
-  RETURN toInt(base * dotFactor * 48000.0)
+  RETURN toInteger(base * dotFactor * 48000.0)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

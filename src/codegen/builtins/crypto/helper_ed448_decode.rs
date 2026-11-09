@@ -25,7 +25,7 @@ FUNC __crypto_ed448Decode(b AS List OF Byte) AS List OF Integer
   IF len(b) <> 57 THEN
     RETURN __crypto_zeroLimbs(49)
   END IF
-  IF bits::band(toInt(collections::get(b, 56)), 127) <> 0 THEN
+  IF bits::band(toInteger(collections::get(b, 56)), 127) <> 0 THEN
     RETURN __crypto_zeroLimbs(49)
   END IF
   LET yb AS List OF Byte = collections::mid(b, 0, 56)
@@ -33,7 +33,7 @@ FUNC __crypto_ed448Decode(b AS List OF Byte) AS List OF Integer
   IF __crypto_constantTimeEqual(__crypto_gf448Pack(y), yb) = FALSE THEN
     RETURN __crypto_zeroLimbs(49)
   END IF
-  LET x0 AS Integer = bits::sr(toInt(collections::get(b, 56)), 7)
+  LET x0 AS Integer = bits::sr(toInteger(collections::get(b, 56)), 7)
   LET zero AS List OF Integer = __crypto_gf448Zero()
   LET one AS List OF Integer = __crypto_gf448One()
   LET y2 AS List OF Integer = __crypto_gf448Mul(y, y)
@@ -52,7 +52,7 @@ FUNC __crypto_ed448Decode(b AS List OF Byte) AS List OF Integer
   IF xZero AND x0 = 1 THEN
     RETURN __crypto_zeroLimbs(49)
   END IF
-  IF bits::band(toInt(collections::get(xb, 0)), 1) <> x0 THEN
+  IF bits::band(toInteger(collections::get(xb, 0)), 1) <> x0 THEN
     x = __crypto_gf448Sub(zero, x)
   END IF
   IF xZero OR __crypto_isAllZero(__crypto_gf448Pack(y)) THEN

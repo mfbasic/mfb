@@ -83,7 +83,7 @@ END FUNC
 FUNC sumItems(xs AS List OF Item) AS Integer
   MUT h AS Integer = 0
   FOR EACH it IN xs
-    h = (h * 31 + it.id + toInt(it.score * 4.0)) MOD 1000000007
+    h = (h * 31 + it.id + toInteger(it.score * 4.0)) MOD 1000000007
   NEXT
   RETURN h
 END FUNC
@@ -91,7 +91,7 @@ END FUNC
 FUNC sumBodies(xs AS List OF Body) AS Integer
   MUT h AS Integer = 0
   FOR EACH b IN xs
-    h = (h * 31 + toInt(b.x * 1000.0) + toInt(b.vx * 1000.0)) MOD 1000000007
+    h = (h * 31 + toInteger(b.x * 1000.0) + toInteger(b.vx * 1000.0)) MOD 1000000007
   NEXT
   RETURN h
 END FUNC
@@ -99,7 +99,7 @@ END FUNC
 FUNC sumVBodies(xs AS List OF VBody) AS Integer
   MUT h AS Integer = 0
   FOR EACH b IN xs
-    h = (h * 31 + toInt(b.pos.x * 1000.0) + toInt(b.vel.x * 1000.0)) MOD 1000000007
+    h = (h * 31 + toInteger(b.pos.x * 1000.0) + toInteger(b.vel.x * 1000.0)) MOD 1000000007
   NEXT
   RETURN h
 END FUNC

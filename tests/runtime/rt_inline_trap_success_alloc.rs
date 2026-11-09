@@ -106,7 +106,7 @@ const SHAPES: &[Shape] = &[
         name: "checked_chain",
         type_: "Scalar",
         expr: "toScalar(65 + (i MOD d))",
-        use_: "toInt(v)",
+        use_: "toInteger(v)",
         fail: "d = 0",
         failing_expr: None,
         recover: "toScalar(66)",
@@ -132,7 +132,7 @@ const SHAPES: &[Shape] = &[
     Shape {
         name: "parse",
         type_: "Integer",
-        expr: "toInt(t)",
+        expr: "toInteger(t)",
         use_: "v",
         fail: "t = \"zz\"",
         failing_expr: None,
@@ -160,7 +160,7 @@ const SHAPES: &[Shape] = &[
         name: "float_root",
         type_: "Float",
         expr: "userFl(x) * f",
-        use_: "toInt(v)",
+        use_: "toInteger(v)",
         fail: "f = 1.0e308",
         failing_expr: None,
         recover: "0.0",
@@ -258,7 +258,7 @@ fn success_source(trapped: bool) -> String {
         "FUNC s_discard(n AS Integer) AS Integer\n  FOR i = 1 TO n\n{discard}  NEXT\n  RETURN n\nEND FUNC\n\n"
     ));
     out.push_str(
-        "FUNC main AS Integer\n  LET a AS List OF String = os::args()\n  LET which AS String = collections::get(a, 0)\n  LET n AS Integer = toInt(collections::get(a, 1))\n  MUT r AS Integer = 0\n",
+        "FUNC main AS Integer\n  LET a AS List OF String = os::args()\n  LET which AS String = collections::get(a, 0)\n  LET n AS Integer = toInteger(collections::get(a, 1))\n  MUT r AS Integer = 0\n",
     );
     for name in SHAPES.iter().map(|s| s.name).chain(["discard"]) {
         out.push_str(&format!(

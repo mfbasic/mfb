@@ -55,14 +55,14 @@ FUNC main() AS Integer
   useS(toString(fx, prec))
   useS(toString(mo, prec))
 
-  ' toInt — String, String+base, Byte, Scalar, Float, Fixed, Money
-  useI(toInt("123"))
-  useI(toInt("ff", 16))
-  useI(toInt(by))
-  useI(toInt(sc))
-  useI(toInt(fl))
-  useI(toInt(fx))
-  useI(toInt(mo))
+  ' toInteger — String, String+base, Byte, Scalar, Float, Fixed, Money
+  useI(toInteger("123"))
+  useI(toInteger("ff", 16))
+  useI(toInteger(by))
+  useI(toInteger(sc))
+  useI(toInteger(fl))
+  useI(toInteger(fx))
+  useI(toInteger(mo))
 
   ' toFloat — String, Integer, Fixed, Money
   useS(toString(toFloat("1.5")))

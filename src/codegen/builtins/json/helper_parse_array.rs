@@ -13,7 +13,7 @@ r#"FUNC __json_parseArray(bytes AS List OF Byte, index AS Integer, depth AS Inte
   IF nextIndex >= len(bytes) THEN
     FAIL error(77050003, "invalid JSON format")
   END IF
-  IF toInt(collections::get(bytes, nextIndex)) = 93 THEN
+  IF toInteger(collections::get(bytes, nextIndex)) = 93 THEN
     LET emptyItems AS List OF Json = []
     LET value AS Json = JsonArr[emptyItems]
     RETURN __json_Node[value, nextIndex + 1]

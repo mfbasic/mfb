@@ -21,7 +21,7 @@ IMPORT strings
 IMPORT os
 
 FUNC main() AS Nothing
-  LET n AS Integer = toInt(os::getEnv("N"))
+  LET n AS Integer = toInteger(os::getEnv("N"))
   LET text AS String = os::getEnv("TEXT")
   LET scalars AS List OF Scalar = strings::toScalars(text)
   MUT total AS Integer = 0

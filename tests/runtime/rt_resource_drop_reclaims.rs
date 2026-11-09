@@ -105,7 +105,7 @@ FUNC dir() AS String
 END FUNC
 
 FUNC count() AS Integer
-  RETURN toInt(os::getEnv("N"))
+  RETURN toInteger(os::getEnv("N"))
 END FUNC
 
 ' A write handle with a live 4 KiB output buffer.

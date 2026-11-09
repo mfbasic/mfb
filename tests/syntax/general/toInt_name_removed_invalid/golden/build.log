@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/general/toInt_name_removed_invalid
+   5 | 
+   6 | FUNC main AS Integer
+   7 |   io::print(toString(toInt("42")))
+     | ^
+tests/syntax/general/toInt_name_removed_invalid/src/main.mfb:7 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
+               Callable `toInt` is not a top-level function.
+   6 | FUNC main AS Integer
+   7 |   io::print(toString(toInt("42")))
+   8 |   io::print(toString(toInt("ff", 16)))
+     | ^
+tests/syntax/general/toInt_name_removed_invalid/src/main.mfb:8 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
+               Callable `toInt` is not a top-level function.
+   7 |   io::print(toString(toInt("42")))
+   8 |   io::print(toString(toInt("ff", 16)))
+   9 |   io::print(toString(toInt(1.9)))
+     | ^
+tests/syntax/general/toInt_name_removed_invalid/src/main.mfb:9 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
+               Callable `toInt` is not a top-level function.
+[exit 1]

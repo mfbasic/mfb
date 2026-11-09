@@ -442,7 +442,7 @@ TESTING
         expectInteger(strings::graphemesCount(a), 11)
         expectInteger(len(strings::toScalars(a)), 11)
         expectInteger(len(strings::toBytes(a)), 11)
-        expectInteger(toInt(collections::get(strings::toBytes(a), 0)), 104)
+        expectInteger(toInteger(collections::get(strings::toBytes(a), 0)), 104)
       END TCASE
       TCASE "predicates"
         LET a AS AttributedString = astrings::addAttribute(astrings::fromString("hello world"), 0, 4, astrings::bold())

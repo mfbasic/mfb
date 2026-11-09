@@ -442,7 +442,7 @@ fn match_on_fallible_call_uses_ok_error_and_is_ok_flag() {
     // `Result OF …` cannot be named in source, so a direct call scrutinee is
     // the only way to reach this path.
     let src = "FUNC parse(s AS String) AS Integer\n\
-               MATCH toInt(s)\n\
+               MATCH toInteger(s)\n\
                  CASE Ok(v)\n      RETURN v\n\
                  CASE Error(e)\n      RETURN 0\n\
                END MATCH\n\

@@ -110,8 +110,8 @@ END FUNC
 ' second scaling, so the pair resolves a coordinate to 2^-46 px.
 FUNC __canvas_hashFloat(acc AS Integer, value AS Float) AS Integer
   LET scaled AS Float = value * 65536.0
-  LET whole AS Integer = toInt(scaled)
-  RETURN __canvas_hashStep(__canvas_hashStep(acc, whole), toInt((scaled - toFloat(whole)) * 1073741824.0))
+  LET whole AS Integer = toInteger(scaled)
+  RETURN __canvas_hashStep(__canvas_hashStep(acc, whole), toInteger((scaled - toFloat(whole)) * 1073741824.0))
 END FUNC"#;
 
 /// Probe by hash, and on a miss generate and insert.
@@ -369,7 +369,7 @@ FUNC __canvas_geometryOf(item AS DrawItem, geo AS Integer, draw AS Integer) AS I
     CASE PolyLine(pl)
       LET moved AS PolyLine = __canvas_polylinePlaced(pl)
       header = __canvas_polylineHeader(moved)
-      IF toInt(collections::getOr(header, 0, 0.0)) = __CANVAS_GEO_POLYLINE THEN
+      IF toInteger(collections::getOr(header, 0, 0.0)) = __CANVAS_GEO_POLYLINE THEN
         tail = __canvas_polylineTail(moved)
         header = __canvas_withDashes(__canvas_withJoins(header, __canvas_polylineJoins(moved), __canvas_joinReach(__canvas_polylineHalf(moved), moved.paint)), __canvas_polylineDashes(moved), moved.paint)
       END IF
@@ -472,7 +472,7 @@ END FUNC
 FUNC __canvas_hashPaintGeometry(acc AS Integer, paint AS Paint, transform AS Transform) AS Integer
   MUT h AS Integer = acc
   MUT strokeZero AS Integer = 0
-  IF toInt(paint.stroke.alpha) <= 0 THEN
+  IF toInteger(paint.stroke.alpha) <= 0 THEN
     strokeZero = 1
   END IF
   h = __canvas_hashFloat(__canvas_hashStep(h, strokeZero), paint.strokeWidth)
@@ -539,8 +539,8 @@ END FUNC
 FUNC __canvas_hashPaintAppearance(acc AS Integer, paint AS Paint) AS Integer
   MUT h AS Integer = acc
   ' Each colour's four channels (0-255 each) as one packed value: one step, not four.
-  h = __canvas_hashStep(h, ((toInt(paint.fill.red) * 256 + toInt(paint.fill.green)) * 256 + toInt(paint.fill.blue)) * 256 + toInt(paint.fill.alpha))
-  h = __canvas_hashStep(h, ((toInt(paint.stroke.red) * 256 + toInt(paint.stroke.green)) * 256 + toInt(paint.stroke.blue)) * 256 + toInt(paint.stroke.alpha))
+  h = __canvas_hashStep(h, ((toInteger(paint.fill.red) * 256 + toInteger(paint.fill.green)) * 256 + toInteger(paint.fill.blue)) * 256 + toInteger(paint.fill.alpha))
+  h = __canvas_hashStep(h, ((toInteger(paint.stroke.red) * 256 + toInteger(paint.stroke.green)) * 256 + toInteger(paint.stroke.blue)) * 256 + toInteger(paint.stroke.alpha))
   MUT blend AS Integer = 0
   IF paint.blend = BlendMode.Multiply THEN
     blend = 1
@@ -571,7 +571,7 @@ FUNC __canvas_hashPaintAppearance(acc AS Integer, paint AS Paint) AS Integer
     h = __canvas_hashStep(h, stopCount)
     FOR EACH stop IN paint.gradient.stops
       h = __canvas_hashFloat(h, stop.offset)
-      h = __canvas_hashStep(h, ((toInt(stop.color.red) * 256 + toInt(stop.color.green)) * 256 + toInt(stop.color.blue)) * 256 + toInt(stop.color.alpha))
+      h = __canvas_hashStep(h, ((toInteger(stop.color.red) * 256 + toInteger(stop.color.green)) * 256 + toInteger(stop.color.blue)) * 256 + toInteger(stop.color.alpha))
     NEXT
     ' plan-163-D: the spread, then the transform, the focal offset and the focal radius.
     ' (The stroke apply is the geometry lane's.)
@@ -621,7 +621,7 @@ END FUNC
 FUNC __canvas_textGeoHash(t AS Text) AS Integer
   ' The font id is a resource HANDLE -- an address -- and must be folded in as the
   ' integer it is, never through `__canvas_hashFloat`, whose `value * 65536.0`
-  ' overflows `toInt` for a 48-bit address. `__canvas_hashStep` reduces it first.
+  ' overflows `toInteger` for a 48-bit address. `__canvas_hashStep` reduces it first.
   MUT h AS Integer = __canvas_hashStart(7)
   h = __canvas_hashFloat(__canvas_hashFloat(__canvas_hashFloat(h, t.position.x), t.position.y), t.fontSize)
   ' Every font, in order, after their count: `[a, b]` and `[b, a]` draw different
@@ -764,7 +764,7 @@ FUNC __canvas_hashItem(item AS DrawItem) AS Integer
       NEXT
       h = __canvas_hashStep(h, len(pl.colors))
       FOR EACH c IN pl.colors
-        h = __canvas_hashStep(h, ((toInt(c.red) * 256 + toInt(c.green)) * 256 + toInt(c.blue)) * 256 + toInt(c.alpha))
+        h = __canvas_hashStep(h, ((toInteger(c.red) * 256 + toInteger(c.green)) * 256 + toInteger(c.blue)) * 256 + toInteger(c.alpha))
       NEXT
       RETURN __canvas_hashPaint(h, pl.paint, pl.transform)
     ' plan-164-A. Both hashed natively, like a PolyLine; the arms fold the same fields,

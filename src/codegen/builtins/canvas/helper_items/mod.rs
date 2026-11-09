@@ -57,7 +57,7 @@ r#"FUNC __canvas_strokeHalf(paint AS Paint) AS Float
   ' stroke colour, whose alpha is only the tint's strength -- so a zero-alpha stroke
   ' still strokes, in the plain ramp.
   LET ramped AS Boolean = len(paint.gradient.stops) >= 2 AND paint.gradient.strokeApply = GradientApply.FillAndStroke
-  IF toInt(paint.stroke.alpha) <= 0 AND NOT ramped THEN
+  IF toInteger(paint.stroke.alpha) <= 0 AND NOT ramped THEN
     RETURN 0.0 - 1.0
   END IF
   IF paint.strokeWidth <= 0.0 THEN

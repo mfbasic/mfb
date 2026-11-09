@@ -18,7 +18,7 @@ FUNC __crypto_gcmGctr(roundKeys AS List OF Byte, ctr AS List OF Byte, data AS Li
     LET ks AS List OF Byte = __crypto_aesEncryptBlock(roundKeys, counter)
     MUT j AS Integer = 0
     WHILE j < 16 AND (offset + j) < n
-      LET v AS Integer = bits::bxor(toInt(collections::get(data, offset + j)), toInt(collections::get(ks, j)))
+      LET v AS Integer = bits::bxor(toInteger(collections::get(data, offset + j)), toInteger(collections::get(ks, j)))
       out = collections::append(out, toByte(v))
       j = j + 1
     END WHILE

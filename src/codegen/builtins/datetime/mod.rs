@@ -43,7 +43,7 @@ All public types are flat, copyable value records and enums — `datetime::Insta
 `datetime::Duration`, `datetime::Date`, `datetime::Time`, `datetime::Zone`, `datetime::DateTime`, and the enums `datetime::ZoneKind`,
 `datetime::Weekday`, and `datetime::Month`. No function returns or accepts
 `datetime::Month`; date fields and arguments are month numbers `1..12`. Convert
-with `toInt(datetime::Month.March) + 1` (ordinals start at `0`), or use
+with `toInteger(datetime::Month.March) + 1` (ordinals start at `0`), or use
 `toString(member)` for the English name. There are no resources and no hidden global state, and the
 types are always written package-qualified (`datetime::Instant`, `datetime::Date`, …); a bare
 `Instant` is `SYMBOL_UNKNOWN_TYPE`. The constructors and arithmetic
@@ -226,7 +226,7 @@ pub(crate) fn register(r: &mut Registry) {
             RecordProp {
                 name: "kind",
                 ty: ParameterType::Integer,
-                description: "Which kind of zone this is: `datetime::ZoneKind.Utc`, `datetime::ZoneKind.FixedOffset`, or `datetime::ZoneKind.Local` for a zone from the constructors. The field is a plain `Integer`, so it cannot be compared to the enum member directly: compare it with `toInt(datetime::ZoneKind.Local)` (`0` Utc, `1` FixedOffset, `2` Local).",
+                description: "Which kind of zone this is: `datetime::ZoneKind.Utc`, `datetime::ZoneKind.FixedOffset`, or `datetime::ZoneKind.Local` for a zone from the constructors. The field is a plain `Integer`, so it cannot be compared to the enum member directly: compare it with `toInteger(datetime::ZoneKind.Local)` (`0` Utc, `1` FixedOffset, `2` Local).",
             },
             RecordProp {
                 name: "label",

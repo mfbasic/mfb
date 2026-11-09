@@ -1,4 +1,4 @@
-//! plan-176-U: the `toInt` conversion and its fixed/money/float/string helpers. The other
+//! plan-176-U: the `toInteger` conversion and its fixed/money/float/string helpers. The other
 //! conversions live in `engine/convert/builder_conversions/mod.rs`.
 
 use super::*;
@@ -14,7 +14,7 @@ impl CodeBuilder<'_> {
         // A `d`-native float's bits are read by the conversion, so materialize it
         // into a GPR first (plan-01 float-dnative). Identity for other types.
         let value = self.materialize_float(value)?;
-        // `toInt(value)` with a `Byte` or `Scalar` is a width-preserving move: a
+        // `toInteger(value)` with a `Byte` or `Scalar` is a width-preserving move: a
         // Byte's value and a Scalar's zero-extended codepoint are already their
         // Integer value. So is an enum (plan-140-B): its value IS the member's
         // 0-based declaration index. The 2-arg radix form is `String`-only, so all
@@ -28,7 +28,7 @@ impl CodeBuilder<'_> {
                 origin: None,
                 type_: ParameterType::Integer,
                 location: Operand::from(register),
-                text: format!("toInt({})", value.text),
+                text: format!("toInteger({})", value.text),
             });
         }
         let value_slot = self.allocate_stack_object("to_int_value", 8);
@@ -37,7 +37,7 @@ impl CodeBuilder<'_> {
             abi::stack_pointer(),
             value_slot,
         ));
-        // The 2-arg `toInt(text AS String, base AS Integer)` form parses `text`
+        // The 2-arg `toInteger(text AS String, base AS Integer)` form parses `text`
         // in `base` (plan-02-cleanup §5). Lower and spill the base before
         // resetting temporaries so its register can be reclaimed.
         let base_slot = if args.len() == 2 {
@@ -60,7 +60,7 @@ impl CodeBuilder<'_> {
                 None => self.emit_string_to_int_value(&source),
             },
             other => Err(format!(
-                "native toInt does not accept argument type '{other}'"
+                "native toInteger does not accept argument type '{other}'"
             )),
         }
     }
@@ -88,11 +88,11 @@ impl CodeBuilder<'_> {
             origin: None,
             type_: ParameterType::Integer,
             location: Operand::from(result),
-            text: "toInt(Fixed)".to_string(),
+            text: "toInteger(Fixed)".to_string(),
         })
     }
 
-    /// `toInt(Money)` — the whole-unit count, `raw / 100000` truncated toward
+    /// `toInteger(Money)` — the whole-unit count, `raw / 100000` truncated toward
     /// zero (plan-29-G §4.3). Always fits Integer.
     pub(crate) fn emit_money_to_int_value(
         &mut self,
@@ -110,7 +110,7 @@ impl CodeBuilder<'_> {
             origin: None,
             type_: ParameterType::Integer,
             location: Operand::from(result),
-            text: "toInt(Money)".to_string(),
+            text: "toInteger(Money)".to_string(),
         })
     }
 
@@ -165,7 +165,7 @@ impl CodeBuilder<'_> {
             origin: None,
             type_: ParameterType::Integer,
             location: Operand::from(result),
-            text: "toInt(Float)".to_string(),
+            text: "toInteger(Float)".to_string(),
         })
     }
 
@@ -375,11 +375,11 @@ impl CodeBuilder<'_> {
             origin: None,
             type_: ParameterType::Integer,
             location: Operand::from(result),
-            text: "toInt(String)".to_string(),
+            text: "toInteger(String)".to_string(),
         })
     }
 
-    /// Radix-aware string parse for the 2-arg `toInt(text AS String, base AS
+    /// Radix-aware string parse for the 2-arg `toInteger(text AS String, base AS
     /// Integer)` form (plan-02-cleanup §5). `base_slot` holds the runtime base
     /// (a stack offset). Generalizes `emit_string_to_int_value`'s base-10 digit
     /// accumulation to an arbitrary `base` in `2..=36` with a base-aware digit
@@ -522,7 +522,7 @@ impl CodeBuilder<'_> {
             origin: None,
             type_: ParameterType::Integer,
             location: Operand::from(result),
-            text: "toInt(String, base)".to_string(),
+            text: "toInteger(String, base)".to_string(),
         })
     }
 }

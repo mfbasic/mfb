@@ -40,7 +40,7 @@ pub(super) fn collect_source(
 
             let has_trap = function.trap.is_some();
             // bug-679: this function's enum tables, so the per-call-site rows agree
-            // with the per-declaration verdict above. A `toInt(<enum>)` row listed
+            // with the per-declaration verdict above. A `toInteger(<enum>)` row listed
             // under a function the fixpoint just called total would contradict it.
             let enum_locals = enum_valued_bindings(function, &enums);
 
@@ -515,7 +515,7 @@ fn relevant_block(function: &Function) -> &[Statement] {
 /// The names of every `ENUM` declared anywhere in the project (bug-679).
 ///
 /// Keyed on the declaration's KIND, never on "is a declared type": a record or a
-/// union that answered here would make `toInt` of one look total, deleting the
+/// union that answered here would make `toInteger` of one look total, deleting the
 /// report of a call that really can fail. Every file is scanned, including the
 /// injected package sources, for the same reason `fallible_functions` does — this
 /// is a lookup table, and a missing entry silently costs a verdict.
@@ -540,7 +540,7 @@ fn declared_enums(ast: &ast::AstProject) -> HashSet<String> {
 /// that is not an annotated enum is removed from the set, because this walk has no
 /// block scoping and would otherwise let a `LET n AS String` in one branch be read
 /// as the enum parameter of the same name in another — turning a real
-/// `toInt(<String>)` into an unreported failure. Losing the verdict for a shadowed
+/// `toInteger(<String>)` into an unreported failure. Losing the verdict for a shadowed
 /// name only costs an over-report, which is the side this census already takes.
 fn enum_valued_bindings(function: &Function, enums: &HashSet<String>) -> HashSet<String> {
     let mut held = HashSet::new();
@@ -583,7 +583,7 @@ fn collect_enum_lets(
                 // An unannotated `LET` is not read as an enum even when its
                 // initializer is one: inferring it needs the type oracle this
                 // AST-level census does not have, and guessing is how a
-                // `toInt(<String>)` would go unreported.
+                // `toInteger(<String>)` would go unreported.
                 _ => {
                     shadowed.insert(name.clone());
                 }
@@ -718,7 +718,7 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
 /// name-union set, so a call resolves conservatively across overloads.
 ///
 /// `enums` names the project's declared `ENUM`s, and `enum_locals` the bindings
-/// in *this* function that provably hold one, so `toInt(<enum>)` — the one
+/// in *this* function that provably hold one, so `toInteger(<enum>)` — the one
 /// conversion overload that cannot fail (bug-679) — is not counted.
 fn block_escapes(
     body: &[Statement],
@@ -980,15 +980,15 @@ fn is_fallible_call(
     enums: &HashSet<String>,
     enum_locals: &HashSet<String>,
 ) -> bool {
-    // bug-679: `toInt(<enum>)` is the ordinal the enum value already holds — a
+    // bug-679: `toInteger(<enum>)` is the ordinal the enum value already holds — a
     // register move that declares no error (plan-140-B) — so it is total, exactly
-    // as `toString(<enum>)` is. It is the ONE `toInt` overload that cannot fail;
+    // as `toString(<enum>)` is. It is the ONE `toInteger` overload that cannot fail;
     // every other one (bad parse, overflow) declares its errors and is answered by
     // the registry below, and an argument this cannot prove to be an enum falls
     // through to it. This is the mirror of the inline-`TRAP` census's rule, kept
     // here because `mfb audit` answers over the AST (see `ir::fallible`'s module
     // doc on why the two are deliberately separate).
-    if callee == "toInt" && arguments.len() == 1 {
+    if callee == crate::codegen::builtins::general::TO_INTEGER && arguments.len() == 1 {
         let (CallArg::Positional(value) | CallArg::Named { value, .. }) = &arguments[0];
         if expression_is_enum_valued(value, enums, enum_locals) {
             return false;
@@ -1009,7 +1009,7 @@ fn is_fallible_call(
 
 /// Whether `callee` is a built-in the inline-`TRAP` fallibility census
 /// (`builtins::inline_builtin_is_infallible`) answers for: a bare `general` name
-/// (`toString`, `len`, `toInt`, ...) or an inline-lowered member
+/// (`toString`, `len`, `toInteger`, ...) or an inline-lowered member
 /// (`collections::get`, `strings::upper`, `bits::sl`, ...).
 // Test-only: `is_fallible_call` answers every built-in from the registry, so only
 // `census_builtins_are_fallible_exactly_when_they_declare_an_error` still needs

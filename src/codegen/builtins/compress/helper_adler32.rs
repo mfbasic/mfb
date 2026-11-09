@@ -28,7 +28,7 @@ FUNC __compress_adler32(data AS List OF Byte) AS Integer
       stop = n
     END IF
     WHILE i < stop
-      a = a + toInt(collections::get(data, i))
+      a = a + toInteger(collections::get(data, i))
       b = b + a
       i = i + 1
     END WHILE

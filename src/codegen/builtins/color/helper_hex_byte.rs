@@ -27,7 +27,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __color_hexByte(value AS Byte) AS String
-  LET v AS Integer = toInt(value)
+  LET v AS Integer = toInteger(value)
   RETURN __color_hexDigit(v / 16) & __color_hexDigit(v - (v / 16) * 16)
 END FUNC
 

@@ -12,7 +12,7 @@ r#"FUNC __json_parseEscape(bytes AS List OF Byte, index AS Integer) AS __json_St
   IF index >= len(bytes) THEN
     FAIL error(77050003, "invalid JSON format")
   END IF
-  LET code AS Integer = toInt(collections::get(bytes, index))
+  LET code AS Integer = toInteger(collections::get(bytes, index))
   IF code = 117 THEN
     RETURN __json_parseUnicodeEscape(bytes, index + 1)
   END IF

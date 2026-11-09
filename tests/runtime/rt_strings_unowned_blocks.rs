@@ -64,7 +64,7 @@ END FUNC
 FUNC main() AS Integer
   LET b = Beast[lore := os::getEnvOr("LORE", "The quick brown fox jumps over the lazy dog a😀b👍🏽c")]
   MUT total AS Integer = 0
-  FOR i = 1 TO toInt(os::getEnv("N"))
+  FOR i = 1 TO toInteger(os::getEnv("N"))
     total = total + probe(b)
   NEXT
   io::print(toString(total) & " " & toString(probe(b)))
@@ -218,7 +218,7 @@ FUNC main() AS Integer
   LET s AS String = os::getEnvOr("LORE", "The quick brown fox jumps over the lazy dog a😀b👍🏽c")
   term::on()
   MUT total AS Integer = 0
-  FOR i = 1 TO toInt(os::getEnv("N"))
+  FOR i = 1 TO toInteger(os::getEnv("N"))
     total = total + term::measureText(s)
   NEXT
   term::off()

@@ -267,7 +267,7 @@ FUNC nextVarint AS Integer
   MUT value AS Integer = 0
   MUT weight AS Integer = 1
   DO
-    LET b AS Integer = toInt(collections::get(coastBytes, coastAt))
+    LET b AS Integer = toInteger(collections::get(coastBytes, coastAt))
     coastAt = coastAt + 1
     value = value + (b MOD 128) * weight
     weight = weight * 128
@@ -284,7 +284,7 @@ FUNC nextSigned AS Integer
 END FUNC
 
 FUNC nextByte AS Integer
-  LET b AS Integer = toInt(collections::get(coastBytes, coastAt))
+  LET b AS Integer = toInteger(collections::get(coastBytes, coastAt))
   coastAt = coastAt + 1
   RETURN b
 END FUNC
@@ -294,7 +294,7 @@ FUNC isCoastlineFile AS Boolean
   IF len(coastBytes) < 6 THEN RETURN FALSE
   LET magic AS List OF Integer = [77, 70, 66, 67, 3]
   FOR i = 0 TO 4
-    IF toInt(collections::get(coastBytes, i)) <> collections::get(magic, i) THEN RETURN FALSE
+    IF toInteger(collections::get(coastBytes, i)) <> collections::get(magic, i) THEN RETURN FALSE
   NEXT
   RETURN TRUE
 END FUNC

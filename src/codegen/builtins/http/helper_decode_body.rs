@@ -31,7 +31,7 @@ FUNC __http_decodeBody(status AS Integer, headers AS Map OF String TO String, bo
   END IF
   LET clText AS String = collections::getOr(headers, "content-length", "")
   IF clText <> "" THEN
-    LET cl AS Integer = toInt(strings::trim(clText), 10) TRAP(e)
+    LET cl AS Integer = toInteger(strings::trim(clText), 10) TRAP(e)
       RECOVER -1
     END TRAP
     IF cl >= 0 AND cl < len(bodyRaw) THEN

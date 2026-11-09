@@ -21,7 +21,7 @@ FUNC __crypto_ulid() AS String
   MUT bitCount AS Integer = 0
   i = 0
   WHILE i < 10
-    buffer = buffer * 256 + toInt(collections::get(rb, i))
+    buffer = buffer * 256 + toInteger(collections::get(rb, i))
     bitCount = bitCount + 8
     WHILE bitCount >= 5
       bitCount = bitCount - 5

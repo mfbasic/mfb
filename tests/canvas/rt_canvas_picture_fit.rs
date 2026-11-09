@@ -116,7 +116,7 @@ FUNC report(name AS String, e AS List OF Float, p1 AS vector::Float2, p2 AS vect
   IF area < 0.0 THEN
     area = 0.0 - area
   END IF
-  io::print(name & " areaMicro=" & toString(toInt(area * 1000000.0 + 0.5)) & " edges=" & toString(len(e) / 5) & " seams=" & toString(seams) & " p1=" & flag(inside(e, p1.x, p1.y)) & " p2=" & flag(inside(e, p2.x, p2.y)) & " p3=" & flag(inside(e, p3.x, p3.y)))
+  io::print(name & " areaMicro=" & toString(toInteger(area * 1000000.0 + 0.5)) & " edges=" & toString(len(e) / 5) & " seams=" & toString(seams) & " p1=" & flag(inside(e, p1.x, p1.y)) & " p2=" & flag(inside(e, p2.x, p2.y)) & " p3=" & flag(inside(e, p3.x, p3.y)))
 END FUNC
 
 FUNC fit(name AS String, x1 AS Float, y1 AS Float, iw AS Float, ih AS Float, mode AS Integer) AS Nothing
@@ -147,7 +147,7 @@ FUNC main() AS Nothing
     chordOff = k_maxF(chordOff, 100.0 - math::sqrt(mx * mx + my * my))
     i = i + 1
   END WHILE
-  io::print("circle points=" & toString(len(ring)) & " vertexNano=" & toString(toInt(vertexOff * 1000000000.0 + 0.5)) & " chordMicro=" & toString(toInt(chordOff * 1000000.0 + 0.5)))
+  io::print("circle points=" & toString(len(ring)) & " vertexNano=" & toString(toInteger(vertexOff * 1000000000.0 + 0.5)) & " chordMicro=" & toString(toInteger(chordOff * 1000000.0 + 0.5)))
   io::print("flat points=" & toString(len(k_ellipseRing(0.0, 0.0, 0.0, 5.0))))
 
   ' --- intersections ---

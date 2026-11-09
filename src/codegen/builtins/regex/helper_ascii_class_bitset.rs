@@ -27,14 +27,14 @@ FUNC __regex_asciiClassBitset(items AS List OF __regex_ClassItem, fold AS Boolea
   FOR EACH item IN items
     MATCH item
       CASE __regex_Range(rng)
-        MUT lo AS Integer = toInt(toScalar(rng.lo))
-        LET hi AS Integer = toInt(toScalar(rng.hi))
+        MUT lo AS Integer = toInteger(toScalar(rng.lo))
+        LET hi AS Integer = toInteger(toScalar(rng.hi))
         WHILE lo <= hi AND lo <= 127
           bits = collections::set(bits, lo, TRUE)
           lo = lo + 1
         END WHILE
       CASE __regex_Single(sng)
-        LET one AS Integer = toInt(toScalar(sng.ch))
+        LET one AS Integer = toInteger(toScalar(sng.ch))
         IF one <= 127 THEN
           bits = collections::set(bits, one, TRUE)
         END IF
@@ -69,7 +69,7 @@ FUNC __regex_asciiClassBitset(items AS List OF __regex_ClassItem, fold AS Boolea
       LET ch AS String = toString(toScalar(cp))
       LET lc AS String = strings::lower(ch)
       IF lc <> ch AND len(lc) = 1 THEN
-        LET lcp AS Integer = toInt(toScalar(lc))
+        LET lcp AS Integer = toInteger(toScalar(lc))
         IF lcp <= 127 THEN
           hit = collections::get(bits, lcp)
         ELSE
@@ -79,7 +79,7 @@ FUNC __regex_asciiClassBitset(items AS List OF __regex_ClassItem, fold AS Boolea
       IF hit = FALSE THEN
         LET uc AS String = strings::upper(ch)
         IF uc <> ch AND len(uc) = 1 THEN
-          LET ucp AS Integer = toInt(toScalar(uc))
+          LET ucp AS Integer = toInteger(toScalar(uc))
           IF ucp <= 127 THEN
             hit = collections::get(bits, ucp)
           ELSE

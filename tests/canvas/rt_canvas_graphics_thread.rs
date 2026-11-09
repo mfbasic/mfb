@@ -718,7 +718,7 @@ IMPORT os
 IMPORT vector
 
 FUNC flag(bit AS Integer) AS Boolean
-  RETURN (toInt(os::getEnvOr("FLAGS", "15")) / bit) MOD 2 = 1
+  RETURN (toInteger(os::getEnvOr("FLAGS", "15")) / bit) MOD 2 = 1
 END FUNC
 
 FUNC button(x AS Float) AS canvas::DrawItem

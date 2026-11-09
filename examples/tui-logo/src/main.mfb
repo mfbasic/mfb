@@ -102,7 +102,7 @@ FUNC isNumber(tok AS String) AS Boolean
 END FUNC
 
 FUNC countOf(tok AS String) AS Integer
-  LET n AS Integer = toInt(tok) TRAP(e)
+  LET n AS Integer = toInteger(tok) TRAP(e)
     FAIL error(errorCode::ErrInvalidArgument, "count too large: " & tok)
   END TRAP
   RETURN n
@@ -342,8 +342,8 @@ FUNC ansiText(t AS Turtle) AS String
   MUT first AS Boolean = TRUE
   FOR EACH k IN keys
     LET parts AS List OF String = strings::split(k, ",")
-    LET px AS Integer = toInt(collections::get(parts, 0))
-    LET py AS Integer = toInt(collections::get(parts, 1))
+    LET px AS Integer = toInteger(collections::get(parts, 0))
+    LET py AS Integer = toInteger(collections::get(parts, 1))
     IF first THEN
       minX = px
       maxX = px

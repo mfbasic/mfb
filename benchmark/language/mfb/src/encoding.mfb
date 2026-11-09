@@ -29,7 +29,7 @@ END FUNC
 FUNC encSumBytes(data AS List OF Byte) AS Integer
   MUT s AS Integer = 0
   FOR EACH b IN data
-    s = s + toInt(b)
+    s = s + toInteger(b)
   NEXT
   RETURN s
 END FUNC

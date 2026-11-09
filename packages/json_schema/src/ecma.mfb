@@ -78,7 +78,7 @@ END FUNC
 
 ' The value of one hexadecimal digit, or -1 when `ch` is not one.
 PRIVATE FUNC hexValue(ch AS String) AS Integer
-  LET code AS Integer = toInt(toScalar(ch))
+  LET code AS Integer = toInteger(toScalar(ch))
   IF code >= 48 AND code <= 57 THEN RETURN code - 48
   IF code >= 97 AND code <= 102 THEN RETURN code - 87
   IF code >= 65 AND code <= 70 THEN RETURN code - 55
@@ -87,13 +87,13 @@ END FUNC
 
 ' TRUE when `ch` is an ASCII decimal digit.
 PRIVATE FUNC isDigitStr(ch AS String) AS Boolean
-  LET code AS Integer = toInt(toScalar(ch))
+  LET code AS Integer = toInteger(toScalar(ch))
   RETURN code >= 48 AND code <= 57
 END FUNC
 
 ' TRUE when `ch` is an ASCII letter.
 PRIVATE FUNC isAlphaStr(ch AS String) AS Boolean
-  LET code AS Integer = toInt(toScalar(ch))
+  LET code AS Integer = toInteger(toScalar(ch))
   IF code >= 65 AND code <= 90 THEN RETURN TRUE
   RETURN code >= 97 AND code <= 122
 END FUNC
@@ -188,7 +188,7 @@ PRIVATE FUNC translateLiteralEscape(pattern AS String, pat AS List OF String, n 
     IF at + 2 >= n THEN FAIL badPattern(pattern, "\\c must be followed by a letter")
     LET letter AS String = collections::get(pat, at + 2)
     IF NOT isAlphaStr(letter) THEN FAIL badPattern(pattern, "\\c must be followed by a letter")
-    RETURN Chunk[codeEscape(toInt(toScalar(letter)) MOD 32), at + 3]
+    RETURN Chunk[codeEscape(toInteger(toScalar(letter)) MOD 32), at + 3]
   END IF
 
   IF e = "u" THEN RETURN translateUnicodeEscape(pattern, pat, n, at)

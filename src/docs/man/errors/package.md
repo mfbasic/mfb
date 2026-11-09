@@ -61,10 +61,10 @@ program's own types.
 A call in an ordinary expression auto-unwraps its success value:
 
 ```
-LET value = toInt(input)
+LET value = toInteger(input)
 ```
 
-If `toInt` succeeds, `value` receives the `Integer`. If `toInt` fails, the rest
+If `toInteger` succeeds, `value` receives the `Integer`. If `toInteger` fails, the rest
 of the current expression is skipped and the `Error` routes to the nearest
 `TRAP` or propagates out of the function. Function arguments are evaluated left
 to right, so if an earlier argument fails, later arguments are not evaluated.
@@ -129,7 +129,7 @@ failing statement to resume into:
 
 ```
 FUNC readAge(input AS String) AS Integer
-  LET n = toInt(input)                 ' auto-propagates on failure
+  LET n = toInteger(input)             ' auto-propagates on failure
   IF n < 0 THEN FAIL error(77050002, "negative")
   RETURN n
 
@@ -164,7 +164,7 @@ does not need to look at the `Error`; `PROPAGATE` still passes the caught error
 on:
 
 ```
-LET port = toInt(text) TRAP
+LET port = toInteger(text) TRAP
   RECOVER 8080
 END TRAP
 ```

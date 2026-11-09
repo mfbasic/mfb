@@ -14,7 +14,7 @@ r#"FUNC __datetime_readNum(value AS String, start AS Integer, maxDigits AS Integ
   MUT count AS Integer = 0
   LET n AS Integer = len(value)
   WHILE i < n AND count < maxDigits AND __datetime_isDigit(strings::mid(value, i, 1))
-    acc = acc * 10 + toInt(strings::mid(value, i, 1))
+    acc = acc * 10 + toInteger(strings::mid(value, i, 1))
     i = i + 1
     count = count + 1
   END WHILE

@@ -15,7 +15,7 @@ r#"' bug-302: iterative (see __json_skipWhitespace) — a long digit run recurse
 FUNC __json_consumeDigits(bytes AS List OF Byte, index AS Integer, endIndex AS Integer) AS Integer
   MUT at AS Integer = index
   WHILE at < endIndex
-    LET code AS Integer = toInt(collections::get(bytes, at))
+    LET code AS Integer = toInteger(collections::get(bytes, at))
     IF code < 48 OR code > 57 THEN
       RETURN at
     END IF

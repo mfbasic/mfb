@@ -114,7 +114,7 @@ PUBLIC LET B_LBRACE AS Integer = 123
 ' rather than failing lets every scanner write one bounds-free loop condition.
 PUBLIC FUNC byteAt(bytes AS List OF Byte, i AS Integer) AS Integer
   IF i < 0 OR i >= len(bytes) THEN RETURN -1
-  RETURN toInt(collections::get(bytes, i))
+  RETURN toInteger(collections::get(bytes, i))
 END FUNC
 
 ' The text of bytes [from, stop). Every slice this package takes is bounded by
@@ -159,12 +159,12 @@ END FUNC
 PUBLIC FUNC findBytes(bytes AS List OF Byte, needle AS List OF Byte, from AS Integer, stop AS Integer) AS Integer
   LET size AS Integer = len(needle)
   IF size = 0 THEN RETURN -1
-  LET head AS Integer = toInt(collections::get(needle, 0))
+  LET head AS Integer = toInteger(collections::get(needle, 0))
   MUT at AS Integer = from
   WHILE at + size <= stop
     IF byteAt(bytes, at) = head THEN
       MUT k AS Integer = 1
-      WHILE k < size AND byteAt(bytes, at + k) = toInt(collections::get(needle, k))
+      WHILE k < size AND byteAt(bytes, at + k) = toInteger(collections::get(needle, k))
         k = k + 1
       END WHILE
       IF k = size THEN RETURN at

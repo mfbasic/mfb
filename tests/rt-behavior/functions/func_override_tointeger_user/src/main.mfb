@@ -1,0 +1,16 @@
+IMPORT io
+
+TYPE Cash
+  cents AS Integer
+END TYPE
+
+FUNC toInteger(m AS Cash) AS Integer
+  RETURN m.cents
+END FUNC
+
+FUNC main AS Integer
+  LET m AS Cash = Cash[1995]
+  io::print(toString(toInteger(m)))  ' 1995   override
+  io::print(toString(toInteger("7")))    ' 7      built-in, unchanged
+  RETURN 0
+END FUNC

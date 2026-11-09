@@ -207,7 +207,7 @@ END FUNC
 
 ' Whether a built header draws anything -- a dash tail rides only on one that does.
 FUNC __canvas_dashable(header AS List OF Float) AS Boolean
-  RETURN toInt(collections::getOr(header, 0, 0.0)) <> __CANVAS_GEO_NONE
+  RETURN toInteger(collections::getOr(header, 0, 0.0)) <> __CANVAS_GEO_NONE
 END FUNC
 
 ' The dash tail of an outline of edges whose rings start at `starts` (a polygon, polyline
@@ -310,19 +310,19 @@ MUT __CANVAS_DASH_Y AS Float = 0.0
 ' Where a record's dash tail starts: right before its clip edges (plan-163-C), which are
 ' right before its gradient stops, which stay last.
 FUNC __canvas_dashBase(offset AS Integer) AS Integer
-  RETURN __canvas_clipEdgeBase(offset) - toInt(__canvas_geoAt(offset, __CANVAS_GEO_DASH_COUNT))
+  RETURN __canvas_clipEdgeBase(offset) - toInteger(__canvas_geoAt(offset, __CANVAS_GEO_DASH_COUNT))
 END FUNC
 
 ' plan-163-C: where a record's path-clip edges start -- right before its gradient stops,
 ' counted back from the end of the record as `__canvas_gradientStopBase` counts them.
 FUNC __canvas_clipEdgeBase(offset AS Integer) AS Integer
-  RETURN __canvas_gradientStopBase(offset) - toInt(__canvas_geoAt(offset, __CANVAS_GEO_CLIP_EDGE_COUNT)) * 5
+  RETURN __canvas_gradientStopBase(offset) - toInteger(__canvas_geoAt(offset, __CANVAS_GEO_CLIP_EDGE_COUNT)) * 5
 END FUNC
 
 ' Whether pattern position `x` (the phase already added) is in a dash: entry j covers
 ' [c(j-1), c(j)) of the period, and the even entries are dashes.
 FUNC __canvas_dashOnAt(dbase AS Integer, x AS Float) AS Boolean
-  LET n AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+  LET n AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
   LET period AS Float = collections::getOr(__CANVAS_GEO_DATA, dbase + 1, 1.0)
   LET w AS Float = x - toFloat(math::floor(x / period)) * period
   MUT j AS Integer = 0
@@ -338,7 +338,7 @@ END FUNC
 ' Whether the pattern is in a dash just BEFORE position `x`: entry j covers (c(j-1),
 ' c(j)] from the left, and a position on a period's start is the previous period's end.
 FUNC __canvas_dashOnBefore(dbase AS Integer, x AS Float) AS Boolean
-  LET n AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+  LET n AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
   LET period AS Float = collections::getOr(__CANVAS_GEO_DATA, dbase + 1, 1.0)
   MUT w AS Float = x - toFloat(math::floor(x / period)) * period
   IF w <= 0.0 THEN
@@ -363,7 +363,7 @@ END FUNC
 FUNC __canvas_dashLocate(offset AS Integer, s AS Float, length AS Float, closed AS Boolean) AS Boolean
   LET dbase AS Integer = __canvas_dashBase(offset)
   LET phase AS Float = __canvas_geoAt(offset, __CANVAS_GEO_DASH_PHASE)
-  LET n AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+  LET n AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
   LET period AS Float = collections::getOr(__CANVAS_GEO_DATA, dbase + 1, 1.0)
   LET u AS Float = s + phase
   LET w AS Float = u - toFloat(math::floor(u / period)) * period
@@ -608,7 +608,7 @@ FUNC __canvas_dashCurveX(kind AS Integer, offset AS Integer, s AS Float) AS Floa
     MUT a AS Float = s / r
     IF kind = __CANVAS_GEO_ARC THEN
       LET dbase AS Integer = __canvas_dashBase(offset)
-      a = collections::getOr(__CANVAS_GEO_DATA, dbase + 2 + toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0)), 0.0) + a
+      a = collections::getOr(__CANVAS_GEO_DATA, dbase + 2 + toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0)), 0.0) + a
     END IF
     __CANVAS_DASH_Y = cy + r * __canvas_sin(a)
     RETURN cx + r * __canvas_cos(a)
@@ -619,7 +619,7 @@ FUNC __canvas_dashCurveX(kind AS Integer, offset AS Integer, s AS Float) AS Floa
     LET ca AS Float = __canvas_geoAt(offset, __CANVAS_GEO_ELLIPSE_COS)
     LET sa AS Float = __canvas_geoAt(offset, __CANVAS_GEO_ELLIPSE_SIN)
     LET dbase AS Integer = __canvas_dashBase(offset)
-    LET table AS Integer = dbase + 2 + toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+    LET table AS Integer = dbase + 2 + toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
     MUT lo AS Integer = 0
     MUT hi AS Integer = __CANVAS_DASH_ELLIPSE_STEPS
     WHILE hi - lo > 1
@@ -705,7 +705,7 @@ FUNC __canvas_dashedCurve(kind AS Integer, offset AS Integer, px AS Float, py AS
       ' An arc's start and sweep (`__canvas_arcDashes`); a pixel outside the sweep is
       ' placed past whichever end is nearer in angle.
       LET dbase AS Integer = __canvas_dashBase(offset)
-      LET data AS Integer = dbase + 2 + toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+      LET data AS Integer = dbase + 2 + toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
       LET start AS Float = collections::getOr(__CANVAS_GEO_DATA, data, 0.0)
       LET sweep AS Float = collections::getOr(__CANVAS_GEO_DATA, data + 1, 0.0)
       MUT rel AS Float = a - start
@@ -725,9 +725,9 @@ FUNC __canvas_dashedCurve(kind AS Integer, offset AS Integer, px AS Float, py AS
     band = __canvas_absF(__canvas_ellipseDistance(px, py, cx, cy, rx, ry, ca, sa)) - half
     LET steps AS Integer = __CANVAS_DASH_ELLIPSE_STEPS
     LET dbase AS Integer = __canvas_dashBase(offset)
-    LET table AS Integer = dbase + 2 + toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+    LET table AS Integer = dbase + 2 + toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
     LET f AS Float = __canvas_ellipseAngle(px, py, cx, cy, rx, ry, ca, sa) / (6.283185307179586 / toFloat(steps))
-    LET k AS Integer = __canvas_minI(__canvas_maxI(toInt(f), 0), steps - 1)
+    LET k AS Integer = __canvas_minI(__canvas_maxI(toInteger(f), 0), steps - 1)
     LET t0 AS Float = collections::getOr(__CANVAS_GEO_DATA, table + k, 0.0)
     LET t1 AS Float = collections::getOr(__CANVAS_GEO_DATA, table + k + 1, 0.0)
     u = t0 + (t1 - t0) * (f - toFloat(k))
@@ -783,15 +783,15 @@ END FUNC
 FUNC __canvas_dashedEdges(kind AS Integer, offset AS Integer, px AS Float, py AS Float, half AS Float, cap AS Integer) AS Float
   LET tail AS Integer = offset + __CANVAS_GEO_HEADER
   LET dbase AS Integer = __canvas_dashBase(offset)
-  LET data AS Integer = dbase + 2 + toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+  LET data AS Integer = dbase + 2 + toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
   LET phase AS Float = __canvas_geoAt(offset, __CANVAS_GEO_DASH_PHASE)
-  LET joins AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
+  LET joins AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
   LET jbase AS Integer = __canvas_joinBase(offset)
   LET p0 AS Float = __canvas_geoAt(offset, 2)
   LET p1 AS Float = __canvas_geoAt(offset, 3)
   LET p2 AS Float = __canvas_geoAt(offset, 4)
   LET p3 AS Float = __canvas_geoAt(offset, 5)
-  MUT count AS Integer = toInt(__canvas_geoAt(offset, 20))
+  MUT count AS Integer = toInteger(__canvas_geoAt(offset, 20))
   IF kind = __CANVAS_KIND_SEGMENT THEN
     count = 1
   ELSEIF kind <> __CANVAS_GEO_POLYGON AND kind <> __CANVAS_GEO_POLYLINE THEN
@@ -916,7 +916,7 @@ END FUNC
 ' A dashed item's stroke distance at (px, py): for a Line, Arc or PolyLine its whole
 ' distance, for every other kind its stroke band's.
 FUNC __canvas_dashedStroke(kind AS Integer, offset AS Integer, px AS Float, py AS Float, half AS Float) AS Float
-  LET cap AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_CAP))
+  LET cap AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_CAP))
   IF kind = __CANVAS_KIND_CIRCLE OR kind = __CANVAS_GEO_ARC OR kind = __CANVAS_GEO_ELLIPSE THEN
     RETURN __canvas_dashedCurve(kind, offset, px, py, half, cap)
   END IF

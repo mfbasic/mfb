@@ -2,7 +2,7 @@
 
 Mirrors benchmark/language/mfb/src/scalarbench.mfb, which tracks plan-41's `Scalar`
 primitive. Python peers use list(str)/ord/chr/str.isX in place of
-toScalars/fromScalars/toInt/toScalar and the strings::isX predicates.
+toScalars/fromScalars/toInteger/toScalar and the strings::isX predicates.
 
 Classification and codepoint arithmetic run over ASCII so the counts and
 transformed codepoints match mfb / C / Python. `roundtrip` counts code points of

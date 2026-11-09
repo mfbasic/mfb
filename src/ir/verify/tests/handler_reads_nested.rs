@@ -18,7 +18,7 @@ fn a_late_local_read_anywhere_in_the_handler_is_refused() {
     let src = "\
 IMPORT io
 FUNC risky(s AS String) AS Integer
-  RETURN toInt(s)
+  RETURN toInteger(s)
 END FUNC
 FUNC main() AS Integer
   LET early AS Integer = 1

@@ -20,7 +20,7 @@ FUNC __crypto_ed448Scalarmult(q AS List OF Integer, s AS List OF Byte) AS List O
   MUT pair AS List OF Integer = __crypto_concatInt(__crypto_ed448Identity(), q)
   MUT i AS Integer = 447
   WHILE i >= 0
-    LET b AS Integer = bits::band(bits::sr(toInt(collections::get(s, bits::sr(i, 3))), bits::band(i, 7)), 1)
+    LET b AS Integer = bits::band(bits::sr(toInteger(collections::get(s, bits::sr(i, 3))), bits::band(i, 7)), 1)
     pair = __crypto_ed448Cswap(pair, b)
     LET pp AS List OF Integer = collections::mid(pair, 0, 48)
     LET qq AS List OF Integer = collections::mid(pair, 48, 48)

@@ -168,7 +168,7 @@ fn audio_capture_and_crypto_randomness_are_disclosed_apart() {
 }
 
 /// A LINK function without a SUCCESS_ON gate raises nothing, so a call to it
-/// is not fallible; `toInt` over anything this walk cannot prove an enum (a
+/// is not fallible; `toInteger` over anything this walk cannot prove an enum (a
 /// nested field read, an arithmetic result) stays fallible.
 #[test]
 fn an_ungated_link_call_is_total_and_unproven_to_int_stays_fallible() {
@@ -182,14 +182,14 @@ fn an_ungated_link_call_is_total_and_unproven_to_int_stays_fallible() {
         "END LINK\n",
         "FUNC f(p AS Integer) AS Integer\n",
         "  LET c = m::cosine(1.0)\n",
-        "  LET a = toInt(p.x.y)\n",
-        "  LET b = toInt(1 + 2)\n",
+        "  LET a = toInteger(p.x.y)\n",
+        "  LET b = toInteger(1 + 2)\n",
         "  RETURN 0\n",
         "END FUNC\n",
     );
     let (flow, ..) = collect_source(&project(source));
     assert_eq!(
         callees(&flow, "f"),
-        vec![("toInt".to_string(), 10), ("toInt".to_string(), 11)]
+        vec![("toInteger".to_string(), 10), ("toInteger".to_string(), 11)]
     );
 }

@@ -381,7 +381,7 @@ and a `Float` local store/load (`str d`/`ldr d`) all stay in the FP
 domain with no `fmov`-to-GPR shuttle and no stack traffic as integer bits. A GPR
 copy is materialized **lazily**, through a single choke point, only at the
 consumers that genuinely need the raw bits: integer/bitwise reinterpretation,
-`toString`/print formatting, `toInt`/`toByte`/`toFixed` conversion, map-key
+`toString`/print formatting, `toInteger`/`toByte`/`toFixed` conversion, map-key
 hashing, comparison spill, collection/record/closure-env element stores, call
 arguments and returns (the `Float` arg/return ABI still travels in a GPR), and
 thread marshalling. Storing a `d`-native float writes the same 8 bytes a `str x`

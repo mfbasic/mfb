@@ -234,7 +234,7 @@ PRIVATE FUNC splitName(name AS String) AS NameFields
     IF i > MAX_PREFIX_FIELD THEN
       RETURN NameFields["", "", FALSE]
     END IF
-    IF toInt(collections::get(bytes, i)) = 47 AND len(bytes) - i - 1 <= MAX_NAME_FIELD THEN
+    IF toInteger(collections::get(bytes, i)) = 47 AND len(bytes) - i - 1 <= MAX_NAME_FIELD THEN
       RETURN NameFields[bytesText(collections::mid(bytes, i + 1, len(bytes) - i - 1)), bytesText(collections::mid(bytes, 0, i)), TRUE]
     END IF
   NEXT
@@ -276,7 +276,7 @@ END FUNC
 
 PRIVATE FUNC isAscii(text AS String) AS Boolean
   FOR EACH scalar IN strings::toScalars(text)
-    IF toInt(scalar) > 127 THEN
+    IF toInteger(scalar) > 127 THEN
       RETURN FALSE
     END IF
   NEXT
@@ -309,7 +309,7 @@ PRIVATE FUNC headerBlock(name AS String, prefix AS String, typeFlag AS Integer, 
 
   MUT sum AS Integer = 0
   FOR EACH b IN block
-    sum = sum + toInt(b)
+    sum = sum + toInteger(b)
   NEXT
   ' The field is six octal digits, a NUL, then a space -- the form every reader
   ' accepts, including ones that insist on the trailing space.

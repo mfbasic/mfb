@@ -45,7 +45,7 @@ FUNC closeIt(f AS canvas::Font) AS Nothing
 END FUNC
 
 FUNC thousandths(m AS canvas::TextMetrics) AS String
-  RETURN toString(toInt(m.width * 1000.0)) & " " & toString(toInt(m.ascent * 1000.0)) & " " & toString(toInt(m.descent * 1000.0)) & " " & toString(toInt(m.lineGap * 1000.0)) & " " & toString(toInt(m.height * 1000.0))
+  RETURN toString(toInteger(m.width * 1000.0)) & " " & toString(toInteger(m.ascent * 1000.0)) & " " & toString(toInteger(m.descent * 1000.0)) & " " & toString(toInteger(m.lineGap * 1000.0)) & " " & toString(toInteger(m.height * 1000.0))
 END FUNC
 
 FUNC main() AS Nothing
@@ -402,11 +402,11 @@ fn a_spacing_only_change_redraws() {
 fn measure_text_spacing_adds_between_graphemes_only() {
     let lines = run_two_fonts(
         "canvas_measure_spacing",
-        r#"  io::print(toString(toInt(canvas::measureText(latin, 1000.0, "AVA").width)))
-  io::print(toString(toInt(canvas::measureText(latin, 1000.0, "AVA", 10.0).width)))
-  io::print(toString(toInt(canvas::measureText([latin, fallback], 1000.0, "AVA", 0.0 - 4.0).width)))
-  io::print(toString(toInt(canvas::measureText(latin, 1000.0, "A" & encoding::utf32Decode([769]), 10.0).width)))
-  io::print(toString(toInt(canvas::measureText(latin, 1000.0, "A" & encoding::utf32Decode([769])).width)))"#,
+        r#"  io::print(toString(toInteger(canvas::measureText(latin, 1000.0, "AVA").width)))
+  io::print(toString(toInteger(canvas::measureText(latin, 1000.0, "AVA", 10.0).width)))
+  io::print(toString(toInteger(canvas::measureText([latin, fallback], 1000.0, "AVA", 0.0 - 4.0).width)))
+  io::print(toString(toInteger(canvas::measureText(latin, 1000.0, "A" & encoding::utf32Decode([769]), 10.0).width)))
+  io::print(toString(toInteger(canvas::measureText(latin, 1000.0, "A" & encoding::utf32Decode([769])).width)))"#,
     );
     assert_eq!(lines, vec!["800", "820", "792", "750", "750"]);
 }
@@ -438,7 +438,7 @@ FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
   RES f AS canvas::Font = canvas::loadFont("fixture.ttf")
   LET m AS canvas::TextMetrics = canvas::measureText(f, 1000.0, "A")
-  io::print(toString(toInt(m.underlineOffset)) & " " & toString(toInt(m.underlineThickness)) & " " & toString(toInt(m.strikeoutOffset)) & " " & toString(toInt(m.strikeoutThickness)))
+  io::print(toString(toInteger(m.underlineOffset)) & " " & toString(toInteger(m.underlineThickness)) & " " & toString(toInteger(m.strikeoutOffset)) & " " & toString(toInteger(m.strikeoutThickness)))
 END FUNC
 "#,
         &[("fixture.ttf", font)],
@@ -577,7 +577,7 @@ END FUNC
 FUNC show(stops AS List OF canvas::CaretStop) AS String
   MUT out AS String = ""
   FOR EACH stop IN stops
-    out = out & toString(stop.index) & ":" & toString(toInt(stop.x)) & " "
+    out = out & toString(stop.index) & ":" & toString(toInteger(stop.x)) & " "
   NEXT
   RETURN out
 END FUNC
@@ -798,9 +798,9 @@ IMPORT io
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
   RES f AS canvas::Font = canvas::loadFont("liga.ttf")
-  io::print(toString(toInt(canvas::measureText(f, 1000.0, "ffi").width)))
-  io::print(toString(toInt(canvas::measureText(f, 1000.0, "fil").width)))
-  io::print(toString(toInt(canvas::measureText(f, 1000.0, "fi", 1.0).width)))
+  io::print(toString(toInteger(canvas::measureText(f, 1000.0, "ffi").width)))
+  io::print(toString(toInteger(canvas::measureText(f, 1000.0, "fil").width)))
+  io::print(toString(toInteger(canvas::measureText(f, 1000.0, "fi", 1.0).width)))
 END FUNC
 "#,
         &[("liga.ttf", ligating_font())],
@@ -846,7 +846,7 @@ IMPORT io
 FUNC show(stops AS List OF canvas::CaretStop) AS String
   MUT out AS String = ""
   FOR EACH stop IN stops
-    out = out & toString(stop.index) & ":" & toString(toInt(stop.x)) & " "
+    out = out & toString(stop.index) & ":" & toString(toInteger(stop.x)) & " "
   NEXT
   RETURN out
 END FUNC
@@ -856,7 +856,7 @@ FUNC main() AS Nothing
   RES f AS canvas::Font = canvas::loadFont("liga.ttf")
   io::print(show(canvas::caretStops(f, 1000.0, "ffi")))
   io::print(show(canvas::caretStops(f, 1000.0, "fil")))
-  io::print(toString(toInt(canvas::measureText(f, 1000.0, "ffil").width)))
+  io::print(toString(toInteger(canvas::measureText(f, 1000.0, "ffil").width)))
 END FUNC
 "#,
         &[("liga.ttf", ligating_font())],
@@ -908,7 +908,7 @@ IMPORT io
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
   RES f AS canvas::Font = canvas::loadFont("/System/Library/Fonts/SFCamera.ttf")
-  io::print(toString(toInt(canvas::measureText(f, 2048.0, "office fluffy").width * 1000.0)))
+  io::print(toString(toInteger(canvas::measureText(f, 2048.0, "office fluffy").width * 1000.0)))
 END FUNC
 "#,
         &[],

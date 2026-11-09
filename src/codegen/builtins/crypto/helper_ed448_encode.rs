@@ -17,7 +17,7 @@ FUNC __crypto_ed448Encode(p AS List OF Integer) AS List OF Byte
   LET zi AS List OF Integer = __crypto_gf448Inv(__crypto_ed448PointAt(p, 2))
   LET x AS List OF Byte = __crypto_gf448Pack(__crypto_gf448Mul(__crypto_ed448PointAt(p, 0), zi))
   MUT out AS List OF Byte = __crypto_gf448Pack(__crypto_gf448Mul(__crypto_ed448PointAt(p, 1), zi))
-  LET parity AS Integer = bits::band(toInt(collections::get(x, 0)), 1)
+  LET parity AS Integer = bits::band(toInteger(collections::get(x, 0)), 1)
   out = collections::append(out, toByte(bits::sl(parity, 7)))
   RETURN out
 END FUNC"#;

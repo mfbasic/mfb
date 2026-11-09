@@ -939,7 +939,7 @@ mod tests {
             ),
             // general.* contrast cases (already resolved before the fix).
             ("toString", &["Integer"]),
-            ("toInt", &["String"]),
+            (crate::codegen::builtins::general::TO_INTEGER, &["String"]),
             ("toFloat", &["String"]),
             ("isNumeric", &["String"]),
             ("typeName", &["String"]),

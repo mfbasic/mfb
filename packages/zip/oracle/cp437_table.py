@@ -62,7 +62,7 @@ EXPORT FUNC cp437Decode(bytes AS List OF Byte) AS String
   LET table AS List OF Integer = codePoints()
   MUT scalars AS List OF Scalar = []
   FOR EACH b IN bytes
-    scalars = collections::append(scalars, toScalar(collections::get(table, toInt(b))))
+    scalars = collections::append(scalars, toScalar(collections::get(table, toInteger(b))))
   NEXT
   RETURN strings::fromScalars(scalars)
 END FUNC

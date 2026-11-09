@@ -45,7 +45,7 @@ python3 tools/mfbgen/mfbgen.py run --out /tmp/for --mfb ./target/debug/mfb --job
   Integer, Fixed, Float, Money, and every valid mixed pairing. Flavors:
   - *Integer value* — exact Integer result **and** `typeName` (always Integer).
     `/` (Integer result) and `MOD` truncate toward zero / take the dividend's
-    sign; `DIV` returns Float so it is wrapped as `toInt(a DIV b)` to stay an
+    sign; `DIV` returns Float so it is wrapped as `toInteger(a DIV b)` to stay an
     exact printable Integer.
   - *Fixed value* — Fixed and mixed Integer/Fixed arithmetic with exact value
     **and** `typeName` (Fixed).

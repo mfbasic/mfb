@@ -82,7 +82,7 @@ END FUNC
 ' a byte no filesystem accepts. Readers disagree about it, so it is refused.
 FUNC hasNul(name AS String) AS Boolean
   FOR EACH scalar IN strings::toScalars(name)
-    IF toInt(scalar) = 0 THEN
+    IF toInteger(scalar) = 0 THEN
       RETURN TRUE
     END IF
   NEXT
@@ -95,7 +95,7 @@ FUNC hasDriveLetter(name AS String) AS Boolean
   IF len(scalars) < 2 THEN
     RETURN FALSE
   END IF
-  IF toInt(collections::get(scalars, 1)) <> 58 THEN
+  IF toInteger(collections::get(scalars, 1)) <> 58 THEN
     RETURN FALSE
   END IF
   RETURN strings::isLetter(collections::get(scalars, 0))

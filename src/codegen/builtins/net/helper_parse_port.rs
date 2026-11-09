@@ -10,7 +10,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"' Parse and validate an explicit port: ASCII digits only, 0..65535. Every byte
 ' is checked to be a digit first, which also refuses a sign (ports are unsigned,
-' but toInt's signed parse would accept one). The decimal accumulator is then
+' but toInteger's signed parse would accept one). The decimal accumulator is then
 ' delegated to the shared radix parser, which can only fail an all-digit text by
 ' overflowing -- so that failure is "out of range", not "non-digit" (bug-979).
 FUNC __net_parsePort(text AS String) AS Integer
@@ -27,7 +27,7 @@ FUNC __net_parsePort(text AS String) AS Integer
     END IF
     i = i + 1
   END WHILE
-  LET value AS Integer = toInt(text, 10) TRAP(err)
+  LET value AS Integer = toInteger(text, 10) TRAP(err)
     FAIL error(77050003, "invalid URL: port out of range")
   END TRAP
   IF value > 65535 THEN

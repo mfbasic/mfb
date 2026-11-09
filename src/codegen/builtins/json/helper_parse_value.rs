@@ -36,7 +36,7 @@ FUNC __json_parseValue(bytes AS List OF Byte, index AS Integer, depth AS Integer
     FAIL error(77050003, "invalid JSON format")
   END IF
 
-  LET code AS Integer = toInt(collections::get(bytes, nextIndex))
+  LET code AS Integer = toInteger(collections::get(bytes, nextIndex))
   IF (code = 91 OR code = 123) AND depth >= __JSON_DEPTH_LIMIT THEN
     FAIL error(77050024, "invalid JSON format: nested too deeply")
   END IF

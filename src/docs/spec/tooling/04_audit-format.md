@@ -314,7 +314,7 @@ A call is fallible if its callee is a built-in that declares an error, or if it
 names a user function already in the fallible set:[[src/audit/collect/source.rs:is_fallible_call]]
 
 ```text
-toInt(<enum>):  total (checked first)
+toInteger(<enum>):  total (checked first)
 any built-in:   fallible iff some overload declares an error
 otherwise:      callee ∈ fallible-user-function set
 ```
@@ -334,7 +334,7 @@ per-overload `general` conversions. So a total member in an otherwise fallible
 package — `io::isBuffered`, `thread::isCancelled` — is reported total.
 [[src/codegen/builtins/tests/mfb_body_declared_errors/mod.rs:rewrite_sweep]]
 
-`toInt` of a provably enum-valued argument is treated as total. The collector
+`toInteger` of a provably enum-valued argument is treated as total. The collector
 tracks declared enum types, enum parameters and enum-valued local bindings for
 this exception.[[src/audit/collect/source.rs:is_fallible_call]]
 

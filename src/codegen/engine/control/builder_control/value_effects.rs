@@ -111,7 +111,7 @@ impl CodeBuilder<'_> {
         // bug-679: `NoTypeKinds` deliberately. This is a codegen optimizer running
         // on NIR, where no declaration table is in scope to tell an enum from a
         // record, and the oracle's `false` is the over-approximating side — a
-        // `toInt(<enum>)` here simply stays "can fail" and the value is not
+        // `toInteger(<enum>)` here simply stays "can fail" and the value is not
         // treated as effect-free. Losing an optimization is the safe direction;
         // the other one would let a failing call be elided.
         crate::codegen::builtins::inline_builtin_is_infallible(

@@ -76,7 +76,7 @@ FUNC removeAtSorted(n AS Integer) AS String
   x = collections::sort(x)
   MUT total AS Integer = 0
   WHILE len(x) > 0
-    total = total + toInt(collections::get(x, len(x) - 1))
+    total = total + toInteger(collections::get(x, len(x) - 1))
     x = collections::removeAt(x, len(x) - 1)
   END WHILE
   RETURN toString(total) & " " & toString(n)
@@ -153,9 +153,9 @@ FUNC popSorted(n AS Integer) AS String
   x = collections::sort(x)
   MUT total AS Integer = 0
   WHILE len(x) > 1
-    total = total + toInt(collections::get(x, len(x) - 1))
+    total = total + toInteger(collections::get(x, len(x) - 1))
     x = collections::take(x, len(x) - 1)
-    total = total + toInt(collections::get(x, len(x) - 1))
+    total = total + toInteger(collections::get(x, len(x) - 1))
     x = collections::mid(x, 0, len(x) - 1)
   END WHILE
   RETURN toString(total) & " " & toString(n)
@@ -209,8 +209,8 @@ END FUNC
 FUNC main AS Integer
   LET args = os::args()
   LET shape = collections::get(args, 0)
-  LET n = toInt(collections::get(args, 1))
-  LET rounds = toInt(collections::get(args, 2))
+  LET n = toInteger(collections::get(args, 1))
+  LET rounds = toInteger(collections::get(args, 2))
   MUT last AS String = ""
   FOR r = 1 TO rounds
     last = run(shape, n)
@@ -305,7 +305,7 @@ END FUNC
 FUNC main AS Integer
   LET args = os::args()
   LET shape = collections::get(args, 0)
-  LET n = toInt(collections::get(args, 1))
+  LET n = toInteger(collections::get(args, 1))
   MUT r AS String = "?"
   IF shape = "insertPop" THEN
     r = churnInsertPop(n)
@@ -443,7 +443,7 @@ END FUNC
 FUNC main AS Integer
   LET args = os::args()
   LET shape = collections::get(args, 0)
-  LET n = toInt(collections::get(args, 1))
+  LET n = toInteger(collections::get(args, 1))
   MUT r AS String = "?"
   IF shape = "map" THEN
     r = mapChurn(n)
@@ -515,7 +515,7 @@ END FUNC
 
 FUNC main AS Integer
   LET shape = collections::get(os::args(), 0)
-  LET n = toInt(collections::get(os::args(), 1))
+  LET n = toInteger(collections::get(os::args(), 1))
   MUT x AS List OF Rec = [Rec[n := 1, s := ""], Rec[n := 2, s := ""]]
   MUT y AS List OF String = ["", ""]
   MUT r AS Integer = 5

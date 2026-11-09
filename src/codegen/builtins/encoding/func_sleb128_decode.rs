@@ -50,7 +50,7 @@ r#"FUNC __encoding_sleb128Decode(data AS List OF Byte) AS Integer
     IF i >= n THEN
       FAIL error(77050003, "truncated leb128")
     END IF
-    byteValue = toInt(collections::get(data, i))
+    byteValue = toInteger(collections::get(data, i))
     IF shift = 63 AND byteValue <> 0 AND byteValue <> 127 THEN
       FAIL error(77050003, "leb128 overflow")
     END IF

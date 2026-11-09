@@ -193,7 +193,7 @@ FUNC __strings_lbUnits(scalars AS List OF Scalar) AS List OF Integer
   MUT uZwj AS Integer = 0
   MUT i AS Integer = 0
   FOR EACH sc IN scalars
-    LET cp AS Integer = toInt(sc)
+    LET cp AS Integer = toInteger(sc)
     LET value AS Integer = strings::lineBreakClass(cp)
     LET cls AS Integer = value MOD 64
     LET mark AS Boolean = cls = __STRINGS_LB_CM OR cls = __STRINGS_LB_ZWJ

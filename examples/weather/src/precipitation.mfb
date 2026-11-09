@@ -106,8 +106,8 @@ END FUNC
 
 ' One channel a fraction `along` of the way from one byte to another.
 FUNC blendChannel(start AS Byte, finish AS Byte, along AS Float) AS Integer
-  LET a AS Float = toFloat(toInt(start))
-  LET b AS Float = toFloat(toInt(finish))
+  LET a AS Float = toFloat(toInteger(start))
+  LET b AS Float = toFloat(toInteger(finish))
   RETURN math::clamp(math::round(a + (b - a) * along), 0, 255)
 END FUNC
 

@@ -20,7 +20,7 @@ FUNC __json_skipWhitespace(bytes AS List OF Byte, index AS Integer) AS Integer
   MUT at AS Integer = index
   LET n AS Integer = len(bytes)
   WHILE at < n
-    IF NOT __json_isWhitespace(toInt(collections::get(bytes, at))) THEN
+    IF NOT __json_isWhitespace(toInteger(collections::get(bytes, at))) THEN
       RETURN at
     END IF
     at = at + 1

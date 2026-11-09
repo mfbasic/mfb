@@ -392,7 +392,7 @@ END FUNC
 FUNC attrInt(attrs AS Map OF String TO String, key AS String, dflt AS Integer) AS Integer
   LET raw AS String = strings::trim(collections::getOr(attrs, key, ""))
   IF raw = "" THEN RETURN dflt
-  LET v AS Integer = toInt(raw, 10) TRAP(e)
+  LET v AS Integer = toInteger(raw, 10) TRAP(e)
     RECOVER dflt
   END TRAP
   RETURN maxI(1, v)
@@ -428,7 +428,7 @@ END FUNC
 FUNC fieldOrdinalOf(e AS ElementNode) AS Integer
   LET raw AS String = collections::getOr(e.attrs, fieldAttr(), "")
   IF raw = "" THEN RETURN -1
-  LET v AS Integer = toInt(raw, 10) TRAP(err)
+  LET v AS Integer = toInteger(raw, 10) TRAP(err)
     RECOVER -1
   END TRAP
   RETURN v

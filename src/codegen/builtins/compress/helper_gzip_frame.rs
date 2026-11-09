@@ -26,7 +26,7 @@ IMPORT collections
 
 ' A little-endian 32-bit field of `data` at `at`.
 FUNC __compress_le32(data AS List OF Byte, at AS Integer) AS Integer
-  RETURN toInt(collections::get(data, at)) + 256 * toInt(collections::get(data, at + 1)) + 65536 * toInt(collections::get(data, at + 2)) + 16777216 * toInt(collections::get(data, at + 3))
+  RETURN toInteger(collections::get(data, at)) + 256 * toInteger(collections::get(data, at + 1)) + 65536 * toInteger(collections::get(data, at + 2)) + 16777216 * toInteger(collections::get(data, at + 3))
 END FUNC
 
 ' compress::gzipDecode(data, maxBytes, ignoreChecksum): every member, concatenated.
@@ -42,13 +42,13 @@ FUNC __compress_gzipDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
     IF pos + 10 > n THEN
       FAIL error(77050003, "compress::gzipDecode: input ends inside a gzip header")
     END IF
-    IF toInt(collections::get(data, pos)) <> 31 OR toInt(collections::get(data, pos + 1)) <> 139 THEN
+    IF toInteger(collections::get(data, pos)) <> 31 OR toInteger(collections::get(data, pos + 1)) <> 139 THEN
       FAIL error(77050003, "compress::gzipDecode: not gzip data")
     END IF
-    IF toInt(collections::get(data, pos + 2)) <> 8 THEN
+    IF toInteger(collections::get(data, pos + 2)) <> 8 THEN
       FAIL error(77050003, "compress::gzipDecode: unknown compression method")
     END IF
-    LET flg AS Integer = toInt(collections::get(data, pos + 3))
+    LET flg AS Integer = toInteger(collections::get(data, pos + 3))
     IF bits::band(flg, 224) <> 0 THEN
       FAIL error(77050003, "compress::gzipDecode: unknown header flags set")
     END IF
@@ -57,7 +57,7 @@ FUNC __compress_gzipDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
       IF p + 2 > n THEN
         FAIL error(77050003, "compress::gzipDecode: input ends inside a gzip header")
       END IF
-      p = p + 2 + toInt(collections::get(data, p)) + 256 * toInt(collections::get(data, p + 1))
+      p = p + 2 + toInteger(collections::get(data, p)) + 256 * toInteger(collections::get(data, p + 1))
       IF p > n THEN
         FAIL error(77050003, "compress::gzipDecode: input ends inside a gzip header")
       END IF
@@ -65,7 +65,7 @@ FUNC __compress_gzipDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
     MUT field AS Integer = 8
     WHILE field <= 16
       IF bits::band(flg, field) <> 0 THEN
-        WHILE p < n AND toInt(collections::getOr(data, p, toByte(1))) <> 0
+        WHILE p < n AND toInteger(collections::getOr(data, p, toByte(1))) <> 0
           p = p + 1
         END WHILE
         IF p >= n THEN
@@ -81,7 +81,7 @@ FUNC __compress_gzipDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
       END IF
       IF ignoreChecksum = FALSE THEN
         LET headerCrc AS Integer = bits::band(__compress_crc32(collections::mid(data, pos, p - pos), 0), 65535)
-        IF headerCrc <> toInt(collections::get(data, p)) + 256 * toInt(collections::get(data, p + 1)) THEN
+        IF headerCrc <> toInteger(collections::get(data, p)) + 256 * toInteger(collections::get(data, p + 1)) THEN
           FAIL error(77050003, "compress::gzipDecode: header crc mismatch")
         END IF
       END IF
@@ -112,7 +112,7 @@ FUNC __compress_gzipDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
       END WHILE
     END IF
     pos = endPos + 8
-    more = toInt(collections::getOr(data, pos, toByte(0))) = 31 AND toInt(collections::getOr(data, pos + 1, toByte(0))) = 139
+    more = toInteger(collections::getOr(data, pos, toByte(0))) = 31 AND toInteger(collections::getOr(data, pos + 1, toByte(0))) = 139
   END WHILE
   RETURN out
 END FUNC"#;

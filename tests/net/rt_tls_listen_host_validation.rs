@@ -90,7 +90,7 @@ IMPORT collections
 FUNC main AS Integer
   LET args AS List OF String = os::args()
   LET h AS String = collections::get(args, 0)
-  LET p AS Integer = toInt(collections::get(args, 1))
+  LET p AS Integer = toInteger(collections::get(args, 1))
   RES l AS tls::Listener = tls::listen(h, p, "{cert}", "{key}") TRAP(e)
     io::print("listen ERR " & toString(e.code))
     RETURN 1

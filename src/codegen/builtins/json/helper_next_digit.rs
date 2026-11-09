@@ -11,7 +11,7 @@ const BODY: &str =
 r#"' plan-120-G: the successor of a decimal digit, as text.
 '
 ' `__json_roundDigits` needs to add one to a single digit it is holding as a
-' string. Going through `toInt`/`toString` would work, but a nine-arm lookup
+' string. Going through `toInteger`/`toString` would work, but a nine-arm lookup
 ' cannot fail and cannot be affected by anything else, which suits a helper on
 ' the rounding path. `9` never reaches here -- the caller handles the carry.
 FUNC __json_nextDigit(digit AS String) AS String

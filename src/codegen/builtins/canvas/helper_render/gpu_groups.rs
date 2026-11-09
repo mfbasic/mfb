@@ -290,7 +290,7 @@ FUNC __canvas_noteEntry(offset AS Integer, hash AS Integer, gdx AS Float, gdy AS
   ' for. The geometry was just built on this thread from the live image, so its header
   ' holds the current block.
   MUT drawHash AS Integer = hash
-  LET imageKind AS Integer = toInt(__canvas_geoAt(offset, 0))
+  LET imageKind AS Integer = toInteger(__canvas_geoAt(offset, 0))
   IF imageKind = __CANVAS_GEO_PICTURE OR imageKind = __CANVAS_GEO_TILE THEN
     drawHash = __canvas_hashFloat(__canvas_hashFloat(drawHash, __canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_HI)), __canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_LO))
   END IF

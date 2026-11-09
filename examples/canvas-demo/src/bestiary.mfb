@@ -199,7 +199,7 @@ FUNC parchmentPage(x AS Float, y AS Float, w AS Float, h AS Float, spineSide AS 
   out = collections::append(out, rect(x, y, w, h, faded(WITH gradP(linear(gx, 0.0, w * (1.0 - spineSide) * 0.6 + (x + gx) * 0.4, 0.0, [gstop(0.0, hex("#9a8060")), gstop(0.3, hex("#e4d6b8")), gstop(1.0, color::white)])) { blend := canvas::BlendMode.Multiply }, opacity)))
   ' Foxing: faint age spots.
   FOR i = 0 TO 9
-    out = collections::append(out, circle(x + hash01(i + toInt(spineSide * 10.0) * 50 + 1400) * w, y + hash01(i + 1410) * h, w * hashRange(i + 1420, 0.01, 0.04), faded(WITH fillP(rgba(150, 110, 60, 18)) { blend := canvas::BlendMode.Multiply }, opacity)))
+    out = collections::append(out, circle(x + hash01(i + toInteger(spineSide * 10.0) * 50 + 1400) * w, y + hash01(i + 1410) * h, w * hashRange(i + 1420, 0.01, 0.04), faded(WITH fillP(rgba(150, 110, 60, 18)) { blend := canvas::BlendMode.Multiply }, opacity)))
   NEXT
   RETURN out
 END FUNC

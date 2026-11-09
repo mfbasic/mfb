@@ -12,7 +12,7 @@ r#"' bug-979: one byte of a host's UTF-8 as an Integer. The host validators walk
 ' bytes, not scalars: every character they give a meaning to is ASCII, and a
 ' byte index is constant-time where `strings::mid` is not.
 FUNC __net_byteAt(b AS List OF Byte, i AS Integer) AS Integer
-  RETURN toInt(collections::get(b, i))
+  RETURN toInteger(collections::get(b, i))
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

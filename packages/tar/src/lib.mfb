@@ -321,7 +321,7 @@ END FUNC
 PRIVATE FUNC trimNul(bytes AS List OF Byte) AS String
   MUT kept AS List OF Byte = []
   FOR EACH b IN bytes
-    IF toInt(b) = 0 THEN
+    IF toInteger(b) = 0 THEN
       RETURN readText(kept, 0, len(kept))
     END IF
     kept = collections::append(kept, b)

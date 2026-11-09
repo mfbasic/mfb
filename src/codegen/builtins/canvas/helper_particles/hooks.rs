@@ -88,7 +88,7 @@ FUNC __canvas_particleEmitterItem(s AS Shape) AS DrawItem
 END FUNC
 
 FUNC __canvas_particleHashColor(acc AS Integer, c AS color::Color) AS Integer
-  RETURN __canvas_hashStep(acc, ((toInt(c.red) * 256 + toInt(c.green)) * 256 + toInt(c.blue)) * 256 + toInt(c.alpha))
+  RETURN __canvas_hashStep(acc, ((toInteger(c.red) * 256 + toInteger(c.green)) * 256 + toInteger(c.blue)) * 256 + toInteger(c.alpha))
 END FUNC
 
 ' A `ParticleSystem`'s item hash: every field, the template's and the emitter's hashes

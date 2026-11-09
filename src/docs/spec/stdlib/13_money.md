@@ -51,7 +51,7 @@ rational value. The following describes the current implementation.
 | Money divided by Fixed | `R(m * Q / f)` |
 | `toMoney(Fixed)` | `R(f * S / Q)` |
 | `toFixed(Money)` | `R(m * Q / S)` as a Fixed raw carrier |
-| `toInt(Money)` | `trunc(m / S)` |
+| `toInteger(Money)` | `trunc(m / S)` |
 | `toByte(Money)` | `trunc(m / S)`, then range check `0..255` |
 | `money::convert(m, from, to)` | `R(m * from / to)`, with `from` and `to` two `Rate` scaled values |
 | `money::scale(m, r)` | `R(m * r / P)`, with `r` a `Rate` scaled value and `P = 10^12` |
@@ -107,7 +107,7 @@ unsigned magnitudes instead, so `50000000000000m / -9223372036854775808` is
 The Money remainder has the dividend's sign or is zero. A zero divisor raises
 `ErrInvalidArgument`; minimum raw Money `MOD -0.00001m` raises `ErrOverflow`
 because the checked quotient would overflow, even though its mathematical
-remainder is zero. `toInt(Money)` cannot overflow; `toByte(Money)` checks after
+remainder is zero. `toInteger(Money)` cannot overflow; `toByte(Money)` checks after
 truncation, so `toByte(-0.9m)` is zero while `toByte(-1m)` raises `ErrOverflow`.
 [[src/codegen/builtins/money/gen_money_math.rs:emit_money_binary]]
 [[src/codegen/engine/operators/builder_numeric/binary_emit.rs:emit_integer_binary]]

@@ -16,7 +16,7 @@ FUNC __encoding_baseEncode(data AS List OF Byte, alphabet AS String, bitsPer AS 
   MUT bitCount AS Integer = 0
   MUT idx AS Integer = 0
   FOR EACH b IN data
-    buffer = bits::bor(bits::sl(buffer, 8), toInt(b))
+    buffer = bits::bor(bits::sl(buffer, 8), toInteger(b))
     bitCount = bitCount + 8
     WHILE bitCount >= bitsPer
       bitCount = bitCount - bitsPer

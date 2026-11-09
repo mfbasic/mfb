@@ -51,7 +51,7 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __color_invert(base AS Color) AS Color
-  RETURN Color[toByte(255 - toInt(base.red)), toByte(255 - toInt(base.green)), toByte(255 - toInt(base.blue)), base.alpha]
+  RETURN Color[toByte(255 - toInteger(base.red)), toByte(255 - toInteger(base.green)), toByte(255 - toInteger(base.blue)), base.alpha]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

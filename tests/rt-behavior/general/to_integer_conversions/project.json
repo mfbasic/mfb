@@ -1,5 +1,5 @@
 {
-  "name": "func_override_toint_user",
+  "name": "to_integer_conversions",
   "version": "0.1.0",
   "mfb": "1.0",
   "kind": "executable",

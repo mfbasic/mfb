@@ -71,7 +71,7 @@ END FUNC
 ' Directions
 ' ---------------------------------------------------------------------------
 
-' The four directions clockwise from North, so index i and toInt agree.
+' The four directions clockwise from North, so index i and toInteger agree.
 FUNC compass AS List OF Facing
   RETURN [Facing.North, Facing.East, Facing.South, Facing.West]
 END FUNC
@@ -91,7 +91,7 @@ END FUNC
 ' f turned `quarters` quarter turns clockwise. Negative turns counterclockwise,
 ' and any number of turns is taken round the compass.
 FUNC turned(f AS Facing, quarters AS Integer) AS Facing
-  RETURN facingOf(toInt(f) + quarters)
+  RETURN facingOf(toInteger(f) + quarters)
 END FUNC
 
 FUNC clockwise(f AS Facing) AS Facing

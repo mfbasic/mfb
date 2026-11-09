@@ -186,7 +186,7 @@ pub(super) fn lower_scene_layout(
     Ok(finish(builder, Some(&result), "canvas.sceneLayout"))
 }
 
-/// `toInt(__CANVAS_GEO_DATA[off + slot])` — the float truncated toward zero.
+/// `toInteger(__CANVAS_GEO_DATA[off + slot])` — the float truncated toward zero.
 fn geo_int(
     builder: &mut CodeBuilder,
     data: &VirtualRegister,

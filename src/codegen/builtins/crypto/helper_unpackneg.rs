@@ -43,7 +43,7 @@ FUNC __crypto_unpackneg(p AS List OF Byte) AS List OF Integer
     RETURN bad
   END IF
   LET par AS Integer = __crypto_par25519(r0)
-  LET signBit AS Integer = bits::band(bits::sr(toInt(collections::get(p, 31)), 7), 1)
+  LET signBit AS Integer = bits::band(bits::sr(toInteger(collections::get(p, 31)), 7), 1)
   IF par = signBit THEN
     r0 = __crypto_edZ(__crypto_gf0(), r0)
   END IF

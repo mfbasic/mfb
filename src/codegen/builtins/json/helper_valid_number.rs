@@ -25,13 +25,13 @@ FUNC __json_validNumber(bytes AS List OF Byte, startIndex AS Integer, endIndex A
   IF index >= endIndex THEN
     RETURN FALSE
   END IF
-  MUT code AS Integer = toInt(collections::get(bytes, index))
+  MUT code AS Integer = toInteger(collections::get(bytes, index))
   IF code = 45 THEN
     index = index + 1
     IF index >= endIndex THEN
       RETURN FALSE
     END IF
-    code = toInt(collections::get(bytes, index))
+    code = toInteger(collections::get(bytes, index))
   END IF
   IF code = 48 THEN
     index = index + 1
@@ -41,12 +41,12 @@ FUNC __json_validNumber(bytes AS List OF Byte, startIndex AS Integer, endIndex A
     RETURN FALSE
   END IF
   IF index < endIndex THEN
-    IF toInt(collections::get(bytes, index)) = 46 THEN
+    IF toInteger(collections::get(bytes, index)) = 46 THEN
       index = index + 1
       IF index >= endIndex THEN
         RETURN FALSE
       END IF
-      code = toInt(collections::get(bytes, index))
+      code = toInteger(collections::get(bytes, index))
       IF code < 48 OR code > 57 THEN
         RETURN FALSE
       END IF
@@ -54,11 +54,11 @@ FUNC __json_validNumber(bytes AS List OF Byte, startIndex AS Integer, endIndex A
     END IF
   END IF
   IF index < endIndex THEN
-    code = toInt(collections::get(bytes, index))
+    code = toInteger(collections::get(bytes, index))
     IF code = 101 OR code = 69 THEN
       index = index + 1
       IF index < endIndex THEN
-        code = toInt(collections::get(bytes, index))
+        code = toInteger(collections::get(bytes, index))
         IF code = 43 OR code = 45 THEN
           index = index + 1
         END IF
@@ -66,7 +66,7 @@ FUNC __json_validNumber(bytes AS List OF Byte, startIndex AS Integer, endIndex A
       IF index >= endIndex THEN
         RETURN FALSE
       END IF
-      code = toInt(collections::get(bytes, index))
+      code = toInteger(collections::get(bytes, index))
       IF code < 48 OR code > 57 THEN
         RETURN FALSE
       END IF

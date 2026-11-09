@@ -25,7 +25,7 @@
 //! IEEE double operations in the same order as the builder it replaces: `x + w / 2.0` is
 //! a divide then an add, `__canvas_minF`/`maxF` are a compare and a select (NOT
 //! `fminnm`/`fmaxnm`, which differ on a NaN and on a signed zero), a colour channel is
-//! `toFloat(toInt(byte))`, and a polygon edge's `dx * dx + dy * dy` is the single
+//! `toFloat(toInteger(byte))`, and a polygon edge's `dx * dx + dy * dy` is the single
 //! `fmadd` the scalar FMA pass (`opt::fma_fusion`) turns the MFBASIC expression into —
 //! `dy * dy` rounded, then `dx * dx` added to it with one rounding. A `--debug` build run
 //! with `MFB_CANVAS_GEO_VERIFY=1` also builds the MFBASIC record for every item this

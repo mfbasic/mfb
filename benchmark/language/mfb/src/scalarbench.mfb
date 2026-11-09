@@ -85,7 +85,7 @@ FUNC test_scalar_classify(run AS Integer, tests AS List OF BenchResult) AS List 
   RETURN collections::append(tests, makeResult("scalarbench", "classify", times))
 END FUNC
 
-' transform pipeline — map each Scalar through toInt -> codepoint arithmetic
+' transform pipeline — map each Scalar through toInteger -> codepoint arithmetic
 ' (ROT-13 over ASCII letters) -> toScalar, then fromScalars back to a String, in
 ' a loop (the scalar<->int conversion round-trip in a tight loop). checksum =
 ' sum of the transformed codepoints (independent of the pass count).
@@ -104,7 +104,7 @@ FUNC test_scalar_transform(run AS Integer, tests AS List OF BenchResult) AS List
     FOR pass = 0 TO 199
       MUT out AS List OF Scalar = []
       FOR EACH sc IN scalars
-        LET cp AS Integer = toInt(sc)
+        LET cp AS Integer = toInteger(sc)
         MUT cp2 AS Integer = cp
         IF cp >= 97 AND cp <= 122 THEN
           cp2 = ((cp - 97 + 13) MOD 26) + 97
@@ -118,7 +118,7 @@ FUNC test_scalar_transform(run AS Integer, tests AS List OF BenchResult) AS List
       total = len(rebuilt)
       MUT sumcp AS Integer = 0
       FOR EACH sc2 IN out
-        sumcp = sumcp + toInt(sc2)
+        sumcp = sumcp + toInteger(sc2)
       NEXT
       total = total + sumcp
     NEXT

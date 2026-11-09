@@ -17,7 +17,7 @@ FUNC __crypto_scalarBelowL(s AS List OF Byte) AS Boolean
   LET order AS List OF Integer = __crypto_edL()
   MUT i AS Integer = 31
   WHILE i >= 0
-    LET si AS Integer = toInt(collections::get(s, i))
+    LET si AS Integer = toInteger(collections::get(s, i))
     LET li AS Integer = collections::get(order, i)
     IF si < li THEN
       RETURN TRUE

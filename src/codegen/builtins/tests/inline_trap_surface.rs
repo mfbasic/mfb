@@ -6,7 +6,7 @@
 //! raw-call path would emit `bl <target>` to a symbol that does not exist.
 //! `inline_trap_unsupported` names a built-in with neither. The set is empty, and
 //! this sweep holds it empty over the whole registry, every argument shape the
-//! arg-type-dependent members (`replace`, `toInt`) distinguish included — so a
+//! arg-type-dependent members (`replace`, `toInteger`) distinguish included — so a
 //! member added without a raw or infallible lowering fails here, at test time,
 //! instead of at a codegen backstop no program can reach.
 

@@ -34,7 +34,7 @@ END FUNC
 
 ' Flip one byte of a list (for tamper tests).
 FUNC cxFlip(data AS List OF Byte, idx AS Integer) AS List OF Byte
-  LET orig AS Integer = toInt(collections::get(data, idx))
+  LET orig AS Integer = toInteger(collections::get(data, idx))
   RETURN collections::set(data, idx, toByte((orig + 1) MOD 256))
 END FUNC
 

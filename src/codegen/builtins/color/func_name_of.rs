@@ -90,7 +90,7 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __color_nameOf(base AS Color) AS String
-  IF toInt(base.alpha) <> 255 THEN
+  IF toInteger(base.alpha) <> 255 THEN
     FAIL error(77050004, "a colour with alpha " & toString(base.alpha) & " has no CSS name")
   END IF
   LET packed AS Integer = color::toPacked(base)

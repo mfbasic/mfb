@@ -111,8 +111,8 @@ MUT __CANVAS_VIEWPORT_H AS Integer = 0
 FUNC __canvas_blockInstances(offset AS Integer) AS Integer
   ' A text run is N quads, one instance each -- slot 20 is HEADER_AUX0, the same field
   ' `emit_glyph_publish` loops over.
-  IF toInt(__canvas_geoAt(offset, 0)) = __CANVAS_GEO_TEXT THEN
-    RETURN toInt(__canvas_geoAt(offset, 20))
+  IF toInteger(__canvas_geoAt(offset, 0)) = __CANVAS_GEO_TEXT THEN
+    RETURN toInteger(__canvas_geoAt(offset, 20))
   END IF
   ' A blended item that BOTH strokes and fills is published as two records -- fill with
   ' the stroke switched off, then stroke with the fill marked off -- because one
@@ -122,9 +122,9 @@ FUNC __canvas_blockInstances(offset AS Integer) AS Integer
   ' gradient or a picture, whose colour does not come from the fill alpha. A Line or an
   ' Arc arrives here fill-only with a negative strokeHalf (`__canvas_strokeAsFill`) and
   ' takes the single-record path.
-  IF toInt(__canvas_geoAt(offset, 26)) <> 0 THEN
+  IF toInteger(__canvas_geoAt(offset, 26)) <> 0 THEN
     IF __canvas_geoAt(offset, 7) > 0.0 THEN
-      IF toInt(__canvas_geoAt(offset, 11)) > 0 OR toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT)) >= 2 OR toInt(__canvas_geoAt(offset, 0)) = __CANVAS_GEO_PICTURE THEN
+      IF toInteger(__canvas_geoAt(offset, 11)) > 0 OR toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT)) >= 2 OR toInteger(__canvas_geoAt(offset, 0)) = __CANVAS_GEO_PICTURE THEN
         RETURN 2
       END IF
     END IF
@@ -186,7 +186,7 @@ FUNC __canvas_pushOneDraw(base AS Integer, count AS Integer, dx AS Float, dy AS 
   ' The BlendMode every block in this run shares. It travels with the entry because the
   ' pipeline is bound per draw and the draws are issued in a second pass, so a binding
   ' left in the publish walk would apply the LAST item's mode to the whole frame.
-  LET mode AS Integer = toInt(__canvas_geoAt(collections::getOr(__CANVAS_DRAW_BLOCKS, base, 0), 26))
+  LET mode AS Integer = toInteger(__canvas_geoAt(collections::getOr(__CANVAS_DRAW_BLOCKS, base, 0), 26))
   __CANVAS_DRAWS = collections::append(__CANVAS_DRAWS, mode)
   ' Words 5 and 6 are reserved and zero: they held the offsets' 16.16 residuals until the
   ' shaders went to fp32. A frame with no group lays its entries out natively
@@ -235,13 +235,13 @@ END FUNC
 ' omitting it draws a Multiply item with whichever pipeline happened to be bound, which
 ' is a wrong colour rather than a missing shape.
 FUNC __canvas_drawsJoin(a AS Integer, b AS Integer) AS Boolean
-  IF toInt(__canvas_geoAt(a, 0)) = __CANVAS_GEO_TEXT THEN
+  IF toInteger(__canvas_geoAt(a, 0)) = __CANVAS_GEO_TEXT THEN
     RETURN FALSE
   END IF
-  IF toInt(__canvas_geoAt(b, 0)) = __CANVAS_GEO_TEXT THEN
+  IF toInteger(__canvas_geoAt(b, 0)) = __CANVAS_GEO_TEXT THEN
     RETURN FALSE
   END IF
-  RETURN toInt(__canvas_geoAt(a, 26)) = toInt(__canvas_geoAt(b, 26))
+  RETURN toInteger(__canvas_geoAt(a, 26)) = toInteger(__canvas_geoAt(b, 26))
 END FUNC
 
 ' Emit draw entries for one contiguous block range, split wherever a pipeline change or

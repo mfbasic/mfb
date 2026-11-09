@@ -63,7 +63,7 @@ FUNC test_elem_rec_get(run AS Integer, tests AS List OF BenchResult) AS List OF 
     FOR k = 0 TO 999
       FOR i = 0 TO 999
         LET it AS Item = collections::get(items, i)
-        acc = acc + it.id + toInt(it.score)
+        acc = acc + it.id + toInteger(it.score)
       NEXT
     NEXT
     checksum = acc
@@ -92,7 +92,7 @@ FUNC test_elem_rec_set(run AS Integer, tests AS List OF BenchResult) AS List OF 
     MUT acc AS Integer = 0
     FOR j = 0 TO 999
       LET it AS Item = collections::get(items, j)
-      acc = acc + it.id + toInt(it.score) + len(it.name)
+      acc = acc + it.id + toInteger(it.score) + len(it.name)
     NEXT
     checksum = acc
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -182,7 +182,7 @@ FUNC test_elem_rec_transform(run AS Integer, tests AS List OF BenchResult) AS Li
     MUT acc AS Integer = 0
     FOR k = 0 TO 199
       LET scaled AS List OF Item = collections::transform(items, LAMBDA(it AS Item) -> WITH it { score := it.score * 2.0 + 0.25 })
-      acc = acc + len(scaled) + toInt(collections::get(scaled, k).score * 4.0)
+      acc = acc + len(scaled) + toInteger(collections::get(scaled, k).score * 4.0)
     NEXT
     checksum = acc
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -204,7 +204,7 @@ FUNC test_elem_flt_sort(run AS Integer, tests AS List OF BenchResult) AS List OF
       LET sorted AS List OF Float = collections::sort(xs)
       MUT h AS Integer = 0
       FOR i = 0 TO len(sorted) - 1
-        h = (h * 31 + toInt(collections::get(sorted, i) * 4.0)) MOD 1000000007
+        h = (h * 31 + toInteger(collections::get(sorted, i) * 4.0)) MOD 1000000007
       NEXT
       acc = acc + h
     NEXT
@@ -226,7 +226,7 @@ FUNC test_elem_flt_sum(run AS Integer, tests AS List OF BenchResult) AS List OF 
     MUT acc AS Integer = 0
     FOR k = 0 TO 199
       LET total AS Float = collections::reduce(xs, 0.0, elemAddF)
-      acc = acc + toInt(total * 4.0)
+      acc = acc + toInteger(total * 4.0)
     NEXT
     checksum = acc
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -246,7 +246,7 @@ FUNC test_elem_flt_transform(run AS Integer, tests AS List OF BenchResult) AS Li
     MUT acc AS Integer = 0
     FOR k = 0 TO 199
       LET ys AS List OF Float = collections::transform(xs, LAMBDA(x AS Float) -> x * 1.5 + 0.25)
-      acc = acc + len(ys) + toInt(collections::get(ys, k) * 8.0)
+      acc = acc + len(ys) + toInteger(collections::get(ys, k) * 8.0)
     NEXT
     checksum = acc
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -277,7 +277,7 @@ FUNC test_elem_map_rec_set(run AS Integer, tests AS List OF BenchResult) AS List
         m = collections::set(m, i, WITH it { score := it.score + 1.0 })
       NEXT
       LET last AS Item = collections::get(m, 999 - k)
-      acc = acc + len(m) + last.id + toInt(last.score)
+      acc = acc + len(m) + last.id + toInteger(last.score)
     NEXT
     checksum = acc
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -302,7 +302,7 @@ FUNC test_elem_map_rec_get(run AS Integer, tests AS List OF BenchResult) AS List
     FOR k = 0 TO 499
       FOR i = 0 TO 999
         LET it AS Item = collections::get(m, i)
-        acc = acc + it.id + toInt(it.score)
+        acc = acc + it.id + toInteger(it.score)
       NEXT
     NEXT
     checksum = acc

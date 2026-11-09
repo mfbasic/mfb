@@ -28,7 +28,7 @@ FUNC malleate(sig AS List OF Byte) AS List OF Byte
   MUT carry AS Integer = 0
   MUT j AS Integer = 0
   WHILE j < 32
-    LET sum AS Integer = toInt(collections::get(sig, 32 + j)) + toInt(collections::get(lbytes, j)) + carry
+    LET sum AS Integer = toInteger(collections::get(sig, 32 + j)) + toInteger(collections::get(lbytes, j)) + carry
     out = collections::append(out, toByte(bits::band(sum, 255)))
     carry = bits::sr(sum, 8)
     j = j + 1

@@ -579,7 +579,7 @@ FUNC main() AS Nothing
       END IF
       i = i + 2
     ELSEIF arg = "--port" THEN
-      port = toInt(argAt(args, i + 1)) TRAP(e)
+      port = toInteger(argAt(args, i + 1)) TRAP(e)
         io::printError("--port needs a number, not " & argAt(args, i + 1))
         os::exit(2)
       END TRAP

@@ -61,7 +61,7 @@ FUNC __canvas_hitIsTextBox(offset AS Integer, kind AS Integer) AS Boolean
   IF kind <> __CANVAS_GEO_POLYGON THEN
     RETURN FALSE
   END IF
-  RETURN toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_KIND)) = __CANVAS_GEO_TEXT_BOX_MARK AND toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT)) < 2
+  RETURN toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_KIND)) = __CANVAS_GEO_TEXT_BOX_MARK AND toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT)) < 2
 END FUNC
 
 ' The shape-space distance of a record at its own point (`qx`, `qy`): the value the
@@ -88,7 +88,7 @@ FUNC __canvas_hitDistance(offset AS Integer, kind AS Integer, qx AS Float, qy AS
   IF kind = __CANVAS_GEO_PICTURE THEN
     distKind = __CANVAS_KIND_RECT
   END IF
-  RETURN __canvas_geoDistance(distKind, offset + __CANVAS_GEO_HEADER, toInt(__canvas_geoAt(offset, 20)), qx, qy, __canvas_geoAt(offset, 2), __canvas_geoAt(offset, 3), __canvas_geoAt(offset, 4), __canvas_geoAt(offset, 5), __canvas_geoAt(offset, 6), sx, sy, ex, ey, turn, toInt(__canvas_geoAt(offset, __CANVAS_GEO_CAP)), __canvas_geoAt(offset, __CANVAS_GEO_CAPSTARTX), __canvas_geoAt(offset, __CANVAS_GEO_CAPSTARTY), __canvas_geoAt(offset, __CANVAS_GEO_CAPENDX), __canvas_geoAt(offset, __CANVAS_GEO_CAPENDY), __canvas_geoAt(offset, __CANVAS_GEO_ELLIPSE_COS), __canvas_geoAt(offset, __CANVAS_GEO_ELLIPSE_SIN), FALSE)
+  RETURN __canvas_geoDistance(distKind, offset + __CANVAS_GEO_HEADER, toInteger(__canvas_geoAt(offset, 20)), qx, qy, __canvas_geoAt(offset, 2), __canvas_geoAt(offset, 3), __canvas_geoAt(offset, 4), __canvas_geoAt(offset, 5), __canvas_geoAt(offset, 6), sx, sy, ex, ey, turn, toInteger(__canvas_geoAt(offset, __CANVAS_GEO_CAP)), __canvas_geoAt(offset, __CANVAS_GEO_CAPSTARTX), __canvas_geoAt(offset, __CANVAS_GEO_CAPSTARTY), __canvas_geoAt(offset, __CANVAS_GEO_CAPENDX), __canvas_geoAt(offset, __CANVAS_GEO_CAPENDY), __canvas_geoAt(offset, __CANVAS_GEO_ELLIPSE_COS), __canvas_geoAt(offset, __CANVAS_GEO_ELLIPSE_SIN), FALSE)
 END FUNC
 
 ' The test for the entry whose group matrix is current (`__canvas_enterGroupMatrix`).
@@ -157,8 +157,8 @@ FUNC __canvas_hitCurrent(offset AS Integer, kind AS Integer, gdx AS Float, gdy A
   IF d <= __canvas_maxF(half, 0.0) THEN
     RETURN TRUE
   END IF
-  IF half > 0.0 AND toInt(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT)) > 0 THEN
-    RETURN __canvas_joinedStroke(kind, offset, offset + __CANVAS_GEO_HEADER, toInt(__canvas_geoAt(offset, 20)), qx, qy, __canvas_geoAt(offset, 2), __canvas_geoAt(offset, 3), __canvas_geoAt(offset, 4), __canvas_geoAt(offset, 5), half) <= 0.0
+  IF half > 0.0 AND toInteger(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT)) > 0 THEN
+    RETURN __canvas_joinedStroke(kind, offset, offset + __CANVAS_GEO_HEADER, toInteger(__canvas_geoAt(offset, 20)), qx, qy, __canvas_geoAt(offset, 2), __canvas_geoAt(offset, 3), __canvas_geoAt(offset, 4), __canvas_geoAt(offset, 5), half) <= 0.0
   END IF
   RETURN FALSE
 END FUNC
@@ -166,7 +166,7 @@ END FUNC
 ' Is the surface point (`x`, `y`) on the draw entry at geometry `offset`, drawn under
 ' group matrix `mat` (0 for none) at group translation (`gdx`, `gdy`)?
 FUNC __canvas_hitEntry(offset AS Integer, mat AS Integer, gdx AS Float, gdy AS Float, x AS Float, y AS Float) AS Boolean
-  LET kind AS Integer = toInt(__canvas_geoAt(offset, 0))
+  LET kind AS Integer = toInteger(__canvas_geoAt(offset, 0))
   IF kind = __CANVAS_GEO_NONE THEN
     RETURN FALSE
   END IF

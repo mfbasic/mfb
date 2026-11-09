@@ -76,7 +76,7 @@ FUNC isPlainSafe(text AS String) AS Boolean
   IF strings::endsWith(text, ":") THEN RETURN FALSE
   IF strings::endsWith(text, " ") THEN RETURN FALSE
   FOR EACH scalar IN scalars
-    IF isUnsafeControlOrLineBreak(toInt(scalar)) THEN RETURN FALSE
+    IF isUnsafeControlOrLineBreak(toInteger(scalar)) THEN RETURN FALSE
   NEXT
   RETURN TRUE
 END FUNC
@@ -109,7 +109,7 @@ END FUNC
 FUNC escapeUnsafeForYaml(jsonQuoted AS String) AS String
   MUT out AS String = ""
   FOR EACH scalar IN strings::toScalars(jsonQuoted)
-    LET code AS Integer = toInt(scalar)
+    LET code AS Integer = toInteger(scalar)
     IF (code >= 128 AND code <= 159) OR code = 8232 OR code = 8233 THEN
       out = out & "\\u" & hex4(code)
     ELSE
@@ -138,7 +138,7 @@ END FUNC
 FUNC isBlockSafe(text AS String) AS Boolean
   IF NOT strings::contains(text, "\n") THEN RETURN FALSE
   FOR EACH scalar IN strings::toScalars(text)
-    LET code AS Integer = toInt(scalar)
+    LET code AS Integer = toInteger(scalar)
     IF code <> 10 AND isUnsafeControlOrLineBreak(code) THEN RETURN FALSE
   NEXT
   MUT body AS String = text

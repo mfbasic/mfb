@@ -799,11 +799,11 @@ END FUNC
 ' worker's `__canvas_textBoxHeader` computes: the pen's travel by the font's ascent and
 ' descent. A record that draws nothing is handed back as it is.
 FUNC __canvas_autoTextBox(header AS List OF Float, t AS Text) AS List OF Float
-  LET kind AS Integer = toInt(collections::getOr(header, 0, 0.0))
+  LET kind AS Integer = toInteger(collections::getOr(header, 0, 0.0))
   IF kind <> __CANVAS_GEO_TEXT AND kind <> __CANVAS_GEO_POLYGON THEN
     RETURN header
   END IF
-  IF toInt(collections::getOr(header, __CANVAS_GEO_GRADIENT_COUNT, 0.0)) >= 2 THEN
+  IF toInteger(collections::getOr(header, __CANVAS_GEO_GRADIENT_COUNT, 0.0)) >= 2 THEN
     RETURN header
   END IF
   LET handles AS List OF Integer = __canvas_textHandles(t)

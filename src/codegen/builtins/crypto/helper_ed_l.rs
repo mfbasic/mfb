@@ -14,7 +14,7 @@ FUNC __crypto_edL() AS List OF Integer
   MUT g AS List OF Integer = []
   MUT i AS Integer = 0
   WHILE i < 32
-    g = collections::append(g, toInt(collections::get(raw, i)))
+    g = collections::append(g, toInteger(collections::get(raw, i)))
     i = i + 1
   END WHILE
   RETURN g

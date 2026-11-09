@@ -33,7 +33,7 @@ IMPORT strings
 ' so there is no empty-string case to answer for.
 PRIVATE FUNC isLayoutText(s AS String) AS Boolean
   FOR EACH sc IN strings::toScalars(s)
-    IF NOT isSpace(toInt(sc)) THEN RETURN FALSE
+    IF NOT isSpace(toInteger(sc)) THEN RETURN FALSE
   NEXT
   RETURN TRUE
 END FUNC
@@ -87,7 +87,7 @@ END FUNC
 PRIVATE FUNC escapeKey(s AS String) AS String
   MUT parts AS List OF String = []
   FOR EACH sc IN strings::toScalars(s)
-    LET code AS Integer = toInt(sc)
+    LET code AS Integer = toInteger(sc)
     IF code = 92 OR code = 124 OR code = 61 OR code = 40 OR code = 41 OR code = 91 OR code = 93 THEN
       parts = collections::append(parts, "\\")
     END IF

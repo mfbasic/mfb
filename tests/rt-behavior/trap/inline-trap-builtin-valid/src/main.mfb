@@ -6,10 +6,10 @@ IMPORT collections
 ' works must keep compiling and running unchanged after the new gate lands, and
 ' the prescribed workaround for an inline-lowered builtin must work end-to-end.
 
-' Conversion builtin: an inline TRAP on toInt traps the raw conversion Result
+' Conversion builtin: an inline TRAP on toInteger traps the raw conversion Result
 ' (the `lower_inline_conversion_raw` path) — still supported.
 FUNC parseOr(value AS String) AS Integer
-  LET n AS Integer = toInt(value) TRAP(e)
+  LET n AS Integer = toInteger(value) TRAP(e)
     RECOVER -1
   END TRAP
   RETURN n

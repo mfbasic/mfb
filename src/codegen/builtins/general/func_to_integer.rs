@@ -1,32 +1,32 @@
-//! `toInt` — convert a value to an `Integer`.
+//! `toInteger` — convert a value to an `Integer`.
 
 use crate::codegen::registry::RegistryPackage;
 use crate::types::ParameterType;
 
-use super::{member, opt, req, TO_INT};
+use super::{member, opt, req, TO_INTEGER};
 
 const INTRO: &str = "Convert a value to an Integer.";
 
-const DESC: &str = r#"`toInt` converts a value to an `Integer`. It is written as a bare name, with no
+const DESC: &str = r#"`toInteger` converts a value to an `Integer`. It is written as a bare name, with no
 `IMPORT` and no package prefix.
 
 From a **`String`** it parses. Base 10 unless you pass `base`, which lets you
-read hexadecimal (`toInt("ff", 16)` is `255`), octal, or binary. `base` must be
+read hexadecimal (`toInteger("ff", 16)` is `255`), octal, or binary. `base` must be
 from 2 through 36; outside that range raises `ErrInvalidFormat`, as does text
 that is not a whole number in the base given — including the empty string.
 
-**`isNumeric` is not a safe guard for `toInt`.** It accepts decimal text, so
-`isNumeric("1.5")` is `TRUE` while `toInt("1.5")` raises `ErrInvalidFormat`:
-`toInt` parses whole numbers only, and does not round or truncate text. Either
-`TRAP` the conversion, or go through `toFloat` and then `toInt` if a decimal
+**`isNumeric` is not a safe guard for `toInteger`.** It accepts decimal text, so
+`isNumeric("1.5")` is `TRUE` while `toInteger("1.5")` raises `ErrInvalidFormat`:
+`toInteger` parses whole numbers only, and does not round or truncate text. Either
+`TRAP` the conversion, or go through `toFloat` and then `toInteger` if a decimal
 should be accepted and truncated.
 
 From a **`Float`**, a `Fixed` or a `Money` it **truncates toward zero**:
-`toInt(1.9)` is `1` and `toInt(-1.9)` is `-1`. It does not round. When you want
+`toInteger(1.9)` is `1` and `toInteger(-1.9)` is `-1`. It does not round. When you want
 the nearest integer, round first with `math::round`. A `Byte` gives its value and
 a `Scalar` its code point.
 
-For Money, the result counts whole units: `toInt(-1.9m)` is `-1`. Every Money
+For Money, the result counts whole units: `toInteger(-1.9m)` is `-1`. Every Money
 value fits Integer after this conversion. The Money rounding mode does not
 affect it.
 
@@ -42,7 +42,7 @@ the `Float` — raises `ErrOverflow`.
 Only the `String` and `Float` forms can fail. A `Fixed`, `Money`, `Byte` or
 `Scalar` always fits an `Integer`, and an enum is just its position, so those
 forms never raise. A failure auto-propagates like any other call: on bad input
-it routes to your `TRAP`, or fails to your caller. `toInt` never returns a
+it routes to your `TRAP`, or fails to your caller. `toInteger` never returns a
 sentinel such as `-1` or `0` to mean "could not convert"."#;
 
 const EX: &str = r#"Parse in base 10 and base 16, and see truncation:
@@ -51,10 +51,10 @@ const EX: &str = r#"Parse in base 10 and base 16, and see truncation:
 IMPORT io
 
 FUNC main() AS Nothing
-  io::print(toString(toInt("42")))
-  io::print(toString(toInt("ff", 16)))
-  io::print(toString(toInt(1.9)))
-  io::print(toString(toInt(-1.9)))
+  io::print(toString(toInteger("42")))
+  io::print(toString(toInteger("ff", 16)))
+  io::print(toString(toInteger(1.9)))
+  io::print(toString(toInteger(-1.9)))
 END FUNC
 ```
 
@@ -73,10 +73,10 @@ Bad text raises rather than returning a sentinel:
 IMPORT io
 
 FUNC main() AS Nothing
-  io::print(toString(toInt("not a number")))
+  io::print(toString(toInteger("not a number")))
   RETURN
 TRAP(err)
-  io::print("toInt raised " & toString(err.code))
+  io::print("toInteger raised " & toString(err.code))
   RETURN
 END TRAP
 END FUNC
@@ -85,7 +85,7 @@ END FUNC
 prints:
 
 ```
-toInt raised 77050003
+toInteger raised 77050003
 ```
 
 An enum member's position, and back again through a list:
@@ -99,8 +99,8 @@ ENUM Color
 END ENUM
 
 FUNC main() AS Nothing
-  io::print(toString(toInt(Color.Red)))
-  io::print(toString(toInt(Color.Blue)))
+  io::print(toString(toInteger(Color.Red)))
+  io::print(toString(toInteger(Color.Blue)))
   LET allColors AS List OF Color = [Color.Red, Color.Green, Color.Blue]
   LET back AS Color = collections::get(allColors, 1)
   io::print(toString(back = Color.Green))
@@ -117,7 +117,7 @@ TRUE
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
     pkg.add_function(member(
-        TO_INT,
+        TO_INTEGER,
         (INTRO, DESC, EX),
         ParameterType::Integer,
         vec!["ErrInvalidFormat", "ErrOverflow"],

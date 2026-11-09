@@ -14,8 +14,8 @@ const BODY: &str =
 r#"' RFC 7748 decodeScalar448 clamp: k[0] &= 252; k[55] |= 128.
 FUNC __crypto_clampScalar448(a AS List OF Byte) AS List OF Byte
   MUT r AS List OF Byte = a
-  r = collections::set(r, 0, toByte(bits::band(toInt(collections::get(r, 0)), 252)))
-  r = collections::set(r, 55, toByte(bits::bor(toInt(collections::get(r, 55)), 128)))
+  r = collections::set(r, 0, toByte(bits::band(toInteger(collections::get(r, 0)), 252)))
+  r = collections::set(r, 55, toByte(bits::bor(toInteger(collections::get(r, 55)), 128)))
   RETURN r
 END FUNC"#;
 

@@ -83,7 +83,7 @@ PRIVATE FUNC ixdtfAnswer(text AS String) AS String
 END FUNC
 
 PRIVATE FUNC field(fields AS List OF String, index AS Integer) AS Integer
-  RETURN toInt(collections::get(fields, index))
+  RETURN toInteger(collections::get(fields, index))
 END FUNC
 
 PRIVATE FUNC offsetAnswer(name AS String, seconds AS Integer) AS String

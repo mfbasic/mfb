@@ -22,7 +22,7 @@ IMPORT io
 IMPORT os
 
 FUNC main() AS Nothing
-  LET frames AS Integer = toInt(os::getEnvOr("FRAMES", "0"))
+  LET frames AS Integer = toInteger(os::getEnvOr("FRAMES", "0"))
   LET env = audio::AudioEnvelope[0, 0, 0, 0, 32767]
   LET note = audio::AudioNote[440.0, frames, env, 0.8]
   LET tone = audio::render(note) TRAP(e)

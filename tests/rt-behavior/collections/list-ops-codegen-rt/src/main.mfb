@@ -53,7 +53,7 @@ FUNC main() AS Integer
   bs = collections::prepend(bs, three)
   MUT total AS Integer = 0
   FOR EACH b IN bs
-    total = total + toInt(b)
+    total = total + toInteger(b)
   NEXT
   io::print(toString(total))
 

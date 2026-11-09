@@ -145,7 +145,7 @@ PUBLIC FUNC matchAt(bytes AS List OF Byte, from AS Integer, needle AS String) AS
   IF from < 0 OR from + n > len(bytes) THEN RETURN FALSE
   MUT i AS Integer = 0
   DO WHILE i < n
-    IF byteAt(bytes, from + i) <> toInt(collections::get(want, i)) THEN RETURN FALSE
+    IF byteAt(bytes, from + i) <> toInteger(collections::get(want, i)) THEN RETURN FALSE
     i = i + 1
   LOOP
   RETURN TRUE
@@ -160,7 +160,7 @@ PUBLIC FUNC findFrom(bytes AS List OF Byte, needle AS String, from AS Integer, s
   LET n AS Integer = len(want)
   MUT limit AS Integer = stop
   IF limit > len(bytes) THEN limit = len(bytes)
-  LET firstByte AS Integer = toInt(collections::get(want, 0))
+  LET firstByte AS Integer = toInteger(collections::get(want, 0))
   MUT i AS Integer = from
   DO WHILE i + n <= limit
     IF byteAt(bytes, i) = firstByte THEN

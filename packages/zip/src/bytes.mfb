@@ -39,17 +39,17 @@ END FUNC
 ' The unsigned 16-bit value at `index`.
 FUNC u16le(bytes AS List OF Byte, index AS Integer) AS Integer
   requireRoom(bytes, index, 2)
-  RETURN toInt(collections::get(bytes, index)) _
-    + toInt(collections::get(bytes, index + 1)) * 256
+  RETURN toInteger(collections::get(bytes, index)) _
+    + toInteger(collections::get(bytes, index + 1)) * 256
 END FUNC
 
 ' The unsigned 32-bit value at `index`.
 FUNC u32le(bytes AS List OF Byte, index AS Integer) AS Integer
   requireRoom(bytes, index, 4)
-  RETURN toInt(collections::get(bytes, index)) _
-    + toInt(collections::get(bytes, index + 1)) * 256 _
-    + toInt(collections::get(bytes, index + 2)) * 65536 _
-    + toInt(collections::get(bytes, index + 3)) * 16777216
+  RETURN toInteger(collections::get(bytes, index)) _
+    + toInteger(collections::get(bytes, index + 1)) * 256 _
+    + toInteger(collections::get(bytes, index + 2)) * 65536 _
+    + toInteger(collections::get(bytes, index + 3)) * 16777216
 END FUNC
 
 ' The unsigned 64-bit value at `index`.

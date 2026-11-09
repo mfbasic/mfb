@@ -532,7 +532,7 @@ fn a_fallible_user_override_of_an_infallible_builtin_is_still_covered() {
 }
 
 /// A nested **conversion** whose handler reads the error, which is the shape
-/// that first broke: `toInt`/`toFloat`/`toFixed`/`toByte`/`toMoney`/`toScalar`
+/// that first broke: `toInteger`/`toFloat`/`toFixed`/`toByte`/`toMoney`/`toScalar`
 /// are the plan-64-I "error provably unused" candidates
 /// (`function_lowering/trap_analysis.rs:is_trap_discard_conversion`). That analysis found the
 /// paired error local by matching `Bind err = ResultError(result)` only, so the
@@ -540,7 +540,7 @@ fn a_fallible_user_override_of_an_infallible_builtin_is_still_covered() {
 /// every chained conversion was mis-classified as error-discardable, codegen
 /// emitted the error tag with NO `Error` block, and the `Assign` then read one
 /// that did not exist -- killing the process. Caught by `tests/acceptance`
-/// (`expectTrap(toInt(toFloat("1e20")), …)`), which `cargo test` does not run
+/// (`expectTrap(toInteger(toFloat("1e20")), …)`), which `cargo test` does not run
 /// and the execution-free artifact-gate cannot see.
 #[test]
 fn a_nested_conversion_whose_handler_reads_the_error() {
@@ -549,7 +549,7 @@ fn a_nested_conversion_whose_handler_reads_the_error() {
         &root,
         concat!(
             "FUNC main() AS Integer\n",
-            "  LET n = toInt(toFloat(\"1e20\")) TRAP(e)\n",
+            "  LET n = toInteger(toFloat(\"1e20\")) TRAP(e)\n",
             "    io::print(\"caught conversion code=\" & toString(e.code))\n",
             "    RECOVER 0\n",
             "  END TRAP\n",
@@ -575,7 +575,7 @@ fn a_nested_conversion_whose_handler_ignores_the_error() {
         &root,
         concat!(
             "FUNC main() AS Integer\n",
-            "  LET n = toInt(toFloat(\"1e20\")) TRAP(e)\n",
+            "  LET n = toInteger(toFloat(\"1e20\")) TRAP(e)\n",
             "    io::print(\"handled\")\n",
             "    RECOVER 0\n",
             "  END TRAP\n",

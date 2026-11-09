@@ -134,7 +134,7 @@ fn scan_trap_operands(
     fallible: &Fallibility,
     locals: &HashMap<String, ParameterType>,
     globals: &HashMap<String, ParameterType>,
-    // bug-679: the declared-kind oracle, so `toInt(<enum>)` is seen as the
+    // bug-679: the declared-kind oracle, so `toInteger(<enum>)` is seen as the
     // infallible overload it is and stays a plain `Call`.
     kinds: &dyn builtins::TypeKinds,
     depth: usize,
@@ -231,7 +231,7 @@ pub(super) fn trap_hoist_kind(
     fallible: &Fallibility,
     locals: &HashMap<String, ParameterType>,
     globals: &HashMap<String, ParameterType>,
-    // bug-679: the declared-kind oracle, so `toInt(<enum>)` is seen as the
+    // bug-679: the declared-kind oracle, so `toInteger(<enum>)` is seen as the
     // infallible overload it is and stays a plain `Call`.
     kinds: &dyn builtins::TypeKinds,
 ) -> Option<bool> {
@@ -301,7 +301,7 @@ fn scan_trap_call(
     fallible: &Fallibility,
     locals: &HashMap<String, ParameterType>,
     globals: &HashMap<String, ParameterType>,
-    // bug-679: the declared-kind oracle, so `toInt(<enum>)` is seen as the
+    // bug-679: the declared-kind oracle, so `toInteger(<enum>)` is seen as the
     // infallible overload it is and stays a plain `Call`.
     kinds: &dyn builtins::TypeKinds,
     depth: usize,

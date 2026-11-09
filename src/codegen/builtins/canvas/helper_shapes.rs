@@ -35,7 +35,7 @@ r#"FUNC __canvas_coverage(distance AS Float) AS Integer
   IF inside >= 1.0 THEN
     RETURN 255
   END IF
-  RETURN toInt(inside * 255.0 + 0.5)
+  RETURN toInteger(inside * 255.0 + 0.5)
 END FUNC"#;
 
 /// Signed distance from a point to an axis-aligned rectangle, negative inside.
@@ -516,7 +516,7 @@ r#"FUNC __canvas_cornerSegments(rx AS Float, ry AS Float) AS Integer
     RETURN 0
   END IF
   LET turn AS Float = math::sqrt(0.4 / big)
-  MUT n AS Integer = toInt(1.5707963267948966 / turn) + 1
+  MUT n AS Integer = toInteger(1.5707963267948966 / turn) + 1
   IF n < 4 THEN
     n = 4
   END IF

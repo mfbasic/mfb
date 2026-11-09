@@ -49,7 +49,7 @@ FUNC risky(k AS Integer, d AS Integer) AS Integer
   END IF
   LET small AS Byte = 250b
   LET more AS Byte = small + toByte(k * 2)
-  RETURN toInt(more)
+  RETURN toInteger(more)
 END FUNC
 
 FUNC tryRisky(k AS Integer) AS Nothing

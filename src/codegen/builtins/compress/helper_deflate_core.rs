@@ -142,7 +142,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
           maxLen = 258
         END IF
         IF maxLen >= 3 THEN
-          LET h AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInt(collections::get(data, pos)), 10), bits::sl(toInt(collections::get(data, pos + 1)), 5)), toInt(collections::get(data, pos + 2))), 32767)
+          LET h AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInteger(collections::get(data, pos)), 10), bits::sl(toInteger(collections::get(data, pos + 1)), 5)), toInteger(collections::get(data, pos + 2))), 32767)
           LET limit AS Integer = pos - 32768
           MUT cand AS Integer = collections::get(head, h)
           MUT chain AS Integer = maxChain
@@ -185,7 +185,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
             LET qEnd AS Integer = pos + bestLen
             WHILE q < qEnd
               IF q + 2 < n THEN
-                LET hq AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInt(collections::get(data, q)), 10), bits::sl(toInt(collections::get(data, q + 1)), 5)), toInt(collections::get(data, q + 2))), 32767)
+                LET hq AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInteger(collections::get(data, q)), 10), bits::sl(toInteger(collections::get(data, q + 1)), 5)), toInteger(collections::get(data, q + 2))), 32767)
                 prev = collections::set(prev, bits::band(q, 32767), collections::get(head, hq))
                 head = collections::set(head, hq, q)
               END IF
@@ -194,7 +194,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
           END IF
           pos = pos + bestLen
         ELSE
-          LET literal AS Integer = toInt(collections::get(data, pos))
+          LET literal AS Integer = toInteger(collections::get(data, pos))
           symbols = collections::append(symbols, literal)
           litFreq = collections::set(litFreq, literal, collections::get(litFreq, literal) + 1)
           pos = pos + 1
@@ -210,7 +210,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
         prevDist = matchDist
         matchLength = 2
         IF maxLen >= 3 THEN
-          LET h AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInt(collections::get(data, pos)), 10), bits::sl(toInt(collections::get(data, pos + 1)), 5)), toInt(collections::get(data, pos + 2))), 32767)
+          LET h AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInteger(collections::get(data, pos)), 10), bits::sl(toInteger(collections::get(data, pos + 1)), 5)), toInteger(collections::get(data, pos + 2))), 32767)
           ' longest_match: only a match longer than the one at pos - 1 counts.
           IF prevLength < maxLazy AND prevLength < maxLen THEN
             LET limit AS Integer = pos - 32768
@@ -269,7 +269,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
           LET qEnd AS Integer = pos - 1 + prevLength
           WHILE q < qEnd
             IF q + 2 < n THEN
-              LET hq AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInt(collections::get(data, q)), 10), bits::sl(toInt(collections::get(data, q + 1)), 5)), toInt(collections::get(data, q + 2))), 32767)
+              LET hq AS Integer = bits::band(bits::bxor(bits::bxor(bits::sl(toInteger(collections::get(data, q)), 10), bits::sl(toInteger(collections::get(data, q + 1)), 5)), toInteger(collections::get(data, q + 2))), 32767)
               prev = collections::set(prev, bits::band(q, 32767), collections::get(head, hq))
               head = collections::set(head, hq, q)
             END IF
@@ -280,7 +280,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
           matchLength = 2
         ELSEIF matchAvailable THEN
           ' No match at pos - 1, or a longer one here: pos - 1 is a literal.
-          LET literal AS Integer = toInt(collections::get(data, pos - 1))
+          LET literal AS Integer = toInteger(collections::get(data, pos - 1))
           symbols = collections::append(symbols, literal)
           litFreq = collections::set(litFreq, literal, collections::get(litFreq, literal) + 1)
           pos = pos + 1
@@ -291,7 +291,7 @@ FUNC __compress_deflateCore(data AS List OF Byte, level AS Integer, prefix AS Li
       END WHILE
       ' A block holds exactly the bytes its symbols cover, so the byte still pending is a literal here.
       IF matchAvailable THEN
-        LET literal AS Integer = toInt(collections::get(data, pos - 1))
+        LET literal AS Integer = toInteger(collections::get(data, pos - 1))
         symbols = collections::append(symbols, literal)
         litFreq = collections::set(litFreq, literal, collections::get(litFreq, literal) + 1)
         matchAvailable = FALSE

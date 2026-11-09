@@ -115,7 +115,7 @@ END FUNC
 FUNC foldBodies(xs AS List OF Body) AS Integer
   MUT h AS Integer = 0
   FOR EACH b IN xs
-    h = (h * 31 + toInt(b.x)) MOD 1000000007
+    h = (h * 31 + toInteger(b.x)) MOD 1000000007
   NEXT
   RETURN h
 END FUNC
@@ -123,7 +123,7 @@ END FUNC
 FUNC foldFloats(xs AS List OF Float) AS Integer
   MUT h AS Integer = 0
   FOR EACH f IN xs
-    h = (h * 31 + toInt(f * 2.0)) MOD 1000000007
+    h = (h * 31 + toInteger(f * 2.0)) MOD 1000000007
   NEXT
   RETURN h
 END FUNC

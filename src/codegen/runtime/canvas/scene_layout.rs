@@ -755,7 +755,7 @@ pub(crate) const HEADER_POLYLINE_LAST: usize = 44;
 /// The header slots holding a picture's pixel-block address, high and low 24 bits.
 ///
 /// Split because every header slot is hashed through `__canvas_hashFloat`, which
-/// scales by 65536 before `toInt` — a whole 48-bit address overflows it. The emitters
+/// scales by 65536 before `toInteger` — a whole 48-bit address overflows it. The emitters
 /// rebuild the address as `hi << PICTURE_SHADOW_SPLIT_BITS | lo`; the block is a
 /// `List OF Byte`, so the texels start `COLLECTION_HEADER_SIZE` bytes in.
 pub(crate) const HEADER_PICTURE_SHADOW_HI: usize = 35;
