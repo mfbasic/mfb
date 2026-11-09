@@ -489,8 +489,8 @@ END FUNC
 ' negative sample. Skipping this step is silently wrong rather than loud — the
 ' audio still plays, with every negative sample folded to a large positive one.
 FUNC sampleAt(pcm AS List OF Byte, at AS Integer) AS Integer
-  LET lo AS Integer = toInt(collections::get(pcm, at))
-  LET hi AS Integer = toInt(collections::get(pcm, at + 1))
+  LET lo AS Integer = toInteger(collections::get(pcm, at))
+  LET hi AS Integer = toInteger(collections::get(pcm, at + 1))
   LET raw AS Integer = hi * 256 + lo
   IF raw >= 32768 THEN
     RETURN raw - 65536
@@ -778,7 +778,7 @@ TESTING
       LET pcm AS List OF Byte = [0b, 0b, 100b, 0b, 200b, 0b]
       LET out AS List OF Byte = resample(pcm, 1, 1000, 1000)
       expectInteger(len(out), 6)
-      expectInteger(toInt(collections::get(out, 2)) + toInt(collections::get(out, 3)) * 256, 100)
+      expectInteger(toInteger(collections::get(out, 2)) + toInteger(collections::get(out, 3)) * 256, 100)
     END TCASE
 
     TCASE "doubling the rate interpolates a midpoint between each pair"
@@ -788,12 +788,12 @@ TESTING
       LET pcm AS List OF Byte = [0b, 0b, 100b, 0b, 200b, 0b]
       LET out AS List OF Byte = resample(pcm, 1, 1000, 2000)
       expectInteger(len(out), 12)
-      expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 0)
-      expectInteger(toInt(collections::get(out, 2)) + toInt(collections::get(out, 3)) * 256, 50)
-      expectInteger(toInt(collections::get(out, 4)) + toInt(collections::get(out, 5)) * 256, 100)
-      expectInteger(toInt(collections::get(out, 6)) + toInt(collections::get(out, 7)) * 256, 150)
-      expectInteger(toInt(collections::get(out, 8)) + toInt(collections::get(out, 9)) * 256, 200)
-      expectInteger(toInt(collections::get(out, 10)) + toInt(collections::get(out, 11)) * 256, 200)
+      expectInteger(toInteger(collections::get(out, 0)) + toInteger(collections::get(out, 1)) * 256, 0)
+      expectInteger(toInteger(collections::get(out, 2)) + toInteger(collections::get(out, 3)) * 256, 50)
+      expectInteger(toInteger(collections::get(out, 4)) + toInteger(collections::get(out, 5)) * 256, 100)
+      expectInteger(toInteger(collections::get(out, 6)) + toInteger(collections::get(out, 7)) * 256, 150)
+      expectInteger(toInteger(collections::get(out, 8)) + toInteger(collections::get(out, 9)) * 256, 200)
+      expectInteger(toInteger(collections::get(out, 10)) + toInteger(collections::get(out, 11)) * 256, 200)
     END TCASE
 
     TCASE "halving the rate keeps every other sample exactly"
@@ -802,8 +802,8 @@ TESTING
       LET pcm AS List OF Byte = [0b, 0b, 10b, 0b, 20b, 0b, 30b, 0b]
       LET out AS List OF Byte = resample(pcm, 1, 2000, 1000)
       expectInteger(len(out), 4)
-      expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 0)
-      expectInteger(toInt(collections::get(out, 2)) + toInt(collections::get(out, 3)) * 256, 20)
+      expectInteger(toInteger(collections::get(out, 0)) + toInteger(collections::get(out, 1)) * 256, 0)
+      expectInteger(toInteger(collections::get(out, 2)) + toInteger(collections::get(out, 3)) * 256, 20)
     END TCASE
 
     TCASE "sign-extends negative samples before interpolating"
@@ -814,10 +814,10 @@ TESTING
       LET pcm AS List OF Byte = [156b, 255b, 100b, 0b]   ' -100, 100
       LET out AS List OF Byte = resample(pcm, 1, 1000, 2000)
       expectInteger(len(out), 8)
-      expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 65436) ' -100
-      expectInteger(toInt(collections::get(out, 2)) + toInt(collections::get(out, 3)) * 256, 0)
-      expectInteger(toInt(collections::get(out, 4)) + toInt(collections::get(out, 5)) * 256, 100)
-      expectInteger(toInt(collections::get(out, 6)) + toInt(collections::get(out, 7)) * 256, 100)
+      expectInteger(toInteger(collections::get(out, 0)) + toInteger(collections::get(out, 1)) * 256, 65436) ' -100
+      expectInteger(toInteger(collections::get(out, 2)) + toInteger(collections::get(out, 3)) * 256, 0)
+      expectInteger(toInteger(collections::get(out, 4)) + toInteger(collections::get(out, 5)) * 256, 100)
+      expectInteger(toInteger(collections::get(out, 6)) + toInteger(collections::get(out, 7)) * 256, 100)
     END TCASE
 
     TCASE "resamples each channel independently and keeps them interleaved"
@@ -827,12 +827,12 @@ TESTING
       LET pcm AS List OF Byte = [232b, 3b, 24b, 252b, 208b, 7b, 48b, 248b]
       LET out AS List OF Byte = resample(pcm, 2, 1000, 2000)
       expectInteger(len(out), 16)
-      expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 1000)
-      expectInteger(toInt(collections::get(out, 2)) + toInt(collections::get(out, 3)) * 256, 64536) ' -1000
-      expectInteger(toInt(collections::get(out, 4)) + toInt(collections::get(out, 5)) * 256, 1500)
-      expectInteger(toInt(collections::get(out, 6)) + toInt(collections::get(out, 7)) * 256, 64036) ' -1500
-      expectInteger(toInt(collections::get(out, 8)) + toInt(collections::get(out, 9)) * 256, 2000)
-      expectInteger(toInt(collections::get(out, 10)) + toInt(collections::get(out, 11)) * 256, 63536) ' -2000
+      expectInteger(toInteger(collections::get(out, 0)) + toInteger(collections::get(out, 1)) * 256, 1000)
+      expectInteger(toInteger(collections::get(out, 2)) + toInteger(collections::get(out, 3)) * 256, 64536) ' -1000
+      expectInteger(toInteger(collections::get(out, 4)) + toInteger(collections::get(out, 5)) * 256, 1500)
+      expectInteger(toInteger(collections::get(out, 6)) + toInteger(collections::get(out, 7)) * 256, 64036) ' -1500
+      expectInteger(toInteger(collections::get(out, 8)) + toInteger(collections::get(out, 9)) * 256, 2000)
+      expectInteger(toInteger(collections::get(out, 10)) + toInteger(collections::get(out, 11)) * 256, 63536) ' -2000
     END TCASE
 
     TCASE "rounds the frame count down on a non-integer ratio"

@@ -360,7 +360,7 @@ PUBLIC FUNC isIndexToken(token AS String) AS Boolean
   LET scalars AS List OF Scalar = strings::toScalars(token)
   MUT i AS Integer = 0
   WHILE i < len(scalars)
-    LET code AS Integer = toInt(collections::get(scalars, i))
+    LET code AS Integer = toInteger(collections::get(scalars, i))
     IF code < 48 OR code > 57 THEN RETURN FALSE
     IF i = 0 AND code = 48 THEN RETURN FALSE
     i = i + 1
@@ -387,7 +387,7 @@ PUBLIC FUNC resolvePointer(document AS json::Json, pointer AS String) AS json::J
       IF NOT isIndexToken(token) THEN
         FAIL error(ERR_REF, "json_schema: JSON Pointer `" & pointer & "` uses `" & token & "` as an array index at `" & walked & "`")
       END IF
-      LET index AS Integer = toInt(token)
+      LET index AS Integer = toInteger(token)
       IF index >= len(items) THEN
         FAIL error(ERR_REF, "json_schema: JSON Pointer `" & pointer & "` indexes past the end of the array at `" & walked & "`")
       END IF

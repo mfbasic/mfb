@@ -224,7 +224,7 @@ END FUNC
 
 PRIVATE FUNC isInteger(text AS String) AS Boolean
   MUT ok AS Boolean = TRUE
-  LET unused AS Integer = toInt(text) TRAP(err)
+  LET unused AS Integer = toInteger(text) TRAP(err)
     ok = FALSE
     RECOVER 0
   END TRAP
@@ -260,7 +260,7 @@ PUBLIC FUNC valueProblem(choice AS Option, value AS String) AS String
   IF choice.kind = OptionKind.Integer THEN
     IF isInteger(value) THEN RETURN ""
     MUT tooLarge AS Boolean = FALSE
-    LET unused AS Integer = toInt(value) TRAP(err)
+    LET unused AS Integer = toInteger(value) TRAP(err)
       tooLarge = err.code = errorCode::ErrOverflow
       RECOVER 0
     END TRAP

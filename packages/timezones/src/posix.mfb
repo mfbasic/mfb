@@ -225,7 +225,7 @@ PRIVATE FUNC scanDigits(footer AS String, at AS Integer, least AS Integer, most 
     j = j + 1
   END WHILE
   IF j - at < least THEN FAIL corruptFooter(footer, "expected a number")
-  RETURN Scan[toInt(strings::mid(footer, at, j - at)), "", j]
+  RETURN Scan[toInteger(strings::mid(footer, at, j - at)), "", j]
 END FUNC
 
 PRIVATE FUNC scanRule(footer AS String, at AS Integer) AS RuleScan

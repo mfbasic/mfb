@@ -94,7 +94,7 @@ PRIVATE LET SHOWN_LIMIT AS Integer = 64
 ' failure so a scanner can write one bounds-free loop condition.
 PUBLIC FUNC byteAt(bytes AS List OF Byte, i AS Integer) AS Integer
   IF i < 0 OR i >= len(bytes) THEN RETURN -1
-  RETURN toInt(collections::get(bytes, i))
+  RETURN toInteger(collections::get(bytes, i))
 END FUNC
 
 ' `count` bytes of `bytes` starting at `start`.
@@ -164,7 +164,7 @@ PUBLIC FUNC decodeSegment(text AS String, what AS String) AS List OF Byte
     IF take > 4 THEN take = 4
     MUT accumulator AS Integer = 0
     FOR j = 0 TO take - 1
-      LET code AS Integer = toInt(collections::get(chars, i + j))
+      LET code AS Integer = toInteger(collections::get(chars, i + j))
       LET value AS Integer = symbolValue(code)
       IF value < 0 THEN
         IF code = 61 THEN
@@ -378,7 +378,7 @@ PUBLIC FUNC secondsMember(value AS json::Json, member AS String, what AS String)
       IF seconds > 9007199254740992.0 OR seconds < -9007199254740992.0 THEN
         FAIL error(ERR_FORMAT, "jwt: the " & what & " claim `" & member & "` is " & toString(seconds) & ", which is past the range a JSON number holds exactly")
       END IF
-      RETURN toInt(seconds)
+      RETURN toInteger(seconds)
     CASE ELSE
       FAIL error(ERR_FORMAT, "jwt: the " & what & " claim `" & member & "` is a JSON " & jsonKind(held) & ", and a NumericDate is a number")
   END MATCH

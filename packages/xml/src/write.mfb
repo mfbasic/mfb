@@ -22,8 +22,8 @@ IMPORT strings
 ' never produce one, but a hand-built tree can.
 PRIVATE FUNC requireWritableText(what AS String, s AS String) AS Nothing
   FOR EACH sc IN strings::toScalars(s)
-    IF NOT isChar(toInt(sc)) THEN
-      FAIL error(ERR_ARGUMENT, "xml: " & what & " holds U+" & toString(toInt(sc)) & ", which XML 1.0 does not allow")
+    IF NOT isChar(toInteger(sc)) THEN
+      FAIL error(ERR_ARGUMENT, "xml: " & what & " holds U+" & toString(toInteger(sc)) & ", which XML 1.0 does not allow")
     END IF
   NEXT
   RETURN NOTHING
@@ -51,7 +51,7 @@ PUBLIC FUNC escapeText(s AS String) AS String
   requireWritableText("text", s)
   MUT parts AS List OF String = []
   FOR EACH sc IN strings::toScalars(s)
-    LET code AS Integer = toInt(sc)
+    LET code AS Integer = toInteger(sc)
     IF code = B_AMP THEN
       parts = collections::append(parts, "&amp;")
     ELSEIF code = B_LT THEN
@@ -75,7 +75,7 @@ PUBLIC FUNC escapeAttribute(s AS String) AS String
   requireWritableText("an attribute value", s)
   MUT parts AS List OF String = []
   FOR EACH sc IN strings::toScalars(s)
-    LET code AS Integer = toInt(sc)
+    LET code AS Integer = toInteger(sc)
     IF code = B_AMP THEN
       parts = collections::append(parts, "&amp;")
     ELSEIF code = B_LT THEN
@@ -279,7 +279,7 @@ END FUNC
 ' before asking, so there is no empty-string case to answer for.
 PRIVATE FUNC isAllSpace(s AS String) AS Boolean
   FOR EACH sc IN strings::toScalars(s)
-    IF NOT isSpace(toInt(sc)) THEN RETURN FALSE
+    IF NOT isSpace(toInteger(sc)) THEN RETURN FALSE
   NEXT
   RETURN TRUE
 END FUNC

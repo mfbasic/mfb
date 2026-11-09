@@ -93,7 +93,7 @@ END FUNC
 FUNC quoted(text AS String) AS String
   MUT out AS String = "\""
   FOR EACH scalar IN strings::toScalars(text)
-    LET code AS Integer = toInt(scalar)
+    LET code AS Integer = toInteger(scalar)
     IF code = 34 THEN
       out = out & "\\\""
     ELSE

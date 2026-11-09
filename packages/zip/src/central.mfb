@@ -318,7 +318,7 @@ FUNC decodeName(nameBytes AS List OF Byte, flags AS Integer) AS String
   ' produces a name nothing can create. Both let two tools disagree about what the
   ' entry is called, so the archive is refused instead.
   FOR EACH b IN nameBytes
-    IF toInt(b) = 0 THEN
+    IF toInteger(b) = 0 THEN
       FAIL error(errorCode::ErrInvalidFormat, "zip: entry name contains a NUL byte")
     END IF
   NEXT
@@ -335,7 +335,7 @@ PRIVATE FUNC endsWithSlash(nameBytes AS List OF Byte) AS Boolean
   IF len(nameBytes) = 0 THEN
     RETURN FALSE
   END IF
-  RETURN toInt(collections::get(nameBytes, len(nameBytes) - 1)) = 47
+  RETURN toInteger(collections::get(nameBytes, len(nameBytes) - 1)) = 47
 END FUNC
 
 ' The modification time as seconds since the Unix epoch.
@@ -347,7 +347,7 @@ PRIVATE FUNC modifiedSecondsOf(dosTime AS Integer, dosDate AS Integer, extra AS 
   LET extended AS List OF Byte = findExtra(extra, 21589)
   IF len(extended) >= 5 THEN
     ' Byte 0 is a flag set; bit 0 means a modification time follows.
-    IF toInt(collections::get(extended, 0)) MOD 2 = 1 THEN
+    IF toInteger(collections::get(extended, 0)) MOD 2 = 1 THEN
       RETURN u32le(extended, 1)
     END IF
   END IF

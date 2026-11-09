@@ -83,7 +83,7 @@ END FUNC
 PUBLIC FUNC inSignatureRange(value AS List OF Byte, order AS List OF Byte) AS Boolean
   MUT nonZero AS Boolean = FALSE
   FOR EACH digit IN value
-    IF toInt(digit) <> 0 THEN
+    IF toInteger(digit) <> 0 THEN
       nonZero = TRUE
       EXIT FOR
     END IF

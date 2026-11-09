@@ -57,10 +57,10 @@ END FUNC
 PRIVATE FUNC schemeLength(text AS String) AS Integer
   LET scalars AS List OF Scalar = strings::toScalars(text)
   IF len(scalars) = 0 THEN RETURN 0
-  IF NOT isAlpha(toInt(collections::get(scalars, 0))) THEN RETURN 0
+  IF NOT isAlpha(toInteger(collections::get(scalars, 0))) THEN RETURN 0
   MUT i AS Integer = 1
   WHILE i < len(scalars)
-    LET code AS Integer = toInt(collections::get(scalars, i))
+    LET code AS Integer = toInteger(collections::get(scalars, i))
     IF code = 58 THEN RETURN i + 1
     IF NOT isSchemeCont(code) THEN RETURN 0
     i = i + 1
@@ -285,11 +285,11 @@ PUBLIC FUNC isUriReference(text AS String) AS Boolean
   MUT hashes AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < n
-    LET code AS Integer = toInt(collections::get(scalars, i))
+    LET code AS Integer = toInteger(collections::get(scalars, i))
     IF code = 37 THEN
       IF i + 2 >= n THEN RETURN FALSE
-      IF NOT isHexCode(toInt(collections::get(scalars, i + 1))) THEN RETURN FALSE
-      IF NOT isHexCode(toInt(collections::get(scalars, i + 2))) THEN RETURN FALSE
+      IF NOT isHexCode(toInteger(collections::get(scalars, i + 1))) THEN RETURN FALSE
+      IF NOT isHexCode(toInteger(collections::get(scalars, i + 2))) THEN RETURN FALSE
       i = i + 3
     ELSE
       IF code = 35 THEN

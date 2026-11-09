@@ -65,7 +65,7 @@ PRIVATE FUNC binaryOf(x AS Float) AS Float64Parts
     t = t * 2.0
     e = e - 1
   LOOP
-  RETURN Float64Parts[toInt(t), e]
+  RETURN Float64Parts[toInteger(t), e]
 END FUNC
 
 ' A decimal `digits * 10^exponent`, with the digits held as text.
@@ -110,7 +110,7 @@ PRIVATE FUNC roundTo(d AS DecimalText, places AS Integer) AS DecimalText
   LET roundUp AS Boolean = dropped > 5 OR (dropped = 5 AND (restNonZero OR odd))
   LET head AS String = strings::left(d.digits, places)
   MUT kept AS String = head
-  IF roundUp THEN kept = toString(toInt(head) + 1)
+  IF roundUp THEN kept = toString(toInteger(head) + 1)
   RETURN DecimalText[kept, d.exponent + (n - places)]
 END FUNC
 
@@ -422,7 +422,7 @@ END FUNC
 ' already whole, and below that the truncating conversion is exact.
 PRIVATE FUNC floorOf(x AS Float) AS Float
   IF math::abs(x) >= 4503599627370496.0 THEN RETURN x
-  LET whole AS Float = toFloat(toInt(x))
+  LET whole AS Float = toFloat(toInteger(x))
   IF whole > x THEN RETURN whole - 1.0
   RETURN whole
 END FUNC
