@@ -64,7 +64,7 @@ r#"' Parse the accumulated bytes into a `Response`, or FAIL if a transport error
 FUNC __http_finish(s AS Stream STATE PendingState) AS Response
   LET code AS Integer = s.state.err
   IF code = 0 THEN
-    RETURN __http_parseResponse(s.state.raw)
+    RETURN __http_parseResponse(s.state.raw, s.state.method)
   END IF
   IF code = 77050002 THEN
     FAIL error(77050002, "http stream transport failed")

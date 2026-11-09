@@ -42,6 +42,7 @@ mod func_with_header;
 mod func_write;
 
 mod helper_add_part;
+mod helper_bodyless_response;
 mod helper_build_request;
 mod helper_build_response;
 mod helper_byte_slice;
@@ -291,6 +292,11 @@ pub(crate) fn register(r: &mut Registry) {
                 name: "err",
                 ty: ParameterType::Integer,
                 description: "0 = ok; else a captured transport failure code.",
+            },
+            RecordProp {
+                name: "method",
+                ty: ParameterType::String,
+                description: "The request method as sent, uppercased (e.g. `\"GET\"`, `\"HEAD\"`); `http::startRead` sets it. A response to `\"HEAD\"` has no body, so `http::done` reports it complete at the end of its head and `http::finish` returns an empty `body`, whatever its `Content-Length`/`Transfer-Encoding` say.",
             },
         ],
     });
@@ -557,6 +563,7 @@ pub(crate) fn register(r: &mut Registry) {
     helper_hex_to_int::register(&mut pkg);
     helper_dec_to_int::register(&mut pkg);
     helper_parse_status_line::register(&mut pkg);
+    helper_bodyless_response::register(&mut pkg);
     helper_parse_response::register(&mut pkg);
     helper_decode_body::register(&mut pkg);
     helper_read_net::register(&mut pkg);

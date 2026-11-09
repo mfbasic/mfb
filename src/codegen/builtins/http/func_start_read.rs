@@ -21,7 +21,8 @@ connects over the `tls` package (default port 443), anything else over plaintext
 blocking client — `Connection: close` is always sent, `method` (default `GET`) is
 uppercased, and the same control-byte rejection applies to every header name,
 value, and the URL-derived request target and `Host`. The whole request is
-written before `startRead` returns; `state.sentAll` is `TRUE`.
+written before `startRead` returns; `state.sentAll` is `TRUE` and `state.method`
+holds the uppercased method that was sent.
 
 The returned handle is a `RES http::Stream STATE http::PendingState`: a resource
 whose STATE accumulates the response across pumps. It stays bound and open — the

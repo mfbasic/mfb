@@ -1,12 +1,12 @@
 # bug-986: an http client HEAD request waits for the server to close when the response carries a non-zero Content-Length
 
-Last updated: 2026-10-06
+Last updated: 2026-11-09
 Effort: small (<1h) once the owner decides the API question below
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) a HEAD case in `tests/net/rt_http_close_delimited_body.rs`: the peer answers `200` with `Content-Length: 5` and no body, then holds the socket 6 s; the read must finish well under the hold time
+Status: Fixed (bs40-agent-a)
+Regression Test: `tests/net/rt_http_close_delimited_body.rs` — `head_response_with_content_length_completes_without_waiting_for_the_peer_to_close` (blocking `http::read(u, h, "head")`, peer sends `200` + `Content-Length: 5`, holds 6 s) and `head_response_completes_at_the_head_in_the_non_blocking_drive` (`startRead` with `"HEAD"`, `chunked` head, asserts `state.method = "HEAD"`)
 
 ## Cause (coordinator, bug-staging-40)
 
@@ -88,3 +88,30 @@ Expected: 0 s for both.
 - Found by bs16-agent-d while fixing bug-858 (close-delimited bodies). Reproduced by the
   coordinator at main, so it predates bug-858's fix, which leaves the Content-Length arm
   unchanged.
+
+## Fix
+
+One predicate, `__http_bodylessResponse(status, method)` (`helper_bodyless_response.rs`): a reply to `HEAD`, or a
+1xx/204/304 status. `__http_frameComplete(raw, method)` and `__http_decodeBody(status, method, ...)` both ask it;
+their status-only arms (1xx/204/304 in frameComplete, 204/304 in decodeBody) are deleted. `http::PendingState`
+gains `method AS String` (last field); `__http_startExchange` stores the normalized verb there, `__http_done` and
+`__http_finish` pass `s.state.method` through (`__http_parseResponse(raw, method)`). Spec `stdlib http` "Body
+Decoding" and "Non-Blocking Client", the `PendingState` descriptor, and the `done`/`read`/`startRead` prose updated.
+
+One consequence of the single predicate: a 1xx final response now decodes to an empty body too (it was already
+complete at the head; only bytes that shared the head's read used to reach `body`).
+
+RED at the branch base: the blocking test took 6.19 s (the hold time) and the drive test failed to compile
+(`TYPE_UNKNOWN_FIELD`, no `method`). GREEN after: all 7 tests in the binary pass.
+
+### Goldens expected to move (not regenerated here)
+
+Every program that imports `http` carries the helper section and the `PendingState` record, so its `.ir` moves
+(new `method` field, new `__http_bodylessResponse` function, `frameComplete`/`decodeBody`/`parseResponse`
+signatures, line shifts). Measured by `scripts/test-fast.sh` (build_replay shards):
+`syntax/threads/func_thread_start_self_http_fanout`, `rt-behavior/packages/http-process-coexist-rt`,
+`syntax/resources/resource-state-qualified-import-valid`, `rt-behavior/http/func_http_response_valid`,
+`rt-behavior/http/http-tcp-transport-rt`, `syntax/http/http_async_stream_valid` (`.ir`), and
+`byte-identity/http` (`.ir` + all five `.ncode`). Probably also (not covered by the fast tier, guess): the `.ast`
+goldens of the same http fixtures and `tests/syntax/resources/resource-union-state-collection-*`,
+`resource-state-unqualified-import-invalid`, `syntax/http/http_async_wrongarg_invalid`.

@@ -11,7 +11,10 @@ holds: a transport error was captured (`state.err <> 0`); the peer closed the
 connection (`state.closed`, the `Connection: close` terminator); or the bytes
 accumulated so far already form a complete response frame (Content-Length
 satisfied, or the final `chunked` chunk seen). The frame check is an early-out, so
-a well-framed reply completes before the peer's EOF is observed.
+a well-framed reply completes before the peer's EOF is observed. A response that
+has no body — the reply to a `HEAD` request (`state.method`), or a `1xx`, `204`
+or `304` status — is complete as soon as its head has arrived, whatever its
+`Content-Length` or `Transfer-Encoding` say.
 
 `done` is a pure predicate over `stream.state`: it neither reads the socket nor
 mutates STATE. Call it at the top of the drive loop; once it is `TRUE`, call
@@ -47,7 +50,7 @@ FUNC __http_done(s AS Stream STATE PendingState) AS Boolean
   IF s.state.closed THEN
     RETURN TRUE
   END IF
-  RETURN __http_frameComplete(s.state.raw)
+  RETURN __http_frameComplete(s.state.raw, s.state.method)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

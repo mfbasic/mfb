@@ -44,9 +44,19 @@ fn client_peer(
     listener: TcpListener,
     serve: impl Fn(std::net::TcpStream) + Send + Sync + 'static,
 ) -> common::loopback_peer::ClientPeer<()> {
+    client_peer_for("GET", listener, serve)
+}
+
+/// `client_peer` for a client whose request line starts with `method`.
+fn client_peer_for(
+    method: &'static str,
+    listener: TcpListener,
+    serve: impl Fn(std::net::TcpStream) + Send + Sync + 'static,
+) -> common::loopback_peer::ClientPeer<()> {
     common::loopback_peer::serve_until_client(listener, move |mut conn| {
         let head = common::loopback_peer::read_head(&mut conn, Duration::from_secs(20));
-        if common::loopback_peer::request_line(&head) != format!("GET {CLIENT_PATH} HTTP/1.1") {
+        if common::loopback_peer::request_line(&head) != format!("{method} {CLIENT_PATH} HTTP/1.1")
+        {
             return None;
         }
         serve(conn);
@@ -329,5 +339,107 @@ fn status_304_completes_without_waiting_for_the_peer_to_close() {
         "a 304 is categorically bodyless (RFC 9112 §6.3 rule 2) and must \
          complete at the end of the head, not wait for the peer's 6s-delayed \
          close; took {elapsed:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// bug-986: a response to HEAD is bodyless (RFC 9112 §6.3 rule 1) whatever its
+// framing headers say. A server answering HEAD sends the Content-Length the
+// matching GET would have and no body; the client must finish at the end of
+// the head instead of waiting for bytes that never come (the peer's close).
+// Both the blocking `http::read` and the `startRead` drive go through the one
+// bodyless predicate, so both are pinned.
+// ---------------------------------------------------------------------------
+
+/// Drive a HEAD request (blocking `http::read`, or the `startRead` drive when
+/// `drive` is set) against a peer that sends `head` and then holds the
+/// connection open for `hold`. Returns the elapsed time, stdout and status.
+fn run_head_against_held_open_peer(
+    head: &[u8],
+    hold: Duration,
+    drive: bool,
+) -> (Duration, String, std::process::ExitStatus) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind peer");
+    let port = listener.local_addr().expect("peer addr").port();
+    let head = head.to_vec();
+    let peer = client_peer_for("HEAD", listener, move |mut conn| {
+        conn.write_all(&head).expect("write head");
+        conn.flush().expect("flush head");
+        std::thread::sleep(hold);
+    });
+
+    let exchange = if drive {
+        "\x20 RES s AS http::Stream STATE http::PendingState = http::startRead(u, h, \"HEAD\")\n\
+         \x20 WHILE http::done(s) = FALSE\n\
+         \x20\x20 IF http::ready(s) THEN\n\
+         \x20\x20\x20 http::pump(s)\n\
+         \x20\x20 END IF\n\
+         \x20 END WHILE\n\
+         \x20 io::print(\"method=\" & s.state.method)\n\
+         \x20 LET r AS http::Response = http::finish(s)\n"
+    } else {
+        "\x20 LET r AS http::Response = http::read(u, h, \"head\")\n"
+    };
+    let source = format!(
+        "IMPORT http\nIMPORT net\nIMPORT io\n\n\
+         FUNC main AS Integer\n\
+        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:{port}{CLIENT_PATH}\")\n\
+        \x20 LET h AS Map OF String TO String = Map OF String TO String {{}}\n\
+        {exchange}\
+        \x20 io::print(\"status=\" & toString(r.status))\n\
+        \x20 io::print(\"bodylen=\" & toString(len(r.body)))\n\
+        \x20 RETURN 0\n\
+         END FUNC\n"
+    );
+    let project = common::temp_project(&format!("b986_head_{}", nonce()), &source);
+    let exe = common::build_project(&project);
+    let start = std::time::Instant::now();
+    let out = std::process::Command::new(&exe)
+        .output()
+        .expect("run http client");
+    let elapsed = start.elapsed();
+    let _ = std::fs::remove_dir_all(&project);
+    served(&peer);
+    (
+        elapsed,
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        out.status,
+    )
+}
+
+#[test]
+fn head_response_with_content_length_completes_without_waiting_for_the_peer_to_close() {
+    let (elapsed, stdout, status) = run_head_against_held_open_peer(
+        b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n",
+        Duration::from_secs(6),
+        false,
+    );
+    assert!(status.success(), "client failed:\n{stdout}");
+    assert!(stdout.contains("status=200"), "got:\n{stdout}");
+    assert!(stdout.contains("bodylen=0"), "got:\n{stdout}");
+    assert!(
+        elapsed < Duration::from_secs(3),
+        "a response to HEAD is bodyless (RFC 9112 §6.3 rule 1) and must complete \
+         at the end of the head, not wait for the peer's 6s-delayed close; took {elapsed:?}"
+    );
+}
+
+#[test]
+fn head_response_completes_at_the_head_in_the_non_blocking_drive() {
+    let (elapsed, stdout, status) = run_head_against_held_open_peer(
+        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n",
+        Duration::from_secs(6),
+        true,
+    );
+    assert!(status.success(), "client failed:\n{stdout}");
+    assert!(
+        stdout.contains("method=HEAD"),
+        "state.method must hold the normalized verb; got:\n{stdout}"
+    );
+    assert!(stdout.contains("status=200"), "got:\n{stdout}");
+    assert!(stdout.contains("bodylen=0"), "got:\n{stdout}");
+    assert!(
+        elapsed < Duration::from_secs(3),
+        "the startRead drive of a HEAD must be done at the end of the head; took {elapsed:?}"
     );
 }
