@@ -61,7 +61,11 @@ FUNC __csv_scan(file AS fs::File, text AS String, delimCode AS Integer, quoteCod
           index = index + 1
         END IF
       ELSEIF __csv_separatorLength(chars, count, index) > 0 THEN
-        row = collections::append(row, __csv_fieldValue(chars, fieldBuf, wasQuoted, fieldStart, index))
+        ' bug-829: an empty line is a zero-cell record; any other line ends its
+        ' last field here.
+        IF len(row) > 0 OR fieldStarted OR wasQuoted THEN
+          row = collections::append(row, __csv_fieldValue(chars, fieldBuf, wasQuoted, fieldStart, index))
+        END IF
         rows = collections::append(rows, row)
         row = []
         fieldBuf = []

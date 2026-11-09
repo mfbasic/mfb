@@ -122,8 +122,8 @@ TESTING
         LET rows AS List OF List OF String = parse("a,,c\n\nz")
         expectInteger(len(rows), 3)
         expectString(cell(rows, 0, 1), "")
-        expectInteger(len(collections::get(rows, 1)), 1)
-        expectString(cell(rows, 1, 0), "")
+        ' bug-829 (owner 2026-10-05): a blank line is a zero-cell row.
+        expectInteger(len(collections::get(rows, 1)), 0)
         expectString(cell(rows, 2, 0), "z")
       END TCASE
       TCASE "trailing separator does not add a row; double separator does"
@@ -185,10 +185,11 @@ TESTING
         expectString(csv::stringify([["a" & cr & "b"]]), "\"a" & cr & "b\"")
       END TCASE
       TCASE "ragged rows, empty document, empty rows"
-        expectString(csv::stringify([["one"], ["a", "b"], []]), "one\na,b\n")
+        ' bug-829 (owner 2026-10-05): a trailing zero-cell row is not written.
+        expectString(csv::stringify([["one"], ["a", "b"], []]), "one\na,b")
         LET empty AS List OF List OF String = []
         expectString(csv::stringify(empty), "")
-        expectString(csv::stringify([[], []]), "\n")
+        expectString(csv::stringify([[], []]), "")
       END TCASE
       TCASE "custom delimiter/quote/newline dialects"
         expectString(csv::stringify([["a;b", "c"]], ";"), "\"a;b\";c")

@@ -1,0 +1,59 @@
+' bug-829: csv::parse(csv::stringify(x)) = x for every grid whose first and last
+' rows are not zero-cell rows. stringify quotes a lone empty field, so it never
+' reads as an empty line; an empty line is a zero-cell record [] for readRow and
+' parse alike; parse drops leading and trailing [] rows (coordinator ruling
+' 2026-11-08). Each grid prints as (cell,cell)(...), a zero-cell row as ().
+IMPORT csv
+IMPORT fs
+IMPORT io
+IMPORT strings
+
+FUNC row(cells AS List OF String) AS String
+  MUT out AS String = "("
+  MUT first AS Boolean = TRUE
+  FOR EACH cell IN cells
+    IF first THEN
+      first = FALSE
+    ELSE
+      out = out & ","
+    END IF
+    out = out & "'" & cell & "'"
+  NEXT
+  RETURN out & ")"
+END FUNC
+
+FUNC grid(rows AS List OF List OF String) AS String
+  MUT out AS String = "["
+  FOR EACH r IN rows
+    out = out & row(r)
+  NEXT
+  RETURN out & "]"
+END FUNC
+
+FUNC shown(text AS String) AS String
+  RETURN strings::replace(text, "\n", "\\n")
+END FUNC
+
+FUNC trip(label AS String, x AS List OF List OF String) AS Nothing
+  LET text AS String = csv::stringify(x)
+  io::print(label & " " & grid(x) & " -> \"" & shown(text) & "\" -> " & grid(csv::parse(text)))
+END FUNC
+
+FUNC main() AS Nothing
+  trip("lone-empty-last", [["a"], [""]])
+  trip("lone-empty-only", [[""]])
+  trip("lone-empty-first", [[""], ["a"]])
+  trip("zero-cell-middle", [["a"], [], ["b"]])
+  trip("two-empty-cells", [["", ""]])
+  trip("empty-grid", [])
+  trip("zero-cell-ends", [[], ["a"], []])
+  trip("zero-cell-only", [[]])
+  io::print("parse trims: " & grid(csv::parse("\n\na,b\n\n")))
+  io::print("parse keeps interior: " & grid(csv::parse("a\n\n\nb")))
+  RES f AS fs::File = fs::openData("\na\n\nb\n\n", "r")
+  MUT records AS String = ""
+  WHILE NOT fs::eof(f)
+    records = records & row(csv::readRow(f))
+  END WHILE
+  io::print("readRow: " & records)
+END FUNC

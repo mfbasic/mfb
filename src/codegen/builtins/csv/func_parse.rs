@@ -52,8 +52,11 @@ empty field parse to the Strings `"42"`, `"true"`, and `""`. Callers that want
 numbers convert explicitly with `toFloat` or `toInteger`. Rows are not required
 to be rectangular; each row keeps whatever field count it had. A single trailing
 record separator does not create an empty final row, so `"a\nb\n"` parses to two
-rows, while two consecutive separators do produce an empty row in the middle.
-Empty input parses to zero rows. There is no header concept — every parsed line
+rows. An empty line is a row with no cells, `[]` (an empty field on a line of its
+own is written quoted, `""`, and parses to `[""]`), so `"a\n\nb"` parses to
+`[["a"], [], ["b"]]`. Empty lines at the start and end of the text are not data and
+are dropped: `"\n\na,b\n\n"` parses to `[["a", "b"]]`. Empty input parses to zero
+rows. There is no header concept — every parsed line
 is an ordinary row, and cells are read positionally with `collections::get`.
 
 A quoted field with no closing quote, or text after a field's closing quote other
@@ -109,7 +112,7 @@ r#"FUNC __csv_parse(value AS String, delimiter AS String, quote AS String) AS Li
   LET delimCode AS Integer = __csv_firstCode(delimiter)
   LET quoteCode AS Integer = __csv_firstCode(quote)
   RES ended AS fs::File = fs::openData("", "r")
-  RETURN __csv_scan(ended, value, delimCode, quoteCode, 0)
+  RETURN __csv_trimEmptyRows(__csv_scan(ended, value, delimCode, quoteCode, 0))
 END FUNC"#;
 
 #[rustfmt::skip]
@@ -117,7 +120,7 @@ const FUNC_BODY_FILE: &str =
 r#"FUNC __csv_parseFile(value AS fs::File, delimiter AS String, quote AS String) AS List OF List OF String
   LET delimCode AS Integer = __csv_firstCode(delimiter)
   LET quoteCode AS Integer = __csv_firstCode(quote)
-  RETURN __csv_scan(value, "", delimCode, quoteCode, 0)
+  RETURN __csv_trimEmptyRows(__csv_scan(value, "", delimCode, quoteCode, 0))
 END FUNC"#;
 
 fn dialect_params() -> [Parameter; 2] {
