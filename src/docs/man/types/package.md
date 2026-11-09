@@ -58,7 +58,7 @@ The eight core primitives are scalar value types:
 - **`Scalar`** — a single 32-bit Unicode scalar value: a code point in
   `U+0000..U+D7FF` or `U+E000..U+10FFFF` (surrogates excluded), written as a single scalar between backticks. It is one scalar,
   not a grapheme cluster. `Scalar` is non-numeric — the arithmetic operators
-  reject it — so code-point math goes through `toInt` and `toScalar`. See
+  reject it — so code-point math goes through `toInteger` and `toScalar`. See
   `mfb man types string`.
 
 `Nothing` is the unit type; its only value is `NOTHING`. A function declared

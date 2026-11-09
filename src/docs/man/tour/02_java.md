@@ -91,7 +91,7 @@ IMPORT strings
 
 FUNC loadPort(path AS String) AS Integer
   LET text = fs::readText(path)             ' may fail — auto-propagates to the TRAP
-  LET port = toInt(strings::trim(text))     ' may fail — same
+  LET port = toInteger(strings::trim(text)) ' may fail — same
   IF port < 1 OR port > 65535 THEN FAIL error(77050002, "port out of range")
   RETURN port
 
@@ -223,11 +223,11 @@ END FUNC
 FUNC percentDone(done AS Integer, total AS Integer) AS Integer
   ' total = 0 makes the DIV produce an infinity; it is caught the moment it is
   ' observed, and percentDone fails instead of returning garbage.
-  RETURN toInt(toFloat(done) DIV toFloat(total) * 100.0)
+  RETURN toInteger(toFloat(done) DIV toFloat(total) * 100.0)
 END FUNC
 
 LET b = toByte(300)             ' fails: ErrOverflow — Byte is 0..255
-LET n = toInt("12,5")           ' fails: ErrInvalidFormat — no partial parses
+LET n = toInteger("12,5")       ' fails: ErrInvalidFormat — no partial parses
 ```
 
 Everything is `Math.*Exact` semantics by default: overflow fails with

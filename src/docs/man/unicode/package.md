@@ -42,7 +42,7 @@ comparison needs `strings::caseFold` on both sides. See `mfb man types string`.
 
 A single scalar is the `Scalar` primitive (written `` `中` ``).
 `strings::toScalars` splits a `String` into them and `strings::fromScalars`
-rebuilds it; `toInt` and `toScalar` convert between a `Scalar` and its code
+rebuilds it; `toInteger` and `toScalar` convert between a `Scalar` and its code
 point. `strings::isWhitespace`, `strings::trim` and friends use the Unicode
 White_Space property.
 

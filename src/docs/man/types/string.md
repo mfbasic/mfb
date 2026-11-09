@@ -67,7 +67,7 @@ a numeric type; a mixed comparison is a compile-time type error.
 
 ## Conversions and the scalar seam
 
-- `toInt(Scalar)` — the code point, as `Integer` (infallible).
+- `toInteger(Scalar)` — the code point, as `Integer` (infallible).
 - `toScalar(Integer)` — the scalar for a code point; fails `ErrInvalidArgument`
   for a surrogate or a value outside `0..U+10FFFF`.
 - `toScalar(Byte)` — widen a byte to a scalar (infallible).

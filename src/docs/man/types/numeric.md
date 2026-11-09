@@ -224,12 +224,12 @@ the program's responsibility.
 
 ## Conversions
 
-`toInt(Float)`, `toInt(Fixed)`, and `toInt(Money)` truncate toward zero.
+`toInteger(Float)`, `toInteger(Fixed)`, and `toInteger(Money)` truncate toward zero.
 Fixed and Money always fit Integer after this conversion; Float can raise
 `ErrOverflow`. `toByte` accepts Integer, Money, and Scalar, with no direct Float
 or Fixed conversion. For Money it first truncates to whole units, then checks
 0 through 255: `toByte(-0.9m)` returns zero, while `toByte(-1m)` raises
-`ErrOverflow`. Use `toByte(toInt(value))` when explicitly truncating a Float or
+`ErrOverflow`. Use `toByte(toInteger(value))` when explicitly truncating a Float or
 Fixed to Byte. Converting text to a numeric
 type fails with `ErrInvalidFormat` when the text is malformed or names a
 non-finite value such as `NaN` or `Infinity`.
@@ -252,5 +252,5 @@ non-finite value such as `NaN` or `Infinity`.
 - `mfb man types`
 - `mfb man types comparisons`
 - `mfb man money`
-- `mfb man general toInt`
+- `mfb man general toInteger`
 - `mfb man errors`
