@@ -481,7 +481,14 @@ that is **moved out** suppresses its free: a returned named local is moved (not
 copied) and its cleanup deactivated; `thread::transfer` already deep-copies into the
 receiver arena and deactivates the sender's cleanup. A recursive value handed to a new
 owner at its source's last read is moved too: the source's slot, or the record field it
-was read from, is zeroed, and every drop skips a null pointer. A store that byte-copies a
+was read from, is zeroed, and every drop skips a null pointer. A read through a `MATCH` variant binding is a
+read of the graph the matched value's owner holds, so its last read moves the child out of
+that owner: in `cur = c.rest`, where `c` is the binding of `MATCH cur`, the tail's pointer
+field inside the old `cur` is zeroed and the assignment's drop of the old value skips it, so
+a walk of a recursive list is linear rather than a copy of the remaining tail per step
+(bug-855). The move needs the owner's place not to be read again and no other binding that
+points into that graph without owning it — a borrowed `MATCH` view or its variant binding —
+to be read after the store; otherwise the store copies. [[src/codegen/engine/analysis/last_use.rs:collect_last_use_moves]] [[src/codegen/engine/value/builder_values/ownership.rs:move_source_is_owned]] A store that byte-copies a
 recursive record or union — into a union, or as a collection payload — frees only the
 block it copied at the end of the statement, and leaves that block's children to the new
 owner. Binding slots are

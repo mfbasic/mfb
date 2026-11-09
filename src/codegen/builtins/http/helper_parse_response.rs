@@ -14,7 +14,9 @@ r#"' bug-303: `raw` is BYTES. The head/body split is a byte-offset operation
 ' `List OF Byte`. Only the head is decoded to text, and headers are ASCII by
 ' RFC 9110. Previously the whole response was decoded per 64 KiB receive and then
 ' re-encoded, which both corrupted multibyte bodies and did the work twice.
-FUNC __http_parseResponse(raw AS List OF Byte) AS Response
+' `method` is the request's normalized verb (`PendingState.method`, bug-986): a
+' reply to HEAD has no body.
+FUNC __http_parseResponse(raw AS List OF Byte, method AS String) AS Response
   LET crlf AS String = "\r\n"
   LET separator AS List OF Byte = strings::toBytes(crlf & crlf)
   LET headerEnd AS Integer = __http_indexOfBytes(raw, separator, 0)
@@ -38,7 +40,7 @@ FUNC __http_parseResponse(raw AS List OF Byte) AS Response
   ' skips line 0 — so parse it there instead of re-inlining the loop.
   LET headers AS Map OF String TO String = __http_headerMapFromHead(headSection)
 
-  LET bodyBytes AS List OF Byte = __http_decodeBody(base.status, headers, bodySection)
+  LET bodyBytes AS List OF Byte = __http_decodeBody(base.status, method, headers, bodySection)
   RETURN Response[base.status, base.reason, base.httpVersion, headers, bodyBytes, base.ok]
 END FUNC"#;
 

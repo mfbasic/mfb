@@ -360,6 +360,7 @@ mod tests {
                         "ErrInvalidArgument",
                         "ErrOutOfMemory",
                         "ErrResourceClosed",
+                        "ErrResourceMoved",
                         "ErrTimeout",
                     ],
                 ],

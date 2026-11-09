@@ -330,3 +330,89 @@ END FUNC
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&project);
 }
+
+/// bug-1130: the LIST form of `udp::poll`/`tcp::poll` guards each element the
+/// way the scalar form guards its one socket, so a socket in the list that
+/// `thread::transfer` moved raises `ErrResourceMoved`. The list helper used to
+/// read each element's descriptor without looking at its flag word, so the
+/// moved socket's stale descriptor went to `poll(2)` and the only resource error
+/// it could report was the after-the-fact `ErrResourceClosed`.
+#[test]
+fn list_form_poll_reports_a_moved_socket() {
+    let source = r#"IMPORT collections
+IMPORT io
+IMPORT net
+IMPORT tcp
+IMPORT udp
+IMPORT thread
+
+ISOLATED FUNC takeUdp(t AS ThreadWorker OF RES udp::Socket TO Integer, n AS Integer) AS Integer
+  RES g AS udp::Socket = thread::accept(t, 5000)
+  RETURN 3
+END FUNC
+
+ISOLATED FUNC takeTcp(t AS ThreadWorker OF RES tcp::Socket TO Integer, n AS Integer) AS Integer
+  RES g AS tcp::Socket = thread::accept(t, 5000)
+  RETURN 6
+END FUNC
+
+FUNC giveUdp(x AS udp::Socket, t AS Thread OF RES udp::Socket TO Integer) AS Nothing
+  thread::transfer(t, x, 5000)
+END FUNC
+
+FUNC giveTcp(x AS tcp::Socket, t AS Thread OF RES tcp::Socket TO Integer) AS Nothing
+  thread::transfer(t, x, 5000)
+END FUNC
+
+FUNC probeUdp() AS Nothing
+  RES tu AS Thread OF RES udp::Socket TO Integer = thread::start(takeUdp, 0)
+  RES kept = udp::bind("127.0.0.1", 0)
+  RES moved = udp::bind("127.0.0.1", 0)
+  MUT socks AS List OF RES udp::Socket = []
+  socks = collections::append(socks, kept)
+  socks = collections::append(socks, moved)
+  giveUdp(moved, tu)
+  RES ready AS udp::Socket = udp::poll(socks, 0) TRAP(e)
+    io::print("udp poll list " & toString(e.code))
+    RECOVER kept
+  END TRAP
+  io::print("udp worker " & toString(thread::waitFor(tu)))
+END FUNC
+
+FUNC probeTcp() AS Nothing
+  RES tt AS Thread OF RES tcp::Socket TO Integer = thread::start(takeTcp, 0)
+  RES server = tcp::listen("127.0.0.1", 0)
+  LET port AS Integer = tcp::localAddress(server).port
+  RES kept = tcp::connect("127.0.0.1", port, 5000)
+  RES moved = tcp::connect("127.0.0.1", port, 5000)
+  MUT socks AS List OF RES tcp::Socket = []
+  socks = collections::append(socks, kept)
+  socks = collections::append(socks, moved)
+  giveTcp(moved, tt)
+  RES ready AS tcp::Socket = tcp::poll(socks, 0) TRAP(e)
+    io::print("tcp poll list " & toString(e.code))
+    RECOVER kept
+  END TRAP
+  io::print("tcp worker " & toString(thread::waitFor(tt)))
+END FUNC
+
+FUNC main() AS Nothing
+  probeUdp()
+  probeTcp()
+END FUNC
+"#;
+    let project = common::temp_project("bug1130_moved_poll_list", source);
+    let executable = common::build_project(&project);
+    let output = common::run_with_stdin(&executable, b"");
+    assert_eq!(
+        output.lines().collect::<Vec<_>>(),
+        vec![
+            format!("udp poll list {MOVED}"),
+            "udp worker 3".to_string(),
+            format!("tcp poll list {MOVED}"),
+            "tcp worker 6".to_string(),
+        ],
+        "a moved socket in a poll list must raise ErrResourceMoved"
+    );
+    let _ = fs::remove_dir_all(&project);
+}

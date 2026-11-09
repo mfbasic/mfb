@@ -43,7 +43,10 @@ ready one (lowest list index). The returned `Socket` is an **alias** of the one
 in the list — closing it closes that one — so the list still closes every socket
 exactly once on scope exit. An empty list is rejected with `ErrInvalidArgument`;
 because the multiplex yields a resource with no not-ready value, expiry raises
-`ErrTimeout` (a producing call). The elements must be marked `RES`."#;
+`ErrTimeout` (a producing call). The elements must be marked `RES`. Each socket
+in the list is checked as the single-socket form checks its one: a closed one
+raises `ErrResourceClosed`, and one handed to another thread with
+`thread::transfer` raises `ErrResourceMoved`."#;
 const EX: &str = r#"Check whether encrypted data is waiting without blocking (pass `0` for the immediate
 check — omitting the timeout would instead block until the socket is readable):
 
@@ -176,7 +179,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     ),
                 ],
                 return_type: ParameterType::named(super::TLS_SOCKET_TYPE_ID),
-                errors: vec!["ErrInvalidArgument", "ErrNetworkFailed", "ErrOutOfMemory", "ErrResourceClosed", "ErrTimeout", "ErrTlsFailed"],
+                errors: vec!["ErrInvalidArgument", "ErrNetworkFailed", "ErrOutOfMemory", "ErrResourceClosed", "ErrResourceMoved", "ErrTimeout", "ErrTlsFailed"],
                 body: Body::abi_function_aliased(lower_poll, &["pollList"]),
             },
         ],

@@ -12,33 +12,134 @@
 '   3. `http::server`, which returns a `tcp::Listener` DIRECTLY (http adds no
 '      wrapper resource), so the handle has to be usable by tcp's own members.
 '
-' Live network, like the other http and tls rt fixtures. Output is reduced to
-' stable values so the golden does not depend on the remote body.
+' bug-1304: every peer is one this fixture starts itself on an OS-chosen
+' loopback port, never a public host, so the result depends on nothing outside
+' the test. Each runs on its own thread because the blocking client returns only
+' once it has its reply. The plaintext peer answers only a request for
+' CLIENT_PATH, so a port probe from another local process is never served in
+' place of the client. The TLS peer serves a self-signed identity minted at run
+' time (test-gate.sh needs the `openssl` CLI). `http::read` never relaxes trust,
+' so the https request must reach that handshake and be refused for the
+' certificate: `ErrTlsFailed` is what proves the scheme chose TLS. A plaintext
+' connect to the same peer would fail some other way.
+IMPORT datetime
+IMPORT errorCode
+IMPORT fs
 IMPORT http
 IMPORT net
+IMPORT os
+IMPORT process
+IMPORT strings
 IMPORT tcp
+IMPORT thread
+IMPORT tls
 IMPORT io
 
-FUNC main AS Integer
-  LET plain AS http::Response = http::read(net::toUrl("http://example.com/"))
-  io::print("plain status=" & toString(plain.status))
-  LET secure AS http::Response = http::read(net::toUrl("https://example.com/"))
-  io::print("tls status=" & toString(secure.status))
+LET CLIENT_PATH AS String = "/bug1304"
 
-  RES s AS http::Stream STATE http::PendingState = http::startRead(net::toUrl("http://example.com/"))
-  MUT spins AS Integer = 0
+' Mint a throwaway server identity for `localhost`. `-days 397` and the
+' serverAuth EKU are what macOS requires of any server certificate
+' (`.ai/net-tls.md`). Named with the pid so concurrent runs never share files.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_httptransport_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept one connection and answer it if it asks for CLIENT_PATH. FALSE for
+' anything else (a port probe sends some other request, or none before the read
+' deadline), so the caller accepts again.
+FUNC answerPlain(server AS tcp::Listener) AS Boolean
+  RES conn = tcp::accept(server)
+  tcp::setReadTimeout(conn, 5000)
+  MUT head AS String = ""
+  WHILE strings::contains(head, "\r\n\r\n") = FALSE
+    head = head & toString(tcp::read(conn, 4096))
+  END WHILE
+  IF strings::startsWith(head, "GET " & CLIENT_PATH & " ") = FALSE THEN
+    RETURN FALSE
+  END IF
+  tcp::write(conn, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The plaintext peer: send the bound port, then answer `count` client requests.
+ISOLATED FUNC servePlain(w AS ThreadWorker OF Integer TO Integer, count AS Integer) AS Integer
+  RES server = tcp::listen("127.0.0.1", 0)
+  thread::send(w, tcp::localAddress(server).port)
+  MUT served AS Integer = 0
+  WHILE served < count
+    IF answerPlain(server) THEN
+      served = served + 1
+    END IF
+  END WHILE
+  RETURN served
+END FUNC
+
+' One TLS accept. The client refuses the certificate, so this normally fails;
+' either way the peer goes back to accepting until the program ends.
+FUNC acceptOnce(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The TLS peer: send the bound port, then keep accepting.
+ISOLATED FUNC serveTls(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  WHILE TRUE
+    LET accepted AS Boolean = acceptOnce(server)
+  END WHILE
+  RETURN TRUE
+END FUNC
+
+FUNC url(scheme AS String, port AS Integer) AS net::Url
+  RETURN net::toUrl(scheme & "://127.0.0.1:" & toString(port) & CLIENT_PATH)
+END FUNC
+
+' The https read: `ErrTlsFailed` is the refused self-signed certificate.
+FUNC secureRefused(port AS Integer) AS Boolean
+  LET secure AS http::Response = http::read(url("https", port))
+  RETURN FALSE
+  TRAP(e)
+    RETURN e.code = errorCode::ErrTlsFailed
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  RES plainPeer AS Thread OF Integer TO Integer = thread::start(servePlain, 2)
+  LET plainPort AS Integer = thread::receive(plainPeer)
+  RES tlsPeer AS Thread OF Integer TO Boolean = thread::start(serveTls, identity())
+  LET tlsPort AS Integer = thread::receive(tlsPeer)
+
+  LET plain AS http::Response = http::read(url("http", plainPort))
+  io::print("plain status=" & toString(plain.status))
+  io::print("tls refused=" & toString(secureRefused(tlsPort)))
+
+  RES s AS http::Stream STATE http::PendingState = http::startRead(url("http", plainPort))
+  LET deadline AS Integer = datetime::monotonicNanos() + 20000000000
   WHILE http::done(s) = FALSE
     IF http::ready(s) THEN
       http::pump(s)
     END IF
-    spins = spins + 1
-    IF spins > 100000 THEN
-      io::print("spun out")
+    IF datetime::monotonicNanos() > deadline THEN
+      io::print("no reply within 20 s")
       RETURN 1
     END IF
   END WHILE
   LET async AS http::Response = http::finish(s)
   io::print("async status=" & toString(async.status))
+  io::print("served=" & toString(thread::waitFor(plainPeer)))
 
   ' The listener is a plain tcp::Listener: tcp's own members accept it.
   RES server AS tcp::Listener = http::server(0, "127.0.0.1")

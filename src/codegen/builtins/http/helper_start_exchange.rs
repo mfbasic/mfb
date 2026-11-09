@@ -12,7 +12,9 @@ r#"' Connect per `url.scheme`, write the whole request, and return the transport
 ' `Stream` union carrying a default `http::PendingState`. The bind widens the concrete
 ' variant into the union and default-inits the STATE (plan-74); `RETURN s` carries
 ' the STATE out (plan-74 stateful-union return, unblocked by plan-80). Shared by
-' `startRead` (no body) and the blocking `read`/`write` wrappers.
+' `startRead` (no body) and the blocking `read`/`write` wrappers. The normalized
+' verb goes into `state.method` (bug-986): a reply to HEAD is bodyless, and
+' `done`/`finish` decide that from the method, not from the response's headers.
 FUNC __http_startExchange(url AS net::Url, body AS String, hasBody AS Boolean, headers AS Map OF String TO String, method AS String) AS RES Stream STATE PendingState
   LET verb AS String = __http_normalizeMethod(method)
   LET request AS String = __http_buildRequest(verb, url, body, hasBody, headers)
@@ -25,6 +27,7 @@ FUNC __http_startExchange(url AS net::Url, body AS String, hasBody AS Boolean, h
         tcp::write(p, request)
     END MATCH
     s.state.sentAll = TRUE
+    s.state.method = verb
     RETURN s
   END IF
   RES s AS Stream STATE PendingState = tcp::connect(url.host, url.port, __HTTP_CONNECT_TIMEOUT_MS)
@@ -35,6 +38,7 @@ FUNC __http_startExchange(url AS net::Url, body AS String, hasBody AS Boolean, h
       tls::write(t, request)
   END MATCH
   s.state.sentAll = TRUE
+  s.state.method = verb
   RETURN s
 END FUNC"#;
 

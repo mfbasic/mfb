@@ -22,17 +22,38 @@ moved or already-closed resource raises `ErrResourceClosed`/`ErrResourceMoved`; 
 deadline expiring raises `ErrTimeout`; and an HTTPS record failure raises
 `ErrTlsFailed`. `ErrOutOfMemory` means the program ran out of memory."#;
 
-const EX: &str = r#"```
-IMPORT net
-IMPORT http
+const EX: &str = r#"Drive a request to a server the program starts itself, polling `ready` before
+each `pump`, and give up after five seconds:
 
-FUNC main() AS Nothing
-  RES s AS http::Stream STATE http::PendingState = http::startRead(net::toUrl("http://example.com/"))
+```
+IMPORT datetime
+IMPORT http
+IMPORT net
+IMPORT tcp
+IMPORT io
+
+FUNC hello(req AS http::Request) AS http::Response
+  RETURN http::ok("hello from a local server")
+END FUNC
+
+FUNC main AS Integer
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  LET url = net::toUrl("http://127.0.0.1:" & toString(tcp::localAddress(server).port) & "/")
+  RES s AS http::Stream STATE http::PendingState = http::startRead(url)
+  ' startRead has already sent the request, so the server can answer it now.
+  http::handleRequest(server, [http::route("/", hello)])
+  LET deadline = datetime::monotonicNanos() + 5000000000
   WHILE http::done(s) = FALSE
+    IF datetime::monotonicNanos() > deadline THEN
+      io::print("no reply within 5 seconds")
+      RETURN 1
+    END IF
     IF http::ready(s) THEN
       http::pump(s)
     END IF
   END WHILE
+  io::print("reply complete")
+  RETURN 0
 END FUNC
 ```"#;
 

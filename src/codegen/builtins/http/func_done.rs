@@ -11,7 +11,10 @@ holds: a transport error was captured (`state.err <> 0`); the peer closed the
 connection (`state.closed`, the `Connection: close` terminator); or the bytes
 accumulated so far already form a complete response frame (Content-Length
 satisfied, or the final `chunked` chunk seen). The frame check is an early-out, so
-a well-framed reply completes before the peer's EOF is observed.
+a well-framed reply completes before the peer's EOF is observed. A response that
+has no body — the reply to a `HEAD` request (`state.method`), or a `1xx`, `204`
+or `304` status — is complete as soon as its head has arrived, whatever its
+`Content-Length` or `Transfer-Encoding` say.
 
 `done` is a pure predicate over `stream.state`: it neither reads the socket nor
 mutates STATE. Call it at the top of the drive loop; once it is `TRUE`, call
@@ -22,17 +25,38 @@ the `Content-Length`/`Transfer-Encoding` header values: a malformed header map
 can raise `ErrIndexOutOfRange`, `ErrInvalidArgument`, or `ErrNotFound`.
 `ErrOutOfMemory` means the program ran out of memory."#;
 
-const EX: &str = r#"```
-IMPORT net
-IMPORT http
+const EX: &str = r#"Use `done` as the drive loop's exit condition, against a server the program
+starts itself, with a five-second deadline:
 
-FUNC main() AS Nothing
-  RES s AS http::Stream STATE http::PendingState = http::startRead(net::toUrl("http://example.com/"))
+```
+IMPORT datetime
+IMPORT http
+IMPORT net
+IMPORT tcp
+IMPORT io
+
+FUNC hello(req AS http::Request) AS http::Response
+  RETURN http::ok("hello from a local server")
+END FUNC
+
+FUNC main AS Integer
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  LET url = net::toUrl("http://127.0.0.1:" & toString(tcp::localAddress(server).port) & "/")
+  RES s AS http::Stream STATE http::PendingState = http::startRead(url)
+  ' startRead has already sent the request, so the server can answer it now.
+  http::handleRequest(server, [http::route("/", hello)])
+  LET deadline = datetime::monotonicNanos() + 5000000000
   WHILE http::done(s) = FALSE
+    IF datetime::monotonicNanos() > deadline THEN
+      io::print("no reply within 5 seconds")
+      RETURN 1
+    END IF
     IF http::ready(s) THEN
       http::pump(s)
     END IF
   END WHILE
+  io::print("done after " & toString(len(s.state.raw)) & " bytes")
+  RETURN 0
 END FUNC
 ```"#;
 
@@ -47,7 +71,7 @@ FUNC __http_done(s AS Stream STATE PendingState) AS Boolean
   IF s.state.closed THEN
     RETURN TRUE
   END IF
-  RETURN __http_frameComplete(s.state.raw)
+  RETURN __http_frameComplete(s.state.raw, s.state.method)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

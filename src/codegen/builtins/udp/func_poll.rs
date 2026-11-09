@@ -23,7 +23,10 @@ scanning in list order. The returned socket is an **alias** of the one in the
 list: the list still closes each socket exactly once when it goes out of scope, so
 do not close the returned socket or hand it to another thread. An empty list raises `ErrInvalidArgument`, and
 a deadline that expires with none ready raises `ErrTimeout` — unlike the scalar
-form there is no value that could mean "nothing".
+form there is no value that could mean "nothing". Each socket in the list is
+checked as the scalar form checks its one: a closed one raises
+`ErrResourceClosed`, and one handed to another thread with `thread::transfer`
+raises `ErrResourceMoved`.
 
 `timeoutMs` follows the language timeout convention (see `mfb spec language
 builtin-functions` → "Timeout convention"). **Omitted, the call blocks** until a
@@ -140,7 +143,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     super::opt("timeoutMs", TIMEOUT_DESC, ParameterType::Integer),
                 ],
                 return_type: super::socket(),
-                errors: vec!["ErrInvalidArgument", "ErrOutOfMemory", "ErrResourceClosed", "ErrTimeout"],
+                errors: vec!["ErrInvalidArgument", "ErrOutOfMemory", "ErrResourceClosed", "ErrResourceMoved", "ErrTimeout"],
                 body: super::native_body(lower_poll, &["pollList"]),
             },
         ],
