@@ -24,6 +24,7 @@
 mod keys;
 mod mouse;
 mod pointer;
+mod term_surface;
 mod window;
 pub(crate) use window::{emit_window_sync_seam, window_data_objects};
 
@@ -69,16 +70,17 @@ const WNDPROC_SYMBOL: &str = "_mfb_winapp_wndproc";
 const EDITPROC_SYMBOL: &str = "_mfb_winapp_editproc";
 
 // ---- plan-66-J-5 term:: TUI grid (GDI cell grid painted on the main window) ----
-// A monospace grid rendered into an off-screen memory DC; term:: ops draw into the
-// memDC and `term::sync` InvalidateRects the main window, whose WndProc BitBlts the
-// memDC to the client area when TUI mode is active. `term::on` hides the transcript
-// EDIT so the grid shows through; `term::off` restores it.
+// A monospace grid rendered into off-screen memory DCs. bug-1360: term:: ops draw
+// into the worker's back memDC only; the present (`term::sync`, `io::flush`) copies
+// it to the UI thread's front memDC, which `WM_PAINT` BitBlts to the client — no DC
+// is used by two threads (`term_surface`). `term::on` hides the transcript EDIT so
+// the grid shows through; `term::off` restores it.
 //
-// bug-540 WIN-02: the grid follows the window. Its size is two writable globals
-// ([`GRID_COLS_SYM`]/[`GRID_ROWS_SYM`]) that the `WM_SIZE` handler rewrites, and
-// every bound in this file is read from them. The memDC's bitmap is allocated ONCE
-// at the backing maximum below and the globals are the *logical* surface inside it,
-// so a resize never recreates the bitmap under a worker that is drawing into it.
+// bug-540 WIN-02: the grid follows the window. The window's size is two writable
+// globals ([`GRID_COLS_SYM`]/[`GRID_ROWS_SYM`]) that the `WM_SIZE` handler rewrites;
+// the worker's bounds read the back's own pair, which takes the window's size at the
+// present (`term_surface::emit_term_adopt`). Each bitmap is allocated ONCE at the
+// backing maximum below and the size pairs are the *logical* surface inside it.
 /// Backing maximum: the bitmap is `TUI_MAX_COLS * TUI_CELL_W` by
 /// `TUI_MAX_ROWS * TUI_CELL_H` pixels (3840x2160, a 4K UHD client), and the logical
 /// surface is clamped to it. Never a bound on a coordinate — only on the size.
@@ -476,6 +478,10 @@ pub(super) fn emit_app_program_entry(
     if spec.uses_term {
         functions.push(emit_term_resize());
         functions.push(emit_term_scroll());
+        // bug-1360: the back/front present and the worker's adoption of the size.
+        functions.push(term_surface::emit_term_adopt());
+        functions.push(term_surface::emit_term_present());
+        functions.push(term_surface::emit_term_present_ui());
     }
     Ok(functions)
 }
@@ -1470,24 +1476,33 @@ fn emit_wndproc(
     ins.push(abi::store_u64(abi::mfb_arg(1), abi::stack_pointer(), H1));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), H2));
     ins.push(abi::store_u64(abi::mfb_arg(3), abi::stack_pointer(), H3));
-    // WM_PAINT + a live TUI surface → BitBlt the off-screen grid to the client.
+    // WM_PAINT + a presented TUI surface → BitBlt the front to the client. bug-1360:
+    // the FRONT, the UI thread's own memory DC that only the present writes, at the
+    // size it was presented at — never the worker's back DC, which the worker may be
+    // drawing into at this moment.
     ins.push(abi::compare_immediate(abi::mfb_arg(1), WM_PAINT));
     ins.push(abi::branch_ne("wnd_check_destroy"));
     // plan-98-A Phase 3 (Open Decision 3): never BitBlt the term grid over a canvas
     // surface. `term::on` traps in `Mode.Canvas`, but a program can call it in
-    // `Console` — leaving `TUI_MEMDC_SYM` live — and *then* switch to `Canvas`. The
-    // memDC outlives the switch, so without this gate every WM_PAINT would repaint
+    // `Console` — leaving the term surfaces live — and *then* switch to `Canvas`. The
+    // front outlives the switch, so without this gate every WM_PAINT would repaint
     // the stale character grid on top of the canvas client area. Gating the paint
-    // (rather than destroying the memDC on mode exit) also keeps switching back to
+    // (rather than destroying the surfaces on mode exit) also keeps switching back to
     // `Console` cheap: the grid is still there, just not presented.
     load_addr(abi::mfb_arg(0), CANVAS_HWND_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
     ins.push(abi::compare_immediate(abi::mfb_arg(0), "0"));
     ins.push(abi::branch_ne("wnd_canvas_paint")); // canvas presented → paint the frame
-    load_addr(abi::mfb_arg(0), TUI_MEMDC_SYM, from, &mut ins, &mut rel);
+    load_addr(
+        abi::mfb_arg(0),
+        term_surface::FRONT_DC_SYM,
+        from,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
     ins.push(abi::compare_immediate(abi::mfb_arg(0), "0"));
-    ins.push(abi::branch_eq("wnd_default")); // no surface → normal paint
+    ins.push(abi::branch_eq("wnd_default")); // nothing presented → normal paint
                                              // BeginPaint(hwnd, &ps) → hdc
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), H0));
     ins.push(abi::add_immediate(
@@ -1497,14 +1512,20 @@ fn emit_wndproc(
     ));
     call_external(from, "BeginPaint", USER32, &mut ins, &mut rel);
     ins.push(abi::store_u64(abi::c_return(0), abi::stack_pointer(), HDC));
-    // BitBlt(hdc, 0, 0, cols*CELL_W, rows*CELL_H, memDC, 0, 0, SRCCOPY) — args 5..9
+    // BitBlt(hdc, 0, 0, cols*CELL_W, rows*CELL_H, frontDC, 0, 0, SRCCOPY) — args 5..9
     // on the stack. bug-1332: nothing paints outside the live grid. A wide glyph
     // stamped in the last column leaves its second half in the bitmap past the grid
     // edge (`term::drawGlyph` shows only its first cell there), so only the grid is
     // copied, and the slack past it — the partial cell at the right and bottom edges
     // (bug-540 WIN-02) — is painted black below rather than whatever the window or
     // the bitmap held.
-    load_addr(abi::mfb_arg(2), GRID_ROWS_SYM, from, &mut ins, &mut rel);
+    load_addr(
+        abi::mfb_arg(2),
+        term_surface::FRONT_ROWS_SYM,
+        from,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(2), 0));
     ins.push(abi::shift_left_immediate(
         abi::mfb_arg(2),
@@ -1512,7 +1533,13 @@ fn emit_wndproc(
         4,
     )); // rows*16
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x20)); // height (5th)
-    load_addr(abi::mfb_arg(2), TUI_MEMDC_SYM, from, &mut ins, &mut rel);
+    load_addr(
+        abi::mfb_arg(2),
+        term_surface::FRONT_DC_SYM,
+        from,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(2), 0));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x28)); // hdcSrc (6th)
     ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), 0x30)); // xSrc (7th)
@@ -1520,7 +1547,13 @@ fn emit_wndproc(
     ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", SRCCOPY));
     ins.push(abi::store_u64(abi::mfb_arg(2), abi::stack_pointer(), 0x40)); // rop (9th)
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), HDC)); // hdcDest
-    load_addr(abi::mfb_arg(3), GRID_COLS_SYM, from, &mut ins, &mut rel);
+    load_addr(
+        abi::mfb_arg(3),
+        term_surface::FRONT_COLS_SYM,
+        from,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::load_u64(abi::mfb_arg(3), abi::mfb_arg(3), 0));
     ins.push(abi::shift_left_immediate(
         abi::mfb_arg(3),
@@ -1534,8 +1567,18 @@ fn emit_wndproc(
     // the grid, then PatBlt(hdc, 0, rows*CELL_H, MAX_W, MAX_H, BLACKNESS) below it.
     // The destination clips to the client, so the backing maximum covers any size.
     for (grid_sym, shift, x_arg, y_arg) in [
-        (GRID_COLS_SYM, 3u8, abi::mfb_arg(1), abi::mfb_arg(2)),
-        (GRID_ROWS_SYM, 4u8, abi::mfb_arg(2), abi::mfb_arg(1)),
+        (
+            term_surface::FRONT_COLS_SYM,
+            3u8,
+            abi::mfb_arg(1),
+            abi::mfb_arg(2),
+        ),
+        (
+            term_surface::FRONT_ROWS_SYM,
+            4u8,
+            abi::mfb_arg(2),
+            abi::mfb_arg(1),
+        ),
     ] {
         ins.push(abi::move_immediate(
             abi::mfb_arg(3),
@@ -1579,11 +1622,23 @@ fn emit_wndproc(
     ins.push(abi::branch_lt("wnd_paint_no_cursor"));
     ins.push(abi::compare_immediate(abi::mfb_arg(2), "0"));
     ins.push(abi::branch_lt("wnd_paint_no_cursor"));
-    load_addr(abi::mfb_arg(3), GRID_COLS_SYM, from, &mut ins, &mut rel);
+    load_addr(
+        abi::mfb_arg(3),
+        term_surface::FRONT_COLS_SYM,
+        from,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::load_u64(abi::mfb_arg(3), abi::mfb_arg(3), 0));
     ins.push(abi::compare_registers(abi::mfb_arg(1), abi::mfb_arg(3)));
     ins.push(abi::branch_ge("wnd_paint_no_cursor"));
-    load_addr(abi::mfb_arg(3), GRID_ROWS_SYM, from, &mut ins, &mut rel);
+    load_addr(
+        abi::mfb_arg(3),
+        term_surface::FRONT_ROWS_SYM,
+        from,
+        &mut ins,
+        &mut rel,
+    );
     ins.push(abi::load_u64(abi::mfb_arg(3), abi::mfb_arg(3), 0));
     ins.push(abi::compare_registers(abi::mfb_arg(2), abi::mfb_arg(3)));
     ins.push(abi::branch_ge("wnd_paint_no_cursor"));
@@ -2111,6 +2166,16 @@ fn emit_wndproc(
     }
 
     ins.push(abi::label("wnd_check_reconcile"));
+    // bug-1360: the worker's `term::` present — copy its back to the front.
+    if uses_term {
+        term_surface::emit_wndproc_arm(
+            from,
+            frame,
+            "wnd_check_term_present_done",
+            &mut ins,
+            &mut rel,
+        );
+    }
     // The `app` window members' sync request, ahead of the reconcile test.
     if uses_window {
         window::emit_wndproc_arm(
@@ -2786,7 +2851,8 @@ pub(super) fn emit_app_io_write(
         if newline {
             emit_win_grid_newline(&mut ins, &mut rel, symbol);
         }
-        invalidate_main(symbol, &mut ins, &mut rel);
+        // bug-1360: no repaint request — the write changes the back only, and the
+        // next `term::sync` or `io::flush` presents it, as on macOS and GTK.
         ins.push(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
@@ -2915,7 +2981,7 @@ fn emit_win_scroll_if_past_bottom(
 /// edge and scrolling the surface"). This backend had no scroll at all, so text
 /// written past the bottom was stamped below the surface and never seen.
 ///
-/// Immediate mode has no cells to shift, so the memDC scrolls itself:
+/// There are no cells to shift, so the back memDC scrolls itself:
 /// `BitBlt(memDC, 0, 0, W, (rows-1)*16, memDC, 0, 16, SRCCOPY)` moves rows
 /// `1 .. rows-1` up one, and `PatBlt(..., BLACKNESS)` blanks the freed last row,
 /// the blank `term::clear` paints. The width is the bitmap's; `WM_PAINT` never shows
@@ -3452,13 +3518,28 @@ pub(super) fn emit_app_raw_input_mode(
     Ok(())
 }
 
-/// App-mode `io.flush` body (J-2): standard-handle writes are unbuffered, so this
-/// is a no-op that returns `RESULT_OK_TAG`. (J-3 drives the transcript present.)
+/// App-mode `io.flush` body: standard-handle writes are unbuffered, so the only
+/// work is the `term::` present while TUI mode is on (bug-1360).
 pub(super) fn emit_app_io_flush(
-    _symbol: &str,
+    symbol: &str,
+    term_state_offset: Option<usize>,
     instructions: &mut Vec<CodeInstruction>,
-    _relocations: &mut Vec<CodeRelocation>,
+    relocations: &mut Vec<CodeRelocation>,
 ) {
+    // bug-1360: while TUI mode is on, `io::flush` presents the frame, as the macOS
+    // and GTK flushes do (`mfb man io flush`). Writes are synchronous in app mode, so
+    // there is nothing else to flush; a program that never uses `term::` has no
+    // surface (`term_state_offset` is `None`).
+    if let Some(tso) = term_state_offset {
+        emit_win_term_active_gate(instructions, tso, "flush_done");
+        call_internal(
+            symbol,
+            term_surface::TERM_PRESENT_SYMBOL,
+            instructions,
+            relocations,
+        );
+        instructions.push(abi::label("flush_done"));
+    }
     instructions.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
         "Integer",
@@ -3492,7 +3573,7 @@ pub(super) fn emit_app_io_is_terminal(
 /// body (falls through to the console ANSI backend).
 ///
 /// plan-70-F Phase 3: the six positioned draw helpers stamp directly into the
-/// persistent memDC (immediate mode). Box/line/fill select their glyphs from the
+/// worker's back memDC (bug-1360: the present shows them). Box/line/fill select their glyphs from the
 /// shared `TERM_*_CODEPOINTS` tables (bug-540 WIN-01); drawText/drawGlyph render
 /// through the CJK font at correct width.
 pub(super) fn emit_app_term_helper(
@@ -3554,7 +3635,7 @@ fn win_normalize_pair(ins: &mut Vec<CodeInstruction>, tag: &str, a_off: usize, b
     ins.push(abi::label(&done));
 }
 
-/// bug-540 WIN-02: one axis of the live surface. Every bound in this file is
+/// bug-540 WIN-02: one axis of the surface. Every bound in this file is
 /// `axis - 1` read from the axis's global at the moment it is needed — there is no
 /// compile-time grid size left to clamp against.
 #[derive(Clone, Copy)]
@@ -3564,7 +3645,18 @@ enum GridAxis {
 }
 
 impl GridAxis {
+    /// bug-1360: the worker's back surface — what every worker-side bound reads.
+    /// Written only by the worker (`term_surface::emit_term_adopt`).
     fn symbol(self) -> &'static str {
+        match self {
+            Self::Cols => term_surface::BACK_COLS_SYM,
+            Self::Rows => term_surface::BACK_ROWS_SYM,
+        }
+    }
+
+    /// The window's size in cells — written only by the UI thread's resize
+    /// handler, read by the UI thread and by the worker's adoption of it.
+    fn window_symbol(self) -> &'static str {
         match self {
             Self::Cols => GRID_COLS_SYM,
             Self::Rows => GRID_ROWS_SYM,
@@ -3572,7 +3664,20 @@ impl GridAxis {
     }
 }
 
-/// Load the live cell count of `axis` into `reg`.
+/// Load the window's cell count of `axis` into `reg` (bug-1360: the size the UI
+/// thread publishes, as opposed to the back surface's [`emit_win_grid_size`]).
+fn emit_win_window_size(
+    ins: &mut Vec<CodeInstruction>,
+    rel: &mut Vec<CodeRelocation>,
+    from: &str,
+    reg: Reg,
+    axis: GridAxis,
+) {
+    load_addr(reg, axis.window_symbol(), from, ins, rel);
+    ins.push(abi::load_u64(reg, reg, 0));
+}
+
+/// Load the back surface's cell count of `axis` into `reg`.
 fn emit_win_grid_size(
     ins: &mut Vec<CodeInstruction>,
     rel: &mut Vec<CodeRelocation>,
@@ -4013,9 +4118,8 @@ fn emit_term_draw_glyph_at(
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), MEMDC));
     call_external(from, "TextOutW", GDI32, &mut ins, &mut rel);
     ins.push(abi::label("dg_done"));
-    invalidate_main(from, &mut ins, &mut rel);
-    // The inactive branch lands PAST the repaint request: a gated call that still
-    // asked the window to redraw would not be a no-op.
+    // bug-1360: no repaint request — a draw changes the back only, and `term::sync`
+    // presents it (`mfb man term sync`), as on macOS and GTK.
     ins.push(abi::label("dg_inactive"));
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
@@ -4125,7 +4229,6 @@ fn emit_term_draw_line(
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), POS));
     ins.push(abi::branch("dln_loop"));
     ins.push(abi::label("dln_done"));
-    invalidate_main(from, &mut ins, &mut rel);
     ins.push(abi::label("dln_inactive"));
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
@@ -4334,7 +4437,6 @@ fn emit_term_draw_box(
         ins.push(abi::label(&skip));
     }
     ins.push(abi::label("dbx_done"));
-    invalidate_main(from, &mut ins, &mut rel);
     ins.push(abi::label("dbx_inactive"));
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
@@ -4446,7 +4548,6 @@ fn emit_term_fill_rect(
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), CY));
     ins.push(abi::branch("dfr_row"));
     ins.push(abi::label("dfr_done"));
-    invalidate_main(from, &mut ins, &mut rel);
     ins.push(abi::label("dfr_inactive"));
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
@@ -4525,7 +4626,6 @@ fn emit_term_draw_text_at(
         "dt_done",
     );
     ins.push(abi::label("dt_done"));
-    invalidate_main(from, &mut ins, &mut rel);
     ins.push(abi::label("dt_inactive"));
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
@@ -4548,10 +4648,9 @@ fn emit_term_on(
 ) {
     // Append shape (plan-101): no own frame — the finalizer builds it, reserves the
     // Win64 shadow, and sizes the outgoing-arg tail. plan-70-F: CreateFontW takes 14
-    // args — its 5th-14th (and PatBlt's 5th/6th) go through the outgoing-arg sentinel
-    // (`outgoing_stack_arg_store`), which the finalizer resolves; `HDC_SCREEN` is the
-    // one persistent local-scratch slot.
-    const HDC_SCREEN: usize = 0x70;
+    // args — its 5th-14th (and PatBlt's and CreateDIBSection's 5th/6th) go through
+    // the outgoing-arg sentinel (`outgoing_stack_arg_store`), which the finalizer
+    // resolves.
     let from = symbol;
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
@@ -4585,58 +4684,21 @@ fn emit_term_on(
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
     ins.push(abi::compare_immediate(abi::mfb_arg(0), "0"));
     ins.push(abi::branch_ne("on_have_dc"));
-    // hdcScreen = GetDC(NULL)
+    // bug-1360: the worker's BACK surface. memDC = CreateCompatibleDC(NULL) — a
+    // memory DC compatible with the screen, with no screen DC borrowed for it.
     ins.push(abi::move_immediate(abi::mfb_arg(0), "Integer", "0"));
-    call_external(from, "GetDC", USER32, &mut ins, &mut rel);
-    ins.push(abi::store_u64(
-        abi::c_return(0),
-        abi::stack_pointer(),
-        HDC_SCREEN,
-    ));
-    // memDC = CreateCompatibleDC(hdcScreen); store the global. Reloaded from the slot
-    // the line above just wrote rather than from a register: the HDC is a C result and
-    // `return_register()` is a different register on Win64, which is how this read the
-    // wrong handle (same family as bug-478).
-    ins.push(abi::load_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        HDC_SCREEN,
-    ));
     call_external(from, "CreateCompatibleDC", GDI32, &mut ins, &mut rel);
     load_addr(abi::mfb_arg(1), TUI_MEMDC_SYM, from, &mut ins, &mut rel);
     ins.push(abi::store_u64(abi::c_return(0), abi::mfb_arg(1), 0));
-    // bmp = CreateCompatibleBitmap(hdcScreen, W, H) at the backing MAXIMUM, once
-    // (bug-540 WIN-02). The live surface is a logical rectangle inside it, so a
-    // resize on the UI thread never swaps the bitmap under a worker drawing into it.
-    ins.push(abi::load_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        HDC_SCREEN,
-    ));
-    ins.push(abi::move_immediate(
-        abi::mfb_arg(1),
-        "Integer",
-        &(TUI_MAX_COLS * TUI_CELL_W).to_string(),
-    ));
-    ins.push(abi::move_immediate(
-        abi::mfb_arg(2),
-        "Integer",
-        &(TUI_MAX_ROWS * TUI_CELL_H).to_string(),
-    ));
-    call_external(from, "CreateCompatibleBitmap", GDI32, &mut ins, &mut rel);
+    // Its bitmap, a 32-bit DIB section at the backing MAXIMUM, once (bug-540
+    // WIN-02): the live surface is a logical rectangle inside it. A DIB section so
+    // the present can copy its pixels as memory (bug-1360), never through this DC.
+    term_surface::emit_back_bitmap(from, &mut ins, &mut rel);
     // SelectObject(memDC, bmp) — stage bmp (rax) into ARG[1] before loading memDC.
     ins.push(abi::move_register(abi::mfb_arg(1), abi::c_return(0)));
     load_addr(abi::mfb_arg(0), TUI_MEMDC_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
     call_external(from, "SelectObject", GDI32, &mut ins, &mut rel);
-    // ReleaseDC(NULL, hdcScreen)
-    ins.push(abi::move_immediate(abi::mfb_arg(0), "Integer", "0"));
-    ins.push(abi::load_u64(
-        abi::mfb_arg(1),
-        abi::stack_pointer(),
-        HDC_SCREEN,
-    ));
-    call_external(from, "ReleaseDC", USER32, &mut ins, &mut rel);
     // plan-70-F: font = CreateFontW(16, 0, 0, 0, FW_NORMAL=400, 0,0,0,
     //   DEFAULT_CHARSET=1, 0,0,0, FIXED_PITCH|FF_MODERN=49, L"Consolas"); cache it +
     //   SelectObject(memDC, font). DEFAULT_CHARSET drives GDI font-linking so CJK
@@ -4738,12 +4800,14 @@ fn emit_term_on(
                                                                    // bug-699: TUI mode reads keys — every key event in the kitty form, as the
                                                                    // macOS and GTK `term::on` switch the window to raw input.
     keys::emit_set_input_mode(from, keys::INPUT_MODE_RAW, &mut ins, &mut rel);
-    // Hide the transcript EDIT, then invalidate the window to present the grid.
+    // Hide the transcript EDIT, then present the cleared surface: as on macOS, a
+    // second TUI session never shows the last frame of the first (bug-1360: the
+    // present, not a bare repaint of a DC the worker owns).
     load_addr(abi::mfb_arg(0), EDIT_HWND_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
     ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", SW_HIDE));
     call_external(from, "ShowWindow", USER32, &mut ins, &mut rel);
-    invalidate_main(from, &mut ins, &mut rel);
+    call_internal(from, term_surface::TERM_PRESENT_SYMBOL, &mut ins, &mut rel);
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
         "Integer",
@@ -5016,8 +5080,8 @@ fn emit_term_cursor_visible(
     relocations.extend(rel);
 }
 
-/// `term::sync()`: present the coalesced grid — invalidate + update the window so
-/// WndProc BitBlts the memory DC.
+/// `term::sync()`: present the frame — `term_surface::emit_term_present` copies the
+/// worker's back to the UI thread's front, which `WM_PAINT` paints (bug-1360).
 fn emit_term_sync(
     symbol: &str,
     tso: usize,
@@ -5032,10 +5096,8 @@ fn emit_term_sync(
     // for — the macOS and GTK `sync` bodies both open with it, and the console
     // present is a no-op on a null grid.
     emit_win_term_active_gate(&mut ins, tso, "sync_done");
-    invalidate_main(from, &mut ins, &mut rel);
-    load_addr(abi::mfb_arg(0), MAIN_HWND_SYM, from, &mut ins, &mut rel);
-    ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
-    call_external(from, "UpdateWindow", USER32, &mut ins, &mut rel);
+    // bug-1360: the present — the back is copied to the front on the UI thread.
+    call_internal(from, term_surface::TERM_PRESENT_SYMBOL, &mut ins, &mut rel);
     ins.push(abi::label("sync_done"));
     ins.push(abi::move_immediate(
         RESULT_TAG_REGISTER,
@@ -5423,6 +5485,9 @@ fn emit_term_size(
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
     emit_win_term_active_gate(&mut ins, tso, "ts_unsupported");
+    // bug-1360: the back takes the window's size first, so the size reported is the
+    // one the program's draws will be clipped to (`term_surface::emit_term_adopt`).
+    call_internal(from, term_surface::TERM_ADOPT_SYMBOL, &mut ins, &mut rel);
     // record = _mfb_arena_alloc(16, align 8) → RET[1] = ptr.
     ins.push(abi::move_immediate(abi::return_register(), "Integer", "16"));
     ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "8"));
@@ -5523,7 +5588,7 @@ fn emit_term_did_resize(
 }
 
 /// bug-540 WIN-02/WIN-03: `_mfb_winapp_term_resize(widthPx, heightPx)` — the one
-/// place the `term::` surface changes size. `WM_SIZE` calls it with the new client
+/// place the window's size in cells changes. `WM_SIZE` calls it with the new client
 /// size, and the headless scripted resize (`MFB_WINAPP_TERM_RESIZE_W`/`_H`) calls it
 /// with the scripted one, so the box run executes the production path.
 ///
@@ -5533,30 +5598,21 @@ fn emit_term_did_resize(
 /// canvas half of `WM_SIZE` does. An unchanged size (Windows sends `WM_SIZE` for
 /// restores that change nothing) is not a resize.
 ///
-/// On a genuine change it publishes the size, and — once `term::on` has built a
-/// surface; before that there is nothing to have resized — counts the resize for
-/// `term::didResize` and blanks the bitmap outside the overlap of the old and new
-/// surfaces: cells a grow exposes start blank, as the console's resize keeps only
-/// the top-left overlap. `WM_PAINT` copies only the live surface and paints the
-/// slack past it black (bug-1332), so what the bitmap holds past it never shows.
+/// On a genuine change it publishes the window's size and — once `term::on` has
+/// built a surface; before that there is nothing to have resized — counts the
+/// resize for `term::didResize`. bug-1360: it touches no surface. The worker's back
+/// takes the new size, keeping the top-left overlap, when it next presents or asks
+/// for its size (`term_surface::emit_term_adopt`); the front keeps the size it was
+/// presented at, and `WM_PAINT` paints that until the next present — the macOS
+/// shape, where `setFrameSize:` leaves the front grid alone.
 ///
-/// Runs on the UI thread (or `_main`), concurrently with a worker drawing into the
-/// same memDC — the arrangement `WM_PAINT`'s `BitBlt` from it already has. The bitmap
-/// is never replaced, so nothing here can pull it out from under a draw.
-///
-/// Frame: shadow `[0,0x20)`, `PatBlt`'s 5th/6th args `[0x20,0x30)` — written at
-/// their real offsets, since a hand-built frame like this one never passes through
-/// the finalizer that resolves `outgoing_stack_arg_store` — then the new and old
-/// sizes and the memDC. `0x58 ≡ 8 (mod 16)`: entered at `rsp % 16 == 8`, so both
-/// calls are aligned. Only volatile registers (the Win64 argument bank and
-/// `rax`) are used, so neither caller's live nonvolatile values are touched.
+/// Runs on the UI thread (or `_main`). Frame: shadow `[0,0x20)`, then the new and
+/// old sizes. `0x48 ≡ 8 (mod 16)`. Only volatile registers (the Win64 argument
+/// bank) are used, so neither caller's live nonvolatile values are touched.
 fn emit_term_resize() -> CodeFunction {
-    const FRAME: usize = 0x58;
-    const NEW_COLS: usize = 0x30;
-    const NEW_ROWS: usize = 0x38;
-    const OLD_COLS: usize = 0x40;
-    const OLD_ROWS: usize = 0x48;
-    const MEMDC: usize = 0x50;
+    const FRAME: usize = 0x48;
+    const NEW_COLS: usize = 0x20;
+    const NEW_ROWS: usize = 0x28;
     let from = TERM_RESIZE_SYMBOL;
     let mut ins: Vec<CodeInstruction> = Vec::new();
     let mut rel: Vec<CodeRelocation> = Vec::new();
@@ -5587,18 +5643,8 @@ fn emit_term_resize() -> CodeFunction {
         ins.push(abi::store_u64(reg, abi::stack_pointer(), slot));
     }
     // Unchanged → nothing to do.
-    emit_win_grid_size(&mut ins, &mut rel, from, abi::mfb_arg(0), GridAxis::Cols);
-    ins.push(abi::store_u64(
-        abi::mfb_arg(0),
-        abi::stack_pointer(),
-        OLD_COLS,
-    ));
-    emit_win_grid_size(&mut ins, &mut rel, from, abi::mfb_arg(1), GridAxis::Rows);
-    ins.push(abi::store_u64(
-        abi::mfb_arg(1),
-        abi::stack_pointer(),
-        OLD_ROWS,
-    ));
+    emit_win_window_size(&mut ins, &mut rel, from, abi::mfb_arg(0), GridAxis::Cols);
+    emit_win_window_size(&mut ins, &mut rel, from, abi::mfb_arg(1), GridAxis::Rows);
     ins.push(abi::load_u64(
         abi::mfb_arg(2),
         abi::stack_pointer(),
@@ -5618,14 +5664,19 @@ fn emit_term_resize() -> CodeFunction {
     // axis new and one old, and is told about the resize by `term::didResize` below.
     for (slot, axis) in [(NEW_COLS, GridAxis::Cols), (NEW_ROWS, GridAxis::Rows)] {
         ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), slot));
-        load_addr(abi::mfb_arg(1), axis.symbol(), from, &mut ins, &mut rel);
+        load_addr(
+            abi::mfb_arg(1),
+            axis.window_symbol(),
+            from,
+            &mut ins,
+            &mut rel,
+        );
         ins.push(abi::store_u64(abi::mfb_arg(0), abi::mfb_arg(1), 0));
     }
     // No surface yet (the `WM_SIZE` `CreateWindowExW` sends, or any resize before
     // the first `term::on`): the size is recorded, but nothing was resized.
     load_addr(abi::mfb_arg(0), TUI_MEMDC_SYM, from, &mut ins, &mut rel);
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(0), 0));
-    ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), MEMDC));
     ins.push(abi::compare_immediate(abi::mfb_arg(0), "0"));
     ins.push(abi::branch_eq("tr_done"));
     // Count it for `term::didResize` — this thread is the counter's only writer.
@@ -5633,73 +5684,6 @@ fn emit_term_resize() -> CodeFunction {
     ins.push(abi::load_u64(abi::mfb_arg(0), abi::mfb_arg(1), 0));
     ins.push(abi::add_immediate(abi::mfb_arg(0), abi::mfb_arg(0), 1));
     ins.push(abi::store_u64(abi::mfb_arg(0), abi::mfb_arg(1), 0));
-    // Blank right of min(old, new) columns, then below min(old, new) rows, to the
-    // bitmap's edge: PatBlt(memDC, x, y, W - x, H - y, BLACKNESS).
-    for (old, new, axis_cell, tag) in [
-        (OLD_COLS, NEW_COLS, 3u8, "tr_right"),
-        (OLD_ROWS, NEW_ROWS, 4u8, "tr_below"),
-    ] {
-        let use_new = format!("{tag}_new");
-        let have_min = format!("{tag}_min");
-        ins.push(abi::load_u64(abi::mfb_arg(2), abi::stack_pointer(), old));
-        ins.push(abi::load_u64(abi::mfb_arg(3), abi::stack_pointer(), new));
-        ins.push(abi::compare_registers(abi::mfb_arg(3), abi::mfb_arg(2)));
-        ins.push(abi::branch_lt(&use_new));
-        ins.push(abi::branch(&have_min));
-        ins.push(abi::label(&use_new));
-        ins.push(abi::move_register(abi::mfb_arg(2), abi::mfb_arg(3)));
-        ins.push(abi::label(&have_min));
-        ins.push(abi::shift_left_immediate(
-            abi::mfb_arg(2),
-            abi::mfb_arg(2),
-            axis_cell,
-        )); // the first pixel past the overlap on this axis
-        let (full_w, full_h) = (TUI_MAX_COLS * TUI_CELL_W, TUI_MAX_ROWS * TUI_CELL_H);
-        ins.push(abi::move_immediate(abi::mfb_arg(0), "Integer", "66")); // BLACKNESS
-        ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), 0x28)); // rop (6th)
-        if axis_cell == 3 {
-            // x = ARG[2]; y = 0; w = W - x; h = H.
-            ins.push(abi::move_immediate(
-                abi::mfb_arg(0),
-                "Integer",
-                &full_h.to_string(),
-            ));
-            ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), 0x20)); // height (5th)
-            ins.push(abi::move_immediate(
-                abi::mfb_arg(3),
-                "Integer",
-                &full_w.to_string(),
-            ));
-            ins.push(abi::subtract_registers(
-                abi::mfb_arg(3),
-                abi::mfb_arg(3),
-                abi::mfb_arg(2),
-            )); // width
-            ins.push(abi::move_register(abi::mfb_arg(1), abi::mfb_arg(2))); // x
-            ins.push(abi::move_immediate(abi::mfb_arg(2), "Integer", "0")); // y
-        } else {
-            // x = 0; y = ARG[2]; w = W; h = H - y.
-            ins.push(abi::move_immediate(
-                abi::mfb_arg(0),
-                "Integer",
-                &full_h.to_string(),
-            ));
-            ins.push(abi::subtract_registers(
-                abi::mfb_arg(0),
-                abi::mfb_arg(0),
-                abi::mfb_arg(2),
-            ));
-            ins.push(abi::store_u64(abi::mfb_arg(0), abi::stack_pointer(), 0x20)); // height (5th)
-            ins.push(abi::move_immediate(abi::mfb_arg(1), "Integer", "0")); // x
-            ins.push(abi::move_immediate(
-                abi::mfb_arg(3),
-                "Integer",
-                &full_w.to_string(),
-            )); // width
-        }
-        ins.push(abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), MEMDC));
-        call_external(from, "PatBlt", GDI32, &mut ins, &mut rel);
-    }
     ins.push(abi::label("tr_done"));
     ins.push(abi::add_stack(FRAME));
     ins.push(abi::return_());
@@ -6030,6 +6014,10 @@ fn bootstrap_fixed_data_objects(title: &str) -> Vec<CodeDataObject> {
         writable_qword(TUI_FONT_SYM),
         utf16z_data_object(FONT_NAME_SYM, "Consolas"),
     ]
+    .into_iter()
+    // bug-1360: the back and front surfaces' globals.
+    .chain(term_surface::term_surface_data_objects())
+    .collect()
 }
 
 /// A zero-initialized writable 8-byte global (`kind:"raw"` lands it in the
@@ -6467,12 +6455,15 @@ mod tests {
         // Builds the off-screen surface, clears it, and hides the transcript EDIT.
         // plan-70-F: the font is a CJK-capable CreateFontW face (font-linking),
         // NOT the legacy SYSTEM_FIXED_FONT bitmap face (GetStockObject).
+        // bug-1360: the back is a DIB section the present copies as memory, and
+        // term::on shows its cleared surface through the present.
         for want in [
             "CreateCompatibleDC",
-            "CreateCompatibleBitmap",
+            "CreateDIBSection",
             "CreateFontW",
             "PatBlt",
             "ShowWindow",
+            term_surface::TERM_PRESENT_SYMBOL,
         ] {
             assert!(t.contains(&want), "term::on missing {want}");
         }
@@ -6491,9 +6482,14 @@ mod tests {
         let wp = fns.iter().find(|f| f.symbol == WNDPROC_SYMBOL).unwrap();
         let t: Vec<&str> = wp.relocations.iter().map(|r| r.to.as_str()).collect();
         assert!(t.contains(&"BeginPaint") && t.contains(&"BitBlt") && t.contains(&"EndPaint"));
+        // bug-1360: the paint reads the UI thread's front, never the worker's back DC.
         assert!(
-            t.contains(&TUI_MEMDC_SYM),
-            "WM_PAINT gates on the memory DC"
+            t.contains(&term_surface::FRONT_DC_SYM),
+            "WM_PAINT gates on the front DC"
+        );
+        assert!(
+            !t.contains(&TUI_MEMDC_SYM),
+            "WM_PAINT must not touch the worker's memory DC"
         );
     }
 
@@ -6783,7 +6779,9 @@ mod canvas_reconcile_tests {
             .iter()
             .map(|r| r.to.as_str())
             .filter(|name| {
-                *name == CANVAS_HWND_SYM || *name == TUI_MEMDC_SYM || *name == "BeginPaint"
+                *name == CANVAS_HWND_SYM
+                    || *name == term_surface::FRONT_DC_SYM
+                    || *name == "BeginPaint"
             })
             .collect();
         let canvas = order
@@ -6792,8 +6790,8 @@ mod canvas_reconcile_tests {
             .expect("WM_PAINT must consult canvas mode");
         let memdc = order
             .iter()
-            .position(|name| *name == TUI_MEMDC_SYM)
-            .expect("WM_PAINT must consult the term memDC");
+            .position(|name| *name == term_surface::FRONT_DC_SYM)
+            .expect("WM_PAINT must consult the term front DC");
         let paint = order
             .iter()
             .position(|name| *name == "BeginPaint")
@@ -7148,8 +7146,8 @@ mod canvas_reconcile_tests {
     }
 
     /// bug-540 WIN-02: the handler is a hand-built frame entered by `call`, so it
-    /// must be `≡ 8 (mod 16)` for its two `PatBlt`s to be aligned; it publishes both
-    /// axes, counts the resize, and consults the memDC before either.
+    /// must be `≡ 8 (mod 16)`; it publishes both axes, counts the resize, and consults
+    /// the memDC before either. bug-1360: it touches no surface — no GDI call at all.
     #[test]
     fn the_term_resize_handler_publishes_counts_and_aligns() {
         let handler = emit_term_resize();
@@ -7161,7 +7159,13 @@ mod canvas_reconcile_tests {
             .and_then(|v| v.parse::<usize>().ok())
             .expect("a frame");
         assert_eq!(frame % 16, 8, "entered at rsp % 16 == 8");
-        assert_eq!(externals(&handler, "PatBlt"), 2);
+        for gdi in ["PatBlt", "BitBlt", "TextOutW"] {
+            assert_eq!(
+                externals(&handler, gdi),
+                0,
+                "the resize handler calls {gdi}"
+            );
+        }
         // Each address load is a Hi/Lo relocation pair, hence the dedup.
         let mut order: Vec<&str> = handler
             .relocations
@@ -7201,7 +7205,10 @@ mod canvas_reconcile_tests {
         assert_eq!(frame % 16, 8, "entered at rsp % 16 == 8");
         assert_eq!(externals(&helper, "BitBlt"), 1);
         assert_eq!(externals(&helper, "PatBlt"), 1);
-        assert!(externals(&helper, GRID_ROWS_SYM) > 0, "the live row count");
+        assert!(
+            externals(&helper, term_surface::BACK_ROWS_SYM) > 0,
+            "the back surface's row count"
+        );
         for offset in [0x20, 0x28, 0x30, 0x38, 0x40] {
             assert!(
                 helper.instructions.iter().any(|i| i.op == CodeOp::StrU64

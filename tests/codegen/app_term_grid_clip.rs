@@ -134,9 +134,11 @@ fn windows_paint_shows_nothing_past_the_grid() {
     let mut m = Machine::new(&plan);
     for (symbol, value) in [
         ("_mfb_winapp_canvas_hwnd", 0),
-        ("_mfb_winapp_tui_memdc", MEMDC),
-        ("_mfb_winapp_tui_cols", COLS as u64),
-        ("_mfb_winapp_tui_rows", ROWS as u64),
+        // bug-1360: the paint copies the UI thread's front surface, at the size it
+        // was presented at.
+        ("_mfb_winapp_tui_front_dc", MEMDC),
+        ("_mfb_winapp_tui_front_cols", COLS as u64),
+        ("_mfb_winapp_tui_front_rows", ROWS as u64),
         ("_mfb_winapp_tui_cursor_vis", 0),
     ] {
         let at = m.address_of(symbol);

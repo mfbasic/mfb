@@ -389,7 +389,12 @@ fn optional_hook_answers(platform: &dyn CodegenPlatform) -> Vec<(&'static str, A
     );
     probe!(
         "emit_app_io_flush",
-        platform.emit_app_io_flush("_probe", &mut sink.instructions, &mut sink.relocations)
+        platform.emit_app_io_flush(
+            "_probe",
+            None,
+            &mut sink.instructions,
+            &mut sink.relocations
+        )
     );
     probe!(
         "emit_app_io_input",

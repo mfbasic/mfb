@@ -1262,6 +1262,7 @@ pub(crate) trait CodegenPlatform {
     fn emit_app_io_flush(
         &self,
         _symbol: &str,
+        _term_state_offset: Option<usize>,
         _instructions: &mut Vec<CodeInstruction>,
         _relocations: &mut Vec<CodeRelocation>,
     ) -> Option<Result<(), String>> {

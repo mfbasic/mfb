@@ -713,6 +713,7 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
     fn emit_app_io_flush(
         &self,
         symbol: &str,
+        _term_state_offset: Option<usize>,
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Option<Result<(), String>> {
@@ -1987,7 +1988,7 @@ mod tests {
         #[test]
         #[should_panic(expected = "rv64 app mode not ported")]
         fn io_flush_helper() {
-            let _ = riscv64().emit_app_io_flush("s", &mut Vec::new(), &mut Vec::new());
+            let _ = riscv64().emit_app_io_flush("s", None, &mut Vec::new(), &mut Vec::new());
         }
 
         #[test]

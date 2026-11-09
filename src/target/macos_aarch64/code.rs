@@ -241,6 +241,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
     fn emit_app_io_flush(
         &self,
         symbol: &str,
+        _term_state_offset: Option<usize>,
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Option<Result<(), String>> {
