@@ -10,7 +10,7 @@
  *   - the map is open addressing (linear probe, power-of-two, grown from
  *     empty), rebuilt from empty inside the timed region like mfb's.
  * Scores are exact dyadics (multiples of 0.25), so every double sum is exact
- * and the (long long) truncations match mfb's toInt and Python's int().
+ * and the (long long) truncations match mfb's toInteger and Python's int().
  *
  * Expected checksums: rec_get=524258000, rec_set=681148,
  * rec_sortby=1463331720, rec_find=999000, rec_filter=101400,

@@ -27,7 +27,7 @@ static void test_convert_int(void) {
     long long acc = 0;
     for (int i = 0; i < CONV_N; i++) {
       int n = snprintf(buf, sizeof buf, "%d", i);  /* toString(i) */
-      long long back = strtoll(buf, NULL, 10);     /* toInt(s) */
+      long long back = strtoll(buf, NULL, 10);     /* toInteger(s) */
       acc += back + n;                             /* n == strlen(buf) == len(s) */
     }
     checksum = acc;

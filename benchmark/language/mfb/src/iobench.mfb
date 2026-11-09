@@ -20,7 +20,7 @@ END FUNC
 
 ' readnum — read a many-line file back line-by-line and parse each line to an
 ' Integer, summing them (the read+tokenize hot path; the existing `io read`
-' only counts lines). API: fs::readLine + toInt.
+' only counts lines). API: fs::readLine + toInteger.
 FUNC test_io_readnum(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResult
   LET path AS String = tmpPath("mfb-bench-io-readnum.txt")
   LET wrote AS Integer = writeLinesFile(path, 20000)
@@ -32,7 +32,7 @@ FUNC test_io_readnum(run AS Integer, tests AS List OF BenchResult) AS List OF Be
     RES f AS fs::File = fs::open(path, "read")
     WHILE NOT fs::eof(f)
       LET line AS String = fs::readLine(f)
-      sumv = sumv + toInt(line)
+      sumv = sumv + toInteger(line)
     END WHILE
     checksum = sumv
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -125,7 +125,7 @@ FUNC test_io_binary(run AS Integer, tests AS List OF BenchResult) AS List OF Ben
       LET back AS List OF Byte = fs::readBytes(path)
       MUT sb AS Integer = 0
       FOR EACH b IN back
-        sb = sb + toInt(b)
+        sb = sb + toInteger(b)
       NEXT
       acc = acc + sb
     NEXT
