@@ -175,7 +175,7 @@ TESTING
       LET p3 AS Byte = 3
       expectString(toString(-123), "-123")
       expectString(toString(0), "0")
-      LET byteMax AS Byte = 255
+      LET byteMax AS Byte = 255b
       expectString(toString(byteMax), "255")
       expectString(toString(TRUE), "TRUE")
       expectString(toString(FALSE), "FALSE")
@@ -200,14 +200,14 @@ TESTING
       expectString(toString(toFloat("2.0"), p0), "2")
     END TCASE
     TCASE "byte list decodes to text"
-      LET bytes AS List OF Byte = [72, 101, 108, 108, 111, 32, 87, 111, 114, 108, 100]
+      LET bytes AS List OF Byte = [72b, 101b, 108b, 108b, 111b, 32b, 87b, 111b, 114b, 108b, 100b]
       expectString(toString(bytes), "Hello World")
     END TCASE
   END TGROUP
 
   TGROUP "toInt"
     TCASE "from string, byte, float, fixed"
-      LET byteVal AS Byte = 255
+      LET byteVal AS Byte = 255b
       LET floatPos AS Float = 3.9
       LET floatNeg AS Float = 0.0 - 3.9
       LET fixedPos AS Fixed = 12.75
@@ -290,7 +290,7 @@ TESTING
 
   TGROUP "typeName"
     TCASE "reports the runtime type name"
-      LET b AS Byte = 1
+      LET b AS Byte = 1b
       LET x AS Fixed = 1.25
       expectString(typeName(1), "Integer")
       expectString(typeName(b), "Byte")

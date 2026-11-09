@@ -52,13 +52,13 @@ TESTING
         expectInteger(big::toInteger(big::fromInteger(-9223372036854775807 - 1)), -9223372036854775807 - 1)
       END TCASE
       TCASE "toInteger past the Integer range raises ErrOverflow"
-        LET twoTo63 AS List OF Byte = [0, 0, 0, 0, 0, 0, 0, 128]
+        LET twoTo63 AS List OF Byte = [0b, 0b, 0b, 0b, 0b, 0b, 0b, 128b]
         expectTrap(bigToInteger(big::fromBytes(twoTo63, FALSE)), errorCode::ErrOverflow)
         expectNTrap(bigToInteger(big::fromBytes(twoTo63, TRUE)))
       END TCASE
       TCASE "byte round trips in both orders"
-        LET le AS List OF Byte = [1, 2, 3]
-        LET be AS List OF Byte = [3, 2, 1]
+        LET le AS List OF Byte = [1b, 2b, 3b]
+        LET be AS List OF Byte = [3b, 2b, 1b]
         expectString(big::toString(big::fromBytes(le, FALSE)), "197121")
         expectString(big::toString(big::fromBytes(be, FALSE, big::Endian.Big)), "197121")
         expectInteger(len(big::toBytes(big::fromBytes(le, FALSE), big::Endian.Big)), 3)

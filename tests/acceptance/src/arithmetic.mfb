@@ -97,8 +97,8 @@ TESTING
     ' =================================================================
     TGROUP "add and subtract"
       TCASE "integer and byte mixing promotes to Integer"
-        LET x AS Byte = 100
-        LET y AS Byte = 27
+        LET x AS Byte = 100b
+        LET y AS Byte = 27b
         LET z AS Integer = 50
         expectInteger(x + y - z, 77)
         expectInteger(z - 100, -50)
@@ -128,8 +128,8 @@ TESTING
     TGROUP "multiplication"
       TCASE "integer, byte, float, fixed"
         expectInteger(6 * 7, 42)
-        LET b1 AS Byte = 12
-        LET b2 AS Byte = 20
+        LET b1 AS Byte = 12b
+        LET b2 AS Byte = 20b
         expectEqual(b1 * b2, 240)
         LET f AS Fixed = 1.5
         LET g AS Fixed = 2.0
@@ -155,11 +155,11 @@ TESTING
         expectInteger(6 / 3, 2)
       END TCASE
       TCASE "byte / truncates toward zero"
-        LET a AS Byte = 7
-        LET b AS Byte = 2
+        LET a AS Byte = 7b
+        LET b AS Byte = 2b
         expectEqual(a / b, 3)
-        LET c AS Byte = 255
-        LET d AS Byte = 100
+        LET c AS Byte = 255b
+        LET d AS Byte = 100b
         expectEqual(c / d, 2)
       END TCASE
       TCASE "fixed and float division are exact for representable values"
@@ -176,8 +176,8 @@ TESTING
         LET a AS Fixed = 3.0
         LET b AS Float = 2.0
         expectFloat(a DIV b, 1.50000000000000000)
-        LET x AS Byte = 9
-        LET y AS Byte = 4
+        LET x AS Byte = 9b
+        LET y AS Byte = 4b
         expectFloat(x DIV y, 2.25000000000000000)
       END TCASE
     END TGROUP
@@ -203,8 +203,8 @@ TESTING
         expectFloat(fa MOD fn, 1.50000000000000000)
       END TCASE
       TCASE "byte MOD"
-        LET a AS Byte = 7
-        LET b AS Byte = 3
+        LET a AS Byte = 7b
+        LET b AS Byte = 3b
         expectEqual(a MOD b, 1)
       END TCASE
     END TGROUP
@@ -241,7 +241,7 @@ TESTING
         LET fl AS Float = 2.0
         LET fx AS Fixed = 3.0
         LET it AS Integer = 4
-        LET by AS Byte = 5
+        LET by AS Byte = 5b
         expectString(typeName(fl * fx), "Fixed")
         expectString(typeName(fx * fl), "Fixed")
         expectString(typeName(it + fx), "Fixed")
@@ -273,15 +273,15 @@ TESTING
     ' =================================================================
     TGROUP "byte errors"
       TCASE "overflow above 255 and underflow below 0"
-        expectTrap(byteAdd(200, 100), errorCode::ErrOverflow)
-        expectTrap(byteMul(200, 2), errorCode::ErrOverflow)
-        expectTrap(byteSub(5, 10), errorCode::ErrUnderflow)
-        expectNTrap(byteAdd(200, 55))
+        expectTrap(byteAdd(200b, 100b), errorCode::ErrOverflow)
+        expectTrap(byteMul(200b, 2b), errorCode::ErrOverflow)
+        expectTrap(byteSub(5b, 10b), errorCode::ErrUnderflow)
+        expectNTrap(byteAdd(200b, 55b))
       END TCASE
       TCASE "division and modulo by zero"
-        expectTrap(byteDiv(5, 0), errorCode::ErrInvalidArgument)
-        expectTrap(byteMod(5, 0), errorCode::ErrInvalidArgument)
-        expectNTrap(byteDiv(5, 2))
+        expectTrap(byteDiv(5b, 0b), errorCode::ErrInvalidArgument)
+        expectTrap(byteMod(5b, 0b), errorCode::ErrInvalidArgument)
+        expectNTrap(byteDiv(5b, 2b))
       END TCASE
     END TGROUP
 
