@@ -574,3 +574,59 @@ fn an_arg_return_names_the_bucket_a_fitted_argument_went_into() {
     ));
     assert!(!is_fitted_into(&NoTypeKinds, &ints, &ints));
 }
+
+/// bug-1390: the `RES` element marker is not part of a type for a builtin
+/// generic, at any depth. `reduce(ks, [mkH()], pickL)` meets the callback's
+/// accumulator `List OF RES Handle` and the list literal's `List OF Handle` at
+/// one `U`: they agree, and `U` keeps the marked bucket whichever argument binds
+/// first — the literal takes the slot's marker, as an ordinary parameter of that
+/// declared type accepts it. A different element type is still a mismatch.
+#[test]
+fn a_list_literal_seed_takes_the_accumulators_res_marker() {
+    let t = ParameterType::var("T");
+    let u = ParameterType::var("U");
+    let list_t = ParameterType::list_of(t.clone());
+    let f = ParameterType::func(vec![u.clone(), t.clone()], u.clone());
+    let ints = ParameterType::list_of(Integer);
+    let handle = ParameterType::named("Handle");
+    let marked = ParameterType::list_of(ParameterType::res(handle.clone()));
+    let unmarked = ParameterType::list_of(handle.clone());
+    let callback = ParameterType::func(vec![marked.clone(), Integer], marked.clone());
+    let bind = |initial: &ParameterType| {
+        let mut bound = bindings();
+        bind_arguments(
+            &[(&list_t, &ints), (&u, initial), (&f, &callback)],
+            &mut bound,
+            true,
+            &NoTypeKinds,
+            &RefCell::new(BTreeSet::new()),
+            Generic::Builtin,
+        )
+        .ok()
+        .map(|()| bound[&Symbol::intern("U")].clone())
+    };
+    assert_eq!(bind(&unmarked), Some(marked.clone()));
+    assert_eq!(bind(&marked), Some(marked.clone()));
+    assert_eq!(bind(&ParameterType::list_of(String)), None);
+
+    // The other order: the unmarked form binds first, the marked one is kept.
+    let mut bound = bindings();
+    let pinned = RefCell::new(BTreeSet::new());
+    assert!(unify_with_kinds(
+        &u,
+        &unmarked,
+        &mut bound,
+        true,
+        &NoTypeKinds,
+        &pinned
+    ));
+    assert!(unify_with_kinds(
+        &u,
+        &marked,
+        &mut bound,
+        true,
+        &NoTypeKinds,
+        &pinned
+    ));
+    assert_eq!(bound[&Symbol::intern("U")], marked);
+}

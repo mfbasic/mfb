@@ -10,7 +10,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"' The scanner state for a fresh connection: nothing scanned, no head yet.
 FUNC __http_frameStart() AS __http_FrameState
-  RETURN __http_FrameState[0, FALSE, 0, -1, 0, 0]
+  RETURN __http_FrameState[0, FALSE, 0, -1, 0, 0, 0, 0]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

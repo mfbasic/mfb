@@ -260,7 +260,7 @@ call (`TYPE_STATE_MISMATCH`). [[src/codegen/registry/unify.rs:resource_base_eq]]
 [[src/ir/verify/calls.rs:check_argument_state_agreement]] A variable keeps an argument's `RES` ownership marker, because the
 instantiation is built from it — a `List OF RES fs.File` argument binds
 `T := RES fs.File`, a callback over its elements declares `FUNC(fs.File)`, and
-the two agree modulo the marker, keeping the marked binding (the verifier's
+the two agree modulo the marker at any depth, keeping the marked binding (the verifier's
 `compatible` likewise compares a callable's parameters modulo the marker); and an
 argument of unknown type fits none of the built-in container shapes. A
 template parameter met only in a callback's result binds `Nothing` like any

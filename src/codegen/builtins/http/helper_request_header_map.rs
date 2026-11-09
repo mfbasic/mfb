@@ -19,21 +19,15 @@ r#"' bug-506 / OS-53: the SERVER-side header parse. The lenient
 '   - a second `Content-Length` is rejected (never last-wins);
 '   - repeated `Transfer-Encoding` lines combine into one list (§5.3), so the
 '     final-coding rule in `__http_requestFraming` sees the whole list.
-' Other repeated fields collapse last-wins as documented. bug-507 / OS-56: the
-' field count and each line's byte length are capped (`ErrMessageTooLarge`,
-' answered 431).
+' Other repeated fields collapse last-wins as documented. The field-count and
+' line-length caps are the frame scan's (`__http_frameAdvance`, bug-867): it
+' answers 431 before any head reaches this parse.
 FUNC __http_requestHeaderMap(headStr AS String) AS Map OF String TO String
   MUT headers AS Map OF String TO String = Map OF String TO String {}
   LET lines AS List OF String = strings::split(headStr, "\r\n")
-  IF len(lines) - 1 > __HTTP_MAX_HEADERS THEN
-    FAIL error(errorCode::ErrMessageTooLarge, "too many header fields")
-  END IF
   MUT idx AS Integer = 1
   WHILE idx < len(lines)
     LET line AS String = collections::get(lines, idx)
-    IF strings::byteLen(line) > __HTTP_MAX_HEADER_LINE THEN
-      FAIL error(errorCode::ErrMessageTooLarge, "header line too long")
-    END IF
     IF line <> "" THEN
       IF strings::startsWith(line, " ") OR strings::startsWith(line, "\t") THEN
         FAIL error(errorCode::ErrInvalidFormat, "obsolete line folding")

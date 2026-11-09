@@ -386,12 +386,24 @@ pub(crate) fn emit_cstring(
     ]);
 }
 
-/// bug-876: a port is an unsigned 16-bit number. Load the `Integer` port saved at
-/// `sp + port_off` and branch to `invalid` when it lies outside `0..=65535`
-/// (negative values have the sign bit set, so they fail the same `>> 16` test).
-/// Every host/port endpoint calls this BEFORE `getaddrinfo`, so the later
-/// two-byte `sin_port` store never discards high bits. Clobbers two vregs.
-pub(crate) fn emit_port_range_check(
+/// The endpoint check every host/port entry point (`tcp`/`tls` connect and listen,
+/// `udp` bind and send, `net::lookup`) runs BEFORE any resolver, socket or
+/// allocation work, branching to `invalid` (`ErrAddressInvalid`) when the endpoint
+/// is no IPv4 endpoint:
+///
+/// * bug-876: the `Integer` port saved at `sp + port_off` lies outside
+///   `0..=65535` (negative values have the sign bit set, so they fail the same
+///   `>> 16` test), so the later two-byte `sin_port` store never discards high
+///   bits;
+/// * bug-872: the host `String` whose pointer is saved at `sp + host_off` holds a
+///   `:`. Addresses are IPv4 (`AF_INET`), and no host name or dotted-decimal
+///   address contains one, so the host is an IPv6 literal (`::1`, `[::1]`,
+///   `fe80::1%lo0`) — refused here rather than handed to the resolver, which
+///   would report it as a name that does not exist.
+///
+/// Labels derive from `invalid`, which is unique per helper. Clobbers five vregs.
+pub(crate) fn emit_endpoint_check(
+    host_off: usize,
     port_off: usize,
     invalid: &str,
     instructions: &mut Vec<CodeInstruction>,
@@ -404,6 +416,26 @@ pub(crate) fn emit_port_range_check(
         abi::shift_right_immediate(&high, &port, 16),
         abi::compare_immediate(&high, "0"),
         abi::branch_ne(invalid),
+    ]);
+    let cursor = vregs.next();
+    let end = vregs.next();
+    let byte = vregs.next();
+    let scan = format!("{invalid}_host_scan");
+    let scanned = format!("{invalid}_host_scanned");
+    instructions.extend([
+        abi::load_u64(cursor, abi::stack_pointer(), host_off),
+        abi::load_u64(end, cursor, 0),
+        abi::add_immediate(cursor, cursor, 8),
+        abi::add_registers(end, cursor, end),
+        abi::label(&scan),
+        abi::compare_registers(cursor, end),
+        abi::branch_eq(&scanned),
+        abi::load_u8(byte, cursor, 0),
+        abi::compare_immediate(byte, "58"),
+        abi::branch_eq(invalid),
+        abi::add_immediate(cursor, cursor, 1),
+        abi::branch(&scan),
+        abi::label(&scanned),
     ]);
 }
 

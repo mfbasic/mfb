@@ -82,7 +82,7 @@ END FUNC
 ```"#;
 
 const TIMEOUT_DESC: &str = "Optional. The maximum time the connection attempt may take, in milliseconds. Omit to block until the connection resolves; `0` is one immediate attempt (`ErrTimeout` unless it completes at once); a positive value bounds the attempt and raises `ErrTimeout` when it elapses (clamped to `2147483647`); a negative value raises `ErrInvalidArgument`.";
-const HOST_DESC: &str = "The peer's host name or textual IP address. Passed to the host resolver; a name with no address record raises an error.";
+const HOST_DESC: &str = "The peer's host name or textual IP address. Passed to the host resolver; a name with no address record raises an error. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4.";
 const PORT_DESC: &str =
     "The TCP port to connect to on the peer, `0` to `65535`. A port outside that range raises `ErrAddressInvalid` before any connection is attempted.";
 const ADDRESS_DESC: &str = "A destination supplying both the peer host and the peer port, typically from `net::lookup`. Replaces the separate `host` and `port` arguments.";

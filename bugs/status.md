@@ -104,7 +104,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1390   | LOW      | `collections::reduce(ks, [mkH()], pickL)` with `pickL(acc AS List OF RES Handle, ...) AS List OF RES Handle` is `TYPE_CALL_ARGUMENT_MISMATCH`: the list literal's `List OF Handle` does not bind `U` with the reducer's `RES` marker (a direct call accepts it) |
 
 ## Strings and Unicode
 
@@ -133,10 +132,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 980    | SECURITY | the HTTP chunked decoder accepts framing llhttp (and RFC 9112) rejects (builds on 859's rule) |
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
-| [ ]  | 865    | LOW      | http server emits the handler's stale reason phrase (`418 OK` from the spec's own teapot example) and any status integer verbatim (`HTTP/1.1 -5 OK`, `1000`, `0`) |
-| [ ]  | 866    | LOW      | `http` route `:name` binds an empty segment — `/t/:id` matches `/t//` with `id = ""` |
-| [ ]  | 867    | LOW      | the http server's 8 KiB-line and 100-field caps are enforced only after the head is complete |
-| [ ]  | 872    | LOW      | an IPv6-literal URL parses but cannot be used: `tcp::connect("::1")` raises `ErrAddressNotFound` (spec: `ErrAddressInvalid`), and http's Host header would drop the brackets |
 | [ ]  | 986    | LOW      | an http client HEAD request waits for the server to close when the response carries a non-zero Content-Length (owner decided: a `method` field on `http::PendingState`) |
 | [ ]  | 1003   | LOW      | the `http::pump` man example can hang forever: it fetches a live remote (example.com) with no deadline (flake) |
 | [ ]  | 1304   | LOW      | `http-tcp-transport-rt` and the `tls::localAddress` man example depend on live example.com and flake when it is slow or does not resolve |

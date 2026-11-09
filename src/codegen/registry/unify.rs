@@ -613,11 +613,16 @@ fn unify_at(
                 // A re-occurring variable must match its binding — but resource element
                 // types compare STATE/ownership-agnostically (bug-427): a bound element
                 // `Handle STATE Cursor` accepts an item spelled `Handle`
-                // (`resource_base_eq`, plain `==` for every non-resource type). A
-                // template's `RES` marker is not part of the type either (bug-752): the
-                // two agree modulo it and the marked binding is kept.
-                Some(bound) if resource_base_eq(strip_res(bound), strip_res(concrete)) => {
-                    if matches!(concrete, ParameterType::Res(_)) {
+                // (`resource_base_eq`, plain `==` for every non-resource type). The
+                // `RES` marker is not part of the type either, at any depth (bug-752,
+                // bug-1390): the two agree modulo it and the marked binding is kept, so
+                // a list literal `[mkH()]` (`List OF Handle`) meeting `U = List OF RES
+                // Handle` takes the slot's marker, as an ordinary parameter's
+                // compatibility does.
+                Some(bound) if same_modulo_res(bound, concrete) => {
+                    if matches!(concrete, ParameterType::Res(_))
+                        || (contains_res(concrete) && !contains_res(bound))
+                    {
                         bindings.insert(*name, concrete.clone());
                     }
                     at.pin_unless_value(*name);
@@ -872,6 +877,85 @@ pub(crate) fn resource_base_eq(a: &ParameterType, b: &ParameterType) -> bool {
         return true;
     }
     a.without_state() == b.without_state()
+}
+
+/// [`resource_base_eq`] with the `RES` ownership marker transparent at every depth:
+/// `List OF RES Handle` and `List OF Handle` are one type, as the checker's
+/// `compatible` judges an ordinary argument (bug-1390). The marker says who owns a
+/// value, never what it is.
+fn same_modulo_res(a: &ParameterType, b: &ParameterType) -> bool {
+    let (a, b) = (strip_res(a), strip_res(b));
+    if resource_base_eq(a, b) {
+        return true;
+    }
+    match (a, b) {
+        (ParameterType::ListOf(a), ParameterType::ListOf(b))
+        | (ParameterType::SetOf(a), ParameterType::SetOf(b))
+        | (ParameterType::ResultOf(a), ParameterType::ResultOf(b)) => same_modulo_res(a, b),
+        (ParameterType::MapOf(ak, av), ParameterType::MapOf(bk, bv))
+        | (ParameterType::MapEntryOf(ak, av), ParameterType::MapEntryOf(bk, bv)) => {
+            same_modulo_res(ak, bk) && same_modulo_res(av, bv)
+        }
+        (ParameterType::UserOf(a_name, a_args), ParameterType::UserOf(b_name, b_args)) => {
+            a_name == b_name
+                && a_args.len() == b_args.len()
+                && a_args
+                    .iter()
+                    .zip(b_args)
+                    .all(|(a, b)| same_modulo_res(a, b))
+        }
+        (
+            ParameterType::Func(a_params, a_ret, a_isolated),
+            ParameterType::Func(b_params, b_ret, b_isolated),
+        ) => {
+            a_isolated == b_isolated
+                && a_params.len() == b_params.len()
+                && a_params
+                    .iter()
+                    .zip(b_params)
+                    .all(|(a, b)| same_modulo_res(a, b))
+                && same_modulo_res(a_ret, b_ret)
+        }
+        (
+            ParameterType::ThreadHandle {
+                worker: a_worker,
+                msg: a_msg,
+                res: a_res,
+                out: a_out,
+            },
+            ParameterType::ThreadHandle {
+                worker: b_worker,
+                msg: b_msg,
+                res: b_res,
+                out: b_out,
+            },
+        ) => {
+            a_worker == b_worker
+                && same_modulo_res(a_msg, b_msg)
+                && same_modulo_res(a_res, b_res)
+                && same_modulo_res(a_out, b_out)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `type_` carries a `RES` ownership marker anywhere.
+fn contains_res(type_: &ParameterType) -> bool {
+    match type_ {
+        ParameterType::Res(_) => true,
+        ParameterType::ListOf(inner)
+        | ParameterType::SetOf(inner)
+        | ParameterType::ResultOf(inner) => contains_res(inner),
+        ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
+            contains_res(key) || contains_res(value)
+        }
+        ParameterType::UserOf(_, args) => args.iter().any(contains_res),
+        ParameterType::Func(params, ret, _) => params.iter().any(contains_res) || contains_res(ret),
+        ParameterType::ThreadHandle { msg, res, out, .. } => {
+            contains_res(msg) || contains_res(res) || contains_res(out)
+        }
+        _ => false,
+    }
 }
 
 /// Whether an argument of type `actual` meets a parameter whose full declared

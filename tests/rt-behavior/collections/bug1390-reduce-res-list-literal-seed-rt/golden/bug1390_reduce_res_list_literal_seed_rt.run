@@ -1,0 +1,4 @@
+direct 2
+reduce 2
+reduce grow 5
+reduceRight grow 4

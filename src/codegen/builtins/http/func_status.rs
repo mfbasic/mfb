@@ -15,13 +15,13 @@ It is the same constructor `http::ok` uses, with `code` left to you rather than
 fixed at `200`. Like `ok`, it is a pure value constructor: it reads no state,
 performs no I/O, and mutates nothing.
 
-`code` is not validated. Any `Integer` is accepted and stored verbatim —
-including `0`, a negative value, or a number outside the HTTP range — and it is
-written into the status line unchanged when the response is served. Supplying a
-non-HTTP code produces a malformed response rather than an error.
+`code` is not validated here. Any `Integer` is accepted and stored verbatim —
+including `0`, a negative value, or a number outside the HTTP range. When
+`http::handleRequest` serves a response whose status lies outside `100` to `599`,
+it answers `500 Internal Server Error` instead, as it does for a failing handler.
 
-`reason` is left `""` on purpose. When the response is serialized, an empty
-reason is replaced by a phrase derived from the status code: the common codes
+`reason` is left `""`. When the response is served, the reason phrase is
+always derived from the status code, whatever `reason` holds: the common codes
 (`200`, `201`, `202`, `204`, the `3xx` redirects, `400`, `401`, `403`, `404`,
 `405`, `409`, `413`, `418`, `422`, `429`, `500`, `501`, `503`) map to their
 standard phrases, and anything else falls back by class to `"OK"` below `300`,

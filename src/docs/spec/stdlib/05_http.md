@@ -81,7 +81,7 @@ the same name (matched case-insensitively):
 
 | Header           | Default                                    | Overridable | Notes |
 |------------------|--------------------------------------------|-------------|-------|
-| `Host`           | `url.host`, or `host:port` for a non-default port | yes  | default port is 443 for `https`, else 80 |
+| `Host`           | `url.host`, or `host:port` for a non-default port; a host containing `:` is bracketed (`[::1]:8080`), `toString(Url)`'s rule | yes  | default port is 443 for `https`, else 80 [[src/codegen/builtins/http/helper_host_header.rs:__http_hostHeader]] |
 | `User-Agent`     | `mfb-http/1`                               | yes         | |
 | `Accept`         | `*/*`                                      | yes         | |
 | `Connection`     | `close`                                    | no (forced) | always single-shot |
@@ -288,7 +288,8 @@ parse/match/dispatch/emit core — and accepts one connection per call. Once a
 connection is accepted, it is crash-proof: a failing handler becomes a `500`
 (as does a handler response whose reason phrase or a header name/value
 carries a control byte — it is never serialized, so a reflected `\r\n` cannot
-split the response), no matching route a `404`, a malformed request a `400`,
+split the response — and one whose status lies outside `100..599`, which can
+head no valid status line), no matching route a `404`, a malformed request a `400`,
 an oversize request (64 MiB cap) a `413`, an over-cap head a `431`, a slow or
 idle client a `408`, and a peer I/O error drops the one connection without
 failing the loop. Every step after the accept is trapped: a malformed request
@@ -309,7 +310,11 @@ is answered `408 Request Timeout` and closed. The request head may not exceed
 64 KiB, 100 header fields, or an 8 KiB line (`431 Request Header Fields Too
 Large`, answered as soon as the excess is seen, without waiting for the rest of
 the head); the whole request may not exceed 64 MiB (`413`). The frame is
-scanned incrementally, so a large request is examined once, not once per read.
+scanned incrementally, so a large request is examined once, not once per read;
+the scan walks the head's lines as they arrive, so the line and field caps,
+like the head cap, never wait for the terminator. A request line is no header
+field and is bound only by the head cap.
+[[src/codegen/builtins/http/helper_frame_advance.rs:__http_frameAdvance]]
 
 ```text
 RES s AS tcp::Listener = http::server(8080)
@@ -372,12 +377,15 @@ Routes are held in an ordered `List OF Route` and tried in list order by
 | --- | --- | --- |
 | literal | must equal the segment | — |
 | `:name` | one non-empty segment | `params["name"]` |
-| `:name?` | trailing optional segment | `params["name"]` when present |
+| `:name?` | trailing optional non-empty segment | `params["name"]` when present |
 | `*` | trailing catch-all (rest of path) | `params["*"]` |
 
 `:name?` and `*` are legal only as final segment(s) — a mid-pattern optional or
 wildcard fails `ErrInvalidArgument` at `http::route`. A trailing slash is
-normalized away before matching, except the root `/`.
+normalized away before matching, except the root `/`. The empty segment a
+doubled slash leaves (`/t//`) matches no `:name` or `:name?`, so that route does
+not match and the next one is tried; `*` may still capture `""`.
+[[src/codegen/builtins/http/helper_match_path.rs:__http_matchPath]]
 
 ### Request parsing
 
@@ -429,6 +437,13 @@ outside `root`. An absolute remainder after the one leading `/` is stripped (a
 [[src/codegen/builtins/http/helper_path_escapes_root.rs:__http_pathEscapesRoot]]
 `Content-Length`, the reason phrase, and `Connection: close`
 are always server-supplied on emit; a handler-set `Content-Length` is ignored.
+The reason phrase is derived from the status by a built-in table (the common
+codes by name, otherwise `OK` below 300, `Redirect` below 400, `Client Error`
+below 500, `Server Error` above), never taken from the handler's `reason`
+field, so the teapot edit above goes out as `HTTP/1.1 418 I'm a teapot`.
+[[src/codegen/builtins/http/helper_serialize_head.rs:__http_serializeHead]]
+[[src/codegen/builtins/http/helper_reason_phrase.rs:__http_reasonPhrase]]
+[[src/codegen/builtins/http/helper_check_response.rs:__http_checkResponse]]
 
 [[src/codegen/builtins/http/func_handle_request.rs:__http_handleRequest]] [[src/codegen/builtins/http/helper_match_path.rs:__http_matchPath]]
 

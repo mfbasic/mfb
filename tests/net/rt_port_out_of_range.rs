@@ -113,3 +113,47 @@ fn in_range_ports_still_work() {
         "port 0 must still bind: {stdout}"
     );
 }
+
+/// bug-872: addresses are IPv4, and an IPv6 literal handed to any host/port entry
+/// point is `ErrAddressInvalid` — classified with the port before any resolver
+/// call — rather than a resolver miss (`ErrAddressNotFound`, 77070002) or a TLS
+/// failure. Bracketed, compressed and full spellings alike: a host containing `:`
+/// is no IPv4 address or host name. (`udp::send` and the `net::Address` forms take
+/// only an `Address`, which a program cannot build with an IPv6 host.)
+#[test]
+fn ipv6_literal_host_is_address_invalid_on_every_entry_point() {
+    let hosts = ["::1", "[::1]", "0:0:0:0:0:0:0:1", "fe80::1%lo0"];
+    let mut cases: Vec<(String, String)> = Vec::new();
+    for (index, host) in hosts.iter().enumerate() {
+        let host = format!("\"{host}\"");
+        for (name, body) in [
+            ("tcpConnect", format!("RES c = tcp::connect({host}, p)\n  tcp::close(c)")),
+            ("tcpConnectTimeout", format!("RES c = tcp::connect({host}, p, 100)\n  tcp::close(c)")),
+            ("tcpListen", format!("RES l = tcp::listen({host}, p)\n  tcp::close(l)")),
+            ("udpBind", format!("RES u = udp::bind({host}, p)\n  udp::close(u)")),
+            ("lookup", format!("LET a = net::lookup({host}, p)")),
+            ("tlsConnect", format!("RES c = tls::connect({host}, p, 100)\n  tls::close(c)")),
+            ("tlsListen", format!("RES l = tls::listen({host}, p, \"no-cert.pem\", \"no-key.pem\")\n  tls::close(l)")),
+        ] {
+            cases.push((format!("{name}{index}"), body));
+        }
+    }
+    let borrowed: Vec<(&str, &str)> = cases
+        .iter()
+        .map(|(n, b)| (n.as_str(), b.as_str()))
+        .collect();
+    let mut main_body = String::new();
+    for (name, _) in &borrowed {
+        main_body.push_str(&format!(
+            "  io::print(\"{name}=\" & toString({name}(80)))\n"
+        ));
+    }
+    let stdout = run("ipv6_literal_host", &program(&borrowed, &main_body));
+    for (name, _) in &borrowed {
+        assert!(
+            stdout.contains(&format!("{name}={ADDRESS_INVALID}\n")),
+            "{name} must raise ErrAddressInvalid ({ADDRESS_INVALID}) for an IPv6 literal \
+             (bug-872).\nstdout:\n{stdout}"
+        );
+    }
+}

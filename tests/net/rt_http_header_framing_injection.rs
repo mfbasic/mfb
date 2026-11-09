@@ -24,9 +24,10 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// An echo server: the body reports what the parser produced, and three query
-/// parameters let a request steer a header value, a header name, and the reason
-/// phrase into the response — the reflection shapes OS-55 is about.
+/// An echo server: the body reports what the parser produced, and four query
+/// parameters let a request steer a header value, a header name, the reason
+/// field and the status into the response — the reflection shapes OS-55 is
+/// about, and the status line bug-865 is about.
 const SERVER: &str = r#"IMPORT http
 IMPORT tcp
 IMPORT net
@@ -46,6 +47,10 @@ FUNC echo(req AS http::Request) AS http::Response
   LET why AS String = collections::getOr(req.query, "reason", "")
   IF why <> "" THEN
     r = WITH r { reason := why }
+  END IF
+  LET code AS String = collections::getOr(req.query, "status", "")
+  IF code <> "" THEN
+    r = WITH r { status := toInt(code) }
   END IF
   RETURN r
 END FUNC
@@ -196,15 +201,44 @@ fn well_formed_request_reply_is_byte_identical() {
         text(&reply),
         "HTTP/1.1 200 OK\r\ncontent-type: text/plain; charset=utf-8\r\nContent-Length: 26\r\nConnection: close\r\n\r\nmethod=POST bodyLen=4 nh=3"
     );
-    // A handler-set header survives verbatim, and the reason phrase is honoured.
+    // A handler-set header survives verbatim; the reason phrase is the server's,
+    // derived from the status, whatever the handler stored in `reason` (bug-865).
     let reply = send_raw(
         srv.port,
         b"GET /?to=/next&reason=Fine HTTP/1.1\r\nHost: localhost\r\n\r\n",
     );
     assert_eq!(
         text(&reply),
-        "HTTP/1.1 200 Fine\r\ncontent-type: text/plain; charset=utf-8\r\nLocation: /next\r\nContent-Length: 25\r\nConnection: close\r\n\r\nmethod=GET bodyLen=0 nh=1"
+        "HTTP/1.1 200 OK\r\ncontent-type: text/plain; charset=utf-8\r\nLocation: /next\r\nContent-Length: 25\r\nConnection: close\r\n\r\nmethod=GET bodyLen=0 nh=1"
     );
+}
+
+/// bug-865: the reason phrase is server-supplied on emit — derived from the
+/// status, never the handler's `reason` field, so the spec's own teapot edit of
+/// `http::responseDefault()` (`reason = "OK"`) goes out as `418 I'm a teapot` —
+/// and a status outside `100..599` is no status line at all: the handler defect
+/// is answered with the built-in 500, like a control byte in a header.
+#[test]
+fn status_line_reason_is_derived_and_status_is_range_checked() {
+    let srv = spawn_server("status_line");
+    let line = |target: &str| {
+        let request = format!("GET {target} HTTP/1.1\r\nHost: x\r\n\r\n");
+        let reply = send_raw(srv.port, request.as_bytes());
+        assert_well_framed(&reply);
+        status_line(&reply)
+    };
+    assert_eq!(line("/?status=418"), "HTTP/1.1 418 I'm a teapot");
+    assert_eq!(line("/?status=418&reason=OK"), "HTTP/1.1 418 I'm a teapot");
+    assert_eq!(line("/?status=404&reason=Fine"), "HTTP/1.1 404 Not Found");
+    assert_eq!(line("/?status=100"), "HTTP/1.1 100 OK");
+    assert_eq!(line("/?status=599"), "HTTP/1.1 599 Server Error");
+    for status in ["0", "-5", "99", "600", "1000"] {
+        assert_eq!(
+            line(&format!("/?status={status}")),
+            "HTTP/1.1 500 Internal Server Error",
+            "status {status} must not reach the wire"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

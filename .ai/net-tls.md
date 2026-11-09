@@ -301,8 +301,10 @@ Takeaway: if you add a new registry route or loosen networking, remember the ini
 + `__http_requestFraming` are the SERVER side: they FAIL on every
 request-smuggling primitive (second `Content-Length`, `Content-Length` with
 `Transfer-Encoding`, whitespace before the colon, obs-fold, a non-final or
-doubled `chunked`, a non-digit `Content-Length`) and cap the field count and line
-length (`ErrMessageTooLarge` → 431). `__http_headerMapFromHead` +
+doubled `chunked`, a non-digit `Content-Length`). The field-count and line-length
+caps are NOT there: `__http_frameAdvance` walks the head's lines as they arrive
+(`__http_FrameState.lineStart`/`fields`) and answers 431 before the terminator
+(bug-867), so the parser never sees an over-cap head. `__http_headerMapFromHead` +
 `__http_framingLength` + `__http_frameComplete` are the CLIENT side and stay
 lenient (last-wins, substring `chunked`): the client always reads to EOF with
 `Connection: close`, so a sloppy upstream cannot desync it, and tightening it
@@ -332,7 +334,10 @@ Response side: `__http_checkResponse` turns a handler response with a control
 byte in its reason or a header name/value into a built-in 500 BEFORE
 `__http_serializeHead`, whose own FAIL is only the fail-closed backstop. HTAB is
 allowed in a value/reason (RFC 9110 field whitespace); everything else below
-0x20, and DEL, is not.
+0x20, and DEL, is not. A status outside 100..599 is the same handler defect
+(bug-865). The serializer never writes `resp.reason`: the phrase is always
+`__http_reasonPhrase(status)`, so `WITH responseDefault() { status := 418 }`
+(whose stored reason is still "OK") goes out as `418 I'm a teapot`.
 
 ## Schannel negotiates TLS 1.3 only through `SCH_CREDENTIALS`
 

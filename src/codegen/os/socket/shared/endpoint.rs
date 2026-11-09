@@ -86,7 +86,13 @@ fn lower_net_endpoint_helper(
         ]);
     }
     // bug-876: refuse a port outside 0..=65535 before any resolver or socket call.
-    emit_port_range_check(PORT_OFFSET, &port_invalid, &mut instructions, &mut vregs);
+    emit_endpoint_check(
+        HOST_OFFSET,
+        PORT_OFFSET,
+        &port_invalid,
+        &mut instructions,
+        &mut vregs,
+    );
     if !listen {
         // plan-73-C: validate the connect `timeoutMs` up front, before the resolver
         // or socket is allocated, so a rejection leaks nothing. The omitted overload

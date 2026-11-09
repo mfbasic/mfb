@@ -69,7 +69,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             params: vec![
                 super::req(
                     "host",
-                    "The local interface to bind. `\"0.0.0.0\"` or `\"\"` binds every interface; `\"127.0.0.1\"` receives only local datagrams.",
+                    "The local interface to bind. `\"0.0.0.0\"` or `\"\"` binds every interface; `\"127.0.0.1\"` receives only local datagrams. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4.",
                     &[],
                     ParameterType::String,
                 ),

@@ -23,9 +23,13 @@ patterns `/` and `""` both yield **zero** segments and so always validate.
 **Segment kinds**, as interpreted later by the matcher:
 
 - A **literal** segment must equal the request's path segment exactly.
-- `:name` captures exactly one required segment into `params["name"]`.
-- `:name?` captures one **optional** segment; when the request path has run out
-  of segments the pattern segment is skipped and no key is added to `params`.
+- `:name` captures exactly one required, **non-empty** segment into
+  `params["name"]`. The empty segment a doubled slash produces (`/t//`) is not
+  captured, so `/t/:id` does not match `/t//`.
+- `:name?` captures one **optional**, non-empty segment; when the request path
+  has run out of segments the pattern segment is skipped and no key is added to
+  `params`. An empty segment there is not captured either, so it is left over
+  and the route does not match.
 - `*` captures all remaining segments, rejoined with `/`, into `params["*"]`.
   When nothing remains it still binds, to the empty string.
 

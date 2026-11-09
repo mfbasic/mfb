@@ -274,6 +274,63 @@ fn overlong_header_line_is_rejected_with_431() {
     assert_still_serving(srv.port);
 }
 
+/// bug-867: the 8 KiB line cap and the 100-field cap are answered `431` as soon
+/// as the excess is seen, like the 64 KiB head cap — not after the terminator,
+/// and never by waiting out the 10 s idle deadline (`408`). The write side is
+/// left open with no `\r\n\r\n`, so only an early check can answer in time.
+#[test]
+fn line_and_field_caps_are_answered_before_the_terminator() {
+    let srv = spawn_server("early_caps");
+    let mut long_line = b"GET / HTTP/1.1\r\nHost: x\r\nX-L: ".to_vec();
+    long_line.extend_from_slice(&vec![b'a'; 9000]);
+    long_line.extend_from_slice(b"\r\n");
+    let mut many_fields = b"GET / HTTP/1.1\r\n".to_vec();
+    for i in 0..101 {
+        many_fields.extend_from_slice(format!("X-{i}: v\r\n").as_bytes());
+    }
+    let mut unterminated_line = b"GET / HTTP/1.1\r\nHost: x\r\nX-L: ".to_vec();
+    unterminated_line.extend_from_slice(&vec![b'a'; 9000]);
+    for (name, request) in [
+        ("a 9000-byte header line", &long_line),
+        ("101 header fields", &many_fields),
+        ("an unterminated 9000-byte header line", &unterminated_line),
+    ] {
+        let started = Instant::now();
+        let reply = send_raw(srv.port, request, Duration::from_secs(20));
+        let waited = started.elapsed();
+        assert_eq!(
+            status_line(&reply),
+            "HTTP/1.1 431 Request Header Fields Too Large",
+            "{name} with no terminator must be refused (waited {waited:?}); got:\n{:?}",
+            String::from_utf8_lossy(&reply)
+        );
+        assert!(
+            waited < Duration::from_secs(5),
+            "{name} was answered only after {waited:?}: the cap waited for the idle deadline"
+        );
+    }
+    assert_still_serving(srv.port);
+}
+
+/// The caps' boundaries: exactly 100 header fields and an 8192-byte header line
+/// are within the caps and served.
+#[test]
+fn a_head_exactly_at_the_line_and_field_caps_is_served() {
+    let srv = spawn_server("at_caps");
+    let mut fields = b"GET / HTTP/1.1\r\n".to_vec();
+    for i in 0..100 {
+        fields.extend_from_slice(format!("X-{i}: v\r\n").as_bytes());
+    }
+    fields.extend_from_slice(b"\r\n");
+    let reply = send_raw(srv.port, &fields, Duration::from_secs(20));
+    assert_eq!(status_line(&reply), "HTTP/1.1 200 OK", "100 fields");
+    let mut line = b"GET / HTTP/1.1\r\nX-L: ".to_vec();
+    line.extend_from_slice(&vec![b'a'; 8192 - 5]);
+    line.extend_from_slice(b"\r\n\r\n");
+    let reply = send_raw(srv.port, &line, Duration::from_secs(20));
+    assert_eq!(status_line(&reply), "HTTP/1.1 200 OK", "an 8192-byte line");
+}
+
 /// A well-formed request just under every cap is still served — the caps must
 /// not reject legitimate traffic.
 #[test]

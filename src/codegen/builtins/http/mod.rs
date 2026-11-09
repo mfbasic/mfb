@@ -472,6 +472,19 @@ pub(crate) fn register(r: &mut Registry) {
                 ty: ParameterType::Integer,
                 description: "",
             },
+            // bug-867: the head's line walk — where the current (unterminated)
+            // line starts and how many header fields have been counted — so the
+            // line and field caps are checked before the terminator arrives.
+            RecordProp {
+                name: "lineStart",
+                ty: ParameterType::Integer,
+                description: "",
+            },
+            RecordProp {
+                name: "fields",
+                ty: ParameterType::Integer,
+                description: "",
+            },
         ],
     });
     // bug-507: one connection's read outcome — the bytes and the 4xx to answer
