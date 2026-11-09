@@ -57,6 +57,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 18 (bug-staging-37, list fixed 2026-11-08):** MED 1360 (filed in phase 17), then LOW in table order:
   1350, 1351, 887, 888, 906, 1005, 837, 934, 828. Nothing else joins it. 839 and 878 wait for 977 and 978
   (their docs), and 879's exact `Fixed` rendering needs 878, so those five are phase 19.
+  All but 1360 on main (1d97c5ff09; gate: artifact-gate all 0 diffs, man 1145 passed, test-accept 1801 ran with
+  only bug-1304's live-remote fixtures failing, which main's compiler fails too). 1360 (ruled option (b)) lands
+  separately after its own gate.
 * Phase 19 (next): 977 -> 878, 978 + 839, 879; then LOW rows in table order after 828.
 * Later phases: the rest of MED, then LOW, in table order.
 
