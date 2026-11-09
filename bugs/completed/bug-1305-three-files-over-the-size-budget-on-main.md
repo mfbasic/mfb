@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Code health (AGENTS.md file-size rule)
 
-Status: Open
+Status: Fixed (bug-staging-39, agent a)
 Regression Test: `cargo test --release --test file_size_budget` prints no NEW row
 
 Found by the coordinator reviewing phase 19 (bug-staging-38).
@@ -43,3 +43,30 @@ inline tests move to a test-only file. No behaviour changes: `scripts/artifact-g
 `scripts/test-accept.sh` show 0 diffs, `cargo test --release --test file_size_budget` prints no NEW row, and every
 spec citation that names a moved symbol is updated (`scripts/spec-census.sh --citations`: MISS-SYMBOL 0).
 
+## Fix (bug-staging-39)
+
+Code moves only; no item renamed or reworded. Code-line counts from
+`python3 -I tools/loc-census/census.py --file <path>` (code, inline-test columns).
+
+- `src/ir/verify/values.rs` (1110 code): keeps section 3, the value walk and the
+  literal-range checks (598). Section 4, member access and field visibility
+  (`check_member_access`, `hidden_from_here`, `hash_selector_use_is_sound`,
+  `check_enum_member_advisory`), moves to `src/ir/verify/members.rs` (155). Section 5,
+  operand typing, comparability and map-key rules (`check_binary_operands` through
+  `is_comparable_seen`, plus the free `walk_descends_into`), moves to
+  `src/ir/verify/operands.rs` (369). Three helpers the walk still calls across the new
+  boundary widen from private to `pub(super)`: `hash_selector_use_is_sound`,
+  `check_map_key_rules`, `literal_ownership_judged`.
+- `src/codegen/engine/regalloc/linear_scan.rs` (1005 code): `SpillCosts` (the per-vreg
+  spill cost/priority model) moves to `src/codegen/engine/regalloc/spill_costs.rs` (82);
+  `linear_scan.rs` is 930. The struct and its five methods widen to `pub(super)`.
+- `src/cli/mod.rs` (286 inline): the `#[cfg(test)] pub(crate) mod tests` body moves
+  verbatim to `src/cli/tests/mod.rs`; the module path `cli::tests` (reached by
+  `repo.rs`, `resolve/tests` and `build/tests/signing.rs`) is unchanged; `mod.rs` is 137
+  code, 2 inline.
+- Citations of the moved symbols repoint in `src/docs/spec/` (17 citations on 15 lines) and `.ai/` (2);
+  `scripts/spec-census.sh --citations`: MISS-PATH 0, MISS-LINE 0, MISS-SYMBOL 0.
+
+Verified: `cargo test --release --test file_size_budget` prints no banner (no row at
+all); `scripts/artifact-gate.sh target/release/mfb all`: 2520 goldens, 0 diffs; full
+`scripts/test-accept.sh`: 1814 passed. No golden is expected to move.
