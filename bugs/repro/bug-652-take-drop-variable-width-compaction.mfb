@@ -98,7 +98,7 @@ END FUNC
 FUNC main AS Integer
   LET args = os::args()
   LET shape = collections::get(args, 0)
-  LET n = toInt(collections::get(args, 1))
+  LET n = toInteger(collections::get(args, 1))
   MUT count AS Integer = 0
   IF shape = "wideAppend" THEN
     count = len(wideAppend(n))

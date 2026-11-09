@@ -16,7 +16,7 @@ TYPE D
 END TYPE
 
 FUNC conv(text AS String) AS Integer
-  RETURN toInt(text)
+  RETURN toInteger(text)
 END FUNC
 
 ' The failure is a call's: the local is freed.
@@ -29,7 +29,7 @@ END FUNC
 ' The failure is an inline conversion's: the local leaks.
 FUNC b(text AS String) AS Nothing
   LET q AS D = D[lon := 0.5, age := 1]
-  LET n AS Integer = toInt(text)
+  LET n AS Integer = toInteger(text)
   io::print(toString(n + q.age))
 END FUNC
 

@@ -22,9 +22,9 @@ END FUNC
 ' args: clipPoints (0 = none), scale (0 = no transform), frames
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
-  LET pts AS Integer = toInt(collections::get(os::args(), 0))
+  LET pts AS Integer = toInteger(collections::get(os::args(), 0))
   LET s AS Float = toFloat(collections::get(os::args(), 1))
-  LET total AS Integer = toInt(collections::get(os::args(), 2))
+  LET total AS Integer = toInteger(collections::get(os::args(), 2))
   MUT k AS Float = 1.0
   IF s > 0.0 THEN k = s
   MUT frame AS Integer = 0

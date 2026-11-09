@@ -43,11 +43,11 @@ FUNC main() AS Nothing
   canvas::present([node("left", 20.0), node("right", 140.0), avatar])
   canvas::enableMouse(TRUE)
   LET size AS canvas::Size = canvas::getSize()
-  fs::appendText(out, "started " & toString(toInt(size.width)) & "x" & toString(toInt(size.height)) & "\n") TRAP(err)
+  fs::appendText(out, "started " & toString(toInteger(size.width)) & "x" & toString(toInteger(size.height)) & "\n") TRAP(err)
     RETURN
   END TRAP
   LET started AS Integer = datetime::monotonicNanos()
-  LET total AS Integer = toInt(os::getEnvOr("SLEEP", "30000")) * 1000000
+  LET total AS Integer = toInteger(os::getEnvOr("SLEEP", "30000")) * 1000000
   MUT moves AS Integer = 0
   DO WHILE datetime::monotonicNanos() - started < total
     IF os::getEnvOr("READ_KEYS", "") = "1" THEN
@@ -55,18 +55,18 @@ FUNC main() AS Nothing
     END IF
     LET e AS canvas::MouseEvent = canvas::pollMouse()
     IF e.kind = canvas::MouseKind.Down THEN
-      fs::appendText(out, "down " & toString(toInt(e.position.x)) & "," & toString(toInt(e.position.y)) & " [" & e.overID & "]\n") TRAP(err)
+      fs::appendText(out, "down " & toString(toInteger(e.position.x)) & "," & toString(toInteger(e.position.y)) & " [" & e.overID & "]\n") TRAP(err)
         RETURN
       END TRAP
     ELSEIF e.kind = canvas::MouseKind.None THEN
       os::sleep(5)
     ELSEIF e.kind = canvas::MouseKind.Up THEN
-      fs::appendText(out, "up " & toString(toInt(e.position.x)) & "," & toString(toInt(e.position.y)) & " [" & e.overID & "]\n") TRAP(err)
+      fs::appendText(out, "up " & toString(toInteger(e.position.x)) & "," & toString(toInteger(e.position.y)) & " [" & e.overID & "]\n") TRAP(err)
         RETURN
       END TRAP
     ELSE
       moves = moves + 1
-      fs::appendText(out, "move " & toString(toInt(e.position.x)) & "," & toString(toInt(e.position.y)) & " [" & e.overID & "]\n") TRAP(err)
+      fs::appendText(out, "move " & toString(toInteger(e.position.x)) & "," & toString(toInteger(e.position.y)) & " [" & e.overID & "]\n") TRAP(err)
         RETURN
       END TRAP
     END IF
