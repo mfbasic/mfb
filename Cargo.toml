@@ -1118,6 +1118,10 @@ name = "rt_moved_handle_guards"
 path = "tests/runtime/rt_moved_handle_guards.rs"
 
 [[test]]
+name = "rt_self_narrowing_walk_moves"
+path = "tests/runtime/rt_self_narrowing_walk_moves.rs"
+
+[[test]]
 name = "rt_fs_create_directories_existing_entry"
 path = "tests/runtime/rt_fs_create_directories_existing_entry.rs"
 
