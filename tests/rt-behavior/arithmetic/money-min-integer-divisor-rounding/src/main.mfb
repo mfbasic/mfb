@@ -7,11 +7,11 @@ IMPORT money
 ' The divisor magnitude 2^63 is now rounded with unsigned magnitudes under the
 ' mode. Each line compares the result with an exact Money literal.
 FUNC m(label AS String, got AS Money, want AS Money) AS Nothing
-  io::print(label & " " & toString(got, toByte(5)) & " " & toString(got = want))
+  io::print(label & " " & toString(got, 5) & " " & toString(got = want))
 END FUNC
 
 FUNC quotientOf(a AS Money, k AS Integer) AS String
-  LET r = toString(a / k, toByte(5)) TRAP(e)
+  LET r = toString(a / k, 5) TRAP(e)
     RECOVER "ERR:" & toString(e.code)
   END TRAP
   RETURN r

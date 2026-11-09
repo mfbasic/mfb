@@ -33,7 +33,7 @@ FUNC main() AS Integer
   LET li AS List OF Integer = [1, 2, 3]
   LET mp AS Map OF String TO Integer = Map OF String TO Integer {}
   LET lb AS List OF Byte = [toByte(104), toByte(105)]
-  LET prec AS Byte = 3
+  LET prec AS Integer = 3
 
   ' len — String, List OF T, Map OF K TO V
   useI(len(s))

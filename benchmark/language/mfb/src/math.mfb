@@ -32,7 +32,7 @@ FUNC test_sin(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResu
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("sin = " & toString(checksum, toByte(6)))
+  io::printError("sin = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "sin", times))
 END FUNC
 
@@ -53,7 +53,7 @@ FUNC test_cos(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResu
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("cos = " & toString(checksum, toByte(6)))
+  io::printError("cos = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "cos", times))
 END FUNC
 
@@ -74,7 +74,7 @@ FUNC test_tan(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResu
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("tan = " & toString(checksum, toByte(6)))
+  io::printError("tan = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "tan", times))
 END FUNC
 
@@ -95,7 +95,7 @@ FUNC test_atan2(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRe
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("atan2 = " & toString(checksum, toByte(6)))
+  io::printError("atan2 = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "atan2", times))
 END FUNC
 
@@ -116,7 +116,7 @@ FUNC test_asin(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRes
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("asin = " & toString(checksum, toByte(6)))
+  io::printError("asin = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "asin", times))
 END FUNC
 
@@ -137,7 +137,7 @@ FUNC test_acos(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRes
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("acos = " & toString(checksum, toByte(6)))
+  io::printError("acos = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "acos", times))
 END FUNC
 
@@ -158,7 +158,7 @@ FUNC test_atan(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRes
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("atan = " & toString(checksum, toByte(6)))
+  io::printError("atan = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "atan", times))
 END FUNC
 
@@ -179,7 +179,7 @@ FUNC test_exp(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResu
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("exp = " & toString(checksum, toByte(6)))
+  io::printError("exp = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "exp", times))
 END FUNC
 
@@ -200,7 +200,7 @@ FUNC test_log(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResu
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("log = " & toString(checksum, toByte(6)))
+  io::printError("log = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "log", times))
 END FUNC
 
@@ -221,7 +221,7 @@ FUNC test_log10(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRe
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("log10 = " & toString(checksum, toByte(6)))
+  io::printError("log10 = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "log10", times))
 END FUNC
 
@@ -242,7 +242,7 @@ FUNC test_pow(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResu
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("pow = " & toString(checksum, toByte(6)))
+  io::printError("pow = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "pow", times))
 END FUNC
 
@@ -263,7 +263,7 @@ FUNC test_sqrt(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRes
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("sqrt = " & toString(checksum, toByte(6)))
+  io::printError("sqrt = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "sqrt", times))
 END FUNC
 
@@ -293,7 +293,7 @@ FUNC test_math_float(run AS Integer, tests AS List OF BenchResult) AS List OF Be
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("math_float = " & toString(checksum, toByte(3)))
+  io::printError("math_float = " & toString(checksum, 3))
   RETURN collections::append(tests, makeResult("math", "float", times))
 END FUNC
 
@@ -362,7 +362,7 @@ FUNC test_math_fixed(run AS Integer, tests AS List OF BenchResult) AS List OF Be
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("math_fixed = " & toString(checksum, toByte(6)))
+  io::printError("math_fixed = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("math", "fixed", times))
 END FUNC
 
@@ -413,6 +413,6 @@ FUNC test_math_simd(run AS Integer, tests AS List OF BenchResult) AS List OF Ben
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("math_simd = " & toString(checksum, toByte(3)))
+  io::printError("math_simd = " & toString(checksum, 3))
   RETURN collections::append(tests, makeResult("math", "simd", times))
 END FUNC

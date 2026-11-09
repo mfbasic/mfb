@@ -42,6 +42,6 @@ FUNC main() AS Integer
     acc = acc + collections::sum(math::pow(pos, expo))
     acc = acc + collections::sum(math::atan2(unit, pos))
   NEXT
-  io::print(toString(acc, toByte(3)))
+  io::print(toString(acc, 3))
   RETURN 0
 END FUNC

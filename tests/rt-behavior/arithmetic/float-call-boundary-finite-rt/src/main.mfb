@@ -7,7 +7,7 @@ IMPORT vector
 ' call result; a boundary that fires too eagerly would break documented, tested
 ' behaviour, so this pins the three shapes that must NOT trap.
 FUNC main AS Integer
-  LET p AS Byte = 4
+  LET p AS Integer = 4
 
   ' 1. Ordinary finite Float work through the now-observed call results.
   LET xs AS List OF Float = [1.5, 2.25]

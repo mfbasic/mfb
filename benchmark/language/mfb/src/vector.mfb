@@ -31,7 +31,7 @@ FUNC test_vector_math(run AS Integer, tests AS List OF BenchResult) AS List OF B
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("vector_math = " & toString(checksum, toByte(6)))
+  io::printError("vector_math = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("vector", "math", times))
 END FUNC
 
@@ -78,7 +78,7 @@ FUNC test_vector_float(run AS Integer, tests AS List OF BenchResult) AS List OF 
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("vector_float = " & toString(checksum, toByte(3)))
+  io::printError("vector_float = " & toString(checksum, 3))
   RETURN collections::append(tests, makeResult("vector", "float", times))
 END FUNC
 
@@ -127,7 +127,7 @@ FUNC test_vector_fixed(run AS Integer, tests AS List OF BenchResult) AS List OF 
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("vector_fixed = " & toString(checksum, toByte(6)))
+  io::printError("vector_fixed = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("vector", "fixed", times))
 END FUNC
 

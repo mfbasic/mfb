@@ -6,7 +6,7 @@ IMPORT math
 ' the ratio/MOD/DIV, comparisons, conversions, toString, money::round with the
 ' rounding-mode switch, and the math:: overloads.
 FUNC main() AS Integer
-  LET p5 AS Byte = 5
+  LET p5 AS Integer = 5
   LET a AS Money = 1.25
   LET b = 2.50m
   LET neg AS Money = -1.25

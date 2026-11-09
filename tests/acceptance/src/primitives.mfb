@@ -91,9 +91,9 @@ TESTING
         expectString(toString(`A`), "A")
         expectString(toString(`😀`), "😀")
       END TCASE
-      TCASE "Float/Fixed/Money default to 2 places; a Byte precision widens"
-        LET p4 AS Byte = 4
-        LET p0 AS Byte = 0
+      TCASE "Float/Fixed/Money default to 2 places; a precision widens"
+        LET p4 AS Integer = 4
+        LET p0 AS Integer = 0
         expectString(toString(3.14159), "3.14")
         expectString(toString(0.0 - 3.14159), "-3.14")
         expectString(toString(3.14159, p4), "3.1416")
