@@ -1,0 +1,27 @@
+$ mfb build -ast -ir tests/rt-behavior/encoding/base-n-pad-count-rt
+Wrote AST to tests/rt-behavior/encoding/base-n-pad-count-rt/base_n_pad_count_rt.ast
+Wrote IR to tests/rt-behavior/encoding/base-n-pad-count-rt/base_n_pad_count_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/encoding/base-n-pad-count-rt
+Wrote executable to tests/rt-behavior/encoding/base-n-pad-count-rt/build/base_n_pad_count_rt.out
+[exit 0]
+$ tests/rt-behavior/encoding/base-n-pad-count-rt/build/base_n_pad_count_rt.out
+base64  -> 0
+base64 AAAA -> 3
+base64 AA== -> 1
+base64 AAA= -> 2
+base64 AB== -> 1
+base64 ==== -> FAIL 77050003
+base64 AAAA==== -> FAIL 77050003
+base64 AA====== -> FAIL 77050003
+base64 AAA===== -> FAIL 77050003
+base32  -> 0
+base32 AA====== -> 1
+base32 AAAA==== -> 2
+base32 AAAAA=== -> 3
+base32 AAAAAAA= -> 4
+base32 AAAAAAAA -> 5
+base32 ======== -> FAIL 77050003
+base32 AAAAAAAA======== -> FAIL 77050003
+base32 AA============== -> FAIL 77050003
+[exit 0]
