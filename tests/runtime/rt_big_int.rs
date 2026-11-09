@@ -134,10 +134,10 @@ IMPORT big
 IMPORT collections
 {SHOW_BYTES}
 FUNC main() AS Nothing
-  LET ascending AS List OF Byte = [1, 2, 3]
-  LET descending AS List OF Byte = [3, 2, 1]
-  LET trailingZeros AS List OF Byte = [5, 0, 0]
-  LET zeros AS List OF Byte = [0, 0]
+  LET ascending AS List OF Byte = [1b, 2b, 3b]
+  LET descending AS List OF Byte = [3b, 2b, 1b]
+  LET trailingZeros AS List OF Byte = [5b, 0b, 0b]
+  LET zeros AS List OF Byte = [0b, 0b]
   LET emptyBytes AS List OF Byte = []
   io::print(show(big::toBytes(big::fromBytes(ascending, FALSE, big::Endian.Little), big::Endian.Little)))
   io::print(show(big::toBytes(big::fromBytes(descending, FALSE, big::Endian.Big), big::Endian.Big)))
@@ -196,7 +196,7 @@ IMPORT big
 IMPORT collections
 
 FUNC main() AS Nothing
-  LET twoTo64 AS List OF Byte = [0, 0, 0, 0, 0, 0, 0, 0, 1]
+  LET twoTo64 AS List OF Byte = [0b, 0b, 0b, 0b, 0b, 0b, 0b, 0b, 1b]
   LET values AS List OF big::Int = [big::fromBytes(twoTo64, TRUE), big::fromInteger(-70000), big::fromInteger(-256), big::fromInteger(-1), big::fromInteger(0), big::fromInteger(1), big::fromInteger(255), big::fromInteger(256), big::fromInteger(70000), big::fromBytes(twoTo64, FALSE)]
   MUT i AS Integer = 0
   WHILE i < len(values)
@@ -262,11 +262,11 @@ FUNC main() AS Nothing
   io::print(toString(big::toInteger(big::abs(x))) & " " & toString(big::abs(x).negative))
   io::print(toString(big::toInteger(big::abs(big::fromInteger(12)))))
   io::print(toString(big::toInteger(big::negate(big::fromInteger(12)))))
-  LET spelled AS big::Int = big::Int[[7, 0], FALSE]
+  LET spelled AS big::Int = big::Int[[7b, 0b], FALSE]
   io::print(toString(big::equals(spelled, big::fromInteger(7))) & " " & toString(big::compare(spelled, big::fromInteger(7))))
   LET minusZero AS big::Int = big::Int[[], TRUE]
   io::print(toString(big::equals(minusZero, big::fromInteger(0))) & " " & toString(big::isZero(minusZero)) & " " & toString(big::sign(minusZero)))
-  LET zeroBytes AS big::Int = big::Int[[0, 0, 0], TRUE]
+  LET zeroBytes AS big::Int = big::Int[[0b, 0b, 0b], TRUE]
   io::print(toString(big::isZero(zeroBytes)) & " " & toString(big::compare(zeroBytes, big::fromInteger(-1))))
   LET cleaned AS big::Int = big::negate(big::negate(spelled))
   io::print(show(cleaned.magnitude) & " " & toString(cleaned.negative))
