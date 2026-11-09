@@ -283,12 +283,29 @@ fn an_app_s_threads_are_the_app_and_mfb_main() {
         .stderr(Stdio::null())
         .spawn()
         .expect("start the app");
-    std::thread::sleep(Duration::from_millis(2000));
-    let mut session = Session::start(&mfb, &[&app.id().to_string()]);
-    session.until_prompt();
-    session.send("list thread\n");
-    let threads = table_rows(&session.until_prompt(), THREAD_COLUMNS);
+    // A thread reads as `MFB Main` only once `main` has published its arena, and
+    // under load the app can take longer than any fixed sleep to get there. An
+    // attach stops the app, so each attempt detaches (`q`) and lets it run on
+    // before the next one; the deadline bounds the wait.
     let task = |cells: &Vec<String>| cells[3].clone();
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let threads = loop {
+        std::thread::sleep(Duration::from_millis(1000));
+        let mut session = Session::start(&mfb, &[&app.id().to_string()]);
+        session.until_prompt();
+        session.send("list thread\n");
+        let threads = table_rows(&session.until_prompt(), THREAD_COLUMNS);
+        session.send("q\n");
+        let (code, _) = session.finish();
+        assert_eq!(code, Some(0));
+        let mains = threads
+            .iter()
+            .filter(|line| task(line) == "MFB Main")
+            .count();
+        if mains > 0 || std::time::Instant::now() >= deadline {
+            break threads;
+        }
+    };
     assert_eq!(task(&threads[0]), "App", "{threads:?}");
     assert_eq!(
         threads
@@ -298,9 +315,6 @@ fn an_app_s_threads_are_the_app_and_mfb_main() {
         1,
         "{threads:?}"
     );
-    session.send("q\n");
-    let (code, _) = session.finish();
-    assert_eq!(code, Some(0));
     app.kill().unwrap();
     app.wait().unwrap();
 }
