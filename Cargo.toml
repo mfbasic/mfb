@@ -1402,6 +1402,10 @@ name = "rt_fs_read_all_remainder"
 path = "tests/runtime/rt_fs_read_all_remainder.rs"
 
 [[test]]
+name = "rt_fs_resolve_non_directory"
+path = "tests/runtime/rt_fs_resolve_non_directory.rs"
+
+[[test]]
 name = "rt_map_list_value_grow_cost"
 path = "tests/runtime/rt_map_list_value_grow_cost.rs"
 

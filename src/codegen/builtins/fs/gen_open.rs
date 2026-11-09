@@ -135,6 +135,8 @@ pub(crate) fn emit_branch_if_ascii_literal(
 /// refusal reads: past the 24-byte `open_how` at `sp + 0`.
 const OPEN_STAT_OFFSET: usize = 32;
 const OPEN_STAT_SIZE: usize = 256;
+// `fs::openWithin` resolves its root into the same buffer (`emit_resolve_path`).
+const _: () = assert!(OPEN_STAT_SIZE >= super::gen_canonical::RESOLVE_STAT_SIZE);
 
 /// bug-701: a POSIX read-only `open` of a directory succeeds, where Windows
 /// refuses it (and every POSIX write mode fails `EISDIR`). Refuse it after the
@@ -631,7 +633,6 @@ pub(crate) fn lower_fs_open_within_helper(
     let root_copy_loop = format!("{symbol}_root_copy_loop");
     let root_copy_done = format!("{symbol}_root_copy_done");
     let buffer_alloc_ok = format!("{symbol}_buffer_alloc_ok");
-    let realpath_ok = format!("{symbol}_realpath_ok");
     let realpath_error = format!("{symbol}_realpath_error");
     let rlen_loop = format!("{symbol}_rlen_loop");
     let rlen_done = format!("{symbol}_rlen_done");
@@ -769,22 +770,27 @@ pub(crate) fn lower_fs_open_within_helper(
         abi::branch(&done),
         abi::label(&buffer_alloc_ok),
         abi::move_register(&c_path, abi::mfb_return(1)),
-        // realpath(root_cstr, c_path): canonicalize the trusted root (resolving its
-        // own symlinks). NULL return => the root does not resolve.
-        abi::move_register(abi::return_register(), &root_cstr),
-        abi::move_register(abi::c_arg(1), &c_path),
     ]);
-    platform.emit_realpath(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
+    // Canonicalize the trusted root (resolving its own symlinks) the way
+    // `fs::canonicalPath` does; a root that does not resolve goes to
+    // `realpath_error`. The POSIX `stat` scratch is the open's own, past `open_how`.
+    super::gen_canonical::emit_resolve_path(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        super::gen_canonical::ResolvePath {
+            input: &root_cstr,
+            out: &c_path,
+            stat_offset: OPEN_STAT_OFFSET,
+            tag: "root",
+        },
+        &realpath_error,
     )?;
     instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_ne(&realpath_ok),
-        abi::branch(&realpath_error),
-        abi::label(&realpath_ok),
         // Measure the canonical root length (strlen).
         abi::move_immediate(&rlen, "Integer", "0"),
         abi::label(&rlen_loop),

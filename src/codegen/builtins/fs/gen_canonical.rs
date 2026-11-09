@@ -2,6 +2,7 @@
 
 use super::gen_shared::*;
 use crate::codegen::engine::builder::*;
+use crate::codegen::engine::operand::VirtualRegister;
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
@@ -23,7 +24,6 @@ pub(crate) fn lower_fs_canonical_path_helper(
     let scan_loop = format!("{symbol}_scan_loop");
     let scan_done = format!("{symbol}_scan_done");
     let buffer_alloc_ok = format!("{symbol}_buffer_alloc_ok");
-    let realpath_ok = format!("{symbol}_realpath_ok");
     let length_loop = format!("{symbol}_length_loop");
     let length_done = format!("{symbol}_length_done");
     let result_alloc_ok = format!("{symbol}_result_alloc_ok");
@@ -95,20 +95,24 @@ pub(crate) fn lower_fs_canonical_path_helper(
         abi::branch(&alloc_error),
         abi::label(&buffer_alloc_ok),
         abi::move_register(&buffer, abi::mfb_return(1)),
-        abi::move_register(abi::return_register(), &c_path),
-        abi::move_register(abi::c_arg(1), &buffer),
     ]);
-    platform.emit_realpath(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
+    emit_resolve_path(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        ResolvePath {
+            input: &c_path,
+            out: &buffer,
+            stat_offset: 0,
+            tag: "path",
+        },
+        &realpath_error,
     )?;
     instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_ne(&realpath_ok),
-        abi::branch(&realpath_error),
-        abi::label(&realpath_ok),
         abi::move_immediate(&length, "Integer", "0"),
         abi::label(&length_loop),
         abi::add_registers(&cursor, &buffer, &length),
@@ -193,7 +197,7 @@ pub(crate) fn lower_fs_canonical_path_helper(
         &mut relocations,
     );
     instructions.push(abi::return_());
-    Ok((instructions, relocations, 0))
+    Ok((instructions, relocations, resolve_stack_size(platform)))
 }
 
 pub(crate) fn lower_fs_is_within_helper(
@@ -215,8 +219,6 @@ pub(crate) fn lower_fs_is_within_helper(
     let child_copy_done = format!("{symbol}_child_copy_done");
     let base_buffer_alloc_ok = format!("{symbol}_base_buffer_alloc_ok");
     let child_buffer_alloc_ok = format!("{symbol}_child_buffer_alloc_ok");
-    let base_realpath_ok = format!("{symbol}_base_realpath_ok");
-    let child_realpath_ok = format!("{symbol}_child_realpath_ok");
     let root_true = format!("{symbol}_root_true");
     let compare_loop = format!("{symbol}_compare_loop");
     let base_ended = format!("{symbol}_base_ended");
@@ -356,29 +358,39 @@ pub(crate) fn lower_fs_is_within_helper(
         abi::move_register(&child_buffer, abi::mfb_return(1)),
         // bug-701: the path a failed `realpath` is classified against.
         abi::move_register(&failed, &base),
-        abi::move_register(abi::return_register(), &c_base),
-        abi::move_register(abi::c_arg(1), &base_buffer),
     ]);
-    platform.emit_realpath(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
+    emit_resolve_path(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        ResolvePath {
+            input: &c_base,
+            out: &base_buffer,
+            stat_offset: 0,
+            tag: "base",
+        },
+        &realpath_error,
     )?;
-    instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_ne(&base_realpath_ok),
-        abi::branch(&realpath_error),
-        abi::label(&base_realpath_ok),
-        abi::move_register(&failed, &child),
-        abi::move_register(abi::return_register(), &c_child),
-        abi::move_register(abi::c_arg(1), &child_buffer),
-    ]);
-    platform.emit_realpath(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
+    instructions.push(abi::move_register(&failed, &child));
+    emit_resolve_path(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        ResolvePath {
+            input: &c_child,
+            out: &child_buffer,
+            stat_offset: 0,
+            tag: "child",
+        },
+        &realpath_error,
     )?;
     let bb = vregs.next();
     let cb = vregs.next();
@@ -394,10 +406,6 @@ pub(crate) fn lower_fs_is_within_helper(
         "47"
     };
     instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_ne(&child_realpath_ok),
-        abi::branch(&realpath_error),
-        abi::label(&child_realpath_ok),
         abi::move_register(&bb, &base_buffer),
         abi::move_register(&cb, &child_buffer),
         abi::load_u8(&bchar, &bb, 0),
@@ -481,5 +489,95 @@ pub(crate) fn lower_fs_is_within_helper(
         &mut relocations,
     );
     instructions.push(abi::return_());
-    Ok((instructions, relocations, 0))
+    Ok((instructions, relocations, resolve_stack_size(platform)))
+}
+
+/// Bytes of the `stat` buffer [`emit_resolve_path`]'s POSIX check writes, at the
+/// caller's `stat_offset` from `sp` (the size the other `fs` stat users reserve).
+pub(crate) const RESOLVE_STAT_SIZE: usize = 256;
+
+/// The frame a helper that resolves at `stat_offset` 0 needs: the `stat` buffer
+/// on POSIX, nothing on Windows (no `stat` is issued there).
+fn resolve_stack_size(platform: &dyn CodegenPlatform) -> usize {
+    if platform.family() == PlatformFamily::Windows {
+        0
+    } else {
+        RESOLVE_STAT_SIZE
+    }
+}
+
+/// What [`emit_resolve_path`] resolves: the NUL-terminated `input`, into the
+/// PATH_MAX+1 buffer `out`, with a `RESOLVE_STAT_SIZE` scratch at
+/// `sp + stat_offset`. `tag` keeps the labels of two calls in one helper apart.
+pub(crate) struct ResolvePath<'a> {
+    pub(crate) input: &'a VirtualRegister,
+    pub(crate) out: &'a VirtualRegister,
+    pub(crate) stat_offset: usize,
+    pub(crate) tag: &'a str,
+}
+
+/// The one path resolution of `fs::canonicalPath`, `fs::isWithin` and
+/// `fs::openWithin`'s root: the host `realpath`, and then, on every POSIX target,
+/// a `stat` of the INPUT, so the kernel's own path walk judges every component.
+/// Falls through on success with the canonical path in `out`; either failure goes
+/// to `error` with the cause in errno, for the caller's `FsHostOp::Resolve`
+/// mapping.
+///
+/// The walk is what makes the answer host-independent (bug-893). macOS
+/// `realpath(3)` collapses `file/`, `file/.` and `file/..` lexically and succeeds,
+/// where glibc and musl fail `ENOTDIR`; the kernel refuses those shapes on every
+/// POSIX host (`stat` → `ENOTDIR`), so the same input raises `ErrInvalidPath`
+/// everywhere. On Linux the `stat` never fails after a successful `realpath`.
+/// Windows resolves by opening the entry (`emit_realpath`: `CreateFileW` +
+/// `GetFinalPathNameByHandleW`), which is already a kernel walk.
+pub(crate) fn emit_resolve_path(
+    ctx: &mut EmitCtx,
+    path: ResolvePath,
+    error: &str,
+) -> Result<(), String> {
+    let ResolvePath {
+        input,
+        out,
+        stat_offset,
+        tag,
+    } = path;
+    let symbol = ctx.symbol;
+    let resolved = format!("{symbol}_{tag}_realpath_ok");
+    ctx.instructions.extend([
+        abi::move_register(abi::return_register(), input),
+        abi::move_register(abi::c_arg(1), out),
+    ]);
+    ctx.platform.emit_realpath(
+        symbol,
+        ctx.platform_imports,
+        ctx.instructions,
+        ctx.relocations,
+    )?;
+    ctx.instructions.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_ne(&resolved),
+        abi::branch(error),
+        abi::label(&resolved),
+    ]);
+    if ctx.platform.family() == PlatformFamily::Windows {
+        return Ok(());
+    }
+    let walked = format!("{symbol}_{tag}_walk_ok");
+    ctx.instructions.extend([
+        abi::move_register(abi::return_register(), input),
+        abi::add_immediate(abi::c_arg(1), abi::stack_pointer(), stat_offset),
+    ]);
+    ctx.platform.emit_path_stat(
+        symbol,
+        ctx.platform_imports,
+        ctx.instructions,
+        ctx.relocations,
+    )?;
+    ctx.instructions.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_eq(&walked),
+        abi::branch(error),
+        abi::label(&walked),
+    ]);
+    Ok(())
 }
