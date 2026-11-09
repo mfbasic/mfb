@@ -1,0 +1,10 @@
+IMPORT encoding
+
+' bug-870: an inline TRAP forwards an expected type, but supplies none of its own, so an
+' unannotated return-type overload under it is still ambiguous.
+FUNC main AS Integer
+  LET x = encoding::utf8Encode("hi") TRAP(e)
+    RECOVER encoding::utf8Encode("")
+  END TRAP
+  RETURN 0
+END FUNC

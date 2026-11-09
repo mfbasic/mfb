@@ -460,6 +460,7 @@ through `lower_expression`'s `expected_type` parameter and set at these sites:
 | map literal key / value | the literal's spelled key / value type — only for a call or bare-name operand |
 | typed constructor field | the field's declared type |
 | `WITH` update field | the updated field's declared type — only for a call or bare-name operand |
+| inline `<expr> TRAP(e) … END TRAP` | the trap's own expected type, unchanged, for the guarded expression; and the same type for the handler's `RECOVER` value (an inline `TRAP` has the type of the expression it guards) [[src/monomorph/lower/body.rs:lower_expression]] |
 
 The argument-slot expectation is supplied only when the callee names **exactly
 one** user function (`single_signature_params` returns `None` for an overloaded,

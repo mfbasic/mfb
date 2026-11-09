@@ -1,0 +1,14 @@
+$ mfb build -ast -ir tests/syntax/encoding/func_encoding_utf8Encode_trap_ambiguous_invalid
+   4 | ' unannotated return-type overload under it is still ambiguous.
+   5 | FUNC main AS Integer
+   6 |   LET x = encoding::utf8Encode("hi") TRAP(e)
+     | ^
+tests/syntax/encoding/func_encoding_utf8Encode_trap_ambiguous_invalid/src/main.mfb:6 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `encoding.utf8Encode` matches 2 overloads that differ only by return type; supply the expected type (e.g. a `LET … AS` annotation) to select one.
+   5 | FUNC main AS Integer
+   6 |   LET x = encoding::utf8Encode("hi") TRAP(e)
+   7 |     RECOVER encoding::utf8Encode("")
+     | ^
+tests/syntax/encoding/func_encoding_utf8Encode_trap_ambiguous_invalid/src/main.mfb:7 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `encoding.utf8Encode` matches 2 overloads that differ only by return type; supply the expected type (e.g. a `LET … AS` annotation) to select one.
+[exit 1]
