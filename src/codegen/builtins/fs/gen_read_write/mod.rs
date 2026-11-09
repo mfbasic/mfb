@@ -212,7 +212,7 @@ pub(crate) fn lower_fs_read_all_helper(
         "readall",
         &seek_error,
     )?;
-    instructions.push(abi::load_u64(&fd, &file, FILE_OFFSET_FD));
+    instructions.push(abi::load_u64(fd, file, FILE_OFFSET_FD));
     emit_measure_remainder(
         &mut EmitCtx {
             symbol,
@@ -521,7 +521,7 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         "readall",
         &seek_error,
     )?;
-    instructions.push(abi::load_u64(&fd, &file, FILE_OFFSET_FD));
+    instructions.push(abi::load_u64(fd, file, FILE_OFFSET_FD));
     emit_measure_remainder(
         &mut EmitCtx {
             symbol,
