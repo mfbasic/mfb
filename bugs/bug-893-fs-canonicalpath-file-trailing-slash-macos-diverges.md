@@ -9,6 +9,20 @@ Status: Open
 Coordinator note: the Linux half was measured by the review agent in podman containers only; the coordinator did not re-run it.
 Regression Test: tests/rt-behavior/fs/<new> (canonicalPath of `<regular file>/`, `/.`, `/..`)
 
+## Cause (coordinator, bug-staging-40)
+
+The rule (spec stdlib 21_fs-host-errors intro): one host-independent mapping, so the same path raises the same code
+on every host. A path that uses a non-directory as a directory (`file/`, `file/.`, `file/..`) is `ENOTDIR` ->
+`ErrInvalidPath`. macOS `realpath(3)` collapses those lexically and succeeds, so `gen_canonical.rs` never sees an
+errno. The fix: after `realpath` succeeds, validate the INPUT through the kernel's own path walk (`stat` on the
+input path fails with ENOTDIR for these shapes on macOS), mapped through the same
+`emit_fs_host_error_mapping(FsHostOp::Resolve)`. Run the step on every POSIX target, not macOS only: one runtime
+logic on all targets. On Linux it never fires, because realpath already failed. `fs::isWithin` and
+`fs::openWithin`'s root canonicalization go through the same helper, so they get the check by construction and
+need no separate check. Do not pattern-match trailing `/`, `/.`, `/..` in the string. Windows: report what
+`GetFullPathName`-based canonicalization does for these shapes. One box-206 run is allowed. Same agent as
+bug-1122.
+
 On macOS, `fs::canonicalPath` resolves a path that uses a regular file as a directory (`d/file/`,
 `d/file/.`, `d/file/..`) to `d/file` or `d`. On Linux (glibc and musl) the same calls raise
 `ErrInvalidPath`. `fs::isWithin`, which canonicalizes both arguments, splits the same way. The host

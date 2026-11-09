@@ -8,6 +8,16 @@ Class: Footgun (gate flake + missing deadline)
 Status: Open
 Regression Test: (proposed) the man example runs against a local peer, and/or a cooperative-read deadline test with a peer that accepts and never answers
 
+## Cause (coordinator, bug-staging-40)
+
+Same cause as bug-1304, and the same agent fixes both. The rule: a gated test or man example depends only on things
+the test owns. It never dials a public host. `http::pump` example 1 fetches `http://example.com/` and spins with no
+deadline. The fix: the example talks to a peer it owns, a local listener it starts. If that is impossible for this
+page, the example is marked not-run with a reason and a gated test covers the same lines. Its loop is bounded by a
+deadline (`time::` clock), not by a spin count. API decision (coordinator): no new timeout parameter on
+`startRead`/`pump`. The caller owns the deadline. The man page says so and the example shows one. That
+decision changes documentation only.
+
 `mfb man http pump` example 1 runs `http::startRead(net::toUrl("http://example.com/"))` and
 spins on `http::done`/`http::ready`/`http::pump` with no deadline. When the remote stalls, the loop
 never ends. The man-examples gate kills it at 60 s (`TIMED OUT after 60s — an example must

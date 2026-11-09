@@ -9,6 +9,21 @@ Status: Open
 Coordinator note: repro measured by the review agent only; the coordinator did not re-run it.
 Regression Test: tests/perf or rt fixture counting `--debug` `arena.0.alloc_calls` for an iterative list walk — name suggested
 
+## Cause (coordinator, bug-staging-40)
+
+The rule (spec §14.1 with §14.2): a semantic copy may become a move when the source is provably dead. In `MUT cur =
+c.rest`, where `c` is a MATCH view into `cur`, the assignment itself drops the old `cur`. So the RHS subtree is
+owned by the value being dropped, and nothing else can observe it. MFBASIC values are deep copies, so a
+`LET a = cur` taken earlier owns its own tree. The fix restores that rule in the MUT-reassignment lowering for
+heap values. When the RHS is a path into the old value of the same variable, and the view binding is not read
+after the assignment, the lowering detaches the child (moves it out and clears its slot) and then drops the rest
+of the old value. Otherwise it copies as today. First trace where `cur = c.rest` is lowered and confirm that the
+copy is this one. The proof condition must be general: RHS rooted in the LHS's old value, plus a liveness check on
+the view. It must not match one statement shape. If the condition cannot be stated without enumerating shapes,
+STOP and report. Expect `.ir`/`.ncode` diffs only in functions that do such a self-narrowing assignment. List them.
+The regression test counts `arena.0.alloc_calls` (`--debug`) for an iterative walk and asserts that the count is
+linear in n.
+
 **Owner decision (2026-10-05):** treat this as an optimization that must never break value semantics: "slow and correct
 rather than fast and broken." In the repro `c` is never written, so nothing can change the
 nesting and `MUT cur = c.rest` can read in place without copying the tail. A copy is still

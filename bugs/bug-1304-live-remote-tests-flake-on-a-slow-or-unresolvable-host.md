@@ -8,6 +8,19 @@ Class: Test flake
 Status: Open
 Regression Test: the fixture and the man example themselves, run against a local server
 
+## Cause (coordinator, bug-staging-40)
+
+The rule is the same as bug-1003's: a gated fixture or man example never depends on a public host. The fix is in the
+fixtures themselves, not in the gate. Covered: every fixture and gated man example that dials a public host. The
+known set is `rt-behavior/http/http-tcp-transport-rt` (example.com, plain and TLS, plus a spin-count loop),
+`tls-poll-rt`, `tls-poll-list-rt`, `tls-read-timeout-rt`, `thread-transfer-tls-socket-rt` (8.8.8.8:443 /
+dns.google) and `tls::localAddress` example 1 (example.com:443). Find the rest with a grep for public hosts across
+`tests/` and the registry `examples`. Each one serves itself: a local plain or TLS listener using the repo's test
+certificates (find how existing local-TLS fixtures do it and reuse that). Async loops are bounded by a deadline,
+not a spin count. A man example that must show a real host is marked not-run with a reason, the same way
+`tls::localAddress` example 2 is. Delete: the spin-count bounds. Changed `.testrun`/`build.log` goldens are
+expected for these fixtures only.
+
 Found by the coordinator in the phase 18 landing gate (bug-staging-37, 7aace31db1 + agent A's merge 487f5aacda).
 
 ## Failing Reproduction

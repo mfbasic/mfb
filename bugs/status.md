@@ -74,7 +74,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   On main (gate: artifact-gate all 0 diffs, test-accept 1817 passed, man 1145 passed; 452 proven goldens; the
   package .mfp copies rebuilt from their migrated sources, libsnd from its pinned 1.5.0 manifest). Full suite at 97e384886d failed 23 tests in rt_resource_model
   (bugs/repro programs still called toInt); fixed at a3bb4b742c, full suite green there (416 binaries).
-* Phase 21 (next): LOW rows in table order after 872 (986, 1003, 1304, 1130, 892, ...).
+* **Phase 21 (bug-staging-40, list fixed 2026-11-09):** LOW in table order after 872. A: 986, 1003, 1304, 1130, 855
+  (http framing, live-remote fixtures, poll guard, union self-narrowing). B: 892, 1123, 893, 1122, 1127 (fs readers,
+  canonical path, isWithin aliases, Windows process poll). Nothing else joins it. Agent numbers: A 1440-1449, B 1450-1459.
+* Phase 22 (next): LOW rows in table order after 1127 (1126, 836, 870, 924, 1040, ...; 1032 needs an owner decision).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

@@ -8,6 +8,17 @@ Class: Runtime (platform parity)
 Status: Open
 Regression Test: —
 
+## Cause (coordinator, bug-staging-40)
+
+The rule (`mfb man process poll`, and the user principle that all runtime logic is the same on all targets): a
+negative `ms` means no deadline. Unix already behaves that way. The Windows lowering in
+`src/codegen/builtins/process/func_poll.rs` computes `DEADLINE = GetTickCount64() + ms` unconditionally, so a
+negative value is a deadline already past. The fix normalizes the timeout once, before the deadline is computed:
+negative means unbounded (no deadline check, or INFINITE for the wait). Use the same normalization the Unix path
+uses, shared if both paths go through one helper. The `ms` -> `timeoutMs` rename is an owner decision and is
+OUT of this fix. The regression test is a Windows-row test that polls a child which writes after about 1 s with
+`ms = -1` and reads the late line. One box-206 run is allowed.
+
 `mfb man process poll` says a negative `ms` waits with no deadline, until the
 stream is readable or the child exits. On Unix that holds (probe: `poll(sh, -1)`
 on `shell("sleep 1; echo late")` returns after 1.17 s and reads `late`). On

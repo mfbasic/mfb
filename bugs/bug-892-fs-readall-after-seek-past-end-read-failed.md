@@ -8,6 +8,17 @@ Class: Correctness
 Status: Open
 Regression Test: tests/rt-behavior/fs/<new> (seek past end, then readAll/readAllBytes)
 
+## Cause (coordinator, bug-staging-40)
+
+The rule: the bytes `readAll`/`readAllBytes` return are `max(0, end - start)`. A position past the end is legal
+(spec §"fs::seek") and leaves zero bytes. In `src/codegen/builtins/fs/gen_read_write.rs`,
+`lower_fs_read_all_helper` and `lower_fs_read_all_bytes_helper` measure with SEEK_CUR/SEEK_END/restore and then
+`compare_registers(end, start); branch_lt(seek_error)`. That sends the legal past-end state to `ErrReadFailed`.
+The fix clamps the remainder to 0 in both helpers (one shared step if the two sequences share a builder).
+Delete: the `branch_lt(seek_error)` on `end < start`. Shrink detection stays where it actually protects bytes:
+a read that returns fewer bytes than measured. Same agent as bug-1123, because both are the same helpers'
+contract.
+
 `fs::seek` is documented to allow a position past the end of the file, and `fs::eof` then reports
 `TRUE`. A following `fs::readAll` or `fs::readAllBytes` raises `ErrReadFailed` ("Read operation
 failed.") where it should return the empty value. The man page says that at end of input "no bytes

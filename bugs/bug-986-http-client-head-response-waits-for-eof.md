@@ -8,6 +8,18 @@ Class: Correctness
 Status: Open
 Regression Test: (proposed) a HEAD case in `tests/net/rt_http_close_delimited_body.rs`: the peer answers `200` with `Content-Length: 5` and no body, then holds the socket 6 s; the read must finish well under the hold time
 
+## Cause (coordinator, bug-staging-40)
+
+The rule: a response to a HEAD request has no body whatever its framing headers say (RFC 9112 §6.3 rule 1), the
+same rule that already makes 1xx/204/304 bodyless. Today that rule lives in two places that each know only the
+status: `__http_frameComplete` (`helper_frame_complete.rs`, the 1xx/204/304 arm) and `__http_decodeBody`
+(`helper_decode_body.rs`, the 204/304 arm), and neither can see the method, because `__http_startExchange` drops it
+after `__http_buildRequest`. The fix (owner decision): add `method` to the exported `http::PendingState`, have
+`__http_startExchange` store the normalized verb, and make ONE predicate (status + method -> bodyless) that both
+`__http_frameComplete` and the response decode use, replacing the two status-only arms. Delete: the duplicated
+204/304 test in `__http_decodeBody` once it goes through the shared predicate. Spec (stdlib http) and the
+`PendingState` descriptor/man page document the new field.
+
 `http::read(url, headers, "HEAD")` (and a `startRead` stream driven to `done` with method
 `"HEAD"`) does not finish when the response head arrives. It waits until the server closes
 the connection, if the head carries a non-zero `Content-Length`. A response to HEAD has no
