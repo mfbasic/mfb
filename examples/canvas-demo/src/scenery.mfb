@@ -244,7 +244,7 @@ LET MOTE_SPEED AS Float = 7.0
 '   - the halos do the same, growing from nothing and shrinking back, which on
 '     a soft disc reads as the same swell and fade.
 FUNC motes(x AS Float, y AS Float, w AS Float, h AS Float, count AS Integer, clock AS Float, c AS color::Color, size AS Float, seed AS Integer) AS List OF canvas::DrawItem
-  IF count <= 0 OR toInt(c.alpha) = 0 THEN RETURN []
+  IF count <= 0 OR toInteger(c.alpha) = 0 THEN RETURN []
   LET heading AS Float = hashRange(seed, -1.9, -1.25)
   LET dx AS Float = math::cos(heading) * MOTE_SPEED * MOTE_HALF
   LET dy AS Float = math::sin(heading) * MOTE_SPEED * MOTE_HALF

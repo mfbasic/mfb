@@ -24,7 +24,7 @@ END FUNC
 
 ' Integer from a trimmed numeric string, or `fb` if it will not parse.
 FUNC parseIntOr(s AS String, fb AS Integer) AS Integer
-  LET r AS Integer = toInt(strings::trim(s), 10) TRAP(e)
+  LET r AS Integer = toInteger(strings::trim(s), 10) TRAP(e)
     RECOVER fb
   END TRAP
   RETURN r

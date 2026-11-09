@@ -543,7 +543,7 @@ FUNC drawSplat(cx AS Float, cy AS Float, s AS Float, elapsed AS Integer) AS List
     RETURN [star(cx, cy, s * (0.5 + 0.9 * q), s * (0.25 + 0.45 * q), 8, 0.2, color::rgb(255, 214, 60)), star(cx, cy, s * (0.3 + 0.5 * q), s * (0.15 + 0.25 * q), 8, 0.6, color::rgb(255, 128, 40)), circ(cx, cy, s * 0.18, color::rgb(255, 250, 220))]
   END IF
   LET fade AS Float = 1.0 - toFloat(elapsed - impactMs()) / toFloat(splatMs() - impactMs())
-  LET alpha AS Integer = math::max(toInt(255.0 * fade), 0)
+  LET alpha AS Integer = math::max(toInteger(255.0 * fade), 0)
   LET goo AS color::Color = color::rgba(150, 196, 44, alpha)
   MUT out AS List OF canvas::DrawItem = [oval(cx, cy, 0.46 * s, 0.38 * s, 0.4, goo)]
   FOR i = 0 TO 5
@@ -558,7 +558,7 @@ END FUNC
 ' Where the bug got away: three twinkling stars that fade.
 FUNC drawSparkle(cx AS Float, cy AS Float, s AS Float, elapsed AS Integer) AS List OF canvas::DrawItem
   LET q AS Float = toFloat(elapsed) / toFloat(sparkleMs())
-  LET alpha AS Integer = math::max(toInt(255.0 * (1.0 - q)), 0)
+  LET alpha AS Integer = math::max(toInteger(255.0 * (1.0 - q)), 0)
   LET glow AS color::Color = color::rgba(255, 238, 150, alpha)
   LET core AS color::Color = color::rgba(255, 255, 255, alpha)
   MUT out AS List OF canvas::DrawItem = []

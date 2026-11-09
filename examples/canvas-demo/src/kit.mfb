@@ -120,7 +120,7 @@ END FUNC
 
 ' A colour with its alpha scaled by `f` (0..1).
 FUNC fade(c AS color::Color, f AS Float) AS color::Color
-  RETURN color::withAlpha(c, math::round(toFloat(toInt(c.alpha)) * clamp01(f)))
+  RETURN color::withAlpha(c, math::round(toFloat(toInteger(c.alpha)) * clamp01(f)))
 END FUNC
 
 ' A colour with alpha set to `f` of opaque.
@@ -133,10 +133,10 @@ END FUNC
 ' animated by hand: sRGB steps look even to the eye.)
 FUNC mixC(a AS color::Color, b AS color::Color, t AS Float) AS color::Color
   LET k AS Float = clamp01(t)
-  LET r AS Integer = math::round(lerp(toFloat(toInt(a.red)), toFloat(toInt(b.red)), k))
-  LET g AS Integer = math::round(lerp(toFloat(toInt(a.green)), toFloat(toInt(b.green)), k))
-  LET bl AS Integer = math::round(lerp(toFloat(toInt(a.blue)), toFloat(toInt(b.blue)), k))
-  LET al AS Integer = math::round(lerp(toFloat(toInt(a.alpha)), toFloat(toInt(b.alpha)), k))
+  LET r AS Integer = math::round(lerp(toFloat(toInteger(a.red)), toFloat(toInteger(b.red)), k))
+  LET g AS Integer = math::round(lerp(toFloat(toInteger(a.green)), toFloat(toInteger(b.green)), k))
+  LET bl AS Integer = math::round(lerp(toFloat(toInteger(a.blue)), toFloat(toInteger(b.blue)), k))
+  LET al AS Integer = math::round(lerp(toFloat(toInteger(a.alpha)), toFloat(toInteger(b.alpha)), k))
   RETURN color::rgba(r, g, bl, al)
 END FUNC
 

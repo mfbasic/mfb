@@ -129,7 +129,7 @@ FUNC isNameChar(c AS Integer) AS Boolean
 END FUNC
 
 FUNC codes(text AS String) AS List OF Integer
-  RETURN collections::transform(strings::toScalars(text), LAMBDA(c AS Scalar) -> toInt(c))
+  RETURN collections::transform(strings::toScalars(text), LAMBDA(c AS Scalar) -> toInteger(c))
 END FUNC
 
 FUNC textOf(cs AS List OF Integer, start AS Integer, stop AS Integer) AS String
