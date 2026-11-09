@@ -309,6 +309,10 @@ path = "tests/cli/cli_windows_console_utf8.rs"
 name = "cli_windows_winsock_startup"
 path = "tests/cli/cli_windows_winsock_startup.rs"
 
+[[test]]
+name = "cli_fs_is_within_parameter_names"
+path = "tests/cli/cli_fs_is_within_parameter_names.rs"
+
 # --- tests/canvas/ ----------------------------------------------------
 [[test]]
 name = "rt_canvas_damage"
