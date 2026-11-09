@@ -578,7 +578,7 @@ fn kerning_fixtures() -> Vec<(&'static str, Vec<u8>)> {
 fn kerned_widths(name: &str, texts: &[&str]) -> Vec<(String, Vec<i64>)> {
     let fixtures = kerning_fixtures();
     let mut source = String::from(
-        "IMPORT app\nIMPORT canvas\nIMPORT io\n\nFUNC widthOf(path AS String, s AS String) AS Integer\n  RES f AS canvas::Font = canvas::loadFont(path)\n  RETURN toInt(canvas::measureText(f, 1000.0, s).width * 1000.0)\nEND FUNC\n\nFUNC main() AS Nothing\n  app::setMode(app::Mode.Canvas)\n",
+        "IMPORT app\nIMPORT canvas\nIMPORT io\n\nFUNC widthOf(path AS String, s AS String) AS Integer\n  RES f AS canvas::Font = canvas::loadFont(path)\n  RETURN toInteger(canvas::measureText(f, 1000.0, s).width * 1000.0)\nEND FUNC\n\nFUNC main() AS Nothing\n  app::setMode(app::Mode.Canvas)\n",
     );
     for (fixture, _) in &fixtures {
         let mut line = format!("  io::print(\"{fixture}\"");
@@ -756,7 +756,7 @@ IMPORT io
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
   RES f AS canvas::Font = canvas::loadFont("/System/Library/Fonts/SFNS.ttf")
-  io::print(toString(toInt(canvas::measureText(f, 2048.0, "AVAWATo").width * 1000.0)))
+  io::print(toString(toInteger(canvas::measureText(f, 2048.0, "AVAWATo").width * 1000.0)))
 END FUNC
 "#,
     );

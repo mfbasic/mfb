@@ -352,11 +352,11 @@ FUNC labelled() AS Nothing
   END IF
   LET label AS canvas::DrawItem = canvas::Text[id := "", position := vector::Float2[x := 120.0, y := 165.0], text := "AA", fonts := [face], fontSize := 40.0, letterSpacing := 0.0, paint := ink, transform := canvas::Transform[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
   canvas::present([button(100.0, 100.0, "btn", canvas::fill(color::rgb(255, 0, 0))), label])
-  os::sleep(toInt(os::getEnvOr("SLEEP", "1000")))
+  os::sleep(toInteger(os::getEnvOr("SLEEP", "1000")))
 END FUNC
 
 FUNC flag(bit AS Integer) AS Boolean
-  RETURN (toInt(os::getEnvOr("FLAGS", "15")) / bit) MOD 2 = 1
+  RETURN (toInteger(os::getEnvOr("FLAGS", "15")) / bit) MOD 2 = 1
 END FUNC
 
 FUNC box(x AS Float, y AS Float, id AS String) AS canvas::Rectangle
@@ -405,14 +405,14 @@ FUNC main() AS Nothing
     canvas::present([button(100.0, 100.0, "btn", canvas::fillStroke(color::rgb(255, 0, 0), color::rgb(255, 255, 255), 40.0))])
   ELSEIF scene = "moved" THEN
     canvas::present([button(100.0, 100.0, "btn", red)])
-    os::sleep(toInt(os::getEnvOr("MOVE_AFTER", "1000")))
+    os::sleep(toInteger(os::getEnvOr("MOVE_AFTER", "1000")))
     canvas::present([button(110.0, 100.0, "btn", red)])
   ELSE
     ' No `AutoPaint` at all: the bare rectangle.
     LET plain AS canvas::DrawItem = box(100.0, 100.0, "btn")
     canvas::present([plain])
   END IF
-  os::sleep(toInt(os::getEnvOr("SLEEP", "1000")))
+  os::sleep(toInteger(os::getEnvOr("SLEEP", "1000")))
 END FUNC
 "#;
 
@@ -895,11 +895,11 @@ FUNC main() AS Nothing
     LET lit AS canvas::AutoShape = canvas::AutoPaint[shape := WITH disc { paint := canvas::fill(color::rgb(255, 255, 255)) }, useEnter := FALSE, useExit := FALSE, useHover := TRUE, usePressed := FALSE, enterPaint := off, exitPaint := off, hoverPaint := canvas::fill(red), pressedPaint := off]
     LET pic AS canvas::DrawItem = canvas::Picture[id := "pic", shape := lit, clip := canvas::PictureClip.ClipOnly, fit := canvas::PictureFit.Stretch, image := img]
     canvas::present([pic])
-    os::sleep(toInt(os::getEnvOr("SLEEP", "1000")))
+    os::sleep(toInteger(os::getEnvOr("SLEEP", "1000")))
     RETURN
   END IF
   canvas::present([hovering(discShape, discHover), hovering(archShape, canvas::stroke(red, 8.0))])
-  os::sleep(toInt(os::getEnvOr("SLEEP", "1000")))
+  os::sleep(toInteger(os::getEnvOr("SLEEP", "1000")))
 END FUNC
 "#;
 
@@ -1008,8 +1008,8 @@ IMPORT vector
 
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
-  LET count AS Integer = toInt(os::getEnvOr("COUNT", "100"))
-  LET frames AS Integer = toInt(os::getEnvOr("FRAMES", "8"))
+  LET count AS Integer = toInteger(os::getEnvOr("COUNT", "100"))
+  LET frames AS Integer = toInteger(os::getEnvOr("FRAMES", "8"))
   LET body AS canvas::Paint = canvas::fill(color::rgb(0, 200, 255))
   LET lit AS canvas::Paint = canvas::fill(color::rgb(255, 0, 0))
   MUT scene AS List OF canvas::DrawItem = []

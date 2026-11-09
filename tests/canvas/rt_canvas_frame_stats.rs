@@ -359,7 +359,7 @@ fn loop_ms(out: &str) -> i64 {
 
 /// bug-807: `MFB_CANVAS_DISPLAY_HZ` is a harness affordance, so a value that is not
 /// a whole number of hertz in range is ignored as if unset. It used to go straight
-/// through `toInt`, so `getFrameStats` (and the first `present`) raised
+/// through `toInteger`, so `getFrameStats` (and the first `present`) raised
 /// `ErrInvalidFormat` or `ErrOverflow` from an environment variable no member
 /// documents.
 #[test]

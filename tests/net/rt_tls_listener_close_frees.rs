@@ -91,7 +91,7 @@ IMPORT tcp
 IMPORT net
 
 FUNC cycles() AS Integer
-  RETURN toInt(os::getEnv("N"))
+  RETURN toInteger(os::getEnv("N"))
 END FUNC
 "#;
 

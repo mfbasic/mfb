@@ -63,7 +63,7 @@ FUNC numbers(text AS String) AS List OF Integer
   MUT open AS Boolean = FALSE
   MUT i AS Integer = 0
   WHILE i < len(bytes)
-    LET b AS Integer = toInt(collections::getOr(bytes, i, toByte(0)))
+    LET b AS Integer = toInteger(collections::getOr(bytes, i, toByte(0)))
     IF b >= 48 AND b <= 57 THEN
       value = value * 10 + (b - 48)
       open = TRUE
@@ -81,8 +81,8 @@ FUNC numbers(text AS String) AS List OF Integer
 END FUNC
 
 FUNC main() AS Nothing
-  LET flagsFirst AS Integer = toInt(os::getEnvOr("FLAGS", "15"))
-  LET flagsLater AS Integer = toInt(os::getEnvOr("FLAGS_LATER", os::getEnvOr("FLAGS", "15")))
+  LET flagsFirst AS Integer = toInteger(os::getEnvOr("FLAGS", "15"))
+  LET flagsLater AS Integer = toInteger(os::getEnvOr("FLAGS_LATER", os::getEnvOr("FLAGS", "15")))
   LET steps AS List OF Integer = numbers(os::getEnvOr("STEPS", ""))
   MUT phase AS Integer = 0
   MUT deadline AS Integer = 0

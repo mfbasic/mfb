@@ -696,7 +696,7 @@ fn a_map_of_resources_iterated_through_its_values_frees_its_block() {
 
 /// bug-1073: a `List OF RES` declared in `main` kept its 48-byte block at exit when
 /// `main` had any inline `TRAP`, even one that touches no resource
-/// (`LET k = toInt("7") TRAP(e) RECOVER 100 END TRAP`). The same list in a called
+/// (`LET k = toInteger("7") TRAP(e) RECOVER 100 END TRAP`). The same list in a called
 /// function was freed, so this case is its own program rather than a `once()` body.
 /// No module-level value is held, so every block is freed at exit.
 #[test]
@@ -708,8 +708,8 @@ fn an_inline_trap_in_main_does_not_keep_mains_list_of_resources() {
                   FUNC main AS Integer\n\
                   \x20 MUT n AS Integer = 0\n\
                   \x20 MUT keepL AS List OF RES fs::File = []\n\
-                  \x20 FOR i = 1 TO toInt(os::getEnvOr(\"N\", \"10\"))\n\
-                  \x20   LET k AS Integer = toInt(\"7\") TRAP(e)\n\
+                  \x20 FOR i = 1 TO toInteger(os::getEnvOr(\"N\", \"10\"))\n\
+                  \x20   LET k AS Integer = toInteger(\"7\") TRAP(e)\n\
                   \x20     RECOVER 100\n\
                   \x20   END TRAP\n\
                   \x20   n = n + k\n\

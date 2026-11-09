@@ -1,4 +1,4 @@
-//! bug-695: an inline domain error — a failing conversion (`toInt`), a division
+//! bug-695: an inline domain error — a failing conversion (`toInteger`), a division
 //! by zero, an integer overflow, an index out of range — that leaves its function
 //! must free what a failing CALL at the same point frees: the statement's pending
 //! temporaries and every live owned local (`mfb spec language memory-semantics`
@@ -30,7 +30,7 @@ TYPE D
 END TYPE
 
 FUNC conv(text AS String) AS Integer
-  RETURN toInt(text)
+  RETURN toInteger(text)
 END FUNC
 
 FUNC failingCall(text AS String, v AS Integer) AS Nothing
@@ -47,7 +47,7 @@ END FUNC
 
 FUNC conversionRecord(text AS String, v AS Integer) AS Nothing
   LET q AS D = D[lon := 0.5, age := 1]
-  LET n AS Integer = toInt(text)
+  LET n AS Integer = toInteger(text)
   io::print(toString(n + q.age))
 END FUNC
 
@@ -65,26 +65,26 @@ END FUNC
 
 FUNC conversionList(text AS String, v AS Integer) AS Nothing
   LET xs AS List OF Integer = [1, 2, 3]
-  LET n AS Integer = toInt(text)
+  LET n AS Integer = toInteger(text)
   io::print(toString(n + len(xs)))
 END FUNC
 
 FUNC conversionString(text AS String, v AS Integer) AS Nothing
   LET s AS String = "owned-" & toString(v) & "-string"
-  LET n AS Integer = toInt(text)
+  LET n AS Integer = toInteger(text)
   io::print(s & toString(n))
 END FUNC
 
 FUNC resourceLocal(text AS String, v AS Integer) AS Nothing
   RES f AS fs::File = fs::createTempFile(".")
   LET q AS D = D[lon := 0.5, age := 1]
-  LET n AS Integer = toInt(text)
+  LET n AS Integer = toInteger(text)
   io::print(toString(n + q.age))
 END FUNC
 
 FUNC failingWith(text AS String, v AS Integer) AS Nothing
   LET q AS D = D[lon := 0.5, age := 1]
-  LET r AS D = WITH q { age := toInt(text) }
+  LET r AS D = WITH q { age := toInteger(text) }
   io::print(toString(r.age))
 END FUNC
 
@@ -94,7 +94,7 @@ FUNC inForEach(text AS String, v AS Integer) AS Nothing
   FOR EACH name IN names
     LET tag AS String = name & toString(q.age)
     IF name = "b" THEN
-      io::print(tag & toString(toInt(text)))
+      io::print(tag & toString(toInteger(text)))
     END IF
   NEXT
 END FUNC
@@ -192,7 +192,7 @@ const CASES: &[(&str, &str, &str)] = &[
     (
         "conversionRecord",
         "trapped 77050003",
-        "toInt fails inline with a record local live",
+        "toInteger fails inline with a record local live",
     ),
     (
         "divisionRecord",
@@ -207,17 +207,17 @@ const CASES: &[(&str, &str, &str)] = &[
     (
         "conversionList",
         "trapped 77050003",
-        "toInt fails inline with a List local live",
+        "toInteger fails inline with a List local live",
     ),
     (
         "conversionString",
         "trapped 77050003",
-        "toInt fails inline with an owned String local live",
+        "toInteger fails inline with an owned String local live",
     ),
     (
         "resourceLocal",
         "trapped 77050003",
-        "toInt fails inline with a RES File and a record live",
+        "toInteger fails inline with a RES File and a record live",
     ),
     (
         "failingWith",

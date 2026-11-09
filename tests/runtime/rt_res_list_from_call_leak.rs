@@ -24,7 +24,7 @@ FUNC main() AS Nothing
   fs::writeText(path, "abc\n")
   RES a AS fs::File = fs::open(path, "read")
   LET la AS List OF RES fs::File = [a, a, a]
-  LET n AS Integer = toInt(os::getEnv("N"))
+  LET n AS Integer = toInteger(os::getEnv("N"))
   MUT i AS Integer = 0
   MUT total AS Integer = 0
   WHILE i < n
@@ -120,7 +120,7 @@ FUNC main() AS Nothing
   fs::writeText(path, "abc\n")
   RES a AS fs::File = fs::open(path, "read")
   LET la AS List OF RES fs::File = [a, a, a]
-  LET n AS Integer = toInt(os::getEnv("N"))
+  LET n AS Integer = toInteger(os::getEnv("N"))
   MUT i AS Integer = 0
   MUT total AS Integer = 0
   WHILE i < n
@@ -197,7 +197,7 @@ FUNC main() AS Nothing
   fs::writeText(path, "abc\n")
   RES a AS fs::File = fs::open(path, "read")
   LET la AS List OF RES fs::File = [a, a, a]
-  LET n AS Integer = toInt(os::getEnv("N"))
+  LET n AS Integer = toInteger(os::getEnv("N"))
   MUT i AS Integer = 0
   MUT total AS Integer = 0
   WHILE i < n
@@ -272,7 +272,7 @@ FUNC main AS Integer
     RES f AS fs::File = fs::open(path, "read")
     xs = collections::append(xs, f)
   NEXT
-  LET n AS Integer = toInt(os::getEnv("N"))
+  LET n AS Integer = toInteger(os::getEnv("N"))
   MUT total AS Integer = 0
   FOR i = 1 TO n
     LET parts = collections::chunks(xs, 2)

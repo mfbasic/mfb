@@ -479,7 +479,7 @@ IMPORT term
 
 FUNC main AS Integer
   term::enableMouse(TRUE)
-  os::sleep(toInt(os::getEnvOr("P94_DELAY_MS", "0")))
+  os::sleep(toInteger(os::getEnvOr("P94_DELAY_MS", "0")))
   MUT n AS Integer = 0
   MUT first AS Integer = -1
   MUT last AS Integer = -1

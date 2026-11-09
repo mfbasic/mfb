@@ -65,7 +65,7 @@ FUNC main() AS Integer
     IF len(line) > 0 THEN
       MUT cps AS List OF Integer = []
       FOR EACH word IN strings::split(line, " ")
-        cps = collections::append(cps, toInt(word))
+        cps = collections::append(cps, toInteger(word))
       NEXT
       MUT out AS String = ""
       FOR EACH b IN strings::lineBreaks(encoding::utf32Decode(cps))

@@ -1,17 +1,17 @@
 //! The `general` conversions raise exactly the errors their pages declare
 //! (bug-807).
 //!
-//! `toString` and `toInt` declared no errors while their lowering raised four:
+//! `toString` and `toInteger` declared no errors while their lowering raised four:
 //! `toString(<List OF Byte>)` decodes UTF-8 and raises `ErrEncoding`, and
-//! `toInt` raises `ErrInvalidFormat`/`ErrOverflow` from its `String` parses and
+//! `toInteger` raises `ErrInvalidFormat`/`ErrOverflow` from its `String` parses and
 //! `ErrOverflow` from a `Float` outside the `Integer` range. These pin each raise
 //! the descriptors now list, per overload.
 //!
 //! The second half pins a sibling defect the per-overload measurement exposed:
-//! `toInt`, `toFixed`, `toMoney` and the `isZero`/`isPositive`/`isNegative`
+//! `toInteger`, `toFixed`, `toMoney` and the `isZero`/`isPositive`/`isNegative`
 //! predicates did not treat a `Float` argument as an observation boundary
 //! (spec `04_types.md`: "passed as an argument" includes every built-in's
-//! argument). An arithmetic infinity reached `toInt` and came back as
+//! argument). An arithmetic infinity reached `toInteger` and came back as
 //! `ErrInvalidFormat`, and `isNegative(0.0 / 0.0)` answered `TRUE`. They now raise
 //! `ErrFloatOverflow` (77050015) / `ErrFloatNaN` (77050013) at the call, as
 //! `toString`, `math::abs` and a user `FUNC` argument always did.
@@ -63,7 +63,7 @@ END TRAP
 END FUNC
 
 FUNC text(label AS String, t AS String) AS Nothing
-  io::print(label & " " & toString(toInt(t)))
+  io::print(label & " " & toString(toInteger(t)))
   RETURN
 TRAP(e)
   io::print(label & " raised " & toString(e.code))
@@ -72,7 +72,7 @@ END TRAP
 END FUNC
 
 FUNC radix(label AS String, t AS String, base AS Integer) AS Nothing
-  io::print(label & " " & toString(toInt(t, base)))
+  io::print(label & " " & toString(toInteger(t, base)))
   RETURN
 TRAP(e)
   io::print(label & " raised " & toString(e.code))
@@ -81,7 +81,7 @@ END TRAP
 END FUNC
 
 FUNC number(label AS String, f AS Float) AS Nothing
-  io::print(label & " " & toString(toInt(f)))
+  io::print(label & " " & toString(toInteger(f)))
   RETURN
 TRAP(e)
   io::print(label & " raised " & toString(e.code))
@@ -125,7 +125,7 @@ fn a_non_finite_float_argument_is_observed_at_the_conversion() {
     let source = r#"IMPORT io
 
 FUNC probe(label AS String, x AS Float, y AS Float) AS Nothing
-  IF label = "toInt" THEN io::print(label & " " & toString(toInt(x / y)))
+  IF label = "toInteger" THEN io::print(label & " " & toString(toInteger(x / y)))
   IF label = "toFixed" THEN io::print(label & " " & toString(toFixed(x / y)))
   IF label = "toMoney" THEN io::print(label & " " & toString(toMoney(x / y)))
   IF label = "isZero" THEN io::print(label & " " & toString(isZero(x / y)))
@@ -139,7 +139,7 @@ END TRAP
 END FUNC
 
 FUNC main() AS Nothing
-  FOR EACH l IN ["toInt", "toFixed", "toMoney", "isZero", "isPositive", "isNegative"]
+  FOR EACH l IN ["toInteger", "toFixed", "toMoney", "isZero", "isPositive", "isNegative"]
     probe(l, 1.0, 0.0)
     probe(l, 0.0, 0.0)
     probe(l, 3.0, 2.0)
@@ -149,9 +149,9 @@ END FUNC
     assert_lines(
         &run("general_float_observation", source),
         &[
-            "toInt raised 77050015",
-            "toInt raised 77050013",
-            "toInt 1",
+            "toInteger raised 77050015",
+            "toInteger raised 77050013",
+            "toInteger 1",
             "toFixed raised 77050015",
             "toFixed raised 77050013",
             "toFixed 1.50",

@@ -41,7 +41,7 @@ FUNC main() AS Integer
     LET factor AS Float = toFloat(k)
     LET h AS Holder = keep(LAMBDA(v AS Float) -> v + factor)
     LET g AS FUNC(Float) AS Float = h.f
-    n = n + toInt(g(1.0))
+    n = n + toInteger(g(1.0))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -64,7 +64,7 @@ FUNC main() AS Integer
     LET factor AS Float = toFloat(k)
     LET h AS Holder = Holder[f := LAMBDA(v AS Float) -> v + factor]
     LET g AS FUNC(Float) AS Float = h.f
-    n = n + toInt(g(1.0))
+    n = n + toInteger(g(1.0))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -89,7 +89,7 @@ FUNC main() AS Integer
     LET hs AS List OF Holder = [Holder[f := LAMBDA(v AS Float) -> v + factor], Holder[f := LAMBDA(v AS Float) -> v * factor]]
     FOR EACH h IN hs
       LET g AS FUNC(Float) AS Float = h.f
-      n = n + toInt(g(1.0))
+      n = n + toInteger(g(1.0))
     NEXT
   NEXT
   io::print(toString(n))
@@ -114,7 +114,7 @@ FUNC main() AS Integer
     LET factor AS Float = toFloat(k)
     h = Holder[f := LAMBDA(v AS Float) -> v + factor]
     LET g AS FUNC(Float) AS Float = h.f
-    n = n + toInt(g(1.0))
+    n = n + toInteger(g(1.0))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -136,7 +136,7 @@ FUNC main() AS Integer
     m = collections::set(m, \"add\", LAMBDA(v AS Float) -> v + factor)
     m = collections::set(m, \"mul\", LAMBDA(v AS Float) -> v * factor)
     LET g AS FUNC(Float) AS Float = collections::get(m, \"add\")
-    n = n + toInt(g(1.0))
+    n = n + toInteger(g(1.0))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -175,7 +175,7 @@ FUNC main() AS Integer
   FOR k = 1 TO 10
     LET factor AS Float = toFloat(k)
     LET o AS Op = Adder[LAMBDA(v AS Float) -> v + factor]
-    n = n + toInt(run(o))
+    n = n + toInteger(run(o))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -198,7 +198,7 @@ END FUNC
 
 FUNC use(k AS Integer) AS Integer
   LET g AS FUNC(Float) AS Float = mk(k)
-  RETURN toInt(g(1.0))
+  RETURN toInteger(g(1.0))
   TRAP(e)
     RETURN -1
   END TRAP
@@ -239,7 +239,7 @@ FUNC main() AS Integer
     LET g AS FUNC(Float) AS Float = mk(k) TRAP(e)
       RECOVER ident
     END TRAP
-    n = n + toInt(g(1.0))
+    n = n + toInteger(g(1.0))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -262,7 +262,7 @@ FUNC main() AS Integer
   FOR k = 1 TO 10
     LET g AS FUNC(Float) AS Float = mk(k)
     LET g2 AS FUNC(Float) AS Float = g
-    n = n + toInt(g(1.0)) + toInt(g2(0.0))
+    n = n + toInteger(g(1.0)) + toInteger(g2(0.0))
   NEXT
   io::print(toString(n))
   RETURN 0
@@ -284,9 +284,9 @@ FUNC main() AS Integer
     fs = collections::append(fs, LAMBDA(v AS Float) -> v + factor)
     fs = collections::append(fs, LAMBDA(v AS Float) -> v * factor)
     LET second AS FUNC(Float) AS Float = collections::get(fs, 1)
-    n = n + toInt(second(2.0))
+    n = n + toInteger(second(2.0))
     FOR EACH f IN fs
-      n = n + toInt(f(1.0))
+      n = n + toInteger(f(1.0))
     NEXT
   NEXT
   io::print(toString(n))
@@ -316,7 +316,7 @@ FUNC main() AS Integer
     LET o AS Outer = Outer[Holder[LAMBDA(v AS Float) -> v + factor, \"x\" & toString(k)], k]
     LET o2 AS Outer = o
     LET g AS FUNC(Float) AS Float = o2.inner.f
-    n = n + toInt(g(1.0)) + len(o.inner.label)
+    n = n + toInteger(g(1.0)) + len(o.inner.label)
   NEXT
   io::print(toString(n))
   RETURN 0

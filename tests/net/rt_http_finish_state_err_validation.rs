@@ -39,7 +39,7 @@ FUNC main() AS Nothing
   LET port AS String = os::getEnvOr("PORT", "0")
   LET codes AS List OF String = strings::split(os::getEnvOr("CODES", ""), ",")
   FOR EACH text IN codes
-    io::print(text & " -> " & finishWith(port, toInt(text)))
+    io::print(text & " -> " & finishWith(port, toInteger(text)))
   NEXT
 END FUNC
 "#;

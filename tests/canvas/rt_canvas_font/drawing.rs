@@ -307,7 +307,7 @@ END FUNC
 ///
 /// At size 50 the scale is 0.05, so the advances are 12.5, 15 and 25 px — not whole
 /// pixels — and a start of `x = 100.25` puts the pens at 100.25, 112.75, 127.75 and
-/// 152.75. The filled run snaps each pen to a whole pixel (`toInt(pen + 0.5)`) and the
+/// 152.75. The filled run snaps each pen to a whole pixel (`toInteger(pen + 0.5)`) and the
 /// stroked edges do not, so each path is compared against two single-`A` items at
 /// 100.25 and 152.75, which draw through the same path with no walk to get wrong.
 const WALK_TEXT: &str = "ABXA";

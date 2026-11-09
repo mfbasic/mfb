@@ -53,7 +53,7 @@ FUNC countRows(f AS fs::File) AS Integer
 END FUNC
 
 FUNC main() AS Nothing
-  LET rows AS Integer = toInt(os::getEnv("ROWS"))
+  LET rows AS Integer = toInteger(os::getEnv("ROWS"))
   LET text = makeCsv(rows)
   RES memory = fs::openData(text, "r")
   LET fromMemory AS Integer = countRows(memory)

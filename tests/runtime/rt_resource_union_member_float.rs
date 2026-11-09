@@ -74,7 +74,7 @@ fn prelude(data: &Path) -> String {
          \n\
          FUNC main AS Integer\n\
          \x20 MUT t AS Integer = 0\n\
-         \x20 FOR i = 1 TO toInt(os::getEnvOr(\"N\", \"10\"))\n\
+         \x20 FOR i = 1 TO toInteger(os::getEnvOr(\"N\", \"10\"))\n\
          \x20   t = t + once()\n\
          \x20 NEXT\n\
          \x20 io::print(toString(t))\n\

@@ -96,7 +96,7 @@ FUNC aliasing(n AS Integer) AS String
 END FUNC
 
 FUNC main() AS Nothing
-  LET n AS Integer = toInt(os::getEnv("N"))
+  LET n AS Integer = toInteger(os::getEnv("N"))
   io::print(field(n))
   io::print(nested(n))
   RES f AS fs::File STATE Rec = fs::open(os::getEnv("PROBE"), "read")

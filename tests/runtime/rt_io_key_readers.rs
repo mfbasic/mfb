@@ -105,7 +105,7 @@ FUNC main AS Integer
   LET b AS Scalar = io::readScalar()
   LET g AS String = io::readGrapheme()
   LET h AS String = io::readGrapheme()
-  io::print(toString(toInt(a)) & " " & toString(toInt(b)) & " [" & g & "] [" & h & "]")
+  io::print(toString(toInteger(a)) & " " & toString(toInteger(b)) & " [" & g & "] [" & h & "]")
   RETURN 0
 END FUNC
 "#,
