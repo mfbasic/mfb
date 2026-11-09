@@ -23,6 +23,10 @@ The same gate's man step failed `tls::localAddress#1` (`7-705-0008 Operation did
 at `src/main.mfb:6:14`, the 5000 ms `tls::connect("example.com", 443, 5000)`); the example has passed in every
 earlier gate.
 
+- A full test-accept with main's compiler (fbaaa75928) the same afternoon failed `rt-behavior/tls/tls-poll-rt`
+  (`7-707-0008` TLS handshake failed at `src/main.mfb:24:14`, `tls::connect("8.8.8.8", 443, 30000, "dns.google")`);
+  it passed in the staging gate an hour earlier. Same class.
+
 ## What is known
 
 - `tests/rt-behavior/http/http-tcp-transport-rt/src/main.mfb` fetches `http://example.com/` and
