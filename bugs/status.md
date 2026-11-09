@@ -60,6 +60,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   All but 1360 on main (1d97c5ff09; gate: artifact-gate all 0 diffs, man 1145 passed, test-accept 1801 ran with
   only bug-1304's live-remote fixtures failing, which main's compiler fails too). 1360 (ruled option (b)) landed
   after its own gate (5 proven Windows app goldens; the only other failures were bug-1304's live-remote fixtures).
+  Full suite at 1a7ea6ee6d: 415 binaries, one failure (the Windows term gate test still expected sync to
+  invalidate; corrected to the present at 2d585466a7).
 * **Phase 19 (bug-staging-38, list fixed 2026-11-08):** 977 -> 878 -> 879, 978 + 839, then LOW in table order 829,
   869, 871. Nothing else joins it.
 * Phase 20 (next): LOW rows in table order after 871 (865, 866, 867, ...), with 1390, 1391 and 1304 where they sit.
