@@ -99,7 +99,8 @@ pub(crate) fn lower_tls_connect_openssl(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before
     // getaddrinfo/socket exactly as tcp::connect does.
-    crate::codegen::os::socket::shared::emit_port_range_check(
+    crate::codegen::os::socket::shared::emit_endpoint_check(
+        HOST_OFFSET,
         PORT_OFFSET,
         &port_invalid,
         &mut instructions,

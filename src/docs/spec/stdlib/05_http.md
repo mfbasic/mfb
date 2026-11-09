@@ -81,7 +81,7 @@ the same name (matched case-insensitively):
 
 | Header           | Default                                    | Overridable | Notes |
 |------------------|--------------------------------------------|-------------|-------|
-| `Host`           | `url.host`, or `host:port` for a non-default port | yes  | default port is 443 for `https`, else 80 |
+| `Host`           | `url.host`, or `host:port` for a non-default port; a host containing `:` is bracketed (`[::1]:8080`), `toString(Url)`'s rule | yes  | default port is 443 for `https`, else 80 [[src/codegen/builtins/http/helper_host_header.rs:__http_hostHeader]] |
 | `User-Agent`     | `mfb-http/1`                               | yes         | |
 | `Accept`         | `*/*`                                      | yes         | |
 | `Connection`     | `close`                                    | no (forced) | always single-shot |

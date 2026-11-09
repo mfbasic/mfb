@@ -83,7 +83,8 @@ pub(crate) fn lower_tls_listen_openssl(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid (the `resolve_fail`
     // arm), refused before getaddrinfo/socket exactly as tcp::listen does.
-    crate::codegen::os::socket::shared::emit_port_range_check(
+    crate::codegen::os::socket::shared::emit_endpoint_check(
+        HOST_OFFSET,
         PORT_OFFSET,
         &resolve_fail,
         &mut instructions,

@@ -119,7 +119,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             params: vec![
                 Parameter {
                     name: "host",
-                    desc: "The local address to bind. An empty string or `\"0.0.0.0\"` binds all interfaces; any other value binds the matching local address.",
+                    desc: "The local address to bind. An empty string or `\"0.0.0.0\"` binds all interfaces; any other value binds the matching local address. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4.",
                     aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,

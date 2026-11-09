@@ -331,7 +331,7 @@ pub(crate) fn lower_tls_connect(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before any
     // resolver/socket/connection work exactly as tcp::connect does.
-    crate::codegen::os::socket::shared::emit_port_range_check(PORT, &port_invalid, &mut ins, &mut vregs);
+    crate::codegen::os::socket::shared::emit_endpoint_check(HOST, PORT, &port_invalid, &mut ins, &mut vregs);
     {
         // plan-73-D: reject a negative (non-sentinel) `timeoutMs` up front — before
         // getaddrinfo/socket. The omitted overload pads the unbounded sentinel
