@@ -30,7 +30,7 @@
         { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "identifier", "value": "name" }] }, "line": 19 }
         ]
       },
-      { "kind": "binding", "mutable": false, "name": "payload", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72" }, { "kind": "number", "value": "101" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "111" }] }, "line": 23 },
+      { "kind": "binding", "mutable": false, "name": "payload", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72b" }, { "kind": "number", "value": "101b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "111b" }] }, "line": 23 },
       { "kind": "binding", "mutable": false, "name": "text", "type": "String", "value": { "kind": "string", "value": "hello" }, "line": 24 },
       { "kind": "binding", "mutable": false, "name": "parts", "type": "List OF String", "value": { "kind": "list", "values": [{ "kind": "string", "value": "target" }, { "kind": "string", "value": "sub" }, { "kind": "string", "value": "leaf.txt" }] }, "line": 25 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "identifier", "value": "parts" }] }] }, "line": 28 },

@@ -5,6 +5,12 @@ $ mfb build -ast -ir tests/rt-behavior/money/money_operations
      | ^
 tests/rt-behavior/money/money_operations/src/main.mfb:27 warn[2-203-0109 MONEY_INEXACT_FLOAT_LITERAL]: scaling Money by a bare decimal literal uses inexact Float arithmetic
                scaling Money by a bare decimal literal uses inexact Float arithmetic; append `F` for exact fixed-point scaling, or `f` to confirm the Float is intentional.
+  24 |   ' scalar scaling (Integer, Fixed exact, Float inexact-but-rounded)
+  25 |   io::print(toString(a * 3))        ' 3.75
+  26 |   io::print(toString(9.99m * 1.08F, p5)) ' 10.79920
+     | ^
+tests/rt-behavior/money/money_operations/src/main.mfb:26 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1.08` is not exactly representable; it is stored as 1.08000000007450580596923828125.
 Wrote AST to tests/rt-behavior/money/money_operations/money_operations.ast
 Wrote IR to tests/rt-behavior/money/money_operations/money_operations.ir
 [exit 0]
@@ -15,6 +21,12 @@ $ mfb build tests/rt-behavior/money/money_operations
      | ^
 tests/rt-behavior/money/money_operations/src/main.mfb:27 warn[2-203-0109 MONEY_INEXACT_FLOAT_LITERAL]: scaling Money by a bare decimal literal uses inexact Float arithmetic
                scaling Money by a bare decimal literal uses inexact Float arithmetic; append `F` for exact fixed-point scaling, or `f` to confirm the Float is intentional.
+  24 |   ' scalar scaling (Integer, Fixed exact, Float inexact-but-rounded)
+  25 |   io::print(toString(a * 3))        ' 3.75
+  26 |   io::print(toString(9.99m * 1.08F, p5)) ' 10.79920
+     | ^
+tests/rt-behavior/money/money_operations/src/main.mfb:26 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1.08` is not exactly representable; it is stored as 1.08000000007450580596923828125.
 Wrote executable to tests/rt-behavior/money/money_operations/build/money_operations.out
 [exit 0]
 $ tests/rt-behavior/money/money_operations/build/money_operations.out

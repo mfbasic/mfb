@@ -1,8 +1,116 @@
 $ mfb build -ast -ir tests/rt-behavior/math/math_package_valid
+  11 | 
+  12 |   io::print(toString(math::pi, p))
+  13 |   io::print(toString(math::piFixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:13 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `3.141592653589793` is not exactly representable; it is stored as 3.14159265370108187198638916015625.
+  13 |   io::print(toString(math::piFixed, p))
+  14 |   io::print(toString(math::twoOverPi, p))
+  15 |   io::print(toString(math::twoOverPiFixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:15 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.6366197723675814` is not exactly representable; it is stored as 0.6366197722963988780975341796875.
+  15 |   io::print(toString(math::twoOverPiFixed, p))
+  16 |   io::print(toString(math::pi2, p))
+  17 |   io::print(toString(math::pi2Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:17 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1.5707963267948966` is not exactly representable; it is stored as 1.570796326734125614166259765625.
+  17 |   io::print(toString(math::pi2Fixed, p))
+  18 |   io::print(toString(math::pi4, p))
+  19 |   io::print(toString(math::pi4Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:19 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.7853981633974483` is not exactly representable; it is stored as 0.7853981633670628070831298828125.
+  19 |   io::print(toString(math::pi4Fixed, p))
+  20 |   io::print(toString(math::e, p))
+  21 |   io::print(toString(math::eFixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:21 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `2.718281828459045` is not exactly representable; it is stored as 2.71828182856552302837371826171875.
+  21 |   io::print(toString(math::eFixed, p))
+  22 |   io::print(toString(math::ln2, p))
+  23 |   io::print(toString(math::ln2Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:23 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.6931471805599453` is not exactly representable; it is stored as 0.69314718060195446014404296875.
+  23 |   io::print(toString(math::ln2Fixed, p))
+  24 |   io::print(toString(math::ln10, p))
+  25 |   io::print(toString(math::ln10Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:25 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `2.302585092994046` is not exactly representable; it is stored as 2.30258509307168424129486083984375.
+  53 |   io::print(toString(math::log10(100.0F), p))
+  54 |   io::print(toString(math::sin(math::pi), p))
+  55 |   io::print(toString(math::sin(math::piFixed), p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:55 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `3.141592653589793` is not exactly representable; it is stored as 3.14159265370108187198638916015625.
+  55 |   io::print(toString(math::sin(math::piFixed), p))
+  56 |   io::print(toString(math::cos(math::pi), p))
+  57 |   io::print(toString(math::cos(math::piFixed), p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:57 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `3.141592653589793` is not exactly representable; it is stored as 3.14159265370108187198638916015625.
 Wrote AST to tests/rt-behavior/math/math_package_valid/math_package_valid.ast
 Wrote IR to tests/rt-behavior/math/math_package_valid/math_package_valid.ir
 [exit 0]
 $ mfb build tests/rt-behavior/math/math_package_valid
+  11 | 
+  12 |   io::print(toString(math::pi, p))
+  13 |   io::print(toString(math::piFixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:13 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `3.141592653589793` is not exactly representable; it is stored as 3.14159265370108187198638916015625.
+  13 |   io::print(toString(math::piFixed, p))
+  14 |   io::print(toString(math::twoOverPi, p))
+  15 |   io::print(toString(math::twoOverPiFixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:15 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.6366197723675814` is not exactly representable; it is stored as 0.6366197722963988780975341796875.
+  15 |   io::print(toString(math::twoOverPiFixed, p))
+  16 |   io::print(toString(math::pi2, p))
+  17 |   io::print(toString(math::pi2Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:17 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1.5707963267948966` is not exactly representable; it is stored as 1.570796326734125614166259765625.
+  17 |   io::print(toString(math::pi2Fixed, p))
+  18 |   io::print(toString(math::pi4, p))
+  19 |   io::print(toString(math::pi4Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:19 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.7853981633974483` is not exactly representable; it is stored as 0.7853981633670628070831298828125.
+  19 |   io::print(toString(math::pi4Fixed, p))
+  20 |   io::print(toString(math::e, p))
+  21 |   io::print(toString(math::eFixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:21 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `2.718281828459045` is not exactly representable; it is stored as 2.71828182856552302837371826171875.
+  21 |   io::print(toString(math::eFixed, p))
+  22 |   io::print(toString(math::ln2, p))
+  23 |   io::print(toString(math::ln2Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:23 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.6931471805599453` is not exactly representable; it is stored as 0.69314718060195446014404296875.
+  23 |   io::print(toString(math::ln2Fixed, p))
+  24 |   io::print(toString(math::ln10, p))
+  25 |   io::print(toString(math::ln10Fixed, p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:25 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `2.302585092994046` is not exactly representable; it is stored as 2.30258509307168424129486083984375.
+  53 |   io::print(toString(math::log10(100.0F), p))
+  54 |   io::print(toString(math::sin(math::pi), p))
+  55 |   io::print(toString(math::sin(math::piFixed), p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:55 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `3.141592653589793` is not exactly representable; it is stored as 3.14159265370108187198638916015625.
+  55 |   io::print(toString(math::sin(math::piFixed), p))
+  56 |   io::print(toString(math::cos(math::pi), p))
+  57 |   io::print(toString(math::cos(math::piFixed), p))
+     | ^
+tests/rt-behavior/math/math_package_valid/src/main.mfb:57 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `3.141592653589793` is not exactly representable; it is stored as 3.14159265370108187198638916015625.
 Wrote executable to tests/rt-behavior/math/math_package_valid/build/math_package_valid.out
 [exit 0]
 $ tests/rt-behavior/math/math_package_valid/build/math_package_valid.out

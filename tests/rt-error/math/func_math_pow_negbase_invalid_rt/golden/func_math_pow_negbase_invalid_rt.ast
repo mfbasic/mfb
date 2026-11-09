@@ -18,7 +18,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "number", "value": "4" }, "line": 7 },
+      { "kind": "binding", "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "number", "value": "4" }, "line": 7 },
       { "kind": "binding", "mutable": false, "name": "nb", "type": "Float", "value": { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0.0" }, "right": { "kind": "number", "value": "2.0" } }, "line": 8 },
       { "kind": "binding", "mutable": false, "name": "frac", "type": "Float", "value": { "kind": "number", "value": "0.5" }, "line": 9 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.pow", "arguments": [{ "kind": "identifier", "value": "nb" }, { "kind": "identifier", "value": "frac" }] }, { "kind": "identifier", "value": "p" }] }] }, "line": 10 },

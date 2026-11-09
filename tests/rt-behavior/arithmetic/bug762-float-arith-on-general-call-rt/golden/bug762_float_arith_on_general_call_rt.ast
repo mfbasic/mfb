@@ -46,7 +46,7 @@
       ],
       "returnType": "Nothing",
       "body": [
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "half", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "5" }, { "kind": "number", "value": "7" }] }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "6" }] }] }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "half", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "5" }, { "kind": "number", "value": "7" }] }] }, { "kind": "number", "value": "6" }] }] }, "line": 21 },
       { "kind": "binding", "mutable": false, "name": "r", "type": "Float", "value": {
         "kind": "trapped",
         "binding": "e",

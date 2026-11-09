@@ -82,9 +82,9 @@
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 11, "mutable": true, "name": "$trap_failed6", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 11, "mutable": true, "name": "$trap_err7", "type": "Error", "value": null },
-    { "op": "bind", "line": 11, "mutable": true, "name": "$trap_val5", "type": "String", "value": null },
+    { "op": "bind", "line": 11, "mutable": true, "name": "$trap_failed4", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 11, "mutable": true, "name": "$trap_err5", "type": "Error", "value": null },
+    { "op": "bind", "line": 11, "mutable": true, "name": "$trap_val3", "type": "String", "value": null },
     { "op": "bind", "line": 11, "mutable": false, "name": "$trap_res1", "type": "#Result OF Fixed", "value": { "kind": "checked", "type": "Fixed", "value": { "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "local", "name": "x" }, "right": { "kind": "const", "type": "Fixed", "value": "0.00000000023283064365386962890625" } } } },
     {
       "op": "if",
@@ -92,50 +92,37 @@
       "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res1" } },
       "then": [
       { "op": "bind", "line": 11, "mutable": false, "name": "$trap_arg0", "type": "Fixed", "value": { "kind": "resultValue", "type": "Fixed", "value": { "kind": "local", "name": "$trap_res1" } } },
-      { "op": "bind", "line": 11, "mutable": false, "name": "$trap_res3", "type": "#Result OF Byte", "value": { "kind": "callResult", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "12" }] } },
+      { "op": "bind", "line": 11, "mutable": false, "name": "$trap_res2", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg0" }, { "kind": "const", "type": "Integer", "value": "12" }] } },
       {
         "op": "if",
         "line": 11,
-        "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res3" } },
+        "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res2" } },
         "then": [
-        { "op": "bind", "line": 11, "mutable": false, "name": "$trap_arg2", "type": "Byte", "value": { "kind": "resultValue", "type": "Byte", "value": { "kind": "local", "name": "$trap_res3" } } },
-        { "op": "bind", "line": 11, "mutable": false, "name": "$trap_res4", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg0" }, { "kind": "local", "name": "$trap_arg2" }] } },
-        {
-          "op": "if",
-          "line": 11,
-          "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res4" } },
-          "then": [
-          { "op": "assign", "line": 11, "name": "$trap_val5", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res4" } } }
-          ],
-          "else": [
-          { "op": "assign", "line": 11, "name": "$trap_failed6", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-          { "op": "assign", "line": 11, "name": "$trap_err7", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res4" } } }
-          ]
-        }
+        { "op": "assign", "line": 11, "name": "$trap_val3", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res2" } } }
         ],
         "else": [
-        { "op": "assign", "line": 11, "name": "$trap_failed6", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-        { "op": "assign", "line": 11, "name": "$trap_err7", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res3" } } }
+        { "op": "assign", "line": 11, "name": "$trap_failed4", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+        { "op": "assign", "line": 11, "name": "$trap_err5", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res2" } } }
         ]
       }
       ],
       "else": [
-      { "op": "assign", "line": 11, "name": "$trap_failed6", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-      { "op": "assign", "line": 11, "name": "$trap_err7", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res1" } } }
+      { "op": "assign", "line": 11, "name": "$trap_failed4", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+      { "op": "assign", "line": 11, "name": "$trap_err5", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res1" } } }
       ]
     },
     {
       "op": "if",
       "line": 11,
-      "condition": { "kind": "local", "name": "$trap_failed6" },
+      "condition": { "kind": "local", "name": "$trap_failed4" },
       "then": [
-      { "op": "bind", "line": 11, "mutable": false, "name": "e", "type": "Error", "value": { "kind": "local", "name": "$trap_err7" } },
-      { "op": "assign", "line": 12, "name": "$trap_val5", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "ERR:" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }] } } }
+      { "op": "bind", "line": 11, "mutable": false, "name": "e", "type": "Error", "value": { "kind": "local", "name": "$trap_err5" } },
+      { "op": "assign", "line": 12, "name": "$trap_val3", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "ERR:" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }] } } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 11, "mutable": false, "name": "r", "type": "String", "value": { "kind": "local", "name": "$trap_val5" } },
+    { "op": "bind", "line": 11, "mutable": false, "name": "r", "type": "String", "value": { "kind": "local", "name": "$trap_val3" } },
     { "op": "return", "line": 14, "value": { "kind": "local", "name": "r" } }
     ]
   },
@@ -149,60 +136,47 @@
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 18, "mutable": true, "name": "$trap_failed14", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 18, "mutable": true, "name": "$trap_err15", "type": "Error", "value": null },
-    { "op": "bind", "line": 18, "mutable": true, "name": "$trap_val13", "type": "String", "value": null },
-    { "op": "bind", "line": 18, "mutable": false, "name": "$trap_res9", "type": "#Result OF Fixed", "value": { "kind": "checked", "type": "Fixed", "value": { "kind": "binary", "type": "Fixed", "op": "-", "left": { "kind": "local", "name": "x" }, "right": { "kind": "const", "type": "Fixed", "value": "0.00000000023283064365386962890625" } } } },
+    { "op": "bind", "line": 18, "mutable": true, "name": "$trap_failed10", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 18, "mutable": true, "name": "$trap_err11", "type": "Error", "value": null },
+    { "op": "bind", "line": 18, "mutable": true, "name": "$trap_val9", "type": "String", "value": null },
+    { "op": "bind", "line": 18, "mutable": false, "name": "$trap_res7", "type": "#Result OF Fixed", "value": { "kind": "checked", "type": "Fixed", "value": { "kind": "binary", "type": "Fixed", "op": "-", "left": { "kind": "local", "name": "x" }, "right": { "kind": "const", "type": "Fixed", "value": "0.00000000023283064365386962890625" } } } },
     {
       "op": "if",
       "line": 18,
-      "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res9" } },
+      "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res7" } },
       "then": [
-      { "op": "bind", "line": 18, "mutable": false, "name": "$trap_arg8", "type": "Fixed", "value": { "kind": "resultValue", "type": "Fixed", "value": { "kind": "local", "name": "$trap_res9" } } },
-      { "op": "bind", "line": 18, "mutable": false, "name": "$trap_res11", "type": "#Result OF Byte", "value": { "kind": "callResult", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "12" }] } },
+      { "op": "bind", "line": 18, "mutable": false, "name": "$trap_arg6", "type": "Fixed", "value": { "kind": "resultValue", "type": "Fixed", "value": { "kind": "local", "name": "$trap_res7" } } },
+      { "op": "bind", "line": 18, "mutable": false, "name": "$trap_res8", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg6" }, { "kind": "const", "type": "Integer", "value": "12" }] } },
       {
         "op": "if",
         "line": 18,
-        "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res11" } },
+        "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res8" } },
         "then": [
-        { "op": "bind", "line": 18, "mutable": false, "name": "$trap_arg10", "type": "Byte", "value": { "kind": "resultValue", "type": "Byte", "value": { "kind": "local", "name": "$trap_res11" } } },
-        { "op": "bind", "line": 18, "mutable": false, "name": "$trap_res12", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg8" }, { "kind": "local", "name": "$trap_arg10" }] } },
-        {
-          "op": "if",
-          "line": 18,
-          "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res12" } },
-          "then": [
-          { "op": "assign", "line": 18, "name": "$trap_val13", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res12" } } }
-          ],
-          "else": [
-          { "op": "assign", "line": 18, "name": "$trap_failed14", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-          { "op": "assign", "line": 18, "name": "$trap_err15", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res12" } } }
-          ]
-        }
+        { "op": "assign", "line": 18, "name": "$trap_val9", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res8" } } }
         ],
         "else": [
-        { "op": "assign", "line": 18, "name": "$trap_failed14", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-        { "op": "assign", "line": 18, "name": "$trap_err15", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res11" } } }
+        { "op": "assign", "line": 18, "name": "$trap_failed10", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+        { "op": "assign", "line": 18, "name": "$trap_err11", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res8" } } }
         ]
       }
       ],
       "else": [
-      { "op": "assign", "line": 18, "name": "$trap_failed14", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-      { "op": "assign", "line": 18, "name": "$trap_err15", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res9" } } }
+      { "op": "assign", "line": 18, "name": "$trap_failed10", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+      { "op": "assign", "line": 18, "name": "$trap_err11", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res7" } } }
       ]
     },
     {
       "op": "if",
       "line": 18,
-      "condition": { "kind": "local", "name": "$trap_failed14" },
+      "condition": { "kind": "local", "name": "$trap_failed10" },
       "then": [
-      { "op": "bind", "line": 18, "mutable": false, "name": "e", "type": "Error", "value": { "kind": "local", "name": "$trap_err15" } },
-      { "op": "assign", "line": 19, "name": "$trap_val13", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "ERR:" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }] } } }
+      { "op": "bind", "line": 18, "mutable": false, "name": "e", "type": "Error", "value": { "kind": "local", "name": "$trap_err11" } },
+      { "op": "assign", "line": 19, "name": "$trap_val9", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "ERR:" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }] } } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 18, "mutable": false, "name": "r", "type": "String", "value": { "kind": "local", "name": "$trap_val13" } },
+    { "op": "bind", "line": 18, "mutable": false, "name": "r", "type": "String", "value": { "kind": "local", "name": "$trap_val9" } },
     { "op": "return", "line": 21, "value": { "kind": "local", "name": "r" } }
     ]
   },
@@ -224,13 +198,13 @@
     { "op": "bind", "line": 32, "mutable": false, "name": "negMax", "type": "Fixed", "value": { "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "const", "type": "Fixed", "value": "2147483647.99999999976716935634613037109375" } } },
     { "op": "bind", "line": 34, "mutable": false, "name": "tie", "type": "Fixed", "value": { "kind": "const", "type": "Fixed", "value": "0.000000000116415321826934814453125" } },
     { "op": "bind", "line": 35, "mutable": false, "name": "tiny", "type": "Fixed", "value": { "kind": "const", "type": "Fixed", "value": "1e-1000000000" } },
-    { "op": "eval", "line": 37, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "maximum" }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "12" }] }] } }] } },
+    { "op": "eval", "line": 37, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "maximum" }, { "kind": "const", "type": "Integer", "value": "12" }] } }] } },
     { "op": "eval", "line": 38, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "maximum + quantum " }, "right": { "kind": "call", "type": "String", "target": "plusQuantum", "args": [{ "kind": "local", "name": "maximum" }] } }] } },
     { "op": "eval", "line": 39, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "maximum - quantum < maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Fixed", "op": "-", "left": { "kind": "local", "name": "maximum" }, "right": { "kind": "const", "type": "Fixed", "value": "0.00000000023283064365386962890625" } }, "right": { "kind": "local", "name": "maximum" } }] } }] } },
     { "op": "eval", "line": 40, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "annotated = maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "annotated" }, "right": { "kind": "local", "name": "maximum" } }] } }] } },
     { "op": "eval", "line": 41, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "scientific = maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "scientific" }, "right": { "kind": "local", "name": "maximum" } }] } }] } },
     { "op": "eval", "line": 42, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "belowTie = maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "belowTie" }, "right": { "kind": "local", "name": "maximum" } }] } }] } },
-    { "op": "eval", "line": 43, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "minimum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "minimum" }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "const", "type": "Integer", "value": "12" }] }] } }] } },
+    { "op": "eval", "line": 43, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "minimum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "minimum" }, { "kind": "const", "type": "Integer", "value": "12" }] } }] } },
     { "op": "eval", "line": 44, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "minimum - quantum " }, "right": { "kind": "call", "type": "String", "target": "minusQuantum", "args": [{ "kind": "local", "name": "minimum" }] } }] } },
     { "op": "eval", "line": 45, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "belowMinTie = minimum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "belowMinTie" }, "right": { "kind": "local", "name": "minimum" } }] } }] } },
     { "op": "eval", "line": 46, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "negMax = -maximum " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "negMax" }, "right": { "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "local", "name": "maximum" } } }] } }] } },

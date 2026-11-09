@@ -83,7 +83,7 @@
     ],
     "returns": "String",
     "body": [
-    { "op": "return", "line": 10, "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "x" }, { "kind": "call", "type": "Byte", "target": "toByte", "args": [{ "kind": "local", "name": "places" }] }] } }
+    { "op": "return", "line": 10, "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "x" }, { "kind": "local", "name": "places" }] } }
     ]
   },
   {

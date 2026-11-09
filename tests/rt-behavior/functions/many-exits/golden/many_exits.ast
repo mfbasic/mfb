@@ -154,7 +154,7 @@
         "else": [
         ]
       },
-      { "kind": "binding", "mutable": false, "name": "small", "type": "Byte", "value": { "kind": "number", "value": "250" }, "line": 50 },
+      { "kind": "binding", "mutable": false, "name": "small", "type": "Byte", "value": { "kind": "number", "value": "250b" }, "line": 50 },
       { "kind": "binding", "mutable": false, "name": "more", "type": "Byte", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "small" }, "right": { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "2" } }] } }, "line": 51 },
       { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "more" }] }, "line": 52 }
       ]

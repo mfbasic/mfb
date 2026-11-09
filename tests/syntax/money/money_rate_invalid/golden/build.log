@@ -107,10 +107,28 @@ tests/syntax/money/money_rate_invalid/src/main.mfb:16 error[2-203-0022 TYPE_CALL
      | ^
 tests/syntax/money/money_rate_invalid/src/main.mfb:16 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `j` does not have a known type.
+   5 | FUNC main() AS Integer
+   6 |   LET a = money::toRate(0.842)                    ' no Float overload
+   7 |   LET b = money::toRate(0.842F)                   ' no Fixed overload
+     | ^
+tests/syntax/money/money_rate_invalid/src/main.mfb:7 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.842` is not exactly representable; it is stored as 0.84199999994598329067230224609375.
    8 |   LET c = money::toRate()                         ' arity (needs 1 arg)
    9 |   LET d = money::toRate("1", "2")                 ' arity (needs 1 arg)
   10 |   LET e = money::Rate[scaled := "1"]              ' scaled is an Integer
      | ^
 tests/syntax/money/money_rate_invalid/src/main.mfb:10 error[2-203-0023 TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH]: constructor argument type does not match field type
                Argument 1 for `money.Rate` has type String, expected Integer for field `scaled`.
+  10 |   LET e = money::Rate[scaled := "1"]              ' scaled is an Integer
+  11 |   LET r AS money::Rate = money::toRate("1")
+  12 |   LET f = money::convert(1m, 1.0842F, r)          ' convert takes Rate, not Fixed
+     | ^
+tests/syntax/money/money_rate_invalid/src/main.mfb:12 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1.0842` is not exactly representable; it is stored as 1.0841999999247491359710693359375.
+  13 |   LET g = money::convert(1m, r)                   ' convert arity (needs 3 args)
+  14 |   LET h = money::convert(1, r, r)                 ' convert wants Money first
+  15 |   LET i = money::scale(1m, 0.07F)                 ' scale takes Rate, not Fixed
+     | ^
+tests/syntax/money/money_rate_invalid/src/main.mfb:15 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.07` is not exactly representable; it is stored as 0.07000000006519258022308349609375.
 [exit 1]

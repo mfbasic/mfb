@@ -182,7 +182,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "128" }] }, "line": 69 },
+      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "128b" }] }, "line": 69 },
       { "kind": "binding", "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "callee": "encoding.sleb128Decode", "arguments": [{ "kind": "identifier", "value": "truncated" }] }, "line": 70 },
       { "kind": "return", "value": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "sleb128Decode" }, { "kind": "number", "value": "0" }] }, "line": 71 }
       ],
@@ -204,7 +204,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "128" }] }, "line": 78 },
+      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "128b" }] }, "line": 78 },
       { "kind": "binding", "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "callee": "encoding.uleb128Decode", "arguments": [{ "kind": "identifier", "value": "truncated" }] }, "line": 79 },
       { "kind": "return", "value": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "uleb128Decode" }, { "kind": "number", "value": "0" }] }, "line": 80 }
       ],
@@ -291,7 +291,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "invalid", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "255" }] }, "line": 113 },
+      { "kind": "binding", "mutable": false, "name": "invalid", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "255b" }] }, "line": 113 },
       { "kind": "binding", "mutable": false, "name": "v", "type": "String", "value": { "kind": "call", "callee": "encoding.utf8Decode", "arguments": [{ "kind": "identifier", "value": "invalid" }] }, "line": 114 },
       { "kind": "return", "value": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "utf8Decode(List OF Byte)" }, { "kind": "number", "value": "0" }] }, "line": 115 }
       ],
@@ -335,7 +335,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "128" }] }, "line": 131 },
+      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "128b" }] }, "line": 131 },
       { "kind": "binding", "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "call", "callee": "encoding.varintDecode", "arguments": [{ "kind": "identifier", "value": "truncated" }] }, "line": 132 },
       { "kind": "return", "value": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "varintDecode" }, { "kind": "number", "value": "0" }] }, "line": 133 }
       ],

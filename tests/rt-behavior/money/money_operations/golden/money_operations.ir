@@ -100,7 +100,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 9, "mutable": false, "name": "p5", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "5" } },
+    { "op": "bind", "line": 9, "mutable": false, "name": "p5", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "5" } },
     { "op": "bind", "line": 10, "mutable": false, "name": "a", "type": "Money", "value": { "kind": "const", "type": "Money", "value": "1.25" } },
     { "op": "bind", "line": 11, "mutable": false, "name": "b", "type": "Money", "value": { "kind": "const", "type": "Money", "value": "2.50" } },
     { "op": "bind", "line": 12, "mutable": false, "name": "neg", "type": "Money", "value": { "kind": "unary", "type": "Money", "op": "-", "operand": { "kind": "const", "type": "Money", "value": "1.25" } } },

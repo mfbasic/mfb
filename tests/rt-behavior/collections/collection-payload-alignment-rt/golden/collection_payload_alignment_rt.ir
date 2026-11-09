@@ -81,7 +81,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 11, "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "1" } },
+    { "op": "bind", "line": 11, "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
     { "op": "bind", "line": 14, "mutable": false, "name": "si", "type": "Map OF String TO Integer", "value": { "kind": "map", "type": "Map OF String TO Integer", "entries": [{ "key": { "kind": "const", "type": "String", "value": "a" }, "value": { "kind": "const", "type": "Integer", "value": "1" } }, { "key": { "kind": "const", "type": "String", "value": "bb" }, "value": { "kind": "const", "type": "Integer", "value": "22" } }, { "key": { "kind": "const", "type": "String", "value": "ccc" }, "value": { "kind": "const", "type": "Integer", "value": "333" } }] } },
     {
       "op": "forEach",

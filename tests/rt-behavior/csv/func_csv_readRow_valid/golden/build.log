@@ -9,7 +9,7 @@ $ tests/rt-behavior/csv/func_csv_readRow_valid/build/func_csv_readRow_valid.out
 0 [h1][h2]
 1 [multi<CR><LF>line][x]
 2 [q"t][]
-3 []
+3 
 4 [last][end]
 at end raised 77020003
 dialect [x][y;z][w]

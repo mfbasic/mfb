@@ -21,7 +21,7 @@
       "returnType": "Integer",
       "body": [
       { "kind": "expression", "expression": { "kind": "call", "callee": "tls.write", "arguments": [{ "kind": "identifier", "value": "c" }, { "kind": "string", "value": "GET / HTTP/1.0\r\n\r\n" }] }, "line": 8 },
-      { "kind": "binding", "mutable": false, "name": "payload", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 9 },
+      { "kind": "binding", "mutable": false, "name": "payload", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1b" }, { "kind": "number", "value": "2b" }, { "kind": "number", "value": "3b" }] }, "line": 9 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "tls.write", "arguments": [{ "kind": "identifier", "value": "c" }, { "kind": "identifier", "value": "payload" }] }, "line": 10 },
       { "kind": "binding", "mutable": false, "name": "text", "type": null, "value": { "kind": "call", "callee": "encoding.utf8Decode", "arguments": [{ "kind": "call", "callee": "tls.read", "arguments": [{ "kind": "identifier", "value": "c" }, { "kind": "number", "value": "16" }] }] }, "line": 11 },
       { "kind": "binding", "mutable": false, "name": "bytes", "type": null, "value": { "kind": "call", "callee": "tls.read", "arguments": [{ "kind": "identifier", "value": "c" }, { "kind": "number", "value": "16" }] }, "line": 12 },

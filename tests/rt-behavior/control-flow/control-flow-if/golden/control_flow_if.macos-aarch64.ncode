@@ -621,7 +621,7 @@
     { "op": "mov", "dst": "x8", "src": "x1" },
     { "op": "adds", "dst": "x9", "lhs": "x21", "rhs": "x8" },
     { "op": "b.vs", "target": "overflow_15" },
-    { "op": "mov_imm", "dst": "x8", "type": "Byte", "value": "2" },
+    { "op": "mov_imm", "dst": "x8", "type": "Integer", "value": "2" },
     { "op": "mov", "dst": "x0", "src": "x9" },
     { "op": "mov_imm", "dst": "x1", "type": "Integer", "value": "1" },
     { "op": "bl", "target": "_mfb_rt_int_to_string" },

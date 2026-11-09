@@ -180,7 +180,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 10, "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "4" } },
+    { "op": "bind", "line": 10, "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "4" } },
     { "op": "bind", "line": 13, "mutable": false, "name": "xs", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [{ "kind": "const", "type": "Float", "value": "1.5" }, { "kind": "const", "type": "Float", "value": "2.25" }] } },
     { "op": "eval", "line": 14, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Float", "target": "collections.sum", "args": [{ "kind": "local", "name": "xs" }] }, { "kind": "local", "name": "p" }] }] } },
     { "op": "bind", "line": 15, "mutable": false, "name": "v", "type": "vector.Float3", "value": { "kind": "constructor", "type": "vector.Float3", "args": [{ "kind": "const", "type": "Float", "value": "1.0" }, { "kind": "const", "type": "Float", "value": "2.0" }, { "kind": "const", "type": "Float", "value": "3.0" }] } },

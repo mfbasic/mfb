@@ -123,7 +123,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 15, "mutable": false, "name": "p5", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "5" } },
+    { "op": "bind", "line": 15, "mutable": false, "name": "p5", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "5" } },
     { "op": "eval", "line": 16, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "modeName", "args": [{ "kind": "call", "type": "money.Rounding", "target": "money.getRounding", "args": [] }] }] } },
     { "op": "eval", "line": 17, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Money", "target": "money.round", "args": [{ "kind": "const", "type": "Money", "value": "0.125" }, { "kind": "const", "type": "Integer", "value": "2" }] }] }] } },
     { "op": "eval", "line": 18, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Money", "target": "money.round", "args": [{ "kind": "unary", "type": "Money", "op": "-", "operand": { "kind": "const", "type": "Money", "value": "0.125" } }, { "kind": "const", "type": "Integer", "value": "2" }] }] }] } },

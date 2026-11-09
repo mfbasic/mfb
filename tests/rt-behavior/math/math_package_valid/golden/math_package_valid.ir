@@ -81,7 +81,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 5, "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "6" } },
+    { "op": "bind", "line": 5, "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "6" } },
     { "op": "bind", "line": 6, "mutable": false, "name": "f1", "type": "Fixed", "value": { "kind": "const", "type": "Fixed", "value": "1.50" } },
     { "op": "bind", "line": 7, "mutable": false, "name": "f2", "type": "Fixed", "value": { "kind": "const", "type": "Fixed", "value": "2.00" } },
     { "op": "bind", "line": 8, "mutable": false, "name": "fixedNeg", "type": "Fixed", "value": { "kind": "binary", "type": "Fixed", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "0" }, "right": { "kind": "const", "type": "Fixed", "value": "4.75" } } },

@@ -17,7 +17,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "number", "value": "4" }, "line": 4 },
+      { "kind": "binding", "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "number", "value": "4" }, "line": 4 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "2.0" }, "right": { "kind": "number", "value": "3.0" } }, "right": { "kind": "number", "value": "4.0" } }, { "kind": "identifier", "value": "p" }] }] }, "line": 7 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "-", "left": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "2.0" }, "right": { "kind": "number", "value": "3.0" } }, "right": { "kind": "number", "value": "4.0" } }, { "kind": "identifier", "value": "p" }] }] }, "line": 8 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "10.0" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "2.0" }, "right": { "kind": "number", "value": "3.0" } } }, { "kind": "identifier", "value": "p" }] }] }, "line": 9 },

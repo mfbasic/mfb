@@ -94,7 +94,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 21, "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "4" } },
+    { "op": "bind", "line": 21, "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "4" } },
     { "op": "bind", "line": 22, "mutable": false, "name": "pz", "type": "Float", "value": { "kind": "const", "type": "Float", "value": "0.0" } },
     { "op": "bind", "line": 23, "mutable": false, "name": "nz", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "const", "type": "Float", "value": "0.0" }, "right": { "kind": "binary", "type": "Float", "op": "-", "left": { "kind": "const", "type": "Float", "value": "0.0" }, "right": { "kind": "const", "type": "Float", "value": "1.0" } } } },
     { "op": "bind", "line": 26, "mutable": false, "name": "aMin", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [{ "kind": "local", "name": "pz" }, { "kind": "const", "type": "Float", "value": "9.0" }, { "kind": "local", "name": "pz" }] } },

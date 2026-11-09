@@ -20,8 +20,8 @@
       "body": [
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.createDirectories", "arguments": [{ "kind": "string", "value": "target/func_fs_writeBytesAtomic_valid" }] }, "line": 5 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeText", "arguments": [{ "kind": "string", "value": "target/func_fs_writeBytesAtomic_valid/data.bin.mfb-tmp" }, { "kind": "string", "value": "sentinel" }] }, "line": 6 },
-      { "kind": "binding", "mutable": false, "name": "first", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 7 },
-      { "kind": "binding", "mutable": false, "name": "second", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72" }, { "kind": "number", "value": "105" }] }, "line": 8 },
+      { "kind": "binding", "mutable": false, "name": "first", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1b" }, { "kind": "number", "value": "2b" }, { "kind": "number", "value": "3b" }] }, "line": 7 },
+      { "kind": "binding", "mutable": false, "name": "second", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72b" }, { "kind": "number", "value": "105b" }] }, "line": 8 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeBytesAtomic", "arguments": [{ "kind": "string", "value": "target/func_fs_writeBytesAtomic_valid/data.bin" }, { "kind": "identifier", "value": "first" }] }, "line": 9 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeBytesAtomic", "arguments": [{ "kind": "string", "value": "target/func_fs_writeBytesAtomic_valid/data.bin" }, { "kind": "identifier", "value": "second" }] }, "line": 10 },
       { "kind": "binding", "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "callee": "fs.readBytes", "arguments": [{ "kind": "string", "value": "target/func_fs_writeBytesAtomic_valid/data.bin" }] }, "line": 11 },

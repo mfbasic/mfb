@@ -33,7 +33,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "p", "type": "Byte", "value": { "kind": "number", "value": "4" }, "line": 21 },
+      { "kind": "binding", "mutable": false, "name": "p", "type": "Integer", "value": { "kind": "number", "value": "4" }, "line": 21 },
       { "kind": "binding", "mutable": false, "name": "pz", "type": "Float", "value": { "kind": "number", "value": "0.0" }, "line": 22 },
       { "kind": "binding", "mutable": false, "name": "nz", "type": "Float", "value": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "0.0" }, "right": { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0.0" }, "right": { "kind": "number", "value": "1.0" } } }, "line": 23 },
       { "kind": "binding", "mutable": false, "name": "aMin", "type": "List OF Float", "value": { "kind": "list", "values": [{ "kind": "identifier", "value": "pz" }, { "kind": "number", "value": "9.0" }, { "kind": "identifier", "value": "pz" }] }, "line": 26 },

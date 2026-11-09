@@ -19,8 +19,8 @@
       "returnType": "Integer",
       "body": [
       { "kind": "binding", "mutable": false, "name": "path", "type": "String", "value": { "kind": "string", "value": "target/func_fs_writeBytes_valid.txt" }, "line": 5 },
-      { "kind": "binding", "mutable": false, "name": "first", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "79" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "100" }] }, "line": 6 },
-      { "kind": "binding", "mutable": false, "name": "second", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72" }, { "kind": "number", "value": "101" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "111" }] }, "line": 7 },
+      { "kind": "binding", "mutable": false, "name": "first", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "79b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "100b" }] }, "line": 6 },
+      { "kind": "binding", "mutable": false, "name": "second", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72b" }, { "kind": "number", "value": "101b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "111b" }] }, "line": 7 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeBytes", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "identifier", "value": "first" }] }, "line": 8 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeBytes", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "identifier", "value": "second" }] }, "line": 9 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "fs.readText", "arguments": [{ "kind": "identifier", "value": "path" }] }] }, "line": 10 },

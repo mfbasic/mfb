@@ -16,8 +16,8 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "x", "type": "Byte", "value": { "kind": "number", "value": "10" }, "line": 2 },
-      { "kind": "binding", "mutable": false, "name": "y", "type": "Byte", "value": { "kind": "number", "value": "20" }, "line": 3 },
+      { "kind": "binding", "mutable": false, "name": "x", "type": "Byte", "value": { "kind": "number", "value": "10b" }, "line": 2 },
+      { "kind": "binding", "mutable": false, "name": "y", "type": "Byte", "value": { "kind": "number", "value": "20b" }, "line": 3 },
       { "kind": "expression", "expression": { "kind": "binary", "operator": "-", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "identifier", "value": "y" } }, "line": 4 },
       { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 5 }
       ]

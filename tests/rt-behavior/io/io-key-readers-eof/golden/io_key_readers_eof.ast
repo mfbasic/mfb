@@ -207,7 +207,7 @@
         "expression": { "kind": "call", "callee": "io.readRaw", "arguments": [] },
         "handler": [
         { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "readRaw() " }, "right": { "kind": "call", "callee": "outcome", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 67 },
-        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 68 }
+        { "kind": "recover", "value": { "kind": "number", "value": "0b" }, "line": 68 }
         ]
       }, "line": 66 },
       {

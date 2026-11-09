@@ -42,7 +42,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "p5", "type": "Byte", "value": { "kind": "number", "value": "5" }, "line": 15 },
+      { "kind": "binding", "mutable": false, "name": "p5", "type": "Integer", "value": { "kind": "number", "value": "5" }, "line": 15 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "modeName", "arguments": [{ "kind": "call", "callee": "money.getRounding", "arguments": [] }] }] }, "line": 16 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "money.round", "arguments": [{ "kind": "number", "value": "0.125m" }, { "kind": "number", "value": "2" }] }] }] }, "line": 17 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "money.round", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "0.125m" } }, { "kind": "number", "value": "2" }] }] }] }, "line": 18 },

@@ -32,7 +32,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "overlong", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "192" }, { "kind": "number", "value": "128" }] }, "line": 21 },
+      { "kind": "binding", "mutable": false, "name": "overlong", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "192b" }, { "kind": "number", "value": "128b" }] }, "line": 21 },
       { "kind": "expression", "expression": {
         "kind": "trapped",
         "binding": "e",
@@ -43,7 +43,7 @@
         { "kind": "recover", "value": null, "line": 24 }
         ]
       }, "line": 22 },
-      { "kind": "binding", "mutable": false, "name": "surrogate", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "237" }, { "kind": "number", "value": "160" }, { "kind": "number", "value": "128" }] }, "line": 26 },
+      { "kind": "binding", "mutable": false, "name": "surrogate", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "237b" }, { "kind": "number", "value": "160b" }, { "kind": "number", "value": "128b" }] }, "line": 26 },
       { "kind": "expression", "expression": {
         "kind": "trapped",
         "binding": "e",
@@ -54,7 +54,7 @@
         { "kind": "recover", "value": null, "line": 29 }
         ]
       }, "line": 27 },
-      { "kind": "binding", "mutable": false, "name": "tooBig", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "244" }, { "kind": "number", "value": "144" }, { "kind": "number", "value": "128" }, { "kind": "number", "value": "128" }] }, "line": 31 },
+      { "kind": "binding", "mutable": false, "name": "tooBig", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "244b" }, { "kind": "number", "value": "144b" }, { "kind": "number", "value": "128b" }, { "kind": "number", "value": "128b" }] }, "line": 31 },
       { "kind": "expression", "expression": {
         "kind": "trapped",
         "binding": "e",
@@ -65,7 +65,7 @@
         { "kind": "recover", "value": null, "line": 34 }
         ]
       }, "line": 32 },
-      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "226" }, { "kind": "number", "value": "130" }] }, "line": 36 },
+      { "kind": "binding", "mutable": false, "name": "truncated", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "226b" }, { "kind": "number", "value": "130b" }] }, "line": 36 },
       { "kind": "expression", "expression": {
         "kind": "trapped",
         "binding": "e",
@@ -76,7 +76,7 @@
         { "kind": "recover", "value": null, "line": 39 }
         ]
       }, "line": 37 },
-      { "kind": "binding", "mutable": false, "name": "badCont", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "194" }, { "kind": "number", "value": "32" }] }, "line": 41 },
+      { "kind": "binding", "mutable": false, "name": "badCont", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "194b" }, { "kind": "number", "value": "32b" }] }, "line": 41 },
       { "kind": "expression", "expression": {
         "kind": "trapped",
         "binding": "e",
