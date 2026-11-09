@@ -617,7 +617,7 @@ pub(crate) fn value_may_return_invalid_format(
         NirValue::Call { target, args, .. }
         | NirValue::CallResult { target, args, .. }
         | NirValue::RuntimeCall { target, args, .. } => match target.as_str() {
-            // `toInt(Byte)`, `toInt(Scalar)` and `toInt(<enum>)` (plan-140-B) are
+            // `toInteger(Byte)`, `toInteger(Scalar)` and `toInteger(<enum>)` (plan-140-B) are
             // infallible width-preserving moves; every other 1-arg form can fail.
             crate::codegen::builtins::general::TO_INTEGER if args.len() == 1 => {
                 let arg_type = static_type_name_with_types(&args[0], types, fields);
@@ -627,7 +627,7 @@ pub(crate) fn value_may_return_invalid_format(
                         crate::codegen::builtins::TypeKinds::is_enum(fields, &type_)
                     })
             }
-            // The 2-arg `toInt(text, base)` form parses a String in a runtime
+            // The 2-arg `toInteger(text, base)` form parses a String in a runtime
             // base; it FAILs `77050003` on an empty string, an out-of-range
             // base, or a digit invalid for the base (plan-02-cleanup §5).
             crate::codegen::builtins::general::TO_INTEGER if args.len() == 2 => true,

@@ -358,7 +358,7 @@ pub(crate) struct CodeBuilder<'a> {
     /// When set, an inline built-in error return (`emit_error_register_return`)
     /// branches to this label instead of returning, leaving the raw `Result` in
     /// the standard tag/value/message registers. Used to make inline conversions
-    /// (`toInt`, …) trappable: an inline `TRAP` materializes the raw `Result`
+    /// (`toInteger`, …) trappable: an inline `TRAP` materializes the raw `Result`
     /// rather than auto-propagating.
     pub(crate) raw_result_capture: Option<String>,
     /// plan-64-I: names of inline-conversion `CallResult` Result-locals whose

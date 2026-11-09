@@ -313,7 +313,7 @@ impl CodeBuilder<'_> {
             }
         }
         // An inline `TRAP` on an inline-lowered conversion built-in
-        // (`toInt`, `toFloat`, `toFixed`, `toByte`) traps the raw
+        // (`toInteger`, `toFloat`, `toFixed`, `toByte`) traps the raw
         // `Result`: lower the conversion inline but capture its error
         // instead of auto-propagating, then materialize the `Result`.
         if let Some(result) = self.lower_inline_conversion_raw(target, args) {
@@ -354,7 +354,7 @@ impl CodeBuilder<'_> {
         // an always-`Ok` `Result` for the inline-TRAP machinery. The handler
         // is dead code (front-end warns `TYPE_INLINE_TRAP_DEAD_HANDLER`).
         // bug-679: `NoTypeKinds` deliberately, and unreachable for the one
-        // name that would care. Every `toInt` form returned above through
+        // name that would care. Every `toInteger` form returned above through
         // `lower_inline_conversion_raw`, so the enum overload never
         // arrives here; and codegen holds no declaration table anyway, so
         // the oracle's `false` is both correct and the over-approximating

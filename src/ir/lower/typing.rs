@@ -403,7 +403,7 @@ pub(in crate::ir) fn expression_type(
                     .map(|argument| expression_type(argument, locals, context))
                     .collect::<Option<Vec<_>>>()?;
                 // plan-140-B: with the type index as the enum oracle, so
-                // `toInt(<enum>)` types as `Integer`.
+                // `toInteger(<enum>)` types as `Integer`.
                 let resolved = builtins::resolve_call_return_type_with_kinds(
                     &canonical_callee,
                     &arg_types,

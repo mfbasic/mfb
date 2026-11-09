@@ -87,9 +87,9 @@ impl TypeEnv {
                         Vec::new()
                     },
                     // bug-679: `self` IS the declared-kind oracle (`impl TypeKinds
-                    // for TypeEnv`, plan-140-A), so `toInt(<enum>)` is recognised
-                    // as the one infallible `toInt` overload and its dead handler
-                    // is reported. Every other `toInt`
+                    // for TypeEnv`, plan-140-A), so `toInteger(<enum>)` is recognised
+                    // as the one infallible `toInteger` overload and its dead handler
+                    // is reported. Every other `toInteger`
                     // can really fail and keeps its handler.
                     self,
                 ) {

@@ -436,7 +436,7 @@ impl LowerContext<'_> {
 
     /// The declared-kind oracle (plan-140-A) this context reads, for the built-in
     /// censuses that answer per overload. bug-679 needs it in `ir::fallible`, where
-    /// `toInt(<enum>)`'s infallibility cannot be seen from the `ParameterType`.
+    /// `toInteger(<enum>)`'s infallibility cannot be seen from the `ParameterType`.
     /// Returned as the trait object, not the concrete `TypeIndex`, which is
     /// private to this module: the caller only ever asks it a kind question.
     pub(super) fn type_index(&self) -> &dyn builtins::TypeKinds {
