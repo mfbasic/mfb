@@ -741,7 +741,7 @@ fn lower_match_case(
     // two values of the scrutinee's representation. Lowered without the expected
     // type it stayed an `Integer`/`Float` constant, and the match compared its
     // bits with the scrutinee's raw carrier: `MATCH 1F / CASE 1` never matched.
-    // `Byte` is left alone: its literal range check is the verifier's.
+    // A `Byte` scrutinee takes no coercion: a Byte pattern is written `3b`.
     let pattern_expected = matches!(matched_type, ParameterType::Fixed | ParameterType::Money)
         .then_some(&matched_type);
     let pattern = match &case.pattern {

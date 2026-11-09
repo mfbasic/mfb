@@ -488,6 +488,17 @@ fn is_numeric_type_accepts_only_the_five_numerics() {
 }
 
 #[test]
+fn classify_literal_types_byte_suffix() {
+    // `b`/`B` both force Byte; the value string is left parse-ready.
+    assert_eq!(classify_literal("3b"), ("3".to_string(), LiteralType::Byte));
+    assert_eq!(
+        classify_literal("255B"),
+        ("255".to_string(), LiteralType::Byte)
+    );
+    assert_eq!(classify_literal("0b"), ("0".to_string(), LiteralType::Byte));
+}
+
+#[test]
 fn classify_literal_types_money_suffix() {
     // `m`/`M` both force Money; the value string is left parse-ready.
     assert_eq!(

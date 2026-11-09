@@ -395,11 +395,11 @@ pub(super) fn operator_can_raise(op: BinaryOp, result_type: &ParameterType) -> b
 ///   representation to hold).
 /// * `Float` negation flips the sign bit and emits no check at all.
 /// * `Byte` is **excluded** rather than reasoned about: its negation raises
-///   `ErrUnderflow` for any non-zero operand. A negative literal types as
-///   `Integer` and is rejected against a `Byte` parameter
-///   (`TYPE_CALL_ARGUMENT_MISMATCH`), so the shape is unreachable from source —
-///   but "unreachable" is a weaker guarantee than "cannot raise", and this is
-///   the side of the line where being wrong is a miscompile.
+///   `ErrUnderflow` for any non-zero operand. A negated Byte literal (`-3b`)
+///   is rejected by the verifier (`TYPE_BYTE_LITERAL_UNDERFLOW`), so the shape
+///   never reaches codegen from source — but "rejected" is a weaker guarantee
+///   than "cannot raise", and this is the side of the line where being wrong is
+///   a miscompile.
 pub(super) fn is_total_literal_negation(op: UnaryOp, result_type: &ParameterType) -> bool {
     op == UnaryOp::Negate && !matches!(result_type, ParameterType::Byte)
 }

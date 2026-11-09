@@ -1,11 +1,13 @@
 //! The literal coercions a CONSTANT ARGUMENT enjoys, through the SOURCE CHECKER.
 //!
-//! `ir::shape::expression_compatible` accepts three things `compatible` does
+//! `ir::shape::expression_compatible` accepts two things `compatible` does
 //! not, and only for a literal written at the call site:
 //!
-//!   - an in-range integer literal where a `Byte` is expected
 //!   - a numeric literal, NEGATED OR NOT, where a `Fixed` or `Money` is expected
 //!   - a LIST LITERAL of such literals where a list of them is expected
+//!
+//! No literal coerces into a `Byte` (bug-978): a Byte literal carries the `b`
+//! suffix and is a `Byte` by itself, so an unsuffixed one is refused.
 //!
 //! The last one classifies each element with `numeric_literal_type`, whose four
 //! arms are Integer, Float, Fixed and Money, plus a fifth for a negated literal
@@ -69,8 +71,6 @@ fn a_literal_argument_coerces_to_the_parameter_it_is_written_for() {
         ("an integer literal into Money", "oneMoney(3)"),
         ("a float literal into Money", "oneMoney(0.25)"),
         ("a NEGATED literal into Money", "oneMoney(-0.25)"),
-        ("zero into Byte", "oneByte(0)"),
-        ("the top of the Byte range", "oneByte(255)"),
         (
             "a list of integer literals into List OF Fixed",
             "totalFixed([1, 2, 3])",
@@ -126,16 +126,35 @@ fn a_variable_is_not_a_literal_and_does_not_coerce() {
     }
 }
 
-/// An integer literal past the top of the `Byte` range is refused.
-///
-/// The range check is the one part of the Byte arm that is not "accept it": a
-/// coercion that took any integer literal would put 256 into a byte and lose
-/// the 1.
+/// No unsuffixed literal coerces into a `Byte`, in range or not; the Byte
+/// literal, `b`-suffixed, needs no coercion.
+#[test]
+fn an_unsuffixed_literal_never_coerces_into_byte() {
+    for call in ["oneByte(0)", "oneByte(255)", "oneByte(256)"] {
+        let source = program(&format!("  io::print(toString({call}))\n"));
+        assert!(
+            !check_src(&source).is_empty(),
+            "{call}: a Byte is data, so an untyped literal must not become one"
+        );
+    }
+    for call in ["oneByte(0b)", "oneByte(255B)"] {
+        let source = program(&format!("  io::print(toString({call}))\n"));
+        assert!(
+            accepts(&source),
+            "{call} is a Byte literal; the checker refused it with {:?}",
+            check_src(&source)
+        );
+    }
+}
+
+/// A Byte literal past the top of the `Byte` range is refused.
 #[test]
 fn an_out_of_range_byte_literal_is_refused() {
-    let source = program("  io::print(toString(oneByte(256)))\n");
-    assert!(
-        !check_src(&source).is_empty(),
-        "256 does not fit in a Byte, so the literal coercion must not take it"
-    );
+    for call in ["oneByte(256)", "oneByte(256b)"] {
+        let source = program(&format!("  io::print(toString({call}))\n"));
+        assert!(
+            !check_src(&source).is_empty(),
+            "{call}: 256 does not fit in a Byte"
+        );
+    }
 }

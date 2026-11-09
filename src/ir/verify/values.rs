@@ -112,6 +112,13 @@ impl TypeEnv {
             }
             IrValue::Unary { op, operand, .. } => {
                 self.check_value_depth(operand, locals, depth + 1);
+                // A negated Byte literal (`-3b`) is never a Byte, wherever it is
+                // written: a Byte has no sign.
+                if let (UnaryOp::Negate, IrValue::Const { type_, value }) = (op, operand.as_ref()) {
+                    if matches!(type_, ParameterType::Byte) {
+                        self.check_negated_const_literal(type_, value);
+                    }
+                }
                 self.check_unary_operand(*op, operand, locals);
                 self.check_operator_result_type(
                     value,
@@ -215,17 +222,23 @@ impl TypeEnv {
                     let Some(expected) = fields.and_then(|f| f.get(&update.field)) else {
                         continue;
                     };
-                    // The field's literal range, as for a constructor argument.
-                    self.check_literal_range(&resource_base_type(expected), &update.value);
+                    // The field's literal range, as for a constructor argument;
+                    // an out-of-range literal is reported once, as that error.
+                    if self
+                        .check_literal_range_errored(&resource_base_type(expected), &update.value)
+                    {
+                        continue;
+                    }
                     let Some(actual) = self.infer_type(&update.value, locals) else {
                         continue;
                     };
                     if !self.assignable(expected, &actual, &update.value) {
+                        let hint = byte_literal_hint(expected, &update.value);
                         let (actual, expected) = (actual.name(), expected.name());
                         self.emit(
                             "TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH",
                             format!(
-                                "WITH update for `{}` has type {actual}, expected {expected}.",
+                                "WITH update for `{}` has type {actual}, expected {expected}.{hint}",
                                 update.field
                             ),
                         );
@@ -257,13 +270,20 @@ impl TypeEnv {
                 // uniformly by the declared element type.
                 if let ParameterType::ListOf(element) = type_ {
                     for v in values {
-                        self.check_literal_range(element, v);
+                        // An out-of-range literal is reported once, as the
+                        // range error.
+                        if self.check_literal_range_errored(element, v) {
+                            continue;
+                        }
                         if let Some(actual) = self.infer_type(v, locals) {
                             if !self.assignable(element, &actual, v) {
+                                let hint = byte_literal_hint(element, v);
                                 let (actual, element) = (actual.name(), element.name());
                                 self.emit(
                                     "TYPE_LIST_ELEMENT_MISMATCH",
-                                    format!("List element has type {actual}, expected {element}."),
+                                    format!(
+                                        "List element has type {actual}, expected {element}.{hint}"
+                                    ),
                                 );
                             }
                         }
@@ -288,13 +308,18 @@ impl TypeEnv {
                 // confusion (mirrors the `List OF T` element check above).
                 if let ParameterType::SetOf(element) = type_ {
                     for v in values {
-                        self.check_literal_range(element, v);
+                        if self.check_literal_range_errored(element, v) {
+                            continue;
+                        }
                         if let Some(actual) = self.infer_type(v, locals) {
                             if !self.assignable(element, &actual, v) {
+                                let hint = byte_literal_hint(element, v);
                                 let (actual, element) = (actual.name(), element.name());
                                 self.emit(
                                     "TYPE_SET_ELEMENT_MISMATCH",
-                                    format!("Set element has type {actual}, expected {element}."),
+                                    format!(
+                                        "Set element has type {actual}, expected {element}.{hint}"
+                                    ),
                                 );
                             }
                         }
@@ -331,27 +356,43 @@ impl TypeEnv {
                 }
                 if let ParameterType::MapOf(key_type, value_type) = type_ {
                     for (k, v) in entries {
-                        self.check_literal_range(key_type, k);
-                        self.check_literal_range(value_type, v);
-                        if let Some(actual) = self.infer_type(k, locals) {
+                        let key_errored = self.check_literal_range_errored(key_type, k);
+                        let value_errored = self.check_literal_range_errored(value_type, v);
+                        if let Some(actual) = self.infer_type(k, locals).filter(|_| !key_errored) {
                             if !self.assignable(key_type, &actual, k) {
+                                let hint = byte_literal_hint(key_type, k);
                                 let (actual, key_type) = (actual.name(), key_type.name());
                                 self.emit(
                                     "TYPE_MAP_KEY_MISMATCH",
-                                    format!("Map key has type {actual}, expected {key_type}."),
+                                    format!(
+                                        "Map key has type {actual}, expected {key_type}.{hint}"
+                                    ),
                                 );
                             }
                         }
-                        if let Some(actual) = self.infer_type(v, locals) {
+                        if let Some(actual) = self.infer_type(v, locals).filter(|_| !value_errored)
+                        {
                             if !self.assignable(value_type, &actual, v) {
+                                let hint = byte_literal_hint(value_type, v);
                                 let (actual, value_type) = (actual.name(), value_type.name());
                                 self.emit(
                                     "TYPE_MAP_VALUE_MISMATCH",
-                                    format!("Map value has type {actual}, expected {value_type}."),
+                                    format!(
+                                        "Map value has type {actual}, expected {value_type}.{hint}"
+                                    ),
                                 );
                             }
                         }
                     }
+                }
+            }
+            // A Byte literal is a `Byte` by its own `b` suffix, so its range is
+            // judged by that type wherever it is written, not only in a Byte
+            // slot (`toString(256b)`, `LET x = 256b`). Source lexes only whole
+            // numbers; a crafted package's `1.5` has no Byte value either.
+            IrValue::Const { type_, value } if matches!(type_, ParameterType::Byte) => {
+                if value.parse::<u8>().is_err() {
+                    self.emit_byte_literal_overflow(value);
                 }
             }
             IrValue::Const { .. }
@@ -489,9 +530,13 @@ impl TypeEnv {
     /// that type's range (the former source checker's TYPE_*_LITERAL_OVERFLOW/UNDERFLOW).
     /// The check is contextual — keyed on the *expected* type, not the literal
     /// node's own type — because lowering does not push the expected type
-    /// through a `-` negation (`-1` into `Byte` lowers to `Unary("-",
-    /// Const{Integer,"1"})`, with `Byte` only on the enclosing bind). Matches
-    /// the AST checker, which validates the literal against the expected type.
+    /// through a `-` negation (`-1` into `Fixed` lowers to `Unary("-",
+    /// Const{Integer,"1"})`, with `Fixed` only on the enclosing bind), and an
+    /// Integer literal in a `Byte` slot, which is never coerced, is reported by
+    /// its range when it has none. Matches the AST checker, which validates the
+    /// literal against the expected type. A `Byte` literal (`3b`) is the one
+    /// exception: it is intrinsically typed, so the value walk judges it by its
+    /// own type (`check_value_depth`) and it is skipped here.
     /// bug-342 A10: run [`check_literal_range`](Self::check_literal_range) and
     /// report whether it emitted any diagnostic (the literal was out of
     /// `expected`'s range). Callers use this to suppress a redundant follow-up
@@ -522,13 +567,14 @@ impl TypeEnv {
                     | ParameterType::Money
             ) || t.is_named("Scalar")
         };
+        let judged_here = |t: &ParameterType| numeric(t) && !matches!(t, ParameterType::Byte);
         match value {
-            IrValue::Const { type_, value } if numeric(type_) => {
+            IrValue::Const { type_, value } if judged_here(type_) => {
                 self.check_const_literal(expected, value)
             }
             IrValue::Unary { op, operand, .. } if *op == UnaryOp::Negate => {
                 if let IrValue::Const { type_, value } = operand.as_ref() {
-                    if numeric(type_) {
+                    if judged_here(type_) {
                         self.check_negated_const_literal(expected, value);
                     }
                 }
@@ -547,10 +593,7 @@ impl TypeEnv {
         match type_ {
             ParameterType::Byte if !value.contains('.') => {
                 if value.parse::<u16>().map_or(true, |n| n > u8::MAX as u16) {
-                    self.emit(
-                        "TYPE_BYTE_LITERAL_OVERFLOW",
-                        format!("Integer literal `{value}` is outside the Byte range 0..255."),
-                    );
+                    self.emit_byte_literal_overflow(value);
                 }
             }
             ParameterType::Integer if !value.contains('.') => {
@@ -631,11 +674,20 @@ impl TypeEnv {
         }
     }
 
+    fn emit_byte_literal_overflow(&self, value: &str) {
+        self.emit(
+            "TYPE_BYTE_LITERAL_OVERFLOW",
+            format!("Integer literal `{value}` is outside the Byte range 0..255."),
+        );
+    }
+
     /// The underflow direction of the literal-range check for a `-<literal>`.
     pub(super) fn check_negated_const_literal(&self, type_: &ParameterType, value: &str) {
         // plan-111-B: same conversion as `check_const_literal`, same arm order.
         match type_ {
-            ParameterType::Byte if !value.contains('.') && value != "0" => {
+            // A Byte is data, not a signed number: no negated literal is a Byte
+            // literal, `-0` included.
+            ParameterType::Byte if !value.contains('.') => {
                 self.emit(
                     "TYPE_BYTE_LITERAL_UNDERFLOW",
                     format!("Integer literal `-{value}` is outside the Byte range 0..255."),

@@ -1,0 +1,173 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "byte_literal_suffix_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 9,
+    "visibility": "public",
+    "name": "Pixel",
+    "fields": [
+    { "visibility": null, "line": 10, "name": "level", "type": "Byte" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "bump",
+    "line": 13,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 13, "type": "Byte", "default": null }
+    ],
+    "returns": "Byte",
+    "body": [
+    { "op": "return", "line": 14, "value": { "kind": "binary", "type": "Byte", "op": "+", "left": { "kind": "local", "name": "b" }, "right": { "kind": "const", "type": "Byte", "value": "1" } } }
+    ]
+  },
+  {
+    "name": "seed",
+    "line": 17,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Byte",
+    "body": [
+    { "op": "return", "line": 18, "value": { "kind": "const", "type": "Byte", "value": "7" } }
+    ]
+  },
+  {
+    "name": "dflt",
+    "line": 21,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "b", "line": 21, "type": "Byte", "default": { "kind": "const", "type": "Byte", "value": "9" } }
+    ],
+    "returns": "Byte",
+    "body": [
+    { "op": "return", "line": 22, "value": { "kind": "local", "name": "b" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 25,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 26, "mutable": false, "name": "a", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "3" } },
+    { "op": "bind", "line": 27, "mutable": true, "name": "m", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "0" } },
+    { "op": "assign", "line": 28, "name": "m", "value": { "kind": "const", "type": "Byte", "value": "255" } },
+    { "op": "bind", "line": 29, "mutable": false, "name": "zero", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "0" } },
+    { "op": "bind", "line": 30, "mutable": false, "name": "inferred", "type": "Byte", "value": { "kind": "const", "type": "Byte", "value": "42" } },
+    { "op": "bind", "line": 31, "mutable": false, "name": "p", "type": "Pixel", "value": { "kind": "constructor", "type": "Pixel", "args": [{ "kind": "const", "type": "Byte", "value": "200" }] } },
+    { "op": "bind", "line": 32, "mutable": false, "name": "q", "type": "Pixel", "value": { "kind": "with", "type": "Pixel", "target": { "kind": "local", "name": "p" }, "updates": [{ "field": "level", "value": { "kind": "const", "type": "Byte", "value": "17" } }] } },
+    { "op": "bind", "line": 33, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "list", "type": "List OF Byte", "values": [{ "kind": "const", "type": "Byte", "value": "104" }, { "kind": "const", "type": "Byte", "value": "105" }] } },
+    { "op": "bind", "line": 34, "mutable": false, "name": "more", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "collections.append", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "const", "type": "Byte", "value": "33" }] } },
+    { "op": "bind", "line": 35, "mutable": false, "name": "bag", "type": "Map OF String TO Byte", "value": { "kind": "map", "type": "Map OF String TO Byte", "entries": [{ "key": { "kind": "const", "type": "String", "value": "k" }, "value": { "kind": "const", "type": "Byte", "value": "5" } }] } },
+    { "op": "bind", "line": 36, "mutable": false, "name": "seen", "type": "Set OF Byte", "value": { "kind": "set", "type": "Set OF Byte", "values": [{ "kind": "const", "type": "Byte", "value": "1" }, { "kind": "const", "type": "Byte", "value": "2" }] } },
+    { "op": "bind", "line": 37, "mutable": false, "name": "$match0", "type": "Byte", "value": { "kind": "local", "name": "a" } },
+    {
+      "op": "match",
+      "line": 37,
+      "value": { "kind": "local", "name": "$match0" },
+      "cases": [
+      {
+        "line": 38,
+        "pattern": { "kind": "value", "value": { "kind": "const", "type": "Byte", "value": "3" } },
+        "guard": null,
+        "body": [
+        { "op": "eval", "line": 39, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "matched 3b" }] } }
+        ]
+      },
+      {
+        "line": 40,
+        "pattern": { "kind": "else" },
+        "guard": null,
+        "body": [
+        { "op": "eval", "line": 41, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "other" }] } }
+        ]
+      }
+      ]
+    },
+    { "op": "eval", "line": 43, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "m" }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "zero" }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "inferred" }] } }] } },
+    { "op": "eval", "line": 44, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Byte", "target": "bump", "args": [{ "kind": "const", "type": "Byte", "value": "4" }] }] }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Byte", "target": "seed", "args": [] }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Byte", "target": "dflt", "args": [{ "kind": "const", "type": "Byte", "value": "9" }] }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "p" }, "member": "level" }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Byte", "target": { "kind": "local", "name": "q" }, "member": "level" }] } }] } },
+    { "op": "eval", "line": 45, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "more" }] }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Byte", "target": "collections.get", "args": [{ "kind": "local", "name": "bag" }, { "kind": "const", "type": "String", "value": "k" }] }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "collections.contains", "args": [{ "kind": "local", "name": "seen" }, { "kind": "const", "type": "Byte", "value": "2" }] }] } }] } },
+    { "op": "eval", "line": 46, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "const", "type": "Integer", "value": "27" }] }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "const", "type": "Integer", "value": "5" }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "const", "type": "Byte", "value": "10" }] } }] } }
+    ]
+  }
+  ]
+}

@@ -179,24 +179,25 @@ bullet, and is then lowered against `List OF Shape`, element by element.
 
 **Numeric literals at a generic parameter.** Selection sees an unsuffixed
 literal as its intrinsic `Integer` or `Float`, so a pinned variable rejects it:
-`collections::append(bytes, 7)` (`bytes AS List OF Byte`) binds `T = Byte` from
-the list and `7` does not unify. When — and only when — the exact-typed selection
-fails, the call is retried with its literal arguments re-typed toward the slot
-types "Literal Coercion" below admits: an integer literal toward `Byte`, `Fixed`,
-`Money`; an unsuffixed decimal literal toward `Fixed`, `Money`; an `f`-suffixed
-literal toward `Fixed`; a negated literal likewise; a non-empty list literal of
-numeric literals toward a list of a type every element admits. Combinations are
+`collections::append(fixeds, 7)` (`fixeds AS List OF Fixed`) binds `T = Fixed`
+from the list and `7` does not unify. When — and only when — the exact-typed
+selection fails, the call is retried with its literal arguments re-typed toward
+the slot types "Literal Coercion" below admits: an integer literal or an
+unsuffixed decimal literal toward `Fixed`, `Money`; an `f`-suffixed literal
+toward `Fixed`; a negated literal likewise; a non-empty list literal of numeric
+literals toward a list of a type every element admits. No literal is re-typed
+toward `Byte`: a `Byte` literal carries its `b` suffix, so `append(bytes, 7b)`
+selects exactly and `append(bytes, 7)` is `TYPE_CALL_ARGUMENT_MISMATCH`, whose
+detail names `7b` (the shape pass retries the rejected call with each subset of
+its in-range integer literals typed `Byte`, only to word the hint).
+[[src/ir/shape/mod.rs:byte_literal_call_hint]] Combinations are
 tried odometer-style (at most six literal positions) and the first that selects
 wins. The shape pass then holds every re-typed literal to
-`expression_compatible` against its slot, so `append(bytes, 7)`,
-`prepend`/`insert`/`set`/`contains`/`getOr` with a Byte literal, `append(fixeds,
-2)` and `append(moneys, 2.25)` are accepted, while `append(bytes, 300)`,
-`append(bytes, -1)` and `append(moneys, 2.5f)` stay `TYPE_CALL_ARGUMENT_MISMATCH`
-(as `toString(1.5, 300)` is for a monomorphic `Byte` parameter). Lowering asks
-rule 3 and the call's result type under the same re-typing, so the literal lowers
-as the slot's constant; an out-of-range list-literal element
-(`append(bytes, [4, 256])`) therefore also reports `TYPE_BYTE_LITERAL_OVERFLOW`, as
-a typed list literal does. A call that already selects is never re-typed, and
+`expression_compatible` against its slot, so `append(fixeds, 2)` and
+`append(moneys, 2.25)` are accepted, while `append(moneys, 2.5f)` stays
+`TYPE_CALL_ARGUMENT_MISMATCH`. Lowering asks rule 3 and the call's result type
+under the same re-typing, so the literal lowers as the slot's constant. A call
+that already selects is never re-typed, and
 only a literal at a generic position (some overload's parameter there mentions a
 type variable) is: a concrete built-in overload set keeps exact selection, so
 `math::cos(1)` (`Float` | `Fixed`) stays a mismatch.
@@ -244,7 +245,6 @@ pseudocode describes the HIR shape predicate, where `Number f` is an
 ```text
 expression_compatible(E, A, expr) =
     compatible(E, A)                                  ; structural, see below
-  | E=Byte  ∧ A=Integer ∧ expr = Number n ∧ 0 ≤ n ≤ 255  ; small int literal → Byte
   | E=Fixed ∧ A∈{Integer,Float} ∧ expr = Number      ; numeric literal → Fixed
   | E=Fixed ∧ A∈{Integer,Float} ∧ expr = -Number     ; negated numeric literal → Fixed
   | E=Money ∧ A∈{Integer,Float} ∧ expr = Number, not Number f   ; decimal literal → Money
@@ -255,8 +255,7 @@ expression_compatible(E, A, expr) =
 ```
 
 IR verification sees the literal after lowering has typed it, so its coercions
-are narrower: the small-int → `Byte` arm, and an `Integer` constant (or its
-negation) into `Fixed` or `Money`. It admits **no** `Float` constant into a
+are narrower: an `Integer` constant (or its negation) into `Fixed` or `Money`. It admits **no** `Float` constant into a
 `Fixed` or `Money` slot, and has no recursive list-literal arm. Lowering retypes
 an unsuffixed literal to the slot's type and converts an `f`-suffixed one into a
 `Fixed` slot, so a `Float` constant still in such a slot is either a `Float`
@@ -267,19 +266,27 @@ Properties:
 
 - **Asymmetric.** It only widens `actual` toward `expected`; it never widens the
   expected type and is not symmetric. An `Integer`-typed *variable* assigned into
-  a `Byte` slot is **not** coerced — only an `Integer` *literal* is.
+  a `Fixed` slot is **not** coerced — only an `Integer` *literal* is.
 - **Literal-shapes only.** The `expr` must be a `Number`, a unary-minus over a
   `Number`, or a `ListLiteral` of such literals (`numeric_literal_type` decides
   each element). A general expression that merely *has* type `Integer` is never
-  coerced; the small-int → `Byte` rule re-parses the literal text and bounds it
-  at `255`.
+  coerced.
+- **Nothing coerces into `Byte`.** A `Byte` is data, so no untyped literal
+  becomes one in any slot: `3` in a `Byte` slot is the slot's mismatch
+  (`TYPE_BINDING_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`,
+  `TYPE_LIST_ELEMENT_MISMATCH`, `TYPE_MATCH_PATTERN_MISMATCH`, …), and the
+  detail names the Byte literal to write, `3b`. A `b`-suffixed literal is
+  intrinsically `Byte` and meets a `Byte` slot by `compatible`. Lowering never
+  re-types a literal toward an expected `Byte`.
+  [[src/numeric.rs:byte_literal_hint]] [[src/ir/lower/expression.rs:lower_expression_unwrapped]]
 - `Fixed` accepts any numeric literal, and `Money` any numeric literal that is
   not `f`- or `F`-suffixed, with **no range check at this layer**; range/precision
   rules for `Fixed`/`Money` are in `./mfb spec language types` (§4.12).
-- **Suffixed literals are intrinsically typed.** An `f`/`F`/`m`/`M`-suffixed literal
-  (`mfb spec language lexical-structure` §2.1) has `actual` = `Float`/`Fixed`/`Money`
-  from its suffix, *not* the untyped shape (`m` and `M` both yield `Money`, since
-  there is only one money type). It is then checked by ordinary
+- **Suffixed literals are intrinsically typed.** An `f`/`F`/`m`/`M`/`b`/`B`-suffixed
+  literal (`mfb spec language lexical-structure` §2.1) has `actual` =
+  `Float`/`Fixed`/`Money`/`Byte` from its suffix, *not* the untyped shape (`m` and
+  `M` both yield `Money`, and `b` and `B` both `Byte`, since there is one type
+  each). It is then checked by ordinary
   assignability, so a Fixed `2F` into a `Float` slot fails (no `Float`←`Fixed`
   coercion exists), while a Float `2f` into a `Fixed` slot still coerces via the
   `E=Fixed ∧ A=Float ∧ expr=Number` rule. The suffix therefore *wins over* an

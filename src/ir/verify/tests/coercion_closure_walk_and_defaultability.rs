@@ -12,7 +12,7 @@ fn accepts_byte_literal_into_byte_param() {
     let body = vec![IrOp::Eval {
         value: IrValue::Call {
             target: "helper".to_string(),
-            args: vec![int_const("5")],
+            args: vec![const_of("Byte", "5")],
             type_: crate::types::ParameterType::parse("Nothing"),
             loc: IrSourceLoc::default(),
         },

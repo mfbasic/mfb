@@ -485,11 +485,12 @@ fn collect_diagnostics_with(
                     };
                     if let Some(actual) = env.infer_type(checked, &no_locals) {
                         if !env.assignable(&expected, &actual, checked) {
+                            let hint = byte_literal_hint(&expected, checked);
                             let (actual, expected) = (actual.name(), expected.name());
                             env.emit(
                                 "TYPE_DEFAULT_VALUE_MISMATCH",
                                 format!(
-                                    "Default value for `{}` has type {actual}, expected {expected}.",
+                                    "Default value for `{}` has type {actual}, expected {expected}.{hint}",
                                     param.name
                                 ),
                             );
@@ -1148,6 +1149,26 @@ fn read_only_record_type(type_: &ParameterType) -> bool {
 /// trailing `STATE T` clause (`File STATE Cursor` → `File`). Composite-safe: a
 /// `STATE` nested inside a thread plane (`Thread OF RES File STATE Cursor TO Out`)
 /// is left intact (plan-54, via `base_resource_name`'s top-level guard).
+/// The detail suffix of a mismatch at a slot of type `expected`: an untyped
+/// Integer literal at a `Byte` slot names the Byte literal to write (`3b`), since
+/// no Integer literal becomes a Byte.
+fn byte_literal_hint(expected: &ParameterType, value: &IrValue) -> String {
+    match (resource_base_type(expected), value) {
+        (
+            ParameterType::Byte,
+            IrValue::Const {
+                type_: ParameterType::Integer,
+                value,
+            },
+        ) => crate::numeric::byte_literal_hint(
+            &crate::numeric::byte_literal_spelling(value)
+                .into_iter()
+                .collect::<Vec<_>>(),
+        ),
+        _ => String::new(),
+    }
+}
+
 fn resource_base_type(type_: &ParameterType) -> ParameterType {
     // plan-106-C: `ParameterType::without_state` is the structural splitter, so
     // this no longer renders the type and re-parses the base out of the spelling.

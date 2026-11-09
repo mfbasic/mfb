@@ -483,12 +483,9 @@ fn strip_res(type_: &ParameterType) -> &ParameterType {
 /// element coercion; `None` for anything else.
 fn numeric_literal_type(expression: &HirExpression) -> Option<ParameterType> {
     match expression {
-        HirExpression::Number(number) => Some(match crate::numeric::classify_literal(number).1 {
-            crate::numeric::LiteralType::Integer => ParameterType::Integer,
-            crate::numeric::LiteralType::Float => ParameterType::Float,
-            crate::numeric::LiteralType::Fixed => ParameterType::Fixed,
-            crate::numeric::LiteralType::Money => ParameterType::Money,
-        }),
+        HirExpression::Number(number) => {
+            Some(crate::numeric::classify_literal(number).1.parameter_type())
+        }
         HirExpression::Unary {
             operator, operand, ..
         } if *operator == UnaryOp::Negate
@@ -512,62 +509,58 @@ fn is_config_literal(expression: &HirExpression) -> bool {
     }
 }
 
-/// Whether an argument is a non-negative integer literal that fits in a `Byte`.
-fn expr_is_byte_literal(expression: &HirExpression) -> bool {
-    matches!(expression, HirExpression::Number(text)
-        if text.parse::<u16>().is_ok_and(|n| n <= u8::MAX as u16))
+/// The detail suffix of a mismatch at a slot of type `expected`: an untyped
+/// Integer literal at a `Byte` slot names the Byte literal to write (`3b`), since
+/// no Integer literal becomes a Byte.
+fn byte_literal_hint(expected: &ParameterType, expression: &HirExpression) -> String {
+    let spelling = match (strip_res(expected), expression) {
+        (ParameterType::Byte, HirExpression::Number(text)) => {
+            crate::numeric::byte_literal_spelling(text)
+        }
+        _ => None,
+    };
+    crate::numeric::byte_literal_hint(&spelling.into_iter().collect::<Vec<_>>())
 }
 
-/// Resolve a table-driven builtin call, retrying with `Integer`-literal
-/// arguments coerced to `Byte` when the exact-typed resolution fails (the
-/// checker's `resolve_table_call_with_byte_literals`): each subset of the
-/// eligible positions is tried, so a literal that is validly either `Integer`
-/// or `Byte` resolves against whichever the overload expects.
-fn resolve_table_call_with_byte_literals(
+/// The detail suffix of a built-in call that selects once some of its untyped
+/// Integer literal arguments are written as Byte literals: it names them
+/// (`append(bytes, 33)` → `33b`). Every subset of those arguments is tried (at
+/// most six; this runs only on a call already rejected). Empty when no
+/// re-spelling selects.
+fn byte_literal_call_hint(
     callee: &str,
     arg_types: &[ParameterType],
     arguments: &[&HirExpression],
     kinds: &dyn builtins::TypeKinds,
-) -> Option<ParameterType> {
-    // plan-111-B: typed throughout. `resolve_call_return_type_typed` (plan-104-C)
-    // is the exact twin — it routes the three bespoke per-package resolvers
-    // through the same string path they already had, and takes the generic
-    // registry path with no strings at all. That the twin exists is what let
-    // this conversion happen here rather than moving to letter C, which
-    // plan-111-B §2 left open pending exactly that check.
-    if let Some(return_type) =
-        builtins::resolve_call_return_type_with_kinds(callee, arg_types, true, kinds)
-    {
-        return Some(return_type);
-    }
-    let eligible: Vec<usize> = arg_types
+) -> String {
+    let eligible: Vec<(usize, String)> = arguments
         .iter()
         .enumerate()
-        .filter(|(index, type_)| {
-            matches!(type_, ParameterType::Integer)
-                && arguments
-                    .get(*index)
-                    .is_some_and(|argument| expr_is_byte_literal(argument))
+        .take(arg_types.len())
+        .filter_map(|(index, argument)| match argument {
+            HirExpression::Number(text) => {
+                crate::numeric::byte_literal_spelling(text).map(|spelling| (index, spelling))
+            }
+            _ => None,
         })
-        .map(|(index, _)| index)
         .collect();
     if eligible.is_empty() || eligible.len() > 6 {
-        return None;
+        return String::new();
     }
     for mask in 1u32..(1u32 << eligible.len()) {
-        let mut trial: Vec<ParameterType> = arg_types.to_vec();
-        for (bit, &index) in eligible.iter().enumerate() {
+        let mut trial = arg_types.to_vec();
+        let mut spellings = Vec::new();
+        for (bit, (index, spelling)) in eligible.iter().enumerate() {
             if mask & (1 << bit) != 0 {
-                trial[index] = ParameterType::Byte;
+                trial[*index] = ParameterType::Byte;
+                spellings.push(spelling.clone());
             }
         }
-        if let Some(return_type) =
-            builtins::resolve_call_return_type_with_kinds(callee, &trial, true, kinds)
-        {
-            return Some(return_type);
+        if builtins::resolve_call_return_type_with_kinds(callee, &trial, true, kinds).is_some() {
+            return crate::numeric::byte_literal_hint(&spellings);
         }
     }
-    None
+    String::new()
 }
 
 /// plan-140-A: the built-in resolver's [`builtins::TypeKinds`] oracle over the

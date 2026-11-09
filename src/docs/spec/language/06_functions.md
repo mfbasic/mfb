@@ -72,11 +72,11 @@ END FUNC
   [[src/ir/shape/expressions.rs:check_builtin_call]]
 - **Literal types during user overload selection.** Scalar literals already have
   types: strings are `String`, booleans `Boolean`, scalar literals `Scalar`, and
-  numbers are classified as `Integer`, `Float`, `Fixed`, or `Money` from their
-  spelling, including suffixes. Exact matching compares those types; it does not
-  try the later literal-to-parameter coercions to make a candidate fit. For
-  example, an integer literal does not become `Byte` merely because an overload
-  takes `Byte`. A resource argument meets a parameter by its full declared type,
+  numbers are classified as `Integer`, `Float`, `Fixed`, `Money`, or `Byte` from
+  their spelling, including suffixes. Exact matching compares those types; it does
+  not try the later literal-to-parameter coercions to make a candidate fit. For
+  example, an integer literal does not become `Fixed` merely because an overload
+  takes `Fixed` (and no literal becomes a `Byte` anywhere; write `3b`). A resource argument meets a parameter by its full declared type,
   `STATE` clause included: a member taking `fs::File STATE Cur` is selected by a
   `fs::File STATE Cur` argument and by no other state, and a bare `fs::File`
   member accepts any state. An argument whose `STATE` no member declares matches

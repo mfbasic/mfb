@@ -306,30 +306,6 @@ impl TypeEnv {
                     // expression's success type (TYPE_RECOVER_TYPE_MISMATCH).
                     if name.starts_with('$') {
                         if name.starts_with("$trap_val") {
-                            // Lowering coerces a numeric literal to the slot's
-                            // `Byte` type without a range check, so `RECOVER
-                            // 300` / `RECOVER 1.5` arrive as a `Const Byte`
-                            // whose text no `Byte` can hold — the literal was
-                            // never a Byte (plan-107-D).
-                            if let IrValue::Const {
-                                type_: ParameterType::Byte,
-                                value: literal,
-                            } = value
-                            {
-                                if literal.parse::<u8>().is_err() {
-                                    let actual = match crate::numeric::classify_literal(literal).1 {
-                                        crate::numeric::LiteralType::Integer => "Integer",
-                                        crate::numeric::LiteralType::Float => "Float",
-                                        crate::numeric::LiteralType::Fixed => "Fixed",
-                                        crate::numeric::LiteralType::Money => "Money",
-                                    };
-                                    self.emit(
-                                        "TYPE_RECOVER_TYPE_MISMATCH",
-                                        format!("RECOVER has type {actual}, expected Byte."),
-                                    );
-                                    continue;
-                                }
-                            }
                             if let (Some(expected), Some(actual)) =
                                 (locals.get(name), self.infer_type(value, locals))
                             {
@@ -348,10 +324,13 @@ impl TypeEnv {
                                     )
                                     && !self.assignable(&expected, &actual, value)
                                 {
+                                    let hint = byte_literal_hint(&expected, value);
                                     let (actual, expected) = (actual.name(), expected.name());
                                     self.emit(
                                         "TYPE_RECOVER_TYPE_MISMATCH",
-                                        format!("RECOVER has type {actual}, expected {expected}."),
+                                        format!(
+                                            "RECOVER has type {actual}, expected {expected}.{hint}"
+                                        ),
                                     );
                                 }
                             }
@@ -407,11 +386,12 @@ impl TypeEnv {
                         if let Some(state_type) = declared_state {
                             if let Some(actual) = self.infer_type(value, locals) {
                                 if !self.assignable(&state_type, &actual, value) {
+                                    let hint = byte_literal_hint(&state_type, value);
                                     let (actual, state_type) = (actual.name(), state_type.name());
                                     self.emit(
                                         "TYPE_ASSIGNMENT_MISMATCH",
                                         format!(
-                                            "State assignment to `{resource}.state` has type {actual}, expected {state_type}."
+                                            "State assignment to `{resource}.state` has type {actual}, expected {state_type}.{hint}"
                                         ),
                                     );
                                 }
@@ -484,9 +464,12 @@ impl TypeEnv {
                                 );
                             }
                         }
-                        self.check_return_type(value, locals);
+                        // An out-of-range literal is reported once, as the
+                        // range error, as at a binding.
                         let ret = self.current_return.borrow().clone();
-                        self.check_literal_range(&ret, value);
+                        if !self.check_literal_range_errored(&ret, value) {
+                            self.check_return_type(value, locals);
+                        }
                     }
                 }
                 IrOp::ExitLoop { kind, target, .. } => {

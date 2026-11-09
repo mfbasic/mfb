@@ -38,8 +38,11 @@ is rounded to the nearest representable `Fixed` value. Uppercase `F` selects
 expected type: a lowercase-`f` literal written where a `Fixed` is expected is
 converted the way `toFixed` converts that `Float`, and one written where a
 `Money` is expected is an error (use `1.25`, `1.25m`, or `toMoney(1.25f)`).
-An `Integer` literal may initialize a `Byte` only when statically in range. A
-`Money` literal uses an `m` or `M` suffix (`1.25m`) or an expected `Money` type.
+A `Money` literal uses an `m` or `M` suffix (`1.25m`) or an expected `Money` type.
+A `Byte` holds data, not arithmetic, so a plain number never becomes one: write
+a `Byte` literal with a `b` or `B` suffix (`3b`, `0b`, `[104b, 105b]`). It must
+be a whole number from `0` to `255`; `LET b AS Byte = 3` is a type error that
+suggests `3b`, and `300b` or `-1b` is rejected before the program runs.
 
 ```
 LET x = 1.25             ' inferred Float
@@ -48,6 +51,7 @@ LET explicitFixed = 1.25F ' Fixed
 LET y AS Fixed = 1.25    ' Fixed
 LET z = toFixed("1.25")  ' Fixed, fallible parse
 LET price = 1.25m        ' Money
+LET flag = 7b            ' Byte
 ```
 
 Bare numeric literals are also range-checked statically before any code runs; a

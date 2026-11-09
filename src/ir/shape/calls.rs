@@ -116,10 +116,11 @@ impl<'a> Walker<'a> {
                         self.emit(
                             "TYPE_CALL_ARGUMENT_MISMATCH",
                             format!(
-                                "Argument {} for `{callee}` has type {}, expected {}.",
+                                "Argument {} for `{callee}` has type {}, expected {}.{}",
                                 index + 1,
                                 actual.name(),
-                                expected.name()
+                                expected.name(),
+                                byte_literal_hint(expected, value)
                             ),
                             line,
                         );
@@ -389,10 +390,11 @@ impl<'a> Walker<'a> {
                         self.emit(
                             "TYPE_CALL_ARGUMENT_MISMATCH",
                             format!(
-                                "Argument {} for `{callee}` has type {}, expected {}.",
+                                "Argument {} for `{callee}` has type {}, expected {}.{}",
                                 index + 1,
                                 actual.name(),
-                                params[index].type_.name()
+                                params[index].type_.name(),
+                                byte_literal_hint(&params[index].type_, argument)
                             ),
                             line,
                         );

@@ -208,9 +208,10 @@ impl<'a> Walker<'a> {
     }
 
     /// the former source checker's `expression_compatible`: `compatible`, plus the literal
-    /// coercions a constant argument enjoys — an in-range integer literal into
-    /// `Byte`, a numeric literal (negated or not) into `Fixed`/`Money`, and a
-    /// list literal of such literals into a list of them.
+    /// coercions a constant argument enjoys — a numeric literal (negated or not)
+    /// into `Fixed`/`Money`, and a list literal of such literals into a list of
+    /// them. No literal coerces into `Byte`: a Byte literal carries the `b`
+    /// suffix and is a `Byte` by itself.
     pub(super) fn expression_compatible(
         &self,
         expected: &ParameterType,
@@ -229,9 +230,6 @@ impl<'a> Walker<'a> {
                 && matches!(number, HirExpression::Number(text) if text.ends_with('f'))
         };
         match (expected, actual, expression) {
-            (ParameterType::Byte, ParameterType::Integer, HirExpression::Number(value)) => value
-                .parse::<u16>()
-                .is_ok_and(|number| number <= u8::MAX as u16),
             (
                 ParameterType::Fixed | ParameterType::Money,
                 ParameterType::Integer | ParameterType::Float,

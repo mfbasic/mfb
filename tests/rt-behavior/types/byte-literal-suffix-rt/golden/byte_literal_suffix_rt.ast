@@ -1,0 +1,114 @@
+{
+  "project": "byte_literal_suffix_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Pixel",
+      "line": 9,
+      "fields": [
+      { "visibility": null, "name": "level", "type": "Byte", "line": 10 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "bump",
+      "line": 13,
+      "params": [
+      { "name": "b", "type": "Byte", "default": null, "line": 13 }
+      ],
+      "returnType": "Byte",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "b" }, "right": { "kind": "number", "value": "1b" } }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "seed",
+      "line": 17,
+      "params": [
+      ],
+      "returnType": "Byte",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "7b" }, "line": 18 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "dflt",
+      "line": 21,
+      "params": [
+      { "name": "b", "type": "Byte", "default": { "kind": "number", "value": "9B" }, "line": 21 }
+      ],
+      "returnType": "Byte",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "b" }, "line": 22 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 25,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": "Byte", "value": { "kind": "number", "value": "3b" }, "line": 26 },
+      { "kind": "binding", "mutable": true, "name": "m", "type": "Byte", "value": { "kind": "number", "value": "0b" }, "line": 27 },
+      { "kind": "assignment", "name": "m", "value": { "kind": "number", "value": "255b" }, "line": 28 },
+      { "kind": "binding", "mutable": false, "name": "zero", "type": null, "value": { "kind": "number", "value": "0B" }, "line": 29 },
+      { "kind": "binding", "mutable": false, "name": "inferred", "type": null, "value": { "kind": "number", "value": "42b" }, "line": 30 },
+      { "kind": "binding", "mutable": false, "name": "p", "type": "Pixel", "value": { "kind": "constructor", "type": "Pixel", "arguments": [{ "kind": "number", "value": "200b" }] }, "line": 31 },
+      { "kind": "binding", "mutable": false, "name": "q", "type": "Pixel", "value": { "kind": "with", "target": { "kind": "identifier", "value": "p" }, "updates": [{ "field": "level", "value": { "kind": "number", "value": "17b" } }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "104b" }, { "kind": "number", "value": "105b" }] }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "more", "type": null, "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "bytes" }, { "kind": "number", "value": "33b" }] }, "line": 34 },
+      { "kind": "binding", "mutable": false, "name": "bag", "type": "Map OF String TO Byte", "value": { "kind": "map", "keyType": "String", "valueType": "Byte", "entries": [{ "key": { "kind": "string", "value": "k" }, "value": { "kind": "number", "value": "5b" } }] }, "line": 35 },
+      { "kind": "binding", "mutable": false, "name": "seen", "type": "Set OF Byte", "value": { "kind": "set", "elementType": "Byte", "values": [{ "kind": "number", "value": "1b" }, { "kind": "number", "value": "2b" }] }, "line": 36 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "a" },
+        "line": 37,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "number", "value": "3b" } },
+          "guard": null,
+          "line": 38,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "matched 3b" }] }, "line": 39 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 40,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "other" }] }, "line": 41 }
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "a" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "m" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "zero" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "inferred" }] } }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "bump", "arguments": [{ "kind": "number", "value": "4b" }] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "seed", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "dflt", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "level" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "level" }] } }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "more" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "bag" }, { "kind": "string", "value": "k" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.contains", "arguments": [{ "kind": "identifier", "value": "seen" }, { "kind": "number", "value": "2b" }] }] } }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "number", "value": "27" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "number", "value": "5" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "number", "value": "10b" }] } }] }, "line": 46 }
+      ]
+    }
+    ]
+  }
+  ]
+}
