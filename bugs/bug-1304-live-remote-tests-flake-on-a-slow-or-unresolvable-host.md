@@ -27,6 +27,12 @@ earlier gate.
   (`7-707-0008` TLS handshake failed at `src/main.mfb:24:14`, `tls::connect("8.8.8.8", 443, 30000, "dns.google")`);
   it passed in the staging gate an hour earlier. Same class.
 
+- The bug-1360 gate (052b0b5916, 2026-11-08 ~15:30) failed five live-remote fixtures at once:
+  `http-tcp-transport-rt` (host not resolved) and four that connect to `8.8.8.8:443` (`tls-poll-rt`,
+  `tls-poll-list-rt`, `tls-read-timeout-rt`: handshake failed; `thread-transfer-tls-socket-rt`: deadline), while
+  `curl https://dns.google/` took 5.1 s. That change touches only Windows `--app` code. Same class: every
+  fixture that dials a public host belongs to this bug.
+
 ## What is known
 
 - `tests/rt-behavior/http/http-tcp-transport-rt/src/main.mfb` fetches `http://example.com/` and
