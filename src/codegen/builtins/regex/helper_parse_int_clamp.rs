@@ -12,7 +12,7 @@ r#"FUNC __regex_parseIntClamp(s AS String) AS Integer
   IF len(s) > 7 THEN
     RETURN 10000000
   END IF
-  RETURN toInt(s)
+  RETURN toInteger(s)
   TRAP(err)
     RETURN 10000000
   END TRAP

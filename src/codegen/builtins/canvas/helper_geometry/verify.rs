@@ -105,12 +105,12 @@ FUNC __canvas_geoReference(item AS DrawItem, offset AS Integer) AS List OF Float
       IF offset < 0 THEN
         RETURN __canvas_emptyHeader()
       END IF
-      RETURN collections::mid(__CANVAS_GEO_DATA, offset, toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 1, 0.0)))
+      RETURN collections::mid(__CANVAS_GEO_DATA, offset, toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 1, 0.0)))
     CASE Tile(tile)
       IF offset < 0 THEN
         RETURN __canvas_emptyHeader()
       END IF
-      RETURN collections::mid(__CANVAS_GEO_DATA, offset, toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 1, 0.0)))
+      RETURN collections::mid(__CANVAS_GEO_DATA, offset, toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 1, 0.0)))
     CASE Ellipse(e)
       header = __canvas_ellipseHeader(e)
       LET dashes AS List OF Float = __canvas_ellipseDashes(header, e)
@@ -145,7 +145,7 @@ FUNC __canvas_geoReference(item AS DrawItem, offset AS Integer) AS List OF Float
     CASE PolyLine(pl)
       LET moved AS PolyLine = __canvas_polylinePlaced(pl)
       header = __canvas_polylineHeader(moved)
-      IF toInt(collections::getOr(header, 0, 0.0)) = __CANVAS_GEO_POLYLINE THEN
+      IF toInteger(collections::getOr(header, 0, 0.0)) = __CANVAS_GEO_POLYLINE THEN
         tail = __canvas_polylineTail(moved)
         header = __canvas_withDashes(__canvas_withJoins(header, __canvas_polylineJoins(moved), __canvas_joinReach(__canvas_polylineHalf(moved), moved.paint)), __canvas_polylineDashes(moved), moved.paint)
       END IF
@@ -188,14 +188,14 @@ FUNC __canvas_geoRunReference(t AS Text, offset AS Integer) AS List OF Float
       LET gid AS Integer = collections::getOr(shaped, c * __CANVAS_RUN_STRIDE + __CANVAS_RUN_GLYPH, 0)
       MUT entry AS Integer = 0 - 2
       IF offset >= 0 THEN
-        LET stored AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_HEADER + at * 3, 0.0 - 2.0))
+        LET stored AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_HEADER + at * 3, 0.0 - 2.0))
         IF stored >= 0 AND collections::getOr(__CANVAS_GLYPH_KEYS, stored, 0 - 1) = __canvas_glyphKey(collections::getOr(handles, which, 0), __canvas_sizeQ(t.fontSize), gid) THEN
           entry = stored
         END IF
       END IF
       run = collections::append(run, toFloat(entry))
-      run = collections::append(run, toFloat(toInt(pen + 0.5)))
-      run = collections::append(run, toFloat(toInt(__canvas_textY(t) + 0.5)))
+      run = collections::append(run, toFloat(toInteger(pen + 0.5)))
+      run = collections::append(run, toFloat(toInteger(__canvas_textY(t) + 0.5)))
       at = at + 1
     END IF
     pen = pen + toFloat(collections::getOr(shaped, c * __CANVAS_RUN_STRIDE + __CANVAS_RUN_ADVANCE, 0)) * scale
@@ -263,7 +263,7 @@ FUNC __canvas_geoVerifyFrame(pending AS Integer) AS Nothing
     WHILE r < top
       LET at AS Integer = collections::getOr(__CANVAS_TOP_OFFSETS, r, 0 - 1)
       IF at >= 0 THEN
-        LET length AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, at + 1, 0.0))
+        LET length AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, at + 1, 0.0))
         __CANVAS_GEO_RESOLVED_CHECKED = __CANVAS_GEO_RESOLVED_CHECKED + 1
         IF NOT canvas::geoSame(collections::mid(__CANVAS_GEO_DATA, at, length), __canvas_geoReference(collections::getOr(drawn, r, absent), at)) THEN
           __CANVAS_GEO_MISMATCHES = __CANVAS_GEO_MISMATCHES + 1

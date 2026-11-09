@@ -31,7 +31,7 @@ r#"FUNC __encoding_hexEncode(data AS List OF Byte) AS String
   MUT out AS String = ""
   MUT v AS Integer = 0
   FOR EACH b IN data
-    v = toInt(b)
+    v = toInteger(b)
     out = out & __encoding_hexDigit(v / 16) & __encoding_hexDigit(v - (v / 16) * 16)
   NEXT
   RETURN out

@@ -64,8 +64,8 @@ END FUNC
 ' Every reader calls this. Two readers computing it independently is how the polygon
 ' cache bug of 2026-09-01 happened.
 FUNC __canvas_gradientStopBase(offset AS Integer) AS Integer
-  LET count AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT))
-  LET length AS Integer = toInt(__canvas_geoAt(offset, 1))
+  LET count AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT))
+  LET length AS Integer = toInteger(__canvas_geoAt(offset, 1))
   RETURN offset + length - count * 5
 END FUNC
 
@@ -76,17 +76,17 @@ FUNC __canvas_paintHeader(h AS List OF Float, rawPaint AS Paint, transform AS Tr
   LET paint AS Paint = __canvas_placedPaint(rawPaint, ox, oy)
   MUT out AS List OF Float = h
   out = collections::set(out, 7, __canvas_strokeHalf(paint))
-  out = collections::set(out, 8, toFloat(toInt(paint.fill.red)))
-  out = collections::set(out, 9, toFloat(toInt(paint.fill.green)))
-  out = collections::set(out, 10, toFloat(toInt(paint.fill.blue)))
+  out = collections::set(out, 8, toFloat(toInteger(paint.fill.red)))
+  out = collections::set(out, 9, toFloat(toInteger(paint.fill.green)))
+  out = collections::set(out, 10, toFloat(toInteger(paint.fill.blue)))
   ' plan-163-C: both alphas faded by `transparency` here, once, so no renderer reads it
   ' (`__canvas_fadeAlpha`; the identity at the zero value).
   LET fade AS Integer = __canvas_transparencyStep(paint)
-  out = collections::set(out, 11, toFloat(__canvas_fadeAlpha(toInt(paint.fill.alpha), fade)))
-  out = collections::set(out, 12, toFloat(toInt(paint.stroke.red)))
-  out = collections::set(out, 13, toFloat(toInt(paint.stroke.green)))
-  out = collections::set(out, 14, toFloat(toInt(paint.stroke.blue)))
-  out = collections::set(out, 15, toFloat(__canvas_fadeAlpha(toInt(paint.stroke.alpha), fade)))
+  out = collections::set(out, 11, toFloat(__canvas_fadeAlpha(toInteger(paint.fill.alpha), fade)))
+  out = collections::set(out, 12, toFloat(toInteger(paint.stroke.red)))
+  out = collections::set(out, 13, toFloat(toInteger(paint.stroke.green)))
+  out = collections::set(out, 14, toFloat(toInteger(paint.stroke.blue)))
+  out = collections::set(out, 15, toFloat(__canvas_fadeAlpha(toInteger(paint.stroke.alpha), fade)))
   ' The blend mode as its tag. Compared variant by variant rather than converted,
   ' because Normal must land as 0 -- the zero value being the no-op is the rule the
   ' whole of Paint follows, and it is what keeps every pre-plan-116-B scene rendering
@@ -122,7 +122,7 @@ FUNC __canvas_paintHeader(h AS List OF Float, rawPaint AS Paint, transform AS Tr
   ' differing only in their gradient shared an entry and the second drew the first's
   ' stops -- the same collision the polygon points guard against below. Skipping is what
   ' makes those two bare returns correct by construction rather than by luck.
-  LET kind AS Integer = toInt(collections::getOr(out, 0, 0.0))
+  LET kind AS Integer = toInteger(collections::getOr(out, 0, 0.0))
   MUT stopCount AS Integer = len(paint.gradient.stops)
   IF kind = __CANVAS_GEO_TEXT THEN
     stopCount = 0
@@ -193,7 +193,7 @@ END FUNC
 ' clamps to 1.0 (`__canvas_minF` answers its second argument), so it hides the item.
 FUNC __canvas_transparencyStep(paint AS Paint) AS Integer
   LET t AS Float = __canvas_maxF(__canvas_minF(paint.transparency, 1.0), 0.0)
-  RETURN toInt(t * 255.0 + 0.5)
+  RETURN toInteger(t * 255.0 + 0.5)
 END FUNC
 
 ' An alpha faded by the transparency step T: `(alpha * (255 - T) + 127) / 255` in
@@ -248,7 +248,7 @@ FUNC __canvas_gradientHeader(h AS List OF Float, paint AS Paint, kind AS Integer
   ' ramp's own stops carry the transparency fade, as a picture's texels do.
   IF g.strokeApply = GradientApply.FillAndStroke AND kind <> __CANVAS_GEO_PICTURE THEN
     out = collections::set(out, __CANVAS_GEO_GRADIENT_APPLY, 1.0)
-    out = collections::set(out, 15, toFloat(toInt(paint.stroke.alpha)))
+    out = collections::set(out, 15, toFloat(toInteger(paint.stroke.alpha)))
   END IF
   LET inv AS List OF Float = __canvas_gradientInverse(g.transform)
   LET hasInv AS Boolean = collections::getOr(inv, 6, 0.0) > 0.5
@@ -468,11 +468,11 @@ END FUNC
 ' them (slot 52); this also grows slot 1 by their floats. Every other record is returned
 ' untouched.
 FUNC __canvas_withClipEdges(header AS List OF Float, tail AS List OF Float, item AS DrawItem) AS List OF List OF Float
-  LET count AS Integer = toInt(collections::getOr(header, __CANVAS_GEO_CLIP_EDGE_COUNT, 0.0))
+  LET count AS Integer = toInteger(collections::getOr(header, __CANVAS_GEO_CLIP_EDGE_COUNT, 0.0))
   IF count = 0 THEN
     RETURN [header, tail]
   END IF
-  LET stops AS Integer = toInt(collections::getOr(header, __CANVAS_GEO_GRADIENT_COUNT, 0.0)) * 5
+  LET stops AS Integer = toInteger(collections::getOr(header, __CANVAS_GEO_GRADIENT_COUNT, 0.0)) * 5
   LET keep AS Integer = len(tail) - stops
   LET edges AS List OF Float = __canvas_polygonEdges(__canvas_clipOf(item))
   MUT out AS List OF Float = []

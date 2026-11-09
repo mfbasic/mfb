@@ -40,14 +40,14 @@ FUNC __compress_crc32Run(data AS List OF Byte, t AS List OF Integer, start AS In
   MUT i AS Integer = 0
   LET stop8 AS Integer = n - 8
   WHILE i <= stop8
-    LET x AS Integer = bits::bxor(crc, bits::bor(bits::bor(toInt(collections::get(data, i)), bits::sl(toInt(collections::get(data, bits::bor(i, 1))), 8)), bits::bor(bits::sl(toInt(collections::get(data, bits::bor(i, 2))), 16), bits::sl(toInt(collections::get(data, bits::bor(i, 3))), 24))))
+    LET x AS Integer = bits::bxor(crc, bits::bor(bits::bor(toInteger(collections::get(data, i)), bits::sl(toInteger(collections::get(data, bits::bor(i, 1))), 8)), bits::bor(bits::sl(toInteger(collections::get(data, bits::bor(i, 2))), 16), bits::sl(toInteger(collections::get(data, bits::bor(i, 3))), 24))))
     LET hi AS Integer = bits::bxor(bits::bxor(collections::get(t, bits::bor(1792, bits::band(x, 255))), collections::get(t, bits::bor(1536, bits::band(bits::sr(x, 8), 255)))), bits::bxor(collections::get(t, bits::bor(1280, bits::band(bits::sr(x, 16), 255))), collections::get(t, bits::bor(1024, bits::sr(x, 24)))))
-    LET lo AS Integer = bits::bxor(bits::bxor(collections::get(t, bits::bor(768, toInt(collections::get(data, bits::bor(i, 4))))), collections::get(t, bits::bor(512, toInt(collections::get(data, bits::bor(i, 5)))))), bits::bxor(collections::get(t, bits::bor(256, toInt(collections::get(data, bits::bor(i, 6))))), collections::get(t, toInt(collections::get(data, bits::bor(i, 7))))))
+    LET lo AS Integer = bits::bxor(bits::bxor(collections::get(t, bits::bor(768, toInteger(collections::get(data, bits::bor(i, 4))))), collections::get(t, bits::bor(512, toInteger(collections::get(data, bits::bor(i, 5)))))), bits::bxor(collections::get(t, bits::bor(256, toInteger(collections::get(data, bits::bor(i, 6))))), collections::get(t, toInteger(collections::get(data, bits::bor(i, 7))))))
     crc = bits::bxor(hi, lo)
     i = i + 8
   END WHILE
   WHILE i < n
-    crc = bits::bxor(bits::sr(crc, 8), collections::get(t, bits::band(bits::bxor(crc, toInt(collections::get(data, i))), 255)))
+    crc = bits::bxor(bits::sr(crc, 8), collections::get(t, bits::band(bits::bxor(crc, toInteger(collections::get(data, i))), 255)))
     i = i + 1
   END WHILE
   RETURN crc

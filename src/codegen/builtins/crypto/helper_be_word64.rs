@@ -13,7 +13,7 @@ FUNC __crypto_beWord64(data AS List OF Byte, o AS Integer) AS Integer
   MUT w AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < 8
-    LET b AS Integer = toInt(collections::get(data, o + i))
+    LET b AS Integer = toInteger(collections::get(data, o + i))
     w = bits::bor(bits::sl(w, 8), b)
     i = i + 1
   END WHILE

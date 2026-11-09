@@ -93,7 +93,7 @@ form for `Integer`); `math::pow` is the `Float`/`Fixed` form that also accepts
 fractional and negative exponents. `sqrt`, `pow`, `exp`, `log`/`log10` and the
 trigonometric functions take `Float` or `Fixed` only; convert an `Integer` first
 with `toFloat` or `toFixed`. To truncate toward zero rather than floor, ceil or
-round, use `toInt`. `math::rand` is fast and reproducible, not unpredictable: use
+round, use `toInteger`. `math::rand` is fast and reproducible, not unpredictable: use
 `crypto::randomInt` for anything an adversary must not guess.
 
 Most members take a single number and give back the same type they were given:

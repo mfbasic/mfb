@@ -16,9 +16,9 @@ FUNC __crypto_uuid7() AS String
     divisor = divisor / 256
     i = i + 1
   END WHILE
-  bytes = collections::append(bytes, toByte(bits::bor(bits::band(toInt(collections::get(rb, 0)), 15), 112)))
+  bytes = collections::append(bytes, toByte(bits::bor(bits::band(toInteger(collections::get(rb, 0)), 15), 112)))
   bytes = collections::append(bytes, collections::get(rb, 1))
-  bytes = collections::append(bytes, toByte(bits::bor(bits::band(toInt(collections::get(rb, 2)), 63), 128)))
+  bytes = collections::append(bytes, toByte(bits::bor(bits::band(toInteger(collections::get(rb, 2)), 63), 128)))
   i = 3
   WHILE i < 10
     bytes = collections::append(bytes, collections::get(rb, i))

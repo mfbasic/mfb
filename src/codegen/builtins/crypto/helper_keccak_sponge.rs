@@ -41,7 +41,7 @@ FUNC __crypto_keccakSponge(data AS List OF Byte, rateLanes AS Integer, suffix AS
     tail = collections::append(tail, toByte(0))
   END WHILE
   LET last AS Integer = rate - 1
-  tail = collections::set(tail, last, toByte(bits::bor(toInt(collections::get(tail, last)), 128)))
+  tail = collections::set(tail, last, toByte(bits::bor(toInteger(collections::get(tail, last)), 128)))
   MUT fl AS Integer = 0
   WHILE fl < rateLanes
     LET mixedTail AS Integer = bits::bxor(collections::get(state, fl), __crypto_leLane(tail, fl * 8))

@@ -65,7 +65,7 @@ END FUNC
 const BODY: &str =
 r#"FUNC __color_brightenChannel(channel AS Byte, amount AS Float) AS Byte
   LET lin AS Integer = color::toLinear(channel)
-  RETURN color::fromLinear(lin + toInt(toFloat(65535 - lin) * amount))
+  RETURN color::fromLinear(lin + toInteger(toFloat(65535 - lin) * amount))
 END FUNC
 
 FUNC __color_brighten(base AS Color, amount AS Float) AS Color

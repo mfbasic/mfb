@@ -74,7 +74,7 @@ FUNC __canvas_readDisplayOverride() AS Nothing
   IF NOT __CANVAS_DISPLAY_OVERRIDE_READ THEN
     ' bug-807: a malformed or out-of-range override is ignored, as if unset. It is a
     ' harness affordance, so it must never make a present or a frame-stats read fail.
-    MUT hz AS Integer = toInt(os::getEnvOr("MFB_CANVAS_DISPLAY_HZ", "0")) TRAP(e)
+    MUT hz AS Integer = toInteger(os::getEnvOr("MFB_CANVAS_DISPLAY_HZ", "0")) TRAP(e)
       RECOVER 0
     END TRAP
     IF hz < 0 OR hz > 1000000 THEN
@@ -88,7 +88,7 @@ END FUNC
 ' plan-116-G, G9: hold the graphics thread INSIDE a frame, for tests that need a
 ' worker action to land mid-render. Off unless the variable is set.
 FUNC __canvas_frameHold() AS Nothing
-  LET holdMs AS Integer = toInt(os::getEnvOr("MFB_CANVAS_FRAME_HOLD_MS", "0"))
+  LET holdMs AS Integer = toInteger(os::getEnvOr("MFB_CANVAS_FRAME_HOLD_MS", "0"))
   IF holdMs > 0 THEN
     os::sleep(holdMs)
   END IF
@@ -415,7 +415,7 @@ FUNC __canvas_pointerNumbers(text AS String) AS List OF Integer
   MUT open AS Boolean = FALSE
   MUT i AS Integer = 0
   WHILE i < len(bytes)
-    LET b AS Integer = toInt(collections::getOr(bytes, i, toByte(0)))
+    LET b AS Integer = toInteger(collections::getOr(bytes, i, toByte(0)))
     IF b >= 48 AND b <= 57 THEN
       value = value * 10 + (b - 48)
       open = TRUE
@@ -488,7 +488,7 @@ MUT __CANVAS_AUTO_WINDOW_NS AS Integer = 0
 FUNC __canvas_autoWindow() AS Integer
   IF __CANVAS_AUTO_WINDOW_NS = 0 THEN
     LET built AS Integer = canvas::autoWindowMs()
-    MUT ms AS Integer = toInt(os::getEnvOr("MFB_CANVAS_AUTO_WINDOW_MS", "0")) TRAP(e)
+    MUT ms AS Integer = toInteger(os::getEnvOr("MFB_CANVAS_AUTO_WINDOW_MS", "0")) TRAP(e)
       RECOVER 0
     END TRAP
     IF ms < 1 OR ms > 3600000 THEN

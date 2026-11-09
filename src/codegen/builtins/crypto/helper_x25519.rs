@@ -36,7 +36,7 @@ FUNC __crypto_x25519(scalar AS List OF Byte, point AS List OF Byte) AS List OF B
   WHILE i >= 0
     LET byteIdx AS Integer = bits::sr(i, 3)
     LET bitIdx AS Integer = bits::band(i, 7)
-    LET r AS Integer = bits::band(bits::sr(toInt(collections::get(z, byteIdx)), bitIdx), 1)
+    LET r AS Integer = bits::band(bits::sr(toInteger(collections::get(z, byteIdx)), bitIdx), 1)
     LET mask AS Integer = 0 - r
     LET ta AS List OF Integer = __crypto_sel25519(a, b, mask)
     b = __crypto_sel25519(b, a, mask)

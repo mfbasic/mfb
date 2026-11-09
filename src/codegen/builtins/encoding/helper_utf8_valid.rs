@@ -20,7 +20,7 @@ FUNC __encoding_utf8Valid(data AS List OF Byte) AS Boolean
   MUT j AS Integer = 0
   MUT cont AS Integer = 0
   WHILE i < n
-    lead = toInt(collections::get(data, i))
+    lead = toInteger(collections::get(data, i))
     IF lead <= 127 THEN
       i = i + 1
     ELSE
@@ -51,7 +51,7 @@ FUNC __encoding_utf8Valid(data AS List OF Byte) AS Boolean
       END IF
       j = 0
       WHILE j < extra
-        cont = toInt(collections::get(data, i + 1 + j))
+        cont = toInteger(collections::get(data, i + 1 + j))
         IF cont < 128 OR cont > 191 THEN
           RETURN FALSE
         END IF

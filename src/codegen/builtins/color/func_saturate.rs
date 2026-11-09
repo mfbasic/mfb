@@ -66,7 +66,7 @@ r#"FUNC __color_saturate(base AS Color, amount AS Float) AS Color
   LET a AS Float = __color_clampFraction(amount)
   LET parts AS Hsl = __color_colorToHsl(base)
   LET s AS Float = parts.saturation + (1.0 - parts.saturation) * a
-  RETURN __color_hslToColor(parts.hue, s, parts.lightness, toInt(base.alpha))
+  RETURN __color_hslToColor(parts.hue, s, parts.lightness, toInteger(base.alpha))
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

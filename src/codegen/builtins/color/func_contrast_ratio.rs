@@ -28,7 +28,7 @@ ratio that only just clears 4.5 is still hard to read for many people.
 ratio involving a transparent colour is not meaningful until you know what it is
 drawn over, so measure the colour that actually ends up on screen. For a
 translucent foreground `fg` over an opaque background `bg`, that colour is
-`color::mix(bg, color::withAlpha(fg, 255), toFloat(toInt(fg.alpha)) / 255.0)`: a
+`color::mix(bg, color::withAlpha(fg, 255), toFloat(toInteger(fg.alpha)) / 255.0)`: a
 linear-light blend by coverage with the alpha forced opaque, the same way canvas
 draws a translucent colour. `color::mix` on the two colours as they are does not
 produce it: it blends two colours *and their alpha*, rather than laying one over

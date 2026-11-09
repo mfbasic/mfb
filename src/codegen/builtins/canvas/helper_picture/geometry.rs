@@ -66,7 +66,7 @@ FUNC __canvas_ellipseRing(cx AS Float, cy AS Float, rx AS Float, ry AS Float) AS
     RETURN ring
   END IF
   LET big AS Float = __canvas_maxF(rx, ry)
-  MUT n AS Integer = toInt(6.283185307179586 / math::sqrt(0.4 / big)) + 1
+  MUT n AS Integer = toInteger(6.283185307179586 / math::sqrt(0.4 / big)) + 1
   IF n < 16 THEN
     n = 16
   END IF

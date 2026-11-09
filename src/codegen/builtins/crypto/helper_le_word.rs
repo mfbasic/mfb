@@ -10,10 +10,10 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"' The little-endian 32-bit word at byte offset `o` of `data`.
 FUNC __crypto_leWord(data AS List OF Byte, o AS Integer) AS Integer
-  LET b0 AS Integer = toInt(collections::get(data, o))
-  LET b1 AS Integer = toInt(collections::get(data, o + 1))
-  LET b2 AS Integer = toInt(collections::get(data, o + 2))
-  LET b3 AS Integer = toInt(collections::get(data, o + 3))
+  LET b0 AS Integer = toInteger(collections::get(data, o))
+  LET b1 AS Integer = toInteger(collections::get(data, o + 1))
+  LET b2 AS Integer = toInteger(collections::get(data, o + 2))
+  LET b3 AS Integer = toInteger(collections::get(data, o + 3))
   LET w1 AS Integer = bits::sl(b1, 8)
   LET w2 AS Integer = bits::sl(b2, 16)
   LET w3 AS Integer = bits::sl(b3, 24)

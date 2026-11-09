@@ -16,7 +16,7 @@ Components are **clamped, not rejected**: a value below `0` becomes `0` and a
 value above `255` becomes `255`; `mfb man color` explains why the parameters are
 `Integer` rather than `Byte`. A colour's own `red`, `green`, `blue` and `alpha` fields are
 `Byte`, so to feed one back in, convert it first:
-`color::rgb(toInt(c.red) + 40, toInt(c.green), toInt(c.blue))`.
+`color::rgb(toInteger(c.red) + 40, toInteger(c.green), toInteger(c.blue))`.
 
 To build a colour that is partly transparent, use `color::rgba`, or take an
 existing colour and change one channel with `color::withAlpha`."#;

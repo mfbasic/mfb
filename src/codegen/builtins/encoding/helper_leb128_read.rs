@@ -28,7 +28,7 @@ FUNC __encoding_leb128Read(data AS List OF Byte, tenthMax AS Integer) AS Integer
     IF i >= n THEN
       FAIL error(77050003, "truncated leb128")
     END IF
-    byteValue = toInt(collections::get(data, i))
+    byteValue = toInteger(collections::get(data, i))
     IF shift = 63 AND byteValue > tenthMax THEN
       FAIL error(77050003, "leb128 overflow")
     END IF

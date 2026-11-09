@@ -62,7 +62,7 @@ END FUNC
 const BODY: &str =
 r#"FUNC __color_darkenChannel(channel AS Byte, amount AS Float) AS Byte
   LET lin AS Integer = color::toLinear(channel)
-  RETURN color::fromLinear(lin - toInt(toFloat(lin) * amount))
+  RETURN color::fromLinear(lin - toInteger(toFloat(lin) * amount))
 END FUNC
 
 FUNC __color_darken(base AS Color, amount AS Float) AS Color

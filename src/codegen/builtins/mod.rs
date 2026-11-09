@@ -215,7 +215,7 @@ pub(crate) fn native_builtin_target(name: &str) -> Option<&'static str> {
 /// diagnostic was retired in plan-26-C).
 ///
 /// Excluded (already trappable): the conversion builtins
-/// `toInt`/`toFloat`/`toFixed`/`toByte` (`lower_inline_conversion_raw`) and every
+/// `toInteger`/`toFloat`/`toFixed`/`toByte` (`lower_inline_conversion_raw`) and every
 /// `runtime::helper_for_call` target (`lower_runtime_helper_call`); user
 /// `FUNC` calls carry real symbols and match none of the member forms here.
 ///
@@ -238,9 +238,9 @@ pub(crate) fn inline_trap_unsupported(
 /// The inline built-ins whose fallibility depends on their **argument type**
 /// rather than their name (bug-533, bug-679).
 ///
-/// Two names are listed: `replace` (bug-533) and `toInt` (bug-679). `replace`'s
+/// Two names are listed: `replace` (bug-533) and `toInteger` (bug-679). `replace`'s
 /// rule takes away a name-keyed infallibility from every overload that is not
-/// provably the `List` one; this function applies that subtraction. `toInt` is
+/// provably the `List` one; this function applies that subtraction. `toInteger` is
 /// the mirror — fallible by name, with one overload that is total — so it
 /// appears in the shared list (its verdict does turn on an argument type, which
 /// is what [`inline_builtin_fallibility_depends_on_args`] gates on) but this
@@ -286,7 +286,7 @@ pub(crate) fn arg_type_makes_inline_builtin_fallible(
         Some(ArgFallibility::ReplaceOverAnythingButAList) => {
             !matches!(arg_types.first(), Some(ParameterType::ListOf(_)))
         }
-        // bug-679: `toInt` is already fallible by name, so there is nothing for
+        // bug-679: `toInteger` is already fallible by name, so there is nothing for
         // this function — which only ever subtracts infallibility — to do. The
         // enum overload is granted its verdict in `inline_builtin_is_infallible`,
         // where the `TypeKinds` oracle that can recognise an enum is in scope.
@@ -304,9 +304,9 @@ enum ArgFallibility {
     /// single overload of a name that does not. It is listed here because the
     /// list's job is "whose verdict turns on an argument type" — which is what
     /// [`inline_builtin_fallibility_depends_on_args`] gates on, and a caller that
-    /// skipped typing `toInt`'s arguments could never reach the rule.
+    /// skipped typing `toInteger`'s arguments could never reach the rule.
     /// [`arg_type_makes_inline_builtin_fallible`] therefore answers `false` for
-    /// it: `toInt` has no name-keyed infallibility to take away.
+    /// it: `toInteger` has no name-keyed infallibility to take away.
     ToIntOverAnEnum,
 }
 
@@ -418,7 +418,7 @@ pub(crate) fn inline_builtin_raw_supported(target: &str, arg_types: &[ParameterT
 /// captured for real ([`inline_builtin_raw_supported`]).
 ///
 /// Infallible: `len`, `typeName`, every total `bits::*` op (all but the variable shifts), the non-allocating pure-query /
-/// default-returning members `contains`, `hasKey` and `getOr`, and `toInt` **on
+/// default-returning members `contains`, `hasKey` and `getOr`, and `toInteger` **on
 /// a single enum argument** (bug-679 — the ordinal the value already holds, a
 /// register move that declares no error; plan-140-B).
 ///
@@ -429,7 +429,7 @@ pub(crate) fn inline_builtin_raw_supported(target: &str, arg_types: &[ParameterT
 ///
 /// That last infallible entry is the only one that runs the other way: the
 /// `replace` rule in [`arg_type_makes_inline_builtin_fallible`] takes
-/// infallibility AWAY from a name, while `toInt` is fallible by default and one
+/// infallibility AWAY from a name, while `toInteger` is fallible by default and one
 /// overload is granted an exception. It is therefore
 /// the only entry that needs `kinds`, because an enum is not its own
 /// `ParameterType` — see [`TypeKinds`]. `NoTypeKinds` answers `false`, which is
@@ -454,7 +454,7 @@ pub(crate) fn inline_builtin_is_infallible(
     if arg_type_makes_inline_builtin_fallible(target, arg_types) {
         return false;
     }
-    // bug-679: the one rule in the *granting* direction. `toInt` is fallible by
+    // bug-679: the one rule in the *granting* direction. `toInteger` is fallible by
     // name and stays so; its single-enum overload is the lone exception, because
     // it compiles to a register move of the ordinal the enum value already holds
     // and declares no error (plan-140-B). The verdict comes from the oracle, never

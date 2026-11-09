@@ -14,7 +14,7 @@ FUNC __crypto_gcmInc32(ctr AS List OF Byte) AS List OF Byte
   MUT i AS Integer = 15
   MUT carry AS Integer = 1
   WHILE i >= 12 AND carry <> 0
-    LET v AS Integer = toInt(collections::get(c, i)) + carry
+    LET v AS Integer = toInteger(collections::get(c, i)) + carry
     c = collections::set(c, i, toByte(bits::band(v, 255)))
     carry = bits::sr(v, 8)
     i = i - 1

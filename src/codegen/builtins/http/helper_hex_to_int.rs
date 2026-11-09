@@ -9,9 +9,9 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"' Parse an unsigned chunk-size hex field via the shared radix parser. The
-' digit-by-digit accumulator is gone; toInt(text, 16) owns the conversion and
+' digit-by-digit accumulator is gone; toInteger(text, 16) owns the conversion and
 ' overflow check, while this wrapper keeps http's own empty/invalid messages
-' (toInt's signed parse would otherwise accept a leading sign, so reject one
+' (toInteger's signed parse would otherwise accept a leading sign, so reject one
 ' first — chunk sizes are unsigned).
 FUNC __http_hexToInt(text AS String) AS Integer
   IF text = "" THEN
@@ -20,7 +20,7 @@ FUNC __http_hexToInt(text AS String) AS Integer
   IF strings::startsWith(text, "-") OR strings::startsWith(text, "+") THEN
     FAIL error(77050003, "invalid chunk size")
   END IF
-  LET value AS Integer = toInt(text, 16) TRAP(err)
+  LET value AS Integer = toInteger(text, 16) TRAP(err)
     FAIL error(77050003, "invalid chunk size")
   END TRAP
   RETURN value

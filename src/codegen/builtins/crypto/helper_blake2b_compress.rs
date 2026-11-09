@@ -44,14 +44,14 @@ FUNC __crypto_blake2bCompress(h AS List OF Integer, src AS List OF Byte, base AS
   MUT r AS Integer = 0
   WHILE r < 12
     LET s AS Integer = r * 16
-    v = __crypto_blake2bG(v, 0, 4, 8, 12, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 1))))
-    v = __crypto_blake2bG(v, 1, 5, 9, 13, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 2))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 3))))
-    v = __crypto_blake2bG(v, 2, 6, 10, 14, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 4))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 5))))
-    v = __crypto_blake2bG(v, 3, 7, 11, 15, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 6))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 7))))
-    v = __crypto_blake2bG(v, 0, 5, 10, 15, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 8))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 9))))
-    v = __crypto_blake2bG(v, 1, 6, 11, 12, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 10))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 11))))
-    v = __crypto_blake2bG(v, 2, 7, 8, 13, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 12))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 13))))
-    v = __crypto_blake2bG(v, 3, 4, 9, 14, collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 14))), collections::get(m, toInt(collections::get(__CRYPTO_B2B_SIGMA, s + 15))))
+    v = __crypto_blake2bG(v, 0, 4, 8, 12, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 1))))
+    v = __crypto_blake2bG(v, 1, 5, 9, 13, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 2))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 3))))
+    v = __crypto_blake2bG(v, 2, 6, 10, 14, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 4))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 5))))
+    v = __crypto_blake2bG(v, 3, 7, 11, 15, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 6))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 7))))
+    v = __crypto_blake2bG(v, 0, 5, 10, 15, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 8))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 9))))
+    v = __crypto_blake2bG(v, 1, 6, 11, 12, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 10))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 11))))
+    v = __crypto_blake2bG(v, 2, 7, 8, 13, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 12))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 13))))
+    v = __crypto_blake2bG(v, 3, 4, 9, 14, collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 14))), collections::get(m, toInteger(collections::get(__CRYPTO_B2B_SIGMA, s + 15))))
     r = r + 1
   END WHILE
   MUT out AS List OF Integer = []

@@ -28,8 +28,8 @@ FUNC __compress_zlibDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
   IF n < 2 THEN
     FAIL error(77050003, "compress::zlibDecode: input ends inside the zlib header")
   END IF
-  LET cmf AS Integer = toInt(collections::get(data, 0))
-  LET flg AS Integer = toInt(collections::get(data, 1))
+  LET cmf AS Integer = toInteger(collections::get(data, 0))
+  LET flg AS Integer = toInteger(collections::get(data, 1))
   IF (cmf * 256 + flg) MOD 31 <> 0 THEN
     FAIL error(77050003, "compress::zlibDecode: incorrect header check")
   END IF
@@ -52,7 +52,7 @@ FUNC __compress_zlibDecode(data AS List OF Byte, maxBytes AS Integer, ignoreChec
     MUT want AS Integer = 0
     MUT k AS Integer = 0
     WHILE k < 4
-      want = want * 256 + toInt(collections::get(data, endPos + k))
+      want = want * 256 + toInteger(collections::get(data, endPos + k))
       k = k + 1
     END WHILE
     IF __compress_adler32(out) <> want THEN

@@ -151,7 +151,7 @@ FUNC __canvas_readSystemFontFields() AS List OF String
   MUT start AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < len(bytes)
-    LET b AS Integer = toInt(collections::getOr(bytes, i, toByte(0)))
+    LET b AS Integer = toInteger(collections::getOr(bytes, i, toByte(0)))
     IF b = 30 OR b = 31 THEN
       fields = collections::append(fields, encoding::utf8Decode(collections::mid(bytes, start, i - start)))
       start = i + 1

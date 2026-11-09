@@ -24,8 +24,8 @@ END FUNC
 ' RFC 8032 §5.2.5 pruning of the 57-byte secret scalar.
 FUNC __crypto_ed448Prune(h AS List OF Byte) AS List OF Byte
   MUT s AS List OF Byte = h
-  s = collections::set(s, 0, toByte(bits::band(toInt(collections::get(s, 0)), 252)))
-  s = collections::set(s, 55, toByte(bits::bor(toInt(collections::get(s, 55)), 128)))
+  s = collections::set(s, 0, toByte(bits::band(toInteger(collections::get(s, 0)), 252)))
+  s = collections::set(s, 55, toByte(bits::bor(toInteger(collections::get(s, 55)), 128)))
   s = collections::set(s, 56, toByte(0))
   RETURN s
 END FUNC"#;

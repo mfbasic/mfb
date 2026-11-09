@@ -126,7 +126,7 @@ pub(super) fn emit_stroke_half(
     Ok(half)
 }
 
-/// Write a colour's four channels, `toFloat(toInt(channel))`, into four slots, the alpha
+/// Write a colour's four channels, `toFloat(toInteger(channel))`, into four slots, the alpha
 /// faded by the transparency step `step` (`__canvas_fadeAlpha`).
 fn put_color(
     builder: &mut CodeBuilder,
@@ -152,7 +152,7 @@ fn put_color(
     Ok(())
 }
 
-/// `__canvas_transparencyStep(paint)`: `toInt(maxF(minF(t, 1.0), 0.0) * 255.0 + 0.5)`,
+/// `__canvas_transparencyStep(paint)`: `toInteger(maxF(minF(t, 1.0), 0.0) * 255.0 + 0.5)`,
 /// the product and the add one `fmadd`.
 pub(super) fn emit_transparency_step(
     builder: &mut CodeBuilder,

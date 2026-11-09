@@ -96,7 +96,7 @@ r##"FUNC __color_fromHex(text AS String) AS Color
   MUT i AS Integer = 0
   MUT d AS Integer = 0
   WHILE i < n
-    d = __color_hexValue(toInt(collections::get(data, i)))
+    d = __color_hexValue(toInteger(collections::get(data, i)))
     IF d < 0 THEN
       FAIL error(77050003, "invalid hex colour digit: " & text)
     END IF

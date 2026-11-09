@@ -14,7 +14,7 @@ FUNC __crypto_xorPad(data AS List OF Byte, pad AS Integer) AS List OF Byte
   LET n AS Integer = len(data)
   MUT i AS Integer = 0
   WHILE i < n
-    LET b AS Integer = toInt(collections::get(data, i))
+    LET b AS Integer = toInteger(collections::get(data, i))
     out = collections::append(out, toByte(bits::bxor(b, pad)))
     i = i + 1
   END WHILE

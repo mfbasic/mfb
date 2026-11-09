@@ -12,17 +12,17 @@ r#"FUNC __json_parseHexQuad(bytes AS List OF Byte, index AS Integer) AS Integer
   IF index + 3 >= len(bytes) THEN
     FAIL error(77050003, "invalid JSON format")
   END IF
-  ' Strict 4-digit `\uXXXX` escape: take exactly four bytes and let toInt(_, 16)
+  ' Strict 4-digit `\uXXXX` escape: take exactly four bytes and let toInteger(_, 16)
   ' validate the hex digits, keeping json's own error. A hex digit is ASCII, so a
-  ' byte >= 128 is malformed before toInt ever sees it -- and rejecting it here is
+  ' byte >= 128 is malformed before toInteger ever sees it -- and rejecting it here is
   ' also what keeps those four bytes a whole, well-formed String.
   LET quad AS List OF Byte = collections::mid(bytes, index, 4)
   FOR EACH unit IN quad
-    IF toInt(unit) >= 128 THEN
+    IF toInteger(unit) >= 128 THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
   NEXT
-  LET value AS Integer = toInt(toString(quad), 16) TRAP(err)
+  LET value AS Integer = toInteger(toString(quad), 16) TRAP(err)
     FAIL error(77050003, "invalid JSON format")
   END TRAP
   RETURN value

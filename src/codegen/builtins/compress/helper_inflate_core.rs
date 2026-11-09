@@ -47,7 +47,7 @@ FUNC __compress_inflateCore(data AS List OF Byte, start AS Integer, maxBytes AS 
       WHILE bitCount <= 48
         MUT byte AS Integer = 0
         IF pos < n THEN
-          byte = toInt(collections::get(data, pos))
+          byte = toInteger(collections::get(data, pos))
         END IF
         bitBuf = bits::bor(bitBuf, bits::sl(byte, bitCount))
         pos = pos + 1
@@ -68,7 +68,7 @@ FUNC __compress_inflateCore(data AS List OF Byte, start AS Integer, maxBytes AS 
         WHILE bitCount <= 48
           MUT byte AS Integer = 0
           IF pos < n THEN
-            byte = toInt(collections::get(data, pos))
+            byte = toInteger(collections::get(data, pos))
           END IF
           bitBuf = bits::bor(bitBuf, bits::sl(byte, bitCount))
           pos = pos + 1
@@ -125,7 +125,7 @@ FUNC __compress_inflateCore(data AS List OF Byte, start AS Integer, maxBytes AS 
           WHILE bitCount <= 48
             MUT byte AS Integer = 0
             IF pos < n THEN
-              byte = toInt(collections::get(data, pos))
+              byte = toInteger(collections::get(data, pos))
             END IF
             bitBuf = bits::bor(bitBuf, bits::sl(byte, bitCount))
             pos = pos + 1
@@ -226,7 +226,7 @@ FUNC __compress_inflateCore(data AS List OF Byte, start AS Integer, maxBytes AS 
           WHILE bitCount <= 48
             MUT byte AS Integer = 0
             IF pos < n THEN
-              byte = toInt(collections::get(data, pos))
+              byte = toInteger(collections::get(data, pos))
             END IF
             bitBuf = bits::bor(bitBuf, bits::sl(byte, bitCount))
             pos = pos + 1
@@ -247,7 +247,7 @@ FUNC __compress_inflateCore(data AS List OF Byte, start AS Integer, maxBytes AS 
           WHILE bitCount <= 48
             MUT byte AS Integer = 0
             IF pos < n THEN
-              byte = toInt(collections::get(data, pos))
+              byte = toInteger(collections::get(data, pos))
             END IF
             bitBuf = bits::bor(bitBuf, bits::sl(byte, bitCount))
             pos = pos + 1
@@ -317,7 +317,7 @@ FUNC __compress_inflateCore(data AS List OF Byte, start AS Integer, maxBytes AS 
           WHILE bitCount <= 48
             MUT byte AS Integer = 0
             IF pos < n THEN
-              byte = toInt(collections::get(data, pos))
+              byte = toInteger(collections::get(data, pos))
             END IF
             bitBuf = bits::bor(bitBuf, bits::sl(byte, bitCount))
             pos = pos + 1

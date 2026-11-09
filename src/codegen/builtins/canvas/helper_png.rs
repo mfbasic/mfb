@@ -38,7 +38,7 @@ r#"FUNC __canvas_isPng(bytes AS List OF Byte) AS Boolean
   LET signature AS List OF Integer = [137, 80, 78, 71, 13, 10, 26, 10]
   MUT i AS Integer = 0
   WHILE i < 8
-    IF toInt(collections::getOr(bytes, i, toByte(0))) <> collections::getOr(signature, i, 0 - 1) THEN
+    IF toInteger(collections::getOr(bytes, i, toByte(0))) <> collections::getOr(signature, i, 0 - 1) THEN
       RETURN FALSE
     END IF
     i = i + 1
@@ -49,7 +49,7 @@ END FUNC
 FUNC __canvas_pngChunkIs(bytes AS List OF Byte, at AS Integer, tag AS List OF Integer) AS Boolean
   MUT i AS Integer = 0
   WHILE i < 4
-    IF toInt(collections::getOr(bytes, at + i, toByte(0))) <> collections::getOr(tag, i, 0 - 1) THEN
+    IF toInteger(collections::getOr(bytes, at + i, toByte(0))) <> collections::getOr(tag, i, 0 - 1) THEN
       RETURN FALSE
     END IF
     i = i + 1
@@ -103,22 +103,22 @@ FUNC __canvas_pngUnfilter(raw AS List OF Byte, width AS Integer, height AS Integ
   MUT row AS Integer = 0
   WHILE row < height
     LET at AS Integer = row * (stride + 1)
-    LET filter AS Integer = toInt(collections::getOr(raw, at, toByte(0)))
+    LET filter AS Integer = toInteger(collections::getOr(raw, at, toByte(0)))
     LET base AS Integer = row * stride
     MUT i AS Integer = 0
     WHILE i < stride
-      LET x AS Integer = toInt(collections::getOr(raw, at + 1 + i, toByte(0)))
+      LET x AS Integer = toInteger(collections::getOr(raw, at + 1 + i, toByte(0)))
       MUT a AS Integer = 0
       IF i >= bpp THEN
-        a = toInt(collections::getOr(out, base + i - bpp, toByte(0)))
+        a = toInteger(collections::getOr(out, base + i - bpp, toByte(0)))
       END IF
       MUT b AS Integer = 0
       IF row > 0 THEN
-        b = toInt(collections::getOr(out, base - stride + i, toByte(0)))
+        b = toInteger(collections::getOr(out, base - stride + i, toByte(0)))
       END IF
       MUT c AS Integer = 0
       IF row > 0 AND i >= bpp THEN
-        c = toInt(collections::getOr(out, base - stride + i - bpp, toByte(0)))
+        c = toInteger(collections::getOr(out, base - stride + i - bpp, toByte(0)))
       END IF
       MUT value AS Integer = x
       IF filter = 1 THEN
@@ -152,13 +152,13 @@ END FUNC"#;
 const PNG_SAMPLES: &str =
 r#"FUNC __canvas_pngSample(row AS List OF Byte, index AS Integer, depth AS Integer) AS Integer
   IF depth = 8 THEN
-    RETURN toInt(collections::getOr(row, index, toByte(0)))
+    RETURN toInteger(collections::getOr(row, index, toByte(0)))
   END IF
   IF depth = 16 THEN
-    RETURN toInt(collections::getOr(row, index * 2, toByte(0)))
+    RETURN toInteger(collections::getOr(row, index * 2, toByte(0)))
   END IF
   LET perByte AS Integer = 8 / depth
-  LET byte AS Integer = toInt(collections::getOr(row, index / perByte, toByte(0)))
+  LET byte AS Integer = toInteger(collections::getOr(row, index / perByte, toByte(0)))
   LET shift AS Integer = 8 - depth * ((index MOD perByte) + 1)
   RETURN (byte / __canvas_pow2(shift)) MOD __canvas_pow2(depth)
 END FUNC
@@ -217,9 +217,9 @@ FUNC __canvas_pngPixel(row AS List OF Byte, x AS Integer, colour AS Integer, dep
     END IF
     MUT alpha AS Integer = 255
     IF index < len(alphas) THEN
-      alpha = toInt(collections::getOr(alphas, index, toByte(255)))
+      alpha = toInteger(collections::getOr(alphas, index, toByte(255)))
     END IF
-    RETURN [toInt(collections::getOr(palette, index * 3, toByte(0))), toInt(collections::getOr(palette, index * 3 + 1, toByte(0))), toInt(collections::getOr(palette, index * 3 + 2, toByte(0))), alpha]
+    RETURN [toInteger(collections::getOr(palette, index * 3, toByte(0))), toInteger(collections::getOr(palette, index * 3 + 1, toByte(0))), toInteger(collections::getOr(palette, index * 3 + 2, toByte(0))), alpha]
   END IF
   IF colour = 4 THEN
     LET g AS Integer = __canvas_pngScale(__canvas_pngSample(row, at, depth), depth)
@@ -340,11 +340,11 @@ END FUNC
 FUNC __canvas_pngHeader(bytes AS List OF Byte, at AS Integer) AS List OF Integer
   LET width AS Integer = __canvas_beU32(bytes, at)
   LET height AS Integer = __canvas_beU32(bytes, at + 4)
-  LET depth AS Integer = toInt(collections::getOr(bytes, at + 8, toByte(0)))
-  LET colour AS Integer = toInt(collections::getOr(bytes, at + 9, toByte(0)))
-  LET compression AS Integer = toInt(collections::getOr(bytes, at + 10, toByte(0)))
-  LET filter AS Integer = toInt(collections::getOr(bytes, at + 11, toByte(0)))
-  LET interlace AS Integer = toInt(collections::getOr(bytes, at + 12, toByte(0)))
+  LET depth AS Integer = toInteger(collections::getOr(bytes, at + 8, toByte(0)))
+  LET colour AS Integer = toInteger(collections::getOr(bytes, at + 9, toByte(0)))
+  LET compression AS Integer = toInteger(collections::getOr(bytes, at + 10, toByte(0)))
+  LET filter AS Integer = toInteger(collections::getOr(bytes, at + 11, toByte(0)))
+  LET interlace AS Integer = toInteger(collections::getOr(bytes, at + 12, toByte(0)))
   IF width <= 0 OR height <= 0 THEN
     RETURN []
   END IF

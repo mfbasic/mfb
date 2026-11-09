@@ -66,14 +66,14 @@ const BODY: &str =
 r#"FUNC __color_mixChannel(first AS Byte, second AS Byte, amount AS Float) AS Byte
   LET a AS Integer = color::toLinear(first)
   LET b AS Integer = color::toLinear(second)
-  RETURN color::fromLinear(a + toInt(toFloat(b - a) * amount))
+  RETURN color::fromLinear(a + toInteger(toFloat(b - a) * amount))
 END FUNC
 
 FUNC __color_mix(first AS Color, second AS Color, amount AS Float) AS Color
   LET t AS Float = __color_clampFraction(amount)
-  LET aa AS Integer = toInt(first.alpha)
-  LET ba AS Integer = toInt(second.alpha)
-  RETURN Color[__color_mixChannel(first.red, second.red, t), __color_mixChannel(first.green, second.green, t), __color_mixChannel(first.blue, second.blue, t), toByte(aa + toInt(toFloat(ba - aa) * t))]
+  LET aa AS Integer = toInteger(first.alpha)
+  LET ba AS Integer = toInteger(second.alpha)
+  RETURN Color[__color_mixChannel(first.red, second.red, t), __color_mixChannel(first.green, second.green, t), __color_mixChannel(first.blue, second.blue, t), toByte(aa + toInteger(toFloat(ba - aa) * t))]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

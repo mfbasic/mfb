@@ -40,7 +40,7 @@ r#"FUNC __encoding_percentEncode(text AS String) AS String
   MUT out AS String = ""
   MUT c AS Integer = 0
   FOR EACH b IN data
-    c = toInt(b)
+    c = toInteger(b)
     IF __encoding_isUnreserved(c) THEN
       out = out & __encoding_byteChar(c)
     ELSE

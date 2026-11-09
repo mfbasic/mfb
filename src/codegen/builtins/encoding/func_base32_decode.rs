@@ -47,7 +47,7 @@ r#"FUNC __encoding_base32Decode(text AS String) AS List OF Byte
   MUT c AS Integer = 0
   MUT v AS Integer = 0
   WHILE i < total
-    c = toInt(collections::get(data, i))
+    c = toInteger(collections::get(data, i))
     IF c = 61 THEN
       seenPad = TRUE
     ELSE

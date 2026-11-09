@@ -61,7 +61,7 @@ FUNC __json_stringifyNumber(value AS Float) AS String
   LET rest AS String = strings::mid(parts, 1, strings::byteLen(parts) - 1)
   LET marker AS Integer = strings::find(rest, "e")
   LET digits AS String = strings::left(rest, marker)
-  LET exponent AS Integer = toInt(strings::mid(rest, marker + 1, strings::byteLen(rest) - marker - 1))
+  LET exponent AS Integer = toInteger(strings::mid(rest, marker + 1, strings::byteLen(rest) - marker - 1))
   MUT p AS Integer = 1
   WHILE p <= 17
     LET rounded AS String = __json_roundDigits(digits, sticky, p)

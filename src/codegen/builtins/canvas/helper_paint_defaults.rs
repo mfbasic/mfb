@@ -77,7 +77,7 @@ r#"FUNC __canvas_float32Bits(value AS Float) AS Integer
   IF e < 0 - 126 THEN
     RETURN sign * 2147483648
   END IF
-  MUT mantissa AS Integer = toInt((v - 1.0) * 8388608.0 + 0.5)
+  MUT mantissa AS Integer = toInteger((v - 1.0) * 8388608.0 + 0.5)
   IF mantissa >= 8388608 THEN
     ' The round carried into the exponent: 1.111...1 rounded up is 10.0.
     mantissa = 0

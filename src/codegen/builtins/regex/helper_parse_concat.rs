@@ -96,7 +96,7 @@ r##"FUNC __regex_parseConcat(pat AS List OF String, n AS Integer, i AS Integer, 
     ' it is not wrapped in a __regex_Parse only to be unwrapped again. `c` is one
     ' scalar of __regex_toScalars, so toScalar is total and gives the code point
     ' __regex_scalarToCp would, without its utf32Encode list.
-    LET lit AS __regex_Node = __regex_Lit[c, fl.ci, toInt(toScalar(c))]
+    LET lit AS __regex_Node = __regex_Lit[c, fl.ci, toInteger(toScalar(c))]
     qi = idx + 1
     IF qi < n THEN
       c = collections::get(pat, qi)

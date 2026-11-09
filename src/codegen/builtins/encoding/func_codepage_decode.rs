@@ -46,7 +46,7 @@ r#"FUNC __encoding_codepageDecode(codepage AS Codepage, bytes AS List OF Byte) A
   LET table AS String = __encoding_codepageTable(codepage)
   MUT out AS String = ""
   FOR EACH b IN bytes
-    LET n AS Integer = toInt(b)
+    LET n AS Integer = toInteger(b)
     IF n < 128 THEN
       out = out & __encoding_fromCodepoint(n)
     ELSE

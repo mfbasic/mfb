@@ -17,7 +17,7 @@ FUNC __crypto_isAllZero(b AS List OF Byte) AS Boolean
   MUT acc AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < len(b)
-    acc = bits::bor(acc, toInt(collections::get(b, i)))
+    acc = bits::bor(acc, toInteger(collections::get(b, i)))
     i = i + 1
   END WHILE
   RETURN acc = 0

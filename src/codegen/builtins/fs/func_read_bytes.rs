@@ -71,7 +71,7 @@ FUNC main() AS Nothing
   LET written AS List OF Byte = [0b, 1b, 2b, 255b]
   fs::writeBytes(data, written)
   LET bytes AS List OF Byte = fs::readBytes(data)
-  io::print(toString(len(bytes)) & " bytes, last " & toString(toInt(collections::get(bytes, 3))))
+  io::print(toString(len(bytes)) & " bytes, last " & toString(toInteger(collections::get(bytes, 3))))
   fs::deleteFile(data)
   fs::deleteDirectory(dir)
 END FUNC

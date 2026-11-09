@@ -12,7 +12,7 @@ r#"FUNC __crypto_aesSubBytes(state AS List OF Byte) AS List OF Byte
   MUT s AS List OF Byte = state
   MUT i AS Integer = 0
   WHILE i < 16
-    s = collections::set(s, i, toByte(__crypto_aesSub(toInt(collections::get(s, i)))))
+    s = collections::set(s, i, toByte(__crypto_aesSub(toInteger(collections::get(s, i)))))
     i = i + 1
   END WHILE
   RETURN s

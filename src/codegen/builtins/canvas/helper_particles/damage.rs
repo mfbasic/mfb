@@ -249,10 +249,10 @@ FUNC __canvas_particleDamage(hashes AS List OF Integer, offsets AS List OF Integ
     RETURN []
   END IF
   ' Rounded outward and clamped, as the entry diff rounds its own.
-  MUT x0 AS Integer = toInt(__canvas_floorF(minX)) - 1
-  MUT y0 AS Integer = toInt(__canvas_floorF(minY)) - 1
-  MUT x1 AS Integer = toInt(__canvas_floorF(maxX)) + 2
-  MUT y1 AS Integer = toInt(__canvas_floorF(maxY)) + 2
+  MUT x0 AS Integer = toInteger(__canvas_floorF(minX)) - 1
+  MUT y0 AS Integer = toInteger(__canvas_floorF(minY)) - 1
+  MUT x1 AS Integer = toInteger(__canvas_floorF(maxX)) + 2
+  MUT y1 AS Integer = toInteger(__canvas_floorF(maxY)) + 2
   IF x0 < 0 THEN
     x0 = 0
   END IF

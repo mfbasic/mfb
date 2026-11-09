@@ -12,8 +12,8 @@ r#"FUNC __crypto_unpack25519(b AS List OF Byte) AS List OF Integer
   MUT o AS List OF Integer = []
   MUT i AS Integer = 0
   WHILE i < 16
-    LET lo AS Integer = toInt(collections::get(b, 2 * i))
-    LET hi AS Integer = toInt(collections::get(b, 2 * i + 1))
+    LET lo AS Integer = toInteger(collections::get(b, 2 * i))
+    LET hi AS Integer = toInteger(collections::get(b, 2 * i + 1))
     o = collections::append(o, lo + bits::sl(hi, 8))
     i = i + 1
   END WHILE

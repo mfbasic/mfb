@@ -271,10 +271,10 @@ r#"FUNC __canvas_isTrueType(bytes AS List OF Byte) AS Boolean
   IF len(bytes) < 12 THEN
     RETURN FALSE
   END IF
-  LET b0 AS Integer = toInt(collections::getOr(bytes, 0, toByte(0)))
-  LET b1 AS Integer = toInt(collections::getOr(bytes, 1, toByte(0)))
-  LET b2 AS Integer = toInt(collections::getOr(bytes, 2, toByte(0)))
-  LET b3 AS Integer = toInt(collections::getOr(bytes, 3, toByte(0)))
+  LET b0 AS Integer = toInteger(collections::getOr(bytes, 0, toByte(0)))
+  LET b1 AS Integer = toInteger(collections::getOr(bytes, 1, toByte(0)))
+  LET b2 AS Integer = toInteger(collections::getOr(bytes, 2, toByte(0)))
+  LET b3 AS Integer = toInteger(collections::getOr(bytes, 3, toByte(0)))
   IF b0 = 0 AND b1 = 1 AND b2 = 0 AND b3 = 0 THEN
     RETURN TRUE
   END IF

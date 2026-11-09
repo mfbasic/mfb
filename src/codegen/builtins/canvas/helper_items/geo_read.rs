@@ -9,7 +9,7 @@ r#"FUNC __canvas_geoAt(offset AS Integer, slot AS Integer) AS Float
 END FUNC
 
 FUNC __canvas_geoByte(offset AS Integer, slot AS Integer) AS Byte
-  RETURN __canvas_clampByte(toInt(__canvas_geoAt(offset, slot)))
+  RETURN __canvas_clampByte(toInteger(__canvas_geoAt(offset, slot)))
 END FUNC
 
 ' plan-116-B: does this item clip at all?
@@ -211,7 +211,7 @@ END FUNC
 ' Decoding is arithmetic for the same reason encoding was: `bits::` never takes a
 ' Float, so there is no reinterpret to borrow.
 FUNC __canvas_f32FromBits(raw AS Float) AS Float
-  LET bits AS Integer = toInt(raw)
+  LET bits AS Integer = toInteger(raw)
   IF bits = 0 OR bits = 2147483648 THEN
     RETURN 0.0
   END IF
@@ -431,7 +431,7 @@ END FUNC
 ' plan-163-C: a path clip's signed distance at the item's own point (`x`, `y`, the
 ' shape-space point): its edges under its rule, negative inside.
 FUNC __canvas_clipPathDistance(offset AS Integer, x AS Float, y AS Float) AS Float
-  LET edges AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_CLIP_EDGE_COUNT))
+  LET edges AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_CLIP_EDGE_COUNT))
   RETURN __canvas_edgeDistanceRule(__canvas_clipEdgeBase(offset), edges, x, y, __canvas_geoAt(offset, __CANVAS_GEO_CLIP_RULE) <> 0.0)
 END FUNC
 

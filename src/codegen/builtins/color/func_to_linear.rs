@@ -58,7 +58,7 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __color_toLinear(channel AS Byte) AS Integer
-  RETURN collections::getOr(__COLOR_SRGB, toInt(channel), 0)
+  RETURN collections::getOr(__COLOR_SRGB, toInteger(channel), 0)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

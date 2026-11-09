@@ -56,7 +56,7 @@ REM ---------------------------------------------------------------------------
 ' digit, or Unicode space), skipping the lookup and its String compare on the hot
 ' path. cp >= 0x80 keeps the genCat path.
 FUNC __strings_isLetter(sc AS Scalar) AS Boolean
-  LET cp AS Integer = toInt(sc)
+  LET cp AS Integer = toInteger(sc)
   IF cp < 128 THEN
     RETURN (cp >= 65 AND cp <= 90) OR (cp >= 97 AND cp <= 122)
   END IF
@@ -65,7 +65,7 @@ FUNC __strings_isLetter(sc AS Scalar) AS Boolean
 END FUNC
 
 FUNC __strings_isDigit(sc AS Scalar) AS Boolean
-  LET cp AS Integer = toInt(sc)
+  LET cp AS Integer = toInteger(sc)
   IF cp < 128 THEN
     RETURN cp >= 48 AND cp <= 57
   END IF
@@ -73,7 +73,7 @@ FUNC __strings_isDigit(sc AS Scalar) AS Boolean
 END FUNC
 
 FUNC __strings_isWhitespace(sc AS Scalar) AS Boolean
-  LET cp AS Integer = toInt(sc)
+  LET cp AS Integer = toInteger(sc)
   IF cp < 128 THEN
     RETURN (cp >= 9 AND cp <= 13) OR cp = 32
   END IF
@@ -91,7 +91,7 @@ FUNC __strings_isWhitespace(sc AS Scalar) AS Boolean
 END FUNC
 
 FUNC __strings_isUpper(sc AS Scalar) AS Boolean
-  LET cp AS Integer = toInt(sc)
+  LET cp AS Integer = toInteger(sc)
   IF cp < 128 THEN
     RETURN cp >= 65 AND cp <= 90
   END IF
@@ -99,7 +99,7 @@ FUNC __strings_isUpper(sc AS Scalar) AS Boolean
 END FUNC
 
 FUNC __strings_isLower(sc AS Scalar) AS Boolean
-  LET cp AS Integer = toInt(sc)
+  LET cp AS Integer = toInteger(sc)
   IF cp < 128 THEN
     RETURN cp >= 97 AND cp <= 122
   END IF

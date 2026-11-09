@@ -21,7 +21,7 @@ FUNC __audio_mmlParseUint(s AS String) AS Integer
     END IF
     i = i + 1
   END WHILE
-  LET v AS Integer = toInt(s) TRAP(e)
+  LET v AS Integer = toInteger(s) TRAP(e)
     RETURN -1
   END TRAP
   RETURN v

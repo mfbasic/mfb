@@ -18,7 +18,7 @@ r#"FUNC __encoding_parseHex(text AS String) AS Integer
   MUT i AS Integer = 0
   MUT d AS Integer = 0
   WHILE i < n
-    d = __encoding_hexValue(toInt(collections::get(data, i)))
+    d = __encoding_hexValue(toInteger(collections::get(data, i)))
     IF d < 0 THEN
       RETURN -1
     END IF

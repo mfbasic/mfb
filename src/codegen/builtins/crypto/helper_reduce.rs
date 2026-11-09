@@ -12,7 +12,7 @@ r#"FUNC __crypto_reduce(r AS List OF Byte) AS List OF Byte
   MUT x AS List OF Integer = []
   MUT i AS Integer = 0
   WHILE i < 64
-    x = collections::append(x, toInt(collections::get(r, i)))
+    x = collections::append(x, toInteger(collections::get(r, i)))
     i = i + 1
   END WHILE
   RETURN __crypto_modL(x)

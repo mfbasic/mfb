@@ -30,7 +30,7 @@ FUNC __crypto_x448(scalar AS List OF Byte, point AS List OF Byte) AS List OF Byt
   MUT swap AS Integer = 0
   MUT t AS Integer = 447
   WHILE t >= 0
-    LET kt AS Integer = bits::band(bits::sr(toInt(collections::get(k, bits::sr(t, 3))), bits::band(t, 7)), 1)
+    LET kt AS Integer = bits::band(bits::sr(toInteger(collections::get(k, bits::sr(t, 3))), bits::band(t, 7)), 1)
     swap = bits::bxor(swap, kt)
     LET mask AS Integer = 0 - swap
     LET sx2 AS List OF Integer = __crypto_gf448Select(x2, x3, mask)

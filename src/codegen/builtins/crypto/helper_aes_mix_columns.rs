@@ -13,10 +13,10 @@ r#"FUNC __crypto_aesMixColumns(state AS List OF Byte) AS List OF Byte
   MUT c AS Integer = 0
   WHILE c < 4
     LET b AS Integer = c * 4
-    LET s0 AS Integer = toInt(collections::get(state, b))
-    LET s1 AS Integer = toInt(collections::get(state, b + 1))
-    LET s2 AS Integer = toInt(collections::get(state, b + 2))
-    LET s3 AS Integer = toInt(collections::get(state, b + 3))
+    LET s0 AS Integer = toInteger(collections::get(state, b))
+    LET s1 AS Integer = toInteger(collections::get(state, b + 1))
+    LET s2 AS Integer = toInteger(collections::get(state, b + 2))
+    LET s3 AS Integer = toInteger(collections::get(state, b + 3))
     LET m0 AS Integer = bits::bxor(bits::bxor(__crypto_gmul8(s0, 2), __crypto_gmul8(s1, 3)), bits::bxor(s2, s3))
     LET m1 AS Integer = bits::bxor(bits::bxor(s0, __crypto_gmul8(s1, 2)), bits::bxor(__crypto_gmul8(s2, 3), s3))
     LET m2 AS Integer = bits::bxor(bits::bxor(s0, s1), bits::bxor(__crypto_gmul8(s2, 2), __crypto_gmul8(s3, 3)))

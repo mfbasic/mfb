@@ -61,7 +61,7 @@ FUNC __audio_mmlSynth(events AS List OF __audio_MmlEvent) AS List OF Integer
           ELSEIF i >= sound - fadeOut THEN
             amp = toFloat(sound - i) / toFloat(fadeOut)
           END IF
-          si = __audio_clampS16(toInt(w * amp * ev.gain * 32767.0))
+          si = __audio_clampS16(toInteger(w * amp * ev.gain * 32767.0))
         END IF
         out = collections::append(out, si)
       NEXT

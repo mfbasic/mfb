@@ -97,7 +97,7 @@ FUNC __tls_at(b AS List OF Byte, at AS Integer) AS Integer
   IF at < 0 OR at >= len(b) THEN
     RETURN -1
   END IF
-  RETURN toInt(collections::getOr(b, at, __tls_byte(0)))
+  RETURN toInteger(collections::getOr(b, at, __tls_byte(0)))
 END FUNC
 
 ' The Integer at `at`, or -1 past either end.
@@ -126,7 +126,7 @@ END FUNC
 FUNC __tls_matches(b AS List OF Byte, at AS Integer, pattern AS List OF Byte) AS Boolean
   MUT j AS Integer = 0
   WHILE j < len(pattern)
-    IF __tls_at(b, at + j) <> toInt(collections::getOr(pattern, j, __tls_byte(0))) THEN
+    IF __tls_at(b, at + j) <> toInteger(collections::getOr(pattern, j, __tls_byte(0))) THEN
       RETURN FALSE
     END IF
     j = j + 1

@@ -186,10 +186,10 @@ FUNC __canvas_damageFor(hashes AS List OF Integer, offsets AS List OF Integer, w
   ' -- they already include the antialiasing rim -- but they are floats and the clear is
   ' in whole pixels, so rounding outward is what keeps a partial redraw from leaving a
   ' one-pixel ghost along an edge.
-  MUT x0 AS Integer = toInt(__canvas_floorF(minX)) - 1
-  MUT y0 AS Integer = toInt(__canvas_floorF(minY)) - 1
-  MUT x1 AS Integer = toInt(__canvas_floorF(maxX)) + 2
-  MUT y1 AS Integer = toInt(__canvas_floorF(maxY)) + 2
+  MUT x0 AS Integer = toInteger(__canvas_floorF(minX)) - 1
+  MUT y0 AS Integer = toInteger(__canvas_floorF(minY)) - 1
+  MUT x1 AS Integer = toInteger(__canvas_floorF(maxX)) + 2
+  MUT y1 AS Integer = toInteger(__canvas_floorF(maxY)) + 2
   IF x0 < 0 THEN
     x0 = 0
   END IF

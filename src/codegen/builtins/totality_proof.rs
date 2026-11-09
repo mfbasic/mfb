@@ -65,7 +65,7 @@ pub(crate) const RAISE_CHECK_SKIPPED_MEMBERS: &[(&str, &str)] = &[];
 /// `general` intrinsics whose every overload has a `general_declared_errors`
 /// row raising nothing. Other `general` members with an empty `errors` list
 /// (`isEmpty`, `isZero`, …) are not granted: granting them is a precision change
-/// outside plan-165-B. `toInt` is total only over a single enum argument, which
+/// outside plan-165-B. `toInteger` is total only over a single enum argument, which
 /// the census grants per overload (bug-679), not by name.
 pub(crate) const RAISE_CHECKED_GENERAL_TOTAL: &[&str] = &["len", "typeName"];
 
