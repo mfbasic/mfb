@@ -1,13 +1,13 @@
 # bug-893: fs::canonicalPath / fs::isWithin accept "file/" and "file/.." on macOS but raise ErrInvalidPath on Linux
 
-Last updated: 2026-10-05
+Last updated: 2026-11-09
 Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
+Status: Fixed on POSIX (bug-staging-40, agent b); Windows unmeasured (box 206 unreachable)
 Coordinator note: the Linux half was measured by the review agent in podman containers only; the coordinator did not re-run it.
-Regression Test: tests/rt-behavior/fs/<new> (canonicalPath of `<regular file>/`, `/.`, `/..`)
+Regression Test: `cargo test --release --test rt_fs_resolve_non_directory -- file_used_as_directory_is_invalid_path_for_every_resolver`
 
 ## Cause (coordinator, bug-staging-40)
 
@@ -114,3 +114,55 @@ canonicalization go through the same `realpath`. Not exercised for `openWithin`.
 - `fs::openWithin` (root canonicalized with `realpath`): latent, same hazard, not exercised.
 - Every open/read/write member: unaffected (the host open itself returns ENOTDIR; verified in the
   `/tmp/hardening/B08/fsx` matrix, `dirslash` rows).
+
+## Fix (bug-staging-40)
+
+One resolution step for every `fs` member that resolves a path: `emit_resolve_path`
+(`src/codegen/builtins/fs/gen_canonical.rs`). It calls the host `realpath(input, out)` and then, on every POSIX
+target (Linux and macOS alike), `stat(input)` through the existing `emit_path_stat` seam into a 256-byte stack
+scratch, so the kernel's own path walk judges the input. Either failure branches to the caller's existing
+`realpath_error`, which reads errno and maps it through `emit_fs_host_error_mapping(FsHostOp::Resolve)`
+unchanged; `ENOTDIR` → `ErrInvalidPath`. No string is pattern-matched. Callers:
+`lower_fs_canonical_path_helper`, `lower_fs_is_within_helper` (both arguments) and
+`lower_fs_open_within_helper`'s root (its stat scratch is the open's own at `OPEN_STAT_OFFSET`; a const assert
+ties `OPEN_STAT_SIZE >= RESOLVE_STAT_SIZE`). Deleted: the four inline `realpath` + NULL-check sequences those
+helpers carried. The canonical and isWithin helpers now reserve the 256-byte frame on POSIX (0 on Windows).
+Windows issues no `stat`: its `emit_realpath` already resolves by opening the entry (`CreateFileW` +
+`GetFinalPathNameByHandleW`).
+
+`os::executablePath`'s macOS `realpath` (`src/codegen/builtins/os/gen_paths.rs`) is not a path the program
+supplies and is not routed through this step.
+
+Spec: `stdlib fs-host-errors` gained "Resolution". Man: `fs::canonicalPath`'s `ErrInvalidPath` list names
+`file/`, `file/.` and `file/..`; `isWithin` already defers to `canonicalPath`'s errors.
+
+Measured:
+- RED: `MFB_TEST_EXE=<HEAD mfb> cargo test --release --test rt_fs_resolve_non_directory` failed on macOS:
+  `canonicalPath file/` → `<d>/file`, `file/..` → `<d>`, `isWithin (d, file/)` → `TRUE`,
+  `openWithin (file/.., file)` → `ok`.
+- GREEN: the same test with this tree's compiler, 1 passed (macOS aarch64): all ErrInvalidPath (77030002); the
+  controls (`file`, `dir/`, `dir/..`, `isWithin (d, file)`, `openWithin (dir/.., file)`) unchanged.
+- `bash scripts/test-fast.sh --test rt_fs_resolve_non_directory --test rt_fs_realpath_posix_symbol --test
+  rt_fs_host_error_classification --artifact fs`: fmt/check/build/skips/tests/release-mfb ok (the three binaries
+  1 passed each); `artifact-fs` 5 diffs, the expected ones below.
+- Linux, unchanged as predicted: the `/tmp/bs40b/p893` probe built with `--target linux-aarch64` and run in local
+  podman (`debian:bookworm-slim` glibc, `alpine:3` musl) printed `ERR 77030002` for every `file/`-shaped input
+  (canonicalPath, isWithin, openWithin) and the canonical path for the controls.
+- Windows: NOT measured. Box 206 did not answer (`ssh -o ConnectTimeout=15 test@192.168.1.206 ver` →
+  `connect ... Operation timed out`; `ping -c 2 192.168.1.206` → 100% loss) twice. Reading of the code, a guess:
+  `CreateFileW` sees the Win32-normalized path, which drops a trailing `.` and collapses `..` lexically, so
+  `file\.` and `file\..` would likely resolve (to `file` and `d`), and `file\` would fail `ERROR_INVALID_NAME`
+  → `ErrInvalidPath`. If the box run shows that, Windows still diverges for `/.` and `/..`, and a fix there is a
+  separate bug (the Windows realpath, not this POSIX step). The probe is `/tmp/bs40b/w893` (built,
+  `build/w893.exe`).
+
+Expected golden movement (not regenerated): `tests/byte-identity/fs/golden/fs_codegen_cover_rt.<target>.ncodesum`,
+all five targets: on POSIX the three helpers gain the `stat` call, its branch and relocation, and the canonical and
+isWithin helpers a 256-byte frame; on Windows only two success labels are renamed
+(`canonicalPath_realpath_ok` → `canonicalPath_path_realpath_ok`, `openWithin_realpath_ok` →
+`openWithin_root_realpath_ok`) and `isWithin` is identical. Localized with a per-function JSON diff of
+`mfb build -q -ncode` output: linux-x86_64 (bug-1123's compiler vs this one) changes exactly
+`_mfb_rt_fs_fs_{canonicalPath,isWithin,openWithin}`; windows-x86_64 (HEAD vs this one) changes those two labels
+plus bug-892/1123's `readAll`/`readAllBytes`; imports and data objects equal on both. No other fixture with native goldens calls `canonicalPath`/`isWithin`/
+`openWithin` (`grep -rlE 'fs::(canonicalPath|isWithin|openWithin)\(' tests examples packages` → only
+`tests/byte-identity/fs` has `.ncode` goldens), and no embedded `.mfb` calls them.

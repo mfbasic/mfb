@@ -1,12 +1,12 @@
 # bug-892: fs::readAll / fs::readAllBytes raise ErrReadFailed after fs::seek past end of file
 
-Last updated: 2026-10-05
+Last updated: 2026-11-09
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/fs/<new> (seek past end, then readAll/readAllBytes)
+Status: Fixed (bug-staging-40, agent b)
+Regression Test: `cargo test --release --test rt_fs_read_all_remainder -- read_all_past_end_returns_empty`
 
 ## Cause (coordinator, bug-staging-40)
 
@@ -94,3 +94,30 @@ guard sends that case to `ErrReadFailed`. `lower_fs_read_all_bytes_helper` (same
 - `lower_fs_read_all_helper`, `lower_fs_read_all_bytes_helper`: fixed by this bug.
 - `lower_fs_eof_helper` (same file) also seeks CUR/END, but it only checks the host return codes.
   It has no `end < start` guard and correctly reports `TRUE` past the end.
+
+## Fix (bug-staging-40)
+
+The two helpers' identical measure sequence is now one step, `emit_measure_remainder`
+(`src/codegen/builtins/fs/gen_read_write/mod.rs`, with `emit_checked_seek` for the three seeks). It measures
+`length = max(0, end - start)`: the subtract is followed by a clamp to 0. Deleted: the
+`compare_registers(end, start); branch_lt(seek_error)` guard in both `lower_fs_read_all_helper` and
+`lower_fs_read_all_bytes_helper`. A failed seek still raises `ErrReadFailed` (non-goal kept), and a short read
+of the measured length still raises it through `emit_transfer_loop_tail` (a 0-byte read before `remaining`
+reaches 0), which is the shrink detection that protects bytes.
+
+Spec: `stdlib fs-memory-files` gained "The whole-file readers" (the measure, the past-end rule, the shrink rule).
+Man: `fs::readAll` / `fs::readAllBytes` say a position past the end returns the empty value.
+
+Measured:
+- RED: `MFB_TEST_EXE=<HEAD mfb> cargo test --release --test rt_fs_read_all_remainder -- read_all_past_end_returns_empty`
+  failed: `data 10 eof=TRUE [error 77020001] -1` and the same for `disk`, with `readAllBytes error 77020001`.
+- GREEN: the same test with this tree's compiler, 1 passed (macOS aarch64).
+- `bash scripts/test-fast.sh --test rt_fs_read_all_remainder --artifact fs`: fmt/check/build/skips/tests/release-mfb
+  ok; `artifact-fs` 5 diffs, the expected ones below.
+
+Expected golden movement (not regenerated): `tests/byte-identity/fs/golden/fs_codegen_cover_rt.<target>.ncodesum`
+for all five targets. Localized on linux-x86_64 (`mfb build -q -ncode -target linux-x86_64` with the HEAD and the
+fixed compiler, then `diff`): the only change is in `_mfb_rt_fs_fs_readAll` and `_mfb_rt_fs_fs_readAllBytes`,
+where the `cmp end,start; b.lt seek_error` pair became `cmp_imm length,0; b.ge measured; mov_imm length,0`.
+No other fixture's native golden contains these helpers (`grep -rlE 'fs::readAll(Bytes)?\(' tests` → only
+`tests/byte-identity/fs` carries `.ncode` goldens).

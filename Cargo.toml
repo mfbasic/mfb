@@ -309,6 +309,10 @@ path = "tests/cli/cli_windows_console_utf8.rs"
 name = "cli_windows_winsock_startup"
 path = "tests/cli/cli_windows_winsock_startup.rs"
 
+[[test]]
+name = "cli_fs_is_within_parameter_names"
+path = "tests/cli/cli_fs_is_within_parameter_names.rs"
+
 # --- tests/canvas/ ----------------------------------------------------
 [[test]]
 name = "rt_canvas_damage"
@@ -1400,6 +1404,18 @@ path = "tests/runtime/rt_fs_path_string_exact_size.rs"
 [[test]]
 name = "rt_fs_realpath_posix_symbol"
 path = "tests/runtime/rt_fs_realpath_posix_symbol.rs"
+
+[[test]]
+name = "rt_fs_read_all_remainder"
+path = "tests/runtime/rt_fs_read_all_remainder.rs"
+
+[[test]]
+name = "rt_fs_resolve_non_directory"
+path = "tests/runtime/rt_fs_resolve_non_directory.rs"
+
+[[test]]
+name = "rt_process_poll_unbounded"
+path = "tests/runtime/rt_process_poll_unbounded.rs"
 
 [[test]]
 name = "rt_map_list_value_grow_cost"

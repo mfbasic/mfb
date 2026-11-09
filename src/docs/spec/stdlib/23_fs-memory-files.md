@@ -83,6 +83,22 @@ move; a host refusal to move (a non-seekable handle) raises `ErrReadFailed`, as
 `fs::size` and `fs::eof` do. A position past the end is allowed.
 [[src/codegen/builtins/fs/gen_read_write/position.rs:lower_fs_seek_helper]]
 
+## The whole-file readers
+
+`fs::readAll` and `fs::readAllBytes` return the bytes from the current position to
+the end of the file, `max(0, end - start)` of them. They reconcile the read buffer
+first and ask the host whether the handle reads at all, with a zero-length read: a
+`File` whose mode does not read (`"w"`, `"a"`) raises `ErrReadFailed` even when
+nothing remains. The mode is enforced by the host and not recorded in the `File`,
+which is how `fs::readLine` meets it too (its host read fails). Then they measure
+with three seeks: `start` = SEEK_CUR, `end` = SEEK_END, and
+back to `start`. A failed seek (a handle that cannot be measured or repositioned)
+raises `ErrReadFailed`. A position past the end is legal and measures zero bytes,
+the same as a position exactly at the end. The result is allocated at the measured
+length and filled by host reads; a read that returns 0 before the measured length
+is reached (a file that shrank under the read) raises `ErrReadFailed`.
+[[src/codegen/builtins/fs/gen_read_write/mod.rs:emit_measure_remainder]]
+
 ## The line readers
 
 `fs::readLine` and `fs::readLineRaw` are one emitter with a `keep_terminator`

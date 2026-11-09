@@ -120,7 +120,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "ms",
-                    desc: "The maximum time to wait, in milliseconds. `0` is an immediate non-blocking check; a positive value waits up to that long.",
+                    desc: "The maximum time to wait, in milliseconds. `0` is an immediate non-blocking check; a positive value waits up to that long; a negative value waits with no deadline.",
                     aliases: &[],
                     ty: ParameterType::Integer,
                     default: DefaultValue::None,
@@ -256,6 +256,7 @@ pub(crate) fn lower_process_poll_helper_win(
     let use_stderr = format!("{symbol}_use_stderr");
     let sel_done = format!("{symbol}_sel_done");
     let poll_loop = format!("{symbol}_poll_loop");
+    let unbounded = format!("{symbol}_unbounded");
     let ready = format!("{symbol}_ready");
     let not_ready = format!("{symbol}_not_ready");
     let done = format!("{symbol}_done");
@@ -305,8 +306,15 @@ pub(crate) fn lower_process_poll_helper_win(
         &ready,
         &mut instructions,
     );
+    // A negative `ms` has no deadline (bug-1127), the meaning POSIX `poll(2)`
+    // gives the same value on the Unix path. Normalize it before the deadline is
+    // computed: `now + ms` would be a deadline already past.
+    // Unbounded is the deadline `i64::MAX`, which the signed `now >= deadline`
+    // test below never reaches.
     instructions.extend([
-        // deadline = GetTickCount64() + ms
+        abi::load_u64(abi::mfb_arg(1), sp, MS),
+        abi::compare_immediate(abi::mfb_arg(1), "0"),
+        abi::branch_lt(&unbounded),
     ]);
     platform.emit_external_call(
         "GetTickCount64",
@@ -316,8 +324,13 @@ pub(crate) fn lower_process_poll_helper_win(
         &mut relocations,
     )?;
     instructions.extend([
+        // deadline = GetTickCount64() + ms
         abi::load_u64(abi::mfb_arg(1), sp, MS),
         abi::add_registers(abi::mfb_arg(0), abi::c_return(0), abi::mfb_arg(1)),
+        abi::store_u64(abi::mfb_arg(0), sp, DEADLINE),
+        abi::branch(&poll_loop),
+        abi::label(&unbounded),
+        abi::move_immediate(abi::mfb_arg(0), "Integer", &i64::MAX.to_string()),
         abi::store_u64(abi::mfb_arg(0), sp, DEADLINE),
         abi::label(&poll_loop),
         // PeekNamedPipe(fd, NULL, 0, NULL, &avail, NULL)

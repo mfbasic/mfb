@@ -138,20 +138,19 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             params: vec![
                 Parameter {
                     name: "base",
-                    desc: "The containing path (also accepted as `path`). May be absolute or relative to the current working directory. \
-                           Every named component, including the last, must exist. Must be \
+                    desc: "The containing path. May be absolute or relative to the current working \
+                           directory. Every named component, including the last, must exist. Must be \
                            non-empty and contain no NUL character.",
-                    aliases: &["path"],
+                    aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,
                 },
                 Parameter {
                     name: "child",
-                    desc: "The path tested for containment (also accepted as `parent`, which names \
-                           this tested path, not the container). May be absolute or relative to the current \
+                    desc: "The path tested for containment. May be absolute or relative to the current \
                            working directory. Every named component, including the last, must \
                            exist. Must be non-empty and contain no NUL character.",
-                    aliases: &["parent"],
+                    aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,
                 },
