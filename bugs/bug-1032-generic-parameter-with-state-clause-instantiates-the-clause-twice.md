@@ -16,6 +16,12 @@ one place that checks where a STATE clause may appear, not in template instantia
 must not appear after the fix. Check whether a generic parameter can be declared a resource at all, and whether such a
 form exists; if it does and `T STATE S` there still doubles the clause, that is this bug too.
 
+Measured 2026-11-09 with main's compiler (a3bb4b742c, `~/.cache/mfb-full-suite/target/release/mfb build`): `LET a AS
+Integer STATE Cur = 1` and `LET g AS fs::File STATE Cur = f` (and the same with `MUT`) are already rejected, but only by
+the parser's generic `MFB_PARSE_UNEXPECTED_TOKEN` ("Expected end of statement after binding."), plus a cascade error on
+the same line at `Cur`. The fix gives every misplaced STATE clause one named diagnostic that states the rule ("STATE
+is only allowed on a resource"), the generic parameter and LET/MUT alike, with no cascade.
+
 When `T` is bound to `fs::File` from a `fs::File STATE Cur` argument, the instantiation `gen$fs$File$STATE$Cur` has a
 parameter type `Cur STATE Cur`: the clause is applied once from the argument and once from the declaration.
 
