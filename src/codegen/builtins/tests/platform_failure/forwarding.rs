@@ -810,11 +810,12 @@ impl CodegenPlatform for FailAt<'_> {
     fn emit_app_io_flush(
         &self,
         _symbol: &str,
+        _term_state_offset: Option<usize>,
         _instructions: &mut Vec<CodeInstruction>,
         _relocations: &mut Vec<CodeRelocation>,
     ) -> Option<Result<(), String>> {
         self.inner
-            .emit_app_io_flush(_symbol, _instructions, _relocations)
+            .emit_app_io_flush(_symbol, _term_state_offset, _instructions, _relocations)
     }
     fn emit_app_io_input(
         &self,

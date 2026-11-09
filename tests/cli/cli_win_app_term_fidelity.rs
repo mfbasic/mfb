@@ -730,16 +730,36 @@ fn windows_app_mode_window_and_scripted_resize_share_one_term_handler() {
         "WM_SIZE (in the window procedure) and the headless scripted resize (in _main) \
          must call one shared term:: resize handler (bug-540 WIN-02)"
     );
-    let size = size_symbols(&windows);
+    // bug-1360: `term::terminalSize` reads the worker's back size, which only the
+    // worker writes; it takes the window's size by calling the worker's adoption
+    // (`_mfb_winapp_term_adopt`), which reads the pair the UI thread's handler
+    // writes. So the size reaches it through one call — follow that call.
+    let size_body = body(&windows, "_mfb_rt_term_term_terminalSize");
+    let mut reached = addressed(size_body);
+    for callee in size_body
+        .iter()
+        .filter(|instruction| instruction["op"] == "bl")
+        .filter_map(|instruction| instruction["target"].as_str())
+        .filter(|target| target.starts_with("_mfb_winapp_") && windows.contains_key(*target))
+    {
+        reached.extend(addressed(body(&windows, callee)));
+    }
+    reached.retain(|symbol| symbol.starts_with("_mfb_winapp_"));
     assert!(
         shared.iter().any(|handler| {
             windows.contains_key(handler.as_str()) && {
-                let reads = addressed(body(&windows, handler));
-                size.iter().all(|symbol| reads.contains(symbol))
+                let writes = addressed(body(&windows, handler));
+                let mut common: Vec<&String> = reached
+                    .iter()
+                    .filter(|symbol| writes.contains(symbol))
+                    .collect();
+                common.sort();
+                common.dedup();
+                common.len() >= 2
             }
         }),
-        "the shared resize handler must update the size term::terminalSize reports \
-         ({size:?}) (bug-540 WIN-02)"
+        "the shared resize handler must update the columns and rows term::terminalSize \
+         reports, directly or through the call it makes ({reached:?}) (bug-540 WIN-02)"
     );
     // The scripted hook's two variable names are data the bootstrap reads.
     let names: Vec<(String, String)> = plan["dataObjects"]

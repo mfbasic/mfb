@@ -4355,10 +4355,11 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
     fn emit_app_io_flush(
         &self,
         symbol: &str,
+        term_state_offset: Option<usize>,
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Option<Result<(), String>> {
-        app::emit_app_io_flush(symbol, instructions, relocations);
+        app::emit_app_io_flush(symbol, term_state_offset, instructions, relocations);
         Some(Ok(()))
     }
 
