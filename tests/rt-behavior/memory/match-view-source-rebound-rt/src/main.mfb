@@ -1,0 +1,51 @@
+' bug-1440: a MATCH variant binding read AFTER its scrutinee variable is rebound still
+' reads the value that was matched (spec 14.1/14.2 value semantics). `cur` stays live
+' after the scrutinee bind (the Nil arm loops back), so the view may not borrow `cur`:
+' `cur = c.rest` drops the old value while `c` is still read. `build(2)` reuses the
+' freed blocks, so a borrowed view prints the wrong node.
+IMPORT io
+
+TYPE Cons
+  v AS Integer
+  name AS String
+  rest AS Lst
+END TYPE
+
+TYPE Nil
+  z AS Integer
+END TYPE
+
+UNION Lst
+  Cons
+  Nil
+END UNION
+
+FUNC build(n AS Integer) AS Lst
+  MUT l AS Lst = Nil[0]
+  FOR i = 1 TO n
+    l = Cons[i, "node-" & toString(i) & "-padding-padding-padding", l]
+  NEXT
+  RETURN l
+END FUNC
+
+FUNC staleLoop(l AS Lst) AS String
+  MUT cur AS Lst = l
+  MUT t AS String = ""
+  MUT going AS Boolean = TRUE
+  WHILE going
+    MATCH cur
+      CASE Cons(c)
+        cur = c.rest
+        LET junk = build(2)
+        t = t & toString(c.v) & ":" & c.name & ";"
+      CASE Nil(z)
+        going = FALSE
+    END MATCH
+  END WHILE
+  RETURN t
+END FUNC
+
+FUNC main AS Integer
+  io::print(staleLoop(build(3)))
+  RETURN 0
+END FUNC

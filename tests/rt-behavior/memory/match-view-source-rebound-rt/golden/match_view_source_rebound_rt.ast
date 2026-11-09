@@ -1,0 +1,134 @@
+{
+  "project": "match_view_source_rebound_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 6 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Cons",
+      "line": 8,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "Integer", "line": 9 },
+      { "visibility": null, "name": "name", "type": "String", "line": 10 },
+      { "visibility": null, "name": "rest", "type": "Lst", "line": 11 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Nil",
+      "line": 14,
+      "fields": [
+      { "visibility": null, "name": "z", "type": "Integer", "line": 15 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Lst",
+      "line": 18,
+      "includes": [],
+      "variants": [
+      { "name": "Cons", "line": 19 },
+      { "name": "Nil", "line": 20 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "build",
+      "line": 23,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 23 }
+      ],
+      "returnType": "Lst",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "l", "type": "Lst", "value": { "kind": "constructor", "type": "Nil", "arguments": [{ "kind": "number", "value": "0" }] }, "line": 24 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "identifier", "value": "n" },
+        "step": null,
+        "line": 25,
+        "body": [
+        { "kind": "assignment", "name": "l", "value": { "kind": "constructor", "type": "Cons", "arguments": [{ "kind": "identifier", "value": "i" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "node-" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "i" }] } }, "right": { "kind": "string", "value": "-padding-padding-padding" } }, { "kind": "identifier", "value": "l" }] }, "line": 26 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "l" }, "line": 28 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "staleLoop",
+      "line": 31,
+      "params": [
+      { "name": "l", "type": "Lst", "default": null, "line": 31 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "cur", "type": "Lst", "value": { "kind": "identifier", "value": "l" }, "line": 32 },
+      { "kind": "binding", "mutable": true, "name": "t", "type": "String", "value": { "kind": "string", "value": "" }, "line": 33 },
+      { "kind": "binding", "mutable": true, "name": "going", "type": "Boolean", "value": { "kind": "boolean", "value": true }, "line": 34 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "identifier", "value": "going" },
+        "line": 35,
+        "body": [
+        {
+          "kind": "match",
+          "expression": { "kind": "identifier", "value": "cur" },
+          "line": 36,
+          "cases": [
+          {
+            "pattern": { "kind": "union", "type": "Cons", "binding": "c" },
+            "guard": null,
+            "line": 37,
+            "body": [
+            { "kind": "assignment", "name": "cur", "value": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "rest" }, "line": 38 },
+            { "kind": "binding", "mutable": false, "name": "junk", "type": null, "value": { "kind": "call", "callee": "build", "arguments": [{ "kind": "number", "value": "2" }] }, "line": 39 },
+            { "kind": "assignment", "name": "t", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "t" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "v" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "name" } }, "right": { "kind": "string", "value": ";" } }, "line": 40 }
+            ]
+          },
+          {
+            "pattern": { "kind": "union", "type": "Nil", "binding": "z" },
+            "guard": null,
+            "line": 41,
+            "body": [
+            { "kind": "assignment", "name": "going", "value": { "kind": "boolean", "value": false }, "line": 42 }
+            ]
+          }
+          ]
+        }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "t" }, "line": 45 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 48,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "staleLoop", "arguments": [{ "kind": "call", "callee": "build", "arguments": [{ "kind": "number", "value": "3" }] }] }] }, "line": 49 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 50 }
+      ]
+    }
+    ]
+  }
+  ]
+}
