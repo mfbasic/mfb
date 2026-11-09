@@ -2,6 +2,114 @@ use super::*;
 use crate::hir::build::*;
 use crate::hir::{HirCallArg, HirExpression, HirStatement};
 use crate::operators::BinaryOp;
+use crate::types::ParameterType;
+
+// bug-879: the generated renderers an equality failure's detail calls for a
+// numeric operand, so two unequal values never print the same. Plain names, the
+// `__mfb_` prefix as for the coverage helpers.
+const RENDER_FLOAT: &str = "__mfb_expect_render_float";
+const RENDER_FIXED: &str = "__mfb_expect_render_fixed";
+const RENDER_MONEY: &str = "__mfb_expect_render_money";
+
+/// The renderers [`expand_expect`]'s equality details call, as `FUNC`s for the
+/// driver's file (which then needs `IMPORT json` and `IMPORT strings`):
+///
+/// - `Float`: the shortest decimal that reads back to the same value, the form
+///   `json::stringify` writes a number in;
+/// - `Fixed`: its exact value (`toString(x, 32)`, every digit a Q32.32 fraction
+///   has), trailing zeros removed down to one decimal place;
+/// - `Money`: its stored digits (`toString(x, 5)`).
+pub(crate) fn expect_render_helpers() -> Vec<crate::ast::Item> {
+    use crate::ast::build::{
+        binary as ast_binary, call as ast_call, func, ident as ast_ident, let_mut_at,
+        num as ast_num, param, ret, str_lit as ast_str, while_loop,
+    };
+    use crate::ast::{ConstructorArg, Expression, Item};
+    let value = || ast_ident("value");
+    let float = func(
+        RENDER_FLOAT,
+        vec![param("value", "Float")],
+        Some("String"),
+        vec![ret(ast_call(
+            "json.stringify",
+            vec![Expression::Constructor {
+                type_name: "json.JsonNum".to_string(),
+                arguments: vec![ConstructorArg::Positional(value())],
+            }],
+        ))],
+    );
+    let trailing_zero = ast_binary(
+        ast_call(
+            "strings.endsWith",
+            vec![ast_ident("text"), ast_str("0".to_string())],
+        ),
+        BinaryOp::And,
+        crate::ast::Expression::Unary {
+            operator: crate::operators::UnaryOp::Not,
+            operand: Box::new(ast_call(
+                "strings.endsWith",
+                vec![ast_ident("text"), ast_str(".0".to_string())],
+            )),
+            line: 0,
+            column: 0,
+        },
+    );
+    let fixed = func(
+        RENDER_FIXED,
+        vec![param("value", "Fixed")],
+        Some("String"),
+        vec![
+            let_mut_at(
+                "text",
+                "String",
+                ast_call("toString", vec![value(), ast_num(32)]),
+                0,
+            ),
+            while_loop(
+                trailing_zero,
+                vec![crate::ast::build::assign_at(
+                    "text",
+                    ast_call(
+                        "strings.left",
+                        vec![
+                            ast_ident("text"),
+                            ast_binary(
+                                ast_call("strings.byteLen", vec![ast_ident("text")]),
+                                BinaryOp::Subtract,
+                                ast_num(1),
+                            ),
+                        ],
+                    ),
+                    0,
+                )],
+            ),
+            ret(ast_ident("text")),
+        ],
+    );
+    let money = func(
+        RENDER_MONEY,
+        vec![param("value", "Money")],
+        Some("String"),
+        vec![ret(ast_call("toString", vec![value(), ast_num(5)]))],
+    );
+    vec![
+        Item::Function(float),
+        Item::Function(fixed),
+        Item::Function(money),
+    ]
+}
+
+/// An equality detail's rendering of `value`, an operand of type `operand`: the
+/// numeric renderers above for `Float`/`Fixed`/`Money`, `toString` for the rest
+/// (an `Integer`, `String` or `Byte` already prints distinguishably).
+fn render(value: HirExpression, operand: Option<&ParameterType>) -> HirExpression {
+    match operand {
+        Some(ParameterType::Float) => call(RENDER_FLOAT, vec![value]),
+        Some(ParameterType::Fixed) => call(RENDER_FIXED, vec![value]),
+        Some(ParameterType::Money) => call(RENDER_MONEY, vec![value]),
+        _ => to_string(value),
+    }
+}
 
 /// The value expression of a HIR call argument (positional or named).
 fn hir_call_arg_value(argument: &HirCallArg) -> &HirExpression {
@@ -26,6 +134,8 @@ pub(crate) fn desugar_case_body(body: Vec<Statement>) -> Vec<Statement> {
 /// result is lowered by the caller through the ordinary statement path, so no new
 /// IR is introduced. `uid` disambiguates the synthesized temporaries. `line` is
 /// the assertion's source line (stamped into the raised error's `ErrorLoc`).
+/// `operands` holds each argument's type (lowering's typing, in argument order),
+/// which picks how an equality detail renders that operand.
 ///
 /// A failed assertion raises `error(TEST_ABORT_CODE, <detail>)`; the synthesized
 /// driver recognizes the code and formats `<detail>` plus the stamped location.
@@ -34,18 +144,23 @@ pub(crate) fn expand_expect(
     arguments: &[HirCallArg],
     uid: usize,
     line: usize,
+    operands: &[Option<ParameterType>],
 ) -> Vec<HirStatement> {
     use crate::codegen::builtins_testing::{
         is_equality_assert, is_inequality_assert, EXPECT_NTRAP, EXPECT_TRAP,
     };
     let argument = |index: usize| arguments.get(index).map(hir_call_arg_value).cloned();
+    let types = (
+        operands.first().cloned().flatten(),
+        operands.get(1).cloned().flatten(),
+    );
     // Every equality assertion (`expectEqual` and the typed `expectFloat`/… ) lowers
     // the same way — a `=` comparison and a FAIL on mismatch; the operand-type check
     // is a typecheck concern. The inequality family mirrors it with `<>`.
     if is_equality_assert(callee) {
-        expand_eq(argument(0), argument(1), uid, line, false)
+        expand_eq(argument(0), argument(1), uid, line, false, types.clone())
     } else if is_inequality_assert(callee) {
-        expand_eq(argument(0), argument(1), uid, line, true)
+        expand_eq(argument(0), argument(1), uid, line, true, types)
     } else if callee == EXPECT_TRAP {
         expand_trap(argument(0), argument(1), uid, line)
     } else if callee == EXPECT_NTRAP {
@@ -61,6 +176,7 @@ fn expand_eq(
     uid: usize,
     line: usize,
     negate: bool,
+    (actual_type, expected_type): (Option<ParameterType>, Option<ParameterType>),
 ) -> Vec<HirStatement> {
     let (Some(actual), Some(expected)) = (actual, expected) else {
         return Vec::new();
@@ -72,7 +188,7 @@ fn expand_eq(
         // expectNQ: fail when the two are equal.
         let detail = concat(vec![
             str_lit("expected values to differ, but both were ".to_string()),
-            to_string(ident(&actual_name)),
+            render(ident(&actual_name), actual_type.as_ref()),
         ]);
         vec![
             let_imm(&actual_name, actual, line),
@@ -83,9 +199,9 @@ fn expand_eq(
         // expectEQ: fail when the two differ.
         let detail = concat(vec![
             str_lit("expected ".to_string()),
-            to_string(ident(&expected_name)),
+            render(ident(&expected_name), expected_type.as_ref()),
             str_lit(", got ".to_string()),
-            to_string(ident(&actual_name)),
+            render(ident(&actual_name), actual_type.as_ref()),
         ]);
         vec![
             let_imm(&actual_name, actual, line),

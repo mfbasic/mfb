@@ -268,7 +268,8 @@ Three layers, all offline/in-tree (no network, no Mac required after capture):
    coefficient set meets the bar before any codegen.
 3. **Emitted-code proof** — `tools/math-kernels/runtime_ulp.py` drives the
    **actually emitted machine code** over the vectors (recovering each result
-   bit-exactly via `toString(x, N)`'s exact decimal expansion) and reports ULP
+   bit-exactly via `toString(x, N)`'s exact decimal expansion, `N` at most 32,
+   so a result whose digits do not fit is skipped and counted) and reports ULP
    against both macOS and the mpmath truth. This checks the emitted instructions independently of the
    reconstruction and measures the `tan` truth-vs-macOS gap.
 

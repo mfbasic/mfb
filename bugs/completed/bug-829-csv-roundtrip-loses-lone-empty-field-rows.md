@@ -1,11 +1,11 @@
 # bug-829: csv::stringify → csv::parse drops a trailing single-empty-cell row and turns a zero-cell row into a one-cell row
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (owner-confirmed: code fix)
 
-Status: Open
+Status: Fixed (bug-staging-38, agent a)
 Regression Test: tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt (proposed)
 
 The spec promises "Cell **values** round-trip (quoting is added/removed
@@ -119,3 +119,49 @@ owner's refinement). It lives in the writer: `__csv_needsQuote` / `__csv_stringi
 field so it cannot read as an empty line (quote it), and a zero-cell row is the empty line; and in `parse`'s
 trim of blank leading/trailing lines. The parser's dialect otherwise does not change. Update the spec's
 round-trip statement to the exact claim with no exceptions.
+
+## Ruling (coordinator, 2026-11-08)
+
+A streaming reader cannot know that a line is the last one, so the trim is a
+whole-text operation that only `parse` performs. The rule: `csv::parse(text)` = every
+record `csv::readRow` would return from the same text, with leading and trailing
+zero-cell rows dropped. `__csv_scan` (shared) reads an empty line as a zero-cell
+record `[]`, everywhere, for both callers. `readRow` returns `[]` for every blank
+line, including leading and trailing ones. `parse` drops the leading and trailing
+`[]` rows in one place after scanning. readRow's man page changes from "exactly the
+rows `csv::parse` gives" to that relation, in those words; the csv spec likewise.
+The stringify half stays as the doc says: quote a lone empty field so it can never
+read as an empty line.
+
+## Fix (bug-staging-38)
+
+- `__csv_scan` (`helper_scan.rs`): at a record separator, a line with no field, no
+  delimiter and no quote appends its row as `[]`; any other line ends its last field
+  as before. Shared by `parse`, `parse(File)` and `readRow`.
+- New helper `__csv_trimEmptyRows` (`helper_trim_empty_rows.rs`): drops leading and
+  trailing zero-cell rows. `__csv_parse` and `__csv_parseFile` apply it once after
+  the scan; `__csv_stringify` applies it before writing (the doc's "stringify trims
+  leading and trailing blank lines from its output").
+- `__csv_stringifyRow`: a row of exactly one empty field is written `""`.
+- Deleted: the `[""]` reading of an empty line (the unconditional field flush at a
+  separator).
+- Man pages (`parse`, `readRow`, `stringify`) and `mfb spec stdlib csv` state the
+  relation in the ruling's words and the exact round trip (no "one normalization"
+  exception).
+- Measured (`tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt`): `[["a"], [""]]`
+  -> `a\n""` -> itself; `[[""]]` -> `""` -> itself; `[["a"], [], ["b"]]` ->
+  `a\n\nb` -> itself; `[[], ["a"], []]` -> `a` -> `[["a"]]`; `[[]]` -> `` -> `[]`;
+  `parse("\n\na,b\n\n")` = `[["a","b"]]`; `readRow` over `\na\n\nb\n\n` returns
+  `[]`, `["a"]`, `[]`, `["b"]`, `[]`.
+- Tests corrected (disproved by the owner decision 2026-10-05, `git log -S` ->
+  `f67dc3a88b`): `tests/acceptance/src/csv.mfb` "empty fields, blank middle line"
+  (the blank line's row has 0 cells, not 1 holding `""`) and "ragged rows, empty
+  document, empty rows" (`[["one"],["a","b"],[]]` -> `one\na,b`; `[[],[]]` -> ``).
+
+### Goldens expected to move (not regenerated here)
+
+- `rt-behavior/csv/func_csv_readRow_valid/build.log` line 12: `3 []` -> `3 ` (its
+  blank-line record is now zero cells).
+- `.ir` of every fixture importing csv (the helper bodies): byte-identity/csv
+  (and its five `.ncode` sums), csv-behavior, csv-dialect,
+  func_csv_parse_file_valid, func_csv_readRow_valid.

@@ -1,11 +1,11 @@
 # bug-878: `toString(Fixed, n)` does not round the exact Q32.32 value: it truncates at n >= 10 (not "trailing zeros") and over-rounds just below a midpoint at n < 10
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness (owner-confirmed: exact rounding + inexact-literal warning)
 
-Status: Open
+Status: Fixed (bug-staging-38, agent a)
 Regression Test: tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt (new) — name suggested
 
 **Owner decision (2026-10-05):** round the exact stored value, and warn on inexact Fixed literals.
@@ -98,3 +98,56 @@ It lives in the Fixed renderer's pre-round (the `precision >= 10` skip and the c
 fold twin `fixed_default_to_string_text`; the fix makes both compute the same exact rounding (one helper both
 use, or one shared algorithm with a test that pins fold == run time for every n), deletes the skip and the
 biased constant, and rewrites the §18.1 note. Money and Float renderers do not change.
+
+## Fix (bug-staging-38)
+
+- **Rule restored where it lives.** One algorithm, in two forms that run it step for
+  step: `numeric::fixed_to_string_text(raw, precision)` (the fold, the debugger) and
+  `emit_fixed_to_string_value` (run time). Scan the truncating x10 digit loop
+  `precision` times; the exact remainder below the last place rounds up when it is at
+  least `2^31` of `2^32`. A round up over all 9s carries into the integer part (the
+  fraction prints zeros); any other adds one to the last printed digit (trailing 9s
+  become 0s). Every precision 0..32 rounds; 32 places is the exact value.
+- **Deleted:** the `precision >= 10` skip, the `ceil(2^31 / 10^n)` bias and its power
+  loop (run time), `fixed_default_to_string_text` and its `HALF` constant (fold; its two
+  callers ask `fixed_to_string_text(raw, 2)`).
+- **Warning:** `TYPE_FIXED_LITERAL_INEXACT` (`2-203-0153`, warn) from the verify value
+  walk's `Const{Fixed}` arm (`check_fixed_literal_exact`), so it fires at every
+  occurrence of an `F` literal or a decimal that took `Fixed` from its slot (binding,
+  operand, argument), never for a `Float`; injected builtin source and decoded package
+  IR are exempt, as for the enum advisory. The detail names the exact stored value
+  (`numeric::fixed_literal_stored_inexactly`).
+- **Doc correction (measured):** `2.675F` is stored as
+  `2.67500000004656612873077392578125`, above the midpoint, so its exact rounding is
+  `2.68`, not the `2.67` the owner-decision text guessed. `1.005F` -> `1.00`,
+  `1.015F` -> `1.01`, and the reproduction's expected lines all hold
+  (`tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt`).
+
+### Tests
+
+- RED -> GREEN: `cargo test --release --test rt_fixed_tostring_exact_rounding --
+  fixed_to_string_rounds_the_exact_value_half_away_at_every_precision` (3641 wrong
+  renderings before; passes after). It checks run time at every n in 0..32 and the
+  fold at the default precision against an exact big-integer oracle over 333 raws
+  (midpoint neighbours for n = 1..12, the range ends, all-9 fractions, random raws).
+- Fixtures: `rt-behavior/conversions/fixed-tostring-exact-rounding-rt`,
+  `syntax/lexical/fixed-literal-inexact-warning-valid`.
+- Unit: `numeric::tests::fixed_literal_stored_inexactly_names_the_stored_value`; the
+  fold row `-0.005 -> -0.01` in `default_to_string_text_matches_the_runtime_default`
+  is corrected to `-0.00` (it stores `-0.00499999988...`, below the midpoint; owner
+  decision), plus `1.005 -> 1.00`.
+
+### Goldens expected to move (not regenerated here)
+
+- Run output: `rt-behavior/conversions/fixed-tostring-rounds-near-max/build.log`,
+  `small:` line, `at(-0.005F, 2)` `-0.01` -> `-0.00` (exact rounding).
+- New `TYPE_FIXED_LITERAL_INEXACT` warnings in `build.log` (the full set the
+  build-replay unit test reports): rt-behavior/arithmetic/float-fixed-comparison-promotion,
+  conversions/bug358_tostring_default_precision, conversions/bug91_fixed_sub_ulp_literal,
+  conversions/fixed-tostring-rounds-near-max, conversions/fixed_literal_maximum,
+  conversions/float-suffixed-literal-into-fixed, math/math_package_valid,
+  math/min-max-abs-clamp-select, money/money_inexact_float_warn, money/money_operations,
+  syntax/money/money_rate_invalid. Their run output does not change.
+- Native goldens of the Fixed renderer: every `.ncode`/`.ncodesum` that emits the
+  out-of-line `toString(Fixed)` helper (byte-identity/general moves on all five
+  targets; any other fixture rendering a `Fixed` does too).

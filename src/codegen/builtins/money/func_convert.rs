@@ -50,7 +50,7 @@ IMPORT money
 FUNC main() AS Nothing
   LET usd AS money::Rate = money::toRate("1")
   LET jpy AS money::Rate = money::toRate("0.0067")
-  io::print(toString(money::convert(10000000000m, usd, jpy), toByte(5)))
+  io::print(toString(money::convert(10000000000m, usd, jpy), 5))
 END FUNC
 ```"#;
 

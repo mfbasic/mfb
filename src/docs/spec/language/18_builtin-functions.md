@@ -16,7 +16,7 @@ always-in-scope unqualified callables, whitelisting exactly the general built-in
 | `error(code, message)` | 2 | `Error` | `(Integer, String)` — builds the read-only `Error` record |
 | `len(value)` | 1 | `Integer` | `String`, `List OF T`, `Set OF T`, `Map OF K TO V` |
 | `typeName(value)` | 1 | `String` | any `T` (never reads the value); an enum member literal `Color.Green` is of type `Color`, so `typeName(Color.Green)` is `"Color"` |
-| `toString(value[, decimals])` | 1–2 | `String` | `Integer`/`Float`/`Fixed`/`Money`/`Boolean`/`String`/`Byte`/`Scalar`/`List OF Byte` (decoded as UTF-8), any enum (the bare member name); optional `Byte` precision for `Float`/`Fixed`/`Money` |
+| `toString(value[, precision])` | 1–2 | `String` | `Integer`/`Float`/`Fixed`/`Money`/`Boolean`/`String`/`Byte`/`Scalar`/`List OF Byte` (decoded as UTF-8), any enum (the bare member name); optional `Integer` `precision` (alias `decimals`, default 2) in 0..32 for `Float`/`Fixed`/`Money` — a constant outside it is `TYPE_ARGUMENT_OUT_OF_RANGE`, any other value outside it raises `ErrInvalidArgument` at the call [[src/codegen/builtins/general/mod.rs:argument_range]] [[src/codegen/string/repr/builder_strings/to_string.rs:emit_argument_range_check]] |
 | `toInt(value[, base])` | 1–2 | `Integer` | `String`, `Byte`, `Float`, `Fixed`, `Money`, `Scalar`, any enum (the member's 0-based declaration index; infallible); optional `Integer` `base` (2–36) for `String` radix parsing |
 | `toFloat(value)` | 1 | `Float` | `String`, `Integer`, `Fixed`, `Money` |
 | `toFixed(value)` | 1 | `Fixed` | `String`, `Integer`, `Float`, `Money` |
@@ -28,13 +28,22 @@ always-in-scope unqualified callables, whitelisting exactly the general built-in
 | `isPositive` / `isNegative` / `isZero` | 1 | `Boolean` | `Integer`, `Float`, `Fixed` |
 | `isEmpty(value)` / `isNotEmpty(value)` | 1 | `Boolean` | `String`, `List OF T`, `Set OF T`, `Map OF K TO V` |
 
-> `toString` of a `Fixed` renders `decimals` places (default 2) of the exact
-> Q32.32 value rounded half away from zero; at 10 or more places the extra digits
-> are trailing zeros. The rounding is applied to the unsigned magnitude, so it
+> `toString` of a `Fixed` renders `precision` places (default 2) of the exact
+> Q32.32 value rounded half away from zero, at every precision 0..32: the digits
+> are the exact binary fraction's (a Q32.32 fraction has at most 32 decimal
+> digits, so 32 places is the exact value), and the place after the last one
+> decides the rounding against the true half, not a pre-rounding bias. `1.005F`
+> is stored as `1.004999999888241291046142578125`, so `toString(1.005F)` is
+> `1.00`; `toString(toFixed(1) / toFixed(3), 10)` is `0.3333333333`; the exact
+> tie `0.125F` is `0.13`. The rounding is applied to the unsigned magnitude, so it
 > holds at every magnitude including the range ends: `toString(2147483647.996F)`
-> is `2147483648.00`. A folded constant renders identically.
+> is `2147483648.00`. A folded constant renders identically: the fold and the
+> emitted renderer run the same algorithm (scan the digits to find the remainder,
+> carry into the integer part when every digit is 9, else add one to the last
+> digit). A `Fixed` literal whose spelling is not exact draws the warning
+> `TYPE_FIXED_LITERAL_INEXACT`.
 > [[src/codegen/string/repr/builder_strings/numeric_text.rs:emit_fixed_to_string_value]]
-> [[src/numeric.rs:fixed_default_to_string_text]]
+> [[src/numeric.rs:fixed_to_string_text]]
 >
 > The conversion name is `toInt` (not `toInteger`). String concatenation `&` is a
 > binary **operator**, not a built-in

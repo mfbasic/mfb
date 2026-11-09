@@ -61,7 +61,11 @@ literal that cannot be represented in its target type is a compile error in the
 A Fixed literal is rounded to the nearest value a Fixed can hold (ties away
 from zero) and is accepted exactly when that rounded value is in range, so the
 largest Fixed, `2147483647.99999999976716935634613037109375F`, and the smallest,
-`-2147483648.0F`, can both be written. See `mfb spec language types` for the
+`-2147483648.0F`, can both be written. When a Fixed literal is not exactly a
+value a Fixed can hold, the compiler warns (`TYPE_FIXED_LITERAL_INEXACT`) and
+tells you the value it stores: `1.005F` is stored as
+`1.004999999888241291046142578125`, so `toString(1.005F)` is `1.00`, because
+`toString` rounds the value a Fixed really holds. See `mfb spec language types` for the
 precise literal acceptance rules.
 
 ## Promotion and result types

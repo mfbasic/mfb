@@ -1,0 +1,47 @@
+{
+  "project": "fixed_literal_inexact_warning_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "keep",
+      "line": 7,
+      "params": [
+      { "name": "x", "type": "Fixed", "default": null, "line": 7 }
+      ],
+      "returnType": "Fixed",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "x" }, "line": 8 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 11,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": "Fixed", "value": { "kind": "number", "value": "1.005F" }, "line": 12 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": "Fixed", "value": { "kind": "number", "value": "0.1" }, "line": 13 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": "Fixed", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2.675F" } }, "line": 14 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": "Fixed", "value": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "keep", "arguments": [{ "kind": "number", "value": "0.3F" }] }, "right": { "kind": "number", "value": "0.7F" } }, "line": 15 },
+      { "kind": "binding", "mutable": false, "name": "exact", "type": "Fixed", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "1.25F" }, "right": { "kind": "number", "value": "0.5" } }, "right": { "kind": "number", "value": "3" } }, "line": 16 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": "Float", "value": { "kind": "number", "value": "0.1" }, "line": 17 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "b" } }, "right": { "kind": "identifier", "value": "c" } }, "right": { "kind": "identifier", "value": "d" } }, "right": { "kind": "identifier", "value": "exact" } }] }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "f" }] } }] }, "line": 18 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 19 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt
+Wrote AST to tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt/csv_roundtrip_empty_rows_rt.ast
+Wrote IR to tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt/csv_roundtrip_empty_rows_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt
+Wrote executable to tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt/build/csv_roundtrip_empty_rows_rt.out
+[exit 0]
+$ tests/rt-behavior/csv/csv-roundtrip-empty-rows-rt/build/csv_roundtrip_empty_rows_rt.out
+lone-empty-last [('a')('')] -> "a\n""" -> [('a')('')]
+lone-empty-only [('')] -> """" -> [('')]
+lone-empty-first [('')('a')] -> """\na" -> [('')('a')]
+zero-cell-middle [('a')()('b')] -> "a\n\nb" -> [('a')()('b')]
+two-empty-cells [('','')] -> "," -> [('','')]
+empty-grid [] -> "" -> []
+zero-cell-ends [()('a')()] -> "a" -> [('a')]
+zero-cell-only [()] -> "" -> []
+parse trims: [('a','b')]
+parse keeps interior: [('a')()()('b')]
+readRow: ()('a')()('b')()
+[exit 0]

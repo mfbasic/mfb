@@ -10,8 +10,8 @@ FUNC main AS Integer
   LET negatedFloat AS Float = -floatValue
 
   io::print(toString(negatedByte))
-  io::print(toString(negatedFixed, toByte(2)))
-  io::print(toString(negatedFloat, toByte(2)))
+  io::print(toString(negatedFixed, 2))
+  io::print(toString(negatedFloat, 2))
 
   IF negatedByte <> 0 THEN RETURN 1
   IF negatedFixed <> -12.5 THEN RETURN 2

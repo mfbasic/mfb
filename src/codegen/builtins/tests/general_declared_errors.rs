@@ -47,28 +47,29 @@ pub(super) const OVERLOADS: &[(&str, &[&str], &str, &[&str])] = &[
     // toString: every arm builds a new String (the integer/float formatters, the
     // out-of-line Scalar/Fixed/Money helpers whose failure the call site
     // re-raises as one code, `copy_flat_block` for String/enum/Boolean), so every
-    // arm can run out of memory; only the `List OF Byte` arm decodes UTF-8.
+    // arm can run out of memory; only the `List OF Byte` arm decodes UTF-8, and a
+    // precision outside 0..32 is an invalid argument (bug-977).
     ("toString", &["Integer"], "String", &["ErrOutOfMemory"]),
     ("toString", &["Float"], "String", &["ErrOutOfMemory"]),
     (
         "toString",
-        &["Float", "Byte"],
+        &["Float", "Integer"],
         "String",
-        &["ErrOutOfMemory"],
+        &["ErrInvalidArgument", "ErrOutOfMemory"],
     ),
     ("toString", &["Fixed"], "String", &["ErrOutOfMemory"]),
     (
         "toString",
-        &["Fixed", "Byte"],
+        &["Fixed", "Integer"],
         "String",
-        &["ErrOutOfMemory"],
+        &["ErrInvalidArgument", "ErrOutOfMemory"],
     ),
     ("toString", &["Money"], "String", &["ErrOutOfMemory"]),
     (
         "toString",
-        &["Money", "Byte"],
+        &["Money", "Integer"],
         "String",
-        &["ErrOutOfMemory"],
+        &["ErrInvalidArgument", "ErrOutOfMemory"],
     ),
     ("toString", &["Boolean"], "String", &["ErrOutOfMemory"]),
     ("toString", &["String"], "String", &["ErrOutOfMemory"]),

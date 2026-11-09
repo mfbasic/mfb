@@ -9,6 +9,13 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __csv_stringifyRow(row AS List OF String, delimiter AS String, quote AS String) AS String
+  ' bug-829: a lone empty field is quoted, so the row never reads back as an
+  ' empty line, which is a zero-cell row.
+  IF len(row) = 1 THEN
+    IF collections::get(row, 0) = "" THEN
+      RETURN __csv_quoteField("", quote)
+    END IF
+  END IF
   MUT out AS String = ""
   MUT firstField AS Boolean = TRUE
   FOR EACH field IN row

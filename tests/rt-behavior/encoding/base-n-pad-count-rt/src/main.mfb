@@ -1,0 +1,52 @@
+' bug-869: a padded Base64 or Base32 text carries exactly the pad count its
+' symbol count implies -- (4 - symbols MOD 4) MOD 4 for Base64, the Base32 twin
+' for groups of eight -- and anything else is ErrInvalidFormat (77050003).
+' Each line prints the decoded byte count, or the code the decode raised.
+IMPORT encoding
+IMPORT io
+
+FUNC b64(text AS String) AS Integer
+  LET bytes AS List OF Byte = encoding::base64Decode(text)
+  io::print("base64 " & text & " -> " & toString(len(bytes)))
+  RETURN 0
+  TRAP(e)
+    io::print("base64 " & text & " -> FAIL " & toString(e.code))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC b32(text AS String) AS Integer
+  LET bytes AS List OF Byte = encoding::base32Decode(text)
+  io::print("base32 " & text & " -> " & toString(len(bytes)))
+  RETURN 0
+  TRAP(e)
+    io::print("base32 " & text & " -> FAIL " & toString(e.code))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC main() AS Nothing
+  MUT r AS Integer = 0
+  ' Canonical: unchanged.
+  r = r + b64("")
+  r = r + b64("AAAA")
+  r = r + b64("AA==")
+  r = r + b64("AAA=")
+  r = r + b64("AB==")
+  ' Excess padding: a whole pad group, or a pad run longer than the group needs.
+  r = r + b64("====")
+  r = r + b64("AAAA====")
+  r = r + b64("AA======")
+  r = r + b64("AAA=====")
+  ' Canonical Base32: 1..5 bytes.
+  r = r + b32("")
+  r = r + b32("AA======")
+  r = r + b32("AAAA====")
+  r = r + b32("AAAAA===")
+  r = r + b32("AAAAAAA=")
+  r = r + b32("AAAAAAAA")
+  ' Excess padding.
+  r = r + b32("========")
+  r = r + b32("AAAAAAAA========")
+  r = r + b32("AA==============")
+END FUNC

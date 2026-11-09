@@ -1,0 +1,32 @@
+$ mfb build -ast -ir tests/syntax/general/tostring-precision-literal-out-of-range-invalid
+   3 | ' negated literal counts. 0 and 32 are in range and draw nothing.
+   4 | FUNC main AS Integer
+   5 |   LET a AS String = toString(1.5, -1)
+     | ^
+tests/syntax/general/tostring-precision-literal-out-of-range-invalid/src/main.mfb:5 error[2-203-0152 TYPE_ARGUMENT_OUT_OF_RANGE]: a constant argument is outside the range its parameter accepts
+               `toString`'s `precision` must be in 0..32; the constant -1 is outside it.
+   4 | FUNC main AS Integer
+   5 |   LET a AS String = toString(1.5, -1)
+   6 |   LET b AS String = toString(1.5F, 33)
+     | ^
+tests/syntax/general/tostring-precision-literal-out-of-range-invalid/src/main.mfb:6 error[2-203-0152 TYPE_ARGUMENT_OUT_OF_RANGE]: a constant argument is outside the range its parameter accepts
+               `toString`'s `precision` must be in 0..32; the constant 33 is outside it.
+   5 |   LET a AS String = toString(1.5, -1)
+   6 |   LET b AS String = toString(1.5F, 33)
+   7 |   LET c AS String = toString(1.5m, 255)
+     | ^
+tests/syntax/general/tostring-precision-literal-out-of-range-invalid/src/main.mfb:7 error[2-203-0152 TYPE_ARGUMENT_OUT_OF_RANGE]: a constant argument is outside the range its parameter accepts
+               `toString`'s `precision` must be in 0..32; the constant 255 is outside it.
+   6 |   LET b AS String = toString(1.5F, 33)
+   7 |   LET c AS String = toString(1.5m, 255)
+   8 |   LET d AS String = toString(1.5, precision := 40)
+     | ^
+tests/syntax/general/tostring-precision-literal-out-of-range-invalid/src/main.mfb:8 error[2-203-0152 TYPE_ARGUMENT_OUT_OF_RANGE]: a constant argument is outside the range its parameter accepts
+               `toString`'s `precision` must be in 0..32; the constant 40 is outside it.
+   7 |   LET c AS String = toString(1.5m, 255)
+   8 |   LET d AS String = toString(1.5, precision := 40)
+   9 |   LET e AS String = toString(1.5F, decimals := -5)
+     | ^
+tests/syntax/general/tostring-precision-literal-out-of-range-invalid/src/main.mfb:9 error[2-203-0152 TYPE_ARGUMENT_OUT_OF_RANGE]: a constant argument is outside the range its parameter accepts
+               `toString`'s `precision` must be in 0..32; the constant -5 is outside it.
+[exit 1]

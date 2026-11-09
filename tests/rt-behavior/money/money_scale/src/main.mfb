@@ -5,10 +5,10 @@ IMPORT money
 
 FUNC show(value AS Money, rate AS money::Rate) AS Nothing
   LET result AS Money = money::scale(value, rate) TRAP(err)
-    io::print(toString(value, toByte(5)) & " error " & toString(err.code))
+    io::print(toString(value, 5) & " error " & toString(err.code))
     RETURN
   END TRAP
-  io::print(toString(result, toByte(5)))
+  io::print(toString(result, 5))
 END FUNC
 
 FUNC main() AS Integer

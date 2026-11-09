@@ -66,9 +66,6 @@ pub(super) fn call_argument_expected_type(
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     let canonical_callee = canonical_import_name(callee, context);
-    if callee == "toString" && index == 1 && arguments.len() == 2 {
-        return Some(ParameterType::Byte);
-    }
     if let Some(params) = builtins::argument_types_typed(&canonical_callee) {
         return params.get(index).cloned();
     }

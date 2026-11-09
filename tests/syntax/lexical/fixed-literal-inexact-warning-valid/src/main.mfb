@@ -1,0 +1,20 @@
+' bug-878: a Fixed literal whose decimal spelling is not exactly a Q32.32 value
+' draws TYPE_FIXED_LITERAL_INEXACT, naming the value it stores: an F suffix or
+' a decimal that takes Fixed from its slot, as a binding, an operand or an
+' argument. An exact one (1.25, 0.5, 3) is silent, and a Float never warns.
+IMPORT io
+
+FUNC keep(x AS Fixed) AS Fixed
+  RETURN x
+END FUNC
+
+FUNC main AS Integer
+  LET a AS Fixed = 1.005F
+  LET b AS Fixed = 0.1
+  LET c AS Fixed = -2.675F
+  LET d AS Fixed = keep(0.3F) * 0.7F
+  LET exact AS Fixed = 1.25F + 0.5 + 3
+  LET f AS Float = 0.1
+  io::print(toString(a + b + c + d + exact) & toString(f))
+  RETURN 0
+END FUNC

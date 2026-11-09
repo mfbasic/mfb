@@ -8,7 +8,7 @@ IMPORT io
 ' operation below must still round-trip the exact values across the map literal,
 ' lookup, iteration, collections::set (rebuild via removeKey + concat), and removeKey paths.
 FUNC main AS Integer
-  LET p AS Byte = 1
+  LET p AS Integer = 1
 
   ' variable-length String key followed by an 8-byte Integer value
   LET si AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1, "bb" := 22, "ccc" := 333 }

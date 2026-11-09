@@ -172,7 +172,7 @@ TESTING
 
   TGROUP "toString"
     TCASE "scalars"
-      LET p3 AS Byte = 3
+      LET p3 AS Integer = 3
       expectString(toString(-123), "-123")
       expectString(toString(0), "0")
       LET byteMax AS Byte = 255b
@@ -185,11 +185,11 @@ TESTING
       expectString(toString(fixedVal, p3), "1.250")
     END TCASE
     TCASE "float precision"
-      LET p0 AS Byte = 0
-      LET p3 AS Byte = 3
-      LET p2 AS Byte = 2
-      LET p5 AS Byte = 5
-      LET p6 AS Byte = 6
+      LET p0 AS Integer = 0
+      LET p3 AS Integer = 3
+      LET p2 AS Integer = 2
+      LET p5 AS Integer = 5
+      LET p6 AS Integer = 6
       expectString(toString(2.25), "2.25")
       expectString(toString(2.25, p3), "2.250")
       expectString(toString(toFloat("1000000000000.125"), p3), "1000000000000.125")

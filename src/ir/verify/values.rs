@@ -399,6 +399,10 @@ impl TypeEnv {
                     self.emit_byte_literal_overflow(value);
                 }
             }
+            IrValue::Const {
+                type_: ParameterType::Fixed,
+                value,
+            } => self.check_fixed_literal_exact(value),
             IrValue::Const { .. }
             | IrValue::Local(_)
             | IrValue::Global(_)

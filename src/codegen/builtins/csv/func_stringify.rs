@@ -19,8 +19,9 @@ fields are emitted in list order, and the grid is not required to be rectangular
 each row keeps whatever field count it had.
 
 A field is emitted quoted if and only if it contains the delimiter, the quote
-character, a carriage return (CR), or a line feed (LF); otherwise it is emitted
-bare. Whitespace is significant and never trimmed. Inside a quoted field every
+character, a carriage return (CR), or a line feed (LF), or it is the only field of
+its row and empty (written `""`, so it never reads back as an empty line);
+otherwise it is emitted bare. Whitespace is significant and never trimmed. Inside a quoted field every
 quote character is doubled, and delimiters, CR, and LF are carried through as
 ordinary data. The whole String is preserved verbatim, so a multi-byte scalar is
 never split.
@@ -31,12 +32,12 @@ used to wrap and escape, and `newline` replaces the LF written between rows. Eac
 defaults to the RFC-4180 value (`,`, `"`, and LF) when omitted, so the
 one-argument form is unchanged. `delimiter` and `quote` must be non-empty (an empty one raises `ErrInvalidFormat`). Only the first Unicode scalar is meaningful to `csv::parse` and `csv::readRow`, which `stringify` does not enforce: it writes the whole text, so pass exactly one scalar if the output must be read back.
 
-An empty outer list stringifies to the empty String. An empty row stringifies to
-an empty line, so a two-element outer list containing two empty rows produces a
-lone LF. Cells are written verbatim with no type interpretation: the Strings
+An empty outer list stringifies to the empty String. A row with no cells
+stringifies to an empty line between its neighbours; zero-cell rows at the start
+or end of the grid are not written, so `[[], ["a"], []]` stringifies to `a`. Cells are written verbatim with no type interpretation: the Strings
 `"42"` and `""` are emitted as the text `42` and an empty field.
 
-For any grid `x`, with the default newline (or CRLF), `csv::parse(csv::stringify(x))` yields a grid whose cells equal those of `x`, except that a trailing empty row produced only by separator placement is not reintroduced. Going the other way, `csv::stringify(csv::parse(text))` reproduces `text` except that CRLF record separators come back as LF and a single trailing separator is dropped.
+For any grid `x` whose first and last rows each have at least one cell, with the default newline (or CRLF), `csv::parse(csv::stringify(x))` equals `x`, rows with no cells and empty cells included. Going the other way, `csv::stringify(csv::parse(text))` reproduces `text` except that CRLF record separators come back as LF and a single trailing separator is dropped.
 
 The grid is the parameter `value` and may be passed positionally or as `value :=`; `delimiter`, `quote` and `newline` may likewise be passed by name. `csv::stringify` does not mutate `value` and has no
 side effects. `ErrOutOfMemory` means the program ran out of memory."#;
@@ -66,9 +67,12 @@ const FUNC_BODY: &str =
 r#"FUNC __csv_stringify(value AS List OF List OF String, delimiter AS String, quote AS String, newline AS String) AS String
   LET checkDelimiter AS Integer = __csv_firstCode(delimiter)
   LET checkQuote AS Integer = __csv_firstCode(quote)
+  ' bug-829: leading and trailing zero-cell rows would be blank lines at the
+  ' ends of the text, which carry no data; they are not written.
+  LET rows AS List OF List OF String = __csv_trimEmptyRows(value)
   MUT out AS String = ""
   MUT firstRow AS Boolean = TRUE
-  FOR EACH row IN value
+  FOR EACH row IN rows
     IF firstRow THEN
       firstRow = FALSE
     ELSE

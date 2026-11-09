@@ -12,7 +12,7 @@ FUNC modeName(m AS money::Rounding) AS String
 END FUNC
 
 FUNC main() AS Integer
-  LET p5 AS Byte = 5
+  LET p5 AS Integer = 5
   io::print(modeName(money::getRounding()))       ' Commercial (default)
   io::print(toString(money::round(0.125m, 2)))     ' 0.13
   io::print(toString(money::round(-0.125m, 2)))    ' -0.13

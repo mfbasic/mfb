@@ -843,6 +843,7 @@ FUNC main AS Integer
 END FUNC
 "#,
     );
-    // toString(x, base): the base arg types as Byte (call_argument_expected_type).
-    assert!(json_of(&ir).contains("Byte"));
+    // bug-977: the second argument is the precision, an Integer (the registry
+    // descriptor), no longer lowered against a Byte slot.
+    assert!(!json_of(&ir).contains("Byte"));
 }

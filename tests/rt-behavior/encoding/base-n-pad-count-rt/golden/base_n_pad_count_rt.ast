@@ -1,0 +1,93 @@
+{
+  "project": "base_n_pad_count_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "encoding", "line": 5 },
+    { "module": "io", "line": 6 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "b64",
+      "line": 8,
+      "params": [
+      { "name": "text", "type": "String", "default": null, "line": 8 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "callee": "encoding.base64Decode", "arguments": [{ "kind": "identifier", "value": "text" }] }, "line": 9 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "base64 " }, "right": { "kind": "identifier", "value": "text" } }, "right": { "kind": "string", "value": " -> " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "bytes" }] }] } }] }, "line": 10 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 11 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 12,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "base64 " }, "right": { "kind": "identifier", "value": "text" } }, "right": { "kind": "string", "value": " -> FAIL " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 13 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 14 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "b32",
+      "line": 18,
+      "params": [
+      { "name": "text", "type": "String", "default": null, "line": 18 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "callee": "encoding.base32Decode", "arguments": [{ "kind": "identifier", "value": "text" }] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "base32 " }, "right": { "kind": "identifier", "value": "text" } }, "right": { "kind": "string", "value": " -> " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "bytes" }] }] } }] }, "line": 20 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 21 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 22,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "base32 " }, "right": { "kind": "identifier", "value": "text" } }, "right": { "kind": "string", "value": " -> FAIL " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 23 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 24 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 28,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 29 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "" }] } }, "line": 31 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AAAA" }] } }, "line": 32 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AA==" }] } }, "line": 33 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AAA=" }] } }, "line": 34 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AB==" }] } }, "line": 35 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "====" }] } }, "line": 37 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AAAA====" }] } }, "line": 38 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AA======" }] } }, "line": 39 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b64", "arguments": [{ "kind": "string", "value": "AAA=====" }] } }, "line": 40 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "" }] } }, "line": 42 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AA======" }] } }, "line": 43 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AAAA====" }] } }, "line": 44 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AAAAA===" }] } }, "line": 45 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AAAAAAA=" }] } }, "line": 46 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AAAAAAAA" }] } }, "line": 47 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "========" }] } }, "line": 49 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AAAAAAAA========" }] } }, "line": 50 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "call", "callee": "b32", "arguments": [{ "kind": "string", "value": "AA==============" }] } }, "line": 51 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -12,8 +12,9 @@ back in Python.
 
 Bit-exactness caveat: a result is only recovered exactly when its significant
 digits fit within D fractional decimal places. Outputs with |x| far below 1
-(e.g. pow → 1e-300) are skipped and counted, since 255 decimals cannot capture
-them; this is reported so coverage is never silently truncated.
+(e.g. pow → 1e-300) are skipped and counted, since `toString` renders at most
+32 decimals and cannot capture them; this is reported so coverage is never
+silently truncated.
 
 Usage:
   python3 runtime_ulp.py <fn> [--ref DIR] [--mfb PATH] [--decimals N] [--limit N]
@@ -160,7 +161,7 @@ def _compile_run(fn, rows, mfb, decimals, target=None, runner=None):
     built executable path and runs it (e.g. a script that ships it to a test
     box over ssh and relays stdout/exit) — without it the binary runs locally."""
     src = ["IMPORT io", "IMPORT math", "", "FUNC main AS Integer",
-           f"  LET p AS Byte = {decimals}"]
+           f"  LET p AS Integer = {decimals}"]
     for i, (args, _) in enumerate(rows):
         vnames = []
         for j, a in enumerate(args):
@@ -324,7 +325,8 @@ def main(argv):
     ap.add_argument("--ref", default=os.path.join(here, "ref"))
     ap.add_argument("--mfb", default=os.path.join(here, "..", "..",
                                                   "target", "debug", "mfb"))
-    ap.add_argument("--decimals", type=int, default=80)
+    ap.add_argument("--decimals", type=int, default=32, choices=range(0, 33),
+                    metavar="0..32")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--target", default=None,
                     help="cross-build target passed to `mfb build -target` "

@@ -56,7 +56,7 @@ FUNC test_convert_float(run AS Integer, tests AS List OF BenchResult) AS List OF
     MUT acc AS Integer = 0
     FOR i = 0 TO 99999
       LET v AS Float = toFloat(i) / 8.0
-      LET s AS String = toString(v, toByte(6))
+      LET s AS String = toString(v, 6)
       LET b AS Float = toFloat(s)
       acc = acc + toInt(b * 1000000.0 + 0.5) + len(s)
     NEXT

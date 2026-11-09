@@ -1,0 +1,19 @@
+' bug-977: a precision computed at run time outside 0..32 raises
+' ErrInvalidArgument at the `toString` call. Both ends are checked: a TRAP
+' catches the negative one, the 33 one ends the program.
+IMPORT io
+
+FUNC places(n AS Integer) AS Integer
+  RETURN n + 30
+END FUNC
+
+FUNC main AS Integer
+  LET low AS String = toString(1.5, places(-31)) TRAP(e)
+    io::print("low raised " & toString(e.code))
+    RECOVER "-"
+  END TRAP
+  io::print(low)
+  io::print(toString(1.5, places(2)))
+  io::print(toString(1.5F, places(3)))
+  RETURN 0
+END FUNC

@@ -80,7 +80,7 @@ TESTING
       ' exponent's digits visible.
       expectString(toString(1e3), "1000.00")
       expectString(toString(2.5e2), "250.00")
-      expectString(toString(1e-3, toByte(3)), "0.001")
+      expectString(toString(1e-3, 3), "0.001")
       expectString(toString(1_0e1_0), "100000000000.00")
     END TCASE
   END TGROUP

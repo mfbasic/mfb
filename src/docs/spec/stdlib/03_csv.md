@@ -58,6 +58,13 @@ Key dialect points: [[src/codegen/builtins/csv/func_parse.rs:__csv_parse]]
   structural; inside, they are data.
 - **No trailing-empty-row.** A document that ends with one separator does **not**
   produce a final empty row.
+- **An empty line is a zero-cell record** (`[]`), for `parse` and `readRow` alike;
+  a quoted `""` alone on a line is one empty cell (`[""]`).
+- **`parse` trims.** `csv::parse(text)` is every record `csv::readRow` would return
+  from the same text, with leading and trailing zero-cell rows dropped. A
+  streaming reader cannot know a line is the last, so the trim is a whole-text
+  operation only `parse` performs, once, after scanning.
+  [[src/codegen/builtins/csv/helper_trim_empty_rows.rs:__csv_trimEmptyRows]]
 
 ## Parse algorithm
 
@@ -103,7 +110,7 @@ was 6–9% slower than the pre-bug-809 parse, the one-pass decode within 1.5%
 | `inQuotes` | `"` then `"` (doubled) | append one `"`, advance 2 |
 | `inQuotes` | lone `"` | close quote, set `wasQuoted`, advance 1 |
 | `inQuotes` | anything else | append to field (commas/CR/LF are data), advance 1 |
-| not quoted | separator (len > 0) | flush field → row, flush row → rows, reset, advance by separator length |
+| not quoted | separator (len > 0) | flush field → row (unless the line is empty: no field, no delimiter, no quote — then the row stays `[]`), flush row → rows, reset, advance by separator length |
 | not quoted | `,` | flush field → row, set `recordPending`, advance 1 |
 | not quoted | any char while `wasQuoted` | **error** — text after a closing quote |
 | not quoted | `"` and `fieldStarted = FALSE` | enter `inQuotes`, advance 1 |
@@ -171,7 +178,11 @@ trailing newline**, regardless of how the input was separated.
 Fields are joined with the `delimiter` (default `,`) and rows with the `newline`
 (default LF). A field is quoted **only when it must be** — `__csv_needsQuote`
 returns true when the field contains the delimiter, the quote character, a CR, or
-an LF. When quoted, the field is wrapped in the quote character and every interior
+an LF, and `__csv_stringifyRow` also quotes a lone empty field (`""`), so a
+one-empty-cell row never reads back as the empty line that spells a zero-cell
+row. Leading and trailing zero-cell rows are not written
+(`__csv_trimEmptyRows`).
+[[src/codegen/builtins/csv/helper_stringify_row.rs:__csv_stringifyRow]] When quoted, the field is wrapped in the quote character and every interior
 occurrence of it is doubled (`__csv_quoteField`, via `strings::replace`).
 [[src/codegen/builtins/csv/helper_needs_quote.rs:__csv_needsQuote]]
 [[src/codegen/builtins/csv/helper_quote_field.rs:__csv_quoteField]]
@@ -193,8 +204,9 @@ file's current position and leaves the file just past it: it is `__csv_scan` wit
 `maxRecords = 1`. The reader state is the `File` itself — its host position and
 `fs::readLine`'s per-file read buffer, advanced in place — so a loop over an
 n-record document reads each byte once and costs time linear in n, holding one
-record at a time. A loop `WHILE NOT fs::eof(f)` over `readRow` yields exactly the
-rows `parse` produces for the same text and dialect. Because the read buffer is
+record at a time. `parse` of the same text and dialect is every record a loop
+`WHILE NOT fs::eof(f)` over `readRow` yields, with leading and trailing zero-cell
+rows dropped; `readRow` returns `[]` for every blank line, at the ends included. Because the read buffer is
 the one `fs::readLine` uses, `readRow`, `fs::readLine` and `parse(File)` can be
 mixed on one file and each starts where the previous one stopped.
 [[src/codegen/builtins/csv/func_read_row.rs:__csv_readRow]]
@@ -208,7 +220,9 @@ alongside; `rt_csv_read_row_scaling` pins the linear byte count.
 
 ## Round-trip notes
 
-- Cell **values** round-trip (quoting is added/removed transparently).
+- `parse(stringify(x)) = x` exactly for every grid whose first and last rows are
+  not zero-cell rows, empty cells and interior zero-cell rows included. Leading
+  and trailing zero-cell rows are dropped (`[[]]` round-trips to `[]`).
 - Record separators do **not** round-trip exactly: any CRLF in the input becomes
   LF on stringify, and a trailing separator is dropped (parse drops it; stringify
   never emits one).

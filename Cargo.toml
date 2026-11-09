@@ -746,6 +746,10 @@ name = "rt_tofixed_string_exact"
 path = "tests/runtime/rt_tofixed_string_exact.rs"
 
 [[test]]
+name = "rt_fixed_tostring_exact_rounding"
+path = "tests/runtime/rt_fixed_tostring_exact_rounding.rs"
+
+[[test]]
 name = "rt_math_atan2_negative_zero_x"
 path = "tests/runtime/rt_math_atan2_negative_zero_x.rs"
 

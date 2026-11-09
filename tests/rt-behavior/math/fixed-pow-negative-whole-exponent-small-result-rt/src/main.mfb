@@ -8,7 +8,7 @@ IMPORT math
 ' is the Fixed nearest base^n (0.00 below half a unit); ErrOverflow stays only for
 ' a result that is out of range.
 FUNC probe(b AS Fixed, e AS Fixed) AS String
-  LET r = toString(math::pow(b, e), toByte(12)) TRAP(er)
+  LET r = toString(math::pow(b, e), 12) TRAP(er)
     RECOVER "RAISED " & toString(er.code)
   END TRAP
   RETURN r

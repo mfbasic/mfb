@@ -519,7 +519,9 @@ impl<'a> Walker<'a> {
                 }
                 let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
+                return;
             }
+            self.check_constant_argument_ranges(callee, canonical, normalized, &arg_types, line);
             return;
         }
 

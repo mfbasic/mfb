@@ -266,6 +266,10 @@ pub(crate) fn filter_predicate_type_typed(
 #[derive(Clone, Copy)]
 enum Accepts {
     Integer,
+    /// An `Integer` the call must keep within `min..=max` (`toString`'s precision,
+    /// bug-977). It types as `Integer`; [`argument_range`] hands the bounds to the
+    /// constant check in `ir::shape` and to the run-time check in the lowering.
+    IntegerIn(i64, i64),
     Float,
     Fixed,
     Money,
@@ -287,7 +291,7 @@ enum Accepts {
 impl Accepts {
     fn admits(self, type_: &ParameterType, kinds: &dyn TypeKinds) -> bool {
         match self {
-            Accepts::Integer => *type_ == ParameterType::Integer,
+            Accepts::Integer | Accepts::IntegerIn(..) => *type_ == ParameterType::Integer,
             Accepts::Float => *type_ == ParameterType::Float,
             Accepts::Fixed => *type_ == ParameterType::Fixed,
             Accepts::Money => *type_ == ParameterType::Money,
@@ -307,7 +311,7 @@ impl Accepts {
     /// How the mismatch message names this position.
     fn label(self) -> &'static str {
         match self {
-            Accepts::Integer => "Integer",
+            Accepts::Integer | Accepts::IntegerIn(..) => "Integer",
             Accepts::Float => "Float",
             Accepts::Fixed => "Fixed",
             Accepts::Money => "Money",
@@ -326,7 +330,7 @@ impl Accepts {
 }
 
 /// One accepted argument list: `args`, of which the first `required` must be
-/// passed (`toString(Float[, Byte])` is one form with `required: 1`).
+/// passed (`toString(Float[, Integer])` is one form with `required: 1`).
 struct Form {
     args: &'static [Accepts],
     required: usize,
@@ -341,7 +345,7 @@ impl Form {
                 .all(|(type_, accepts)| accepts.admits(type_, kinds))
     }
 
-    /// `Float[, Byte]`: the required arguments, then each optional one bracketed.
+    /// `Float[, Integer]`: the required arguments, then each optional one bracketed.
     fn render(&self) -> String {
         let mut text = String::new();
         for (index, accepts) in self.args.iter().enumerate() {
@@ -385,6 +389,10 @@ const COLLECTION_OR_STRING: &[Form] = &[
     all(&[Accepts::MapOfAny]),
 ];
 
+/// `toString`'s precision: how many decimal places, a count in `0..=32` (owner
+/// decision, bug-977).
+const PRECISION: Accepts = Accepts::IntegerIn(0, 32);
+
 const SIGNED_NUMBER: &[Form] = &[
     all(&[Accepts::Integer]),
     all(&[Accepts::Float]),
@@ -401,9 +409,9 @@ fn signature(name: &str) -> Option<Signature> {
             const {
                 &[
                     all(&[Accepts::Integer]),
-                    first(&[Accepts::Float, Accepts::Byte]),
-                    first(&[Accepts::Fixed, Accepts::Byte]),
-                    first(&[Accepts::Money, Accepts::Byte]),
+                    first(&[Accepts::Float, PRECISION]),
+                    first(&[Accepts::Fixed, PRECISION]),
+                    first(&[Accepts::Money, PRECISION]),
                     all(&[Accepts::Boolean]),
                     all(&[Accepts::String]),
                     all(&[Accepts::Byte]),
@@ -502,7 +510,7 @@ fn signature(name: &str) -> Option<Signature> {
 
 /// The mismatch message's list of what `name` accepts, rendered from the same
 /// [`signature`] table [`resolve_call`] matches against, so the two cannot drift
-/// (bug-837): `"Integer, Float[, Byte], …, or an enum"`.
+/// (bug-837): `"Integer, Float[, Integer], …, or an enum"`.
 pub(crate) fn expected_arguments(name: &str) -> Option<String> {
     let forms: Vec<String> = signature(name)?.forms.iter().map(Form::render).collect();
     Some(match forms.as_slice() {
@@ -600,6 +608,27 @@ pub(crate) fn resolve_call(
         }
     };
     Some(resolved)
+}
+
+/// The inclusive `(min, max)` range argument `index` of a call to `name` must lie
+/// in, read off the accepted form `arg_types` selects: `Some` only where that form
+/// declares the position [`Accepts::IntegerIn`] (`toString`'s precision, `0..=32`).
+/// A constant outside it is `ir::shape`'s `TYPE_ARGUMENT_OUT_OF_RANGE`; any other
+/// value is checked when the call runs, raising `ErrInvalidArgument`.
+pub(crate) fn argument_range(
+    name: &str,
+    arg_types: &[ParameterType],
+    index: usize,
+    kinds: &dyn TypeKinds,
+) -> Option<(i64, i64)> {
+    let form = signature(name)?
+        .forms
+        .iter()
+        .find(|form| form.admits(arg_types, kinds))?;
+    match form.args.get(index)? {
+        Accepts::IntegerIn(min, max) => Some((*min, *max)),
+        _ => None,
+    }
 }
 
 /// Exactly the `expected` argument types, in order.

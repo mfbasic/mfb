@@ -31,7 +31,8 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::data::*;
 use crate::target::shared::abi;
-/// Internal symbol: `x0` = f64 bit pattern (finite), `x1` = precision 0..=255.
+/// Internal symbol: `x0` = f64 bit pattern (finite), `x1` = precision 0..=32 (the
+/// call site's range check; the buffers below hold up to 255).
 /// Returns the standard allocation Result: `x0` = tag, `x1` = String pointer
 /// (an arena string `{len, bytes..., NUL}`), or the out-of-memory error Result.
 pub(crate) const FLOAT_TO_STRING_SYMBOL: &str = "_mfb_rt_float_to_string";
