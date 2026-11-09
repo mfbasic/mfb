@@ -391,7 +391,10 @@ impl TypeEnv {
             // judged by that type wherever it is written, not only in a Byte
             // slot (`toString(256b)`, `LET x = 256b`). Source lexes only whole
             // numbers; a crafted package's `1.5` has no Byte value either.
-            IrValue::Const { type_, value } if matches!(type_, ParameterType::Byte) => {
+            IrValue::Const {
+                type_: ParameterType::Byte,
+                value,
+            } => {
                 if value.parse::<u8>().is_err() {
                     self.emit_byte_literal_overflow(value);
                 }
