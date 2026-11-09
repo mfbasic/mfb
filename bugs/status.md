@@ -71,6 +71,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   1305 on main (4911a7af0c; artifact-gate all 0 diffs, test-accept 1814 passed, no file over budget; full suite
   green there, 416 binaries). Then, list
   fixed 2026-11-08: 1109 (alone: the toInteger rename), and 1390, 865, 866, 867, 872. Nothing else joins it.
+  On main (gate: artifact-gate all 0 diffs, test-accept 1817 passed, man 1145 passed; 452 proven goldens; the
+  package .mfp copies rebuilt from their migrated sources, libsnd from its pinned 1.5.0 manifest).
 * Phase 21 (next): LOW rows in table order after 872 (986, 1003, 1304, 1130, 892, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
