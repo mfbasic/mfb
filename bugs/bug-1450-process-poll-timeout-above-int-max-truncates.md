@@ -5,8 +5,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: —
+Status: Open: fixed and measured on macOS (bug-staging-41, agent b); the Windows half is unmeasured and stays open (owner, 2026-11-09). Run `cargo test --release --test rt_process_poll_unbounded` on box 206 when it is reachable.
+Regression Test: `cargo test --release --test rt_process_poll_unbounded -- timeout_above_c_int_waits_for_late_output`
 
 ## Cause (coordinator, bug-staging-41)
 
@@ -50,3 +50,11 @@ poll(5000) ready=TRUE waitedMs=1013
 - Unix: clamp a positive `ms` to `2147483647` before `poll(2)`, as the socket poll does.
 - Windows: a deadline that cannot be represented is no deadline (saturate `now + ms`).
 - One rule on both paths: the bound the program asked for, or the longest the host can express.
+
+## Fix (bug-staging-41, agent b)
+
+Fixed with bug-1127: `process::poll` clamps through `codegen::os::timeout::clamp_timeout_to_c_int`, the routine the
+socket poll's bug-239 clamp now also uses, on both paths (the Windows deadline sum can no longer overflow). No copy.
+Regression test: `cargo test --release --test rt_process_poll_unbounded -- timeout_above_c_int_waits_for_late_output`
+(RED at HEAD `ready=FALSE waited=FALSE`; GREEN after). Windows not run (box 206 unreachable). Golden movement: see
+bug-1127.

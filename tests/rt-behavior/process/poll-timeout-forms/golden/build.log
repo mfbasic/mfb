@@ -1,0 +1,18 @@
+$ mfb build -ast -ir tests/rt-behavior/process/poll-timeout-forms
+Wrote AST to tests/rt-behavior/process/poll-timeout-forms/process_poll_timeout_forms.ast
+Wrote IR to tests/rt-behavior/process/poll-timeout-forms/process_poll_timeout_forms.ir
+[exit 0]
+$ mfb build tests/rt-behavior/process/poll-timeout-forms
+Wrote executable to tests/rt-behavior/process/poll-timeout-forms/build/process_poll_timeout_forms.out
+[exit 0]
+$ tests/rt-behavior/process/poll-timeout-forms/build/process_poll_timeout_forms.out
+omitted=TRUE
+named=TRUE
+huge=TRUE
+from-omitted=TRUE
+from-timed=TRUE
+zero=FALSE
+short=FALSE
+negative invalid=TRUE
+negative invalid=TRUE
+[exit 0]

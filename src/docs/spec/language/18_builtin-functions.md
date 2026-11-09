@@ -205,7 +205,7 @@ freedom is whether a given function is a *readiness query* or a *producing call*
 
 - A **readiness query** has a not-ready value to return (`FALSE` for a
   `Boolean` poll, `-1`, etc.): the scalar `Socket → Boolean` form of `tcp::poll`,
-  `udp::poll` and `tls::poll`; `audio::poll`.
+  `udp::poll` and `tls::poll`; `audio::poll`; `process::poll`.
 - A **producing call** yields a resource, message, connection, or bytes and has
   no not-ready value, so an unmet deadline is an error: `tcp::accept`,
   `tcp::connect`, the multiplex `List OF RES <pkg>::Socket → <pkg>::Socket` form of
@@ -234,7 +234,8 @@ value. [[src/codegen/error/constants/error_constants.rs:TIMEOUT_UNBOUNDED_SENTIN
 `tls::accept`, `tls::poll`, `tls::read`, `tls::write`, `tls::setReadTimeout`,
 `tls::setWriteTimeout`, `audio::poll`, `audio::read`, `io::input`, `io::readLine`,
 `io::readRaw`, `io::readScalar`, `io::readGrapheme`, `io::readKey`,
-`thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`.
+`thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`,
+`process::poll` (both forms, `poll(p, timeoutMs?)` and `poll(p, from, timeoutMs?)`).
 
 The wait helpers share one normalization of the value: `route_timeout` sends the
 sentinel to the unbounded path and every other negative to the

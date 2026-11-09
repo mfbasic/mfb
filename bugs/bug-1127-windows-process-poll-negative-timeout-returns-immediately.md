@@ -5,8 +5,8 @@ Effort: small (≤1h)
 Severity: LOW
 Class: Runtime (platform parity)
 
-Status: Open — the negative-timeout fix is in (bug-staging-40, agent b); the `timeoutMs` rename is held (see Fix), Windows unmeasured (box 206 unreachable)
-Regression Test: `cargo test --release --test rt_process_poll_unbounded -- negative_timeout_waits_for_late_output` (the Windows-row test; passes on the Unix rows before and after)
+Status: Open: fixed and measured on macOS (bug-staging-41, agent b); the Windows half is unmeasured and stays open (owner, 2026-11-09). Run `cargo test --release --test rt_process_poll_unbounded` on box 206 when it is reachable.
+Regression Test: `cargo test --release --test rt_process_poll_unbounded` (four tests: omitted, omitted with a stream, negative, above C int)
 
 ## Cause (coordinator, bug-staging-41)
 
@@ -102,3 +102,37 @@ The Windows `i64::MAX` normalization that landed in phase 21 (0ab9cf62cc) become
 negative value is rejected, as on every other conforming function. Add `process::poll` to §18.4's Conforming list.
 `process::poll` is readiness-shaped (it returns `Boolean`), so it is a readiness query: `FALSE` on the deadline.
 The rest of the sweep is bug-1306. The INT_MAX clamp is bug-1450, the same rule. One agent takes all three.
+
+## Fix (bug-staging-41, agent b)
+
+The rule restored: spec §18.4, through the one shared normalization (`codegen::os::timeout::route_timeout` and
+`clamp_timeout_to_c_int`, commit "timeout: one shared normalization ..."). `process::poll` is now two forms, each
+ending in the optional `timeoutMs` padded with `TIMEOUT_UNBOUNDED_SENTINEL`: `poll(p, timeoutMs?)` and
+`poll(p, from, timeoutMs?)`. **API reorder (reported):** the stream moved before the timeout, so
+`poll(p, 500, Stream.StdErr)` is now `poll(p, Stream.StdErr, 500)`; this is the form that keeps `timeoutMs` the
+optional trailing parameter. In-tree callers migrated: `tests/byte-identity/process/src/main.mfb`,
+`tests/cli/cli_process_windows_build.rs`, `src/codegen/builtins/tests/process_overloads.rs` and the page's example.
+Both lowerings route the value first, before any other check: sentinel → unbounded (POSIX `poll(2)` `-1`, Windows
+deadline `i64::MAX`), other negative → `ErrInvalidArgument`, else clamp to 2147483647 (bug-1450).
+
+Deleted: the POSIX pass-through of a raw negative to `poll(2)`, the phase-21 Windows `ms < 0 → i64::MAX` branch,
+and the `ms` parameter (no alias, no `ms :=` callers: `git grep -n -E 'process::poll\([^)]*ms *:='` → none).
+`tests/runtime/rt_process_poll_unbounded.rs` asserted the overturned "negative waits" rule (written bs40-b for this
+bug; disproved by the owner ruling above); it now pins the ruled contract.
+
+Measured (macOS aarch64):
+- RED before the fix: `cargo test --release --test rt_process_poll_unbounded` → 4 failed (omitted forms do not
+  compile: TYPE_CALL_ARITY_MISMATCH / TYPE_CALL_ARGUMENT_MISMATCH; `poll(p, -1, ...)` reorder does not compile;
+  `poll(p, 4294967346)` → `ready=FALSE waited=FALSE`).
+- GREEN: same command → 4 passed.
+- New fixtures `tests/rt-behavior/process/poll-timeout-forms` and `tests/syntax/process/poll_invalid`:
+  `bash scripts/test-accept.sh target/release/mfb /tmp/bs41b-accept poll_invalid poll-timeout-forms` → passed.
+- Windows NOT run (box 206 unreachable). `.ncode` read: `pollFrom` stores `from` (`rdx`) and `timeoutMs` (`r8`),
+  then route → clamp → `GetTickCount64() + ms` or `i64::MAX`.
+
+Expected golden movement (not regenerated), localized by a per-function `.ncode` diff against a HEAD build:
+- `tests/byte-identity/process/golden/*` (all 7): the fixture's `poll` call reordered (AST/IR, `_mfb_fn_main`), and
+  `_mfb_rt_process_process_poll`/`pollFrom` (routing) and `sendTimeout`/`sendBytesTimeout` (bug-1306 commit) in
+  every `.ncodesum`. On Windows `sendTimeout`/`sendBytesTimeout` become their own bodies (at HEAD they were folded
+  into `send`/`sendBytes`, since the timeout was unused).
+- Any other fixture calling `process::poll` with an explicit timeout: only the two helpers' bodies.

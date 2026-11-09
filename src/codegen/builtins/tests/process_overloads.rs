@@ -32,7 +32,7 @@ fn the_optional_arguments_select_distinct_helpers() {
         "  RES p = process::spawn([\"cat\"], \".\", Map OF String TO String { \"K\" := \"V\" }, FALSE)\n  \
          process::send(p, \"x\", 100)\n  \
          process::sendBytes(p, [toByte(65)], 100)\n  \
-         LET ready AS Boolean = process::poll(p, 10, process::Stream.StdErr)\n  \
+         LET ready AS Boolean = process::poll(p, process::Stream.StdErr, 10)\n  \
          LET line AS String = process::receive(p, process::Stream.StdErr)\n  \
          LET chunk AS List OF Byte = process::receiveBytes(p, process::Stream.StdErr)\n  \
          io::print(line & toString(ready) & toString(len(chunk)))",

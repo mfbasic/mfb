@@ -1,0 +1,75 @@
+{
+  "project": "process_poll_timeout_forms",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "errorCode", "line": 7 },
+    { "module": "io", "line": 8 },
+    { "module": "process", "line": 9 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 11,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "out", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "echo" }, { "kind": "string", "value": "hi" }] }] }, "line": 13 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "omitted=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "out" }] }] } }] }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "named=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "out" }, { "kind": "named", "name": "timeoutMs", "value": { "kind": "number", "value": "1000" } }] }] } }] }, "line": 15 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "huge=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "out" }, { "kind": "number", "value": "4294967346" }] }] } }] }, "line": 16 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "err", "type": null, "value": { "kind": "call", "callee": "process.shell", "arguments": [{ "kind": "string", "value": "echo oops 1>&2" }] }, "line": 17 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "from-omitted=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "err" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "process.Stream" }, "member": "StdErr" }] }] } }] }, "line": 18 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "from-timed=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "err" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "process.Stream" }, "member": "StdErr" }, { "kind": "number", "value": "1000" }] }] } }] }, "line": 19 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "quiet", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "sleep" }, { "kind": "string", "value": "5" }] }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "zero=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "quiet" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 22 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "short=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "quiet" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "process.Stream" }, "member": "StdOut" }, { "kind": "number", "value": "50" }] }] } }] }, "line": 23 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "negative", "arguments": [{ "kind": "identifier", "value": "quiet" }, { "kind": "boolean", "value": false }] }] }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "negative", "arguments": [{ "kind": "identifier", "value": "quiet" }, { "kind": "boolean", "value": true }] }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "process.signal", "arguments": [{ "kind": "identifier", "value": "quiet" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "process.Signal" }, "member": "Kill" }] }, "line": 26 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 27 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "negative",
+      "line": 30,
+      "params": [
+      { "name": "p", "type": "process.Process", "default": null, "line": 30 },
+      { "name": "withStream", "type": "Boolean", "default": null, "line": 30 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "ready", "type": "Boolean", "value": { "kind": "boolean", "value": false }, "line": 31 },
+      {
+        "kind": "if",
+        "condition": { "kind": "identifier", "value": "withStream" },
+        "line": 32,
+        "then": [
+        { "kind": "assignment", "name": "ready", "value": { "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "p" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "process.Stream" }, "member": "StdOut" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] }, "line": 33 }
+        ],
+        "else": [
+        { "kind": "assignment", "name": "ready", "value": { "kind": "call", "callee": "process.poll", "arguments": [{ "kind": "identifier", "value": "p" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] }, "line": 35 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "negative returned " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "ready" }] } }, "line": 37 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 38,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "negative invalid=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrInvalidArgument" } }] } }, "line": 39 }
+      ]
+    }
+    }
+    ]
+  }
+  ]
+}
