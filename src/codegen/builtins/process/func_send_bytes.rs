@@ -45,7 +45,7 @@ IMPORT io
 
 FUNC main AS Integer
   RES child = process::spawn(["cat"])
-  LET data AS List OF Byte = [104, 105, 10]
+  LET data AS List OF Byte = [104b, 105b, 10b]
   process::sendBytes(child, data)
   process::closeInput(child)
   io::print(process::receive(child))

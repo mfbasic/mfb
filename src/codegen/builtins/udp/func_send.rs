@@ -53,7 +53,7 @@ FUNC main AS Integer
   LET request = udp::receive(server, 64)
 
   ' `request.from` is an ordinary net::Address -- reply straight to it.
-  LET payload AS List OF Byte = [80, 79, 78, 71]
+  LET payload AS List OF Byte = [80b, 79b, 78b, 71b]
   udp::send(server, request.from, payload)
   io::print(toString(len(udp::receive(client, 64).bytes)))
   RETURN 0

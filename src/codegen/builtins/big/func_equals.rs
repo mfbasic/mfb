@@ -34,7 +34,7 @@ IMPORT big
 IMPORT io
 
 FUNC main() AS Nothing
-  LET spelled AS big::Int = big::Int[[7, 0], FALSE]
+  LET spelled AS big::Int = big::Int[[7b, 0b], FALSE]
   io::print(toString(big::equals(spelled, big::fromInteger(7))))
 END FUNC
 ```"#;
