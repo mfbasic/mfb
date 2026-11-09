@@ -1,0 +1,94 @@
+{
+  "project": "bug1390_reduce_res_list_literal_seed_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 6 },
+    { "module": "fs", "line": 7 },
+    { "module": "tcp", "line": 8 },
+    { "module": "collections", "line": 9 }
+    ],
+    "items": [
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Handle",
+      "line": 11,
+      "includes": [],
+      "variants": [
+      { "name": "fs.File", "line": 12 },
+      { "name": "tcp.Socket", "line": 13 }
+      ]
+    },
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "PATH", "type": "String", "value": { "kind": "string", "value": "/tmp/mfb_bug1390_reduce_res_list_literal_seed.txt" }, "line": 16 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mkH",
+      "line": 18,
+      "params": [
+      ],
+      "returnType": "Handle", "returnResource": true, "returnState": null,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "fs.open", "arguments": [{ "kind": "identifier", "value": "PATH" }, { "kind": "string", "value": "read" }] }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pickL",
+      "line": 22,
+      "params": [
+      { "name": "acc", "type": "List OF RES Handle", "default": null, "line": 22 },
+      { "name": "k", "type": "Integer", "default": null, "line": 22 }
+      ],
+      "returnType": "List OF RES Handle",
+      "body": [
+      { "kind": "return", "value": { "kind": "list", "values": [{ "kind": "call", "callee": "mkH", "arguments": [] }, { "kind": "call", "callee": "mkH", "arguments": [] }] }, "line": 23 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "grow",
+      "line": 26,
+      "params": [
+      { "name": "acc", "type": "List OF RES Handle", "default": null, "line": 26 },
+      { "name": "k", "type": "Integer", "default": null, "line": 26 }
+      ],
+      "returnType": "List OF RES Handle",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "acc" }, { "kind": "call", "callee": "mkH", "arguments": [] }] }, "line": 27 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 30,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeText", "arguments": [{ "kind": "identifier", "value": "PATH" }, { "kind": "string", "value": "" }] }, "line": 31 },
+      { "kind": "binding", "mutable": false, "name": "ks", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "direct", "type": "List OF RES Handle", "value": { "kind": "call", "callee": "pickL", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "mkH", "arguments": [] }] }, { "kind": "number", "value": "0" }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "direct " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "direct" }] }] } }] }, "line": 34 },
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF RES Handle", "value": { "kind": "call", "callee": "collections.reduce", "arguments": [{ "kind": "identifier", "value": "ks" }, { "kind": "list", "values": [{ "kind": "call", "callee": "mkH", "arguments": [] }] }, { "kind": "identifier", "value": "pickL" }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "reduce " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }] } }] }, "line": 36 },
+      { "kind": "binding", "mutable": false, "name": "ys", "type": "List OF RES Handle", "value": { "kind": "call", "callee": "collections.reduce", "arguments": [{ "kind": "identifier", "value": "ks" }, { "kind": "list", "values": [{ "kind": "call", "callee": "mkH", "arguments": [] }, { "kind": "call", "callee": "mkH", "arguments": [] }] }, { "kind": "identifier", "value": "grow" }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "reduce grow " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "ys" }] }] } }] }, "line": 38 },
+      { "kind": "binding", "mutable": false, "name": "zs", "type": "List OF RES Handle", "value": { "kind": "call", "callee": "collections.reduceRight", "arguments": [{ "kind": "identifier", "value": "ks" }, { "kind": "list", "values": [{ "kind": "call", "callee": "mkH", "arguments": [] }] }, { "kind": "identifier", "value": "grow" }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "reduceRight grow " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "zs" }] }] } }] }, "line": 40 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 41 }
+      ]
+    }
+    ]
+  }
+  ]
+}

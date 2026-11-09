@@ -1,0 +1,42 @@
+' bug-1390: a generic builtin's type variable binds the same type an ordinary
+' parameter of that declared type accepts, `RES` element marker included. The
+' list literal `[mkH()]` types as `List OF Handle`; the reducer's accumulator is
+' `List OF RES Handle`; `reduce`'s `U` takes the literal into the marked bucket,
+' exactly as the direct call `pickL([mkH()], 0)` does.
+IMPORT io
+IMPORT fs
+IMPORT tcp
+IMPORT collections
+
+UNION Handle
+  fs::File
+  tcp::Socket
+END UNION
+
+LET PATH AS String = "/tmp/mfb_bug1390_reduce_res_list_literal_seed.txt"
+
+FUNC mkH AS RES Handle
+  RETURN fs::open(PATH, "read")
+END FUNC
+
+FUNC pickL(acc AS List OF RES Handle, k AS Integer) AS List OF RES Handle
+  RETURN [mkH(), mkH()]
+END FUNC
+
+FUNC grow(acc AS List OF RES Handle, k AS Integer) AS List OF RES Handle
+  RETURN collections::append(acc, mkH())
+END FUNC
+
+FUNC main AS Integer
+  fs::writeText(PATH, "")
+  LET ks AS List OF Integer = [1, 2, 3]
+  LET direct AS List OF RES Handle = pickL([mkH()], 0)
+  io::print("direct " & toString(len(direct)))
+  LET xs AS List OF RES Handle = collections::reduce(ks, [mkH()], pickL)
+  io::print("reduce " & toString(len(xs)))
+  LET ys AS List OF RES Handle = collections::reduce(ks, [mkH(), mkH()], grow)
+  io::print("reduce grow " & toString(len(ys)))
+  LET zs AS List OF RES Handle = collections::reduceRight(ks, [mkH()], grow)
+  io::print("reduceRight grow " & toString(len(zs)))
+  RETURN 0
+END FUNC

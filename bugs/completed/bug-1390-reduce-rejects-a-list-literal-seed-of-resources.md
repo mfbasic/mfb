@@ -1,12 +1,12 @@
 # bug-1390: `collections::reduce` rejects a list-literal seed of resources against a reducer typed `List OF RES Handle`
 
-Last updated: 2026-11-08
+Last updated: 2026-11-09
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (valid program rejected)
 
-Status: Open
-Regression Test: (proposed) a `tests/rt-behavior/collections/` fixture with the program below that builds and prints `2`
+Status: Fixed (bug-staging-39, agent b)
+Regression Test: `cargo test --release --bin mfb -- a_list_literal_seed_takes_the_accumulators_res_marker`; fixture `tests/rt-behavior/collections/bug1390-reduce-res-list-literal-seed-rt` (prints `reduce 2`)
 
 Found by bs37-agent-b while fixing bug-1350 (bug-staging-37), writing that bug's `List OF RES Handle` accumulator case.
 
@@ -66,3 +66,22 @@ accepts, including the `RES` element marker; `collections::reduce(ks, [mkH()], p
 for builtin signatures (`resolve_call` and the `U` unification), which takes the literal's unmarked
 `List OF Handle`. The fix makes the inference judge the seed against the slot through the same compatibility the
 ordinary call uses (the literal takes the slot's ownership marker), and adds no reduce- or RES-specific case.
+
+## Fix (bug-staging-39)
+
+The re-occurrence arm of the registry unifier's `Var` case (`unify_at` in `src/codegen/registry/unify.rs`)
+compared a variable's binding with a later occurrence by `resource_base_eq(strip_res(bound), strip_res(concrete))`,
+which sets aside only a TOP-LEVEL `RES` marker. The callback binds `U = List OF RES Handle` first (a structured
+parameter); the seed `[mkH()]` types bottom-up as `List OF Handle`, so the nested marker made the two differ.
+
+The rule is restored where it lives: the comparison is now `same_modulo_res` — `resource_base_eq` with the `RES`
+marker transparent at every depth, the same relation the checker's `compatible` applies to an ordinary argument
+(it strips the marker at each level it recurses through). On agreement the marked binding is kept whichever
+occurrence comes first (`contains_res`), so the literal takes the slot's marker. Nothing is reduce-, literal- or
+resource-specific; the old top-level-only comparison is replaced, not supplemented.
+
+Probes (`/tmp/b1390*`, worktree compiler): the doc's program prints `2`; a `Map OF String TO RES Handle` seed
+prints `3`; `collections::reduce(ks, ["x"], pickL)` is still `TYPE_CALL_ARGUMENT_MISMATCH`.
+
+Expected golden movement: none (guess). A call that selected before still selects with the same binding: the new
+relation only accepts pairs the old one refused, and those calls were mismatches.

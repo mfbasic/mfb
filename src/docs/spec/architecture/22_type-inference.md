@@ -166,6 +166,14 @@ Integer`). Template calls bind by this same rule (bug-1022; see
 - **A variable bound only from whole values widens to a later union.** It is not
   pinned, so a later bare value that is a union accepting the bound variant
   rebinds it, and the earlier values are wrapped.
+- **The `RES` marker is not part of the type, at any depth.** A re-occurring
+  variable agrees with its binding when the two differ only in `RES` ownership
+  markers, and keeps the marked form, as an ordinary parameter's `compatible`
+  judges the same argument. `collections::reduce(ks, [mkH()], pickL)` with
+  `pickL AS FUNC(List OF RES Handle, Integer) AS List OF RES Handle` binds `U =
+  List OF RES Handle` from the callback, and the literal (typed bottom-up as
+  `List OF Handle`) takes that marker, exactly as `pickL([mkH()], 0)` accepts it
+  (bug-1390). [[src/codegen/registry/unify.rs:same_modulo_res]]
 
 `resolved_parameter_type` lets the ARGUMENTS decide first, as the call's own type
 is decided, and consults the call's expected type only to break a tie or fill an
