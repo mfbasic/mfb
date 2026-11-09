@@ -72,7 +72,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   green there, 416 binaries). Then, list
   fixed 2026-11-08: 1109 (alone: the toInteger rename), and 1390, 865, 866, 867, 872. Nothing else joins it.
   On main (gate: artifact-gate all 0 diffs, test-accept 1817 passed, man 1145 passed; 452 proven goldens; the
-  package .mfp copies rebuilt from their migrated sources, libsnd from its pinned 1.5.0 manifest).
+  package .mfp copies rebuilt from their migrated sources, libsnd from its pinned 1.5.0 manifest). Full suite at 97e384886d failed 23 tests in rt_resource_model
+  (bugs/repro programs still called toInt); fixed at a3bb4b742c, full suite green there (416 binaries).
 * Phase 21 (next): LOW rows in table order after 872 (986, 1003, 1304, 1130, 892, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
