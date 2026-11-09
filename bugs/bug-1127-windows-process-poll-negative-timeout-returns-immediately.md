@@ -82,3 +82,14 @@ unchanged.
 
 Filed while here: bug-1450 (`process::poll` with an `ms` above `2147483647` truncates on Unix, `2^32+50` → 50 ms
 measured, and overflows the deadline on Windows).
+
+## Owner ruling (2026-11-09): every timeout follows spec §18.4, everywhere and always
+
+"Follow the standard timeout rules and names for all timeouts everywhere and always." So `process::poll`'s
+`ms` becomes `timeoutMs`, an optional trailing parameter. Omitted means unbounded (the `TIMEOUT_UNBOUNDED_SENTINEL`
+pad), `0` is one immediate check, `> 0` waits that long (clamped to `2147483647`), and `< 0` raises
+`ErrInvalidArgument` (77050002) on every target. This replaces the earlier "negative waits with no deadline" rule.
+The Windows `i64::MAX` normalization that landed in phase 21 (0ab9cf62cc) becomes the sentinel path, and a
+negative value is rejected, as on every other conforming function. Add `process::poll` to §18.4's Conforming list.
+`process::poll` is readiness-shaped (it returns `Boolean`), so it is a readiness query: `FALSE` on the deadline.
+The rest of the sweep is bug-1306. The INT_MAX clamp is bug-1450, the same rule. One agent takes all three.

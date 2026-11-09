@@ -80,7 +80,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   On main (gate: artifact-gate all 0 diffs, test-accept 1817 passed, man 1145 passed; 52 proven goldens). 1127's
   negative-timeout fix landed, but its doc stays open: the `timeoutMs` rename waits on an owner ruling (spec §18.4).
   Windows halves of 1123/893/1127 are unmeasured, because box 206 is unreachable.
-* Phase 22 (next): LOW rows in table order after 1127 (1126, 836, 870, 1032, 924, 1040, ...).
+* Phase 22 (next): HIGH 1440 first, then 1127 + 1306 + 1450 together (one rule: spec §18.4 timeouts, owner
+  ruling 2026-11-09), then LOW rows in table order after 1127 (1126, 836, 870, 1032, 924, 1040, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -146,7 +147,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1127   | LOW      | Windows `process::poll` with a negative timeout returns at once instead of waiting with no deadline |
+| [ ]  | 1127   | LOW      | Windows `process::poll` with a negative timeout returns at once instead of waiting with no deadline (owner: follows the timeout convention, `ms` -> `timeoutMs`, `< 0` rejected) |
+| [ ]  | 1306   | LOW      | `thread::poll`, `process::poll` and any other waiting built-in that does not follow the timeout convention (spec §18.4) conform: optional trailing `timeoutMs`, omitted = unbounded, `< 0` = `ErrInvalidArgument` (owner ruling) |
 | [ ]  | 1450   | LOW      | `process::poll` with an `ms` above 2,147,483,647 truncates on Unix (`2^32+50` waits 50 ms) and overflows the deadline on Windows |
 
 ## Types, records and unions
