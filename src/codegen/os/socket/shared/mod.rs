@@ -423,17 +423,17 @@ pub(crate) fn emit_endpoint_check(
     let scan = format!("{invalid}_host_scan");
     let scanned = format!("{invalid}_host_scanned");
     instructions.extend([
-        abi::load_u64(&cursor, abi::stack_pointer(), host_off),
-        abi::load_u64(&end, &cursor, 0),
-        abi::add_immediate(&cursor, &cursor, 8),
-        abi::add_registers(&end, &cursor, &end),
+        abi::load_u64(cursor, abi::stack_pointer(), host_off),
+        abi::load_u64(end, cursor, 0),
+        abi::add_immediate(cursor, cursor, 8),
+        abi::add_registers(end, cursor, end),
         abi::label(&scan),
-        abi::compare_registers(&cursor, &end),
+        abi::compare_registers(cursor, end),
         abi::branch_eq(&scanned),
-        abi::load_u8(&byte, &cursor, 0),
-        abi::compare_immediate(&byte, "58"),
+        abi::load_u8(byte, cursor, 0),
+        abi::compare_immediate(byte, "58"),
         abi::branch_eq(invalid),
-        abi::add_immediate(&cursor, &cursor, 1),
+        abi::add_immediate(cursor, cursor, 1),
         abi::branch(&scan),
         abi::label(&scanned),
     ]);
