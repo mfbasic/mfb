@@ -302,3 +302,4 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 961    | LOW      | `mfb spec linker` drift — wrong macOS vendor rpath, wrong ELF stub registers, stale object-plan relocation kinds, dangling citations |
 | [ ]  | 974    | LOW      | `mfb spec app` drift (macOS runtime, Linux runtime, console-io, term-backend, presentation-mode, canvas): stale layouts and counts, a dangling citation, and a wrong enum-naming rule |
 | [ ]  | 1102   | LOW      | `mfb man os name` and `mfb spec stdlib os` say `os::name` is `"macos"` or `"linux"`; a Windows build returns `"windows"` |
+| [ ]  | 1410   | LOW      | `mfb spec architecture native` (06_native.md:498) cites `fresh_label` in `regalloc/linear_scan.rs`; it moved to `regalloc/evict_edges.rs` (stale by move) |
