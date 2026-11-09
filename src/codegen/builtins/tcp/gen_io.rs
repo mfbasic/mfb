@@ -21,6 +21,7 @@ use crate::codegen::error::emission::*;
 use crate::codegen::memory::marshal::push_write_payload_view;
 use crate::codegen::os::socket::shared::*;
 use crate::codegen::os::syscall::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 use crate::target::shared::abi;
 use std::collections::HashMap;
 
@@ -155,17 +156,14 @@ pub(crate) fn lower_net_accept_helper(
         // `ErrInvalidArgument`.
         abi::store_u64(abi::ZERO, abi::stack_pointer(), RESTORE_FLAGS_OFFSET),
         abi::load_u64(&v10, abi::stack_pointer(), TIMEOUT_OFFSET),
-        abi::move_immediate(&v11, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v10, &v11),
-        abi::branch_eq(&accept_retry),
-        abi::compare_immediate(&v10, "0"),
-        abi::branch_lt(&accept_invalid),
+    ]);
+    instructions.extend(route_timeout(&v10, &v11, &accept_retry, &accept_invalid));
+    instructions.extend([
         // Clamp a too-large timeout to INT_MAX for the poll below, then continue on
         // the bounded path (0 → an immediate, non-blocking poll).
-        abi::move_immediate(&v11, "Integer", "2147483647"),
-        abi::compare_registers(&v10, &v11),
-        abi::branch_le(&accept_ts_ok),
-        abi::move_register(&v10, &v11),
+    ]);
+    instructions.extend(clamp_timeout_to_c_int(&v10, &v11, &accept_ts_ok));
+    instructions.extend([
         abi::label(&accept_ts_ok),
         abi::store_u64(&v10, abi::stack_pointer(), TIMEOUT_OFFSET),
     ]);

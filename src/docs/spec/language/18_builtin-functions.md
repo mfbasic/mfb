@@ -236,6 +236,14 @@ value. [[src/codegen/error/constants/error_constants.rs:TIMEOUT_UNBOUNDED_SENTIN
 `io::readRaw`, `io::readScalar`, `io::readGrapheme`, `io::readKey`,
 `thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`.
 
+The wait helpers share one normalization of the value: `route_timeout` sends the
+sentinel to the unbounded path and every other negative to the
+`ErrInvalidArgument` exit, and `clamp_timeout_to_c_int` bounds a value for a host
+call that takes a C `int`. (`audio`'s timed helpers clamp through the same routine;
+an omitted timeout selects its untimed helper instead, so they only reject `< 0`.)
+[[src/codegen/os/timeout.rs:route_timeout]]
+[[src/codegen/os/timeout.rs:clamp_timeout_to_c_int]]
+
 (`thread::poll` requires its `ms` argument and has no omit form; it already
 rejects negatives and treats `0` as an immediate check, so its value meanings
 match the table — it simply does not offer the unbounded/omit spelling.)

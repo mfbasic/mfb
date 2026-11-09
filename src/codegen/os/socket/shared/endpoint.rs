@@ -3,6 +3,7 @@
 //! `codegen/os/socket/shared/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
 // ---------------------------------------------------------------------------
 // net.connectTcp / net.listenTcp
@@ -100,15 +101,9 @@ fn lower_net_endpoint_helper(
         // `ErrInvalidArgument`. `0`/`> 0` pass through (the sentinel is converted to a
         // -1 infinite poll at the connect wait; `EXTRA_OFFSET` is the backlog for the
         // listen path, which does not take this check).
-        instructions.extend([
-            abi::load_u64(&v9, abi::stack_pointer(), EXTRA_OFFSET),
-            abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_eq(&connect_ts_ok),
-            abi::compare_immediate(&v9, "0"),
-            abi::branch_lt(&connect_invalid),
-            abi::label(&connect_ts_ok),
-        ]);
+        instructions.extend([abi::load_u64(&v9, abi::stack_pointer(), EXTRA_OFFSET)]);
+        instructions.extend(route_timeout(&v9, &v10, &connect_ts_ok, &connect_invalid));
+        instructions.extend([abi::label(&connect_ts_ok)]);
     }
     emit_hints(
         HINTS_OFFSET,
@@ -266,12 +261,13 @@ fn lower_net_endpoint_helper(
             abi::load_u64(abi::c_arg(1), abi::stack_pointer(), EXTRA_OFFSET),
             // Clamp backlog to INT_MAX: listen() takes a C `int`, so a 64-bit value
             // with bit 31 set would be passed as a negative backlog (bug-239).
-            abi::move_immediate(&v9, "Integer", "2147483647"),
-            abi::compare_registers(abi::c_arg(1), &v9),
-            abi::branch_le(&listen_backlog_ok),
-            abi::move_register(abi::c_arg(1), &v9),
-            abi::label(&listen_backlog_ok),
         ]);
+        instructions.extend(clamp_timeout_to_c_int(
+            abi::c_arg(1),
+            &v9,
+            &listen_backlog_ok,
+        ));
+        instructions.extend([abi::label(&listen_backlog_ok)]);
         platform.emit_external_call(
             net_symbol(platform, NetSymbol::Listen),
             symbol,
@@ -390,12 +386,13 @@ fn lower_net_endpoint_helper(
             abi::load_u64(abi::c_arg(2), abi::stack_pointer(), EXTRA_OFFSET),
             // Clamp the connect timeout to INT_MAX: poll() takes a C `int`, so a
             // 64-bit value with bit 31 set would block forever (bug-239).
-            abi::move_immediate(&v11, "Integer", "2147483647"),
-            abi::compare_registers(abi::c_arg(2), &v11),
-            abi::branch_le(&connect_timeout_ok),
-            abi::move_register(abi::c_arg(2), &v11),
-            abi::label(&connect_timeout_ok),
         ]);
+        instructions.extend(clamp_timeout_to_c_int(
+            abi::c_arg(2),
+            &v11,
+            &connect_timeout_ok,
+        ));
+        instructions.extend([abi::label(&connect_timeout_ok)]);
         platform.emit_external_call(
             net_symbol(platform, NetSymbol::Poll),
             symbol,

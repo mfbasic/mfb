@@ -56,6 +56,7 @@ use crate::codegen::io::stdin::field_addr;
 use crate::codegen::io::terminal::*;
 use crate::codegen::memory::data::*;
 use crate::codegen::os::syscall::*;
+use crate::codegen::os::timeout::route_timeout;
 use crate::codegen::registry::{AbiCtx, DefaultValue, Parameter};
 use crate::codegen::term::core::emit_mouse_tracking_window;
 use crate::target::shared::abi;
@@ -191,15 +192,9 @@ pub(crate) fn lower_read_line_family(
         let t = vregs.next();
         let sentinel = vregs.next();
         let timeout_ok = l("timeout_ok");
-        instructions.extend([
-            abi::load_u64(t, abi::stack_pointer(), TIMEOUT),
-            abi::move_immediate(sentinel, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-            abi::compare_registers(t, sentinel),
-            abi::branch_eq(&timeout_ok),
-            abi::compare_immediate(t, "0"),
-            abi::branch_lt(&invalid_argument),
-            abi::label(&timeout_ok),
-        ]);
+        instructions.extend([abi::load_u64(t, abi::stack_pointer(), TIMEOUT)]);
+        instructions.extend(route_timeout(t, sentinel, &timeout_ok, &invalid_argument));
+        instructions.extend([abi::label(&timeout_ok)]);
     }
     // Drain any buffered stdout before blocking on input (plan-14-A §4.3 hook 2)
     // so already-produced output — including a buffered prompt — appears before

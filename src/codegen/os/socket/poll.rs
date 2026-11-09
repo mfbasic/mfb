@@ -9,6 +9,7 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::*;
 use crate::codegen::os::syscall::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 use crate::target::shared::abi;
 use std::collections::HashMap;
 
@@ -47,24 +48,18 @@ pub(crate) fn lower_net_poll_helper(
     let v9 = vregs.next();
     let v12 = vregs.next();
     let v13 = vregs.next();
+    // plan-73-C: an OMITTED timeout is padded with the unbounded sentinel
+    // (i64::MIN) → block until readable, i.e. poll() with a -1 timeout. Any
+    // other negative value is rejected; a non-negative value is clamped below.
+    instructions.extend(route_timeout(abi::c_arg(1), &v13, &poll_infinite, &invalid));
     instructions.extend([
-        // plan-73-C: an OMITTED timeout is padded with the unbounded sentinel
-        // (i64::MIN) → block until readable, i.e. poll() with a -1 timeout. Any
-        // other negative value is rejected; a non-negative value is clamped below.
-        abi::move_immediate(&v13, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(1), &v13),
-        abi::branch_eq(&poll_infinite),
-        // x1 = timeoutMs; reject negative timeouts.
-        abi::compare_immediate(abi::c_arg(1), "0"),
-        abi::branch_lt(&invalid),
         abi::move_register(&v12, abi::c_arg(1)),
         // Clamp timeoutMs to INT_MAX: poll() takes a C `int`, so a 64-bit value
         // with bit 31 set would be read as a negative timeout (block forever)
         // instead of a long wait (bug-239). Negatives were already rejected above.
-        abi::move_immediate(&v13, "Integer", "2147483647"),
-        abi::compare_registers(&v12, &v13),
-        abi::branch_le(&timeout_ok),
-        abi::move_register(&v12, &v13),
+    ]);
+    instructions.extend(clamp_timeout_to_c_int(&v12, &v13, &timeout_ok));
+    instructions.extend([
         abi::branch(&timeout_ok),
         // Unbounded (omit) form: -1 makes poll() block until the socket is readable.
         abi::label(&poll_infinite),
@@ -236,17 +231,10 @@ pub(crate) fn lower_net_poll_list_helper(
     let v15 = vregs.next();
 
     // --- Normalize the timeout (identical policy to the scalar helper) ---
+    instructions.extend(route_timeout(abi::c_arg(1), &v13, &poll_infinite, &invalid));
+    instructions.extend([abi::move_register(&v12, abi::c_arg(1))]);
+    instructions.extend(clamp_timeout_to_c_int(&v12, &v13, &timeout_ok));
     instructions.extend([
-        abi::move_immediate(&v13, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(1), &v13),
-        abi::branch_eq(&poll_infinite),
-        abi::compare_immediate(abi::c_arg(1), "0"),
-        abi::branch_lt(&invalid),
-        abi::move_register(&v12, abi::c_arg(1)),
-        abi::move_immediate(&v13, "Integer", "2147483647"),
-        abi::compare_registers(&v12, &v13),
-        abi::branch_le(&timeout_ok),
-        abi::move_register(&v12, &v13),
         abi::branch(&timeout_ok),
         abi::label(&poll_infinite),
         abi::bitwise_not(&v12, abi::ZERO), // -1 → block until readable

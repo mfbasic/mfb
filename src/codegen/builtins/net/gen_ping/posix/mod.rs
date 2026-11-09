@@ -3,6 +3,7 @@
 //! socket helpers in `socket.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
 mod socket;
 
@@ -231,11 +232,9 @@ pub(super) fn lower_ping_posix(
         abi::branch_gt(&invalid),
         // timeoutMs: the unbounded sentinel is allowed; any other negative is not.
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
-        abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_eq(&timeout_ok),
-        abi::compare_immediate(&v9, "0"),
-        abi::branch_lt(&invalid),
+    ]);
+    instructions.extend(route_timeout(&v9, &v10, &timeout_ok, &invalid));
+    instructions.extend([
         abi::label(&timeout_ok),
         // Nothing is allocated yet; mark the cleanup slots empty so a failure tail
         // can run unconditionally.
@@ -525,10 +524,9 @@ pub(super) fn lower_ping_posix(
         abi::unsigned_divide_registers(&v9, &v9, &v10),
         // poll() takes a C `int`: clamp so a huge deadline cannot be read back as a
         // negative (infinite) timeout (bug-239).
-        abi::move_immediate(&v10, "Integer", "2147483647"),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_le(&remain_clamped),
-        abi::move_register(&v9, &v10),
+    ]);
+    instructions.extend(clamp_timeout_to_c_int(&v9, &v10, &remain_clamped));
+    instructions.extend([
         abi::label(&remain_clamped),
         abi::store_u64(&v9, abi::stack_pointer(), REMAIN_OFFSET),
         abi::branch(&poll_issue),

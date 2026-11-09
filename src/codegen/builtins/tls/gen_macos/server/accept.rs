@@ -2,6 +2,7 @@
 //! deadline. The shared imports live in `builtins/tls/gen_macos/server/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
 /// bug-736: store `tls::accept`'s deadline for one phase at `sp + deadline_off`,
 /// from the clamped `timeoutMs` at `sp + timeout_off`. The unbounded sentinel is
@@ -139,20 +140,15 @@ pub(crate) fn lower_tls_accept_macos(
         // here, so preserve it — use a scratch that the following block reloads.
         let ts_ok = format!("{symbol}_ts_ok");
         let ts_store = format!("{symbol}_ts_clamped");
+        ins.extend([abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT)]);
+        ins.extend(route_timeout(&v9, &v10, &ts_ok, &accept_invalid));
         ins.extend([
-            abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-            abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_eq(&ts_ok),
-            abi::compare_immediate(&v9, "0"),
-            abi::branch_lt(&accept_invalid),
             // Clamp `> 0` to INT_MAX and store it back so `ms * 1e6` cannot overflow
             // and a huge timeout is bounded identically across backends. The reject
             // block uses only v9/v10, so x0 (the record) is still preserved below.
-            abi::move_immediate(&v10, "Integer", "2147483647"),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_le(&ts_store),
-            abi::move_register(&v9, &v10),
+        ]);
+        ins.extend(clamp_timeout_to_c_int(&v9, &v10, &ts_store));
+        ins.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT),
             abi::label(&ts_ok),

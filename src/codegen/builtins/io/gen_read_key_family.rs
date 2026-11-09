@@ -47,6 +47,7 @@ use crate::codegen::memory::data::*;
 use crate::codegen::memory::marshal::{
     emit_build_inlined_record_sized, MarshalRegs, RecordBuildScratch,
 };
+use crate::codegen::os::timeout::route_timeout;
 use crate::codegen::registry::AbiCtx;
 use crate::target::shared::abi;
 use crate::types::ParameterType;
@@ -154,15 +155,9 @@ pub(crate) fn lower_key_reader(
     let t = vregs.next();
     let sentinel = vregs.next();
     let timeout_ok = l("timeout_ok");
-    instructions.extend([
-        abi::load_u64(t, abi::stack_pointer(), TIMEOUT),
-        abi::move_immediate(sentinel, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(t, sentinel),
-        abi::branch_eq(&timeout_ok),
-        abi::compare_immediate(t, "0"),
-        abi::branch_lt(&invalid_argument),
-        abi::label(&timeout_ok),
-    ]);
+    instructions.extend([abi::load_u64(t, abi::stack_pointer(), TIMEOUT)]);
+    instructions.extend(route_timeout(t, sentinel, &timeout_ok, &invalid_argument));
+    instructions.extend([abi::label(&timeout_ok)]);
     // Drain buffered stdout before waiting (plan-14-A §4.3 hook 2); no stdout
     // buffer in app mode.
     if !app_mode {
