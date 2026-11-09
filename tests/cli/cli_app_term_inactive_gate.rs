@@ -143,7 +143,9 @@ fn gate_position(instructions: &[Value], slot: &(String, String)) -> Option<usiz
 /// half is what makes this a gate test rather than a "body is empty" test.
 const WINDOWS_GATED: &[(&str, &str)] = &[
     ("clear", "PatBlt"),
-    ("sync", "InvalidateRect"),
+    // bug-1360: the active sync presents (back -> front on the UI thread, which
+    // invalidates); the worker no longer touches the window itself.
+    ("sync", "_mfb_winapp_term_present"),
     ("drawHLine", "TextOutW"),
     ("drawVLine", "TextOutW"),
     ("drawBox", "TextOutW"),
