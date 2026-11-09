@@ -148,6 +148,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1127   | LOW      | Windows `process::poll` with a negative timeout returns at once instead of waiting with no deadline |
+| [ ]  | 1450   | LOW      | `process::poll` with an `ms` above 2,147,483,647 truncates on Unix (`2^32+50` waits 50 ms) and overflows the deadline on Windows |
 
 ## Types, records and unions
 
