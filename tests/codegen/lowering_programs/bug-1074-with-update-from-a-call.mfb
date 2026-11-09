@@ -380,7 +380,7 @@ END FUNC
 
 FUNC main AS Integer
   MUT n AS Integer = 0
-  FOR i = 1 TO toInt(os::getEnvOr("N", "10"))
+  FOR i = 1 TO toInteger(os::getEnvOr("N", "10"))
     LET a AS Layer = mkLayer()
     LET b AS Layer = WITH a { items := mkList() }
     n = n + len(b.items)

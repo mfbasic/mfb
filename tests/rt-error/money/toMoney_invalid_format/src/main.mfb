@@ -1,3 +1,3 @@
 FUNC main AS Integer
-  RETURN toInt(toMoney("not-money"))
+  RETURN toInteger(toMoney("not-money"))
 END FUNC

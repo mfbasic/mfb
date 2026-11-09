@@ -43,7 +43,7 @@ FUNC main() AS Integer
   ' Lambda parameter.
   LET twice = LAMBDA(Phase AS Integer) -> Phase * 2
   ' Inline-TRAP binding.
-  LET parsed AS Integer = toInt("7") TRAP(Tone)
+  LET parsed AS Integer = toInteger("7") TRAP(Tone)
     RECOVER 0
   END TRAP
   ' A LET against a PUBLIC enum declared in another file.

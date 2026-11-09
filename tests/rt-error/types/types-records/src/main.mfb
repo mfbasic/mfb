@@ -38,7 +38,7 @@ FUNC main AS Integer
   LET c AS Integer = sumPoint(updated)
   LET d AS Integer = sumPoint(current)
   LET e AS Integer = sumPoint(defaults)
-  LET f AS Integer = toInt(flags.count)
-  LET g AS Integer = toInt(renamed.count)
+  LET f AS Integer = toInteger(flags.count)
+  LET g AS Integer = toInteger(renamed.count)
   RETURN a + b + c + d + e + f + g
 END FUNC

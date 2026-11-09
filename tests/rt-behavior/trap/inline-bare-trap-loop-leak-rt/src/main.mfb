@@ -11,7 +11,7 @@ FUNC main() AS Integer
   MUT i AS Integer = 0
   MUT sum AS Integer = 0
   WHILE i < 20000
-    MUT n AS Integer = toInt("bad") TRAP
+    MUT n AS Integer = toInteger("bad") TRAP
       RECOVER i MOD 3
     END TRAP
     sum = sum + n

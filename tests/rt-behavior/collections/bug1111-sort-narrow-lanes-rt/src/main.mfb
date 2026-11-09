@@ -18,7 +18,7 @@ END FUNC
 FUNC showScalars(label AS String, xs AS List OF Scalar) AS Nothing
   MUT out AS String = ""
   FOR EACH s IN xs
-    out = out & " " & toString(toInt(s))
+    out = out & " " & toString(toInteger(s))
   NEXT
   io::print(label & ":" & out)
 END FUNC

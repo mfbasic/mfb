@@ -1,4 +1,4 @@
 FUNC main AS Integer
   LET value AS Float = toFloat("1x")
-  RETURN toInt(value)
+  RETURN toInteger(value)
 END FUNC

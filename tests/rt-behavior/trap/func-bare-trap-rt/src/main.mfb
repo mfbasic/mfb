@@ -6,10 +6,10 @@ IMPORT io
 ' with its `code`, `message`, and `source` intact — the error stays internally
 ' bound even though the user has no name for it.
 
-' Bare function-level trap that PROPAGATEs. When `toInt` fails the bare handler
+' Bare function-level trap that PROPAGATEs. When `toInteger` fails the bare handler
 ' re-raises the same Error to the caller.
 FUNC inner(s AS String) AS Integer
-  RETURN toInt(s)
+  RETURN toInteger(s)
 TRAP
   PROPAGATE
 END TRAP
@@ -25,7 +25,7 @@ END FUNC
 
 ' Bare function-level trap that RETURNs a default value from the handler.
 FUNC parseOr(s AS String) AS Integer
-  RETURN toInt(s)
+  RETURN toInteger(s)
 TRAP
   RETURN -1
 END TRAP
@@ -34,7 +34,7 @@ END FUNC
 ' Bare function-level trap in an `AS Nothing` function that RETURNs on failure. Normal
 ' flow diverges (bare RETURN) before the trap, as the trap contract requires.
 FUNC announce(s AS String) AS Nothing
-  LET n AS Integer = toInt(s)
+  LET n AS Integer = toInteger(s)
   io::print("announce ok " & toString(n))
   RETURN
 TRAP

@@ -193,8 +193,8 @@ END FUNC
 FUNC main AS Integer
   MUT n AS Integer = 0
   MUT keepL AS List OF RES fs::File = []
-  FOR i = 1 TO toInt(os::getEnvOr("N", "10"))
-    LET k AS Integer = toInt("7") TRAP(e)
+  FOR i = 1 TO toInteger(os::getEnvOr("N", "10"))
+    LET k AS Integer = toInteger("7") TRAP(e)
       RECOVER 100
     END TRAP
     n = n + k

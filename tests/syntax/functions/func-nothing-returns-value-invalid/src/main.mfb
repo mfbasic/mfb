@@ -16,7 +16,7 @@ FUNC returnsError() AS Nothing
 END FUNC
 
 FUNC returnsCaughtError(s AS String) AS Nothing
-  LET n = toInt(s) TRAP(e)
+  LET n = toInteger(s) TRAP(e)
     RETURN e
   END TRAP
   log(toString(n))

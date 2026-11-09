@@ -20,7 +20,7 @@ END UNION
 ' function body's top-level locals).
 FUNC byFunctionTrap() AS Integer
   LET err AS Integer = 1
-  RETURN toInt("nope") + err
+  RETURN toInteger("nope") + err
   TRAP(err)
     RETURN 0
   END TRAP
@@ -32,7 +32,7 @@ FUNC main() AS Integer
   LET addTen = LAMBDA(x AS Integer) -> x + 10
   ' Inline-TRAP binding duplicating a live local.
   LET e AS Integer = 3
-  LET parsed AS Integer = toInt("7") TRAP(e)
+  LET parsed AS Integer = toInteger("7") TRAP(e)
     RECOVER 0
   END TRAP
   LET s AS Shape = Circle[3]

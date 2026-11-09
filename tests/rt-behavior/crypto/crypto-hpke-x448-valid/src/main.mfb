@@ -26,7 +26,7 @@ FUNC fill(n AS Integer, v AS Integer) AS List OF Byte
 END FUNC
 
 FUNC flipBit(b AS List OF Byte, idx AS Integer) AS List OF Byte
-  RETURN collections::set(b, idx, toByte(bits::bxor(toInt(collections::get(b, idx)), 1)))
+  RETURN collections::set(b, idx, toByte(bits::bxor(toInteger(collections::get(b, idx)), 1)))
 END FUNC
 
 FUNC cat(a AS List OF Byte, b AS List OF Byte) AS List OF Byte

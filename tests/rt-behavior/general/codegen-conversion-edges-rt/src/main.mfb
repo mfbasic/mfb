@@ -30,7 +30,7 @@ END FUNC
 
 FUNC sc(s AS String, label AS String) AS Integer
   LET c AS Scalar = toScalar(s)
-  io::print(label & "=" & toString(toInt(c)))
+  io::print(label & "=" & toString(toInteger(c)))
   RETURN 0
   TRAP(e)
     io::print(label & "->" & toString(e.code))

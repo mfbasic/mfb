@@ -10,7 +10,7 @@ FUNC same(f AS fs::File) AS RES fs::File
 END FUNC
 
 FUNC wait(text AS String) AS Integer
-  RETURN toInt(text)
+  RETURN toInteger(text)
 END FUNC
 
 ISOLATED FUNC worker(t AS ThreadWorker OF String RES fs::File TO Integer, seed AS String) AS Integer

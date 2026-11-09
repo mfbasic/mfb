@@ -1,9 +1,9 @@
 FUNC main AS Integer
-  LET missing AS Integer = toInt()
-  LET wrongType AS Integer = toInt(TRUE)
-  LET wrongBaseType AS Integer = toInt("1", "2")
-  LET tooMany AS Integer = toInt("1", 2, 3)
-  LET enumWithBase AS Integer = toInt(Color.Red, 16)
+  LET missing AS Integer = toInteger()
+  LET wrongType AS Integer = toInteger(TRUE)
+  LET wrongBaseType AS Integer = toInteger("1", "2")
+  LET tooMany AS Integer = toInteger("1", 2, 3)
+  LET enumWithBase AS Integer = toInteger(Color.Red, 16)
   RETURN 0
 END FUNC
 
@@ -22,5 +22,5 @@ UNION Shape
 END UNION
 
 FUNC shapeNumber(s AS Shape) AS Integer
-  RETURN toInt(s)
+  RETURN toInteger(s)
 END FUNC
