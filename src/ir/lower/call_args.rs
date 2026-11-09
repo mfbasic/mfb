@@ -39,7 +39,7 @@ fn resolved_generic_argument_type(
     )
     .or_else(|| {
         // A literal argument the selection only accepts re-typed to its slot
-        // (`append(bytes, 7)` binds `T := Byte`): the slot is the expected type,
+        // (`append(fixeds, 7)` binds `T := Fixed`): the slot is the expected type,
         // so the literal lowers as that slot's constant.
         let retyped = literal_retyped_argument_types(
             canonical_callee,

@@ -44,62 +44,6 @@ fn builtin_predicate_name<'a>(
     }
 }
 
-/// Whether an argument is a non-negative integer literal that fits in a `Byte`
-/// (0..=255) — the same rule `expression_compatible` applies to let an
-/// `Integer` literal satisfy a `Byte` parameter. Only a literal qualifies; a
-/// computed `Integer` value does not.
-fn is_byte_literal(value: &IrValue) -> bool {
-    matches!(value, IrValue::Const { type_: ParameterType::Integer, value }
-        if value.parse::<u16>().is_ok_and(|n| n <= u8::MAX as u16))
-}
-
-/// Resolve a table-driven builtin call, retrying with `Integer`-literal
-/// arguments coerced to `Byte` when the exact-typed resolution fails
-/// (the former source checker's `resolve_table_call_with_byte_literals`): the table arm
-/// resolves by exact argument-type match, which rejects an integer literal
-/// passed to a `Byte` parameter (`astrings::foreground(255, 0, 0)`). Each
-/// subset of the eligible positions is tried, so a literal that is validly
-/// either `Integer` or `Byte` resolves against whichever the overload expects.
-fn resolve_table_call_with_byte_literals(
-    target: &str,
-    arg_types: &[ParameterType],
-    args: &[IrValue],
-    kinds: &dyn builtins::TypeKinds,
-) -> Option<ParameterType> {
-    if let Some(return_type) =
-        builtins::resolve_call_return_type_with_kinds(target, arg_types, true, kinds)
-    {
-        return Some(return_type);
-    }
-    let eligible: Vec<usize> = arg_types
-        .iter()
-        .enumerate()
-        .filter(|(index, type_)| {
-            matches!(type_, ParameterType::Integer) && args.get(*index).is_some_and(is_byte_literal)
-        })
-        .map(|(index, _)| index)
-        .collect();
-    // Bound the subset search: a `Byte`-parameter overload never has many
-    // positions, and this only runs on the error path.
-    if eligible.is_empty() || eligible.len() > 6 {
-        return None;
-    }
-    for mask in 1u32..(1u32 << eligible.len()) {
-        let mut trial = arg_types.to_vec();
-        for (bit, &index) in eligible.iter().enumerate() {
-            if mask & (1 << bit) != 0 {
-                trial[index] = ParameterType::Byte;
-            }
-        }
-        if let Some(return_type) =
-            builtins::resolve_call_return_type_with_kinds(target, &trial, true, kinds)
-        {
-            return Some(return_type);
-        }
-    }
-    None
-}
-
 /// plan-140-A: the built-in resolver's enum oracle over the verifier's `enums`
 /// table, which holds the project's declared enums and the imported packages'.
 impl builtins::TypeKinds for TypeEnv {
@@ -519,14 +463,13 @@ impl TypeEnv {
             return;
         }
 
-        // The shared package table: arity, then arg-typed overload resolution
-        // with the literal→`Byte` retry the checker gave the table packages.
+        // The shared package table: arity, then arg-typed overload resolution.
         if let Some((min, max)) = builtins::arity(target) {
             if self.builtin_arity_errored(target, args.len(), min, max) {
                 return;
             }
         }
-        if resolve_table_call_with_byte_literals(target, &arg_types, args, self).is_none() {
+        if builtins::resolve_call_return_type_with_kinds(target, &arg_types, true, self).is_none() {
             self.emit_argument_mismatch(format!(
                 "Call to `{target}` has argument type(s) ({}), expected {}.",
                 arg_type_names(),
@@ -725,10 +668,10 @@ impl TypeEnv {
     }
 
     /// the former source checker's `expression_compatible`: `compatible`, plus the literal
-    /// coercions that the AST checker allows for constant arguments — a `Byte`
-    /// parameter accepts an in-range `Integer` literal, `Fixed` accepts an
-    /// `Integer`/`Float` literal. The `Const` node carries the literal type and
-    /// value, so the same check applies on the IR.
+    /// coercions that the AST checker allows for constant arguments — `Fixed`
+    /// and `Money` accept an `Integer` literal. No literal coerces into `Byte`:
+    /// a Byte literal lowers as a `Byte` constant. The `Const` node carries the
+    /// literal type and value, so the same check applies on the IR.
     pub(super) fn expression_compatible(
         &self,
         expected: &ParameterType,
@@ -738,11 +681,8 @@ impl TypeEnv {
         if self.compatible(expected, actual) {
             return true;
         }
-        if let IrValue::Const { type_, value } = value {
+        if let IrValue::Const { type_, .. } = value {
             match (expected, type_) {
-                (ParameterType::Byte, ParameterType::Integer) => {
-                    return value.parse::<u16>().is_ok_and(|n| n <= u8::MAX as u16);
-                }
                 // An integer literal coerces to a Fixed or Money slot
                 // (plan-29-A §4.4). No `Float` const is admitted: lowering
                 // retypes an unsuffixed decimal literal to the slot's type and
@@ -798,9 +738,10 @@ impl TypeEnv {
             return;
         };
         if !self.assignable(&expected, &actual, value) {
+            let hint = byte_literal_hint(&expected, value);
             self.emit(
                 "TYPE_RETURN_MISMATCH",
-                format!("RETURN value has type {actual}, expected {expected}."),
+                format!("RETURN value has type {actual}, expected {expected}.{hint}"),
             );
         }
     }
@@ -834,10 +775,13 @@ impl TypeEnv {
         // separate question, answered by `check_binding_state_agreement`.
         let actual = resource_base_type(&actual);
         if !self.assignable(&expected, &actual, value) {
+            let hint = byte_literal_hint(&expected, value);
             let (actual, expected) = (actual.name(), expected.name());
             self.emit(
                 "TYPE_BINDING_MISMATCH",
-                format!("Binding `{name}` has initializer type {actual}, expected {expected}."),
+                format!(
+                    "Binding `{name}` has initializer type {actual}, expected {expected}.{hint}"
+                ),
             );
         }
     }
@@ -886,10 +830,11 @@ impl TypeEnv {
             return;
         };
         if !self.assignable(&expected, &actual, value) {
+            let hint = byte_literal_hint(&expected, value);
             let (actual, expected) = (actual.name(), expected.name());
             self.emit(
                 "TYPE_ASSIGNMENT_MISMATCH",
-                format!("Assignment to `{name}` has type {actual}, expected {expected}."),
+                format!("Assignment to `{name}` has type {actual}, expected {expected}.{hint}"),
             );
         }
     }
@@ -1022,15 +967,19 @@ impl TypeEnv {
             // A field is a typed slot like a call parameter: a literal that
             // cannot be represented in it is a compile error, not a value the
             // record silently truncates or lowering rejects without a location.
-            self.check_literal_range(&resource_base_type(field_type), arg);
+            // An out-of-range literal is reported once, as the range error.
+            if self.check_literal_range_errored(&resource_base_type(field_type), arg) {
+                continue;
+            }
             let Some(actual) = self.infer_type(arg, locals) else {
                 continue;
             };
             if !self.assignable(field_type, &actual, arg) {
+                let hint = byte_literal_hint(field_type, arg);
                 self.emit(
                     "TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH",
                     format!(
-                        "Argument {} for `{type_name}` has type {actual}, expected {field_type} for field `{field_name}`.",
+                        "Argument {} for `{type_name}` has type {actual}, expected {field_type} for field `{field_name}`.{hint}",
                         index + 1
                     ),
                 );

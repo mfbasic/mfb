@@ -489,7 +489,7 @@ fn literal_kinds_lower_to_typed_consts() {
                LET s AS String = \"x\"\n\
                LET i AS Integer = 3\n\
                LET f AS Float = 1.5\n\
-               LET bt AS Byte = 7\n\
+               LET bt AS Byte = 7b\n\
                LET fx AS Fixed = 2.50\n\
                LET b AS Boolean = TRUE\n\
                LET nul AS Nothing = NOTHING\n\

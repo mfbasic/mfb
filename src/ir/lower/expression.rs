@@ -146,17 +146,14 @@ fn lower_expression_unwrapped(
         },
         HirExpression::Number(value) => {
             let (canonical, literal_type) = numeric::classify_literal(value);
-            // An explicit `f`/`F` *suffix* makes the literal intrinsically
-            // Float/Fixed and wins over the expected type (plan-28-B §4.3). An
-            // *unsuffixed* literal — including a `.`/exponent Float-shaped one — is
-            // untyped and still coerces to a `Fixed`/`Byte` slot, so the expected
-            // type wins there (the pre-existing rule). In plan-28-A no suffix or
-            // exponent is lexed yet, so this is byte-identical to the previous
-            // expected-first behavior.
-            let is_suffixed = value.ends_with('f')
-                || value.ends_with('F')
-                || value.ends_with('m')
-                || value.ends_with('M');
+            // An explicit type *suffix* makes the literal intrinsically
+            // Float/Fixed/Money/Byte and wins over the expected type (plan-28-B
+            // §4.3). An *unsuffixed* literal — including a `.`/exponent
+            // Float-shaped one — is untyped and still coerces to a `Fixed`/`Money`
+            // slot, so the expected type wins there. It never becomes a `Byte`: a
+            // Byte is data, written with the `b` suffix (`mfb spec architecture
+            // type-inference`, "Literal Coercion").
+            let is_suffixed = value.ends_with(['f', 'F', 'm', 'M', 'b', 'B']);
             // bug-820: a `Float`-suffixed literal stays a Float, but a Fixed slot
             // accepts a Float literal (`mfb spec architecture type-inference`,
             // "Literal Coercion"), so it is converted here, as `toFixed(Float)`
@@ -173,27 +170,16 @@ fn lower_expression_unwrapped(
                 };
             }
             let type_ = if is_suffixed {
-                match literal_type {
-                    numeric::LiteralType::Fixed => ParameterType::Fixed,
-                    numeric::LiteralType::Money => ParameterType::Money,
-                    _ => ParameterType::Float,
-                }
+                literal_type.parameter_type()
             } else if expected == Some(&ParameterType::Fixed) {
                 ParameterType::Fixed
-            } else if expected == Some(&ParameterType::Byte) {
-                ParameterType::Byte
             } else if expected == Some(&ParameterType::Money) {
                 // An unsuffixed decimal literal coerces to a Money slot
-                // (`LET a AS Money = 1.25`), mirroring the Fixed/Byte paths
+                // (`LET a AS Money = 1.25`), mirroring the Fixed path
                 // (plan-29-A §4.4).
                 ParameterType::Money
             } else {
-                match literal_type {
-                    numeric::LiteralType::Float => ParameterType::Float,
-                    numeric::LiteralType::Fixed => ParameterType::Fixed,
-                    numeric::LiteralType::Money => ParameterType::Money,
-                    numeric::LiteralType::Integer => ParameterType::Integer,
-                }
+                literal_type.parameter_type()
             };
             IrValue::Const {
                 type_,

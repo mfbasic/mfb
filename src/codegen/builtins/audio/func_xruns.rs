@@ -49,7 +49,7 @@ IMPORT io
 
 FUNC main() AS Nothing
   RES out AS audio::AudioOutput = audio::openOutput(48000, 2, 512)
-  LET pcm AS List OF Byte = [0, 0, 0, 0]
+  LET pcm AS List OF Byte = [0b, 0b, 0b, 0b]
   audio::write(out, pcm)
   io::print("underruns: " & toString(audio::xruns(out)))
   audio::close(out)

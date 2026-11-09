@@ -193,9 +193,10 @@ impl TypeEnv {
                         (expected.clone(), actual)
                     };
                     if !self.assignable(&expected, &actual, arg) {
+                        let hint = byte_literal_hint(&expected, arg);
                         let (actual, expected) = (actual.name(), expected.name());
                         self.emit_argument_mismatch(format!(
-                            "Argument {} for `{target}` has type {actual}, expected {expected}.",
+                            "Argument {} for `{target}` has type {actual}, expected {expected}.{hint}",
                             index + 1
                         ));
                     }
@@ -226,11 +227,14 @@ impl TypeEnv {
             // is the bare resource type.
             let actual = resource_base_type(&actual);
             let param_type = resource_base_type(param_type);
-            self.check_literal_range(&param_type, arg);
-            if !self.assignable(&param_type, &actual, arg) {
+            // An out-of-range literal is reported once, as the range error.
+            if !self.check_literal_range_errored(&param_type, arg)
+                && !self.assignable(&param_type, &actual, arg)
+            {
+                let hint = byte_literal_hint(&param_type, arg);
                 let (actual, param_type) = (actual.name(), param_type.name());
                 self.emit_argument_mismatch(format!(
-                    "Argument {} for `{target}` has type {actual}, expected {param_type}.",
+                    "Argument {} for `{target}` has type {actual}, expected {param_type}.{hint}",
                     index + 1
                 ));
             }

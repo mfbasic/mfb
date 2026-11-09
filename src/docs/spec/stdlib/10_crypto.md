@@ -90,8 +90,12 @@ extensions); computation is portable-arithmetic only, identical across targets.
   `pbkdf2` reports nothing, because none of those rests on collision resistance
   (HMAC's security follows from the compression function behaving as a PRF), so
   HMAC-SHA1 for RFC 6238 TOTP or WPA2 is a sound choice rather than a legacy
-  concession. Every other occurrence reports, `hash` included.
-  [[src/codegen/builtins/crypto/mod.rs:CRYPTO]]
+  concession. The member is the one the call names, whichever overload body it
+  lowers to: `hmac`'s `List OF Byte` and `String` data overloads are both exempt
+  (the verifier maps the rewritten internal target back to its public member).
+  Every other occurrence reports, `hash` included, as does a selector nested
+  inside the argument (`hmac(pick(Hash.SHA1), …)`).
+  [[src/codegen/builtins/crypto/mod.rs:CRYPTO]] [[src/ir/verify/values.rs:hash_selector_use_is_sound]]
 - **XOF** — `shake256(data, length)`: SHAKE256 (FIPS 202 §6.2; the same sponge
   at rate 1088 with domain suffix `0x1f`) squeezed to any `length ≥ 1`; a shorter
   output is a prefix of a longer one. It is also the Ed448 hash (RFC 8032 §5.2).

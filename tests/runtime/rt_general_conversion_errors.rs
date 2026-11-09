@@ -90,8 +90,8 @@ END TRAP
 END FUNC
 
 FUNC main() AS Nothing
-  bytes("utf8", [104, 105])
-  bytes("bad-utf8", [255])
+  bytes("utf8", [104b, 105b])
+  bytes("bad-utf8", [255b])
   text("parse", "42")
   text("not-a-number", "4x2")
   text("too-big", "99999999999999999999")

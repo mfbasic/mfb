@@ -604,12 +604,12 @@ fn untyped_money_and_scalar_literal_types() {
 #[test]
 fn expected_typed_numeric_literals_coerce() {
     // `lower_expression_with_expected` Number arm: unsuffixed literals coerce
-    // to the annotated Fixed / Byte / Money slot; a `m`-suffixed literal is
-    // intrinsically Money.
+    // to the annotated Fixed / Money slot; a `b`-suffixed literal is
+    // intrinsically Byte and a `m`-suffixed one intrinsically Money.
     let ir = lower_src(
         "FUNC main() AS Integer\n\
                LET a AS Fixed = 5\n\
-               LET b AS Byte = 7\n\
+               LET b AS Byte = 7b\n\
                LET c AS Money = 1.25\n\
                LET d = 2.50m\n\
                RETURN b\n\

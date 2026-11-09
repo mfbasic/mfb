@@ -68,7 +68,7 @@ FUNC main() AS Nothing
   LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb-readBytes-1"])
   fs::createDirectories(dir)
   LET data AS String = fs::pathJoin([dir, "data.bin"])
-  LET written AS List OF Byte = [0, 1, 2, 255]
+  LET written AS List OF Byte = [0b, 1b, 2b, 255b]
   fs::writeBytes(data, written)
   LET bytes AS List OF Byte = fs::readBytes(data)
   io::print(toString(len(bytes)) & " bytes, last " & toString(toInt(collections::get(bytes, 3))))

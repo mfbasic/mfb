@@ -52,7 +52,7 @@ FUNC main AS Integer
   io::print("text=" & encoding::utf8Decode(tcp::read(conn, 64)))
 
   ' write(sock, List OF Byte) -> the byte code form. 255 proves no sign extension.
-  LET payload AS List OF Byte = [1, 2, 3, 255]
+  LET payload AS List OF Byte = [1b, 2b, 3b, 255b]
   tcp::write(client, payload)
   LET raw = tcp::read(conn, 64)
   io::print("bytes=" & toString(len(raw)) & " last=" & toString(collections::get(raw, 3)))

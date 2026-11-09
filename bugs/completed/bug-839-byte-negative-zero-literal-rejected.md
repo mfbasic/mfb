@@ -1,12 +1,12 @@
 # bug-839: `LET b AS Byte = -0` is `TYPE_BINDING_MISMATCH`, while the spec and the range checker treat `-0` as an in-range Byte literal
 
-Last updated: 2026-10-05
+Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
 Class: Other (spec/code disagreement; owner chose (b): spec + dead-code fix)
 
-Status: Open
-Regression Test: tests/syntax/types/byte-negative-zero-literal (to add)
+Status: Fixed (bs38-agent-b)
+Regression Test: tests/syntax/types/byte-negative-zero-literal
 
 §4.12 defines the Byte literal check as: "any **nonzero** negated literal is
 `TYPE_BYTE_LITERAL_UNDERFLOW`". The code mirrors this. In
@@ -73,3 +73,14 @@ Rule (owner 2026-10-05, option (b)): a negated literal is never a Byte literal; 
 like `-3`. It lives in `check_negated_const_literal` (`src/ir/verify/values.rs`), whose `value != "0"` arm
 is the dead exception: delete it, and say so in `mfb spec language types` §4.12. Lands with 978 (same rule,
 same function).
+
+## Fix (bs38-agent-b, bug-staging-38, with bug-978)
+
+`check_negated_const_literal` (`src/ir/verify/values.rs`) lost the `value != "0"` exemption: its Byte arm now
+rejects every negated literal, `-0` included, as `TYPE_BYTE_LITERAL_UNDERFLOW`; the same arm judges a negated Byte
+literal (`-3b`, `-0b`) by its own type wherever it is written (bug-978). `mfb spec language types` §4.12 says a
+negated literal is never a Byte literal. Measured (`target/release/mfb build -ast -ir
+tests/syntax/types/byte-negative-zero-literal`): line 7 `LET x AS Byte = -0` is now
+`TYPE_BYTE_LITERAL_UNDERFLOW` "Integer literal `-0` is outside the Byte range 0..255." (was `TYPE_BINDING_MISMATCH`
+at HEAD), line 8 `-1` unchanged. Expected golden moves: none beyond bug-978's list (no existing fixture writes `-0`
+in a Byte slot: the corpus build above measured no change on one).

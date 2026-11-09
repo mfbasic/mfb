@@ -26,7 +26,7 @@ FUNC main() AS Integer
   LET fl AS Float = 1.25
   LET fx AS Fixed = 1.25
   LET mo AS Money = 1.25m
-  LET by AS Byte = 200
+  LET by AS Byte = 200b
   LET bo AS Boolean = TRUE
   LET s AS String = "hello"
   LET sc AS Scalar = `A`

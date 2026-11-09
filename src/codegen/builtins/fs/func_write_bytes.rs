@@ -84,7 +84,7 @@ FUNC main() AS Nothing
   LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb-writeBytes-1"])
   fs::createDirectories(dir)
   LET report AS String = fs::pathJoin([dir, "report.bin"])
-  LET bytes AS List OF Byte = [72, 105]
+  LET bytes AS List OF Byte = [72b, 105b]
   fs::writeBytes(report, bytes)
   fs::deleteFile(report)
   fs::deleteDirectory(dir)

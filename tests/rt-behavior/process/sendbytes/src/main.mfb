@@ -6,7 +6,7 @@ IMPORT io
 FUNC main AS Integer
   RES p = process::spawn(["grep", "-q", "hello"])
   ' bytes of "hello\n": h e l l o \n
-  LET data AS List OF Byte = [104, 101, 108, 108, 111, 10]
+  LET data AS List OF Byte = [104b, 101b, 108b, 108b, 111b, 10b]
   process::sendBytes(p, data)
   process::closeInput(p)
   io::print(toString(process::waitFor(p)))

@@ -775,7 +775,7 @@ END FUNC
 TESTING
   TGROUP "resample"
     TCASE "returns the input untouched when the rates already agree"
-      LET pcm AS List OF Byte = [0, 0, 100, 0, 200, 0]
+      LET pcm AS List OF Byte = [0b, 0b, 100b, 0b, 200b, 0b]
       LET out AS List OF Byte = resample(pcm, 1, 1000, 1000)
       expectInteger(len(out), 6)
       expectInteger(toInt(collections::get(out, 2)) + toInt(collections::get(out, 3)) * 256, 100)
@@ -785,7 +785,7 @@ TESTING
       ' Mono samples 0, 100, 200 -> 0, 50, 100, 150, 200, 200. The final frame
       ' has no successor to interpolate towards, so it is held rather than read
       ' past the end of the list.
-      LET pcm AS List OF Byte = [0, 0, 100, 0, 200, 0]
+      LET pcm AS List OF Byte = [0b, 0b, 100b, 0b, 200b, 0b]
       LET out AS List OF Byte = resample(pcm, 1, 1000, 2000)
       expectInteger(len(out), 12)
       expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 0)
@@ -799,7 +799,7 @@ TESTING
     TCASE "halving the rate keeps every other sample exactly"
       ' Every output frame lands on an even source frame with weight 0, so no
       ' interpolation happens at all and the samples must survive verbatim.
-      LET pcm AS List OF Byte = [0, 0, 10, 0, 20, 0, 30, 0]
+      LET pcm AS List OF Byte = [0b, 0b, 10b, 0b, 20b, 0b, 30b, 0b]
       LET out AS List OF Byte = resample(pcm, 1, 2000, 1000)
       expectInteger(len(out), 4)
       expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 0)
@@ -811,7 +811,7 @@ TESTING
       ' list holds UNSIGNED bytes, so -100 arrives as 65436; interpolating it
       ' without sign extension gives (65436 + 100) / 2 = 32768, which clamps to
       ' 32767 — full-scale noise where the true midpoint is 0.
-      LET pcm AS List OF Byte = [156, 255, 100, 0]   ' -100, 100
+      LET pcm AS List OF Byte = [156b, 255b, 100b, 0b]   ' -100, 100
       LET out AS List OF Byte = resample(pcm, 1, 1000, 2000)
       expectInteger(len(out), 8)
       expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 65436) ' -100
@@ -824,7 +824,7 @@ TESTING
       ' Two frames of (L, R) = (1000, -1000) and (2000, -2000). A kernel that
       ' lost the interleaving would mix L into R and produce a midpoint near 0
       ' instead of the two opposite ramps asserted here.
-      LET pcm AS List OF Byte = [232, 3, 24, 252, 208, 7, 48, 248]
+      LET pcm AS List OF Byte = [232b, 3b, 24b, 252b, 208b, 7b, 48b, 248b]
       LET out AS List OF Byte = resample(pcm, 2, 1000, 2000)
       expectInteger(len(out), 16)
       expectInteger(toInt(collections::get(out, 0)) + toInt(collections::get(out, 1)) * 256, 1000)
@@ -850,13 +850,13 @@ TESTING
     TCASE "leaves input shorter than one whole frame alone"
       ' Three bytes is one whole stereo frame plus a stray byte: there is no
       ' second frame to interpolate towards, so there is nothing to do.
-      LET pcm AS List OF Byte = [1, 0, 2]
+      LET pcm AS List OF Byte = [1b, 0b, 2b]
       LET out AS List OF Byte = resample(pcm, 2, 1000, 2000)
       expectInteger(len(out), 3)
     END TCASE
 
     TCASE "rejects a non-positive target rate"
-      LET pcm AS List OF Byte = [0, 0, 100, 0]
+      LET pcm AS List OF Byte = [0b, 0b, 100b, 0b]
       expectTrap(resample(pcm, 1, 1000, 0), 77050002)
     END TCASE
   END TGROUP

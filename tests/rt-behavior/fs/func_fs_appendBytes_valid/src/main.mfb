@@ -7,8 +7,8 @@ FUNC main AS Integer
   IF fs::fileExists(path) THEN
     fs::deleteFile(path)
   END IF
-  LET hello AS List OF Byte = [72, 101, 108, 108, 111]
-  LET world AS List OF Byte = [32, 87, 111, 114, 108, 100]
+  LET hello AS List OF Byte = [72b, 101b, 108b, 108b, 111b]
+  LET world AS List OF Byte = [32b, 87b, 111b, 114b, 108b, 100b]
   fs::appendBytes(path, hello)
   fs::appendBytes(path, world)
   io::print(fs::readText(path))

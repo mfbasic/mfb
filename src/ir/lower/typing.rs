@@ -291,12 +291,7 @@ pub(in crate::ir) fn expression_type(
 ) -> Option<ParameterType> {
     match expression {
         HirExpression::String(_) => Some(ParameterType::String),
-        HirExpression::Number(value) => Some(match numeric::classify_literal(value).1 {
-            numeric::LiteralType::Integer => ParameterType::Integer,
-            numeric::LiteralType::Float => ParameterType::Float,
-            numeric::LiteralType::Fixed => ParameterType::Fixed,
-            numeric::LiteralType::Money => ParameterType::Money,
-        }),
+        HirExpression::Number(value) => Some(numeric::classify_literal(value).1.parameter_type()),
         HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
         HirExpression::Boolean(_) => Some(ParameterType::Boolean),
         HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),
@@ -716,7 +711,7 @@ pub(super) fn canonical_import_type(
 /// Square[2.0])` and `append(shapes, squares)` both type `List OF Shape`.
 ///
 /// A literal argument the selection only accepts re-typed to its slot
-/// (`append(bytes, 7)`, see [`literal_retyped_argument_types`]) types the call
+/// (`append(fixeds, 7)`, see [`literal_retyped_argument_types`]) types the call
 /// under that re-typing, the types its arguments lower as.
 fn generic_builtin_call_type(
     canonical_callee: &str,

@@ -399,12 +399,9 @@ impl<'a> Monomorphizer<'a> {
     ) -> Option<ParameterType> {
         match expression {
             HirExpression::String(_) => Some(ParameterType::String),
-            HirExpression::Number(value) => Some(match crate::numeric::classify_literal(value).1 {
-                crate::numeric::LiteralType::Integer => ParameterType::Integer,
-                crate::numeric::LiteralType::Float => ParameterType::Float,
-                crate::numeric::LiteralType::Fixed => ParameterType::Fixed,
-                crate::numeric::LiteralType::Money => ParameterType::Money,
-            }),
+            HirExpression::Number(value) => {
+                Some(crate::numeric::classify_literal(value).1.parameter_type())
+            }
             HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
             HirExpression::Boolean(_) => Some(ParameterType::Boolean),
             HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),

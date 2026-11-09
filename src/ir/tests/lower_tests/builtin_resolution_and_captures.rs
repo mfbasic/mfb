@@ -173,9 +173,11 @@ fn the_sha1_advisory_fires_on_hash_and_not_on_hmac_hkdf_or_pbkdf2() {
         "crypto::hash(SHA1) must still warn"
     );
 
-    // The three sound uses.
+    // The three sound uses, every overload: `hmac`'s String-data overload
+    // lowers to its own internal body and is judged as `hmac` (bug-871).
     for call in [
         "crypto::hmac(crypto::Hash.SHA1, k, m)",
+        "crypto::hmac(crypto::Hash.SHA1, k, \"text\")",
         "crypto::hkdf(crypto::Hash.SHA1, m, k, m, 16)",
         "crypto::pbkdf2(crypto::Hash.SHA1, m, k, 1, 16)",
     ] {

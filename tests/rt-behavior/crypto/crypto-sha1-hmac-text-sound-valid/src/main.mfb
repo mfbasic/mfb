@@ -1,0 +1,21 @@
+' The SHA-1 sound-use exemption (bug-517) is judged by the public member a call
+' names, whatever overload body it lowers to (`mfb spec stdlib crypto`): `hmac`'s
+' String-data overload is as sound as its bytes one, so neither line 16 nor line
+' 17 warns (RFC 6238 TOTP passes text). Line 18's nested selector and line 19's
+' bare digest still warn.
+IMPORT crypto
+IMPORT io
+IMPORT strings
+
+FUNC pick(h AS crypto::Hash) AS crypto::Hash
+  RETURN h
+END FUNC
+
+FUNC main() AS Nothing
+  LET key AS List OF Byte = strings::toBytes("k")
+  LET bytesMac AS List OF Byte = crypto::hmac(crypto::Hash.SHA1, key, key)
+  LET textMac AS List OF Byte = crypto::hmac(crypto::Hash.SHA1, key, "text")
+  LET nested AS List OF Byte = crypto::hmac(pick(crypto::Hash.SHA1), key, "text")
+  LET digest AS List OF Byte = crypto::hash(crypto::Hash.SHA1, "abc")
+  io::print(toString(len(bytesMac)) & " " & toString(len(textMac)) & " " & toString(len(nested)) & " " & toString(len(digest)))
+END FUNC

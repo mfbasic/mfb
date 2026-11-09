@@ -74,7 +74,7 @@ FUNC main() AS Nothing
   fs::createDirectories(dir)
   LET report AS String = fs::pathJoin([dir, "report.bin"])
   RES f = fs::openFile(report, "write")
-  LET bytes AS List OF Byte = [72, 105]
+  LET bytes AS List OF Byte = [72b, 105b]
   fs::writeAllBytes(f, bytes)
   fs::close(f)
   fs::deleteFile(report)

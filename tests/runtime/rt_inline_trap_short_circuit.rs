@@ -301,7 +301,7 @@ fn a_float_comparison_in_a_selected_operand_keeps_the_observation_model() {
         r#"  MUT yes = TRUE
   MUT bigFloat = 1.0e300
   MUT one = 1
-  MUT b1 AS Byte = 1
+  MUT b1 AS Byte = 1b
   MUT x = 0.1
   MUT y = 0.2
   MUT z = 0.3

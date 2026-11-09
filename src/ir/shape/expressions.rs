@@ -489,10 +489,11 @@ impl<'a> Walker<'a> {
             builtins::expected_arguments(canonical)
                 .unwrap_or_else(|| "supported overload".to_string())
         };
-        let mismatch = |names: &[String], expected: String| {
+        let mismatch = |names: &[String], expected: String, types: &HashMap<_, _>| {
             format!(
-                "Call to `{callee}` has argument type(s) ({}), expected {expected}.",
-                names.join(", ")
+                "Call to `{callee}` has argument type(s) ({}), expected {expected}.{}",
+                names.join(", "),
+                byte_literal_call_hint(canonical, &arg_types, normalized, &ShapeKinds(types))
             )
         };
 
@@ -516,7 +517,7 @@ impl<'a> Walker<'a> {
                 {
                     return;
                 }
-                let detail = mismatch(&names, expected_overloads());
+                let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
             }
             return;
@@ -544,7 +545,7 @@ impl<'a> Walker<'a> {
                     {
                         let names: Vec<String> =
                             trial.iter().map(|t| t.name().into_owned()).collect();
-                        let detail = mismatch(&names, expected_overloads());
+                        let detail = mismatch(&names, expected_overloads(), &self.types);
                         self.emit_call_typed_unknown(detail, line);
                     }
                 }
@@ -562,7 +563,7 @@ impl<'a> Walker<'a> {
             .is_none()
                 && !self.selects_with_retyped_literals(canonical, &arg_types, normalized)
             {
-                let detail = mismatch(&names, expected_overloads());
+                let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
             }
             return;
@@ -619,7 +620,7 @@ impl<'a> Walker<'a> {
             if mismatched {
                 let expected = builtins::expected_arguments(canonical)
                     .unwrap_or_else(|| "no arguments".to_string());
-                let detail = mismatch(&names, expected);
+                let detail = mismatch(&names, expected, &self.types);
                 self.emit("TYPE_CALL_ARGUMENT_MISMATCH", detail, line);
             }
             return;
@@ -638,27 +639,26 @@ impl<'a> Walker<'a> {
             .is_none()
                 && !self.selects_with_retyped_literals(canonical, &arg_types, normalized)
             {
-                let detail = mismatch(&names, expected_overloads());
+                let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
             }
             return;
         }
 
-        // The shared package table: arity, then arg-typed overload resolution
-        // with the literal→`Byte` retry the checker gave the table packages.
+        // The shared package table: arity, then arg-typed overload resolution.
         if self.check_builtin_arity(callee, canonical, normalized.len(), line) {
             return;
         }
-        if resolve_table_call_with_byte_literals(
+        if builtins::resolve_call_return_type_with_kinds(
             canonical,
             &arg_types,
-            normalized,
+            true,
             &ShapeKinds(&self.types),
         )
         .is_none()
             && !self.selects_with_retyped_literals(canonical, &arg_types, normalized)
         {
-            let detail = mismatch(&names, expected_overloads());
+            let detail = mismatch(&names, expected_overloads(), &self.types);
             self.emit_call_typed_unknown(detail, line);
         }
     }

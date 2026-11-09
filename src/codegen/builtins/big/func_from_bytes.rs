@@ -37,7 +37,7 @@ IMPORT big
 IMPORT io
 
 FUNC main() AS Nothing
-  LET wire AS List OF Byte = [1, 0]
+  LET wire AS List OF Byte = [1b, 0b]
   LET x AS big::Int = big::fromBytes(wire, FALSE, big::Endian.Big)
   io::print(toString(big::toInteger(x)))
 END FUNC
@@ -50,7 +50,7 @@ IMPORT big
 IMPORT io
 
 FUNC main() AS Nothing
-  LET zeros AS List OF Byte = [0, 0]
+  LET zeros AS List OF Byte = [0b, 0b]
   LET z AS big::Int = big::fromBytes(zeros, TRUE)
   io::print(toString(z.negative))
 END FUNC

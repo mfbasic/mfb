@@ -31,23 +31,38 @@ pub(crate) const MONEY_SCALE: i64 = 100_000;
 
 /// The literal type a numeric-literal string classifies to. Distinct from the
 /// runtime numeric-type constants above: this is only the *literal* lattice
-/// (`Integer`/`Float`/`Fixed`/`Money`) that `classify_literal` decides.
+/// (`Integer`/`Float`/`Fixed`/`Money`/`Byte`) that `classify_literal` decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LiteralType {
     Integer,
     Float,
     Fixed,
     Money,
+    Byte,
+}
+
+impl LiteralType {
+    /// The value type a literal of this type has.
+    pub(crate) fn parameter_type(self) -> ParameterType {
+        match self {
+            LiteralType::Integer => ParameterType::Integer,
+            LiteralType::Float => ParameterType::Float,
+            LiteralType::Fixed => ParameterType::Fixed,
+            LiteralType::Money => ParameterType::Money,
+            LiteralType::Byte => ParameterType::Byte,
+        }
+    }
 }
 
 /// Classify a *canonical* numeric-literal string (as emitted by the lexer:
 /// digit separators already stripped, any radix prefix already decoded to
-/// decimal, optional trailing `.`-fraction / `e`-exponent / `f`|`F` suffix)
+/// decimal, optional trailing `.`-fraction / `e`-exponent / type suffix)
 /// into its literal type and a suffix-free, parse-ready value string.
 ///
 /// This is the single source of truth for numeric-literal typing, replacing the
 /// scattered `value.contains('.')` checks (plan-28-A §4.1). A trailing `f`
-/// forces `Float` and `F` forces `Fixed` (plan-28-B); otherwise a `.` or an
+/// forces `Float` and `F` forces `Fixed` (plan-28-B), `m`/`M` forces `Money`
+/// and `b`/`B` forces `Byte`; otherwise a `.` or an
 /// `e`/`E` exponent is `Float`; otherwise `Integer`. The returned value string
 /// has any suffix removed so every `parse::<i64>()`/`parse::<f64>()` consumer
 /// keeps working.
@@ -66,11 +81,39 @@ pub(crate) fn classify_literal(text: &str) -> (String, LiteralType) {
     if let Some(stripped) = text.strip_suffix('M') {
         return (stripped.to_string(), LiteralType::Money);
     }
+    // `b`/`B` forces `Byte`: like `m`/`M`, one type, so the case is not
+    // load-bearing. The lexer admits it only after a whole decimal literal (a
+    // radix literal is already decoded, so no hex digit reaches here).
+    if let Some(stripped) = text.strip_suffix(['b', 'B']) {
+        return (stripped.to_string(), LiteralType::Byte);
+    }
     if text.contains('.') || text.contains('e') || text.contains('E') {
         (text.to_string(), LiteralType::Float)
     } else {
         (text.to_string(), LiteralType::Integer)
     }
+}
+
+/// The Byte literal an unsuffixed literal spelled `text` would be written as
+/// (`3` → `3b`): `Some` only for a whole decimal in `0..=255`. An untyped Integer
+/// literal never becomes a `Byte`, so a Byte slot's mismatch on one names this
+/// spelling (`byte_literal_hint`).
+pub(crate) fn byte_literal_spelling(text: &str) -> Option<String> {
+    (classify_literal(text).1 == LiteralType::Integer && text.parse::<u8>().is_ok())
+        .then(|| format!("{text}b"))
+}
+
+/// The detail suffix of a mismatch whose untyped Integer literals stand in
+/// Byte slots: the Byte literals to write instead. Empty when there are none.
+pub(crate) fn byte_literal_hint(spellings: &[String]) -> String {
+    if spellings.is_empty() {
+        return String::new();
+    }
+    let quoted: Vec<String> = spellings.iter().map(|text| format!("`{text}`")).collect();
+    format!(
+        " A Byte literal carries the `b` suffix: write {}.",
+        quoted.join(", ")
+    )
 }
 
 /// Longest plain-decimal expansion `expand_scientific_notation` will materialize.

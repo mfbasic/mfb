@@ -340,7 +340,7 @@ TESTING
     TGROUP "string concatenation"
       TCASE "arithmetic binds tighter than &, and each value renders"
         LET intValue AS Integer = 1
-        LET byteValue AS Byte = 2
+        LET byteValue AS Byte = 2b
         LET floatValue AS Float = 3.5
         LET fixedValue AS Fixed = 4.25
         LET text AS String = "i=" & toString(intValue) & ",b=" & toString(byteValue) & ",f=" & toString(floatValue) & ",x=" & toString(fixedValue) & ",ok=" & toString(TRUE)
@@ -354,7 +354,7 @@ TESTING
     ' =================================================================
     TGROUP "promotion matrix"
       TCASE "Byte left"
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET it AS Integer = 2
         LET fx AS Fixed = 2.0
         LET fl AS Float = 2.0
@@ -367,7 +367,7 @@ TESTING
       END TCASE
       TCASE "Integer left"
         LET it AS Integer = 2
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET fx AS Fixed = 2.0
         LET fl AS Float = 2.0
         expectString(typeName(it + by), "Integer")
@@ -378,7 +378,7 @@ TESTING
       END TCASE
       TCASE "Fixed left"
         LET fx AS Fixed = 2.0
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET it AS Integer = 2
         LET fl AS Float = 2.0
         expectString(typeName(fx + by), "Fixed")
@@ -389,7 +389,7 @@ TESTING
       END TCASE
       TCASE "Float left"
         LET fl AS Float = 2.0
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET it AS Integer = 2
         LET fx AS Fixed = 2.0
         expectString(typeName(fl + by), "Float")

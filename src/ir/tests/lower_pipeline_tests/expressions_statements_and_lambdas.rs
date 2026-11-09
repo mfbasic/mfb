@@ -16,7 +16,7 @@ FUNC main AS Integer
   LET i AS Integer = 42
   LET f AS Float = 3.5
   LET b AS Boolean = TRUE
-  LET by AS Byte = 7
+  LET by AS Byte = 7b
   LET fx AS Fixed = 1.25
   LET n AS Integer = -i
   LET notb AS Boolean = NOT b

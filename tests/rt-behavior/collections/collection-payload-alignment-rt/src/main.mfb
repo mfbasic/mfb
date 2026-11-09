@@ -18,7 +18,7 @@ FUNC main AS Integer
   io::print(toString(collections::get(si, "ccc")))
 
   ' 1-byte Byte key followed by an 8-byte Float value
-  LET bf AS Map OF Byte TO Float = Map OF Byte TO Float { 1 := 1.5, 2 := 2.5, 200 := 9.5 }
+  LET bf AS Map OF Byte TO Float = Map OF Byte TO Float { 1b := 1.5, 2b := 2.5, 200b := 9.5 }
   FOR EACH e IN bf : io::print(toString(e.key) & "=" & toString(e.value, p)) : NEXT
 
   ' 8-byte Integer key followed by a variable-length String value

@@ -62,6 +62,17 @@ impl<'a> FileParser<'a> {
         let TokenKind::Number(number) = self.peek().kind.clone() else {
             return None;
         };
+        // A member named a digit run and one type-suffix letter (`blake::2b`)
+        // lexes as one suffixed number token: its spelling is the name.
+        let mut digits = number.chars();
+        if digits
+            .next_back()
+            .is_some_and(|ch| ch.is_ascii_alphabetic())
+            && digits.all(|ch| ch.is_ascii_digit())
+        {
+            self.advance();
+            return Some(number);
+        }
         let Some(next) = self.tokens.get(self.current + 1) else {
             return None;
         };

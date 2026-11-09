@@ -27,7 +27,7 @@ FUNC main AS Integer
   LET bound = udp::localAddress(server)
   RES client = udp::bind("127.0.0.1", 0)
   LET dest = collections::get(net::lookup("127.0.0.1", bound.port), 0)
-  LET payload AS List OF Byte = [10, 20, 30, 40]
+  LET payload AS List OF Byte = [10b, 20b, 30b, 40b]
 
   udp::send(client, dest, payload)
   io::print(toString(recvCount(server, 16)))

@@ -106,7 +106,7 @@ IMPORT fs
 IMPORT io
 
 FUNC main() AS Nothing
-  LET raw AS List OF Byte = [0, 255, 10]
+  LET raw AS List OF Byte = [0b, 255b, 10b]
   RES f = fs::openData(raw, "r")
   io::print(toString(fs::size(f)))
 END FUNC

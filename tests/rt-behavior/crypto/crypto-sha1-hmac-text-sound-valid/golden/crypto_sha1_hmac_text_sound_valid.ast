@@ -1,0 +1,47 @@
+{
+  "project": "crypto_sha1_hmac_text_sound_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "crypto", "line": 6 },
+    { "module": "io", "line": 7 },
+    { "module": "strings", "line": 8 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pick",
+      "line": 10,
+      "params": [
+      { "name": "h", "type": "crypto.Hash", "default": null, "line": 10 }
+      ],
+      "returnType": "crypto.Hash",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "h" }, "line": 11 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 14,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "key", "type": "List OF Byte", "value": { "kind": "call", "callee": "strings.toBytes", "arguments": [{ "kind": "string", "value": "k" }] }, "line": 15 },
+      { "kind": "binding", "mutable": false, "name": "bytesMac", "type": "List OF Byte", "value": { "kind": "call", "callee": "crypto.hmac", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "crypto.Hash" }, "member": "SHA1" }, { "kind": "identifier", "value": "key" }, { "kind": "identifier", "value": "key" }] }, "line": 16 },
+      { "kind": "binding", "mutable": false, "name": "textMac", "type": "List OF Byte", "value": { "kind": "call", "callee": "crypto.hmac", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "crypto.Hash" }, "member": "SHA1" }, { "kind": "identifier", "value": "key" }, { "kind": "string", "value": "text" }] }, "line": 17 },
+      { "kind": "binding", "mutable": false, "name": "nested", "type": "List OF Byte", "value": { "kind": "call", "callee": "crypto.hmac", "arguments": [{ "kind": "call", "callee": "pick", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "crypto.Hash" }, "member": "SHA1" }] }, { "kind": "identifier", "value": "key" }, { "kind": "string", "value": "text" }] }, "line": 18 },
+      { "kind": "binding", "mutable": false, "name": "digest", "type": "List OF Byte", "value": { "kind": "call", "callee": "crypto.hash", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "crypto.Hash" }, "member": "SHA1" }, { "kind": "string", "value": "abc" }] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "bytesMac" }] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "textMac" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "nested" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "digest" }] }] } }] }, "line": 20 }
+      ]
+    }
+    ]
+  }
+  ]
+}

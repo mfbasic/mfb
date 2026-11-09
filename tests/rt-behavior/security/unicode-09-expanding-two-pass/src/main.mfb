@@ -40,7 +40,7 @@ FUNC main AS Integer
   ' lower: İ (U+0130, 2 bytes) lowers to "i" + combining dot (U+0307): 2 scalars, 3 bytes.
   io::print(toString(byteLen(lowerOf("İ"))))
   ' normalizeNfc: decomposed "e" + combining acute (U+0301) composes to "é": 1 scalar, 2 bytes.
-  LET decomposedBytes AS List OF Byte = [101, 204, 129]
+  LET decomposedBytes AS List OF Byte = [101b, 204b, 129b]
   LET decomposed AS String = toString(decomposedBytes)
   io::print(nfcOf(decomposed))
   io::print(toString(byteLen(nfcOf(decomposed))))

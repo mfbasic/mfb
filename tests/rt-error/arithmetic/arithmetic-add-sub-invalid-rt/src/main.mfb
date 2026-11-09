@@ -1,6 +1,6 @@
 FUNC main AS Integer
-  LET x AS Byte = 10
-  LET y AS Byte = 20
+  LET x AS Byte = 10b
+  LET y AS Byte = 20b
   x - y
   RETURN 0
 END FUNC

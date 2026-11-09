@@ -66,7 +66,7 @@ FUNC htmlUnescape AS Integer
 END FUNC
 
 FUNC sleb128Decode AS Integer
-  LET truncated AS List OF Byte = [0x80]
+  LET truncated AS List OF Byte = [128b]
   LET v AS Integer = encoding::sleb128Decode(truncated)
   RETURN report("sleb128Decode", 0)
   TRAP(err)
@@ -75,7 +75,7 @@ FUNC sleb128Decode AS Integer
 END FUNC
 
 FUNC uleb128Decode AS Integer
-  LET truncated AS List OF Byte = [0x80]
+  LET truncated AS List OF Byte = [128b]
   LET v AS Integer = encoding::uleb128Decode(truncated)
   RETURN report("uleb128Decode", 0)
   TRAP(err)
@@ -110,7 +110,7 @@ FUNC utf32Decode AS Integer
 END FUNC
 
 FUNC utf8DecodeBytes AS Integer
-  LET invalid AS List OF Byte = [0xFF]
+  LET invalid AS List OF Byte = [255b]
   LET v AS String = encoding::utf8Decode(invalid)
   RETURN report("utf8Decode(List OF Byte)", 0)
   TRAP(err)
@@ -128,7 +128,7 @@ FUNC utf8DecodeInts AS Integer
 END FUNC
 
 FUNC varintDecode AS Integer
-  LET truncated AS List OF Byte = [0x80]
+  LET truncated AS List OF Byte = [128b]
   LET v AS Integer = encoding::varintDecode(truncated)
   RETURN report("varintDecode", 0)
   TRAP(err)
