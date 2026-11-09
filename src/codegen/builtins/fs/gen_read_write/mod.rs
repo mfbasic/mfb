@@ -4,6 +4,7 @@ use super::gen_handle::emit_append_to_file_buffer;
 use super::gen_shared::*;
 use crate::codegen::collection::layout::*;
 use crate::codegen::engine::builder::*;
+use crate::codegen::engine::operand::VirtualRegister;
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
@@ -211,52 +212,24 @@ pub(crate) fn lower_fs_read_all_helper(
         "readall",
         &seek_error,
     )?;
-    instructions.extend([
-        abi::load_u64(&fd, &file, FILE_OFFSET_FD),
-        abi::move_register(abi::return_register(), &fd),
-        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
-        abi::move_immediate(abi::c_arg(2), "Integer", "1"),
-    ]);
-    platform.emit_seek_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
+    instructions.push(abi::load_u64(&fd, &file, FILE_OFFSET_FD));
+    emit_measure_remainder(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        RemainderRegs {
+            fd: &fd,
+            start: &start,
+            end: &end,
+            length: &length,
+        },
+        &seek_error,
     )?;
     instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&seek_error),
-        abi::move_register(&start, abi::return_register()),
-        abi::move_register(abi::return_register(), &fd),
-        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
-        abi::move_immediate(abi::c_arg(2), "Integer", "2"),
-    ]);
-    platform.emit_seek_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&seek_error),
-        abi::move_register(&end, abi::return_register()),
-        abi::move_register(abi::return_register(), &fd),
-        abi::move_register(abi::c_arg(1), &start),
-        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
-    ]);
-    platform.emit_seek_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&seek_error),
-        abi::compare_registers(&end, &start),
-        abi::branch_lt(&seek_error),
-        abi::subtract_registers(&length, &end, &start),
         abi::add_immediate(abi::return_register(), &length, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
         abi::branch_link(ARENA_ALLOC_SYMBOL),
@@ -546,52 +519,24 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         "readall",
         &seek_error,
     )?;
-    instructions.extend([
-        abi::load_u64(&fd, &file, FILE_OFFSET_FD),
-        abi::move_register(abi::return_register(), &fd),
-        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
-        abi::move_immediate(abi::c_arg(2), "Integer", "1"),
-    ]);
-    platform.emit_seek_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
+    instructions.push(abi::load_u64(&fd, &file, FILE_OFFSET_FD));
+    emit_measure_remainder(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        RemainderRegs {
+            fd: &fd,
+            start: &start,
+            end: &end,
+            length: &length,
+        },
+        &seek_error,
     )?;
     instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&seek_error),
-        abi::move_register(&start, abi::return_register()),
-        abi::move_register(abi::return_register(), &fd),
-        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
-        abi::move_immediate(abi::c_arg(2), "Integer", "2"),
-    ]);
-    platform.emit_seek_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&seek_error),
-        abi::move_register(&end, abi::return_register()),
-        abi::move_register(abi::return_register(), &fd),
-        abi::move_register(abi::c_arg(1), &start),
-        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
-    ]);
-    platform.emit_seek_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&seek_error),
-        abi::compare_registers(&end, &start),
-        abi::branch_lt(&seek_error),
-        abi::subtract_registers(&length, &end, &start),
         abi::move_immediate(&scratch, "Integer", &byte_list_entry_stride().to_string()),
         abi::multiply_registers(&scratch, &length, &scratch),
         abi::add_immediate(&scratch, &scratch, COLLECTION_HEADER_SIZE),
@@ -699,4 +644,98 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
     );
     instructions.extend([abi::label(&done), abi::return_()]);
     Ok((instructions, relocations, 0))
+}
+
+/// The vregs [`emit_measure_remainder`] reads (`fd`) and leaves set (`start`,
+/// `end`, `length`); the caller keeps them live across its alloc and read loop.
+struct RemainderRegs<'a> {
+    fd: &'a VirtualRegister,
+    start: &'a VirtualRegister,
+    end: &'a VirtualRegister,
+    length: &'a VirtualRegister,
+}
+
+/// Measures what a whole-file read (`fs::readAll`/`fs::readAllBytes`) returns:
+/// `max(0, end - start)` bytes from the current position `start`, where `end` is
+/// the file's size. `start` = SEEK_CUR, `end` = SEEK_END, then the position is
+/// restored to `start`; a failed seek (a handle that cannot be measured or
+/// repositioned, e.g. a FIFO) goes to `seek_error`.
+///
+/// A position past the end is legal (`fs::seek` allows it, and `fs::eof` then
+/// reports `TRUE`), so `end < start` measures zero bytes rather than an error
+/// (bug-892). A file that shrinks under the read is caught where it costs bytes:
+/// the read loop's short read of the measured length.
+fn emit_measure_remainder(
+    ctx: &mut EmitCtx,
+    regs: RemainderRegs,
+    seek_error: &str,
+) -> Result<(), String> {
+    let RemainderRegs {
+        fd,
+        start,
+        end,
+        length,
+    } = regs;
+    let symbol = ctx.symbol;
+    let measured = format!("{symbol}_remainder_measured");
+    emit_checked_seek(
+        ctx,
+        fd,
+        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
+        "1",
+        seek_error,
+    )?;
+    ctx.instructions
+        .push(abi::move_register(start, abi::return_register()));
+    emit_checked_seek(
+        ctx,
+        fd,
+        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
+        "2",
+        seek_error,
+    )?;
+    ctx.instructions
+        .push(abi::move_register(end, abi::return_register()));
+    emit_checked_seek(
+        ctx,
+        fd,
+        abi::move_register(abi::c_arg(1), start),
+        "0",
+        seek_error,
+    )?;
+    ctx.instructions.extend([
+        abi::subtract_registers(length, end, start),
+        abi::compare_immediate(length, "0"),
+        abi::branch_ge(&measured),
+        abi::move_immediate(length, "Integer", "0"),
+        abi::label(&measured),
+    ]);
+    Ok(())
+}
+
+/// `lseek(fd, <offset>, whence)` with a negative return sent to `seek_error`; the
+/// new position is left in the return register.
+fn emit_checked_seek(
+    ctx: &mut EmitCtx,
+    fd: &VirtualRegister,
+    offset: CodeInstruction,
+    whence: &str,
+    seek_error: &str,
+) -> Result<(), String> {
+    ctx.instructions.extend([
+        abi::move_register(abi::return_register(), fd),
+        offset,
+        abi::move_immediate(abi::c_arg(2), "Integer", whence),
+    ]);
+    ctx.platform.emit_seek_file(
+        ctx.symbol,
+        ctx.platform_imports,
+        ctx.instructions,
+        ctx.relocations,
+    )?;
+    ctx.instructions.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_lt(seek_error),
+    ]);
+    Ok(())
 }

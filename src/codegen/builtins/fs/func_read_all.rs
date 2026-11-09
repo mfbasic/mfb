@@ -42,7 +42,8 @@ into it in one or more host reads until the buffer is full. No newline
 translation or other decoding is performed beyond the UTF-8 validity check, so the
 returned `String` holds the file's remaining bytes exactly as stored on disk,
 interpreted as UTF-8. When `file` is already at end of input, no bytes remain and
-the empty `String` is returned.
+the empty `String` is returned. That includes a position past the end, which
+`fs::seek` allows.
 
 If the file was previously read with `fs::readLine`, the buffered read-ahead is
 first reconciled so the measurement and read see the true file-descriptor

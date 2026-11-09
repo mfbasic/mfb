@@ -42,7 +42,8 @@ remainder into it in one or more host reads until the collection is full. No
 newline translation, decoding, or UTF-8 validation is performed, so the returned
 list holds the file's remaining bytes exactly as stored on disk, making it suitable
 for binary data as well as text. When `file` is already at end of input, no bytes
-remain and the empty `List OF Byte` is returned.
+remain and the empty `List OF Byte` is returned. That includes a position past the
+end, which `fs::seek` allows.
 
 If the file was previously read with `fs::readLine`, the buffered read-ahead is
 first reconciled so the measurement and read see the true file-descriptor position
