@@ -76,3 +76,11 @@ and rejecting it. Host-header half: `__http_hostHeader` above.
 ## Addendum (batch B06)
 
 - `tls::connect("::1")` raises `ErrTlsFailed` (77070008) on macOS — the TLS transport has the same IPv6-literal gap (measured by the review agent, `/tmp/hardening/B06/ip6`).
+
+## Cause (coordinator, bug-staging-39)
+
+Rule (spec transports: addresses are IPv4; an IPv6 literal is rejected with `ErrAddressInvalid` rather than
+mis-parsed): every transport connect/bind classifies its host text before resolving, and an IPv6 literal raises
+77070001. It lives in the shared host-to-address step the transports use before `net::lookup`; the fix puts the
+classification there once (not per transport). The Host header's re-bracketing of a host containing `:`
+(`__http_hostHeader`) follows `toString(Url)`'s existing rule; reuse it.

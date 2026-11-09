@@ -60,3 +60,10 @@ trailing slash, so `//` produces an empty segment. Require a non-empty segment f
 ## Blast Radius
 
 - `__http_matchPath` only.
+
+## Cause (coordinator, bug-staging-39)
+
+Rule (spec routing table: "`:name` | one non-empty segment"): a `:name` (and `:name?` when it binds) matches only
+a non-empty segment; `*` may still capture "". It lives in `__http_matchPath`
+(`helper_match_path.rs`), whose `:name` branch binds any segment. The fix adds the non-empty test in that branch
+(and `:name?`'s), so `/t//` falls through to the next route or 404.

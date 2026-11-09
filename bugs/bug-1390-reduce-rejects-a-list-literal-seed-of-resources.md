@@ -57,3 +57,12 @@ The generic binding of `U` takes the literal's type, `List OF Handle`, without t
 `List OF RES Handle` carries, and then compares it to the reducer's `U` as a different type; an ordinary parameter
 accepts the same literal. Not traced to the line: the template-argument inference for builtin signatures
 (`resolve_call` and the `U` unification) is the place to look.
+
+## Cause (coordinator, bug-staging-39)
+
+Rule: a generic builtin's template argument binds the same type an ordinary parameter of that declared type
+accepts, including the `RES` element marker; `collections::reduce(ks, [mkH()], pickL)` binds `U` as
+`List OF RES Handle` just as `pickL([mkH()], 0)` accepts the literal. It lives in the template-argument inference
+for builtin signatures (`resolve_call` and the `U` unification), which takes the literal's unmarked
+`List OF Handle`. The fix makes the inference judge the seed against the slot through the same compatibility the
+ordinary call uses (the literal takes the slot's ownership marker), and adds no reduce- or RES-specific case.

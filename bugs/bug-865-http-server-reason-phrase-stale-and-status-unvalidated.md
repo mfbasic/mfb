@@ -84,3 +84,13 @@ checks control bytes only, never the status range.
 ## Blast Radius
 
 - `__http_serializeHead`, `__http_checkResponse` (TCP and TLS paths share them).
+
+## Cause (coordinator, bug-staging-39)
+
+Rule (spec, `mfb spec stdlib http` Constructors: "`Content-Length`, the reason phrase, and `Connection: close`
+are always server-supplied on emit"): the server writes the reason phrase derived from the status
+(`__http_reasonPhrase`), never `resp.reason`; and a handler status outside 100..599 is a handler defect answered
+with the built-in 500, like the other crash-proofed defects. Both live in the serializer
+(`__http_serializeHead` and the response validation before it). The fix derives the phrase there and adds the
+status range to the same validation that turns control bytes into a 500; the spec's teapot example then emits
+`418 I'm a teapot`. The client-side parse and `http::status(...)`'s stored reason do not change.

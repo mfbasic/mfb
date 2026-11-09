@@ -67,3 +67,12 @@ Track complete lines (count and longest) and the current unterminated line's len
 ## Blast Radius
 
 - `__http_frameAdvance` (shared by the TCP and TLS read loops): fixed for both.
+
+## Cause (coordinator, bug-staging-39)
+
+Rule (spec Lifecycle): each head cap (64 KiB head, 100 fields, 8 KiB line) is answered 431 as soon as the excess
+is seen, without waiting for the terminator. It lives in the pre-terminator scan (`__http_frameAdvance`,
+`__http_FrameState`), which only checks the 64 KiB total; the other two caps are checked only after
+`\r\n\r\n`. The fix tracks complete-line count and length and the current unterminated line's length in the
+frame state during the scan, and applies all three caps there, so the post-terminator header map no longer needs
+its own copies of the checks (delete them if the scan now covers them).

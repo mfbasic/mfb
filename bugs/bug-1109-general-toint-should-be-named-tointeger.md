@@ -209,3 +209,14 @@ Risk is in two places: missing one of the hard-coded `"toInt"` strings outside t
 would silently drop a lowering or validation path), and the ~330-file golden regeneration, which has
 to be audited down to identifier-only hunks. Conversion semantics and `big::toInteger` stay as they
 are.
+
+## Cause (coordinator, bug-staging-39)
+
+Rule (owner 2026-10-21): every general conversion is named after the type it produces, so the Integer conversion
+is `toInteger`, with exactly `toInt`'s overloads, errors and behaviour; `toInt` is no longer a name (no alias, no
+deprecation, no "did you mean" case). It lives in the general builtin's name constant and signature table
+(`src/codegen/builtins/general/mod.rs` `TO_INT`, `func_to_int.rs`) and the spec rule "The conversion name is
+`toInt`" (`mfb spec language builtin-functions`). The fix renames the constant and descriptor, flips the spec
+sentence, and migrates the corpus (builtin MFBASIC sources, packages, tests, examples, man, spec, Rust-embedded
+programs, tools) by building it, not by grep alone. `big::toInteger` and any user function named `toInt` are not
+touched. Goldens move only where a source or a builtin body changes its spelling.
