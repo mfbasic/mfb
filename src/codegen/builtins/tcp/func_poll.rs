@@ -26,7 +26,9 @@ not be closed or transferred. This is the multiplex form — one call waits on m
 connections instead of a thread per connection. An empty list raises
 `ErrInvalidArgument`, and a deadline that expires with none ready raises
 `ErrTimeout`, because unlike the scalar form there is no value that could mean
-"nothing".
+"nothing". Each socket in the list is checked as the scalar form checks its one:
+a closed one raises `ErrResourceClosed`, and one handed to another thread with
+`thread::transfer` raises `ErrResourceMoved`.
 
 `timeoutMs` follows the language timeout convention (see `mfb spec language
 builtin-functions` → "Timeout convention"). **Omitted, the call blocks** until
@@ -151,7 +153,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     super::opt("timeoutMs", TIMEOUT_DESC, ParameterType::Integer),
                 ],
                 return_type: super::socket(),
-                errors: vec!["ErrInvalidArgument", "ErrOutOfMemory", "ErrResourceClosed", "ErrTimeout"],
+                errors: vec!["ErrInvalidArgument", "ErrOutOfMemory", "ErrResourceClosed", "ErrResourceMoved", "ErrTimeout"],
                 body: super::native_body(lower_poll, &["pollList"]),
             },
         ],

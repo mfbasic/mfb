@@ -80,6 +80,12 @@ Three specifics are transport-shaped:
 * **The list form of `poll` returns a BORROWED element.** The list remains the
   owner and closes it once; the binding that receives it registers no close
   obligation. Classifying that bind as an owner double-closes the element.
+* **The list form of `poll` checks every element as the scalar form checks its
+  one socket** (bug-702's rule): a closed element raises `ErrResourceClosed`, and
+  one that `thread::transfer` moved raises `ErrResourceMoved`, before anything
+  waits. `udp`/`tcp` guard each element as the `pollfd` array is filled (bug-1130;
+  the array is freed before the raise); `tls` calls its scalar readiness check per
+  element, which guards. [[src/codegen/os/socket/poll.rs:lower_net_poll_list_helper]] [[src/codegen/builtins/tls/gen_shared.rs:lower_tls_poll_list_helper]]
 
 Every transport handle is thread-sendable — `tcp::Socket`, `udp::Socket`,
 `tcp::Listener`, `tls::Socket` and `tls::Listener` — so a server may bind on one
