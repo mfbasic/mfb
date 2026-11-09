@@ -507,14 +507,14 @@ fn a_trapped_runtime_call_is_capability_checked_like_a_bare_one() {
 
 /// The other half of the same guarantee: an over-broad fix that collected
 /// every `CallResult` target would reject a trapped *bare-named* builtin.
-/// `toInt` answers to `helper_for_call` (the `general` family) but appears in
+/// `toInteger` answers to `helper_for_call` (the `general` family) but appears in
 /// no backend's `runtime_calls`, so collecting it fails valid programs.
 #[test]
 fn a_trapped_bare_named_builtin_is_not_capability_gated() {
     let mut nir = module(vec![RuntimeHelper::Io]);
     nir.functions[0].body.push(NirOp::Eval {
         value: NirValue::CallResult {
-            target: "toInt".to_string(),
+            target: "toInteger".to_string(),
             args: vec![NirValue::Const {
                 type_: ParameterType::String,
                 value: "12".to_string(),

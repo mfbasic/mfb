@@ -547,10 +547,10 @@ impl TypeKinds for ColorIsAnEnum {
     }
 }
 
-/// bug-679: `toInt(<enum>)` is the ordinal the value already holds — a
+/// bug-679: `toInteger(<enum>)` is the ordinal the value already holds — a
 /// register move that declares no error (plan-140-B) — so it is infallible.
 /// (`toString(<enum>)` is not its twin: since bug-807 every `toString`
-/// overload allocates and is fallible.) Every other `toInt` overload really can
+/// overload allocates and is fallible.) Every other `toInteger` overload really can
 /// fail (bad parse, overflow) and must stay fallible: the name is fallible by
 /// default and this one overload is the exception, which is the mirror of
 /// bug-486's rule rather than a copy of it.
@@ -558,13 +558,17 @@ impl TypeKinds for ColorIsAnEnum {
 fn toint_is_infallible_only_on_an_enum() {
     let color = [ParameterType::named("Color")];
     assert!(
-        inline_builtin_is_infallible("toInt", &color, &ColorIsAnEnum),
-        "toInt(<enum>) cannot fail"
+        inline_builtin_is_infallible("toInteger", &color, &ColorIsAnEnum),
+        "toInteger(<enum>) cannot fail"
     );
 
     // Without an oracle the answer is the over-approximating one: a site that
     // cannot tell an enum from a record keeps today's verdict.
-    assert!(!inline_builtin_is_infallible("toInt", &color, &NoTypeKinds));
+    assert!(!inline_builtin_is_infallible(
+        "toInteger",
+        &color,
+        &NoTypeKinds
+    ));
 
     // Every other overload stays fallible, under either oracle. `Shape` is a
     // declared type the oracle does NOT call an enum, so a "is a declared
@@ -583,22 +587,22 @@ fn toint_is_infallible_only_on_an_enum() {
         vec![],
     ] {
         assert!(
-            !inline_builtin_is_infallible("toInt", &args, &ColorIsAnEnum),
-            "expected fallible: toInt{args:?}"
+            !inline_builtin_is_infallible("toInteger", &args, &ColorIsAnEnum),
+            "expected fallible: toInteger{args:?}"
         );
     }
 
     // The cheap gate every consumer uses to decide whether to type its
-    // arguments must name `toInt`, or a consumer would pass an empty slice
+    // arguments must name `toInteger`, or a consumer would pass an empty slice
     // and never reach the rule above.
-    assert!(inline_builtin_fallibility_depends_on_args("toInt"));
+    assert!(inline_builtin_fallibility_depends_on_args("toInteger"));
 
     // The rule GRANTS infallibility; it must not also start removing it, or
-    // `inline_builtin_raw_supported` would claim a raw lowering `toInt` does
+    // `inline_builtin_raw_supported` would claim a raw lowering `toInteger` does
     // not have on this path.
-    assert!(!arg_type_makes_inline_builtin_fallible("toInt", &color));
-    assert!(!inline_builtin_raw_supported("toInt", &color));
-    assert!(!inline_trap_unsupported("toInt", &color, &NoTypeKinds));
+    assert!(!arg_type_makes_inline_builtin_fallible("toInteger", &color));
+    assert!(!inline_builtin_raw_supported("toInteger", &color));
+    assert!(!inline_trap_unsupported("toInteger", &color, &NoTypeKinds));
 }
 
 #[test]
@@ -859,7 +863,7 @@ fn inline_trap_unsupported_cases() {
         "collections.transform", // raw-supported callback member (plan-26-B)
         "collections.forEach",   // raw-supported callback member (plan-26-B)
         "collections.get",       // raw-supported index member (plan-21-B)
-        "toInt",                 // conversion builtin (own raw lowering)
+        "toInteger",             // conversion builtin (own raw lowering)
         "nope",                  // not a builtin at all
     ] {
         assert!(
@@ -872,7 +876,10 @@ fn inline_trap_unsupported_cases() {
 #[test]
 fn call_return_type_name_aggregates() {
     // general
-    assert_eq!(call_return_type_name("toInt").as_deref(), Some("Integer"));
+    assert_eq!(
+        call_return_type_name("toInteger").as_deref(),
+        Some("Integer")
+    );
     // strings::find contributes a return type through the aggregate.
     assert_eq!(
         call_return_type_name("strings.find").as_deref(),
@@ -894,7 +901,7 @@ fn is_builtin_call_aggregates() {
     assert!(is_builtin_call("collections.get")); // collections
     assert!(is_builtin_call("len")); // general
     assert!(is_builtin_call("thread.start")); // thread
-    assert!(is_builtin_call("toInt")); // via call_return_type_name
+    assert!(is_builtin_call("toInteger")); // via call_return_type_name
     assert!(!is_builtin_call("nope"));
 }
 

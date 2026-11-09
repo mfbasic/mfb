@@ -892,7 +892,7 @@ fn trap_handler_block_can_terminate_walks_all_nested_arms() {
         "trap_can_terminate",
         "FUNC parse(s AS String) AS Integer\n  \
                MUT acc AS Integer = 0\n  \
-               LET n AS Integer = toInt(s) TRAP(e)\n    \
+               LET n AS Integer = toInteger(s) TRAP(e)\n    \
                  IF e.code > 0 THEN\n      \
                    IF acc > 0 THEN\n        acc = acc + 1\n      END IF\n      \
                    MATCH acc\n        CASE 1\n          acc = acc + 1\n        \

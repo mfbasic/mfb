@@ -78,7 +78,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
     ),
     (
         "inline_trap",
-        "LET parsed AS Integer = toInt(toString(f(h))) TRAP(e)\n      RECOVER 0\n    END TRAP",
+        "LET parsed AS Integer = toInteger(toString(f(h))) TRAP(e)\n      RECOVER 0\n    END TRAP",
     ),
     (
         "closure_capture",

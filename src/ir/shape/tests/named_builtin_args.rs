@@ -64,7 +64,7 @@ fn every_argument_checked_builtin_has_parameter_names() {
         "len",
         "typeName",
         "toString",
-        "toInt",
+        "toInteger",
         "toFloat",
         "toFixed",
         "toByte",

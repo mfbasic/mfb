@@ -120,15 +120,15 @@ fn a_raising_operator_over_infallible_calls_lifts_every_call_unchecked() {
     );
 }
 
-/// bug-679 / bug-486: `toInt` of an enum cannot fail, and a file-scope `LET` is
-/// typed from the binding environment, not left `Unknown` — so `toInt(favorite)`
+/// bug-679 / bug-486: `toInteger` of an enum cannot fail, and a file-scope `LET` is
+/// typed from the binding environment, not left `Unknown` — so `toInteger(favorite)`
 /// stays in place as a plain call, and the only check is the fallible `inner`.
 #[test]
 fn an_overload_dependent_call_over_a_file_scope_binding_is_typed_from_it() {
-    let ir = trapped_ir("inner(toInt(favorite))");
+    let ir = trapped_ir("inner(toInteger(favorite))");
     assert!(
         ir.contains(
-            r#""value": { "kind": "callResult", "type": "Integer", "target": "inner", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "global", "name": "favorite" }] }] }"#
+            r#""value": { "kind": "callResult", "type": "Integer", "target": "inner", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "global", "name": "favorite" }] }] }"#
         ),
         "{ir}"
     );

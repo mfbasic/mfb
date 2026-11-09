@@ -47,7 +47,7 @@ FUNC oneMoney(x AS Money) AS Money
 END FUNC
 
 FUNC oneByte(b AS Byte) AS Integer
-  RETURN toInt(b)
+  RETURN toInteger(b)
 END FUNC
 
 ";

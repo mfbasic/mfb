@@ -485,8 +485,8 @@ fn inline_trap_mut_bind_and_global_assign_targets() {
     let ir = lower_src(
         "MUT counter AS Integer = 0\n\
              FUNC run(s AS String) AS Integer\n\
-               MUT local AS Integer = toInt(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
-               counter = toInt(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
+               MUT local AS Integer = toInteger(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
+               counter = toInteger(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
                RETURN local + counter\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",
@@ -510,7 +510,7 @@ fn inline_trap_handler_with_terminator_then_dead_statement() {
     // the unreachable tail (statement_terminates head, tail present).
     let ir = lower_src(
         "FUNC run(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n    FAIL e\n    RECOVER 0\n  END TRAP\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n    FAIL e\n    RECOVER 0\n  END TRAP\n\
                RETURN n\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",
@@ -530,7 +530,7 @@ fn inline_trap_handler_is_a_single_if() {
     // normalized by treeify_statement's If arm (recursing into both blocks).
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  IF e.code = 404 THEN\n            RECOVER 0\n          ELSE\n            RECOVER 1\n          END IF\n\
                END TRAP\n\
                RETURN n\n\
@@ -552,7 +552,7 @@ fn inline_trap_handler_is_a_single_match() {
     // by treeify_statement's Match arm.
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  MATCH e.code\n\
                    CASE 404\n              RECOVER 0\n\
                    CASE ELSE\n              RECOVER 1\n\
@@ -579,7 +579,7 @@ fn inline_trap_handler_is_a_single_loop() {
         "IMPORT collections\n\
              FUNC parse(s AS String) AS Integer\n\
                MUT acc AS Integer = 0\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  FOR i = 1 TO 2\n\
                    WHILE acc < 0\n              acc = acc + 1\n            END WHILE\n\
                    DO\n              acc = acc + 1\n            LOOP UNTIL acc > 5\n\
@@ -608,7 +608,7 @@ fn inline_trap_handler_with_loop_and_continuation() {
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
                MUT acc AS Integer = 0\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  FOR i = 1 TO 2\n            acc = acc + i\n          NEXT\n\
                  WHILE acc < 0\n            acc = acc + 1\n          END WHILE\n\
                  RECOVER acc\n\
@@ -632,7 +632,7 @@ fn inline_trap_handler_with_nested_if_and_continuation() {
     // distributed into both branches (distribute_continuation).
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  IF e.code > 0 THEN\n            LET x AS Integer = 1\n          ELSE\n            LET y AS Integer = 2\n          END IF\n\
                  RECOVER 0\n\
                END TRAP\n\
@@ -655,7 +655,7 @@ fn inline_trap_handler_with_match_else_and_continuation() {
     // is distributed into every arm without synthesizing an extra ELSE.
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  MATCH e.code\n\
                    CASE 404\n              LET a AS Integer = 1\n\
                    CASE ELSE\n              LET b AS Integer = 2\n\

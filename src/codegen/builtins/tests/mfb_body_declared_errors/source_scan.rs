@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// The `general` package's member names (`toString`, `toInt`, `len`, …).
+/// The `general` package's member names (`toString`, `toInteger`, `len`, …).
 pub(super) fn general_names() -> BTreeSet<String> {
     registry()
         .resolve_package("general")
@@ -119,7 +119,7 @@ pub(super) fn internal_calls(text: &str) -> Vec<String> {
     out
 }
 
-/// Every bare call to a `general` member (`toString(`, `toInt(`, `toByte(`, …)
+/// Every bare call to a `general` member (`toString(`, `toInteger(`, `toByte(`, …)
 /// in `text`, with its top-level argument texts — the unqualified globals a
 /// body writes with no package prefix, which [`qualified_calls_with_arguments`]/
 /// [`internal_calls`] cannot see (bug-807). A name counts only as a call: not
@@ -554,7 +554,7 @@ fn infer_type_inner(
         let general_result = match head {
             "len" => Some("Integer"),
             "toString" | "typeName" => Some("String"),
-            "toInt" => Some("Integer"),
+            "toInteger" => Some("Integer"),
             "toFloat" => Some("Float"),
             "toFixed" => Some("Fixed"),
             "toMoney" => Some("Money"),

@@ -98,7 +98,7 @@ fn every_value() -> Vec<IrValue> {
             type_: crate::types::ParameterType::parse("Integer"),
         },
         IrValue::CallResult {
-            target: "toInt".to_string(),
+            target: "toInteger".to_string(),
             args: vec![IrValue::Local("s".to_string())],
             loc: loc(),
             type_: crate::types::ParameterType::parse("Integer"),

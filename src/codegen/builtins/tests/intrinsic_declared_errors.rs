@@ -172,7 +172,7 @@ const UNREACHABLE: &[(&str, &str, &[&str], &str, &str)] = &[
         &["List OF Byte"],
         "ErrOverflow",
         "in __encoding_utf8Valid i, j and extra stay below n + 4 and codePoint below \
-         2^21 (at most 7 * 64^3 plus three continuations); toInt of a Byte cannot fail.",
+         2^21 (at most 7 * 64^3 plus three continuations); toInteger of a Byte cannot fail.",
     ),
     (
         "encoding",

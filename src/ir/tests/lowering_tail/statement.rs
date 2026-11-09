@@ -21,7 +21,7 @@ TYPE Count
   value AS Integer
 END TYPE
 FUNC make(n AS String) AS Count
-  RETURN Count[toInt(n)]
+  RETURN Count[toInteger(n)]
 END FUNC
 FUNC main() AS Integer
   RES a AS fs::File STATE Count = fs::createTempFile()
