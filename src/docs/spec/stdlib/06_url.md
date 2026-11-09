@@ -168,7 +168,7 @@ digits to ASCII).
 Explicit port text is validated and bounds-checked: empty text, any byte that is
 not an ASCII digit (so also a leading `+` or `-`), or a value exceeding 65535
 each fail. The bytes are checked first (`non-digit in port`); the digits are then
-parsed with `toInt(text, 10)` under an inline `TRAP`. An all-digit text can fail
+parsed with `toInteger(text, 10)` under an inline `TRAP`. An all-digit text can fail
 that parse only by overflowing `Integer`, so the trap re-raises as
 `port out of range`, the same message as a value above 65535. There is no
 leading-zero special handling. [[src/codegen/builtins/net/helper_parse_port.rs:__net_parsePort]]

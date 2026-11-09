@@ -31,7 +31,7 @@ IF n < 0 THEN FAIL error(77050002, "negative")
 
 ```basic
 FUNC readAge(input AS String) AS Integer
-  LET n = toInt(input)                 ' auto-propagates on failure
+  LET n = toInteger(input)             ' auto-propagates on failure
   IF n < 0 THEN FAIL error(77050002, "negative")
   RETURN n
 
@@ -93,7 +93,7 @@ LET line = fs::readLine(f)
 
 An inline `TRAP` is legal only as the value of a `LET`/`MUT`/`RES` binding, an assignment, or a bare expression statement. It scopes to exactly **one** expression, and covers **every** fallible call inside that expression, not only its outermost one: in `LET b = outer(inner(x)) TRAP(e)` a failure of `inner` runs the handler, and a `RECOVER` there skips the rest of the expression, so `outer` is never called. It equally covers **every raising operator** in that expression — a division by zero, an arithmetic overflow, a `Float` that overflows to infinity, a comparison whose `Integer` or `Float` operand is out of range for the `Fixed` it is converted to, a `Map` literal whose non-constant keys turn out equal (`ErrInvalidArgument`, `./mfb spec language collections`): in `LET d = two(1 / z, 2) TRAP(e)` the division's failure runs the handler and `two` is never called. Which node raised makes no difference. A **short-circuited** operand — the right side of `AND`/`OR` — keeps its conditional evaluation: it runs only when the left side does not already decide the result (for `AND` when it is true, for `OR` when it is false), and only then can it raise; a fallible call, raising operator or raising comparison in it that does fail runs the same handler and skips the rest of the expression. In `LET n = count(ready AND load(path)) TRAP(e)`, `load` is called only when `ready`, its failure runs the handler, and `count` is then never called; with `ready` false, `load` never runs and `count(FALSE)` is the value. To wrap several *statements*, use the function-level `TRAP`. Every path through the handler must `RECOVER` or diverge; falling through to `END TRAP` is a compile error (there must be no path that leaves the binding unset). For a value-less trapped call (a function declared `AS Nothing`, user or built-in), `RECOVER` takes no operand.
 
-The inline `(e)` binding is likewise **optional**: when the handler ignores the error, write a bare `TRAP` (e.g. `LET n = toInt(s) TRAP / RECOVER -1 / END TRAP`). As with the function-level form, the error stays internally bound, so a bare inline handler may still `PROPAGATE` it unchanged.
+The inline `(e)` binding is likewise **optional**: when the handler ignores the error, write a bare `TRAP` (e.g. `LET n = toInteger(s) TRAP / RECOVER -1 / END TRAP`). As with the function-level form, the error stays internally bound, so a bare inline handler may still `PROPAGATE` it unchanged.
 
 Use the same construct for ordinary absence — `RECOVER` the recoverable case, bail on the rest:
 
@@ -170,7 +170,7 @@ Constructor resolution special-cases `Error` and `Err`: when a constructor's typ
     callback members `collections::forEach`/`transform`/`filter`/`reduce` (a failing
     user callback routes its `Error` to the handler; the member frees its own
     loop-scoped intermediates first, so a partially-built result leaks nothing).
-    Conversion built-ins like `toInt` and `toString(<List OF Byte>)` (whose UTF-8
+    Conversion built-ins like `toInteger` and `toString(<List OF Byte>)` (whose UTF-8
     decode raises `ErrEncoding`), helper-backed built-ins like `fs::*`, and user
     `FUNC` calls all support inline `TRAP` the same way. (Infallible inline
     built-ins are also legal — see rule 11 — but their handler is dead code.)

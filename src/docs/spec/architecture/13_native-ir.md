@@ -236,7 +236,7 @@ The one semantically interesting rewrite happens in `lower_value` for
 1. `is_native_direct_call(target)` -> keep as `NirValue::Call`. These builtins
    are lowered inline by the backend (no helper). The set includes every
    `native_builtin_target`, plus a fixed list: `len`, the `fs.path*` family,
-   the numeric coercions (`toByte`/`toFixed`/`toFloat`/`toInt`/`toString`), the
+   the numeric coercions (`toByte`/`toFixed`/`toFloat`/`toInteger`/`toString`), the
    `is*` predicates, and the `math.abs`/`math.min`/… inline-math group.
    [[src/target/shared/runtime/usage.rs:is_native_direct_call]]
 2. Otherwise `helper_for_call(target)` -> if it returns a `RuntimeHelper`,
