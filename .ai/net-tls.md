@@ -332,7 +332,10 @@ Response side: `__http_checkResponse` turns a handler response with a control
 byte in its reason or a header name/value into a built-in 500 BEFORE
 `__http_serializeHead`, whose own FAIL is only the fail-closed backstop. HTAB is
 allowed in a value/reason (RFC 9110 field whitespace); everything else below
-0x20, and DEL, is not.
+0x20, and DEL, is not. A status outside 100..599 is the same handler defect
+(bug-865). The serializer never writes `resp.reason`: the phrase is always
+`__http_reasonPhrase(status)`, so `WITH responseDefault() { status := 418 }`
+(whose stored reason is still "OK") goes out as `418 I'm a teapot`.
 
 ## Schannel negotiates TLS 1.3 only through `SCH_CREDENTIALS`
 

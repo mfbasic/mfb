@@ -14,7 +14,12 @@ r#"' bug-506 / OS-55: a handler response whose reason phrase, or any header name
 ' with `\r\n` in it). Such a response is a handler defect and is answered
 ' exactly like a handler that raised: a built-in 500. Rejecting rather than
 ' stripping keeps a silently-truncated header from reaching the wire.
+' bug-865: so is a status outside 100..599, which is no three-digit status
+' code (RFC 9112 §4) and cannot head a valid status line.
 FUNC __http_checkResponse(resp AS Response) AS Response
+  IF resp.status < 100 OR resp.status > 599 THEN
+    RETURN __http_status(500, "Internal Server Error")
+  END IF
   IF __http_hasFieldControlBytes(resp.reason) THEN
     RETURN __http_status(500, "Internal Server Error")
   END IF
