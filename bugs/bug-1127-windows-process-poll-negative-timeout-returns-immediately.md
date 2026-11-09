@@ -8,6 +8,15 @@ Class: Runtime (platform parity)
 Status: Open — the negative-timeout fix is in (bug-staging-40, agent b); the `timeoutMs` rename is held (see Fix), Windows unmeasured (box 206 unreachable)
 Regression Test: `cargo test --release --test rt_process_poll_unbounded -- negative_timeout_waits_for_late_output` (the Windows-row test; passes on the Unix rows before and after)
 
+## Cause (coordinator, bug-staging-41)
+
+See the owner ruling at the end of this doc: `process::poll` follows spec §18.4 exactly (an optional trailing
+`timeoutMs`; omitted = unbounded; `0` = one check; `> 0` waits, clamped to `2147483647`; `< 0` =
+`ErrInvalidArgument`). It is a readiness query (`FALSE` on the deadline). The fix routes `process::poll`'s timeout
+through the same normalization every conforming function uses: the `TIMEOUT_UNBOUNDED_SENTINEL` pad for omitted,
+and a rejection of every other negative. It replaces both the Unix pass-through and the phase-21 Windows `i64::MAX`
+branch. Done with bug-1306 and bug-1450, which are the same rule.
+
 ## Cause (coordinator, bug-staging-40)
 
 The rule (`mfb man process poll`, and the user principle that all runtime logic is the same on all targets): a

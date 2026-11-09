@@ -8,6 +8,13 @@ Class: Correctness
 Status: Open
 Regression Test: —
 
+## Cause (coordinator, bug-staging-41)
+
+The rule (spec §18.4): a `> 0` timeout is clamped to `2147483647` where the host takes a C `int`, as the socket poll
+already does (bug-239). `process::poll` passes the 64-bit value straight to `poll(2)` (truncation) and adds it to
+`GetTickCount64()` on Windows (overflow). It gets the clamp by going through the shared normalization (bug-1306),
+not by its own copy.
+
 Found by agent b while fixing bug-1127 (bug-staging-40). Not fixed: filed for a later phase.
 
 `mfb man process poll`: "a positive value waits up to that long". A positive `ms` too large for a C `int`

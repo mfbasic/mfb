@@ -8,6 +8,15 @@ Class: Compiler (type checker)
 Status: Open
 Regression Test: —
 
+## Cause (coordinator, bug-staging-41)
+
+The rule (bug-1021, `mfb man types`): a by-field record constructor names any subset of fields and the rest take
+their defaults, so `Point[]` (no fields named) is the all-defaults `Point`. Today zero arguments are classified as
+the positional form and fail its arity check (`TYPE_CONSTRUCTOR_ARITY_MISMATCH`). The fix belongs at the one place
+that decides positional vs by-field: an empty argument list is the by-field form with no names. Do not add a
+zero-argument special case to the arity check. Check generic records (`Box OF Integer[]`), and check that a union
+variant constructor with zero args keeps its current behaviour, which must follow the same classification.
+
 bug-1021 (`19691be2c`) let a by-field record constructor name some fields and
 give the rest their defaults, and documented on `mfb man types` that
 "`Point[]` is the all-defaults `Point`". The empty form does not build:

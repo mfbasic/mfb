@@ -9,6 +9,18 @@ Status: Open
 Coordinator note: repro measured by the review agent only (HEAD 28a15a153 build); the coordinator did not re-run it.
 Regression Test: tests/syntax/project/entry-overloaded-main-invalid (new; name suggested)
 
+## Cause (coordinator, bug-staging-41)
+
+The rule: a mangled name (an overload's concrete name, a `PRIVATE` file-scoped name) is internal. Every user-facing
+decision and message uses the declared name. `src/manifest/entry.rs:validate_entry_point` runs on the concrete
+(monomorphized) HIR and compares `function.name` with `main`, so renamed overloads and PRIVATE-mangled mains are
+invisible and the "exactly one" row is unreachable. The fix identifies functions by their declared source name.
+Either the HIR carries it, or validation runs on the elaborated pre-monomorph HIR; pick the one that keeps the
+`ir::EntryPoint` result intact, for both `src/cli/build` and `src/audit`. Decision (coordinator, obvious answer):
+a `PRIVATE main` is rejected with a specific diagnostic ("the entry point `main` must not be PRIVATE"). PRIVATE
+means nothing outside the file calls it, and the runtime calls the entry from outside. The spec's manifest
+entry-point table gains that row. Same cause as bug-1040, so the same agent fixes both.
+
 The manifest spec's entry-point table lists "more than one matching function →
 must declare exactly one entry point". In a real build that row can never fire.
 `validate_entry_point` runs on the **concrete (monomorphized) HIR**, where

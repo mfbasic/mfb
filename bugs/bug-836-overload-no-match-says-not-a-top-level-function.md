@@ -8,6 +8,18 @@ Class: Other (misleading diagnostic)
 Status: Open
 Regression Test: tests/syntax/functions/func_overload_call_no_match_invalid (to add)
 
+## Cause (coordinator, bug-staging-41)
+
+The rule (spec `language functions`): a call that matches no member of a user overload set is a resolution error that
+names the call's argument types and the declared overloads, the same contract as `TYPE_OVERLOAD_NO_MATCH`. Today
+the monomorphizer, which does the matching, leaves the bare callee name when nothing matches.
+`src/resolver/resolution.rs:resolve_callable` then reports `SYMBOL_UNKNOWN_IDENTIFIER` "is not a top-level
+function". The fix: the monomorphizer reports the no-match where it fails to match, because it holds the
+candidates. The resolver's generic branch must not be the reporter for a name that IS a declared overload set.
+Inspect the existing goldens carrying this message
+(`func_visibility_top_level_invalid`, `collections-cutover-invalid`). Only lines that are overload no-match cases
+may change; list them.
+
 When a name has several `FUNC` declarations (an overload set) and a call matches none of
 them exactly, the build fails with
 `error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved / Callable `f` is not a top-level function.`

@@ -8,6 +8,16 @@ Class: Correctness (valid program rejected, if the form is legal)
 Status: Open
 Regression Test: (proposed) a compile-fail test: the repro gets one STATE-on-non-resource diagnostic at line 7; a `LET`/`MUT` with a STATE clause is rejected
 
+## Cause (coordinator, bug-staging-41)
+
+The rule (owner decision, 2026-11-09, below): a STATE clause is legal only on a resource. It is never on a `LET` or
+`MUT`, and never on a generic parameter not declared a resource. One placement check enforces it, with one named
+diagnostic that states the rule. Find where STATE clauses are checked today (`TYPE_STATE_INVALID` /
+`TYPE_STATE_MISMATCH`), and make that the single place. The parser's generic `MFB_PARSE_UNEXPECTED_TOKEN` for
+`LET ... STATE` becomes that diagnostic (parse the clause, reject it in the check), with no cascade. The doubled
+`STATE Cur STATE Cur` in template instantiation must not be reachable afterwards. If a legal form can still reach
+it, fix the substitution to apply the clause once.
+
 **Owner decision (2026-11-09): "STATE may only be used on Resources. A STATE may never be used on a LET or MUT."**
 So `T STATE S` on a generic type parameter that is not declared a resource is NOT legal. The declaration
 `x AS T STATE Cur` gets one diagnostic at line 7 (the STATE clause is on a non-resource), and none of the three errors

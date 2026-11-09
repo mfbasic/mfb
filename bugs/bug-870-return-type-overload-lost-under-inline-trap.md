@@ -8,6 +8,15 @@ Class: Correctness
 Status: Open
 Regression Test: tests/rt-behavior/encoding/utf8encode-return-overload-inline-trap-rt (to add)
 
+## Cause (coordinator, bug-staging-41)
+
+The rule: an inline `TRAP` expression has the type of the expression it guards, and its `RECOVER` value must have
+that type too. So an expected type flows through the TRAP wrapper unchanged. The monomorphizer's expected-type
+propagation for an annotated `LET`/`MUT`/assignment (bug-197's fix) looks at the initializer node directly and
+stops at the TRAP wrapper. The fix is in the one function that pushes an expected type into a subexpression: the
+TRAP-wrapper node forwards it to its guarded expression (and to RECOVER). Do not special-case `utf8Encode` or
+return-type overloads. Cover `LET`, `MUT` and plain assignment. An unannotated call stays `TYPE_OVERLOAD_AMBIGUOUS`.
+
 `encoding::utf8Encode` is selected by the call's expected type (`List OF Byte` or
 `List OF Integer`). An annotated `LET` supplies it. With an inline `TRAP` on the same
 `LET` the expected type is not propagated, and the call is rejected as ambiguous for

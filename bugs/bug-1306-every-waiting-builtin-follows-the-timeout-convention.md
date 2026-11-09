@@ -7,6 +7,14 @@ Class: API consistency (owner ruling)
 
 Status: Open
 Regression Test: (proposed) one registry test: every user-facing parameter that bounds a wait is named `timeoutMs`,
+
+## Cause (coordinator, bug-staging-41)
+
+The rule is spec §18.4 (owner ruling: "everywhere and always"). Find whether a shared timeout-normalization helper
+exists (the sentinel route and the `< 0` rejection) and make every waiting built-in use it. Do not add a per-family
+copy of the table. Delete §18.4's `thread::poll` parenthetical exception. Add the registry test named above, so a
+new waiting built-in cannot drift. Moving `process::poll`'s `timeoutMs` past `from` is an API reorder. Pick the
+form that keeps `timeoutMs` the optional trailing parameter, and report it.
 is an optional trailing `Integer`, and its lowering rejects `< 0` with `ErrInvalidArgument` and blocks when omitted;
 plus an RT row per changed function
 

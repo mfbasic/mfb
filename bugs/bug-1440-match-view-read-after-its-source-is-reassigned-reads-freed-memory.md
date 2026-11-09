@@ -7,6 +7,20 @@ Class: Correctness (silent wrong value / use after free)
 
 Status: Open
 Regression Test: (proposed) an rt-behavior fixture that walks a recursive union with the read of the
+
+## Cause (coordinator, bug-staging-41)
+
+The rule (spec §14.1/§14.2): a borrowed MATCH view is sound only while its source still holds the value it borrowed.
+In `src/codegen/engine/analysis/last_use.rs`, a view starts owning and is narrowed to *borrowed* when its source is
+live after the bind (plan-134-C). A read through a borrowed view is then charged to the source (`Canon::charged_to`).
+That charging hides the hazard: when the source is REBOUND (`cur = ...`) while the view or one of its aliases is
+still read afterwards, the old value is dropped under the view. The fix adds that as a narrowing condition in the
+same place views are classified (`collect_last_use_moves`'s owning/borrowed fixpoint). A view may borrow only if
+no rebinding of its source happens at a point where the view or any alias is live *as itself*. Otherwise its bind
+must copy (own). bug-855's `RawLiveness` already computes "live as itself"; reuse it. Do not special-case
+`Assign` shapes or loop positions. The regression test is the doc's program (prints `3:...;2:...;1:...;`) as an
+rt fixture, plus the analysis test `sumChainOpen` asserting the view does not borrow. Expect `.ncode` diffs only
+in functions whose MATCH view was wrongly borrowed (a copy at the bind appears). List them.
 variant binding AFTER the reassignment (the program below), asserting the printed values
 
 Found by bs40-agent-a while tracing bug-855 (bug-staging-40). Not fixed: it waits for a later phase.

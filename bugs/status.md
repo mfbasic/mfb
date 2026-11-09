@@ -84,8 +84,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   Full suite at 99517e0d13 failed 2 pins in codegen_helper_scratch_release (1130's two new error exits free the
   poll array; fixed at 08bd70ec82). At 08bd70ec82 one cli_dbg timing flake (fixed sleep before attach; fixed at
   9dfe3bef7b). Full suite green at 9dfe3bef7b (421 binaries).
-* Phase 22 (next): HIGH 1440 first (the Windows-only rows 893, 1123 wait for box 206), then 1127 + 1306 + 1450 together (one rule: spec §18.4 timeouts, owner
-  ruling 2026-11-09), then LOW rows in table order after 1127 (1126, 836, 870, 1032, 924, 1040, ...).
+* **Phase 22 (bug-staging-41, list fixed 2026-11-09):** HIGH 1440 first, then LOW. A: 1440, 1126, 870, 1032, 836
+  (borrowed MATCH view, constructor form, TRAP expected type, STATE placement, overload no-match). B: 1127, 1306, 1450,
+  924, 1040 (spec §18.4 timeouts everywhere, owner ruling; declared vs mangled names). 893 and 1123 (Windows halves)
+  wait for box 206. Nothing else joins it. Agent numbers: A 1460-1469, B 1470-1479.
+* Phase 23 (next): the rest of LOW in table order after 1040.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

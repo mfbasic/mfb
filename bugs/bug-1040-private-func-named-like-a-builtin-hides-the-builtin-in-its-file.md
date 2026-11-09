@@ -8,6 +8,17 @@ Class: Correctness
 Status: Open
 Regression Test: (proposed) an rt-behavior fixture with the program below, printing `43`
 
+## Cause (coordinator, bug-staging-41)
+
+Same rule as bug-924: a file-scoped (`PRIVATE`) name is an internal spelling, and it must not change what a call
+can resolve to or what a message prints. `src/ast/scope_privates.rs:scope_privates` rewrites every in-file
+reference to `len` to the mangled private name before types are known. That removes the built-in from the
+candidate set, so a PRIVATE overload of a built-in name cannot fill gaps the way a PUBLIC one does. The fix
+keeps the declared name through overload resolution. The candidate set for an in-file call is the file's private
+overloads plus everything a PUBLIC overload would see. The private spelling is applied to the chosen function, not
+to the call site's name beforehand. Diagnostics print the declared name (`len`), never `#<hash>$len`. Compare
+against the PUBLIC case on the same program first and report what it does.
+
 A `PUBLIC` function that overloads a built-in name fills a gap: the built-in still answers
 the argument types the user function does not take. A `PRIVATE` one does not: inside its
 file every call of that name goes to the file-scoped function.
