@@ -375,7 +375,7 @@ pub(crate) fn lower_fs_is_within_helper(
         },
         &realpath_error,
     )?;
-    instructions.push(abi::move_register(&failed, &child));
+    instructions.push(abi::move_register(failed, child));
     emit_resolve_path(
         &mut EmitCtx {
             symbol,
