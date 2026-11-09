@@ -77,6 +77,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 21 (bug-staging-40, list fixed 2026-11-09):** LOW in table order after 872. A: 986, 1003, 1304, 1130, 855
   (http framing, live-remote fixtures, poll guard, union self-narrowing). B: 892, 1123, 893, 1122, 1127 (fs readers,
   canonical path, isWithin aliases, Windows process poll). Nothing else joins it. Agent numbers: A 1440-1449, B 1450-1459.
+  On main (gate: artifact-gate all 0 diffs, test-accept 1817 passed, man 1145 passed; 52 proven goldens). 1127's
+  negative-timeout fix landed, but its doc stays open: the `timeoutMs` rename waits on an owner ruling (spec §18.4).
+  Windows halves of 1123/893/1127 are unmeasured, because box 206 is unreachable.
 * Phase 22 (next): LOW rows in table order after 1127 (1126, 836, 870, 1032, 924, 1040, ...).
 * Later phases: the rest of MED, then LOW, in table order.
 
