@@ -101,7 +101,9 @@ pub(crate) struct MoveSites {
 
 impl MoveSites {
     /// Whether the op whose [`op_key`] is `op` reads `place` for the last time, so a store
-    /// of it may move.
+    /// of it may move. Only this analysis's tests ask the yes/no question; the lowering
+    /// asks [`Self::charged`], which also names the owner the move takes from (bug-855).
+    #[cfg(test)]
     pub(crate) fn is_last_use(&self, op: usize, place: &Place) -> bool {
         self.sites.contains_key(&(op, place.clone()))
     }
