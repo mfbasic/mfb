@@ -310,7 +310,11 @@ is answered `408 Request Timeout` and closed. The request head may not exceed
 64 KiB, 100 header fields, or an 8 KiB line (`431 Request Header Fields Too
 Large`, answered as soon as the excess is seen, without waiting for the rest of
 the head); the whole request may not exceed 64 MiB (`413`). The frame is
-scanned incrementally, so a large request is examined once, not once per read.
+scanned incrementally, so a large request is examined once, not once per read;
+the scan walks the head's lines as they arrive, so the line and field caps,
+like the head cap, never wait for the terminator. A request line is no header
+field and is bound only by the head cap.
+[[src/codegen/builtins/http/helper_frame_advance.rs:__http_frameAdvance]]
 
 ```text
 RES s AS tcp::Listener = http::server(8080)

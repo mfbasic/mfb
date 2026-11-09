@@ -8,7 +8,8 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"' Parse + dispatch, mapping framing errors to 400/413/431. 404/500 are handled
+r#"' Parse + dispatch, mapping framing errors to 400/413 (the head caps' 431 is
+' the frame scan's, answered before a request gets here). 404/500 are handled
 ' by `dispatch`, so this never fails — the accept loop is crash-proof (§F.5.1).
 ' bug-506 / OS-55: the handler's response is checked for control bytes before
 ' it is returned, so a reflected CR/LF/NUL is a 500, never a split response.
@@ -21,9 +22,6 @@ FUNC __http_buildResponse(raw AS List OF Byte, routes AS List OF Route) AS Respo
   END TRAP
   IF parseErr = errorCode::ErrOverflow THEN
     RETURN __http_status(413, "Payload Too Large")
-  END IF
-  IF parseErr = errorCode::ErrMessageTooLarge THEN
-    RETURN __http_status(431, "Request Header Fields Too Large")
   END IF
   IF parseErr <> 0 THEN
     RETURN __http_status(400, "Bad Request")
