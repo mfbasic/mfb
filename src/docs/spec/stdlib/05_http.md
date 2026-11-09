@@ -373,12 +373,15 @@ Routes are held in an ordered `List OF Route` and tried in list order by
 | --- | --- | --- |
 | literal | must equal the segment | — |
 | `:name` | one non-empty segment | `params["name"]` |
-| `:name?` | trailing optional segment | `params["name"]` when present |
+| `:name?` | trailing optional non-empty segment | `params["name"]` when present |
 | `*` | trailing catch-all (rest of path) | `params["*"]` |
 
 `:name?` and `*` are legal only as final segment(s) — a mid-pattern optional or
 wildcard fails `ErrInvalidArgument` at `http::route`. A trailing slash is
-normalized away before matching, except the root `/`.
+normalized away before matching, except the root `/`. The empty segment a
+doubled slash leaves (`/t//`) matches no `:name` or `:name?`, so that route does
+not match and the next one is tried; `*` may still capture `""`.
+[[src/codegen/builtins/http/helper_match_path.rs:__http_matchPath]]
 
 ### Request parsing
 
