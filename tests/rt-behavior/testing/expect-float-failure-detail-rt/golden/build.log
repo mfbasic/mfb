@@ -1,0 +1,4 @@
+$ mfb build -ast -ir tests/rt-behavior/testing/expect-float-failure-detail-rt
+Wrote AST to tests/rt-behavior/testing/expect-float-failure-detail-rt/expect_float_failure_detail_rt.ast
+Wrote IR to tests/rt-behavior/testing/expect-float-failure-detail-rt/expect_float_failure_detail_rt.ir
+[exit 0]

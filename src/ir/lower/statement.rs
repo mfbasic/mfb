@@ -354,8 +354,19 @@ fn lower_statement_inner(
                 if crate::codegen::builtins_testing::is_testing_call(callee) {
                     let uid = context.next_temp_id;
                     context.next_temp_id += 1;
-                    let expanded =
-                        crate::testing::expand_expect(callee, arguments, uid, *call_line);
+                    // bug-879: each operand's type picks how a failed
+                    // equality renders it.
+                    let operands: Vec<Option<ParameterType>> = arguments
+                        .iter()
+                        .map(|argument| match argument {
+                            HirCallArg::Positional(value) | HirCallArg::Named { value, .. } => {
+                                expression_type(value, locals, context)
+                            }
+                        })
+                        .collect();
+                    let expanded = crate::testing::expand_expect(
+                        callee, arguments, uid, *call_line, &operands,
+                    );
                     return lower_statement_block(&expanded, locals, context, trap_name);
                 }
             }

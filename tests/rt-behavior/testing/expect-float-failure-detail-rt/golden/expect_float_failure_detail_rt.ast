@@ -1,0 +1,92 @@
+{
+  "project": "expect_float_failure_detail_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 6,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      ]
+    },
+    {
+      "kind": "testing",
+      "line": 8,
+      "groups": [
+      {
+        "description": "g",
+        "line": 9,
+        "members": [
+        {
+          "description": "float",
+          "line": 10,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectFloat", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "0.1" }, "right": { "kind": "number", "value": "0.2" } }, { "kind": "number", "value": "0.3" }] }, "line": 11 }
+          ]
+        },
+        {
+          "description": "float equal",
+          "line": 13,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectEqual", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "1e-30" }, "right": { "kind": "number", "value": "3.0" } }, { "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "3e-30" }, "right": { "kind": "number", "value": "1e-45" } }] }, "line": 14 }
+          ]
+        },
+        {
+          "description": "fixed",
+          "line": 16,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectFixed", "arguments": [{ "kind": "binary", "operator": "/", "left": { "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "number", "value": "1" }] }, "right": { "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "number", "value": "3" }] } }, { "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "string", "value": "0.333333333" }] }] }, "line": 17 }
+          ]
+        },
+        {
+          "description": "fixed whole",
+          "line": 19,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectFixed", "arguments": [{ "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "number", "value": "2" }] }, { "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "number", "value": "3" }] }] }, "line": 20 }
+          ]
+        },
+        {
+          "description": "money",
+          "line": 22,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectEqual", "arguments": [{ "kind": "number", "value": "1.12301m" }, { "kind": "number", "value": "1.12302m" }] }, "line": 23 }
+          ]
+        },
+        {
+          "description": "nfloat",
+          "line": 25,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectNFloat", "arguments": [{ "kind": "number", "value": "0.5" }, { "kind": "number", "value": "0.5" }] }, "line": 26 }
+          ]
+        },
+        {
+          "description": "int",
+          "line": 28,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "number", "value": "4" }, { "kind": "number", "value": "5" }] }, "line": 29 }
+          ]
+        },
+        {
+          "description": "mixed",
+          "line": 31,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectEqual", "arguments": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "1.5" }] }, "line": 32 }
+          ]
+        }
+        ]
+      }
+      ]
+    }
+    ]
+  }
+  ]
+}

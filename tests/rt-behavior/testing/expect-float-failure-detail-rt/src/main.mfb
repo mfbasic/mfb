@@ -1,0 +1,35 @@
+' bug-879: a failed equality's detail renders its operands so that two unequal
+' values never print the same: a Float as the shortest decimal that reads back
+' to it, a Fixed as its exact value (trailing zeros dropped to one place), a
+' Money as its five stored digits, each operand by its own type. Integer detail
+' is unchanged. Every case fails on purpose; the .testrun golden is the point.
+FUNC main() AS Nothing
+END FUNC
+TESTING
+  TGROUP "g"
+    TCASE "float"
+      expectFloat(0.1 + 0.2, 0.3)
+    END TCASE
+    TCASE "float equal"
+      expectEqual(1e-30 * 3.0, 3e-30 + 1e-45)
+    END TCASE
+    TCASE "fixed"
+      expectFixed(toFixed(1) / toFixed(3), toFixed("0.333333333"))
+    END TCASE
+    TCASE "fixed whole"
+      expectFixed(toFixed(2), toFixed(3))
+    END TCASE
+    TCASE "money"
+      expectEqual(1.12301m, 1.12302m)
+    END TCASE
+    TCASE "nfloat"
+      expectNFloat(0.5, 0.5)
+    END TCASE
+    TCASE "int"
+      expectInteger(4, 5)
+    END TCASE
+    TCASE "mixed"
+      expectEqual(1, 1.5)
+    END TCASE
+  END TGROUP
+END TESTING
