@@ -512,7 +512,7 @@ pub(super) const RULES: &[Rule] = &[
         code: "2-203-0144",
         name: "TYPE_OVERLOAD_NO_MATCH",
         severity: Severity::Error,
-        message: "no overload has the expected callable type",
+        message: "no overload matches the call's arguments or the expected callable type",
     },
     // bug-998: a `STATE` clause written on a type that is not a resource. Its
     // own rule, not `TYPE_STATE_INVALID`, which is about the STATE TYPE: this

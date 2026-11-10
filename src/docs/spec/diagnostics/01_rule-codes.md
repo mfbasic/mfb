@@ -500,7 +500,7 @@ advisories. Reserved entries remain lookupable but have no production emitter.
 | `2-203-0141` | `OS_CONFIG_ARGUMENT_NOT_LITERAL` | error | an os::getConfigOr argument is not a literal |
 | `2-203-0142` | `OS_CONFIG_TYPE_MISMATCH` | error | the selected config declares an os::getConfigOr key with a type other than the default's |
 | `2-203-0143` | `TYPE_TRAP_LOCAL_UNINITIALIZED` | error | a TRAP handler reads a local that an error can reach before it is declared |
-| `2-203-0144` | `TYPE_OVERLOAD_NO_MATCH` | error | no overload has the expected callable type |
+| `2-203-0144` | `TYPE_OVERLOAD_NO_MATCH` | error | no overload matches the call's arguments or the expected callable type |
 | `2-203-0145` | `TYPE_STATE_REQUIRES_RESOURCE` | error | STATE can only be attached to a resource |
 | `2-203-0146` | `TYPE_DUPLICATE_MAP_KEY` | error | a map literal names the same constant key twice |
 | `2-203-0147` | `CONTINUE_UNKNOWN` | error | CONTINUE must be followed by FOR, DO, or WHILE |

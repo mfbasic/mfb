@@ -630,9 +630,10 @@ END FUNC
 }
 
 #[test]
-fn overload_no_match_leaves_call_unresolved() {
-    // Two overloads exist but neither matches the argument types; the call is
-    // left as the bare name (resolve_overload returns None, no error).
+fn overload_no_match_is_reported() {
+    // Two overloads exist but neither matches the argument types: bug-836, the
+    // monomorphizer reports TYPE_OVERLOAD_NO_MATCH while it still sees the set
+    // (left as the bare name, the resolver read it as undeclared).
     let src = "\
 IMPORT io
 FUNC pick(n AS Integer) AS String
@@ -647,11 +648,8 @@ FUNC main() AS Integer
   RETURN 0
 END FUNC
 ";
-    // No matching overload for Boolean: monomorph does not error (resolution
-    // is left to later stages), it simply leaves the callee unresolved.
-    let project = monomorphize(src).expect("monomorphizes");
-    // Both overloads still emitted under their mangled names.
-    assert!(function_names(&project).iter().any(|n| n == "pick$Integer"));
+    // No matching overload for Boolean.
+    assert!(monomorphize(src).is_err());
 }
 
 #[test]

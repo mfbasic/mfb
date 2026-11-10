@@ -364,6 +364,14 @@ binding's type is known.
   differs (`params_match`'s per-parameter `param_type_matches` here,
   `types_compatible` over `normalize_type` for an imported set).
   [[src/monomorph/lower/resolve.rs:select_call_overload]]
+- No survivor → a project set reports `TYPE_OVERLOAD_NO_MATCH` here, naming the
+  call's argument types and every member (`f(Integer)` against `` `f(Integer,
+  Integer) AS Integer` `` and `` `f(String) AS Integer` ``): once its members are
+  mangled the bare name would read as undeclared. A set a built-in package
+  declares (its companion source) and an imported set are left to `ir::verify`'s
+  call rule, which still sees the bare name and names the accepted types
+  (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).
+  [[src/monomorph/lower/resolve.rs:report_call_no_match]]
 - One survivor → that overload's mangled symbol via the `overload_key`.
 - Several survivors → a **return-type overload set** (identical parameter types,
   differing return). The call's **expected (contextual) type** must uniquely
