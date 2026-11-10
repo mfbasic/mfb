@@ -219,10 +219,7 @@ impl<'a> Walker<'a> {
                 // Each argument against its field's type, as
                 // `lower_constructor_args` lowers it: by name when every
                 // argument is named, else by position.
-                let by_field = !arguments.is_empty()
-                    && arguments
-                        .iter()
-                        .all(|argument| matches!(argument, HirConstructorArg::Named { .. }));
+                let by_field = lower::is_by_field(arguments);
                 for (index, argument) in arguments.iter().enumerate() {
                     let field_type = fields.and_then(|fields| match argument {
                         HirConstructorArg::Named { name, .. } if by_field => fields
