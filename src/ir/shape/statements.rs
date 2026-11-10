@@ -183,15 +183,24 @@ impl<'a> Walker<'a> {
         let flow = self.statement_flow(statement);
         match statement {
             HirStatement::Let {
+                mutable,
                 resource,
                 state_type,
+                stray_state,
                 name,
                 type_,
                 explicit_type,
                 value,
                 line,
-                ..
             } => {
+                self.check_stray_binding_state(super::declarations::StrayBinding {
+                    mutable: *mutable,
+                    resource: *resource,
+                    name,
+                    state: state_type.as_ref(),
+                    stray: stray_state.as_ref(),
+                    line: *line,
+                });
                 let declared_type = explicit_type.then(|| type_.clone());
                 if let Some(HirExpression::Trapped {
                     expression,

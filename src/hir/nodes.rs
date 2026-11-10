@@ -215,6 +215,9 @@ pub(crate) struct HirTopLevelBinding {
     pub(crate) resource: bool,
     /// The `STATE T` type attached to a `RES` binding, if any (bare, parsed).
     pub(crate) state_type: Option<ParameterType>,
+    /// A `STATE T` clause written on a `LET`/`MUT` binding (bug-1032), moved here
+    /// exactly as [`HirParam::stray_state`] is: a clause belongs only on a resource.
+    pub(crate) stray_state: Option<ParameterType>,
     pub(crate) name: String,
     /// The bare declared type; [`ParameterType::Unknown`] when the source gave no
     /// `AS T` annotation.
@@ -284,6 +287,9 @@ pub(crate) struct HirFunction {
     /// A return's `STATE T` clause on a type that is not a resource (bug-998),
     /// moved here exactly as [`HirParam::stray_state`] is.
     pub(crate) return_stray_state: Option<ParameterType>,
+    /// The declared return type [`Self::return_stray_state`] was written on, as
+    /// written: monomorphization substitutes `returns`, never this (bug-1032).
+    pub(crate) return_stray_host: Option<ParameterType>,
     pub(crate) body: Vec<HirStatement>,
     pub(crate) trap: Option<HirTrap>,
     pub(crate) line: usize,
@@ -351,6 +357,10 @@ pub(crate) struct HirParam {
     /// `ir::shape` reports the clause once (`TYPE_STATE_REQUIRES_RESOURCE`)
     /// instead of every use of the parameter failing to type.
     pub(crate) stray_state: Option<ParameterType>,
+    /// The declared type [`Self::stray_state`] was written on, as written:
+    /// monomorphization substitutes `type_` (`T` becomes the argument's type),
+    /// never this, so the report names the declaration (bug-1032).
+    pub(crate) stray_host: Option<ParameterType>,
     pub(crate) default: Option<HirExpression>,
     pub(crate) line: usize,
 }
@@ -410,6 +420,9 @@ pub(crate) enum HirStatement {
         resource: bool,
         /// The `STATE T` type attached to a `RES` binding, if any (bare, parsed).
         state_type: Option<ParameterType>,
+        /// A `STATE T` clause written on a `LET`/`MUT` binding (bug-1032), moved
+        /// here exactly as [`HirParam::stray_state`] is.
+        stray_state: Option<ParameterType>,
         name: String,
         /// The bare declared type; [`ParameterType::Unknown`] when unannotated.
         type_: ParameterType,

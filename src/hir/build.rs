@@ -87,6 +87,7 @@ pub(crate) fn let_mut_at(
         mutable: true,
         resource: false,
         state_type: None,
+        stray_state: None,
         name: name.to_string(),
         type_: ParameterType::parse(type_name),
         explicit_type: true,
@@ -100,6 +101,7 @@ pub(crate) fn let_imm(name: &str, value: HirExpression, line: usize) -> HirState
         mutable: false,
         resource: false,
         state_type: None,
+        stray_state: None,
         name: name.to_string(),
         // An inferred binding: no `AS T` annotation, exactly as elaborating the
         // AST form (`type_name: None`) produces.

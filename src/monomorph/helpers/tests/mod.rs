@@ -82,6 +82,7 @@ fn param(name: &str, type_name: Option<&str>) -> HirParam {
         resource: false,
         state_type: None,
         stray_state: None,
+        stray_host: None,
         default: None,
         line: 1,
     }
@@ -98,6 +99,7 @@ fn func(name: &str, params: Vec<HirParam>, return_type: Option<&str>) -> HirFunc
         return_resource: false,
         return_state_type: None,
         return_stray_state: None,
+        return_stray_host: None,
         body: Vec::new(),
         trap: None,
         line: 1,

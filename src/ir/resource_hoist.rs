@@ -211,6 +211,7 @@ fn hoist_element(
                     mutable: false,
                     resource: true,
                     state_type: state,
+                    stray_state: None,
                     name,
                     type_: base,
                     explicit_type: true,

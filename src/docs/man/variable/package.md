@@ -391,8 +391,9 @@ A `RES` binding may carry a data value alongside the open thing, written with
 `STATE`. That value is always a record: one you declare with `TYPE`, that can be
 copied and has a default for every field — so no handle fields. A number,
 a `String`, a list or an enum on its own is not accepted as the `STATE`; put it in
-a record with one field. It is the one place a field is updated by assignment
-rather than with `WITH`:
+a record with one field. Only a handle carries a `STATE`: writing one on a `LET`
+or `MUT` binding, or on a template's `T`, is an error that says so. It is the one
+place a field is updated by assignment rather than with `WITH`:
 
 ```basic
 IMPORT io

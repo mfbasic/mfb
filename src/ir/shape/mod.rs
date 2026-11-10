@@ -151,6 +151,10 @@ struct Walker<'a> {
     /// `.state` on such a local typed `Unknown` there (bug-376's displaced
     /// error, pinned by its fixture).
     state_dropped: HashSet<String>,
+    /// bug-1032: the stray `STATE` clauses already reported, by file, line and
+    /// declaration slot (a parameter's name, or the return). The rule judges a declaration, and every instantiation of a
+    /// template FUNC carries its declaration's clause, so each is reported once.
+    reported_stray_states: HashSet<(String, usize, String)>,
     /// Every builtin package RECORD, keyed by its type, mapped to the package
     /// that declares it — the authority for the field-access import rule
     /// (bug-466). Built from the REGISTRY rather than from the project's type
