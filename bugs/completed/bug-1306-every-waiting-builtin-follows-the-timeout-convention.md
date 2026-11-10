@@ -76,8 +76,8 @@ Registry test: `cargo test --release --bin mfb -- every_waiting_member_takes_the
 `timeoutMs`, `Integer`, omittable (a default or a sibling form without it; setters excepted), with no required
 parameter after it, padded with the sentinel, and its member named in §18.4's Conforming list. On its first run it
 found `process::send`, `process::sendBytes` and `net::ping` missing from the list. `os::sleep(ms)` is the one
-listed duration. It was not run against HEAD's registry (guess: it flags `process::poll`'s and `thread::poll`'s
-`ms`, by its `lower == "ms"` arm).
+listed duration. Run against the base commit's registry (6bb5cdaa0f, the test copied into a detached worktree):
+5 failures, `process::poll impl 0: ms`, `thread::poll impl 0: ms`, and the three unlisted members above.
 
 Commits: "timeout: one shared normalization ...", "process::poll ...", "process::send/sendBytes ...",
 "thread::poll ...", "thread queues ...", and this one.
