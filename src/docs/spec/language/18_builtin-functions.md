@@ -205,7 +205,8 @@ freedom is whether a given function is a *readiness query* or a *producing call*
 
 - A **readiness query** has a not-ready value to return (`FALSE` for a
   `Boolean` poll, `-1`, etc.): the scalar `Socket → Boolean` form of `tcp::poll`,
-  `udp::poll` and `tls::poll`; `audio::poll`; `process::poll`; `thread::poll`.
+  `udp::poll` and `tls::poll`; `audio::poll`; `process::poll`; `thread::poll`;
+  `net::ping`, whose not-ready value is a result with status `PingStatus.Timeout`.
 - A **producing call** yields a resource, message, connection, or bytes and has
   no not-ready value, so an unmet deadline is an error: `tcp::accept`,
   `tcp::connect`, the multiplex `List OF RES <pkg>::Socket → <pkg>::Socket` form of
@@ -237,7 +238,8 @@ value. [[src/codegen/error/constants/error_constants.rs:TIMEOUT_UNBOUNDED_SENTIN
 `io::readRaw`, `io::readScalar`, `io::readGrapheme`, `io::readKey`,
 `thread::send`, `thread::receive`, `thread::transfer`, `thread::accept`,
 `thread::poll`, `process::poll` (both forms, `poll(p, timeoutMs?)` and
-`poll(p, from, timeoutMs?)`), `process::send`, `process::sendBytes`.
+`poll(p, from, timeoutMs?)`), `process::send`, `process::sendBytes`, `net::ping`
+(whose optional `ttl` and `size` follow the timeout).
 
 The wait helpers share one normalization of the value: `route_timeout` sends the
 sentinel to the unbounded path and every other negative to the
@@ -246,6 +248,13 @@ call that takes a C `int`. (`audio`'s timed helpers clamp through the same routi
 an omitted timeout selects its untimed helper instead, so they only reject `< 0`.)
 [[src/codegen/os/timeout.rs:route_timeout]]
 [[src/codegen/os/timeout.rs:clamp_timeout_to_c_int]]
+
+A registry census holds every public member to this section: a parameter that bounds a wait is named `timeoutMs`,
+is an `Integer`, is omittable (its own default, or a sibling form without it; the
+socket-option setters excepted), has no required parameter after it, pads an
+omission with the sentinel, and its member is named in the list above.
+`os::sleep(ms)` is a duration, not a bound, and is outside the convention.
+[[src/codegen/registry/tests/timeout_convention.rs:every_waiting_member_takes_the_conventional_timeout_ms]]
 
 ## 18.5 Index and range convention
 
