@@ -395,6 +395,16 @@ its gap-fill dispatch.
 overridable built-in is *always* force-mangled at registration so its codegen
 symbol never equals the built-in's dispatch name.
 
+Whether a name overloads a built-in is read off the name its source **declared**
+(bug-1040): a file's `PRIVATE FUNC len` and every in-file call to it are spelled
+`#<hash>$len`, and that spelling is internal. Such a call's candidates are the
+file's own `len` declarations plus the built-in, exactly as a `PUBLIC` override's
+are: the built-in answers the types it supports, and the call is rewritten to the
+built-in's bare `len` for codegen dispatch; the file-scoped set fills the rest. A
+function-value reference follows the same rule. (Other files' declarations of
+`len` stay shadowed inside the file, as for any PRIVATE name.)
+[[src/monomorph/lower/resolve.rs:overridden_builtin]]
+
 ### Function-value references
 
 A bare name in value position (`HirExpression::Identifier`) that names an

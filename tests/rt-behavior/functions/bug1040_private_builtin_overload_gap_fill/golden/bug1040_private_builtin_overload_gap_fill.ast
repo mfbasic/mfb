@@ -1,0 +1,74 @@
+{
+  "project": "bug1040_private_builtin_overload_gap_fill",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Tag",
+      "line": 7,
+      "fields": [
+      { "visibility": null, "name": "id", "type": "Integer", "line": 8 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Other",
+      "line": 11,
+      "fields": [
+      { "visibility": null, "name": "n", "type": "Integer", "line": 12 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": false,
+      "name": "#c2515768f1aa7dc6$len",
+      "line": 15,
+      "params": [
+      { "name": "t", "type": "Tag", "default": null, "line": 15 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "id" }, "line": 16 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": false,
+      "name": "#c2515768f1aa7dc6$len",
+      "line": 19,
+      "params": [
+      { "name": "o", "type": "Other", "default": null, "line": 19 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "o" }, "member": "n" }, "right": { "kind": "number", "value": "10" } }, "line": 20 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 23,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "f", "type": "FUNC(Tag) AS Integer", "value": { "kind": "identifier", "value": "#c2515768f1aa7dc6$len" }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "#c2515768f1aa7dc6$len", "arguments": [{ "kind": "constructor", "type": "Tag", "arguments": [{ "kind": "number", "value": "4" }] }] }] }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "#c2515768f1aa7dc6$len", "arguments": [{ "kind": "constructor", "type": "Other", "arguments": [{ "kind": "number", "value": "5" }] }] }] } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "#c2515768f1aa7dc6$len", "arguments": [{ "kind": "string", "value": "abc" }] }] } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "#c2515768f1aa7dc6$len", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }] }] }] } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "constructor", "type": "Tag", "arguments": [{ "kind": "number", "value": "7" }] }] }] } }] }, "line": 25 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 26 }
+      ]
+    }
+    ]
+  }
+  ]
+}

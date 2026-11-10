@@ -126,6 +126,12 @@ display_name("#collections_sort") -> "__collections_sort"
 display_name("parse")             -> "parse"
 ```
 
+A file-scoped PRIVATE name (`#<hash>$len`) is internal too. Every diagnostic's
+text passes `display_text`, which drops each `#<hash>$` prefix, at the one render
+boundary (`rules::show_diagnostic`), so no pass's message can name the mangled
+spelling (bug-1040: an argument mismatch on a PRIVATE `len` named `#c2515768f1aa7dc6$len`).
+[[src/internal_name.rs:display_text]] [[src/rules/mod.rs:show_diagnostic]]
+
 ## See Also
 
 - `./mfb spec language lexical-structure` — `#` as a reserved, never-accepted character

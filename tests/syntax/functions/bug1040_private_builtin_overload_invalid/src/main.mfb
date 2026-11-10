@@ -1,0 +1,17 @@
+' bug-1040: when neither the built-in `len` nor the file's PRIVATE overload takes
+' the argument, the diagnostic names the declared `len`, never the file-scoped
+' `#<hash>$len`.
+IMPORT io
+
+TYPE Tag
+  id AS Integer
+END TYPE
+
+PRIVATE FUNC len(t AS Tag) AS Integer
+  RETURN t.id
+END FUNC
+
+FUNC main AS Integer
+  io::print(toString(len(3.5)))
+  RETURN 0
+END FUNC

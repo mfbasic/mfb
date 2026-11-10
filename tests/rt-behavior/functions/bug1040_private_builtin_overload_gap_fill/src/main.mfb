@@ -1,0 +1,27 @@
+' bug-1040: a PRIVATE overload of a built-in name fills gaps exactly as a PUBLIC
+' one does. The file-scoped spelling of `len` (`#<hash>$len`) is internal, so
+' the built-in `len` still answers the argument types the overloads do not
+' take, for a call and for a function value. Prints 450327 (as with PUBLIC).
+IMPORT io
+
+TYPE Tag
+  id AS Integer
+END TYPE
+
+TYPE Other
+  n AS Integer
+END TYPE
+
+PRIVATE FUNC len(t AS Tag) AS Integer
+  RETURN t.id
+END FUNC
+
+PRIVATE FUNC len(o AS Other) AS Integer
+  RETURN o.n * 10
+END FUNC
+
+FUNC main AS Integer
+  LET f AS FUNC(Tag) AS Integer = len
+  io::print(toString(len(Tag[4])) & toString(len(Other[5])) & toString(len("abc")) & toString(len([1, 2])) & toString(f(Tag[7])))
+  RETURN 0
+END FUNC

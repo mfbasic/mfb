@@ -397,7 +397,7 @@ impl<'a> Monomorphizer<'a> {
     ) -> Option<String> {
         // Built-in-named overrides are routed by `resolve_general_builtin_override`,
         // which enforces the gap-fill rule (the built-in wins for its own types).
-        if crate::codegen::builtins::general::is_overridable(name) {
+        if overridden_builtin(name).is_some() {
             return None;
         }
         let candidates = self.function_overloads.get(name)?;
@@ -506,7 +506,7 @@ impl<'a> Monomorphizer<'a> {
         // is imported (its package types compare as an imported call's do).
         let (display, imported, members): (String, bool, Vec<(String, ParameterType)>) =
             if let Some(candidates) = self.function_overloads.get(name) {
-                if crate::codegen::builtins::general::is_overridable(name) {
+                if overridden_builtin(name).is_some() {
                     return self.resolve_builtin_override_reference(name, expected, substitutions);
                 }
                 if candidates.len() <= 1 {
@@ -655,10 +655,15 @@ impl<'a> Monomorphizer<'a> {
         let ParameterType::Func(params, _, _) = &expected else {
             return None;
         };
-        if crate::codegen::builtins::resolve_call_return_type_with_kinds(name, params, false, self)
-            .is_some()
+        let builtin = overridden_builtin(name)?;
+        if crate::codegen::builtins::resolve_call_return_type_with_kinds(
+            builtin, params, false, self,
+        )
+        .is_some()
         {
-            return None;
+            // The built-in, by its own name: a file-scoped override's spelling is
+            // not the built-in's (bug-1040).
+            return (builtin != name).then(|| builtin.to_string());
         }
         let candidates = self.function_overloads.get(name)?.clone();
         let mut matching = Vec::new();
@@ -691,9 +696,7 @@ impl<'a> Monomorphizer<'a> {
         name: &str,
         arg_types: &[ParameterType],
     ) -> Option<String> {
-        if !crate::codegen::builtins::general::is_overridable(name) {
-            return None;
-        }
+        let builtin = overridden_builtin(name)?;
         // `name` is already gated to a general-overridable builtin above, so the
         // registry aggregate resolves it exactly as `general::resolve_call` did
         // (plan-72-BB). plan-106-A: through the TYPED entry (plan-104-C's
@@ -702,11 +705,14 @@ impl<'a> Monomorphizer<'a> {
         // that supports enums is authoritative for them here too, while a record
         // override keeps its gap-fill dispatch.
         if crate::codegen::builtins::resolve_call_return_type_with_kinds(
-            name, arg_types, false, self,
+            builtin, arg_types, false, self,
         )
         .is_some()
         {
-            return None;
+            // The built-in answers these types. A file-scoped override's call is
+            // spelled `#<hash>$len`; it goes to the built-in by the built-in's own
+            // name, exactly as a PUBLIC override's bare `len` does (bug-1040).
+            return (builtin != name).then(|| builtin.to_string());
         }
         let chosen = self
             .function_overloads
@@ -731,4 +737,14 @@ impl<'a> Monomorphizer<'a> {
         let candidates = self.function_overloads.get(callee)?;
         (candidates.len() == 1).then(|| candidates[0].params.clone())
     }
+}
+
+/// The overridable general built-in `name` overloads, read off the name its source
+/// declared (bug-1040). A file's `PRIVATE FUNC len` and every in-file call to it are
+/// spelled `#<hash>$len` (`ast::scope_privates`), an internal spelling: the built-in
+/// `len` is still a candidate for those calls and fills the gaps the override leaves,
+/// exactly as it does for a PUBLIC `len`. `None` when `name` overloads no built-in.
+fn overridden_builtin(name: &str) -> Option<&str> {
+    let declared = crate::internal_name::private_name_parts(name).map_or(name, |(_, plain)| plain);
+    crate::codegen::builtins::general::is_overridable(declared).then_some(declared)
 }
