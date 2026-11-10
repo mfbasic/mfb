@@ -171,6 +171,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
+| [ ]  | 1461   | LOW      | a call no member of a template-plus-plain overload set accepts reports `TYPE_CALL_ARGUMENT_MISMATCH` against the plain member only, never the set |
 
 ## Modules, visibility and entry point
 
