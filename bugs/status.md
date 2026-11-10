@@ -88,6 +88,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   (borrowed MATCH view, constructor form, TRAP expected type, STATE placement, overload no-match). B: 1127, 1306, 1450,
   924, 1040 (spec §18.4 timeouts everywhere, owner ruling; declared vs mangled names). 893 and 1123 (Windows halves)
   wait for box 206. Nothing else joins it. Agent numbers: A 1460-1469, B 1470-1479.
+  On main (gate: artifact-gate all 0 diffs, test-accept 1830 passed, man 1146 passed; 22 proven goldens). 1126
+  reversed the bug-1021 review per the owner (`T[]` defaults every field). 1127/1450 stay open for their Windows halves.
+  1470's inventory is planning/timeout.md (57 members).
 * Phase 23 (next): the rest of LOW in table order after 1040.
 * Later phases: the rest of MED, then LOW, in table order.
 
