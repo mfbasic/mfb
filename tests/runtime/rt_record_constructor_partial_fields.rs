@@ -179,9 +179,11 @@ fn undefaultable_unknown_and_positional_short_lists_are_still_refused() {
                 >= 2,
         "unknown field name and positional short list keep the arity error:\n{out}"
     );
+    // bug-1126 (owner ruling 2026-11-09): `Ck[]` is the by-field form with no names,
+    // so every field takes its default and it is not refused.
     assert!(
-        out.contains("Constructor `Ck` has 0 argument(s), expected 2."),
-        "`Ck[]` names no field: it is positional and keeps the arity error:\n{out}"
+        !out.contains("Constructor `Ck` has 0 argument(s)"),
+        "`Ck[]` is the all-defaults `Ck`, never an arity error:\n{out}"
     );
 }
 

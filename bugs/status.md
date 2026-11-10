@@ -164,7 +164,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1126   | LOW      | `Point[]` (all-defaults record constructor, documented by bug-1021) is rejected with `TYPE_CONSTRUCTOR_ARITY_MISMATCH` |
 
 ## Templates and overloads
 

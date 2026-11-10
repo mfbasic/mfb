@@ -330,14 +330,7 @@ pub(super) fn lower_constructor_args(
             .collect();
         return (args, Vec::new());
     };
-    // A by-field constructor names at least one field: `Ck[]` names none, so it is the
-    // zero-argument positional form and keeps its arity check (owner's rule covers a
-    // constructor that names SOME fields; coordinator review, bug-staging-24).
-    if !arguments.is_empty()
-        && arguments
-            .iter()
-            .all(|argument| matches!(argument, HirConstructorArg::Named { .. }))
-    {
+    if is_by_field(arguments) {
         // bug-1021: a by-field constructor may name SOME of the fields; each field it
         // leaves out takes its default — the value an uninitialized `MUT x AS T`
         // holds. A field with no default is refused at the constructor by the
@@ -442,6 +435,19 @@ fn omitted_field_default(
         type_: field.type_.clone(),
         loc: context.current_loc,
     }
+}
+
+/// Whether a constructor's arguments are the BY-FIELD form, which names any subset of
+/// the fields and gives the rest their defaults (bug-1021): every argument is named. An
+/// empty list names none, so `T[]` is the by-field form with no names and every field
+/// takes its default (owner ruling 2026-11-09, bug-1126) — for a record, a generic or
+/// imported record and a union-variant constructor alike. Any positional argument makes
+/// it the positional form, which needs every field. The one classification point:
+/// lowering and the shape pass both ask it.
+pub(in crate::ir) fn is_by_field(arguments: &[HirConstructorArg]) -> bool {
+    arguments
+        .iter()
+        .all(|argument| matches!(argument, HirConstructorArg::Named { .. }))
 }
 
 pub(super) fn constructor_arg_value(argument: &HirConstructorArg) -> &HirExpression {
