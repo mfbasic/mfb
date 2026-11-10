@@ -125,8 +125,8 @@ Measured (macOS aarch64):
   compile: TYPE_CALL_ARITY_MISMATCH / TYPE_CALL_ARGUMENT_MISMATCH; `poll(p, -1, ...)` reorder does not compile;
   `poll(p, 4294967346)` → `ready=FALSE waited=FALSE`).
 - GREEN: same command → 4 passed.
-- New fixtures `tests/rt-behavior/process/poll-timeout-forms` and `tests/syntax/process/poll_invalid`:
-  `bash scripts/test-accept.sh target/release/mfb /tmp/bs41b-accept poll_invalid poll-timeout-forms` → passed.
+- New fixtures `tests/rt-behavior/process/poll-timeout-forms` and `tests/syntax/process/process_poll_invalid`:
+  `bash scripts/test-accept.sh target/release/mfb /tmp/bs41b-accept process_poll_invalid poll-timeout-forms` → passed.
 - Windows NOT run (box 206 unreachable). `.ncode` read: `pollFrom` stores `from` (`rdx`) and `timeoutMs` (`r8`),
   then route → clamp → `GetTickCount64() + ms` or `i64::MAX`.
 
