@@ -93,7 +93,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   1470's inventory is planning/timeout.md (57 members).
   Full suite at 6545068b68 failed 2 syntax-corpus tests (a new fixture's leaf name collided; renamed at
   3151f99849). At 3151f99849 one rt_http_async_stream flake, filed as bug-1308 (15/15 alone).
-* Phase 23 (next): the rest of LOW in table order after 1040.
+* Phase 23 (next): 1308 first (the only full-suite failure on main), then the rest of LOW in table order after 1040.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
