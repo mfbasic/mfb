@@ -207,23 +207,23 @@ pub(crate) fn lower_process_poll_helper_posix(
     let done = format!("{symbol}_done");
 
     // `poll(p, timeoutMs)` / `pollFrom(p, from, timeoutMs)`: the timeout is last.
-    let mut instructions = vec![abi::move_register(&file, abi::return_register())];
+    let mut instructions = vec![abi::move_register(file, abi::return_register())];
     if with_from {
         instructions.extend([
-            abi::move_register(&from, abi::c_arg(1)),
-            abi::move_register(&ms, abi::c_arg(2)),
+            abi::move_register(from, abi::c_arg(1)),
+            abi::move_register(ms, abi::c_arg(2)),
         ]);
     } else {
-        instructions.push(abi::move_register(&ms, abi::c_arg(1)));
+        instructions.push(abi::move_register(ms, abi::c_arg(1)));
     }
     // spec §18.4: the omitted (sentinel) timeout is poll(2)'s `-1`, any other negative
     // is rejected, and a bound poll(2)'s `int` cannot hold is clamped (bug-1450).
-    instructions.extend(route_timeout(&ms, &n, &unbounded, &invalid));
-    instructions.extend(clamp_timeout_to_c_int(&ms, &n, &timeout_set));
+    instructions.extend(route_timeout(ms, n, &unbounded, &invalid));
+    instructions.extend(clamp_timeout_to_c_int(ms, n, &timeout_set));
     instructions.extend([
         abi::branch(&timeout_set),
         abi::label(&unbounded),
-        abi::bitwise_not(&ms, abi::ZERO),
+        abi::bitwise_not(ms, abi::ZERO),
         abi::label(&timeout_set),
         abi::load_u64(&n, &file, RESOURCE_OFFSET_CLOSED),
         abi::compare_immediate(&n, "0"),
