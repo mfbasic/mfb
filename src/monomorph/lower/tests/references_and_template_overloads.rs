@@ -365,6 +365,7 @@ fn an_imported_value_reference_matching_two_members_is_ambiguous() {
     let context = crate::monomorph::FunctionContext {
         locals: std::collections::HashMap::new(),
         enclosing_return: None,
+        recover_expected: None,
         bound: std::collections::HashSet::new(),
     };
     let no_substitutions = std::collections::HashMap::new();

@@ -1,0 +1,29 @@
+' bug-1032 (owner decision 2026-11-09): a STATE clause is legal only on a resource.
+' Each misplaced clause gets one TYPE_STATE_REQUIRES_RESOURCE at its declaration and
+' nothing else: a template parameter `T` (never a resource, however it is called,
+' and reported once however many times it is instantiated), and every LET or MUT
+' binding, top-level or local, whatever its type.
+IMPORT io
+IMPORT fs
+
+TYPE Cur
+  n AS Integer
+END TYPE
+
+LET top AS Integer STATE Cur = 3          ' BAD: a LET
+MUT topm STATE Cur = 4                    ' BAD: a MUT (unannotated)
+
+FUNC gen OF T(x AS T STATE Cur) AS Integer ' BAD: T is not a resource (reported once)
+  RETURN 1
+END FUNC
+
+FUNC main AS Integer
+  LET a AS Integer STATE Cur = 1          ' BAD: a LET
+  MUT b AS Integer STATE Cur = 2          ' BAD: a MUT
+  RES f AS fs::File STATE Cur = fs::createTempFile()
+  LET g AS fs::File STATE Cur = f         ' BAD: a LET (and a resource needs RES)
+  io::print(toString(a + b + top + topm))
+  io::print(toString(gen(f)))
+  io::print(toString(gen(5)))
+  RETURN 0
+END FUNC

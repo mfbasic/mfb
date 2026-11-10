@@ -239,6 +239,7 @@ impl<'a> Walker<'a> {
             argument_expectations: HashMap::new(),
             refused_predicates: HashSet::new(),
             state_dropped: HashSet::new(),
+            reported_stray_states: HashSet::new(),
             builtin_record_owner,
             current_file_internal: false,
             current_own_imports: HashSet::new(),
@@ -535,9 +536,18 @@ impl<'a> Walker<'a> {
         for item in &file.items {
             match item {
                 HirItem::Binding(binding) => {
-                    // A top-level binding's `STATE` clause rides in its lowered
-                    // type (bug-1030), so both clause rules are `ir::verify`'s
-                    // (`check_state_clauses`), as for a local binding.
+                    // A top-level `RES` binding's `STATE` clause rides in its
+                    // lowered type (bug-1030), so both clause rules are
+                    // `ir::verify`'s (`check_state_clauses`), as for a local
+                    // binding; a `LET`/`MUT` one was moved aside (bug-1032).
+                    self.check_stray_binding_state(StrayBinding {
+                        mutable: binding.mutable,
+                        resource: binding.resource,
+                        name: &binding.name,
+                        state: binding.state_type.as_ref(),
+                        stray: binding.stray_state.as_ref(),
+                        line: binding.line,
+                    });
                     if let Some(value) = &binding.value {
                         let locals = HashMap::new();
                         self.current_line = binding.line;
@@ -580,19 +590,31 @@ impl<'a> Walker<'a> {
     /// use and `TYPE_STATE_MISMATCH` at each call, and nothing at the clause.
     /// So the IR `ir::verify` reads does not carry it, and this is the one place
     /// that can still name it. (`ir::verify` keeps the same rule for the
-    /// positions lowering does not erase — a binding, local or top-level, a
-    /// field, an element, a thread plane, a native declaration — and for
-    /// decoded package IR.)
+    /// positions lowering does not erase — a `RES` binding, local or top-level,
+    /// a field, an element, a thread plane, a native declaration — and for
+    /// decoded package IR. A `LET`/`MUT` binding's clause is this pass's too,
+    /// `check_stray_binding_state`.)
     ///
     /// The clause's own type is not examined (`TYPE_STATE_INVALID`): with no
     /// resource to attach to, there is no payload to be the wrong kind of.
+    ///
+    /// `slot` names the declaration's position (a parameter's name, or the
+    /// return): every instantiation of a template FUNC carries its declaration's
+    /// clause under its own mangled name, and the clause is reported once.
     fn check_stray_state(
         &mut self,
         subject: &str,
+        slot: &str,
         host: &ParameterType,
         state: &ParameterType,
         line: usize,
     ) {
+        if !self
+            .reported_stray_states
+            .insert((self.file.clone(), line, slot.to_string()))
+        {
+            return;
+        }
         self.emit(
             "TYPE_STATE_REQUIRES_RESOURCE",
             format!(
@@ -602,14 +624,32 @@ impl<'a> Walker<'a> {
         );
     }
 
+    /// TYPE_STATE_REQUIRES_RESOURCE, the binding form (bug-1032): a `STATE` clause
+    /// on a `LET`/`MUT` binding, whatever its type — moved aside to `stray`, or
+    /// still in `state` when the bound type is a resource
+    /// (`hir::resource_params`'s `take_stray_binding_state`).
+    pub(super) fn check_stray_binding_state(&mut self, binding: StrayBinding<'_>) {
+        if binding.resource {
+            return;
+        }
+        let Some(state) = binding.stray.or(binding.state) else {
+            return;
+        };
+        let keyword = if binding.mutable { "MUT" } else { "LET" };
+        self.emit(
+            "TYPE_STATE_REQUIRES_RESOURCE",
+            format!(
+                "`{keyword} {}` attaches `STATE {state}`, but a STATE clause belongs only on a resource binding (`RES`), never on a LET or MUT; bind a resource with `RES`, or remove the STATE clause.",
+                binding.name
+            ),
+            binding.line,
+        );
+    }
+
     pub(super) fn check_stray_param_state(&mut self, param: &crate::hir::HirParam, line: usize) {
-        if let Some(state) = &param.stray_state {
-            self.check_stray_state(
-                &format!("Parameter `{}`", param.name),
-                &param.type_,
-                state,
-                line,
-            );
+        if let (Some(state), Some(host)) = (&param.stray_state, &param.stray_host) {
+            let subject = format!("Parameter `{}`", param.name);
+            self.check_stray_state(&subject, &param.name, host, state, line);
         }
     }
 
@@ -619,10 +659,13 @@ impl<'a> Walker<'a> {
         let mut locals = HashMap::new();
         // TYPE_STATE_REQUIRES_RESOURCE, the return and parameter forms (see
         // `check_stray_state`).
-        if let Some(state) = &function.return_stray_state {
+        if let (Some(state), Some(host)) =
+            (&function.return_stray_state, &function.return_stray_host)
+        {
             self.check_stray_state(
                 &format!("FUNC `{}` return", function.name),
-                &function.returns,
+                "RETURN",
+                host,
                 state,
                 function.line,
             );
@@ -724,4 +767,16 @@ impl<'a> Walker<'a> {
             }
         }
     }
+}
+
+/// The facts of a `LET`/`MUT`/`RES` binding that
+/// [`Walker::check_stray_binding_state`] reads: local and top-level bindings
+/// alike.
+pub(super) struct StrayBinding<'a> {
+    pub(super) mutable: bool,
+    pub(super) resource: bool,
+    pub(super) name: &'a str,
+    pub(super) state: Option<&'a ParameterType>,
+    pub(super) stray: Option<&'a ParameterType>,
+    pub(super) line: usize,
 }

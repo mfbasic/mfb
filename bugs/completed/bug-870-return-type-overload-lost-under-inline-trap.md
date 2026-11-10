@@ -5,8 +5,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/encoding/utf8encode-return-overload-inline-trap-rt (to add)
+Status: Fixed (bug-staging-41, agent A)
+Regression Test: tests/rt-behavior/encoding/utf8encode-return-overload-inline-trap-rt;
+tests/syntax/encoding/func_encoding_utf8Encode_trap_ambiguous_invalid (the non-goal)
 
 ## Cause (coordinator, bug-staging-41)
 
@@ -78,3 +79,35 @@ monomorphizer's LET/assign expected-type path for the inline-TRAP node kind.
 ## Blast Radius
 
 - Every registry member with return-type overloads, under inline TRAP. Also check `MUT x AS T = … TRAP` and `x = … TRAP` assignment forms.
+
+## Fix (bug-staging-41, agent A)
+
+### The rule restored
+
+An inline `TRAP` has the type of the expression it guards, and its `RECOVER` value must have that type too. The
+monomorphizer's `lower_expression` (`src/monomorph/lower/body.rs`), the one function that pushes an expected type into
+a subexpression, now forwards its `expected_type` through the `HirExpression::Trapped` arm to the guarded expression
+(it passed `None`) and records it on the handler's context (`FunctionContext::recover_expected`, new), which the
+`HirStatement::Recover` arm uses as its value's expected type (it passed `None`). Every position that supplies an
+expected type (`LET`/`MUT … AS T`, assignment, `RETURN`, argument slot, …) therefore reaches through the wrapper; no
+callee, overload kind or statement shape is named. Deleted: the two hard-coded `None`s.
+
+### Measured
+
+- RED: `test-accept.sh /tmp/main-dbg-target/release/mfb … utf8encode-return-overload-inline-trap-rt` — 8
+  `TYPE_OVERLOAD_AMBIGUOUS` (LET, MUT, assignment, each guarded call and each RECOVER call; a user return-type
+  overload `pick` too).
+- GREEN: the fixture prints `65`, `B`, `CD`, `7`, `9` (the two `pick(-n)` calls fail, so `RECOVER pick(7)` /
+  `RECOVER pick(9)` run and are selected as `Integer`). The unannotated `LET x = encoding::utf8Encode("hi") TRAP(e)
+  RECOVER encoding::utf8Encode("")` stays `TYPE_OVERLOAD_AMBIGUOUS` on both lines (new syntax fixture).
+  `scripts/test-fast.sh --accept utf8encode-return-overload-inline-trap-rt --accept
+  func_encoding_utf8Encode_trap_ambiguous_invalid`: ok.
+
+### Goldens expected to move
+
+None (measured): `mfb build -q -ir` of every one of the 325 projects under `tests/ examples/ packages/ benchmark/`
+whose sources contain `TRAP(`, with the compiler before this fix (HEAD + bug-1440) and after, compared `.ir` and the
+build log: only the new rt fixture differs (it did not build before).
+
+Spec: `architecture monomorphization` (expected-type table, new inline-TRAP row) and `language functions`
+(overloading paragraph).

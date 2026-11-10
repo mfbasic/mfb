@@ -1,0 +1,38 @@
+' bug-836: a call that no member of a project overload set accepts is
+' TYPE_OVERLOAD_NO_MATCH, naming the call's argument types and every member, never
+' "is not a top-level function". The two triggers the spec names: a defaulted
+' parameter left out inside an overload set, and an integer literal where the only
+' numeric member takes `Byte` (no literal coercion); plus a member with no result
+' and a call with no arguments.
+IMPORT io
+
+FUNC f(x AS Integer, y AS Integer = 1) AS Integer
+  RETURN 1
+END FUNC
+
+FUNC f(x AS String) AS Integer
+  RETURN 2
+END FUNC
+
+FUNC g(x AS Byte) AS Integer
+  RETURN 1
+END FUNC
+
+FUNC g(x AS String) AS Integer
+  RETURN 2
+END FUNC
+
+FUNC say(x AS Integer) AS Nothing
+  io::print("i")
+END FUNC
+
+FUNC say(x AS String) AS Nothing
+  io::print("s")
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(toString(f(1)))
+  io::print(toString(g(1)))
+  say(1.5)
+  say()
+END FUNC

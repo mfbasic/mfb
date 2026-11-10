@@ -1,0 +1,43 @@
+' bug-870: an inline TRAP has the type of the expression it guards, and its RECOVER
+' value must have that type too, so the expected type of an annotated LET, a MUT and a
+' plain assignment flows through the TRAP to the guarded call and to RECOVER. Each
+' call below is a return-type overload, selected only by that expected type.
+IMPORT io
+IMPORT encoding
+IMPORT collections
+
+FUNC pick(n AS Integer) AS Integer
+  IF n < 0 THEN
+    FAIL error(1, "negative")
+  END IF
+  RETURN n
+END FUNC
+
+FUNC pick(n AS Integer) AS String
+  RETURN "wrong"
+END FUNC
+
+FUNC main AS Integer
+  LET a AS List OF Integer = encoding::utf8Encode("A") TRAP(e)
+    RECOVER []
+  END TRAP
+  io::print(toString(collections::get(a, 0)))
+  MUT b AS List OF Byte = encoding::utf8Encode("B") TRAP(e)
+    RECOVER encoding::utf8Encode("x")
+  END TRAP
+  io::print(toString(b))
+  b = encoding::utf8Encode("CD") TRAP(e)
+    RECOVER encoding::utf8Encode("y")
+  END TRAP
+  io::print(toString(b))
+  LET k AS Integer = pick(-1) TRAP(e)
+    RECOVER pick(7)
+  END TRAP
+  io::print(toString(k))
+  MUT m AS Integer = 0
+  m = pick(-2) TRAP(e)
+    RECOVER pick(9)
+  END TRAP
+  io::print(toString(m))
+  RETURN 0
+END FUNC

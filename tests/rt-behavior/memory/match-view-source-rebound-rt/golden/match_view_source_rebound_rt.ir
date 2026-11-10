@@ -1,0 +1,215 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "match_view_source_rebound_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 8,
+    "visibility": "public",
+    "name": "Cons",
+    "fields": [
+    { "visibility": null, "line": 9, "name": "v", "type": "Integer" },
+    { "visibility": null, "line": 10, "name": "name", "type": "String" },
+    { "visibility": null, "line": 11, "name": "rest", "type": "Lst" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 14,
+    "visibility": "public",
+    "name": "Nil",
+    "fields": [
+    { "visibility": null, "line": 15, "name": "z", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 18,
+    "visibility": "public",
+    "name": "Lst",
+    "includes": [],
+    "variants": [
+    {
+      "name": "Cons",
+      "line": 19,
+      "fields": [
+      { "visibility": null, "line": 9, "name": "v", "type": "Integer" },
+      { "visibility": null, "line": 10, "name": "name", "type": "String" },
+      { "visibility": null, "line": 11, "name": "rest", "type": "Lst" }
+      ]
+    },
+    {
+      "name": "Nil",
+      "line": 20,
+      "fields": [
+      { "visibility": null, "line": 15, "name": "z", "type": "Integer" }
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "build",
+    "line": 23,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "n", "line": 23, "type": "Integer", "default": null }
+    ],
+    "returns": "Lst",
+    "body": [
+    { "op": "bind", "line": 24, "mutable": true, "name": "l", "type": "Lst", "value": { "kind": "unionWrap", "union": "Lst", "member": "Nil", "value": { "kind": "constructor", "type": "Nil", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] } } },
+    { "op": "bind", "line": 25, "mutable": false, "name": "$for_end1", "type": "Integer", "value": { "kind": "local", "name": "n" } },
+    { "op": "bind", "line": 25, "mutable": false, "name": "$for_step2", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 25,
+      "name": "$for_iter0",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "1" },
+      "end": { "kind": "local", "name": "$for_end1" },
+      "step": { "kind": "local", "name": "$for_step2" },
+      "body": [
+      { "op": "bind", "line": 25, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter0" } },
+      { "op": "assign", "line": 26, "name": "l", "value": { "kind": "unionWrap", "union": "Lst", "member": "Cons", "value": { "kind": "constructor", "type": "Cons", "args": [{ "kind": "local", "name": "i" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "node-" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "i" }] } }, "right": { "kind": "const", "type": "String", "value": "-padding-padding-padding" } }, { "kind": "local", "name": "l" }] } } }
+      ]
+    },
+    { "op": "return", "line": 28, "value": { "kind": "local", "name": "l" } }
+    ]
+  },
+  {
+    "name": "staleLoop",
+    "line": 31,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "l", "line": 31, "type": "Lst", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 32, "mutable": true, "name": "cur", "type": "Lst", "value": { "kind": "local", "name": "l" } },
+    { "op": "bind", "line": 33, "mutable": true, "name": "t", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 34, "mutable": true, "name": "going", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+    {
+      "op": "while",
+      "line": 35,
+      "loop": "while",
+      "condition": { "kind": "local", "name": "going" },
+      "body": [
+      { "op": "bind", "line": 36, "mutable": false, "name": "$match3", "type": "Lst", "value": { "kind": "local", "name": "cur" } },
+      {
+        "op": "match",
+        "line": 36,
+        "value": { "kind": "local", "name": "$match3" },
+        "cases": [
+        {
+          "line": 37,
+          "pattern": { "kind": "value", "value": { "kind": "local", "name": "Cons" } },
+          "guard": null,
+          "body": [
+          { "op": "bind", "line": 37, "mutable": false, "name": "c", "type": "Cons", "value": { "kind": "unionExtract", "type": "Cons", "value": { "kind": "local", "name": "$match3" } } },
+          { "op": "assign", "line": 38, "name": "cur", "value": { "kind": "memberAccess", "type": "Lst", "target": { "kind": "local", "name": "c" }, "member": "rest" } },
+          { "op": "bind", "line": 39, "mutable": false, "name": "junk", "type": "Lst", "value": { "kind": "call", "type": "Lst", "target": "build", "args": [{ "kind": "const", "type": "Integer", "value": "2" }] } },
+          { "op": "assign", "line": 40, "name": "t", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "t" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "c" }, "member": "v" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "c" }, "member": "name" } }, "right": { "kind": "const", "type": "String", "value": ";" } } }
+          ]
+        },
+        {
+          "line": 41,
+          "pattern": { "kind": "value", "value": { "kind": "local", "name": "Nil" } },
+          "guard": null,
+          "body": [
+          { "op": "bind", "line": 41, "mutable": false, "name": "z", "type": "Nil", "value": { "kind": "unionExtract", "type": "Nil", "value": { "kind": "local", "name": "$match3" } } },
+          { "op": "assign", "line": 42, "name": "going", "value": { "kind": "const", "type": "Boolean", "value": "false" } }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 45, "value": { "kind": "local", "name": "t" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 48,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "eval", "line": 49, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "staleLoop", "args": [{ "kind": "call", "type": "Lst", "target": "build", "args": [{ "kind": "const", "type": "Integer", "value": "3" }] }] }] } },
+    { "op": "return", "line": 50, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

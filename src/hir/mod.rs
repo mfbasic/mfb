@@ -226,6 +226,7 @@ fn elaborate_binding(binding: &crate::ast::TopLevelBinding) -> HirTopLevelBindin
         mutable: binding.mutable,
         resource: binding.resource,
         state_type: parse_optional_state(&binding.state_type, no_vars),
+        stray_state: None,
         name: binding.name.clone(),
         type_: parse_optional_type(&binding.type_name, no_vars),
         explicit_type: binding.type_name.is_some(),
@@ -296,6 +297,7 @@ fn elaborate_function(function: &crate::ast::Function) -> HirFunction {
         return_resource: function.return_resource,
         return_state_type: parse_optional_state(&function.return_state_type, type_params),
         return_stray_state: None,
+        return_stray_host: None,
         body: function
             .body
             .iter()
@@ -331,6 +333,7 @@ fn elaborate_param(param: &crate::ast::Param, type_params: &[String]) -> HirPara
         resource: false,
         state_type: parse_optional_state(&param.state_type, type_params),
         stray_state: None,
+        stray_host: None,
         default: param
             .default
             .as_ref()
@@ -354,6 +357,7 @@ fn elaborate_statement(statement: &crate::ast::Statement, type_params: &[String]
             mutable: *mutable,
             resource: *resource,
             state_type: parse_optional_state(state_type, type_params),
+            stray_state: None,
             name: name.clone(),
             type_: parse_optional_type(type_name, type_params),
             explicit_type: type_name.is_some(),

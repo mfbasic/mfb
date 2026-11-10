@@ -27,6 +27,7 @@ impl<'a> Monomorphizer<'a> {
                 mutable,
                 resource,
                 state_type,
+                stray_state,
                 name,
                 type_,
                 explicit_type,
@@ -78,6 +79,7 @@ impl<'a> Monomorphizer<'a> {
                     mutable: *mutable,
                     resource: *resource,
                     state_type: lowered_state,
+                    stray_state: stray_state.clone(),
                     name: name.clone(),
                     type_: lowered_type.unwrap_or(ParameterType::Unknown),
                     explicit_type: *explicit_type,
@@ -114,9 +116,12 @@ impl<'a> Monomorphizer<'a> {
             },
             HirStatement::Propagate { line } => HirStatement::Propagate { line: *line },
             HirStatement::Recover { value, line } => HirStatement::Recover {
-                value: value
-                    .as_ref()
-                    .map(|value| self.lower_expression(value, substitutions, context, None, *line)),
+                // An inline `TRAP` has the type of the expression it guards, and its
+                // `RECOVER` value must have that type too (bug-870).
+                value: value.as_ref().map(|value| {
+                    let expected = context.recover_expected.clone();
+                    self.lower_expression(value, substitutions, context, expected.as_ref(), *line)
+                }),
                 line: *line,
             },
             HirStatement::Assign { name, value, line } => {
@@ -807,9 +812,18 @@ impl<'a> Monomorphizer<'a> {
                 handler,
                 line: trap_line,
             } => {
-                let lowered_expression =
-                    Box::new(self.lower_expression(expression, substitutions, context, None, line));
+                // An inline `TRAP` has the type of the expression it guards, and its
+                // `RECOVER` value must have that type too: the expected type flows
+                // through the wrapper to both (bug-870).
+                let lowered_expression = Box::new(self.lower_expression(
+                    expression,
+                    substitutions,
+                    context,
+                    expected_type,
+                    line,
+                ));
                 let mut handler_context = context.clone();
+                handler_context.recover_expected = expected_type.cloned();
                 handler_context.bound.insert(binding.clone());
                 handler_context
                     .locals

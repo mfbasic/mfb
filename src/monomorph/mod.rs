@@ -194,6 +194,11 @@ struct FunctionContext {
     /// the expected (contextual) type for a `RETURN` operand so a return-type
     /// overload set resolves there (plan-01-overload.md §F.2).
     enclosing_return: Option<ParameterType>,
+    /// The type of the inline `TRAP` whose handler is being lowered: the type of the
+    /// expression it guards, which is the expected type of its `RECOVER` value (bug-870).
+    /// `None` outside an inline handler, or when the guarded expression has no expected
+    /// type.
+    recover_expected: Option<ParameterType>,
     /// Every name a local binding introduces in this scope — parameters, `LET`/
     /// `MUT`, loop variables, `CASE` and `TRAP` bindings, lambda parameters —
     /// whether or not `locals` could type it. A local shadows a top-level

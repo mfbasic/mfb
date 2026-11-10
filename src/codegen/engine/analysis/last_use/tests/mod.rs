@@ -442,15 +442,22 @@ fn collect_last_use_moves_views_of_a_match_scrutinee() {
     let sites = collect_last_use_moves(f, &model);
     let views = ops(f, &binds_from_local("cur"));
     assert_eq!(views.len(), 1, "sumChainOpen binds one scrutinee view");
+    // bug-1440: `l.v` is read after `cur = l.rest` rebinds the source, so a borrowed
+    // view would read the dropped old `cur`; the view owns (its bind copies) instead.
     assert!(
-        sites.is_borrow(op_key(views[0])),
-        "a live source makes the view borrow"
+        !sites.is_borrow(op_key(views[0])),
+        "a view read after its source is rebound may not borrow"
+    );
+    assert!(
+        !sites.is_last_use(op_key(views[0]), &local("cur")),
+        "a live source is copied, not moved"
     );
     let steps = ops(f, &assigns_field("cur", "l", "rest"));
     assert_eq!(steps.len(), 1);
-    assert!(
-        !sites.is_last_use(op_key(steps[0]), &member("l", "rest")),
-        "a borrowed view's alias never moves"
+    assert_ne!(
+        sites.charged(op_key(steps[0]), &member("l", "rest")),
+        Some(&member("cur", "rest")),
+        "the step never takes the tail out of the old cur the alias still reads"
     );
 }
 
@@ -841,12 +848,21 @@ fn collect_last_use_moves_a_self_narrowing_step_through_a_borrowed_view() {
         "the step moves the tail out of the old cur"
     );
 
+    // bug-1440: `c.v` is read after the step rebinds `cur`, so the view may not borrow
+    // the old value; it owns a copy, and the step takes the tail out of that copy.
     let f = function(&module, "walkReadAfter");
     let sites = collect_last_use_moves(f, &model);
+    let views = ops(f, &binds_from_local("cur"));
+    assert_eq!(views.len(), 1, "walkReadAfter binds one scrutinee view");
+    assert!(
+        !sites.is_borrow(op_key(views[0])),
+        "a variant binding read after the step may not borrow the old value"
+    );
     let steps = ops(f, &assigns_field("cur", "c", "rest"));
     assert_eq!(steps.len(), 1);
-    assert!(
-        !sites.is_last_use(op_key(steps[0]), &member("c", "rest")),
-        "a variant binding read after the step still points into the old value"
+    assert_ne!(
+        sites.charged(op_key(steps[0]), &member("c", "rest")),
+        Some(&member("cur", "rest")),
+        "the step never takes the tail out of the old cur the binding still reads"
     );
 }
