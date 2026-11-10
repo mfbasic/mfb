@@ -81,7 +81,7 @@ pub(crate) fn lower_tls_poll_macos(
         // Reject a genuine negative timeout (the unbounded sentinel is allowed).
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
     ]);
-    ins.extend(route_timeout(&v9, &v10, &skip_neg, &invalid));
+    ins.extend(route_timeout(v9, v10, &skip_neg, &invalid));
     ins.extend([
         abi::label(&skip_neg),
         // Fast path: undelivered buffered plaintext already present → readable now.

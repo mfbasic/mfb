@@ -103,14 +103,14 @@ pub(crate) fn lower_tls_connect_macos(
         // at the deadline block); `0`/`> 0` pass through.
         let ts_ok = format!("{symbol}_ts_ok");
         let ts_store = format!("{symbol}_ts_clamped");
-        ins.extend([abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT)]);
-        ins.extend(route_timeout(&v9, &v10, &ts_ok, &conn_invalid));
+        ins.extend([abi::load_u64(v9, abi::stack_pointer(), TIMEOUT)]);
+        ins.extend(route_timeout(v9, v10, &ts_ok, &conn_invalid));
         ins.extend([
             // Clamp `> 0` to INT_MAX and store it back so `ms * 1e6` cannot overflow
             // and every backend treats a huge timeout identically (bounded at INT_MAX
             // ms), matching net and the poll-based backends. Sentinel skips this.
         ]);
-        ins.extend(clamp_timeout_to_c_int(&v9, &v10, &ts_store));
+        ins.extend(clamp_timeout_to_c_int(v9, v10, &ts_store));
         ins.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT),

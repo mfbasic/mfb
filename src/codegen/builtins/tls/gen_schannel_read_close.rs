@@ -649,8 +649,8 @@ pub(crate) fn lower_tls_poll(
         // x0 stays live for the fd load below.
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
     ]);
-    ins.extend(route_timeout(&v9, &v10, &poll_infinite, &invalid));
-    ins.extend(clamp_timeout_to_c_int(&v9, &v10, &timeout_ok));
+    ins.extend(route_timeout(v9, v10, &poll_infinite, &invalid));
+    ins.extend(clamp_timeout_to_c_int(v9, v10, &timeout_ok));
     ins.extend([
         abi::branch(&timeout_ok),
         abi::label(&poll_infinite),

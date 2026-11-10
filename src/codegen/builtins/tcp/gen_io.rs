@@ -157,12 +157,12 @@ pub(crate) fn lower_net_accept_helper(
         abi::store_u64(abi::ZERO, abi::stack_pointer(), RESTORE_FLAGS_OFFSET),
         abi::load_u64(&v10, abi::stack_pointer(), TIMEOUT_OFFSET),
     ]);
-    instructions.extend(route_timeout(&v10, &v11, &accept_retry, &accept_invalid));
+    instructions.extend(route_timeout(v10, v11, &accept_retry, &accept_invalid));
     instructions.extend([
         // Clamp a too-large timeout to INT_MAX for the poll below, then continue on
         // the bounded path (0 → an immediate, non-blocking poll).
     ]);
-    instructions.extend(clamp_timeout_to_c_int(&v10, &v11, &accept_ts_ok));
+    instructions.extend(clamp_timeout_to_c_int(v10, v11, &accept_ts_ok));
     instructions.extend([
         abi::label(&accept_ts_ok),
         abi::store_u64(&v10, abi::stack_pointer(), TIMEOUT_OFFSET),

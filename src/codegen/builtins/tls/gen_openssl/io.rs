@@ -416,8 +416,8 @@ pub(crate) fn lower_tls_poll_openssl(
         // >0→clamp INT_MAX. Store the effective value back.
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
     ]);
-    instructions.extend(route_timeout(&v9, &v10, &poll_infinite, &invalid));
-    instructions.extend(clamp_timeout_to_c_int(&v9, &v10, &timeout_ok));
+    instructions.extend(route_timeout(v9, v10, &poll_infinite, &invalid));
+    instructions.extend(clamp_timeout_to_c_int(v9, v10, &timeout_ok));
     instructions.extend([
         abi::branch(&timeout_ok),
         abi::label(&poll_infinite),

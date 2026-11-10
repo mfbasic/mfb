@@ -112,13 +112,13 @@ pub(crate) fn lower_tls_accept_openssl(
         // `> 0` => poll(POLLIN, timeoutMs); a negative (non-sentinel) => invalid.
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
     ]);
-    instructions.extend(route_timeout(&v9, &v10, &no_timeout, &accept_invalid));
+    instructions.extend(route_timeout(v9, v10, &no_timeout, &accept_invalid));
     instructions.extend([
         // Clamp `> 0` to INT_MAX and store it back — poll() takes a C `int`, so a
         // value with bit 31 set would be read as a block-forever timeout (bug-239);
         // net clamps identically. The sentinel skips this (branch_eq above).
     ]);
-    instructions.extend(clamp_timeout_to_c_int(&v9, &v10, &accept_ts_store));
+    instructions.extend(clamp_timeout_to_c_int(v9, v10, &accept_ts_store));
     instructions.extend([
         abi::label(&accept_ts_store),
         abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),

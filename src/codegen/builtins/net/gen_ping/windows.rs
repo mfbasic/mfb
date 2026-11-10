@@ -208,7 +208,7 @@ pub(super) fn lower_ping_windows(
         abi::branch_gt(&invalid),
         abi::load_u64(&v9, abi::stack_pointer(), W_TIMEOUT),
     ]);
-    instructions.extend(route_timeout(&v9, &v10, &timeout_ok, &invalid));
+    instructions.extend(route_timeout(v9, v10, &timeout_ok, &invalid));
     instructions.extend([
         abi::label(&timeout_ok),
         abi::store_u64(abi::ZERO, abi::stack_pointer(), W_RES),

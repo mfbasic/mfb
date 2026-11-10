@@ -64,7 +64,7 @@ pub(crate) fn thread_queue_write_helper(
     // form and is accepted (the wait below tells it apart); any OTHER negative value
     // is `ErrInvalidArgument`.
     ctx.instructions
-        .extend(route_timeout(abi::c_arg(2), &r.v9, &timeout_ok, &invalid));
+        .extend(route_timeout(abi::c_arg(2), r.v9, &timeout_ok, &invalid));
     ctx.instructions.push(abi::label(&timeout_ok));
     if !parent_send {
         // Re-establish the current-thread register `x20` from the worker's own control
@@ -338,7 +338,7 @@ pub(crate) fn thread_queue_read_helper(
     // real timeout (0 = poll, N = wait N ms). Any other negative value is rejected
     // with `ErrInvalidArgument`.
     ctx.instructions
-        .extend(route_timeout(abi::c_arg(1), &r.v9, &timeout_ok, &invalid));
+        .extend(route_timeout(abi::c_arg(1), r.v9, &timeout_ok, &invalid));
     ctx.instructions.push(abi::label(&timeout_ok));
     emit_thread_deadline(&mut ctx, r, TIMEOUT_OFFSET, TIMESPEC_OFFSET)?;
     emit_block_lock(&mut ctx, HANDLE_OFFSET)?;

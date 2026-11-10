@@ -51,14 +51,14 @@ pub(crate) fn lower_net_poll_helper(
     // plan-73-C: an OMITTED timeout is padded with the unbounded sentinel
     // (i64::MIN) → block until readable, i.e. poll() with a -1 timeout. Any
     // other negative value is rejected; a non-negative value is clamped below.
-    instructions.extend(route_timeout(abi::c_arg(1), &v13, &poll_infinite, &invalid));
+    instructions.extend(route_timeout(abi::c_arg(1), v13, &poll_infinite, &invalid));
     instructions.extend([
         abi::move_register(&v12, abi::c_arg(1)),
         // Clamp timeoutMs to INT_MAX: poll() takes a C `int`, so a 64-bit value
         // with bit 31 set would be read as a negative timeout (block forever)
         // instead of a long wait (bug-239). Negatives were already rejected above.
     ]);
-    instructions.extend(clamp_timeout_to_c_int(&v12, &v13, &timeout_ok));
+    instructions.extend(clamp_timeout_to_c_int(v12, v13, &timeout_ok));
     instructions.extend([
         abi::branch(&timeout_ok),
         // Unbounded (omit) form: -1 makes poll() block until the socket is readable.
@@ -231,9 +231,9 @@ pub(crate) fn lower_net_poll_list_helper(
     let v15 = vregs.next();
 
     // --- Normalize the timeout (identical policy to the scalar helper) ---
-    instructions.extend(route_timeout(abi::c_arg(1), &v13, &poll_infinite, &invalid));
-    instructions.extend([abi::move_register(&v12, abi::c_arg(1))]);
-    instructions.extend(clamp_timeout_to_c_int(&v12, &v13, &timeout_ok));
+    instructions.extend(route_timeout(abi::c_arg(1), v13, &poll_infinite, &invalid));
+    instructions.extend([abi::move_register(v12, abi::c_arg(1))]);
+    instructions.extend(clamp_timeout_to_c_int(v12, v13, &timeout_ok));
     instructions.extend([
         abi::branch(&timeout_ok),
         abi::label(&poll_infinite),

@@ -43,12 +43,7 @@ pub(crate) fn lower_tls_set_timeout_macos(
         // convention `net`/`tcp` enforce in their setsockopt path.
         abi::move_register(&v10, abi::c_arg(1)),
     ]);
-    ins.extend(route_timeout(
-        &v10,
-        &v9,
-        &format!("{symbol}_ts_ok"),
-        &invalid,
-    ));
+    ins.extend(route_timeout(v10, v9, &format!("{symbol}_ts_ok"), &invalid));
     ins.extend([
         abi::label(&format!("{symbol}_ts_ok")),
         abi::load_u64(&v9, abi::return_register(), REC_CLOSED),

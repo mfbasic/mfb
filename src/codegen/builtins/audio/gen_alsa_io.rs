@@ -296,7 +296,7 @@ pub(crate) fn lower_read(
             abi::compare_immediate(&v9, "0"),
             abi::branch_lt(&invalid),
         ]);
-        instructions.extend(clamp_timeout_to_c_int(&v9, &v11, &timeout_clamped));
+        instructions.extend(clamp_timeout_to_c_int(v9, v11, &timeout_clamped));
         instructions.extend([
             abi::label(&timeout_clamped),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFF),
@@ -850,7 +850,7 @@ pub(crate) fn lower_query(
                 abi::compare_immediate(&v9, "0"),
                 abi::branch_lt(&invalid),
             ]);
-            instructions.extend(clamp_timeout_to_c_int(&v9, &v11, &timeout_clamped));
+            instructions.extend(clamp_timeout_to_c_int(v9, v11, &timeout_clamped));
             instructions.extend([
                 abi::label(&timeout_clamped),
                 abi::store_u64(&v9, abi::stack_pointer(), FRAMES_OFF),

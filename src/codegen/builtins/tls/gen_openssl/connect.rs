@@ -114,8 +114,8 @@ pub(crate) fn lower_tls_connect_openssl(
         // handshake below); `0`/`> 0` pass through.
         let ts_ok = format!("{symbol}_ts_ok");
         let ts_store = format!("{symbol}_ts_clamped");
-        instructions.extend([abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET)]);
-        instructions.extend(route_timeout(&v9, &v10, &ts_ok, &connect_invalid));
+        instructions.extend([abi::load_u64(v9, abi::stack_pointer(), TIMEOUT_OFFSET)]);
+        instructions.extend(route_timeout(v9, v10, &ts_ok, &connect_invalid));
         instructions.extend([
             // Clamp `> 0` to INT_MAX and store it back: poll() and the handshake
             // SO_*TIMEO take a bounded C `int`, so a value with bit 31 set would be
@@ -123,7 +123,7 @@ pub(crate) fn lower_tls_connect_openssl(
             // same way (net/poll.rs); tls was missing it. The sentinel skips this
             // (branch_eq above) and stays in the slot as the block form.
         ]);
-        instructions.extend(clamp_timeout_to_c_int(&v9, &v10, &ts_store));
+        instructions.extend(clamp_timeout_to_c_int(v9, v10, &ts_store));
         instructions.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),

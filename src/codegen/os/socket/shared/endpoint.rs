@@ -101,8 +101,8 @@ fn lower_net_endpoint_helper(
         // `ErrInvalidArgument`. `0`/`> 0` pass through (the sentinel is converted to a
         // -1 infinite poll at the connect wait; `EXTRA_OFFSET` is the backlog for the
         // listen path, which does not take this check).
-        instructions.extend([abi::load_u64(&v9, abi::stack_pointer(), EXTRA_OFFSET)]);
-        instructions.extend(route_timeout(&v9, &v10, &connect_ts_ok, &connect_invalid));
+        instructions.extend([abi::load_u64(v9, abi::stack_pointer(), EXTRA_OFFSET)]);
+        instructions.extend(route_timeout(v9, v10, &connect_ts_ok, &connect_invalid));
         instructions.extend([abi::label(&connect_ts_ok)]);
     }
     emit_hints(
@@ -264,7 +264,7 @@ fn lower_net_endpoint_helper(
         ]);
         instructions.extend(clamp_timeout_to_c_int(
             abi::c_arg(1),
-            &v9,
+            v9,
             &listen_backlog_ok,
         ));
         instructions.extend([abi::label(&listen_backlog_ok)]);
@@ -389,7 +389,7 @@ fn lower_net_endpoint_helper(
         ]);
         instructions.extend(clamp_timeout_to_c_int(
             abi::c_arg(2),
-            &v11,
+            v11,
             &connect_timeout_ok,
         ));
         instructions.extend([abi::label(&connect_timeout_ok)]);

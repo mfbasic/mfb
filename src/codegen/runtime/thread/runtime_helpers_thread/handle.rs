@@ -251,7 +251,7 @@ pub(crate) fn simple_thread_handle_helper(
             // deadline, which the loop below tells apart by its sign; any other negative
             // is `ErrInvalidArgument`. `emit_thread_deadline` skips a value `<= 0`.
             ctx.instructions
-                .extend(route_timeout(abi::c_arg(1), &r.v9, &timeout_ok, &invalid));
+                .extend(route_timeout(abi::c_arg(1), r.v9, &timeout_ok, &invalid));
             ctx.instructions.extend([
                 abi::label(&timeout_ok),
                 abi::store_u64(abi::c_arg(1), abi::stack_pointer(), VALUE_OFFSET),

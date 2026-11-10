@@ -910,7 +910,7 @@ pub(crate) fn lower_tls_poll_list_helper(
         // no wait; >0 = ceil(t / SLICE) rounds.
         abi::store_u64(abi::ZERO, abi::stack_pointer(), INFINITE_OFF),
     ]);
-    ins.extend(route_timeout(abi::c_arg(1), &v10, &mode_infinite, &invalid));
+    ins.extend(route_timeout(abi::c_arg(1), v10, &mode_infinite, &invalid));
     ins.extend([
         abi::branch_eq(&mode_zero),
         // rounds = (t + SLICE - 1) / SLICE

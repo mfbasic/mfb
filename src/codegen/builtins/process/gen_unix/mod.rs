@@ -221,12 +221,12 @@ pub(crate) fn lower_process_send_helper(
         // spec §18.4: the sentinel is poll(2)'s `-1`, any other negative is
         // rejected, and a bound poll(2)'s `int` cannot hold is clamped.
         instructions.push(abi::move_register(&timeout, abi::c_arg(2)));
-        instructions.extend(route_timeout(&timeout, &n, &unbounded, &invalid));
-        instructions.extend(clamp_timeout_to_c_int(&timeout, &n, &timeout_set));
+        instructions.extend(route_timeout(timeout, n, &unbounded, &invalid));
+        instructions.extend(clamp_timeout_to_c_int(timeout, n, &timeout_set));
         instructions.extend([
             abi::branch(&timeout_set),
             abi::label(&unbounded),
-            abi::bitwise_not(&timeout, abi::ZERO),
+            abi::bitwise_not(timeout, abi::ZERO),
             abi::label(&timeout_set),
         ]);
     }

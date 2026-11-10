@@ -341,14 +341,14 @@ pub(crate) fn lower_tls_connect(
         ins.extend([
             abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
         ]);
-        ins.extend(route_timeout(&v9, &v10, &ts_ok, &connect_invalid));
+        ins.extend(route_timeout(v9, v10, &ts_ok, &connect_invalid));
         ins.extend([
             // Clamp `> 0` to INT_MAX and store it back: WSAPoll takes a C `int`, so a
             // value with bit 31 set would be read as a block-forever (-1) timeout;
             // net clamps identically. Both socket_connect (WSAPoll) and the handshake
             // SO_*TIMEO reload TIMEOUT, so both see the clamped value. Sentinel skips.
         ]);
-        ins.extend(clamp_timeout_to_c_int(&v9, &v10, &ts_store));
+        ins.extend(clamp_timeout_to_c_int(v9, v10, &ts_store));
         ins.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT),
