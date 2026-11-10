@@ -158,7 +158,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1123   | LOW      | Windows half: `fs::readAll`/`fs::readAllBytes` on a write-only `File` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1127   | LOW      | Windows half: `process::poll` follows the timeout convention (optional trailing `timeoutMs`, omitted = unbounded, `< 0` rejected) unmeasured (macOS fixed in phase 22; box 206 unreachable) |
 | [ ]  | 1450   | LOW      | Windows half: `process::poll` clamps a `timeoutMs` above 2,147,483,647 instead of overflowing the deadline, unmeasured (macOS fixed in phase 22; box 206 unreachable) |
-| [ ]  | 1470   | LOW      | built-ins that wait with no `timeoutMs` at all (`process::waitFor`/`receive`, `thread::waitFor`, `canvas::waitFrame`, `http::*`, `fs` reads): spec §18.4 says every waiting built-in takes one (needs an owner ruling) |
+| [ ]  | 1470   | LOW      | built-ins that wait with no `timeoutMs` at all: 57 public members listed in `planning/timeout.md` (spec §18.4 says every waiting built-in takes one; needs an owner ruling) |
 | [ ]  | 1471   | LOW      | `process::send`/`sendBytes`'s `timeoutMs` bounds each write chunk on Unix and nothing on Windows, not the whole call |
 
 ## Types, records and unions
