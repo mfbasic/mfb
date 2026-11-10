@@ -1,0 +1,10 @@
+' bug-924: two overloads of `main` are two matching declarations. The
+' monomorphizer renames both, so matching the concrete name reported the
+' entry as missing; the entry is identified by its declared name.
+FUNC main() AS Integer
+  RETURN 0
+END FUNC
+
+FUNC main(args AS List OF String) AS Integer
+  RETURN 1
+END FUNC

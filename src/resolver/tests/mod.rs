@@ -55,6 +55,7 @@ fn func(name: &str, params: Vec<HirParam>) -> HirFunction {
         visibility: Visibility::Export,
         isolated: false,
         name: name.into(),
+        declared_name: name.into(),
         template_params: Vec::new(),
         params,
         returns: ParameterType::Unknown,

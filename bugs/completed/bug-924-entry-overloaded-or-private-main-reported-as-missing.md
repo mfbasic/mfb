@@ -5,9 +5,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
+Status: Fixed (bug-staging-41, agent b)
 Coordinator note: repro measured by the review agent only (HEAD 28a15a153 build); the coordinator did not re-run it.
-Regression Test: tests/syntax/project/entry-overloaded-main-invalid (new; name suggested)
+Regression Test: tests/syntax/project/project-entry-overloaded, project-entry-private, project-entry-overloaded-bad-param; `cargo test --release --bin mfb -- manifest::entry`
 
 ## Cause (coordinator, bug-staging-41)
 
@@ -93,3 +93,28 @@ HIR (`crate::hir::elaborate(&ast)`), which is not what production feeds it.
 ## Open Decisions
 
 - Is a `PRIVATE FUNC main` a legal entry point? Recommend: diagnose it explicitly.
+
+## Fix (bug-staging-41, agent b)
+
+The rule restored: a mangled name is internal; the entry is identified by its declared name. `HirFunction` now
+carries `declared_name`, set once in `hir::elaborate_function` from `internal_name::display_name` (the documented
+inverse of `mangle_private`) and never renamed by the monomorphizer, which only rewrites `name`. Chosen over
+validating the pre-monomorph HIR because `scope_privates` mangles a `PRIVATE main` before the HIR exists, so the
+elaborated HIR would still miss it. `validate_entry_point` matches on `declared_name`, rejects a `PRIVATE` match
+("Executable entry `main` must not be PRIVATE.", coordinator decision), and returns the matching function's
+concrete `name` in `ir::EntryPoint` (for the one accepted declaration that is the same `main` as before, so the
+build and audit paths are unchanged). Deleted: the `function.name != entry` match and the `entry.to_string()`
+entry name.
+
+Measured (macOS aarch64, `target/release/mfb build -q .` in `/tmp/bs41b/e{1,2,3}`):
+- Before: all three → "must declare an entry point named `main`" at `./project.json:1`.
+- After: overloads → "must declare exactly one entry point named `main`; found multiple matching declarations." at
+  `src/main.mfb:4`; `PRIVATE main` → "must not be PRIVATE" at `src/main.mfb:1`; `main()` + `main(a AS Integer)` →
+  "parameter `a` must have type List OF String" at `src/main.mfb:4`.
+- New fixtures `tests/syntax/project/project-entry-{overloaded,private,overloaded-bad-param}`:
+  `bash scripts/test-accept.sh target/release/mfb /tmp/bs41b-accept 'project-entry*'` → 51 ran, only the three
+  new goldens missing (then created); the 48 existing entry fixtures unchanged.
+- Unit: `cargo test --release --bin mfb -- manifest::entry` → 14 passed (new: renamed overloads, concrete entry
+  name, PRIVATE entry).
+
+Expected golden movement: none for existing fixtures (the success path and its `ir::EntryPoint` are unchanged).

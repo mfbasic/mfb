@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/project/project-entry-overloaded
+   6 | END FUNC
+   7 | 
+   8 | FUNC main(args AS List OF String) AS Integer
+     | ^
+tests/syntax/project/project-entry-overloaded/src/main.mfb:8 error[2-200-0011 PROJECT_ENTRY_INVALID]: project entry point is invalid
+               Executable project must declare exactly one entry point named `main`; found multiple matching declarations.
+[exit 1]

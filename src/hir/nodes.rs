@@ -272,6 +272,12 @@ pub(crate) struct HirFunction {
     pub(crate) visibility: Visibility,
     pub(crate) isolated: bool,
     pub(crate) name: String,
+    /// The name the source declared (bug-924). `name` is an internal spelling: a
+    /// `PRIVATE` declaration's is file-scoped (`#<hash>$f`, `ast::scope_privates`)
+    /// and the monomorphizer renames an overload or an instance (`f$Integer`).
+    /// A decision about the declaration the user wrote — which function is the
+    /// entry point — and a message about it use this one, which no pass renames.
+    pub(crate) declared_name: String,
     pub(crate) template_params: Vec<String>,
     pub(crate) params: Vec<HirParam>,
     /// The bare return type; [`ParameterType::Unknown`] when the source gave no

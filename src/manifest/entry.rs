@@ -15,6 +15,14 @@ use super::{entry_point, project_kind};
 /// Both type facts it needs — the return type and the lone `args` parameter's
 /// type — are read as [`ParameterType`] values, so the two literal spellings
 /// this used to compare against (`"Integer"`, `"List OF String"`) are gone.
+///
+/// A function is the entry candidate by the name its source declared
+/// ([`crate::hir::HirFunction::declared_name`], bug-924), never by its concrete
+/// name: the monomorphizer renames every overload of `main` (`main$…`) and
+/// `scope_privates` file-scopes a `PRIVATE main`, so matching `name` saw neither
+/// and reported a declared `main` as missing. The resolved [`ir::EntryPoint`]
+/// names the concrete function, which for the one accepted declaration is the
+/// symbol the runtime entry calls.
 pub(crate) fn validate_entry_point(
     project_dir: &Path,
     manifest: &HashMap<String, JsonValue>,
@@ -33,8 +41,22 @@ pub(crate) fn validate_entry_point(
             let HirItem::Function(function) = item else {
                 continue;
             };
-            if function.name != entry {
+            if function.declared_name != entry {
                 continue;
+            }
+
+            // The runtime calls the entry from outside every source file, and
+            // `PRIVATE` means nothing outside its file does.
+            if function.visibility == crate::ast::Visibility::Private {
+                rules::show_diagnostic(
+                    "PROJECT_ENTRY_INVALID",
+                    &format!("Executable entry `{entry}` must not be PRIVATE."),
+                    &project_dir.join(&file.path),
+                    function.line,
+                    1,
+                    1,
+                );
+                return Err(());
             }
 
             // An unannotated `FUNC` elaborates to `Unknown`, which is neither
@@ -103,7 +125,7 @@ pub(crate) fn validate_entry_point(
             matches.push((
                 file.path.clone(),
                 function.line,
-                entry.to_string(),
+                function.name.clone(),
                 returns,
                 accepts_args,
             ));
@@ -271,6 +293,56 @@ mod tests {
         let hir = project(
             "FUNC main() AS Integer\n  RETURN 0\nEND FUNC\nFUNC main() AS Integer\n  RETURN 1\nEND FUNC\n",
         );
+        assert!(validate_entry_point(
+            std::path::Path::new("."),
+            &manifest("executable", None),
+            &hir
+        )
+        .is_err());
+    }
+
+    /// bug-924: production validates the concrete HIR, where the monomorphizer has
+    /// renamed each overload of `main`. Renaming here models that: the two
+    /// declarations are still two matching declarations.
+    #[test]
+    fn renamed_overloads_of_the_entry_are_multiple_declarations() {
+        let mut hir = project(
+            "FUNC main() AS Integer\n  RETURN 0\nEND FUNC\nFUNC main(args AS List OF String) AS Integer\n  RETURN 1\nEND FUNC\n",
+        );
+        for (index, item) in hir.files[0].items.iter_mut().enumerate() {
+            if let HirItem::Function(function) = item {
+                function.name = format!("main$overload{index}");
+            }
+        }
+        assert!(validate_entry_point(
+            std::path::Path::new("."),
+            &manifest("executable", None),
+            &hir
+        )
+        .is_err());
+    }
+
+    /// bug-924: the accepted entry names the concrete function, which is the one
+    /// the runtime entry calls.
+    #[test]
+    fn entry_point_names_the_concrete_function() {
+        let mut hir = project("FUNC main() AS Integer\n  RETURN 0\nEND FUNC\n");
+        if let HirItem::Function(function) = &mut hir.files[0].items[0] {
+            function.name = "main$concrete".to_string();
+        }
+        let entry = validate_entry_point(
+            std::path::Path::new("."),
+            &manifest("executable", None),
+            &hir,
+        )
+        .expect("ok")
+        .expect("entry");
+        assert_eq!(entry.name, "main$concrete");
+    }
+
+    #[test]
+    fn private_entry_is_error() {
+        let hir = project("PRIVATE FUNC main() AS Integer\n  RETURN 0\nEND FUNC\n");
         assert!(validate_entry_point(
             std::path::Path::new("."),
             &manifest("executable", None),

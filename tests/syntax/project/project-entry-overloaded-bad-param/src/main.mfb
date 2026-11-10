@@ -1,0 +1,9 @@
+' bug-924: with the overloads seen by their declared name, the overload whose
+' parameter is not `List OF String` gets the parameter diagnostic.
+FUNC main() AS Integer
+  RETURN 0
+END FUNC
+
+FUNC main(a AS Integer) AS Integer
+  RETURN a
+END FUNC

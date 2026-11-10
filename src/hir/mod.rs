@@ -284,6 +284,8 @@ fn elaborate_function(function: &crate::ast::Function) -> HirFunction {
         visibility: function.visibility,
         isolated: function.isolated,
         name: function.name.clone(),
+        // The source spelling under `scope_privates`' file-scoped name.
+        declared_name: crate::internal_name::display_name(&function.name).into_owned(),
         template_params: function.template_params.clone(),
         params: function
             .params

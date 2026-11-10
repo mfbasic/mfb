@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/project/project-entry-private
+   1 | ' bug-924: the runtime calls the entry from outside every source file, and
+   2 | ' PRIVATE means nothing outside its file does, so a PRIVATE entry is rejected.
+   3 | PRIVATE FUNC main() AS Integer
+     | ^
+tests/syntax/project/project-entry-private/src/main.mfb:3 error[2-200-0011 PROJECT_ENTRY_INVALID]: project entry point is invalid
+               Executable entry `main` must not be PRIVATE.
+[exit 1]

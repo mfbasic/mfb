@@ -7,6 +7,7 @@ fn func(body: Vec<HirStatement>) -> HirFunction {
         visibility: Visibility::Private,
         isolated: false,
         name: "f".to_string(),
+        declared_name: "f".to_string(),
         template_params: Vec::new(),
         params: Vec::new(),
         returns: ParameterType::parse("Integer"),

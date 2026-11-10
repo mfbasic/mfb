@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/project/project-entry-overloaded-bad-param
+   5 | END FUNC
+   6 | 
+   7 | FUNC main(a AS Integer) AS Integer
+     | ^
+tests/syntax/project/project-entry-overloaded-bad-param/src/main.mfb:7 error[2-200-0011 PROJECT_ENTRY_INVALID]: project entry point is invalid
+               Executable entry `main` parameter `a` must have type List OF String.
+[exit 1]

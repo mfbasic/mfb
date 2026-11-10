@@ -92,6 +92,7 @@ fn func(name: &str, params: Vec<HirParam>, return_type: Option<&str>) -> HirFunc
         visibility: Visibility::Private,
         isolated: false,
         name: name.to_string(),
+        declared_name: name.to_string(),
         template_params: Vec::new(),
         params,
         returns: return_type.map_or(ParameterType::Unknown, ParameterType::parse),
