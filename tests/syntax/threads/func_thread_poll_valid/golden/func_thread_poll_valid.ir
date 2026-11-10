@@ -22,7 +22,9 @@
     { "op": "bind", "line": 5, "mutable": false, "name": "t", "type": "Thread OF String TO Integer", "value": { "kind": "call", "type": "Thread OF String TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "thread_workers.echoText", "type": "ISOLATED FUNC(ThreadWorker OF String TO Integer, String) AS Integer" }, { "kind": "const", "type": "String", "value": "a" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
     { "op": "bind", "line": 6, "mutable": false, "name": "immediate", "type": "Boolean", "value": { "kind": "call", "type": "Boolean", "target": "thread.poll", "args": [{ "kind": "local", "name": "t" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
     { "op": "bind", "line": 7, "mutable": false, "name": "timed", "type": "Boolean", "value": { "kind": "call", "type": "Boolean", "target": "thread.poll", "args": [{ "kind": "local", "name": "t" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
-    { "op": "return", "line": 8, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    { "op": "bind", "line": 8, "mutable": false, "name": "unbounded", "type": "Boolean", "value": { "kind": "call", "type": "Boolean", "target": "thread.poll", "args": [{ "kind": "local", "name": "t" }, { "kind": "const", "type": "Integer", "value": "9223372036854775808" }] } },
+    { "op": "bind", "line": 9, "mutable": false, "name": "named", "type": "Boolean", "value": { "kind": "call", "type": "Boolean", "target": "thread.poll", "args": [{ "kind": "local", "name": "t" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
+    { "op": "return", "line": 10, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   }
   ]
