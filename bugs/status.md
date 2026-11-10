@@ -91,6 +91,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   On main (gate: artifact-gate all 0 diffs, test-accept 1830 passed, man 1146 passed; 22 proven goldens). 1126
   reversed the bug-1021 review per the owner (`T[]` defaults every field). 1127/1450 stay open for their Windows halves.
   1470's inventory is planning/timeout.md (57 members).
+  Full suite at 6545068b68 failed 2 syntax-corpus tests (a new fixture's leaf name collided; renamed at
+  3151f99849). At 3151f99849 one rt_http_async_stream flake, filed as bug-1308 (15/15 alone).
 * Phase 23 (next): the rest of LOW in table order after 1040.
 * Later phases: the rest of MED, then LOW, in table order.
 
@@ -149,6 +151,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1308   | LOW      | `rt_http_async_stream`'s full-exchange test fails with "malformed status line" under full-suite load (2 of the last 12 runs; 15/15 alone; cause not found) |
 | [ ]  | 980    | SECURITY | the HTTP chunked decoder accepts framing llhttp (and RFC 9112) rejects (builds on 859's rule) |
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
