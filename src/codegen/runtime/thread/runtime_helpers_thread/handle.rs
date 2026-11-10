@@ -3,6 +3,7 @@
 //! `runtime/thread/runtime_helpers_thread/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::route_timeout;
 
 /// The five parent-view ops that need no queue of their own: `isRunning`, `waitFor`,
 /// `cancel`, `poll`, and the hidden `thread.drop` a parent view's scope end runs.
@@ -239,14 +240,20 @@ pub(crate) fn simple_thread_handle_helper(
         ThreadSimpleOp::Poll => {
             let ready = format!("{symbol}_ready");
             let invalid = format!("{symbol}_invalid_timeout");
+            let timeout_ok = format!("{symbol}_timeout_ok");
             let wait_loop = format!("{symbol}_wait_loop");
             let wait_timed = format!("{symbol}_wait_timed");
+            let wait_indefinite = format!("{symbol}_wait_indefinite");
             let not_ready = format!("{symbol}_not_ready");
             let locked_done = format!("{symbol}_locked_done");
             let done = format!("{symbol}_done");
+            // spec §18.4: the omitted `timeoutMs` (the unbounded sentinel) waits with no
+            // deadline, which the loop below tells apart by its sign; any other negative
+            // is `ErrInvalidArgument`. `emit_thread_deadline` skips a value `<= 0`.
+            ctx.instructions
+                .extend(route_timeout(abi::c_arg(1), &r.v9, &timeout_ok, &invalid));
             ctx.instructions.extend([
-                abi::compare_immediate(abi::c_arg(1), "0"),
-                abi::branch_lt(&invalid),
+                abi::label(&timeout_ok),
                 abi::store_u64(abi::c_arg(1), abi::stack_pointer(), VALUE_OFFSET),
             ]);
             emit_thread_deadline(&mut ctx, r, VALUE_OFFSET, ERROR_OFFSET)?;
@@ -267,6 +274,7 @@ pub(crate) fn simple_thread_handle_helper(
                 abi::load_u64(&r.v10, abi::stack_pointer(), VALUE_OFFSET),
                 abi::compare_immediate(&r.v10, "0"),
                 abi::branch_gt(&wait_timed),
+                abi::branch_lt(&wait_indefinite),
                 abi::branch(&not_ready),
                 abi::label(&wait_timed),
             ]);
@@ -281,6 +289,20 @@ pub(crate) fn simple_thread_handle_helper(
             ctx.instructions.extend([
                 abi::compare_immediate(abi::c_return(0), "0"),
                 abi::branch_ne(&not_ready),
+                abi::branch(&wait_loop),
+                // No deadline: wake on a message or on the worker's exit, which
+                // broadcasts every condvar, and look again.
+                abi::label(&wait_indefinite),
+            ]);
+            emit_queue_wait(
+                &mut ctx,
+                r,
+                HANDLE_OFFSET,
+                CONTROL_OFFSET_OUTBOUND_QUEUE,
+                THREAD_QUEUE_NOT_EMPTY_OFFSET,
+                None,
+            )?;
+            ctx.instructions.extend([
                 abi::branch(&wait_loop),
                 abi::label(&ready),
                 abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
