@@ -1267,7 +1267,7 @@
   "runtimeHelpers": ["app", "canvas", "io", "term", "os", "fs"],
   "functions": [
   {
-    "name": "__mfb_init_globals_app_5Fmouse_5Fsurface",
+    "name": "#mfb_init_globals_app_5Fmouse_5Fsurface",
     "visibility": "private",
     "kind": "func",
     "isolated": false,

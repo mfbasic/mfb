@@ -99,8 +99,8 @@
   ],
   "functions": [
   {
-    "name": "__mfb_init_globals_macos_5Fapp_5Fmode_5Fterm",
-    "symbol": "_mfb_fn__5F_5Fmfb_5Finit_5Fglobals_5Fmacos_5F5Fapp_5F5Fmode_5F5Fterm",
+    "name": "#mfb_init_globals_macos_5Fapp_5Fmode_5Fterm",
+    "symbol": "_mfb_ifn_mfb_5Finit_5Fglobals_5Fmacos_5F5Fapp_5F5Fmode_5F5Fterm",
     "returns": { "name": "Nothing", "class": "void", "size": 0, "align": 1 },
     "params": [
     ],

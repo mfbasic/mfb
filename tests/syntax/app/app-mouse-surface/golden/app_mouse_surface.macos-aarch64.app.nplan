@@ -627,8 +627,8 @@
   ],
   "functions": [
   {
-    "name": "__mfb_init_globals_app_5Fmouse_5Fsurface",
-    "symbol": "_mfb_fn__5F_5Fmfb_5Finit_5Fglobals_5Fapp_5F5Fmouse_5F5Fsurface",
+    "name": "#mfb_init_globals_app_5Fmouse_5Fsurface",
+    "symbol": "_mfb_ifn_mfb_5Finit_5Fglobals_5Fapp_5F5Fmouse_5F5Fsurface",
     "returns": { "name": "Nothing", "class": "void", "size": 0, "align": 1 },
     "params": [
     ],

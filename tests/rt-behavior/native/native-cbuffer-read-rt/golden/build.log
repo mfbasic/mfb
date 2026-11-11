@@ -25,5 +25,6 @@ at_cap_len 26
 Thread:   0x00000000
 Error:    7-705-0002
 Message:  Argument value is not valid for the requested operation.
+Location: src/main.mfb:119:30
 
 [exit 255]

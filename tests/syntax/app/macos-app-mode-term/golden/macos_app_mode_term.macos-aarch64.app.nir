@@ -175,7 +175,7 @@
   "runtimeHelpers": ["term", "io"],
   "functions": [
   {
-    "name": "__mfb_init_globals_macos_5Fapp_5Fmode_5Fterm",
+    "name": "#mfb_init_globals_macos_5Fapp_5Fmode_5Fterm",
     "visibility": "private",
     "kind": "func",
     "isolated": false,

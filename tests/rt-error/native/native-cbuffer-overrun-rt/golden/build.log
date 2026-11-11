@@ -14,5 +14,6 @@ fd_ok TRUE
 Thread:   0x00000000
 Error:    7-703-0010
 Message:  Native `LINK` `OUT CBuffer` callee wrote past its declared `SIZE` (buffer overrun detected).
+Location: src/main.mfb:40:30
 
 [exit 255]

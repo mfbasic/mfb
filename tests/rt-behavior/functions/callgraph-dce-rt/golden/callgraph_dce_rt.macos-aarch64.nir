@@ -78,7 +78,7 @@
   "runtimeHelpers": ["io"],
   "functions": [
   {
-    "name": "__mfb_init_globals_callgraph_5Fdce_5Frt",
+    "name": "#mfb_init_globals_callgraph_5Fdce_5Frt",
     "visibility": "private",
     "kind": "func",
     "isolated": false,
