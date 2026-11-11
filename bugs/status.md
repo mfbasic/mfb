@@ -204,7 +204,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error — captured locals fixed (bs42-agent-a); the top-level `LET` target waits for an owner ruling (STOPPED: it decides whether a lambda may assign a top-level `MUT`) |
 
 ## Diagnostics quality
 

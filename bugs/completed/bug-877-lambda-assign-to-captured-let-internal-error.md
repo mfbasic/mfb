@@ -19,7 +19,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Fixed for captured locals (bug-staging-42, agent A); the top-level `LET` target is STOPPED for an owner ruling (below)
+Status: Fixed (bug-staging-42, agent A; top-level target settled by the coordinator, below)
 Regression Test: tests/syntax/functions/lambda-assign-captured-let-invalid
 
 The grammar's assignment-bodied lambda (`LAMBDA(a AS Integer) -> n = a`) whose target `n` is a
@@ -101,7 +101,7 @@ no location), and the same-name probe compiled and printed `6 1`. With the fix t
 exactly its six diagnostics (no double report for escaping `MUT`), and `tests/rt-behavior/functions/byref-capture-rt`
 still prints `total=6` (the `forEach` by-reference `MUT` capture works).
 
-**STOPPED: the top-level `LET` target.** `LET g = 1` (top level) with `LAMBDA(a AS Integer) -> g = a` still reports
+**Top-level target (coordinator ruling, bug-staging-42): settled by the documented contract.** `LET g = 1` (top level) with `LAMBDA(a AS Integer) -> g = a` still reports
 `TYPE_UNKNOWN_VALUE` "Assignment target `g` is not a local binding" (measured; a top-level `MUT h` target reports the
 same). Making it `TYPE_ASSIGN_REQUIRES_MUT` means resolving a lambda's assignment target to a top-level binding, which
 decides the top-level `MUT` case too (a lambda writing a global): outside this doc. Note `mfb man lambda` already
@@ -112,3 +112,9 @@ resolve top-level targets (then decide whether a top-level `MUT` may be assigned
 **Expected golden moves (not regenerated).** `.ir` goldens move only where a lambda captures a binding by value
 whose source is `MUT` (rejected programs, which emit no `.ir`) or where the stale cross-function `MUT` made a
 capture by-ref (`LocalRef` -> by-value copy, `Bind.mutable` true -> false); none measured in the test-fast tier.
+
+**Coordinator ruling (2026-11-11).** `mfb man lambda` already states the contract: "An assignment-bodied lambda may
+only assign a local binding". A top-level target, `LET` or `MUT`, is therefore rejected, and it already is, with a
+located `TYPE_UNKNOWN_VALUE` "Assignment target `g` is not a local binding" (measured by agent A). The bug, an
+unlocated internal error from the NIR validator, no longer reproduces for any target. Whether a lambda may write a
+top-level `MUT` would be a new feature, not this bug.
