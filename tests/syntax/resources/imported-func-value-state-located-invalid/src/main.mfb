@@ -1,0 +1,12 @@
+' bug-1062: `j(f)` passes a bare file to the imported `bump`'s `STATE Cur` parameter
+' through a FUNC value. Only the merged-project gate can judge it (the source path does
+' not hold that imported signature), and its report keeps the file and line.
+IMPORT io
+IMPORT fs
+IMPORT stpkg
+FUNC main AS Integer
+  LET j = stpkg::bump
+  RES f AS fs::File = fs::createTempFile()
+  io::print(toString(j(f)))
+  RETURN 0
+END FUNC

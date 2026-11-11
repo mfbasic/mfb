@@ -674,8 +674,23 @@ pub fn check(project: &IrProject) -> Result<(), String> {
     match collect_diagnostics(project).into_iter().find(|d| {
         d.rule == VERIFY_TYPE || d.rule == VERIFY_MATCH || crate::rules::is_error(&d.rule)
     }) {
-        Some(d) => Err(format!("{}: {}", d.rule, d.detail)),
+        Some(d) => Err(d.located_message()),
         None => Ok(()),
+    }
+}
+
+impl Diagnostic {
+    /// The merged-project gate's one-line rendering (bug-1062): the location the
+    /// diagnostic carries, then the rule and the detail —
+    /// `src/main.mfb:7: TYPE_STATE_MISMATCH: …`. A diagnostic raised with no
+    /// file (a structural rule over the whole project) renders `rule: detail`;
+    /// line 0 means "no line" and is left out.
+    pub(crate) fn located_message(&self) -> String {
+        match (self.file.is_empty(), self.line) {
+            (true, _) => format!("{}: {}", self.rule, self.detail),
+            (false, 0) => format!("{}: {}: {}", self.file, self.rule, self.detail),
+            (false, line) => format!("{}:{line}: {}: {}", self.file, self.rule, self.detail),
+        }
     }
 }
 

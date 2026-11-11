@@ -69,3 +69,39 @@ END FUNC
         "{not_printable:?}"
     );
 }
+
+/// bug-882: an unannotated binding takes its initializer's inferred type, and
+/// that type must be fully known. An empty `[]` with no slot to type it infers
+/// `List OF Unknown` — at any depth, top-level or local — which is refused at
+/// the binding; the annotated form and a literal its first element types are not.
+#[test]
+fn an_unannotated_binding_of_an_untyped_empty_list_is_refused() {
+    let src = "\
+LET g = []
+FUNC main() AS Integer
+  LET x = []
+  MUT u = [[]]
+  LET v AS List OF Integer = []
+  LET w = [[1], []]
+  LET n = 0
+  RETURN len(x) + len(u) + len(v) + len(w) + n + len(g)
+END FUNC
+";
+    let bindings: Vec<(String, u32)> = check_src_details(src)
+        .into_iter()
+        .map(|d| (format!("{} {}", d.rule, d.detail), d.line as u32))
+        .collect();
+    let refused = |name: &str, line: u32| {
+        (
+            format!(
+                "TYPE_UNKNOWN_VALUE Initializer for binding `{name}` does not have a fully \
+                 known type; declare the binding's type with `AS`."
+            ),
+            line,
+        )
+    };
+    assert_eq!(
+        bindings,
+        [refused("g", 1), refused("x", 3), refused("u", 4)]
+    );
+}

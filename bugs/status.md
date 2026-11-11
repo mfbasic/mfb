@@ -210,14 +210,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 882    | LOW      | `LET x = []` binds `List OF Unknown` silently, and the first `collections::append(x, v)` then fails the build with an internal error |
-| [ ]  | 936    | LOW      | wrong-arity `collections::merge`/`partition` diagnostics print the internal monomorph name `#collections_merge$String$Integer` |
 | [ ]  | 937    | LOW      | one unknown record field produces cascading `TYPE_CALL_ARGUMENT_MISMATCH` (overloaded builtin) and a duplicated `TYPE_UNKNOWN_VALUE` |
 | [ ]  | 1041   | LOW      | `PRIVATE_SHADOWS_PUBLIC` fires on a legal `PRIVATE`+`PUBLIC` overload set in one file (NEEDS AN OWNER DECISION; item 1, the `#<hash>$r` in a no-match call, no longer reproduces at main `9494e20a3`; with 836) |
-| [ ]  | 1058   | LOW      | `wantsCur(1)` (an Integer to an `fs::File STATE Cur` parameter) reports a second, misleading `TYPE_STATE_MISMATCH` after the argument mismatch |
-| [ ]  | 1062   | LOW      | `TYPE_STATE_MISMATCH` for a bare file given to an imported FUNC value (`LET j = pkg::bump`) has no file and line |
 | [ ]  | 1391   | LOW      | a mismatched `error(...)` call's `TYPE_CALL_ARGUMENT_MISMATCH` says `expected supported overload`: `error` is the one general builtin outside bug-837's accepted-signature table (needs the coordinator's call: the message change is outside bug-837's doc) |
 | [ ]  | 1400   | LOW      | `TYPE_MONEY_LITERAL_PRECISION` fires only where a Money literal has an expected type, not on an operand or a builtin argument |
+| [ ]  | 1490   | LOW      | builtin call diagnostics spell the same callee two ways (`collections.sort` from the shape pass, `collections::sort` from monomorph) |
+| [ ]  | 1491   | LOW      | a field read on a `Thread` handle other than `result` (`t.output`) is left unchecked: no diagnostic, `Unknown`, internal error in native lowering (blocks 937) |
 
 ## Codegen internals
 

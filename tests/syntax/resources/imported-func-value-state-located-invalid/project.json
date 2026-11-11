@@ -1,0 +1,19 @@
+{
+  "name": "imported_func_value_state_located_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1062: a bare file given to an imported FUNC value's STATE parameter is refused by the merged-project gate, located at the call.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "stpkg",
+      "version": "=0.1.0",
+      "source": "file:packages/stpkg",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

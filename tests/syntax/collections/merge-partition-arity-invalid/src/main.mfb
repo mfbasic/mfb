@@ -1,0 +1,19 @@
+' bug-936: a wrong-arity call to a source-generic `collections` member keeps the
+' public name the source wrote: it is not rewritten to an instance of the generic
+' body, so the arity diagnostic never names `#collections_merge$String$Integer`,
+' a missing trailing argument is an arity mismatch, not "cannot infer", and an
+' extra one is the same rule's (`sort`, a source-generic member too).
+IMPORT collections
+
+FUNC main() AS Integer
+  LET m AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1 }
+  LET xs AS List OF Integer = [1, 2]
+  LET merged = collections::merge(m, m)
+  LET parts = collections::partition(xs)
+  LET sorted = collections::sortBy(xs)
+  LET grouped = collections::groupBy(xs)
+  LET mapped = collections::mapValues(m)
+  LET zipped = collections::zip(xs)
+  LET ordered = collections::sort(xs, 1, 2)
+  RETURN 0
+END FUNC

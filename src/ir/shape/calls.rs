@@ -434,6 +434,39 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// TYPE_UNKNOWN_VALUE, the incomplete-inference form (bug-882): a binding
+    /// with no `AS` takes its initializer's inferred type, and that type must be
+    /// fully known — one with an `Unknown` part (`List OF Unknown` from an empty
+    /// `[]` no slot types, nested or not) is no type a program can name, and
+    /// lowering would freeze it into the binding for codegen to meet. Shape owns
+    /// it because lowering erases the fact that the binding was unannotated. A
+    /// wholly `Unknown` initializer is `check_initializer_known`'s (reported
+    /// there, or deliberately suppressed by it), never this rule's.
+    pub(super) fn check_inferred_type_complete(
+        &mut self,
+        name: &str,
+        inferred: &ParameterType,
+        value: &HirExpression,
+        locals: &HashMap<String, ParameterType>,
+        line: usize,
+    ) {
+        if matches!(inferred, ParameterType::Unknown)
+            || !inferred.has_unknown_part()
+            || self.checker_types_unknown(value, locals)
+        {
+            return;
+        }
+        self.emit(
+            "TYPE_UNKNOWN_VALUE",
+            format!(
+                "Initializer for binding `{}` does not have a fully known type; \
+                 declare the binding's type with `AS`.",
+                crate::internal_name::display_name(name)
+            ),
+            line,
+        );
+    }
+
     /// Whether the source checker would have typed `value` `Unknown` — its
     /// cascade condition — reconstructed from lowering's seam plus the few
     /// verdicts the checker made that the seam does not: a call its rules

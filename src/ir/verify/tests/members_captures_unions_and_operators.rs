@@ -36,6 +36,28 @@ fn rejects_member_access_on_integer() {
     assert!(err.contains("TYPE_FIELD_ACCESS_REQUIRES_RECORD"), "{err}");
 }
 
+/// bug-1062: the merged-project gate (`check`) keeps the location the
+/// diagnostic carries — `file:line: rule: detail` — so a rejection only the
+/// merged IR can judge (an imported FUNC value's STATE parameter) is located.
+#[test]
+fn the_merged_gate_names_the_file_and_line() {
+    let body = vec![IrOp::Return {
+        value: Some(IrValue::MemberAccess {
+            target: Box::new(int_const("0")),
+            member: "x".to_string(),
+            type_: crate::types::ParameterType::parse("Unknown"),
+        }),
+        loc: IrSourceLoc { line: 7, column: 3 },
+    }];
+    let mut f = func("run", vec![], body);
+    f.file = "src/main.mfb".to_string();
+    let err = check(&project(vec![f], vec![])).expect_err("member on Integer must be rejected");
+    assert!(
+        err.starts_with("src/main.mfb:7: TYPE_FIELD_ACCESS_REQUIRES_RECORD: "),
+        "{err}"
+    );
+}
+
 #[test]
 fn rejects_member_access_on_money_and_scalar() {
     // bug-190: PRIMITIVE_TYPES omitted Money (plan-29) and Scalar (plan-41), so

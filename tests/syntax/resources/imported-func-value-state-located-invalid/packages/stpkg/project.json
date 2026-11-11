@@ -1,0 +1,9 @@
+{
+  "name": "stpkg",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1062 fixture package: a function taking a STATE parameter.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "targets": ["native"]
+}

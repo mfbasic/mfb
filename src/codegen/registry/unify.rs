@@ -321,23 +321,10 @@ pub(crate) fn is_fitted_into(
         || (contains_unknown(arg) && !contains_unknown(param) && refines(arg, param))
 }
 
-/// Whether `type_` still has an unresolved (`Unknown`) part anywhere.
+/// Whether `type_` still has an unresolved (`Unknown`) part anywhere
+/// ([`ParameterType::has_unknown_part`], the one walk).
 pub(super) fn contains_unknown(type_: &ParameterType) -> bool {
-    match type_ {
-        ParameterType::Unknown => true,
-        ParameterType::ListOf(inner)
-        | ParameterType::SetOf(inner)
-        | ParameterType::ResultOf(inner)
-        | ParameterType::Res(inner) => contains_unknown(inner),
-        ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
-            contains_unknown(key) || contains_unknown(value)
-        }
-        ParameterType::UserOf(_, args) => args.iter().any(contains_unknown),
-        ParameterType::Func(params, ret, _) => {
-            params.iter().any(contains_unknown) || contains_unknown(ret)
-        }
-        _ => false,
-    }
+    type_.has_unknown_part()
 }
 
 /// Whether `specific` is `general` with some [`Unknown`](ParameterType::Unknown)

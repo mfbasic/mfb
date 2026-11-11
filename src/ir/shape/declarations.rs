@@ -560,6 +560,16 @@ impl<'a> Walker<'a> {
                         };
                         self.walk_expecting(value, slot.as_ref(), &locals);
                         self.check_initializer_known(&binding.name, value, &locals, binding.line);
+                        if !binding.explicit_type {
+                            let inferred = slot.unwrap_or(ParameterType::Unknown);
+                            self.check_inferred_type_complete(
+                                &binding.name,
+                                &inferred,
+                                value,
+                                &locals,
+                                binding.line,
+                            );
+                        }
                     }
                 }
                 HirItem::Function(function) => {

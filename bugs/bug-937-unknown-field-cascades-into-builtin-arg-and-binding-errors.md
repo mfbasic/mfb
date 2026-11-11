@@ -100,3 +100,38 @@ Hypotheses, in order:
 
 - Every overloaded builtin (`toString`, `len`, `math::*`, …) fed an `Unknown` — same cascade, latent.
 - `RETURN <unknown-typed>` — measured (the `e.source.column` case above).
+
+## Stopped (bug-staging-42, bs42-agent-b, 2026-11-11)
+
+Stopped on the cause note's own condition: a clean `Unknown` reaches a builtin on the
+source path. `toString(t.output)` on a `Thread OF Nothing TO Integer` (bug-1491) reports
+only ``Call to `toString` has argument type(s) (Unknown)``; with the builtin argument check
+skipping an `Unknown` argument (measured with an env-gated build of `check_builtin_call`),
+the only report left is the merged-package gate's unlocated
+`error: TYPE_CALL_ARGUMENT_MISMATCH: …`, and in a comparison the same read is an internal
+native-lowering error. bug-1491 (give that read its root diagnostic) unblocks this.
+
+Measured with `/tmp/bs42b/sweep.sh` + `/tmp/bs42b/cmp.sh` (all 1784
+syntax/rt-behavior/rt-error fixtures vs their `build.log` goldens), three candidate changes:
+
+- A. `check_builtin_call` returns when an argument types wholly `Unknown`: moves
+  `for-each-map-entry-unknown-field-invalid` (expected), `func_os_getConfigOr_invalid`,
+  `package-builtin-record-field-needs-import-invalid`, `resource-state-bare-param-read-invalid`,
+  `local-address-field-binding-without-net-import` — each loses only a
+  ``toString`` `(Unknown)` mismatch, and each keeps its root error on that line.
+- B. + `checker_types_unknown`'s Binary arm no longer counts an `Unknown` operand: moves
+  `types-declaration-shapes-invalid` (line 15 `RETURN noReturn(1) + …`, root
+  `TYPE_FUNC_REQUIRES_RETURN_TYPE` at line 3).
+- C. + its final "lowering cannot type it" fallback removed: moves the three other
+  expected goldens (`types-map-entry-invalid`, `func_typesystem_error_invalid`,
+  `canvas_paint_transform_removed_invalid`) and seven more, but drops
+  `func_thread_result_invalid` line 11 (`t.output`) to no diagnostic at all — the
+  fallback is that read's only report (bug-1491). So the fallback is load-bearing until
+  bug-1491 lands, and the four expected goldens cannot all move without it.
+
+Also open for the owner: the Goal says the reproduction yields exactly three
+`TYPE_UNKNOWN_FIELD` (no `TYPE_UNKNOWN_VALUE` on `LET q = p.nope + 1`), while the cause
+note says one pass owns the Binary cascade (one `TYPE_UNKNOWN_VALUE` stays). And the
+cascade after a shape-reported call mismatch (`LET b AS Boolean = http::ready("nope")`,
+`http_async_wrongarg_invalid`) is the same dependent check, but is not among the
+expected goldens.

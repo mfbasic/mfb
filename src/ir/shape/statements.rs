@@ -224,6 +224,15 @@ impl<'a> Walker<'a> {
                     self.walk_handler(binding, handler, locals, trapped_type, *trap_line);
                     // The checker typed the binding by the trapped call.
                     self.check_initializer_known(name, expression, locals, *line);
+                    if declared_type.is_none() {
+                        self.check_inferred_type_complete(
+                            name,
+                            &success_type,
+                            expression,
+                            locals,
+                            *line,
+                        );
+                    }
                     self.bind(name, success_type, locals);
                     return flow;
                 }
@@ -244,6 +253,15 @@ impl<'a> Walker<'a> {
                 };
                 if let Some(value) = value {
                     self.check_initializer_known(name, value, locals, *line);
+                    if declared_type.is_none() {
+                        self.check_inferred_type_complete(
+                            name,
+                            &lowered_type,
+                            value,
+                            locals,
+                            *line,
+                        );
+                    }
                 }
                 if !*resource && lowered_type.state().is_some() {
                     self.state_dropped.insert(name.clone());

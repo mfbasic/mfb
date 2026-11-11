@@ -1,0 +1,11 @@
+$ mfb build -ast -ir tests/syntax/resources/imported-func-value-state-located-invalid
+Wrote package to tests/syntax/resources/imported-func-value-state-located-invalid/build/packages/stpkg.mfp
+uses stpkg - [Unsigned]
+Wrote AST to tests/syntax/resources/imported-func-value-state-located-invalid/imported_func_value_state_located_invalid.ast
+Wrote IR to tests/syntax/resources/imported-func-value-state-located-invalid/imported_func_value_state_located_invalid.ir
+[exit 0]
+$ mfb build tests/syntax/resources/imported-func-value-state-located-invalid
+Wrote package to tests/syntax/resources/imported-func-value-state-located-invalid/build/packages/stpkg.mfp
+uses stpkg - [Unsigned]
+error: src/main.mfb:10: TYPE_STATE_MISMATCH: Argument 1 for `j` is declared `STATE stpkg.Cur` but carries no STATE; a parameter cannot attach one — declare `STATE stpkg.Cur` on the owning binding.
+[exit 1]

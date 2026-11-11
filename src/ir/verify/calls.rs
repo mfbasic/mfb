@@ -187,7 +187,9 @@ impl TypeEnv {
                     // FUNC's does: the same state, never a re-typing. A bare
                     // parameter of a callable type is compared as written.
                     let (expected, actual) = if expected.state().is_some() {
-                        self.check_argument_state_agreement(target, index, expected, &actual);
+                        if self.state_agreement_applies(expected, &actual, arg) {
+                            self.check_argument_state_agreement(target, index, expected, &actual);
+                        }
                         (resource_base_type(expected), resource_base_type(&actual))
                     } else {
                         (expected.clone(), actual)
@@ -219,7 +221,9 @@ impl TypeEnv {
             let Some(actual) = self.infer_type(arg, locals) else {
                 continue;
             };
-            self.check_argument_state_agreement(target, index, param_type, &actual);
+            if self.state_agreement_applies(param_type, &actual, arg) {
+                self.check_argument_state_agreement(target, index, param_type, &actual);
+            }
             if rewritten_builtin {
                 continue;
             }
@@ -362,6 +366,25 @@ impl TypeEnv {
     /// reachable with **no stateful binding anywhere** — `a(p AS File STATE
     /// Cursor)` allocates, then `b(p AS File STATE Label)` reads that block as
     /// a Label.
+    /// Whether a `STATE` parameter's agreement rule judges `actual` (bug-1058):
+    /// only an argument that IS a resource whose base type the parameter's base
+    /// accepts carries a STATE to agree or disagree. A wrong-type argument (an
+    /// `Integer` for a `File STATE Cur`) is the argument-mismatch rule's alone —
+    /// on the rewritten-builtin path, `check_builtin_call_args`' — and an
+    /// `Unknown` one never reaches either, so neither repeats a report as a
+    /// "carries no STATE".
+    fn state_agreement_applies(
+        &self,
+        param_type: &ParameterType,
+        actual: &ParameterType,
+        arg: &IrValue,
+    ) -> bool {
+        let actual_base = resource_base_type(actual);
+        !matches!(actual_base, ParameterType::Unknown)
+            && self.is_resource_type(&actual_base)
+            && self.assignable(&resource_base_type(param_type), &actual_base, arg)
+    }
+
     pub(super) fn check_argument_state_agreement(
         &self,
         target: &str,
@@ -385,10 +408,13 @@ impl TypeEnv {
                 "carries no STATE; a parameter cannot attach one — declare `STATE {param_state}` on the owning binding"
             ),
         };
+        // A call lowering rewrote to a builtin's source-companion body
+        // (`#http_pump`) names the builtin the source wrote (bug-936).
+        let shown = builtin_call_target(target).unwrap_or_else(|| target.to_string());
         self.emit(
             "TYPE_STATE_MISMATCH",
             format!(
-                "Argument {} for `{target}` is declared `STATE {param_state}` but {detail}.",
+                "Argument {} for `{shown}` is declared `STATE {param_state}` but {detail}.",
                 index + 1
             ),
         );

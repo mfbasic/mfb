@@ -49,6 +49,16 @@ An unannotated binding first infers its initializer type; ordinary expression
 statements have no enclosing expected type. Assignments use the target binding's
 type. [[src/ir/lower/statement.rs:lower_statement]]
 
+The inferred type must be **fully known**: a binding with no `AS` whose
+initializer infers a type with an `Unknown` part anywhere (`List OF Unknown` from
+an empty `[]`, `List OF List OF Unknown` from `[[]]`, `collections::sort([])`) is
+`TYPE_UNKNOWN_VALUE` at the binding — "does not have a fully known type; declare
+the binding's type with `AS`" — local or top-level, plain or inline-`TRAP`. The
+annotated form (`LET xs AS List OF Integer = []`) takes the expected-type path
+and is accepted. A wholly untypeable initializer keeps its own
+`TYPE_UNKNOWN_VALUE` form ("does not have a known type"), never both.
+[[src/ir/shape/calls.rs:check_inferred_type_complete]] [[src/types.rs:has_unknown_part]]
+
 At every position in the table, a value whose static type is a variant of the
 expected union is wrapped into that union (`UnionWrap`), whatever its expression
 kind: a call result, a `collections::get` result, a field read and a `WITH`
@@ -408,7 +418,8 @@ list_literal_type(values, expected):
       for v in values: check expression_compatible(Ee, infer(v with expected Ee), v)
       → List(Ee)                              ; bidirectional path
   else:
-      if values empty → List(Unknown)          ; only where there is no context at all
+      if values empty → List(Unknown)          ; only where there is no context at all;
+                                              ; an unannotated binding refuses it
       element_type := infer(values[0])        ; FIRST element drives the type
       for v in values[1..]:
           a := infer(v)

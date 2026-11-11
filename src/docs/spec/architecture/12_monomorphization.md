@@ -546,7 +546,12 @@ A call whose callee is `binding.member` where `binding` is bound to the built-in
 looked up by member and arity in `registry::rewrite_target_for_arity`. A matching
 source-generic member is rewritten to its sigil-internalized implementation
 (such as `#collections_sort`) before instantiation. Native-direct members keep
-their qualified builtin target.
+their qualified builtin target. A call whose argument count is outside the
+member's arity (`(min, max)` over its overloads, defaulted trailing parameters
+counted as optional) is not rewritten: it keeps its public name, so the builtin
+arity rule reports it as written (``Call to `collections.merge` has 2
+argument(s), expected 3.``) rather than naming an instance of the generic body
+(bug-936). [[src/codegen/registry/lookup.rs:rewrite_target_for_arity]]
 [[src/monomorph/lower/resolve.rs:collections_internal_callee]] The set of collections binding
 names is computed once from the imports (`collections::collections_bindings`).
 Non-collections calls return the callee unchanged.

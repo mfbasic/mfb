@@ -12,13 +12,13 @@ diagnostics. Keep the fallback for defaulted trailing parameters. Same naming ru
 in `check_argument_state_agreement` (bug-1058's golden): render through the public name there too.
 **Deletes:** nothing expected.
 
-Last updated: 2026-10-05
+Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: LOW
 Class: Other (diagnostic leaks compiler-internal naming)
 
-Status: Open
-Regression Test: tests/syntax/collections/merge-partition-arity-invalid (new; name suggested — compile-fail golden pinning the public name)
+Status: Fixed (bug-staging-42, bs42-agent-b)
+Regression Test: tests/syntax/collections/merge-partition-arity-invalid (golden build.log); unit tests `ir::shape::tests::callee_display_names::{a_wrong_arity_collections_call_keeps_its_public_name, a_state_disagreement_at_a_rewritten_builtin_names_the_builtin}`
 
 A wrong-arity call to `collections::merge` or `collections::partition` reports
 `TYPE_CALL_ARITY_MISMATCH` naming the **monomorphized internal instance** — the untypeable `#`
@@ -105,3 +105,45 @@ Confirm by grepping the `TYPE_CALL_ARITY_MISMATCH` emitters for the callee rende
 - `merge`, `partition` — observed.
 - Any other source-generic `collections`/`json`/`regex`/`encoding` member whose template parameters are
   all fixed by the leading argument — latent, same hazard, not individually measured.
+
+## Fix (bug-staging-42)
+
+- `rewrite_target_for_arity` (`src/codegen/registry/lookup.rs`) rewrites nothing
+  for a count outside the member's own arity (`Function::arity`, defaulted trailing
+  parameters optional). The call keeps its public name and `check_builtin_arity`
+  reports it as it does for a native member: ``Call to `collections.merge` has 2
+  argument(s), expected 3.`` The type-blind fallback for an omitted defaulted
+  trailing parameter is unchanged (it is inside the arity range). This also turns
+  the `sortBy`/`groupBy`/`mapValues`/`zip` missing-argument "cannot infer template
+  argument(s)" wording into the arity mismatch (Goal 2).
+- `check_argument_state_agreement` (`src/ir/verify/calls.rs`) names the callee
+  through `builtin_call_target`, so a rewritten builtin body (`#http_pump`) reads
+  as the builtin that owns it (`http.pump`), the spelling the same build's argument
+  mismatch already uses.
+- Spelling: the doc's example writes `collections::merge`; the cause note asks for
+  the spelling of the other builtin arity diagnostics, which is dotted
+  (`collections.transform`). The two emitters disagree (`collections::sort` from
+  monomorph); filed as bug-1490, not decided here.
+
+Expected golden moves (measured: `/tmp/bs42b/sweep.sh` + `/tmp/bs42b/cmp.sh` over all
+1784 syntax/rt-behavior/rt-error fixtures, compared with the post-bug-882 sweep; only
+these two changed):
+
+- `tests/syntax/http/http_async_wrongarg_invalid/golden/build.log`: the two
+  `TYPE_STATE_MISMATCH` details name `http.pump` / `http.ready` instead of
+  `#http_pump` / `#http_ready` (`check_argument_state_agreement`). bug-1058 then
+  removes both lines.
+- `tests/syntax/collections/func_collections_helpers_invalid/golden/build.log`: the
+  line-5 ``Call to `collections::sort` has 2 argument(s), expected at most 1.`` record
+  goes away. `sort([1, 2], 3)` is no longer instantiated, so the monomorphizer no
+  longer reports it; its arity is now `check_builtin_arity`'s, and that pass does not
+  run in this fixture because the monomorphizer's own errors on lines 6 and 7 stop
+  the build first — exactly as line 4's `collections::take([1, 2, 3])` (a native
+  member) is unreported in the same golden today. Alone, the call reports
+  ``Call to `collections.sort` has 2 argument(s), expected 1.`` (and the binding's existing
+  `TYPE_UNKNOWN_VALUE` cascade, bug-937's subject).
+  The record list of this fixture is also pinned by the unit test
+  `codegen::engine::tests::builtins_codegen::build_replay::replay_shard_02`, which
+  fails (`got [TYPE_CALL_ARGUMENT_MISMATCH x2], golden [TYPE_CALL_ARITY_MISMATCH, …]`)
+  until the golden is regenerated. The new fixture carries `collections::sort(xs, 1, 2)`
+  so the `sort` arity record stays pinned somewhere.
