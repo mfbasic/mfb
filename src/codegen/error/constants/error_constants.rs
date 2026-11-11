@@ -1587,6 +1587,11 @@ pub(crate) const FAIL_STATUS_SYMBOL: &str = "_mfb_rt_fail_status";
 /// registers; returns the `ERR_BLOCK` tag (or the loose `ErrOutOfMemory`) with the
 /// message register pointing into the new block.
 pub(crate) const RESTAMP_PARKED_ERROR_SYMBOL: &str = "_mfb_rt_restamp_parked_error";
+/// bug-838: give an error that reached a call site with no location of its own
+/// (line `0`, or no `ErrorLoc`) that call's location. Takes the error in the
+/// standard result registers and the location in MFB argument registers 4-6
+/// (`builder_error_emission::locate`); returns the result registers.
+pub(crate) const LOCATE_ERROR_SYMBOL: &str = "_mfb_rt_locate_error";
 /// plan-158-A: symbol prefix of the per-(error, call) message-prefix data objects
 /// [`FAIL_STATUS_SYMBOL`] formats from (`error_status_prefix_symbol`).
 pub(crate) const ERROR_STATUS_PREFIX_SYMBOL_PREFIX: &str = "_mfb_str_errstatus_";

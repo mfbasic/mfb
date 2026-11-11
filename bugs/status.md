@@ -155,7 +155,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1308   | LOW      | `rt_http_async_stream`'s full-exchange test fails with "malformed status line" under full-suite load (2 of the last 12 runs; 15/15 alone; cause not found) |
 | [ ]  | 980    | SECURITY | the HTTP chunked decoder accepts framing llhttp (and RFC 9112) rejects (builds on 859's rule) |
 | [ ]  | 1017   | SECURITY | on Windows, `http::respondPath` still answers 403 vs 404 by existence for a `..\` traversal (bug-862's oracle, through a backslash) |
 | [ ]  | 1042   | SECURITY | `net::toUrl` does no IDNA (UTS #46) host processing: a non-ASCII or `xn--` host is stored as written (what bug-979 left; owner decided: a documented difference for now) |
@@ -189,25 +188,23 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1481   | LOW      | the `TESTING` desugar's generated names (`__mfb_test_case_<n>`, `__mfb_test_main`, `__mfb_cov_*`) are typeable, so a user `FUNC __mfb_test_case_0` collides with a test case (`TYPE_OVERLOAD_AMBIGUOUS`; bug-903 class, found by bs42-agent-a) |
 
 ## Globals and initializers
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 903    | LOW      | a user `FUNC __mfb_init_globals_<project>` collides with the compiler's global initializer — unlocated internal error |
 
 ## Inline TRAP and runtime errors
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 838    | LOW      | `ErrStackOverflow` carries `source.line = 0`, `source.char = 0` — no usable origin location |
 
 ## Lambdas, native wrappers and function values
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error |
-| [ ]  | 880    | LOW      | a native `LINK` wrapper with more than eight MFBASIC parameters fails the build with an internal aarch64 error, regardless of its ABI slot count |
+| [ ]  | 877    | LOW      | a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error — captured locals fixed (bs42-agent-a); the top-level `LET` target waits for an owner ruling (STOPPED: it decides whether a lambda may assign a top-level `MUT`) |
 
 ## Diagnostics quality
 
@@ -296,6 +293,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
 | [ ]  | 1290   | LOW      | fifteen more TCP fixtures (`func_tcp_read_valid`, `tcp-poll-list-rt`, …) connect their own client and take the first accepted connection, so a port probe can take its place (bug-1240 class, outside phase 13's list; found by bs32-agent-b2) |
+| [ ]  | 1480   | LOW      | the `Body::Mfb` declared-errors guard only sees `FAIL error(<digits>, …)`; a `FAIL error(errorCode::<Name>, …)` (24 sites, 23 in `http` helpers) counts as raising nothing (found by bs42-agent-a) |
 
 ## Spec and man drift
 

@@ -513,9 +513,7 @@ pub(super) fn lower_inline_trap(
                 explicit_type,
                 loc: stmt_loc,
             });
-            if mutable {
-                context.mutable_locals.insert(name.clone());
-            }
+            context.note_binding_mutability(&name, mutable);
             locals.insert(name, type_);
         }
         InlineTrapTarget::Assign { name } => {

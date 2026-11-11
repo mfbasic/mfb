@@ -12,13 +12,13 @@ the stack); only the external C call's integer-slot count is limited.
 on every target (one shared path). The C-side slot check is unchanged; making its message a located rule
 diagnostic is NOT in scope. **Deletes:** the "<= 8 params, enforced by argument_register" comment.
 
-Last updated: 2026-10-05
+Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/native/native-wrapper-nine-params-rt (new) — name suggested
+Status: Fixed (bug-staging-42, agent A)
+Regression Test: tests/rt-behavior/native/native-wrapper-ten-params-rt; unit test `link_thunk::tests::a_wrapper_takes_parameters_past_the_eighth_from_the_stack_on_every_backend`
 
 A `LINK` wrapper `FUNC` declaring nine parameters fails `mfb build` on macOS AArch64 with the
 unstructured `error: aarch64 code plan cannot pass argument 8; stack arguments are not implemented`.
@@ -121,3 +121,27 @@ incoming arguments past the eighth, which ordinary functions handle; the externa
 ## Blast Radius
 
 - Same pattern at `link_thunk.rs` ~1853 (`location: abi::argument_register(idx)?`) — check.
+
+## Resolution (bug-staging-42, agent A)
+
+**Rule restored.** A LINK wrapper receives its MFBASIC arguments by the compiler's own calling convention: in
+`lower_link_thunk` (`src/codegen/link/thunk/link_thunk/lower_thunk.rs`) the entry spill loop reads parameter `index >= 8`
+with `abi::incoming_stack_arg_load(t0, index - 8)` (the pattern of `construct_helpers.rs` and
+`function_lowering/mod.rs`; `finalize_frame` resolves the incoming-argument base on every target), and the wrapper's
+`CodeParam.location` for those parameters is the `stack{k}` marker. One shared path, no per-target code. The C-side
+slot check is unchanged and is now the only argument-count error. The "≤8 params, enforced by `argument_register`"
+comment is gone. Spec `language/17_native-libraries` ("Integer-slot limit") and `mfb man link` say the limit counts
+slots, not wrapper parameters.
+
+**RED -> GREEN.** Pre-fix build: the fixture (ten parameters into one `IN` struct slot, `atol` on the eleven-byte
+digit string) failed with `error: aarch64 code plan cannot pass argument 8; stack arguments are not implemented`.
+With the fix it prints `1234567890` and `73` (the ninth and tenth arguments alone), so every argument lands in its own
+byte, in order. The unit test lowers the same shape on aarch64, x86-64 SysV, Win64 and riscv64 and checks parameters
+9 and 10 are `stack0`/`stack1`; and ten `CInt64` slots on aarch64 now give the designed "integer ABI slots" refusal,
+not the internal error. The thunk sweep (`every_backend_emits_a_complete_thunk_or_refuses_by_name`) now includes the
+fixture. Under the debugger, `bp _mfb_linker_libc_parseDigits` showed `x0..x7 = 49..56` and `finish` returned
+`1234567890`.
+
+**Expected golden moves (not regenerated).** None for existing fixtures: a wrapper with at most eight parameters emits
+the same spill loop and locations as before (the new arm is only taken for `index >= 8`, and no committed fixture had
+a ninth parameter, since it could not build).

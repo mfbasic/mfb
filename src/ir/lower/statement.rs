@@ -117,9 +117,7 @@ fn lower_statement_inner(
             locals.insert(name.clone(), lowered_type.clone());
             // Track `MUT` bindings so a non-escaping callback can capture them by
             // slot rather than copy them by value.
-            if *mutable {
-                context.mutable_locals.insert(name.clone());
-            }
+            context.note_binding_mutability(name, *mutable);
             vec![IrOp::Bind {
                 mutable: *mutable,
                 name: name.clone(),

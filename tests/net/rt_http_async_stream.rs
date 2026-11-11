@@ -44,17 +44,23 @@ fn have_python() -> bool {
         .unwrap_or(false)
 }
 
-/// One-shot HTTP/1.1 server: serve the first connection that sends an HTTP request,
-/// draining its headers and replying with a fixed body sent in TWO writes (a small
-/// flush, a brief pause, then the rest) so an async client accumulates `state.raw`
-/// across pumps. Prints `READY <port>` once listening on an ephemeral port.
+/// One-shot HTTP/1.1 server: serve the connection whose request is `GET /<nonce>`
+/// (argv[2], fresh per run), draining its headers. Prints `READY <port>` once
+/// listening on an ephemeral port. argv[1] is the reply mode:
 ///
-/// bug-1303: another local process (a loopback port probe) may connect first. A
-/// connection that closes before sending a request line is not the client: it is
-/// closed and the server accepts again, so the probe can neither take the one reply
-/// nor end the server before the client connects (bug-1240's rule for the tcp fixtures).
+/// - `reply`: a fixed body sent in TWO writes (a small flush, a brief pause, then
+///   the rest) so an async client accumulates `state.raw` across pumps.
+/// - `fin`: read the request, then close without a byte of response (FIN).
+/// - `rst`: read the request, then close with `SO_LINGER` 0 (RST).
+///
+/// bug-1303/bug-1308: another local process (a loopback port probe, or another
+/// test's client) may connect to this ephemeral port. Any connection that does not
+/// send this run's own request is not the client: it is closed and the server
+/// accepts again, so a stranger can neither take the one reply nor end the server.
 const SERVER_PY: &str = r#"
-import socket, sys, time
+import socket, struct, sys, time
+mode = sys.argv[1]
+want = b"GET /" + sys.argv[2].encode() + b" "
 srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("127.0.0.1", 0))
@@ -68,14 +74,17 @@ while True:
         if not chunk:
             break
         data += chunk
-    if data.startswith(b"GET ") and b"\r\n\r\n" in data:
+    if data.startswith(want) and b"\r\n\r\n" in data:
         break
     conn.close()
-body = b"hello-async-stream-BODY"
-head = b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
-conn.sendall(head + body[:5])
-time.sleep(0.2)
-conn.sendall(body[5:])
+if mode == "reply":
+    body = b"hello-async-stream-BODY"
+    head = b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
+    conn.sendall(head + body[:5])
+    time.sleep(0.2)
+    conn.sendall(body[5:])
+elif mode == "rst":
+    conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
 conn.close()
 srv.close()
 "#;
@@ -136,11 +145,14 @@ fn build_client(root: &Path, source: &str) -> std::path::PathBuf {
         .expect("build output executable path")
 }
 
-/// Build `source`, start the one-shot server on `port`, run the client with a hard
-/// deadline, and return its process output. Panics (not hangs) on timeout.
-fn drive(source: &str) -> Output {
+/// Build `source`, start the one-shot server in `mode` (see `SERVER_PY`), run the
+/// client with a hard deadline, and return its process output. The client reads the
+/// port from `MFB_HTTP_TEST_PORT` and its request path from `MFB_HTTP_TEST_PATH`.
+/// Panics (not hangs) on timeout.
+fn drive(source: &str, mode: &str) -> Output {
     let _guard = DRIVE_LOCK.lock().unwrap_or_else(|err| err.into_inner());
-    let root = std::env::temp_dir().join(format!("mfb_p76d_{}", nonce()));
+    let run = nonce();
+    let root = std::env::temp_dir().join(format!("mfb_p76d_{run}"));
     fs::create_dir_all(&root).expect("create temp root");
     let py = root.join("server.py");
     fs::write(&py, SERVER_PY).expect("write server.py");
@@ -148,6 +160,8 @@ fn drive(source: &str) -> Output {
 
     let mut server = Command::new("python3")
         .arg(&py)
+        .arg(mode)
+        .arg(&run)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
@@ -186,7 +200,9 @@ fn drive(source: &str) -> Output {
         .unwrap_or("")
         .to_string();
     let out = output_with_timeout(
-        Command::new(&exe).env("MFB_HTTP_TEST_PORT", &port),
+        Command::new(&exe)
+            .env("MFB_HTTP_TEST_PORT", &port)
+            .env("MFB_HTTP_TEST_PATH", &run),
         "http client",
     );
     stop_child(&mut server);
@@ -212,29 +228,55 @@ fn assert_ok_response(out: &Output) {
     );
 }
 
+/// The async client: drive with `ready`/`pump` until `done`, then `finish`.
+const ASYNC_SOURCE: &str = "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT os\n\n\
+     FUNC main AS Integer\n\
+    \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:\" & os::getEnvOr(\"MFB_HTTP_TEST_PORT\", \"\") & \"/\" & os::getEnvOr(\"MFB_HTTP_TEST_PATH\", \"\"))\n\
+    \x20 RES s AS http::Stream STATE http::PendingState = http::startRead(u)\n\
+    \x20 WHILE http::done(s) = FALSE\n\
+    \x20   IF http::ready(s) THEN\n\
+    \x20     http::pump(s)\n\
+    \x20   END IF\n\
+    \x20 END WHILE\n\
+    \x20 LET resp AS http::Response = http::finish(s)\n\
+    \x20 io::print(\"status=\" & toString(resp.status))\n\
+    \x20 io::print(\"body=\" & toString(resp.body))\n\
+    \x20 RETURN 0\n\
+     END FUNC\n";
+
+/// The blocking client: the rewritten wrapper (Phase 4) drives the same core internally.
+const BLOCKING_SOURCE: &str = "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT os\n\n\
+     FUNC main AS Integer\n\
+    \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:\" & os::getEnvOr(\"MFB_HTTP_TEST_PORT\", \"\") & \"/\" & os::getEnvOr(\"MFB_HTTP_TEST_PATH\", \"\"))\n\
+    \x20 LET resp AS http::Response = http::read(u)\n\
+    \x20 io::print(\"status=\" & toString(resp.status))\n\
+    \x20 io::print(\"body=\" & toString(resp.body))\n\
+    \x20 RETURN 0\n\
+     END FUNC\n";
+
+/// bug-1308: a peer that closes before sending any response byte is a closed
+/// connection — the client fails with `ErrConnectionClosed` (`7-707-0004`), never
+/// with the status-line format error (`7-705-0003`).
+fn assert_connection_closed(out: &Output) {
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success(),
+        "client succeeded against a peer that never answered\nstdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains("7-707-0004") || stdout.contains("7-707-0004"),
+        "expected ErrConnectionClosed (7-707-0004); got:\nstdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+}
+
 #[test]
 fn async_stream_client_drives_a_full_exchange_over_the_union() {
     if !have_python() {
         eprintln!("skipping: python3 not available");
         return;
     }
-    let source = String::from(
-        "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT os\n\n\
-         FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:\" & os::getEnvOr(\"MFB_HTTP_TEST_PORT\", \"\") & \"/\")\n\
-        \x20 RES s AS http::Stream STATE http::PendingState = http::startRead(u)\n\
-        \x20 WHILE http::done(s) = FALSE\n\
-        \x20   IF http::ready(s) THEN\n\
-        \x20     http::pump(s)\n\
-        \x20   END IF\n\
-        \x20 END WHILE\n\
-        \x20 LET resp AS http::Response = http::finish(s)\n\
-        \x20 io::print(\"status=\" & toString(resp.status))\n\
-        \x20 io::print(\"body=\" & toString(resp.body))\n\
-        \x20 RETURN 0\n\
-         END FUNC\n",
-    );
-    assert_ok_response(&drive(&source));
+    assert_ok_response(&drive(ASYNC_SOURCE, "reply"));
 }
 
 #[test]
@@ -243,16 +285,41 @@ fn blocking_read_over_the_async_core_yields_the_same_response() {
         eprintln!("skipping: python3 not available");
         return;
     }
-    // The rewritten blocking wrapper (Phase 4) drives the same core internally.
-    let source = String::from(
-        "IMPORT http\nIMPORT net\nIMPORT io\nIMPORT os\n\n\
-         FUNC main AS Integer\n\
-        \x20 LET u AS net::Url = net::toUrl(\"http://127.0.0.1:\" & os::getEnvOr(\"MFB_HTTP_TEST_PORT\", \"\") & \"/\")\n\
-        \x20 LET resp AS http::Response = http::read(u)\n\
-        \x20 io::print(\"status=\" & toString(resp.status))\n\
-        \x20 io::print(\"body=\" & toString(resp.body))\n\
-        \x20 RETURN 0\n\
-         END FUNC\n",
-    );
-    assert_ok_response(&drive(&source));
+    assert_ok_response(&drive(BLOCKING_SOURCE, "reply"));
+}
+
+#[test]
+fn async_finish_after_peer_fin_before_reply_is_connection_closed() {
+    if !have_python() {
+        eprintln!("skipping: python3 not available");
+        return;
+    }
+    assert_connection_closed(&drive(ASYNC_SOURCE, "fin"));
+}
+
+#[test]
+fn async_finish_after_peer_rst_before_reply_is_connection_closed() {
+    if !have_python() {
+        eprintln!("skipping: python3 not available");
+        return;
+    }
+    assert_connection_closed(&drive(ASYNC_SOURCE, "rst"));
+}
+
+#[test]
+fn blocking_read_after_peer_fin_before_reply_is_connection_closed() {
+    if !have_python() {
+        eprintln!("skipping: python3 not available");
+        return;
+    }
+    assert_connection_closed(&drive(BLOCKING_SOURCE, "fin"));
+}
+
+#[test]
+fn blocking_read_after_peer_rst_before_reply_is_connection_closed() {
+    if !have_python() {
+        eprintln!("skipping: python3 not available");
+        return;
+    }
+    assert_connection_closed(&drive(BLOCKING_SOURCE, "rst"));
 }

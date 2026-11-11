@@ -27,7 +27,9 @@ for exceeding the 64 MiB response cap, `ErrResourceClosed`/`ErrResourceMoved` fo
 a moved or already-closed resource, `ErrTimeout` for an expired deadline, or
 `ErrTlsFailed` for an HTTPS record failure. A `state.err` holding any other
 non-zero value — one the program wrote itself — is not a recorded failure, and
-`finish` raises `ErrInvalidArgument` for it. Parsing a malformed response raises
+`finish` raises `ErrInvalidArgument` for it. A stream that ended before any
+response byte arrived — the peer closed or reset the connection without
+answering — raises `ErrConnectionClosed`. Parsing a malformed response raises
 `ErrInvalidFormat`, and reading its status line or headers can also raise
 `ErrIndexOutOfRange`/`ErrNotFound`. `ErrOutOfMemory` means the program ran out
 of memory."#;
@@ -122,7 +124,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![super::req("stream", "The completed stream from `http::startRead` (after `http::done` is `TRUE`). `finish` reads it. The stream stays open; it is closed when its binding leaves scope.", &[], ParameterType::named("Stream"))],
             return_type: ParameterType::named(super::RESPONSE_TYPE),
-            errors: vec!["ErrIndexOutOfRange", "ErrInvalidArgument", "ErrInvalidFormat", "ErrNetworkFailed", "ErrNotFound", "ErrOutOfMemory", "ErrOverflow", "ErrResourceClosed", "ErrResourceMoved", "ErrTimeout", "ErrTlsFailed"],
+            errors: vec!["ErrConnectionClosed", "ErrIndexOutOfRange", "ErrInvalidArgument", "ErrInvalidFormat", "ErrNetworkFailed", "ErrNotFound", "ErrOutOfMemory", "ErrOverflow", "ErrResourceClosed", "ErrResourceMoved", "ErrTimeout", "ErrTlsFailed"],
             body: Body::mfb(BODY, "__http_finish"),
         }],
     });

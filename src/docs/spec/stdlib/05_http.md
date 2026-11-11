@@ -110,7 +110,10 @@ separator) uses it.
 
 The raw byte stream is split at the first `CRLF CRLF` into a head section and a
 body section. If no blank-line separator is present, the whole stream is treated
-as the head and the body is empty.
+as the head and the body is empty. A stream that holds no byte at all — the peer
+closed (FIN) or reset (RST) the connection before answering — is a closed
+connection, not a malformed head: the parse fails with `ErrConnectionClosed`
+(`77070004`), so `finish`, `read`, and `write` all raise it.
 
 ```text
 raw            = head-section  CRLF CRLF  body-section

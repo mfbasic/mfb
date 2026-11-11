@@ -734,12 +734,17 @@ fn lower_expression_unwrapped(
             // A lambda body is its own function: an enclosing loop's variable is not
             // visible to an EXIT/CONTINUE inside it (restored below, before the push).
             let outer_loop_targets = std::mem::take(&mut context.loop_targets);
+            // bug-877: a capture bind's `mutable` is its SOURCE binding's — a
+            // captured `LET` is immutable in the body exactly as it is outside, so
+            // assigning it is the ordinary immutable-assignment error. (A by-ref
+            // capture is always of a `MUT`; an escaping by-value `MUT` capture is
+            // rejected at the lambda site instead.)
             let mut body_ops = captures
                 .iter()
                 .zip(by_ref.iter())
                 .enumerate()
                 .map(|(index, (capture, &by_ref))| IrOp::Bind {
-                    mutable: by_ref,
+                    mutable: context.mutable_locals.contains(&capture.name),
                     name: capture.name.clone(),
                     type_: capture.type_.clone(),
                     value: Some(IrValue::Capture {

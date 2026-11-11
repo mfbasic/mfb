@@ -1,0 +1,34 @@
+IMPORT collections
+
+' bug-877: an assignment-bodied lambda whose target is a captured immutable
+' (`LET`) binding is the same user error as assigning any immutable binding.
+
+FUNC main AS Integer
+  LET n = 5
+  ' Escaping position: a by-value copy of a LET.
+  LET f = LAMBDA(a AS Integer) -> n = a
+
+  ' Non-escaping `forEach` position: still a LET, so still immutable.
+  LET xs = [1, 2, 3]
+  LET total = 0
+  collections::forEach(xs, LAMBDA(x AS Integer) -> total = total + x)
+
+  ' Contrast: the lambda's own parameter is immutable too (already reported).
+  LET g = LAMBDA(a AS Integer) -> a = 3
+  RETURN 0
+END FUNC
+
+' A `MUT` of the same name in another function does not make the captured `LET`
+' below writable (it used to: the lambda wrote `total` through a reference).
+FUNC other AS Integer
+  MUT total AS Integer = 0
+  total = total + 1
+  RETURN total
+END FUNC
+
+FUNC sameNameElsewhere AS Integer
+  LET total = 0
+  LET xs = [1, 2, 3]
+  collections::forEach(xs, LAMBDA(x AS Integer) -> total = total + x)
+  RETURN total
+END FUNC

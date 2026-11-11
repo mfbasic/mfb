@@ -168,15 +168,21 @@ impl crate::codegen::engine::builder::CodeBuilder<'_> {
     /// only from the entry, where nothing is bound, so no cleanup is active, and the
     /// function's own `TRAP` is not yet in force: the error belongs to the call
     /// that could not be entered, so the caller's `TRAP` is the one that sees it.
+    ///
+    /// bug-838: the raise has no source position of its own (no statement of the
+    /// callee has run), so it is raised unlocated, and the call site it returns
+    /// to stamps the call's location (`emit_locate_call_error`).
     pub(crate) fn emit_stack_overflow_block(&mut self, overflow: &str) -> Result<(), String> {
         let cleanups = std::mem::take(&mut self.active_cleanups);
         let trap = self.trap.take();
         let capture = self.raw_result_capture.take();
+        let loc = std::mem::take(&mut self.current_loc);
         self.emit(abi::label(overflow));
         let raised = self.raise_error_bare("ErrStackOverflow");
         self.active_cleanups = cleanups;
         self.trap = trap;
         self.raw_result_capture = capture;
+        self.current_loc = loc;
         raised
     }
 }

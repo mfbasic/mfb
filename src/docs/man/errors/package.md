@@ -49,7 +49,9 @@ END TYPE
 `error(...)` call and is not rewritten as the error propagates, so it always
 points at the original failure site. A built-in that fails records the location
 of the call in your program; `e.source.filename`, `e.source.line` and
-`e.source.char` name it. See `mfb man general error`. There is no
+`e.source.char` name it. An error with no place of its own in your source — a
+call nested too deeply (`errorCode::ErrStackOverflow`), or a failing `LINK`
+function — records the call that could not complete. See `mfb man general error`. There is no
 built-in `Option`/`Maybe`; absence is represented by an error, conventionally
 with a semantic code such as `errorCode::ErrNotFound` (see `mfb man errorCode`
 for the full list). A failure is only ever an

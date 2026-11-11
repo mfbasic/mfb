@@ -1,0 +1,18 @@
+' bug-903: the compiler's global initializer has an internal (sigil) name, so a
+' user function spelled like the old identifier-shaped name is an ordinary,
+' distinct function. Before the fix this program failed to build with the
+' unlocated "NIR function '__mfb_init_globals_...' is declared more than once".
+' The name carries the project name's symbol fragment (`_` escaped as `_5F`).
+IMPORT io
+
+LET X AS Integer = 5
+
+FUNC __mfb_init_globals_reserved_5Fglobal_5Finitializer_5Fname_5Frt AS Integer
+  RETURN 1
+END FUNC
+
+FUNC main AS Integer
+  io::print(toString(X))
+  io::print(toString(__mfb_init_globals_reserved_5Fglobal_5Finitializer_5Fname_5Frt()))
+  RETURN 0
+END FUNC

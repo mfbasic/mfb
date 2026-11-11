@@ -1,0 +1,223 @@
+{
+  "project": "native_wrapper_ten_params_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 10 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Digits",
+      "line": 12,
+      "fields": [
+      { "visibility": null, "name": "d0", "type": "Integer", "line": 13 },
+      { "visibility": null, "name": "d1", "type": "Integer", "line": 14 },
+      { "visibility": null, "name": "d2", "type": "Integer", "line": 15 },
+      { "visibility": null, "name": "d3", "type": "Integer", "line": 16 },
+      { "visibility": null, "name": "d4", "type": "Integer", "line": 17 },
+      { "visibility": null, "name": "d5", "type": "Integer", "line": 18 },
+      { "visibility": null, "name": "d6", "type": "Integer", "line": 19 },
+      { "visibility": null, "name": "d7", "type": "Integer", "line": 20 },
+      { "visibility": null, "name": "d8", "type": "Integer", "line": 21 },
+      { "visibility": null, "name": "d9", "type": "Integer", "line": 22 },
+      { "visibility": null, "name": "nul", "type": "Integer", "line": 23 }
+      ]
+    },
+    {
+      "kind": "link",
+      "library": "c",
+      "alias": "libc",
+      "line": 26,
+      "cstructs": [
+      {
+        "kind": "cstruct",
+        "name": "DigitString",
+        "mapsTo": "Digits",
+        "line": 27,
+        "fields": [
+        {
+          "name": "d0",
+          "ctype": "CInt8",
+          "line": 28
+        },
+        {
+          "name": "d1",
+          "ctype": "CInt8",
+          "line": 29
+        },
+        {
+          "name": "d2",
+          "ctype": "CInt8",
+          "line": 30
+        },
+        {
+          "name": "d3",
+          "ctype": "CInt8",
+          "line": 31
+        },
+        {
+          "name": "d4",
+          "ctype": "CInt8",
+          "line": 32
+        },
+        {
+          "name": "d5",
+          "ctype": "CInt8",
+          "line": 33
+        },
+        {
+          "name": "d6",
+          "ctype": "CInt8",
+          "line": 34
+        },
+        {
+          "name": "d7",
+          "ctype": "CInt8",
+          "line": 35
+        },
+        {
+          "name": "d8",
+          "ctype": "CInt8",
+          "line": 36
+        },
+        {
+          "name": "d9",
+          "ctype": "CInt8",
+          "line": 37
+        },
+        {
+          "name": "nul",
+          "ctype": "CInt8",
+          "line": 38
+        }
+        ]
+      }
+      ],
+      "functions": [
+      {
+        "kind": "linkFunc",
+        "name": "parseDigits",
+        "symbol": "atol",
+        "returnResource": false,
+        "returnType": "Integer",
+        "returnState": null,
+        "line": 42,
+        "params": [
+        { "name": "a", "type": "Integer", "default": null, "line": 42 },
+        { "name": "b", "type": "Integer", "default": null, "line": 42 },
+        { "name": "c", "type": "Integer", "default": null, "line": 42 },
+        { "name": "d", "type": "Integer", "default": null, "line": 42 },
+        { "name": "e", "type": "Integer", "default": null, "line": 42 },
+        { "name": "f", "type": "Integer", "default": null, "line": 42 },
+        { "name": "g", "type": "Integer", "default": null, "line": 42 },
+        { "name": "h", "type": "Integer", "default": null, "line": 42 },
+        { "name": "i", "type": "Integer", "default": null, "line": 42 },
+        { "name": "j", "type": "Integer", "default": null, "line": 42 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "s", "ctype": "DigitString", "out": false, "line": 44 }
+          ],
+          "returnName": "r",
+          "returnCType": "CInt64"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        {
+          "kind": "bindIn",
+          "slot": "s",
+          "line": 45,
+          "fields": [
+          {
+            "kind": "bindInField",
+            "name": "d0",
+            "line": 46,
+            "value": { "kind": "identifier", "value": "a" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d1",
+            "line": 47,
+            "value": { "kind": "identifier", "value": "b" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d2",
+            "line": 48,
+            "value": { "kind": "identifier", "value": "c" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d3",
+            "line": 49,
+            "value": { "kind": "identifier", "value": "d" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d4",
+            "line": 50,
+            "value": { "kind": "identifier", "value": "e" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d5",
+            "line": 51,
+            "value": { "kind": "identifier", "value": "f" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d6",
+            "line": 52,
+            "value": { "kind": "identifier", "value": "g" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d7",
+            "line": 53,
+            "value": { "kind": "identifier", "value": "h" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d8",
+            "line": 54,
+            "value": { "kind": "identifier", "value": "i" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "d9",
+            "line": 55,
+            "value": { "kind": "identifier", "value": "j" }
+          }
+          ]
+        }
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "r" },
+        "free": null
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 61,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "libc.parseDigits", "arguments": [{ "kind": "number", "value": "49" }, { "kind": "number", "value": "50" }, { "kind": "number", "value": "51" }, { "kind": "number", "value": "52" }, { "kind": "number", "value": "53" }, { "kind": "number", "value": "54" }, { "kind": "number", "value": "55" }, { "kind": "number", "value": "56" }, { "kind": "number", "value": "57" }, { "kind": "number", "value": "48" }] }] }] }, "line": 63 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "libc.parseDigits", "arguments": [{ "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "48" }, { "kind": "number", "value": "55" }, { "kind": "number", "value": "51" }] }] }] }, "line": 65 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 66 }
+      ]
+    }
+    ]
+  }
+  ]
+}

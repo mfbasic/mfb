@@ -14,13 +14,13 @@ reports `TYPE_ASSIGN_REQUIRES_MUT` for a captured LET, without double-reporting 
 target in `src/ir/shape/expressions.rs` if it fires here. A top-level MUT global target is outside this doc: if the fix
 would decide it, STOP and report. **Deletes:** nothing; the validator check stays as an invariant.
 
-Last updated: 2026-10-05
+Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-error/... (new) — name suggested
+Status: Fixed for captured locals (bug-staging-42, agent A); the top-level `LET` target is STOPPED for an owner ruling (below)
+Regression Test: tests/syntax/functions/lambda-assign-captured-let-invalid
 
 The grammar's assignment-bodied lambda (`LAMBDA(a AS Integer) -> n = a`) whose target `n` is a
 captured immutable `LET` is not diagnosed by the verifier. The build instead dies late with the
@@ -72,3 +72,43 @@ local") — a backend invariant check whose message is not a diagnostic.
 ## Blast Radius
 
 - Top-level `LET` target case (`TYPE_UNKNOWN_VALUE` "not a local binding") — same family, wrong rule; fix together.
+
+## Resolution (bug-staging-42, agent A)
+
+**Rule restored (captured locals).** A capture's mutability is its source binding's:
+
+- `src/ir/lower/expression.rs` (the `Lambda` arm): a capture's `IrOp::Bind.mutable` is now whether the captured
+  binding is `MUT` (`context.mutable_locals`), not the by-ref proof. By-ref captures are always of a `MUT`, so their
+  flag is unchanged; a by-value `LET` capture stays `false`; only an escaping by-value `MUT` capture (already rejected)
+  changes, to `true`.
+- `src/ir/verify/ops.rs`: a capture bind with `mutable = false` now enters `muts`, so `check_assign_target` reports
+  `TYPE_ASSIGN_REQUIRES_MUT` at the assignment. A `MUT` capture stays out of `muts`: the lambda site judges it
+  (`check_closure_captures` -> `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` when escaping), so it is never reported twice.
+  The NIR validator's check stays as the invariant.
+- **The source-binding fact itself was wrong** (found while fixing, measured): `context.mutable_locals` was never
+  reset between functions, and a `LET` never cleared an earlier `MUT` of the same name. So `FUNC other` declaring
+  `MUT total` made `main`'s `LET total` capturable by reference in a `forEach` action, and the lambda silently wrote
+  the `LET` (the probe printed `6`, pre-fix build). `lower_function` (`src/ir/lower/decls.rs`) now scopes the set
+  to the function, and `LowerContext::note_binding_mutability` (`src/ir/lower/mod.rs`, called from the two `Bind`
+  sites) records the binding now in scope (a local may not shadow a live one, `SYMBOL_DUPLICATE_LOCAL`, so the
+  latest binding of a name is the one in scope). The fixture covers it (`sameNameElsewhere`).
+
+Specs: `language/06_functions` (Closures). Man: `mfb man lambda` ("What is not possible").
+
+**RED -> GREEN.** Pre-fix build: the repro failed with `error: NIR assignment targets immutable local 'n'` (no rule,
+no location), and the same-name probe compiled and printed `6 1`. With the fix the fixture reports four located
+`TYPE_ASSIGN_REQUIRES_MUT` (lines 9, 14, 17, 32). `tests/syntax/functions/lambda-mut-capture-invalid` still reports
+exactly its six diagnostics (no double report for escaping `MUT`), and `tests/rt-behavior/functions/byref-capture-rt`
+still prints `total=6` (the `forEach` by-reference `MUT` capture works).
+
+**STOPPED: the top-level `LET` target.** `LET g = 1` (top level) with `LAMBDA(a AS Integer) -> g = a` still reports
+`TYPE_UNKNOWN_VALUE` "Assignment target `g` is not a local binding" (measured; a top-level `MUT h` target reports the
+same). Making it `TYPE_ASSIGN_REQUIRES_MUT` means resolving a lambda's assignment target to a top-level binding, which
+decides the top-level `MUT` case too (a lambda writing a global): outside this doc. Note `mfb man lambda` already
+says "An assignment-bodied lambda may only assign a local binding", which the current diagnostic matches. Owner
+question: keep `TYPE_UNKNOWN_VALUE` for any top-level target (then this Goal line is satisfied for locals only), or
+resolve top-level targets (then decide whether a top-level `MUT` may be assigned from a lambda)?
+
+**Expected golden moves (not regenerated).** `.ir` goldens move only where a lambda captures a binding by value
+whose source is `MUT` (rejected programs, which emit no `.ir`) or where the stale cross-function `MUT` made a
+capture by-ref (`LocalRef` -> by-value copy, `Bind.mutable` true -> false); none measured in the test-fast tier.

@@ -40,6 +40,7 @@ const LINKING: &[(&str, &[&str])] = &[
     ("native-closed-guard-rt", &["sqlite3"]),
     ("native-link-and-truthy-rt", &["sqlite3"]),
     ("native-link-const-64bit-rt", &["sqlite3"]),
+    ("native-link-error-source-rt", &["c"]),
     ("native-link-inline-trap-rt", &["sqlite3"]),
     ("native-link-nested-success-rt", &["sqlite3"]),
     ("native-link-sqlite-rt", &["sqlite3"]),
@@ -49,6 +50,7 @@ const LINKING: &[(&str, &[&str])] = &[
     ("native-stateless-record-rt", &["sqlite3"]),
     ("native-struct-cstring-rt", &["c"]),
     ("native-struct-scalar-rt", &["c"]),
+    ("native-wrapper-ten-params-rt", &["c"]),
 ];
 
 fn lowered(fixture: &str, libraries: &[&str], target: CodeTarget) -> NativeCodePlan {

@@ -283,12 +283,16 @@ impl TypeEnv {
                         }
                     }
                     locals.insert(name.clone(), type_.clone());
-                    // A capture bind's `mutable` reflects the by-ref/non-escaping
-                    // proof, not the outer binding's MUTness — the former source checker judges
-                    // assignments to captures at the lambda site (as
-                    // TYPE_LAMBDA_CAPTURE_UNSUPPORTED when escaping), so leave
-                    // the capture's mutability unknown here.
-                    if !matches!(value, Some(IrValue::Capture { .. })) {
+                    // A capture bind's `mutable` is its source binding's (bug-877).
+                    // A captured `LET` is immutable here, so assigning it is
+                    // TYPE_ASSIGN_REQUIRES_MUT like any immutable binding. A
+                    // captured `MUT` stays unknown: whether the body may write it is
+                    // the lambda site's judgement (`check_closure_captures` rejects
+                    // an escaping by-value copy as TYPE_LAMBDA_CAPTURE_UNSUPPORTED),
+                    // and recording it here would report that same capture twice.
+                    let mutable_capture =
+                        *mutable && matches!(value, Some(IrValue::Capture { .. }));
+                    if !mutable_capture {
                         muts.insert(name.clone(), *mutable);
                     }
                     if name.starts_with('$') {

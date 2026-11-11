@@ -429,6 +429,19 @@ impl LowerContext<'_> {
             .or_else(|| self.binding_types.get(&canonical_import_name(name, self)))
     }
 
+    /// Record whether the binding `name` now in scope is `MUT` (bug-877). A local
+    /// may not shadow a live one (`SYMBOL_DUPLICATE_LOCAL`), so a new binding of a
+    /// name replaces any earlier one — from a sibling or ended scope — and a `LET`
+    /// must clear the earlier binding's `MUT`, or a capture of the `LET` reads as
+    /// mutable.
+    pub(super) fn note_binding_mutability(&mut self, name: &str, mutable: bool) {
+        if mutable {
+            self.mutable_locals.insert(name.to_string());
+        } else {
+            self.mutable_locals.remove(name);
+        }
+    }
+
     /// bug-695: whether `type_` names a `RESOURCE` this project declares.
     pub(super) fn is_declared_resource(&self, type_: &ParameterType) -> bool {
         self.type_index.resources.contains(type_)

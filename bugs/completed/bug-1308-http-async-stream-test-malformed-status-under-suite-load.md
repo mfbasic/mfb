@@ -14,13 +14,13 @@ before answering is a closed connection). The test's server serves only `GET /<p
 past any other connection. **Deletes:** the dead `len(lines) = 0` branch.
 **Verify:** a server that reads the request and closes (FIN and SO_LINGER-0 RST) gives `ErrConnectionClosed`.
 
-Last updated: 2026-11-09
+Last updated: 2026-11-11
 Effort: small (<1h) once reproduced
 Severity: LOW
 Class: Test flake (cause not found)
 
-Status: Open
-Regression Test: the test itself, `tests/net/rt_http_async_stream.rs:async_stream_client_drives_a_full_exchange_over_the_union`
+Status: Fixed (bug-staging-42, agent A)
+Regression Test: `tests/net/rt_http_async_stream.rs` — `{async_finish,blocking_read}_after_peer_{fin,rst}_before_reply_is_connection_closed` (new), and the full-exchange test itself
 
 ## Measured
 
@@ -55,3 +55,35 @@ bytes, served or closed) to a file, and the test prints that file on failure. Th
 suite, or the test in a loop beside `scripts/test-fast.sh`). If B holds, an empty response is a connection error
 (`ErrConnectionClosed`), not `ErrInvalidFormat` "malformed status line". That is a contract question for the http
 spec.
+
+## Resolution (bug-staging-42, agent A)
+
+**Rule restored.** `__http_parseResponse` (`src/codegen/builtins/http/helper_parse_response.rs`) fails with
+`ErrConnectionClosed` (literal `77070004`, so the declared-errors guard sees it; see bug-1480) when `raw` holds no
+byte, before any head parsing. The dead `len(lines) = 0` "empty
+response" branch is deleted (`strings::split("")` gives one line, so it never fired). `http::finish` now declares
+`ErrConnectionClosed` (`read`/`write` already did) and its man prose says when it is raised; `mfb spec stdlib http`
+"Response Parsing" states the rule.
+
+**Test server.** `SERVER_PY` takes a per-run nonce (`common::unique_nonce`) and serves only `GET /<nonce> `; the
+client requests that path (`MFB_HTTP_TEST_PATH`). Any other connection is closed and the server accepts again. A
+mode argument adds `fin` (read the request, close) and `rst` (read the request, `SO_LINGER` 0, close).
+
+**RED -> GREEN.** At the HEAD compiler the four new tests failed with `Error 7-705-0003 malformed status line`
+(`cargo test --release --test rt_http_async_stream`: 2 passed, 4 failed); with the fix all 6 pass. The full-exchange
+test passed 3 runs by name (`cargo test --release --test rt_http_async_stream --
+async_stream_client_drives_a_full_exchange_over_the_union`). The flake's root cause under load is still not
+measured; with the nonce a stranger connection can no longer take the reply, and a real close before the answer now
+reports `ErrConnectionClosed`.
+
+**Expected golden moves (not regenerated).** Every golden that carries the `http` package's code moves, because
+`__http_parseResponse` changed (the empty-`raw` FAIL added, the dead branch removed, so later package lines shift)
+and `http.finish` declares `ErrConnectionClosed`. Measured by `bash scripts/test-fast.sh --test rt_http_async_stream
+--artifact http` (every other step green):
+- `tests/byte-identity/http/http_codegen_cover_rt`: `.ir` and the five `.ncode` sha256 goldens (linux-aarch64,
+  linux-riscv64, linux-x86_64, macos-aarch64, windows-x86_64).
+- `.ir` goldens (build_replay shards 08/14/15/16/22): `syntax/resources/resource-state-qualified-import-valid`,
+  `syntax/threads/func_thread_start_self_http_fanout`, `syntax/http/http_async_stream_valid`,
+  `rt-behavior/http/func_http_response_valid`, `rt-behavior/http/http-tcp-transport-rt`,
+  `rt-behavior/packages/http-process-coexist-rt`.
+- Any other per-target native golden of a fixture that imports `http` (not run here; the full gate finds them).

@@ -16,7 +16,13 @@ r#"' bug-303: `raw` is BYTES. The head/body split is a byte-offset operation
 ' re-encoded, which both corrupted multibyte bodies and did the work twice.
 ' `method` is the request's normalized verb (`PendingState.method`, bug-986): a
 ' reply to HEAD has no body.
+' bug-1308: a stream that ended before any response byte arrived is a peer that
+' closed (FIN or RST) without answering: a closed connection (`ErrConnectionClosed`,
+' a literal so the declared-errors guard sees it), not a malformed status line.
 FUNC __http_parseResponse(raw AS List OF Byte, method AS String) AS Response
+  IF len(raw) = 0 THEN
+    FAIL error(77070004, "connection closed before any response byte")
+  END IF
   LET crlf AS String = "\r\n"
   LET separator AS List OF Byte = strings::toBytes(crlf & crlf)
   LET headerEnd AS Integer = __http_indexOfBytes(raw, separator, 0)
@@ -30,9 +36,6 @@ FUNC __http_parseResponse(raw AS List OF Byte, method AS String) AS Response
   END IF
 
   LET lines AS List OF String = strings::split(headSection, crlf)
-  IF len(lines) = 0 THEN
-    FAIL error(77050003, "empty response")
-  END IF
   MUT base AS Response = __http_parseStatusLine(collections::get(lines, 0))
 
   ' bug-339 C2: the header block (lines after the status line, lowercased,
