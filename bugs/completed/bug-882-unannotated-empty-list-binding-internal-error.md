@@ -12,15 +12,15 @@ doc names one; a new code only if none fits, and say so). Not in `checker_types_
 `LET x AS List OF Integer = []`). A bare `[]` call argument with no expected type is outside this doc.
 **Deletes:** whatever downstream guard only existed to survive the `List OF Unknown` binding, if any.
 
-Last updated: 2026-10-05
+Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (owner-confirmed: reject as ambiguous)
 
-Status: Open
+Status: Fixed (bug-staging-42, bs42-agent-b)
 Duplicate report: bug-1125 (withdrawn 2026-10-31, `bugs/completed/`) filed this again and cites `mfb man variable` and `mfb man types`, which say an empty list needs its type spelled.
 
-Regression Test: tests/rt-error/collections/unannotated-empty-list-binding (new) — name suggested
+Regression Test: tests/syntax/collections/unannotated-empty-list-binding-invalid (golden build.log); unit test `ir::shape::tests::literal_lists::an_unannotated_binding_of_an_untyped_empty_list_is_refused`
 
 **Owner decision (2026-10-05):** an unannotated empty literal is ambiguous and must fail
 to compile. `LET x = []` gets a located type diagnostic that it has no element type
@@ -80,3 +80,33 @@ type and the unannotated `LET` freezes that as its static type; no verifier pass
 ## Blast Radius
 
 - `LET e = []` then `collections::get(e, 0)` reports `argument type(s) (Unknown)` (bug-550 note) — same root.
+
+## Fix (bug-staging-42)
+
+The rule lives where the binding's inferred type is chosen: `ir::shape`'s `Let`
+arm (`src/ir/shape/statements.rs`, both the plain and the inline-`TRAP` form) and
+the top-level binding walk (`walk_file`, `src/ir/shape/declarations.rs`) now call
+`check_inferred_type_complete` (`src/ir/shape/calls.rs`) when the binding has no
+`AS`: an inferred type with an `Unknown` part anywhere
+(`ParameterType::has_unknown_part`, `src/types.rs` — an exhaustive walk over every
+variant, which `codegen::registry::unify::contains_unknown` now delegates to) is
+`TYPE_UNKNOWN_VALUE` "Initializer for binding `x` does not have a fully known
+type; declare the binding's type with `AS`." A wholly `Unknown` initializer stays
+`check_initializer_known`'s, so one binding never gets both forms. The existing
+rule code is reused (no new code). The annotated form takes the expected-type path
+and is untouched; `LET x = {}` is unchanged (a parse error, per the owner ruling).
+No downstream guard existed only for this binding, so nothing was deleted.
+
+`contains_unknown` gained the `Stateful` and `ThreadHandle` arms it lacked (its
+`_ => false` default answered `false` for an `Unknown` riding a state or thread
+plane); no fixture exercises that path (sweep below).
+
+Measured: `/tmp/bs42b/sweep.sh` built every `tests/{syntax,rt-behavior,rt-error}`
+fixture (1784) with `-ast -ir` using this compiler; `grep -l "fully known type"`
+over the logs matched none, and `/tmp/bs42b/cmp.sh` (diagnostic records vs each
+`golden/build.log`) differed only on 11 fixtures the sweep cannot reproduce: six
+whose golden adds a second plain `mfb build` step, five `syntax/security/pkg-*`
+whose detail names a tree path. None involves an unannotated binding.
+
+**Expected golden moves: none.** No existing fixture binds an untyped empty list
+without an annotation.
