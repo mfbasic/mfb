@@ -19,6 +19,7 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::emit_fail;
 use crate::codegen::os::syscall::{SIGPIPE_SIGNO, SIG_DFL};
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;
 use std::collections::HashMap;
@@ -207,6 +208,9 @@ pub(crate) fn lower_process_send_helper(
     let nl_fail = format!("{symbol}_nl_fail");
     let nl_done = format!("{symbol}_nl_done");
     let timeout_l = format!("{symbol}_timeout");
+    let invalid = format!("{symbol}_invalid");
+    let unbounded = format!("{symbol}_unbounded");
+    let timeout_set = format!("{symbol}_timeout_set");
     let done = format!("{symbol}_done");
 
     let mut instructions = vec![
@@ -214,7 +218,17 @@ pub(crate) fn lower_process_send_helper(
         abi::move_register(&val, abi::c_arg(1)),
     ];
     if with_timeout {
+        // spec §18.4: the sentinel is poll(2)'s `-1`, any other negative is
+        // rejected, and a bound poll(2)'s `int` cannot hold is clamped.
         instructions.push(abi::move_register(&timeout, abi::c_arg(2)));
+        instructions.extend(route_timeout(timeout, n, &unbounded, &invalid));
+        instructions.extend(clamp_timeout_to_c_int(timeout, n, &timeout_set));
+        instructions.extend([
+            abi::branch(&timeout_set),
+            abi::label(&unbounded),
+            abi::bitwise_not(timeout, abi::ZERO),
+            abi::label(&timeout_set),
+        ]);
     }
     instructions.extend([
         abi::load_u64(&n, &file, RESOURCE_OFFSET_CLOSED),
@@ -358,6 +372,14 @@ pub(crate) fn lower_process_send_helper(
         emit_fail(
             symbol,
             "ErrTimeout",
+            &mut instructions,
+            &mut relocations,
+            &done,
+        );
+        instructions.push(abi::label(&invalid));
+        emit_fail(
+            symbol,
+            "ErrInvalidArgument",
             &mut instructions,
             &mut relocations,
             &done,

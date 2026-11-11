@@ -21,7 +21,7 @@ FUNC __compress_endPosition(withEnd AS List OF Byte) AS Integer
   MUT v AS Integer = 0
   MUT k AS Integer = 0
   WHILE k < 8
-    v = v * 256 + toInt(collections::get(withEnd, last - k))
+    v = v * 256 + toInteger(collections::get(withEnd, last - k))
     k = k + 1
   END WHILE
   RETURN v

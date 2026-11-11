@@ -594,12 +594,12 @@ fn a_failing_element_update_leaves_the_list_unchanged() {
         "{TYPES}{GLOBAL}
 FUNC bumpAt(i AS Integer, slot AS Integer, text AS String) AS Nothing
   MUT p AS P = collections::get(gps, i)
-  p = WITH p {{ age := p.age + toInt(text), trail := collections::set(p.trail, slot, 1.0) }}
+  p = WITH p {{ age := p.age + toInteger(text), trail := collections::set(p.trail, slot, 1.0) }}
   gps = collections::set(gps, i, p)
 END FUNC
 
 FUNC bumpInline(i AS Integer, slot AS Integer, text AS String) AS Nothing
-  gps = collections::set(gps, i, WITH collections::get(gps, i) {{ age := collections::get(gps, i).age + toInt(text), trail := collections::set(collections::get(gps, i).trail, slot, 1.0) }})
+  gps = collections::set(gps, i, WITH collections::get(gps, i) {{ age := collections::get(gps, i).age + toInteger(text), trail := collections::set(collections::get(gps, i).trail, slot, 1.0) }})
 END FUNC
 
 FUNC main() AS Integer

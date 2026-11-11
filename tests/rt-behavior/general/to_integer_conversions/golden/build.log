@@ -1,0 +1,31 @@
+$ mfb build -ast -ir tests/rt-behavior/general/to_integer_conversions
+Wrote AST to tests/rt-behavior/general/to_integer_conversions/to_integer_conversions.ast
+Wrote IR to tests/rt-behavior/general/to_integer_conversions/to_integer_conversions.ir
+[exit 0]
+$ mfb build tests/rt-behavior/general/to_integer_conversions
+Wrote executable to tests/rt-behavior/general/to_integer_conversions/build/to_integer_conversions.out
+[exit 0]
+$ tests/rt-behavior/general/to_integer_conversions/build/to_integer_conversions.out
+str=42
+strNeg=-17
+hex=255
+bin=10
+b36=1295
+named=511
+decimal=77050003
+empty=77050003
+base1=77050003
+base37=77050003
+strOverflow=77050010
+f=1
+fNeg=-1
+fOverflow=77050010
+fixed=2
+fixedNeg=-2
+money=-1
+money2=12
+byte=200
+scalar=20013
+red=0
+blue=2
+[exit 0]

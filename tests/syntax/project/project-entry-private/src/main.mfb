@@ -1,0 +1,5 @@
+' bug-924: the runtime calls the entry from outside every source file, and
+' PRIVATE means nothing outside its file does, so a PRIVATE entry is rejected.
+PRIVATE FUNC main() AS Integer
+  RETURN 0
+END FUNC

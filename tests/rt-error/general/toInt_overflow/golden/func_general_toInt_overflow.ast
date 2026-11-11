@@ -16,7 +16,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "9223372036854775808" }] }, "line": 2 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "9223372036854775808" }] }, "line": 2 }
       ]
     }
     ]

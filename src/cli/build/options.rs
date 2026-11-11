@@ -183,6 +183,7 @@ pub(crate) fn parse_build_options(args: Vec<String>) -> Result<BuildOptions, Str
         allow_unsigned,
         mode: crate::testing::CompileMode::Build,
         verbosity: verbosity.unwrap_or_default(),
+        announce: true,
     })
 }
 
@@ -244,5 +245,6 @@ pub(crate) fn parse_test_options(args: Vec<String>) -> Result<BuildOptions, Stri
         // compile-profiler report — all on stderr, so the pass/fail tree on
         // stdout is unchanged.
         verbosity: verbose.unwrap_or(Verbosity::Quiet),
+        announce: true,
     })
 }

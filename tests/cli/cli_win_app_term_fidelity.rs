@@ -338,11 +338,13 @@ fn untag(instructions: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// `[label {tag}_extend ..= label {width_tag}_done]` — the combining-mark / ZWJ fold
-/// and the display-width lookup, the two halves of "how many cells is this cluster".
-fn cluster_window(instructions: &[Value], tag: &str, width_tag: &str) -> Option<Vec<Value>> {
-    let start = label_index(instructions, &format!("{tag}_extend"))?;
-    let end = label_index(instructions, &format!("{width_tag}_done"))?;
+/// `[label {tag}_cluster ..= label {tag}_cluster_done]` — the call to the shared
+/// cell-cluster function and the unpacking of its answer: "where does this cluster
+/// end and how many cells is it" (bug-1117: it replaced the walk's own combining-mark
+/// / ZWJ fold and width range check).
+fn cluster_window(instructions: &[Value], tag: &str) -> Option<Vec<Value>> {
+    let start = label_index(instructions, &format!("{tag}_cluster"))?;
+    let end = label_index(instructions, &format!("{tag}_cluster_done"))?;
     (start < end).then(|| untag(&instructions[start..=end]))
 }
 
@@ -406,21 +408,23 @@ fn windows_app_mode_draw_text_shares_the_io_write_cluster_walk() {
         TERM_SOURCE,
         &["-O", "0"],
     ));
-    let write = cluster_window(io_write_grid_body(&windows), "term", "ww").expect(
-        "the io::write grid path folds clusters and looks up a width — the oracle this \
-         test compares against",
+    let write = cluster_window(io_write_grid_body(&windows), "term").expect(
+        "the io::write grid path asks the cell-cluster function for each cluster — the \
+         oracle this test compares against",
     );
+    // The call, its two arguments and the three fields it unpacks (bug-1117).
     assert!(
-        write.len() > 40,
+        write.len() > 20,
         "the io::write cluster window is implausibly short ({} instructions) — this test's \
          premise is wrong",
         write.len()
     );
     let draw_text = body(&windows, "_mfb_rt_term_term_drawText");
-    let shared = cluster_window(draw_text, "dt", "dt_ww").unwrap_or_else(|| {
+    let shared = cluster_window(draw_text, "dt").unwrap_or_else(|| {
         panic!(
-            "term::drawText has no cluster fold: it walks UTF-16 units, so `e` + U+0301 and a \
-             ZWJ emoji take several cells on Windows and one everywhere else (bug-540 WIN-04)"
+            "term::drawText does not ask the cell-cluster function: it walks UTF-16 units, so \
+             `e` + U+0301 and a ZWJ emoji take several cells on Windows and one everywhere \
+             else (bug-540 WIN-04)"
         )
     });
     let delta = first_frame_offset(&write).expect("the io::write walk reads its slots")
@@ -454,7 +458,7 @@ fn windows_app_mode_draw_text_drops_a_wide_cluster_at_the_edge_and_skips_control
             instruction["op"] == "label"
                 && instruction["name"]
                     .as_str()
-                    .is_some_and(|name| name.ends_with("ww_done"))
+                    .is_some_and(|name| name.ends_with("cluster_done"))
         })
         .expect("term::drawText looks up a display width");
     assert!(width_done < stamp, "the width lookup precedes the stamp");
@@ -726,16 +730,36 @@ fn windows_app_mode_window_and_scripted_resize_share_one_term_handler() {
         "WM_SIZE (in the window procedure) and the headless scripted resize (in _main) \
          must call one shared term:: resize handler (bug-540 WIN-02)"
     );
-    let size = size_symbols(&windows);
+    // bug-1360: `term::terminalSize` reads the worker's back size, which only the
+    // worker writes; it takes the window's size by calling the worker's adoption
+    // (`_mfb_winapp_term_adopt`), which reads the pair the UI thread's handler
+    // writes. So the size reaches it through one call — follow that call.
+    let size_body = body(&windows, "_mfb_rt_term_term_terminalSize");
+    let mut reached = addressed(size_body);
+    for callee in size_body
+        .iter()
+        .filter(|instruction| instruction["op"] == "bl")
+        .filter_map(|instruction| instruction["target"].as_str())
+        .filter(|target| target.starts_with("_mfb_winapp_") && windows.contains_key(*target))
+    {
+        reached.extend(addressed(body(&windows, callee)));
+    }
+    reached.retain(|symbol| symbol.starts_with("_mfb_winapp_"));
     assert!(
         shared.iter().any(|handler| {
             windows.contains_key(handler.as_str()) && {
-                let reads = addressed(body(&windows, handler));
-                size.iter().all(|symbol| reads.contains(symbol))
+                let writes = addressed(body(&windows, handler));
+                let mut common: Vec<&String> = reached
+                    .iter()
+                    .filter(|symbol| writes.contains(symbol))
+                    .collect();
+                common.sort();
+                common.dedup();
+                common.len() >= 2
             }
         }),
-        "the shared resize handler must update the size term::terminalSize reports \
-         ({size:?}) (bug-540 WIN-02)"
+        "the shared resize handler must update the columns and rows term::terminalSize \
+         reports, directly or through the call it makes ({reached:?}) (bug-540 WIN-02)"
     );
     // The scripted hook's two variable names are data the bootstrap reads.
     let names: Vec<(String, String)> = plan["dataObjects"]

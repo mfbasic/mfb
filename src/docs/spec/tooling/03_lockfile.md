@@ -39,7 +39,7 @@ and takes its exact version.[[src/cli/resolve/mod.rs:select_node]]
 | Aspect | Value |
 | --- | --- |
 | Path | `<project>/mfb.lock` (sibling of `project.json`) |
-| Required | No — absence is not an error unless `--locked` is set |
+| Required | No — absence is not an error unless `--locked` is set and the project declares a registry dependency |
 | Written by | `mfb pkg update` |
 | Read by | `mfb pkg install`, resolver/update operations, and `mfb audit` |
 
@@ -202,12 +202,17 @@ and the finding pass; without it, the same conditions are non-fatal. [[src/audit
 
 | Condition | Without `--locked` | With `--locked` |
 | --- | --- | --- |
-| `mfb.lock` absent | no finding | `AUDIT-LOCK-MISSING`, severity **error** |
+| `mfb.lock` absent, no registry dependency declared | no finding | no finding |
+| `mfb.lock` absent, a registry dependency declared | no finding | `AUDIT-LOCK-MISSING`, severity **error** |
 | `projectHash` mismatch | `AUDIT-LOCK-STALE`, severity **warning** | `AUDIT-LOCK-STALE`, severity **error** |
 | `mfb.lock` unreadable / not a JSON object | `AUDIT-LOCK-MALFORMED`, severity **warning** | `AUDIT-LOCK-MALFORMED`, severity **error** |
 | `projectHash` matches | no finding | no finding |
 
-A missing lock file under `--locked` short-circuits: the missing-finding is
+Whether a project needs a lock is the same question the lock-writing commands
+ask before they skip or delete `mfb.lock` (*Projects with no registry
+dependencies*): one predicate counts the declared registry dependencies, so a
+project those commands leave without a lock passes `--locked`. [[src/manifest/package.rs:registry_dependency_count]]
+A required lock file missing under `--locked` short-circuits: the missing-finding is
 emitted and the stale check is skipped (there is nothing to compare). The stale
 check fires only when the file is present *and* the hash comparison resolved to a
 definite mismatch (`Some(false)`); an unparseable lock file leaves the result

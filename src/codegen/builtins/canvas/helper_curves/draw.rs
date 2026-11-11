@@ -168,7 +168,7 @@ END FUNC
 ' last piece's end take the paint's cap.
 FUNC __canvas_curveScan(tail AS Integer, pieces AS Integer, px AS Float, py AS Float, half AS Float, cap AS Integer) AS Float
   LET offset AS Integer = tail - __CANVAS_GEO_HEADER
-  LET joins AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_JOIN_COUNT, 0.0))
+  LET joins AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_JOIN_COUNT, 0.0))
   MUT inner AS Integer = 1
   IF joins > 0 THEN
     inner = 0
@@ -218,7 +218,7 @@ END FUNC
 ' piece, and between two of them it is read off the straight line.
 FUNC __canvas_pieceArc(row AS Integer, t AS Float) AS Float
   LET f AS Float = t * toFloat(__CANVAS_CURVE_ARC_STEPS)
-  LET k AS Integer = __canvas_minI(__canvas_maxI(toInt(f), 0), __CANVAS_CURVE_ARC_STEPS - 1)
+  LET k AS Integer = __canvas_minI(__canvas_maxI(toInteger(f), 0), __CANVAS_CURVE_ARC_STEPS - 1)
   LET c0 AS Float = collections::getOr(__CANVAS_GEO_DATA, row + k, 0.0)
   LET c1 AS Float = collections::getOr(__CANVAS_GEO_DATA, row + k + 1, 0.0)
   RETURN c0 + (c1 - c0) * (f - toFloat(k))
@@ -264,11 +264,11 @@ END FUNC
 FUNC __canvas_dashedCurves(kind AS Integer, offset AS Integer, px AS Float, py AS Float, half AS Float, cap AS Integer) AS Float
   LET tail AS Integer = offset + __CANVAS_GEO_HEADER
   LET dbase AS Integer = __canvas_dashBase(offset)
-  LET data AS Integer = dbase + 2 + toInt(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
+  LET data AS Integer = dbase + 2 + toInteger(collections::getOr(__CANVAS_GEO_DATA, dbase, 0.0))
   LET phase AS Float = __canvas_geoAt(offset, __CANVAS_GEO_DASH_PHASE)
-  LET joins AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
+  LET joins AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
   LET jbase AS Integer = __canvas_joinBase(offset)
-  LET count AS Integer = toInt(__canvas_geoAt(offset, 20))
+  LET count AS Integer = toInteger(__canvas_geoAt(offset, 20))
   MUT ext AS Float = 0.0
   IF cap = 2 THEN
     ext = half

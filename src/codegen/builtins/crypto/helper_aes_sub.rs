@@ -9,7 +9,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __crypto_aesSub(b AS Integer) AS Integer
-  RETURN toInt(collections::get(__CRYPTO_AES_SBOX, bits::band(b, 255)))
+  RETURN toInteger(collections::get(__CRYPTO_AES_SBOX, bits::band(b, 255)))
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

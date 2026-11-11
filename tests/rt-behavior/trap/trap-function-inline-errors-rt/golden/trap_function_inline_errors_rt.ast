@@ -20,14 +20,14 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "input" }] }, "line": 7 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "input" }] }, "line": 7 },
       { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 8 }
       ],
       "trap": {
       "name": "err",
       "line": 10,
       "body": [
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "trap-toInt: " }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "message" } }] }, "line": 11 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "trap-toInteger: " }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "message" } }] }, "line": 11 },
       { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 12 }
       ]
     }
@@ -141,7 +141,7 @@
       "body": [
       { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": "fs.File", "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "string", "value": "write" }] }, "line": 64 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeAll", "arguments": [{ "kind": "identifier", "value": "f" }, { "kind": "string", "value": "x" }] }, "line": 65 },
-      { "kind": "binding", "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "input" }] }, "line": 66 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "input" }] }, "line": 66 },
       { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 67 }
       ],
       "trap": {

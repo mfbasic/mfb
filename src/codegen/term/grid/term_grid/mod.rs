@@ -65,7 +65,7 @@ pub(crate) const C_BG: usize = 8;
 pub(crate) const C_BOLD: usize = 12;
 pub(crate) const C_UN: usize = 13;
 // plan-70-B: display width (0/1/2) of the cluster this cell holds, computed at
-// write time from A's charwidth table and read by the presenter so a wide glyph
+// write time by the cell-cluster function (bug-1117) and read by the presenter so a wide glyph
 // advances the terminal cursor by 2 columns. Lives in a previously-unused pad
 // byte, so `CELL_SIZE` is unchanged.
 pub(crate) const C_WIDTH: usize = 14;

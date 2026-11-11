@@ -7,18 +7,67 @@
 ' macOS) has to arrive intact for the worker's `tls::write` to encrypt under the
 ' negotiated keys.
 '
-' Peer is 8.8.8.8:443 (Google Public DNS -- stable anycast, HTTPS, cert SANs the
-' bare IP), validated against dns.google, matching the sibling `tls-poll-rt` and
-' `tls-connect-google-rt` fixtures. Output is one Boolean so the golden does not
-' depend on the remote's response bytes.
+' bug-1304: the peer is a TLS server this fixture starts itself on an OS-chosen
+' loopback port (a third thread), never a public host. Its identity is minted at
+' run time (test-gate.sh needs the `openssl` CLI): a committed certificate
+' expires. The client accepts it with `allowSelfSigned`, which relaxes only the
+' untrusted root; the name `localhost` is still checked. Output is one Boolean so
+' the golden does not depend on the peer's response bytes.
+IMPORT encoding
+IMPORT fs
 IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT strings
 IMPORT thread
 IMPORT tls
 IMPORT xfer_tls_worker
 
+' Mint a throwaway server identity for `localhost`. `-days 397` and the
+' serverAuth EKU are what macOS requires of any server certificate
+' (`.ai/net-tls.md`). Named with the pid so concurrent runs never share files.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlsxfer_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept the next connection that completes a TLS handshake and sends a request
+' head, and answer it. A port probe from another local process does neither, so
+' it fails here and the peer accepts again rather than serving the probe in
+' place of its client.
+FUNC answerOne(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  MUT request AS String = ""
+  WHILE strings::contains(request, "\r\n\r\n") = FALSE
+    request = request & encoding::utf8Decode(tls::read(conn, 4096))
+  END WHILE
+  tls::write(conn, "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok")
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The peer: send the bound port, then answer the client's one request.
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  WHILE answerOne(server) = FALSE
+  END WHILE
+  RETURN TRUE
+END FUNC
+
 FUNC main AS Integer
-  RES t AS Thread OF RES tls::Socket TO Boolean = thread::start(xfer_tls_worker::talkOnTransferredSocket, "dns.google")
-  RES conn = tls::connect("8.8.8.8", 443, 30000, "dns.google")
+  RES peer AS Thread OF Integer TO Boolean = thread::start(servePeer, identity())
+  LET port AS Integer = thread::receive(peer)
+  RES t AS Thread OF RES tls::Socket TO Boolean = thread::start(xfer_tls_worker::talkOnTransferredSocket, "localhost")
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
   thread::transfer(t, conn)
   io::print("moved=" & toString(thread::waitFor(t)))
   RETURN 0

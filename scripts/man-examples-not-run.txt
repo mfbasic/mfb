@@ -33,6 +33,24 @@ tls::localAddress#2  needs cert.pem/key.pem and a connecting TLS client
 tls::remoteAddress#1  needs cert.pem/key.pem and a connecting TLS client
 tls::connect#3  needs a development TLS server with a self-signed certificate on 127.0.0.1:7413
 
+# tls clients (bug-1304) — each shows the real use, a client of a public HTTPS
+# host, and a gated example never depends on one. A peer the example could start
+# itself needs cert.pem/key.pem (as above). The same calls run against a local
+# peer the fixture starts itself in the named rt-behavior fixture.
+tls::close#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-connect-google-rt
+tls::connect#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-connect-google-rt
+tls::connect#2  dials a public host (8.8.8.8:443 as dns.google); covered by rt-behavior/tls/tls-connect-google-rt
+tls::localAddress#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-connect-google-rt
+tls::poll#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-poll-rt
+tls::poll#2  dials a public host (example.com:443); covered by rt-behavior/tls/tls-poll-list-rt
+tls::read#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-read-eof-raises-rt
+tls::setReadTimeout#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-read-timeout-rt
+tls::setWriteTimeout#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-write-peer-closed-raises-rt
+tls::write#1  dials a public host (example.com:443); covered by rt-behavior/tls/tls-poll-rt
+
+# net (bug-1304)
+net::ping#3  the first hop exists only on a route off this machine, so it needs a public host (example.com); the PingStatus arms are covered by rt-behavior/net/func_net_ping_valid
+
 # http servers
 http::handleRequest#1  serves: a plaintext accept loop on port 8080
 http::respondPath#1  serves: a static-file accept loop on port 8080

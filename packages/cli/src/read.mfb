@@ -95,7 +95,7 @@ END DOC
 EXPORT FUNC getInteger(args AS Args, name AS String) AS Integer
   LET text AS String = single(args, name, OptionKind.Integer, "getInteger")
   IF text = "" THEN RETURN 0
-  RETURN toInt(text)
+  RETURN toInteger(text)
 END FUNC
 
 DOC
@@ -234,7 +234,7 @@ END DOC
 EXPORT FUNC getIntegers(args AS Args, name AS String) AS List OF Integer
   MUT numbers AS List OF Integer = []
   FOR EACH text IN many(args, name, OptionKind.Integer, "getIntegers")
-    numbers = collections::append(numbers, toInt(text))
+    numbers = collections::append(numbers, toInteger(text))
   NEXT
   RETURN numbers
 END FUNC

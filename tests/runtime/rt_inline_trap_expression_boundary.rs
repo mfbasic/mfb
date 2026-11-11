@@ -398,7 +398,7 @@ fn operator_rooted_traps_allocate_what_the_plain_expression_does() {
                 "FUNC s_{name}(n AS Integer) AS Integer\n  MUT s AS Integer = 0\n  LET a AS String = \"ab\"\n  LET b AS String = \"cd\"\n  LET d AS Integer = 3\n  FOR i = 1 TO n\n{statement}    s = s + {use_}\n  NEXT\n  RETURN s\nEND FUNC\n\n"
             ));
         }
-        source.push_str("FUNC main AS Integer\n  LET args AS List OF String = os::args()\n  LET which AS String = collections::get(args, 0)\n  LET n AS Integer = toInt(collections::get(args, 1))\n  MUT r AS Integer = 0\n");
+        source.push_str("FUNC main AS Integer\n  LET args AS List OF String = os::args()\n  LET which AS String = collections::get(args, 0)\n  LET n AS Integer = toInteger(collections::get(args, 1))\n  MUT r AS Integer = 0\n");
         for (name, _, _) in SHAPES {
             source.push_str(&format!(
                 "  IF which = \"{name}\" THEN\n    r = s_{name}(n)\n  END IF\n"

@@ -25,7 +25,10 @@ encoded when:
 ## Encode and link
 
 The shared encoder fails when a code plan has no entry symbol or a function
-has duplicate labels. [[src/arch/encode_plan.rs:encode_plan]] The platform linkers fail
+has duplicate labels. [[src/arch/encode_plan.rs:encode_plan]] It also fails when an
+instruction's register field names a register of the wrong class (a floating-point
+register where a general-purpose one is taken, or the reverse), naming the
+instruction. [[src/arch/encode_operand.rs:register_spelled]] The platform linkers fail
 when:
 
 - an internal symbol (the entry, an initializer, or a relocation target) does not

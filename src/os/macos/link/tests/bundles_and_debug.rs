@@ -17,6 +17,26 @@ fn app_info_plist_has_required_bundle_keys() {
     ));
 }
 
+// bug-1132: an Apple bundle ID may hold only `A-Z a-z 0-9 - .`, while a project
+// name may also hold `_`. The default identifier maps every other character to
+// `-`; the executable and bundle name keep the name as written.
+#[test]
+fn app_info_plist_sanitizes_bundle_identifier() {
+    let plist = app_info_plist("my_app", "0.1.0");
+    assert!(plist.contains("<key>CFBundleIdentifier</key>\n  <string>dev.mfbasic.my-app</string>"));
+    assert!(plist.contains("<key>CFBundleExecutable</key>\n  <string>my_app</string>"));
+    assert!(plist.contains("<key>CFBundleName</key>\n  <string>my_app</string>"));
+    for name in ["my_app", "_lead", "a.b-c_d", "Mix3d_Case_9", "x__y"] {
+        let id = bundle_identifier(name);
+        assert!(
+            id.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.'),
+            "{name} -> {id}"
+        );
+    }
+    assert_eq!(bundle_identifier("hello-1.2"), "dev.mfbasic.hello-1.2");
+}
+
 // bug-248: App Store upload validation (`altool`) rejects a bundle whose
 // Info.plist omits CFBundleVersion or CFBundleShortVersionString. Both carry the
 // manifest `version`.
@@ -89,16 +109,17 @@ fn writes_and_launches_app_bundle() {
         "AppIcon.icns must begin with the icns magic"
     );
 
-    // The bundled binary must be byte-identical to the console `.out` — for an
-    // image that vendors nothing, which is this one and every existing project.
-    // A vendoring image adds one `LC_RPATH` whose string is per output shape, so
-    // the two genuinely differ there; that narrowed invariant is pinned by
+    // The bundled binary is the console `.out` but for its signature — for an
+    // image that vendors nothing, which is this one. A bundle's executable binds
+    // its `Info.plist` and `CodeResources` (bug-960), so the signature and the two
+    // fields sizing it differ. A vendoring image adds one `LC_RPATH` whose string
+    // is per output shape; that narrowed invariant is pinned by
     // `a_vendoring_bundle_differs_from_the_console_binary_by_exactly_the_rpath`.
     let out = write_executable(&dir, "windowed", &image).expect("write console executable");
     assert_eq!(
-        std::fs::read(&exe).unwrap(),
-        std::fs::read(&out).unwrap(),
-        "bundled Mach-O must match the console executable bytes"
+        without_signature(&std::fs::read(&exe).unwrap()),
+        without_signature(&std::fs::read(&out).unwrap()),
+        "bundled Mach-O must match the console executable bytes but for its signature"
     );
 
     let status = std::process::Command::new(&exe)
@@ -353,7 +374,7 @@ fn code_offset_and_layout_helpers_vary_with_presence() {
 }
 
 /// A hand-built image that exits 0, used by the `LC_RPATH` tests below.
-fn exit_zero_image(rpaths: Vec<String>) -> EncodedImage {
+pub(super) fn exit_zero_image(rpaths: Vec<String>) -> EncodedImage {
     let words: [u32; 3] = [
         0xD280_0000, // movz x0, #0
         0xD280_0030, // movz x16, #1   (SYS_exit)
@@ -462,22 +483,46 @@ fn an_app_bundle_rpath_points_at_the_frameworks_directory() {
     assert_eq!(walked, declared);
 }
 
-// plan-46-D §4.4: the bundled Mach-O is byte-identical to the console `.out` for
-// an image that vendors nothing, and differs by **exactly** the one LC_RPATH when
-// it vendors. The narrowed invariant is pinned here rather than left implicit.
+/// `bytes` up to its code signature, with the two fields that size the
+/// signature (`LC_CODE_SIGNATURE.datasize`, `__LINKEDIT`'s vmsize/filesize)
+/// zeroed: the image a console and a bundle executable share.
+fn without_signature(bytes: &[u8]) -> Vec<u8> {
+    let (offset, _) = super::super::bundle_seal::code_signature_range(bytes).expect("signed");
+    let mut image = bytes[..offset].to_vec();
+    let count = u32::from_le_bytes(image[16..20].try_into().unwrap()) as usize;
+    let mut at = 32;
+    for _ in 0..count {
+        let cmd = u32::from_le_bytes(image[at..at + 4].try_into().unwrap());
+        let size = u32::from_le_bytes(image[at + 4..at + 8].try_into().unwrap()) as usize;
+        if cmd == 0x1d {
+            image[at + 12..at + 16].fill(0);
+        }
+        if cmd == 0x19 && image[at + 8..at + 18] == *b"__LINKEDIT" {
+            image[at + 32..at + 40].fill(0);
+            image[at + 48..at + 56].fill(0);
+        }
+        at += size;
+    }
+    image
+}
+
+// plan-46-D §4.4: the bundled Mach-O is the console `.out` for an image that
+// vendors nothing, but for its signature (bug-960: a bundle's executable binds
+// its `Info.plist` and `CodeResources`), and differs by **exactly** the one
+// LC_RPATH more when it vendors. The narrowed invariant is pinned here rather
+// than left implicit.
 #[test]
 fn a_vendoring_bundle_differs_from_the_console_binary_by_exactly_the_rpath() {
     let dir = tempfile::tempdir().unwrap();
 
-    // No vendor libraries → identical bytes (the unqualified invariant still
-    // holds for every existing project).
+    // No vendor libraries → identical images; only the signature differs.
     let plain = exit_zero_image(Vec::new());
     let console = write_executable(dir.path(), "same", &plain).expect("console");
     let bundle = write_app_bundle(dir.path(), "same", &plain, None, "0.1.0").expect("bundle");
     assert_eq!(
-        std::fs::read(&console).unwrap(),
-        std::fs::read(bundle.join("Contents/MacOS/same")).unwrap(),
-        "with no vendor libraries the two shapes must stay byte-identical"
+        without_signature(&std::fs::read(&console).unwrap()),
+        without_signature(&std::fs::read(bundle.join("Contents/MacOS/same")).unwrap()),
+        "with no vendor libraries the two shapes must differ only in their signatures"
     );
 
     // Vendor libraries → each shape carries its own rpath, and that is the only
@@ -678,7 +723,7 @@ fn section_addr(parsed: &ParsedSymtab, name: &str) -> u64 {
 
 /// Two functions, one constant and one writable data object, and one import:
 /// every section kind a local can land in, plus the stub/GOT path.
-fn debug_image() -> EncodedImage {
+pub(super) fn debug_image() -> EncodedImage {
     let main = code_fn(
         "_main",
         vec![
@@ -718,7 +763,8 @@ fn debug_image() -> EncodedImage {
 fn debug_symbols_lists_locals_before_imports() {
     let image = debug_image();
     assert!(image.rodata_size > 0 && image.data.len() > image.rodata_size);
-    let parsed = parse_symtab(&encode_executable_bytes("dbg", &image).unwrap());
+    let parsed =
+        parse_symtab(&encode_executable_bytes(ExecutableShape::Console, "dbg", &image).unwrap());
     let locals = &parsed.symbols[..4];
     let names: Vec<_> = locals.iter().map(|symbol| symbol.0.as_str()).collect();
     // Text first by offset, then data by offset (constants, then writable).
@@ -744,7 +790,9 @@ fn debug_symbols_lists_locals_before_imports() {
 
 #[test]
 fn debug_symbols_shift_indirect_table_and_iundefsym() {
-    let parsed = parse_symtab(&encode_executable_bytes("dbg", &debug_image()).unwrap());
+    let parsed = parse_symtab(
+        &encode_executable_bytes(ExecutableShape::Console, "dbg", &debug_image()).unwrap(),
+    );
     // ilocalsym, nlocalsym, iextdefsym, nextdefsym, iundefsym, nundefsym.
     assert_eq!(parsed.dysymtab, [0, 4, 4, 0, 4, 1]);
     // The one stub's indirect entry names `_write`, which now sits at index 4.
@@ -757,7 +805,8 @@ fn debug_symbols_shift_indirect_table_and_iundefsym() {
         unwind: Vec::new(),
         ..debug_image()
     };
-    let parsed = parse_symtab(&encode_executable_bytes("dbg", &image).unwrap());
+    let parsed =
+        parse_symtab(&encode_executable_bytes(ExecutableShape::Console, "dbg", &image).unwrap());
     assert_eq!(parsed.dysymtab, [0, 0, 0, 0, 0, 1]);
     assert_eq!(parsed.indirect, vec![0]);
     assert_eq!(parsed.symbols, vec![("_write".to_string(), 0x1, 0, 0)]);
@@ -773,15 +822,22 @@ fn debug_symbols_on_import_less_image() {
         unwind: Vec::new(),
         ..exit_zero_image(Vec::new())
     };
-    let parsed = parse_symtab(&encode_executable_bytes("dbg", &image).unwrap());
+    let parsed =
+        parse_symtab(&encode_executable_bytes(ExecutableShape::Console, "dbg", &image).unwrap());
     let text = section_addr(&parsed, "__text");
     assert_eq!(parsed.symbols, vec![("_main".to_string(), 0x0e, 1, text)]);
     assert_eq!(parsed.dysymtab, [0, 1, 1, 0, 1, 0]);
     assert!(parsed.indirect.is_empty());
     assert_eq!(parsed.function_starts, vec![text - VM_BASE]);
 
-    let plain =
-        parse_symtab(&encode_executable_bytes("dbg", &exit_zero_image(Vec::new())).unwrap());
+    let plain = parse_symtab(
+        &encode_executable_bytes(
+            ExecutableShape::Console,
+            "dbg",
+            &exit_zero_image(Vec::new()),
+        )
+        .unwrap(),
+    );
     assert!(plain.symbols.is_empty());
     assert_eq!(plain.dysymtab, [0; 6]);
 }
@@ -789,7 +845,8 @@ fn debug_symbols_on_import_less_image() {
 #[test]
 fn function_starts_lists_every_function() {
     let image = debug_image();
-    let parsed = parse_symtab(&encode_executable_bytes("dbg", &image).unwrap());
+    let parsed =
+        parse_symtab(&encode_executable_bytes(ExecutableShape::Console, "dbg", &image).unwrap());
     // `__text`'s file offset is its address minus the `__TEXT` base.
     let text_file_offset = section_addr(&parsed, "__text") - VM_BASE;
     let expected: Vec<u64> = ["_main", "_helper"]
@@ -874,14 +931,20 @@ fn mach_o_uuid(bytes: &[u8]) -> [u8; 16] {
 /// rebuilding the same program keeps it. Without `--debug` it stays constant.
 #[test]
 fn debug_uuid_differs_between_images_and_is_stable() {
-    let first = mach_o_uuid(&encode_executable_bytes("dbg", &debug_image()).unwrap());
-    let again = mach_o_uuid(&encode_executable_bytes("dbg", &debug_image()).unwrap());
+    let first = mach_o_uuid(
+        &encode_executable_bytes(ExecutableShape::Console, "dbg", &debug_image()).unwrap(),
+    );
+    let again = mach_o_uuid(
+        &encode_executable_bytes(ExecutableShape::Console, "dbg", &debug_image()).unwrap(),
+    );
     let other_image = EncodedImage {
         debug_symbols: true,
         unwind: Vec::new(),
         ..exit_zero_image(Vec::new())
     };
-    let other = mach_o_uuid(&encode_executable_bytes("dbg", &other_image).unwrap());
+    let other = mach_o_uuid(
+        &encode_executable_bytes(ExecutableShape::Console, "dbg", &other_image).unwrap(),
+    );
     assert_eq!(first, again, "same program, same UUID");
     assert_ne!(first, other, "different programs, different UUIDs");
     assert_eq!(first[6] >> 4, 4, "RFC 4122 version 4");
@@ -897,8 +960,84 @@ fn debug_uuid_differs_between_images_and_is_stable() {
         exit_zero_image(Vec::new()),
     ] {
         assert_eq!(
-            mach_o_uuid(&encode_executable_bytes("dbg", &image).unwrap()),
+            mach_o_uuid(&encode_executable_bytes(ExecutableShape::Console, "dbg", &image).unwrap()),
             constant
         );
     }
+}
+
+/// bug-960: a written bundle is sealed as a bundle — `codesign --verify` accepts
+/// the `.app` and its executable — and the seal is rewritten in place when the
+/// bundle gains a file.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_written_bundle_is_sealed_and_resealed() {
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = write_app_bundle(
+        dir.path(),
+        "sealed",
+        &exit_zero_image(Vec::new()),
+        None,
+        "0.1.0",
+    )
+    .expect("write app bundle");
+    let verify = |path: &Path| {
+        std::process::Command::new("codesign")
+            .args(["--verify", "--deep", "--strict"])
+            .arg(path)
+            .output()
+            .expect("run codesign")
+    };
+    let executable = bundle.join("Contents/MacOS/sealed");
+    for path in [&bundle, &executable] {
+        let out = verify(path);
+        assert!(out.status.success(), "{}: {out:?}", path.display());
+    }
+    let before = std::fs::read(&executable).unwrap();
+    std::fs::write(bundle.join("Contents/Resources/extra.txt"), "x").unwrap();
+    assert!(!verify(&bundle).status.success(), "an unsealed file fails");
+    super::super::seal_app_bundle(&bundle, "sealed").expect("reseal");
+    let after = std::fs::read(&executable).unwrap();
+    assert_eq!(
+        before.len(),
+        after.len(),
+        "the signature is rewritten in place"
+    );
+    assert!(verify(&bundle).status.success(), "resealed");
+}
+
+#[test]
+fn the_seal_classifies_files_by_codesigns_default_rules() {
+    use super::super::bundle_seal::{classify, classify_v1, Sealed};
+    let main = "MacOS/app";
+    assert_eq!(classify("MacOS/app", main), Sealed::Omitted);
+    assert_eq!(classify("Info.plist", main), Sealed::Omitted);
+    assert_eq!(
+        classify("Resources/a.icns", main),
+        Sealed::Data { optional: false }
+    );
+    assert_eq!(
+        classify("Resources/en.lproj/x.strings", main),
+        Sealed::Data { optional: true }
+    );
+    assert_eq!(
+        classify("Resources/Base.lproj/x.nib", main),
+        Sealed::Data { optional: false }
+    );
+    assert_eq!(
+        classify("Resources/en.lproj/locversion.plist", main),
+        Sealed::Omitted
+    );
+    assert_eq!(classify("Resources/.DS_Store", main), Sealed::Omitted);
+    assert_eq!(classify("Frameworks/libx.dylib", main), Sealed::Nested);
+    assert_eq!(
+        classify("Frameworks/x.dSYM/y", main),
+        Sealed::Data { optional: false }
+    );
+    assert_eq!(classify("loose", main), Sealed::Nested);
+    assert_eq!(classify_v1("Resources/a.icns"), Some(false));
+    assert_eq!(classify_v1("Resources/en.lproj/x.strings"), Some(true));
+    assert_eq!(classify_v1("Frameworks/libx.dylib"), None);
+    assert_eq!(super::super::bundle_seal::base64(b"abcd"), "YWJjZA==");
+    assert_eq!(super::super::bundle_seal::base64(b"abc"), "YWJj");
 }

@@ -153,7 +153,7 @@ impl Encoder {
                 "AArch64 {mnemonic} base cannot be the zero register"
             ));
         }
-        let rn = reg(&base)?;
+        let rn = gpr_spelled(instruction, "base", &base)?;
         let width = immediate(field(instruction, "width")?)?;
         let (rt, rt2, simd) = match width {
             8 => {
@@ -165,15 +165,11 @@ impl Encoder {
                              encodes XZR there"
                         ));
                     }
-                    reg(spelled)
+                    gpr_spelled(instruction, name, &spelled)
                 };
                 (gpr(first)?, gpr(second)?, false)
             }
-            16 => (
-                vreg(field(instruction, first)?)?,
-                vreg(field(instruction, second)?)?,
-                true,
-            ),
+            16 => (fpr(instruction, first)?, fpr(instruction, second)?, true),
             other => return Err(format!("AArch64 {mnemonic} width {other} is not 8 or 16")),
         };
         let offset_text = field(instruction, "offset")?;
@@ -240,16 +236,16 @@ impl Encoder {
     /// allocator gave `dst` the index's own register: `adr` writes `t` before
     /// `add` reads `src`. Each entry is an ordinary `b` patch (imm26, ±128 MiB).
     pub(super) fn emit_br_table(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
-        let names = ["src", "dst", "dst2"].map(|name| field(instruction, name));
+        let fields = ["src", "dst", "dst2"];
         let mut regs = [0u32; 3];
-        for (slot, name) in regs.iter_mut().zip(names) {
-            let name = name?;
-            if is_stack_pointer(&name) || name.starts_with('d') || name == "xzr" {
+        for (slot, field_name) in regs.iter_mut().zip(fields) {
+            let name = field(instruction, field_name)?;
+            if is_stack_pointer(&name) || name == "xzr" {
                 return Err(format!(
                     "AArch64 br_table needs general-purpose registers, not '{name}'"
                 ));
             }
-            *slot = u32::from(reg(&name)?);
+            *slot = u32::from(gpr_spelled(instruction, field_name, &name)?);
         }
         let [src, dst, dst2] = regs;
         if dst == dst2 {
@@ -289,13 +285,13 @@ impl Encoder {
         instruction: &CodeInstruction,
     ) -> Result<(), String> {
         let name = field(instruction, "register")?;
-        if is_stack_pointer(&name) || name.starts_with('d') {
+        if is_stack_pointer(&name) {
             return Err(format!(
                 "AArch64 {} needs a general-purpose register, not '{name}'",
                 instruction.op.mnemonic()
             ));
         }
-        let rt = u32::from(reg(&name)?);
+        let rt = u32::from(gpr_spelled(instruction, "register", &name)?);
         let kind = instruction.op.mnemonic();
         let word = match instruction.op {
             CodeOp::Cbz => 0xb400_0000 | rt,

@@ -712,7 +712,7 @@ fn exiting_while_a_frame_draws_a_group_is_clean() {
 ///
 /// `dx`/`dy` are user-supplied `Float`s that this letter feeds into two new integer
 /// conversions: `__canvas_hashFloat` folds them into the draw hash as
-/// `toInt(value * 65536.0)`, and the glyph path takes `toInt(gdx)` to move a run's
+/// `toInteger(value * 65536.0)`, and the glyph path takes `toInteger(gdx)` to move a run's
 /// origin. A conversion whose result does not fit raises `7-705-0010` — arithmetic
 /// overflow or numeric conversion outside the destination range — and it would raise
 /// from `canvas::present`, which no caller expects to fail because a shape was placed

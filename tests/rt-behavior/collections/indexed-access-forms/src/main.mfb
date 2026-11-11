@@ -37,7 +37,7 @@ END FUNC
 FUNC sumBytes(xs AS List OF Byte) AS Integer
   MUT total AS Integer = 0
   FOR i = 0 TO len(xs) - 1
-    total = total + toInt(collections::get(xs, i)) * (i + 3)
+    total = total + toInteger(collections::get(xs, i)) * (i + 3)
   NEXT
   RETURN total
 END FUNC
@@ -53,7 +53,7 @@ END FUNC
 FUNC fields(ps AS List OF Point) AS Integer
   MUT total AS Integer = 0
   FOR EACH p IN ps
-    total = total + p.x + 3 * p.y + 5 * p.z + toInt(p.w)
+    total = total + p.x + 3 * p.y + 5 * p.z + toInteger(p.w)
   NEXT
   RETURN total
 END FUNC

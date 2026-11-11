@@ -1,13 +1,71 @@
-' plan-76-B: tls::poll readiness over a live TLS connection to 8.8.8.8:443
-' (Google Public DNS — stable anycast, HTTPS, cert SANs the bare IP; validated
-' against dns.google via serverName). Output is reduced to stable booleans so the
-' golden does not depend on the remote response bytes. Runs on any backend whose
-' host executes it (macOS locally; openssl on Linux; schannel on Windows).
+' plan-76-B: tls::poll readiness over a real TLS connection. Output is reduced to
+' stable booleans. Runs on any backend whose host executes it (macOS locally;
+' openssl on Linux; schannel on Windows).
+'
+' bug-1304: the peer is a TLS server this fixture starts itself on an OS-chosen
+' loopback port, never a public host, so the result depends on nothing outside
+' the test. It runs on its own thread because `tls::connect` returns only after
+' the handshake. Its identity is minted at run time (test-gate.sh needs the
+' `openssl` CLI) for the reason `tls-write-peer-closed-raises-rt` gives: a
+' committed certificate expires. The client accepts it with `allowSelfSigned`,
+' which relaxes only the untrusted root; the name `localhost` is still checked.
 IMPORT io
 IMPORT strings
 IMPORT encoding
-IMPORT tls
 IMPORT errorCode
+IMPORT fs
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT thread
+IMPORT tls
+
+' Connections the peer serves: the probe connection in main, then five fetches.
+LET CONNECTIONS AS Integer = 6
+
+' Mint a throwaway server identity for `localhost`. `-days 397` and the
+' serverAuth EKU are what macOS requires of any server certificate
+' (`.ai/net-tls.md`). Named with the pid so concurrent runs never share files.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlspoll_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept one connection, read its request head, answer it, and close the
+' session (the clean EOF the fetch loop ends on). FALSE when the connection
+' never completed a handshake or a request -- a port probe from another local
+' process -- so the caller accepts again rather than losing its client to it.
+FUNC answerOne(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  MUT request AS String = ""
+  WHILE strings::contains(request, "\r\n\r\n") = FALSE
+    request = request & encoding::utf8Decode(tls::read(conn, 4096))
+  END WHILE
+  tls::write(conn, "HTTP/1.0 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+  tls::close(conn)
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The peer: send the bound port, then answer CONNECTIONS requests.
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Integer, dir AS String) AS Integer
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  MUT served AS Integer = 0
+  WHILE served < CONNECTIONS
+    IF answerOne(server) THEN
+      served = served + 1
+    END IF
+  END WHILE
+  RETURN served
+END FUNC
 
 ' poll(conn, -1) is a genuine negative timeout → ErrInvalidArgument.
 FUNC pollNeg(conn AS tls::Socket) AS Boolean
@@ -20,11 +78,11 @@ END FUNC
 
 ' Drive one request/response with a poll-gated read loop; returns TRUE iff a
 ' valid HTTP reply was received (EOF ends the loop).
-FUNC fetch AS Boolean
-  RES conn = tls::connect("8.8.8.8", 443, 30000, "dns.google")
+FUNC fetch(port AS Integer) AS Boolean
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
   LET crlfBytes AS List OF Byte = [toByte(13), toByte(10)]
   LET crlf AS String = toString(crlfBytes)
-  tls::write(conn, "GET / HTTP/1.1" & crlf & "Host: dns.google" & crlf & "Connection: close" & crlf & crlf)
+  tls::write(conn, "GET / HTTP/1.1" & crlf & "Host: localhost" & crlf & "Connection: close" & crlf & crlf)
   MUT raw AS String = ""
   MUT eof AS Boolean = FALSE
   WHILE eof = FALSE
@@ -47,14 +105,16 @@ FUNC fetch AS Boolean
 END FUNC
 
 FUNC main AS Integer
-  RES conn = tls::connect("8.8.8.8", 443, 30000, "dns.google")
+  RES peer AS Thread OF Integer TO Integer = thread::start(servePeer, identity())
+  LET port AS Integer = thread::receive(peer)
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
   ' Nothing sent yet: an immediate readiness check is FALSE.
   io::print("before=" & toString(tls::poll(conn, 0)))
   ' A genuine negative timeout is rejected.
   io::print("negInvalid=" & toString(pollNeg(conn)))
   LET crlfBytes AS List OF Byte = [toByte(13), toByte(10)]
   LET crlf AS String = toString(crlfBytes)
-  tls::write(conn, "HEAD / HTTP/1.0" & crlf & "Host: dns.google" & crlf & crlf)
+  tls::write(conn, "HEAD / HTTP/1.0" & crlf & "Host: localhost" & crlf & crlf)
   ' Omitted timeout blocks until the reply is readable.
   io::print("ready=" & toString(tls::poll(conn)))
   LET reply AS String = encoding::utf8Decode(tls::read(conn, 4096))
@@ -63,7 +123,7 @@ FUNC main AS Integer
   ' Poll-gated read loop across a few connections: no leak / no data loss.
   MUT allOk AS Boolean = TRUE
   FOR i = 1 TO 5
-    IF fetch() = FALSE THEN
+    IF fetch(port) = FALSE THEN
       allOk = FALSE
     END IF
   NEXT

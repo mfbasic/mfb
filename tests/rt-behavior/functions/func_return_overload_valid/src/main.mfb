@@ -15,7 +15,7 @@ END FUNC
 FUNC sumBytes(data AS List OF Byte) AS Integer
   MUT total AS Integer = 0
   FOR EACH b IN data
-    total = total + toInt(b)
+    total = total + toInteger(b)
   NEXT
   RETURN total
 END FUNC

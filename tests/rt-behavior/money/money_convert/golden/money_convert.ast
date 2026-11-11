@@ -27,11 +27,11 @@
         "line": 7,
         "expression": { "kind": "call", "callee": "money.convert", "arguments": [{ "kind": "identifier", "value": "value" }, { "kind": "identifier", "value": "source" }, { "kind": "identifier", "value": "target" }] },
         "handler": [
-        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "value" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "5" }] }] }, "right": { "kind": "string", "value": " error " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }] }, "line": 8 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "value" }, { "kind": "number", "value": "5" }] }, "right": { "kind": "string", "value": " error " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }] }, "line": 8 },
         { "kind": "return", "value": null, "line": 9 }
         ]
       }, "line": 7 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "result" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "5" }] }] }] }, "line": 11 }
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "result" }, { "kind": "number", "value": "5" }] }] }, "line": 11 }
       ]
     },
     {

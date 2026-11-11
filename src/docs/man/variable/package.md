@@ -230,6 +230,12 @@ payload is the one exception, and it has its own form; see below.
 An open file, socket, or audio stream is not a value you can copy — there is
 one real open thing behind it. Those are bound with `RES` instead of `LET` or
 `MUT`, and a second name for one is an **alias**: two names, one open thing.
+`RES` marks only such a handle: writing it on a plain value — `RES n AS
+Integer`, a function `AS RES Integer`, a field or a list element `RES String` —
+is refused (`TYPE_RES_REQUIRES_RESOURCE`) wherever it is written. The other
+way round, a handle always carries it: `LET f AS fs::File`, at the top of a file
+or inside a function, and a function declared `AS fs::File` rather than
+`AS RES fs::File`, are refused (`TYPE_RESOURCE_REQUIRES_RES`).
 
 Because it is an alias and not a copy, handing a handle to a call and using it
 afterwards works exactly as you would hope:
@@ -385,8 +391,9 @@ A `RES` binding may carry a data value alongside the open thing, written with
 `STATE`. That value is always a record: one you declare with `TYPE`, that can be
 copied and has a default for every field — so no handle fields. A number,
 a `String`, a list or an enum on its own is not accepted as the `STATE`; put it in
-a record with one field. It is the one place a field is updated by assignment
-rather than with `WITH`:
+a record with one field. Only a handle carries a `STATE`: writing one on a `LET`
+or `MUT` binding, or on a template's `T`, is an error that says so. It is the one
+place a field is updated by assignment rather than with `WITH`:
 
 ```basic
 IMPORT io

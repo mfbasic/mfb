@@ -1,0 +1,40 @@
+' bug-828: json::parse's depth guard counts containers. 256 nested arrays and
+' objects (combined) parse whatever the innermost holds; the 257th container is
+' rejected with 77050024 whatever it holds, an empty one included. The guard used
+' to sit on every value's entry, so an empty innermost 257th container (which
+' parses no value) slipped through. Scalars do not nest and never trip it.
+IMPORT io
+IMPORT json
+IMPORT strings
+
+FUNC tryParse(s AS String) AS String
+  LET v AS json::Json = json::parse(s)
+  RETURN "ok"
+  TRAP(e)
+    RETURN "err:" & toString(e.code)
+END TRAP
+END FUNC
+
+FUNC arrays(n AS Integer, inner AS String) AS String
+  RETURN strings::repeat("[", n) & inner & strings::repeat("]", n)
+END FUNC
+
+FUNC objects(n AS Integer, inner AS String) AS String
+  RETURN strings::repeat("{\"a\":", n) & inner & strings::repeat("}", n)
+END FUNC
+
+FUNC main() AS Nothing
+  io::print("256 arrays, empty innermost:   " & tryParse(arrays(256, "")))
+  io::print("256 arrays around a 1:         " & tryParse(arrays(256, "1")))
+  io::print("255 arrays around [1]:         " & tryParse(arrays(255, "[1]")))
+  io::print("255 objects around {}:         " & tryParse(objects(255, "{}")))
+  io::print("256 objects around a 1:        " & tryParse(objects(256, "1")))
+  io::print("128 arrays in 128 objects:     " & tryParse(objects(128, arrays(128, "\"s\""))))
+  io::print("257 arrays, empty innermost:   " & tryParse(arrays(257, "")))
+  io::print("257 arrays around a 1:         " & tryParse(arrays(257, "1")))
+  io::print("256 arrays around [1]:         " & tryParse(arrays(256, "[1]")))
+  io::print("256 objects around {}:         " & tryParse(objects(256, "{}")))
+  io::print("257 objects around a 1:        " & tryParse(objects(257, "1")))
+  io::print("129 arrays in 128 objects:     " & tryParse(objects(128, arrays(129, ""))))
+  io::print("scalar:                        " & tryParse("1"))
+END FUNC

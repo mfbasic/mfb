@@ -120,6 +120,11 @@ impl TypeEnv {
                     if let Some(value) = value {
                         self.poisoned.set(false);
                         self.check_value_captures(value, closure_slots);
+                        // bug-1002: the declaration's type check below judges
+                        // the ownership rule for a literal of its own type.
+                        if *explicit_type {
+                            self.mark_declared_literal(type_, value);
+                        }
                         self.check_value(value, locals);
                         // the former source checker's cascade: an initializer whose type could
                         // not be determined *because it is erroneous* also gets
@@ -155,24 +160,7 @@ impl TypeEnv {
                     // the user's; the constructor answers for it, naming the field.
                     let compiler_default = value.is_none() && self.is_field_default_binding(type_);
                     if *explicit_type && !compiler_default {
-                        // A set/map literal of exactly the declared type checked its
-                        // own comparability (bug-832); repeat only the ownership half.
-                        if matches!(
-                            value,
-                            Some(
-                                IrValue::SetLiteral { type_: literal, .. }
-                                    | IrValue::MapLiteral { type_: literal, .. }
-                            ) if literal == type_
-                        ) {
-                            self.check_map_key_ownership(type_);
-                        } else {
-                            self.check_map_key_comparable(type_);
-                        }
-                        self.check_collection_res_axis(&resource_base_type(type_));
-                        self.check_thread_sendability(&type_.without_state());
-                        if let Some(state) = type_.state() {
-                            self.check_thread_sendability(&state);
-                        }
+                        self.check_declared_binding_type(type_, value.as_ref());
                     }
                     // The RES ownership axis (the former source checker's
                     // check_resource_declaration): a resource-typed binding
@@ -229,32 +217,20 @@ impl TypeEnv {
                         )
                     );
                     let base_type = resource_base_type(type_);
-                    let base = base_type.name();
                     let is_resource = self.is_resource_or_resource_union(&base_type);
                     if !synthesized_bind && !compiler_default && !name.starts_with('$') {
                         let is_res_declared = self.current_owners.borrow().contains(name.as_str());
-                        if is_resource && !is_res_declared {
-                            self.emit(
-                                "TYPE_RESOURCE_REQUIRES_RES",
+                        self.check_res_marker(
+                            is_res_declared,
+                            &base_type,
+                            |base| {
                                 format!(
                                     "binding `{name}` holds resource `{base}`; bind it with `RES`, not `LET`/`MUT`."
-                                ),
-                            );
-                        } else if is_res_declared
-                            && !is_resource
-                            && self.provably_data_type(&base_type)
-                        {
-                            // Only a POSITIVELY known data type rejects: an
-                            // unknown name may be an external package's
-                            // resource (e.g. sqlite3's Db), which the source
-                            // lowering has no table for.
-                            self.emit(
-                                "TYPE_RES_REQUIRES_RESOURCE",
-                                format!(
-                                    "binding `{name}` is declared `RES` but `{base}` is not a resource type; use `LET`/`MUT`."
-                                ),
-                            );
-                        }
+                                )
+                            },
+                            &format!("binding `{name}` is declared `RES`"),
+                            "use `LET`/`MUT`.",
+                        );
                     }
                     // A STATE clause names a copyable, defaultable record TYPE
                     // (bug-1013). plan-74 lifted the
@@ -330,30 +306,6 @@ impl TypeEnv {
                     // expression's success type (TYPE_RECOVER_TYPE_MISMATCH).
                     if name.starts_with('$') {
                         if name.starts_with("$trap_val") {
-                            // Lowering coerces a numeric literal to the slot's
-                            // `Byte` type without a range check, so `RECOVER
-                            // 300` / `RECOVER 1.5` arrive as a `Const Byte`
-                            // whose text no `Byte` can hold — the literal was
-                            // never a Byte (plan-107-D).
-                            if let IrValue::Const {
-                                type_: ParameterType::Byte,
-                                value: literal,
-                            } = value
-                            {
-                                if literal.parse::<u8>().is_err() {
-                                    let actual = match crate::numeric::classify_literal(literal).1 {
-                                        crate::numeric::LiteralType::Integer => "Integer",
-                                        crate::numeric::LiteralType::Float => "Float",
-                                        crate::numeric::LiteralType::Fixed => "Fixed",
-                                        crate::numeric::LiteralType::Money => "Money",
-                                    };
-                                    self.emit(
-                                        "TYPE_RECOVER_TYPE_MISMATCH",
-                                        format!("RECOVER has type {actual}, expected Byte."),
-                                    );
-                                    continue;
-                                }
-                            }
                             if let (Some(expected), Some(actual)) =
                                 (locals.get(name), self.infer_type(value, locals))
                             {
@@ -372,10 +324,13 @@ impl TypeEnv {
                                     )
                                     && !self.assignable(&expected, &actual, value)
                                 {
+                                    let hint = byte_literal_hint(&expected, value);
                                     let (actual, expected) = (actual.name(), expected.name());
                                     self.emit(
                                         "TYPE_RECOVER_TYPE_MISMATCH",
-                                        format!("RECOVER has type {actual}, expected {expected}."),
+                                        format!(
+                                            "RECOVER has type {actual}, expected {expected}.{hint}"
+                                        ),
                                     );
                                 }
                             }
@@ -431,11 +386,12 @@ impl TypeEnv {
                         if let Some(state_type) = declared_state {
                             if let Some(actual) = self.infer_type(value, locals) {
                                 if !self.assignable(&state_type, &actual, value) {
+                                    let hint = byte_literal_hint(&state_type, value);
                                     let (actual, state_type) = (actual.name(), state_type.name());
                                     self.emit(
                                         "TYPE_ASSIGNMENT_MISMATCH",
                                         format!(
-                                            "State assignment to `{resource}.state` has type {actual}, expected {state_type}."
+                                            "State assignment to `{resource}.state` has type {actual}, expected {state_type}.{hint}"
                                         ),
                                     );
                                 }
@@ -508,9 +464,12 @@ impl TypeEnv {
                                 );
                             }
                         }
-                        self.check_return_type(value, locals);
+                        // An out-of-range literal is reported once, as the
+                        // range error, as at a binding.
                         let ret = self.current_return.borrow().clone();
-                        self.check_literal_range(&ret, value);
+                        if !self.check_literal_range_errored(&ret, value) {
+                            self.check_return_type(value, locals);
+                        }
                     }
                 }
                 IrOp::ExitLoop { kind, target, .. } => {

@@ -192,9 +192,9 @@ pub(super) fn enc_roundpd(dst: u8, src: u8, mode: u8) -> Vec<u8> {
 /// Parse the `dst`/`lhs`/`rhs` fields of a three-operand SIMD op as xmm indices.
 pub(super) fn three_fp(instruction: &CodeInstruction) -> Result<(u8, u8, u8), String> {
     Ok((
-        fp_reg(field(instruction, "dst")?)?,
-        fp_reg(field(instruction, "lhs")?)?,
-        fp_reg(field(instruction, "rhs")?)?,
+        fpr(instruction, "dst")?,
+        fpr(instruction, "lhs")?,
+        fpr(instruction, "rhs")?,
     ))
 }
 
@@ -272,9 +272,9 @@ pub(super) fn sse_arith(
     opcode: u8,
     commutative: bool,
 ) -> Result<Encoded, String> {
-    let dst = fp_reg(field(instruction, "dst")?)?;
-    let lhs = fp_reg(field(instruction, "lhs")?)?;
-    let rhs = fp_reg(field(instruction, "rhs")?)?;
+    let dst = fpr(instruction, "dst")?;
+    let lhs = fpr(instruction, "lhs")?;
+    let rhs = fpr(instruction, "rhs")?;
     if dst == lhs {
         return Ok(Encoded::plain(enc_sse_rr(Some(0xf2), opcode, dst, rhs)));
     }
@@ -291,4 +291,47 @@ pub(super) fn sse_arith(
     let mut b = enc_sse_rr(Some(0xf2), 0x10, dst, lhs);
     b.extend(enc_sse_rr(Some(0xf2), opcode, dst, rhs));
     Ok(Encoded::plain(b))
+}
+
+/// bug-934: `dst = min/max(lhs, rhs)` with the zeros ordered (`-0.0 < +0.0`), as
+/// AArch64 `fminnm`/`fmaxnm`/`fmin`/`fmax` and RISC-V `fmin.d`/`fmax.d` order them.
+/// `minsd`/`maxsd` (and the packed `minpd`/`maxpd`) return their SECOND operand on
+/// a tie, so the bare instruction's ±0 result followed the argument order. The two
+/// orders agree whenever the operands differ, and on a tie (equal values, which can
+/// differ only in the sign of a zero) one holds each operand; so the result is both
+/// orders combined bitwise: `OR` for min (`-0.0` when either is), `AND` for max
+/// (`+0.0` when either is). `prefix` is `F2` (scalar) or `66` (packed), `opcode`
+/// the min/max op and `combine` `orpd` (0x56) or `andpd` (0x54); xmm15 is the
+/// encoder's reserved scratch. NaN is out of scope (MFBASIC never feeds one here).
+pub(super) fn sse_min_max_ordered_zeros(
+    prefix: u8,
+    opcode: u8,
+    combine: u8,
+    dst: u8,
+    lhs: u8,
+    rhs: u8,
+) -> Vec<u8> {
+    // xmm15 holds one order; dst computes the other in place.
+    let (first, second) = if dst == lhs { (rhs, lhs) } else { (lhs, rhs) };
+    let mut b = enc_movaps(15, first);
+    b.extend(enc_sse_rr(Some(prefix), opcode, 15, second));
+    if dst != first && dst != second {
+        b.extend(enc_movaps(dst, second));
+    }
+    b.extend(enc_sse_rr(Some(prefix), opcode, dst, first));
+    b.extend(enc_sse_rr(Some(0x66), combine, dst, 15));
+    b
+}
+
+/// [`sse_min_max_ordered_zeros`] over an instruction's `dst`/`lhs`/`rhs`.
+pub(super) fn min_max_ordered_zeros(
+    instruction: &CodeInstruction,
+    prefix: u8,
+    opcode: u8,
+    combine: u8,
+) -> Result<Encoded, String> {
+    let (dst, lhs, rhs) = three_fp(instruction)?;
+    Ok(Encoded::plain(sse_min_max_ordered_zeros(
+        prefix, opcode, combine, dst, lhs, rhs,
+    )))
 }

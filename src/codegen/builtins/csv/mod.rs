@@ -17,6 +17,7 @@ mod helper_quote_field;
 mod helper_scan;
 mod helper_separator_length;
 mod helper_stringify_row;
+mod helper_trim_empty_rows;
 
 /// RFC-4180 dialect defaults, injected as raw String literals when an optional
 /// dialect argument is omitted (the `expr` of a `Fill` is the literal value).
@@ -89,6 +90,7 @@ pub(crate) fn register(r: &mut Registry) {
     helper_needs_quote::register(&mut pkg);
     helper_quote_field::register(&mut pkg);
     helper_scan::register(&mut pkg);
+    helper_trim_empty_rows::register(&mut pkg);
 
     func_parse::register(&mut pkg);
     func_stringify::register(&mut pkg);

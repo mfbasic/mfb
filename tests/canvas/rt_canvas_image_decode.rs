@@ -247,10 +247,10 @@ FUNC main() AS Nothing
   END TRAP
   LET size AS canvas::Size = canvas::getSize(img)
   LET px AS List OF Byte = canvas::getBytes(img)
-  MUT out AS String = toString(toInt(size.width)) & "," & toString(toInt(size.height))
+  MUT out AS String = toString(toInteger(size.width)) & "," & toString(toInteger(size.height))
   MUT i AS Integer = 0
   WHILE i < len(px)
-    out = out & "," & toString(toInt(collections::getOr(px, i, toByte(0))))
+    out = out & "," & toString(toInteger(collections::getOr(px, i, toByte(0))))
     i = i + 1
   END WHILE
   io::print(out)

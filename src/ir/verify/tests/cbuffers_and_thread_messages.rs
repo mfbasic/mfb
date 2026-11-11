@@ -1081,12 +1081,13 @@ fn rejects_a_resource_in_a_set_literal() {
         ret(int_const("0")),
     ];
     let got = rules(&project(vec![func("run", vec![], body)], vec![]));
-    // Once for the declared type, once for the literal — as the front end did.
+    // Once: the declared type owns the report, and the literal it types adds
+    // nothing (bug-1002; plan-107-B's relocation had kept the front end's two).
     assert_eq!(
         got.iter()
             .filter(|r| *r == "TYPE_COLLECTION_OWNERSHIP_VIOLATION")
             .count(),
-        2,
+        1,
         "{got:?}"
     );
 }

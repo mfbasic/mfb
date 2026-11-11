@@ -7,7 +7,7 @@ IMPORT io
 ' overflow, so every magnitude now rounds. Each line prints the runtime result
 ' (through a parameter, so nothing is folded) and the folded literal result.
 FUNC at(x AS Fixed, places AS Integer) AS String
-  RETURN toString(x, toByte(places))
+  RETURN toString(x, places)
 END FUNC
 
 FUNC dflt(x AS Fixed) AS String

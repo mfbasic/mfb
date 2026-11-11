@@ -534,10 +534,16 @@ For `kind = "executable"` the manifest's `entry` (default `"main"`) must resolve
 to exactly **one** top-level function across all source files, subject to these
 rules — each failure emits `PROJECT_ENTRY_INVALID`: [[src/manifest/entry.rs:validate_entry_point]]
 
+A function matches by the name its source **declared**, not by its internal
+concrete name: overloads of `main` (renamed `main$…` by the monomorphizer) are
+each a matching function, and so is a `PRIVATE main` (file-scoped `#<hash>$main`).
+[[src/hir/nodes.rs:HirFunction]]
+
 | condition | message gist |
 | --- | --- |
 | no function named `entry` | must declare an entry point named `<entry>` |
-| more than one matching function | must declare exactly one entry point |
+| more than one matching function (overloads included) | must declare exactly one entry point |
+| the matching function is `PRIVATE` (the runtime calls the entry from outside its file) | entry must not be PRIVATE |
 | `FUNC` entry whose return type is neither `Integer` nor `Nothing` | entry `FUNC` must return Integer or Nothing |
 | a single parameter whose type ≠ `List OF String` | parameter must have type `List OF String` |
 | more than one parameter | must declare zero params or one `args AS List OF String` |
@@ -547,7 +553,8 @@ The entry `FUNC` must return `Integer` or `Nothing`; the native entry wrapper
 branches on `returns` alone.
 [[src/codegen/engine/function/entry/mod.rs:lower_program_entry]] The accepted parameter shapes are exactly: zero parameters, or
 one `args AS List OF String` parameter (no default). The resolved entry becomes
-`ir::EntryPoint { name, returns, accepts_args }`. [[src/manifest/entry.rs:validate_entry_point]]
+`ir::EntryPoint { name, returns, accepts_args }`, whose `name` is the matching
+function's concrete name. [[src/manifest/entry.rs:validate_entry_point]]
 
 ## Loading and Parse Errors
 

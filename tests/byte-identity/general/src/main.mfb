@@ -26,14 +26,14 @@ FUNC main() AS Integer
   LET fl AS Float = 1.25
   LET fx AS Fixed = 1.25
   LET mo AS Money = 1.25m
-  LET by AS Byte = 200
+  LET by AS Byte = 200b
   LET bo AS Boolean = TRUE
   LET s AS String = "hello"
   LET sc AS Scalar = `A`
   LET li AS List OF Integer = [1, 2, 3]
   LET mp AS Map OF String TO Integer = Map OF String TO Integer {}
   LET lb AS List OF Byte = [toByte(104), toByte(105)]
-  LET prec AS Byte = 3
+  LET prec AS Integer = 3
 
   ' len — String, List OF T, Map OF K TO V
   useI(len(s))
@@ -55,14 +55,14 @@ FUNC main() AS Integer
   useS(toString(fx, prec))
   useS(toString(mo, prec))
 
-  ' toInt — String, String+base, Byte, Scalar, Float, Fixed, Money
-  useI(toInt("123"))
-  useI(toInt("ff", 16))
-  useI(toInt(by))
-  useI(toInt(sc))
-  useI(toInt(fl))
-  useI(toInt(fx))
-  useI(toInt(mo))
+  ' toInteger — String, String+base, Byte, Scalar, Float, Fixed, Money
+  useI(toInteger("123"))
+  useI(toInteger("ff", 16))
+  useI(toInteger(by))
+  useI(toInteger(sc))
+  useI(toInteger(fl))
+  useI(toInteger(fx))
+  useI(toInteger(mo))
 
   ' toFloat — String, Integer, Fixed, Money
   useS(toString(toFloat("1.5")))

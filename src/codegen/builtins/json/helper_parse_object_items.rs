@@ -22,7 +22,7 @@ r#"FUNC __json_parseObjectItems(bytes AS List OF Byte, index AS Integer, fields 
     IF nextIndex >= len(bytes) THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
-    LET quote AS Integer = toInt(collections::get(bytes, nextIndex))
+    LET quote AS Integer = toInteger(collections::get(bytes, nextIndex))
     IF quote <> 34 THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
@@ -31,7 +31,7 @@ r#"FUNC __json_parseObjectItems(bytes AS List OF Byte, index AS Integer, fields 
     IF colonIndex >= len(bytes) THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
-    LET colon AS Integer = toInt(collections::get(bytes, colonIndex))
+    LET colon AS Integer = toInteger(collections::get(bytes, colonIndex))
     IF colon <> 58 THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
@@ -43,7 +43,7 @@ r#"FUNC __json_parseObjectItems(bytes AS List OF Byte, index AS Integer, fields 
     IF afterValue >= len(bytes) THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
-    LET code AS Integer = toInt(collections::get(bytes, afterValue))
+    LET code AS Integer = toInteger(collections::get(bytes, afterValue))
     IF code = 44 THEN
       idx = afterValue + 1
     ELSEIF code = 125 THEN

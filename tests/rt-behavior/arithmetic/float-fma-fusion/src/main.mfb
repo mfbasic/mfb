@@ -1,7 +1,7 @@
 IMPORT io
 
 FUNC main AS Integer
-  LET p AS Byte = 4
+  LET p AS Integer = 4
   ' Each single-use `a*b (+|-) c` fuses to one single-rounded fused
   ' multiply-add (plan-02 Phase 3): `fmadd`/`fmsub`/`fnmsub`.
   io::print(toString(2.0 * 3.0 + 4.0, p))   ' a*b+c  -> fmadd  -> 10.0000

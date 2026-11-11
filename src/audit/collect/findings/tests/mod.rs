@@ -60,17 +60,32 @@ fn package_entry(name: &str, verifier: &str, signature: &str) -> PackageEntry {
         path: format!("packages/{name}.mfp"),
         signature: signature.to_string(),
         content_hash: String::new(),
-        verifier: verifier.to_string(),
+        verifier: Some(verifier.to_string()),
         exports: 0,
         imports: 0,
         cleanups: 0,
     }
 }
 
+/// A manifest whose `packages` array is `packages` (JSON array elements).
+fn manifest_with_packages(packages: &str) -> HashMap<String, JsonValue> {
+    format!("{{ \"packages\": [{packages}] }}")
+        .parse::<JsonValue>()
+        .expect("manifest json")
+        .get::<HashMap<String, JsonValue>>()
+        .expect("manifest object")
+        .clone()
+}
+
+const REGISTRY_DEPENDENCY: &str =
+    "{ \"name\": \"shape\", \"ident\": \"ada#shape\", \"version\": \"1.0.0\" }";
+
+/// A project that declares a registry dependency needs `mfb.lock`, so
+/// `--locked` reports its absence as an error.
 #[test]
 fn lock_missing_when_required() {
     let dir = std::path::PathBuf::from(".");
-    let manifest = HashMap::new();
+    let manifest = manifest_with_packages(REGISTRY_DEPENDENCY);
     let ast = ast::AstProject {
         name: "a".to_string(),
         files: Vec::new(),
@@ -81,6 +96,32 @@ fn lock_missing_when_required() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].code, "AUDIT-LOCK-MISSING");
     assert!(findings[0].severity == Severity::Error);
+}
+
+/// bug-941: a project with no registry dependency has nothing to lock — the
+/// lock-writing commands skip (and delete) `mfb.lock` for it — so an absent
+/// lock is no finding even under `--locked`. A `file://` package, even one
+/// carrying a registry-shaped ident, is not a registry dependency.
+#[test]
+fn an_absent_lock_with_nothing_to_lock_is_no_finding_under_locked() {
+    let dir = std::path::PathBuf::from(".");
+    let ast = ast::AstProject {
+        name: "a".to_string(),
+        files: Vec::new(),
+    };
+    for manifest in [
+        HashMap::new(),
+        manifest_with_packages(""),
+        manifest_with_packages(
+            "{ \"name\": \"shape\", \"ident\": \"ada#shape\", \"version\": \"1.0.0\", \
+             \"source\": \"file:///tmp/shape.mfp\" }",
+        ),
+    ] {
+        let ins = inputs(&dir, &manifest, &ast);
+        let mut findings = Vec::new();
+        lockfile_findings(&lockfile(false, true, None), &[], &ins, &mut findings);
+        assert!(findings.is_empty(), "{manifest:?}: {:?}", findings.len());
+    }
 }
 
 #[test]

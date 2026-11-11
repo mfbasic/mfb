@@ -79,7 +79,7 @@ FUNC main() AS Nothing
     DO
       idx = -1
       LET userInput AS String = io::input("Device >")
-      idx = toInt(userInput) TRAP
+      idx = toInteger(userInput) TRAP
         RECOVER -1
       END TRAP
       IF idx < 0 OR idx > len(outDevices) - 1 THEN
@@ -101,7 +101,7 @@ FUNC main() AS Nothing
     io::print("Q) Quit")
     useIn = io::input("Choose> ")
 
-    LET choice = toInt(useIn) TRAP(e)
+    LET choice = toInteger(useIn) TRAP(e)
       RECOVER -1
     END TRAP
 

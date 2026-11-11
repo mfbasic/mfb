@@ -16,10 +16,10 @@ FUNC __crypto_rand63() AS Integer
   MUT v AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < 7
-    v = v * 256 + toInt(collections::get(rb, i))
+    v = v * 256 + toInteger(collections::get(rb, i))
     i = i + 1
   END WHILE
-  LET top AS Integer = bits::band(toInt(collections::get(rb, 7)), 127)
+  LET top AS Integer = bits::band(toInteger(collections::get(rb, 7)), 127)
   RETURN v + top * 72057594037927936
 END FUNC"#;
 

@@ -1,0 +1,145 @@
+{
+  "project": "bug1111_sort_narrow_lanes_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 6 },
+    { "module": "collections", "line": 7 },
+    { "module": "strings", "line": 8 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "showBytes",
+      "line": 10,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 10 },
+      { "name": "xs", "type": "List OF Byte", "default": null, "line": 10 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 11 },
+      {
+        "kind": "forEach",
+        "name": "b",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 12,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "b" }] } }, "line": 13 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "identifier", "value": "out" } }] }, "line": 15 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "showScalars",
+      "line": 18,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 18 },
+      { "name": "xs", "type": "List OF Scalar", "default": null, "line": 18 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 19 },
+      {
+        "kind": "forEach",
+        "name": "s",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 20,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "s" }] }] } }, "line": 21 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "identifier", "value": "out" } }] }, "line": 23 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "keyByte",
+      "line": 26,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 26 }
+      ],
+      "returnType": "Byte",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "s" }] }] }, "line": 27 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "keyScalar",
+      "line": 30,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 30 }
+      ],
+      "returnType": "Scalar",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "call", "callee": "strings.toScalars", "arguments": [{ "kind": "identifier", "value": "s" }] }, { "kind": "number", "value": "0" }] }, "line": 31 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 34,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "none", "type": "List OF Byte", "value": { "kind": "list", "values": [] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showBytes", "arguments": [{ "kind": "string", "value": "byte empty" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "identifier", "value": "none" }] }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showBytes", "arguments": [{ "kind": "string", "value": "byte one" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "7" }] }] }] }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showBytes", "arguments": [{ "kind": "string", "value": "byte two" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "255" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "0" }] }] }] }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showBytes", "arguments": [{ "kind": "string", "value": "byte dups" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "3" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "255" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "0" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "3" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "128" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "127" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "0" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "255" }] }] }] }] }, "line": 39 },
+      { "kind": "binding", "mutable": true, "name": "mb", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "200" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "200" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "0" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "129" }] }] }, "line": 40 },
+      { "kind": "assignment", "name": "mb", "value": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "identifier", "value": "mb" }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showBytes", "arguments": [{ "kind": "string", "value": "byte self" }, { "kind": "identifier", "value": "mb" }] }, "line": 42 },
+      { "kind": "binding", "mutable": false, "name": "noScalars", "type": "List OF Scalar", "value": { "kind": "list", "values": [] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showScalars", "arguments": [{ "kind": "string", "value": "scalar empty" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "identifier", "value": "noScalars" }] }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showScalars", "arguments": [{ "kind": "string", "value": "scalar one" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "scalar", "value": 97 }] }] }] }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showScalars", "arguments": [{ "kind": "string", "value": "scalar two" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "scalar", "value": 1114111 }, { "kind": "scalar", "value": 0 }] }] }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showScalars", "arguments": [{ "kind": "string", "value": "scalar dups" }, { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "scalar", "value": 122 }, { "kind": "scalar", "value": 1114111 }, { "kind": "scalar", "value": 97 }, { "kind": "scalar", "value": 0 }, { "kind": "scalar", "value": 122 }, { "kind": "scalar", "value": 65535 }, { "kind": "scalar", "value": 65536 }, { "kind": "scalar", "value": 97 }] }] }] }, "line": 48 },
+      { "kind": "binding", "mutable": true, "name": "ms", "type": "List OF Scalar", "value": { "kind": "list", "values": [{ "kind": "scalar", "value": 65536 }, { "kind": "scalar", "value": 98 }, { "kind": "scalar", "value": 65535 }, { "kind": "scalar", "value": 98 }, { "kind": "scalar", "value": 128 }] }, "line": 49 },
+      { "kind": "assignment", "name": "ms", "value": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "identifier", "value": "ms" }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showScalars", "arguments": [{ "kind": "string", "value": "scalar self" }, { "kind": "identifier", "value": "ms" }] }, "line": 51 },
+      { "kind": "binding", "mutable": false, "name": "words", "type": "List OF String", "value": { "kind": "list", "values": [{ "kind": "string", "value": "ccc" }, { "kind": "string", "value": "a" }, { "kind": "string", "value": "bb" }, { "kind": "string", "value": "x" }, { "kind": "string", "value": "dd" }, { "kind": "string", "value": "e" }, { "kind": "string", "value": "fff" }] }, "line": 53 },
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 54 },
+      {
+        "kind": "forEach",
+        "name": "w",
+        "iterable": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "words" }, { "kind": "identifier", "value": "keyByte" }] },
+        "line": 55,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "identifier", "value": "w" } }, "line": 56 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sortBy byte key:" }, "right": { "kind": "identifier", "value": "out" } }] }, "line": 58 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "string", "value": "" }, "line": 59 },
+      {
+        "kind": "forEach",
+        "name": "w",
+        "iterable": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "zeta" }, { "kind": "string", "value": "alpha" }, { "kind": "string", "value": "zulu" }, { "kind": "string", "value": "beta" }, { "kind": "string", "value": "abc" }] }, { "kind": "identifier", "value": "keyScalar" }] },
+        "line": 60,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "identifier", "value": "w" } }, "line": 61 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sortBy scalar key:" }, "right": { "kind": "identifier", "value": "out" } }] }, "line": 63 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 64 }
+      ]
+    }
+    ]
+  }
+  ]
+}

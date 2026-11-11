@@ -42,7 +42,8 @@ into it in one or more host reads until the buffer is full. No newline
 translation or other decoding is performed beyond the UTF-8 validity check, so the
 returned `String` holds the file's remaining bytes exactly as stored on disk,
 interpreted as UTF-8. When `file` is already at end of input, no bytes remain and
-the empty `String` is returned.
+the empty `String` is returned. That includes a position past the end, which
+`fs::seek` allows.
 
 If the file was previously read with `fs::readLine`, the buffered read-ahead is
 first reconciled so the measurement and read see the true file-descriptor
@@ -57,10 +58,11 @@ a blocking host file read, so a worker that needs prompt cancellation around a
 blocking descriptor should check `thread::isCancelled` between operations.
 
 `ErrEncoding` means the bytes are not valid UTF-8, `ErrReadFailed` that the host
-could not measure or read the file — a pipe or another handle that cannot be
-repositioned, or a file that shrinks while it is read — `ErrResourceClosed` that
-`file` has been closed, and `ErrResourceMoved` that it was handed to another
-thread with `thread::transfer`. `ErrOutOfMemory` means the program ran out of
+could not measure or read the file — a `File` opened with a mode that does not
+read (`"w"`, `"a"`), even when nothing remains, a pipe or another handle that
+cannot be repositioned, or a file that shrinks while it is read —
+`ErrResourceClosed` that `file` has been closed, and `ErrResourceMoved` that it
+was handed to another thread with `thread::transfer`. `ErrOutOfMemory` means the program ran out of
 memory."#;
 const EX: &str = r#"Read all remaining text from an open file. The file lives in a scratch
 directory under the temporary directory, and `fs::close` releases it before it

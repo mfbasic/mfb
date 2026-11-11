@@ -21,7 +21,8 @@ a character. The byte length of the result is exactly
 
 A `times` of `0` returns the empty string regardless of `value`, and a `times` of
 `1` returns a copy equal to `value`. Repeating the empty string yields the empty
-string for any valid `times`. A negative `times` is rejected with
+string for any valid `times`, at once. The time `repeat` takes follows the length
+of the result, not `times`. A negative `times` is rejected with
 `ErrInvalidArgument`.
 
 A result too large to build never comes back truncated. If
@@ -62,28 +63,18 @@ FUNC main() AS Integer
 END FUNC
 ```"#;
 
-/// plan-146-D: what the repeat measure half leaves for its caller: `byteLen(value)
-/// * times` (every raise this row has already emitted), plus the slots, labels and
-/// registers the copying path goes on to use — created here so the copying path
-/// and the in-place arm keep one allocation order.
+/// plan-146-D: what the repeat measure half leaves for its caller: the product
+/// `byteLen(value) * times` (every raise this row has already emitted), plus the slots and labels
+/// the copying path goes on to use — created here so the copying path and the
+/// in-place arm keep one allocation order.
 pub(crate) struct RepeatMeasure {
     pub(crate) total_slot: usize,
     pub(crate) result_slot: usize,
     pub(crate) invalid: String,
     pub(crate) alloc_ok: String,
-    pub(crate) outer: String,
-    pub(crate) inner: String,
-    pub(crate) inner_done: String,
-    pub(crate) outer_done: String,
     pub(crate) val_ptr: VirtualRegister,
-    pub(crate) times_rem: VirtualRegister,
     pub(crate) len: VirtualRegister,
     pub(crate) total: VirtualRegister,
-    pub(crate) dst: VirtualRegister,
-    pub(crate) src_base: VirtualRegister,
-    pub(crate) inner_src: VirtualRegister,
-    pub(crate) inner_cnt: VirtualRegister,
-    pub(crate) byte: VirtualRegister,
 }
 
 /// plan-146-D: the measure half of `strings::repeat` — reject a negative `times`
@@ -99,10 +90,6 @@ pub(crate) fn repeat_measure(
 
     let invalid = builder.label("strings_repeat_invalid");
     let alloc_ok = builder.label("strings_repeat_alloc_ok");
-    let outer = builder.label("strings_repeat_outer");
-    let inner = builder.label("strings_repeat_inner");
-    let inner_done = builder.label("strings_repeat_inner_done");
-    let outer_done = builder.label("strings_repeat_outer_done");
 
     // Scratch as vregs. The arena_alloc ABI arg/result register stays
     // physical only across that call; the allocation pointer is then carried
@@ -110,22 +97,17 @@ pub(crate) fn repeat_measure(
     // register is fragile on ISAs whose result/argument registers differ
     // (x86-64).
     let val_ptr_v = builder.temporary_vreg();
-    let times_rem_v = builder.temporary_vreg();
+    let times_v = builder.temporary_vreg();
     let len_v = builder.temporary_vreg();
     let total_v = builder.temporary_vreg();
-    let dst_v = builder.temporary_vreg();
-    let src_base_v = builder.temporary_vreg();
-    let inner_src_v = builder.temporary_vreg();
-    let inner_cnt_v = builder.temporary_vreg();
-    let byte_v = builder.temporary_vreg();
     let val_ptr = &val_ptr_v;
-    let times_rem = &times_rem_v;
+    let times = &times_v;
     let len = &len_v;
     let total = &total_v;
 
     builder.emit(abi::load_u64(val_ptr, abi::stack_pointer(), value_slot));
-    builder.emit(abi::load_u64(times_rem, abi::stack_pointer(), times_slot));
-    builder.emit(abi::compare_immediate(times_rem, "0"));
+    builder.emit(abi::load_u64(times, abi::stack_pointer(), times_slot));
+    builder.emit(abi::compare_immediate(times, "0"));
     builder.emit(abi::branch_lt(&invalid));
     builder.emit(abi::load_u64(len, val_ptr, 0));
     // total = len * times, rejecting products (and the +9 header below) that
@@ -133,27 +115,58 @@ pub(crate) fn repeat_measure(
     // copy loop wrote the full len*times bytes (audit-unicode #1, heap
     // overflow). Unrepresentable sizes raise the same catchable 77050002 as
     // the other argument rejections.
-    builder.emit_checked_size_multiply(total, len, times_rem, &invalid);
+    builder.emit_checked_size_multiply(total, len, times, &invalid);
     builder.emit(abi::store_u64(total, abi::stack_pointer(), total_slot));
     Ok(RepeatMeasure {
         total_slot,
         result_slot,
         invalid,
         alloc_ok,
-        outer,
-        inner,
-        inner_done,
-        outer_done,
         val_ptr: val_ptr_v,
-        times_rem: times_rem_v,
         len: len_v,
         total: total_v,
-        dst: dst_v,
-        src_base: src_base_v,
-        inner_src: inner_src_v,
-        inner_cnt: inner_cnt_v,
-        byte: byte_v,
     })
+}
+
+/// bug-1005: fill a string block's bytes `[written, total)` with copies of its
+/// first bytes by doubling the written prefix — each pass copies
+/// `min(written, total - written)` bytes from the block's start to its end of
+/// writing, so source and destination never overlap. The work is bounded by the
+/// bytes produced, never by the repeat count: an empty source makes `total` 0 and
+/// the loop exits before its first pass. (`written` is 0 only when the source is
+/// empty, and then `total` is 0 too, so a pass always copies at least one byte.)
+///
+/// `base_slot` holds the block pointer (bytes at `+8`); `written` and `total` are
+/// byte counts, and `written` is advanced to `total`. `strings::repeat` and the
+/// in-place `s = strings::repeat(s, n)` arm both fill through here.
+pub(crate) fn emit_repeat_fill(
+    builder: &mut CodeBuilder,
+    base_slot: usize,
+    written: &VirtualRegister,
+    total: &VirtualRegister,
+    prefix: &str,
+) {
+    let top = builder.label(&format!("{prefix}_fill"));
+    let whole = builder.label(&format!("{prefix}_fill_whole"));
+    let done = builder.label(&format!("{prefix}_fill_done"));
+    let chunk = builder.temporary_vreg();
+    let src = builder.temporary_vreg();
+    let dst = builder.temporary_vreg();
+    builder.emit(abi::label(&top));
+    builder.emit(abi::subtract_registers(chunk, total, written)); // still to write
+    builder.emit(abi::compare_immediate(chunk, "0"));
+    builder.emit(abi::branch_le(&done));
+    builder.emit(abi::compare_registers(chunk, written));
+    builder.emit(abi::branch_lt(&whole));
+    builder.emit(abi::move_register(chunk, written)); // min(written, left)
+    builder.emit(abi::label(&whole));
+    builder.emit(abi::load_u64(src, abi::stack_pointer(), base_slot));
+    builder.emit(abi::add_immediate(src, src, 8));
+    builder.emit(abi::add_registers(dst, src, written));
+    builder.emit_copy_bytes(dst, src, chunk, &format!("{prefix}_fill_copy"));
+    builder.emit(abi::add_registers(written, written, chunk));
+    builder.emit(abi::branch(&top));
+    builder.emit(abi::label(&done));
 }
 
 pub(crate) fn lower(
@@ -178,35 +191,15 @@ pub(crate) fn lower(
         ));
     }
     let times_slot = builder.spill_to_slot("strings_repeat_times", &times.location);
-    let measure = repeat_measure(builder, value_slot, times_slot)?;
     let RepeatMeasure {
         total_slot,
         result_slot,
         invalid,
         alloc_ok,
-        outer,
-        inner,
-        inner_done,
-        outer_done,
-        val_ptr: val_ptr_v,
-        times_rem: times_rem_v,
-        len: len_v,
-        total: total_v,
-        dst: dst_v,
-        src_base: src_base_v,
-        inner_src: inner_src_v,
-        inner_cnt: inner_cnt_v,
-        byte: byte_v,
-    } = measure;
-    let val_ptr = &val_ptr_v;
-    let times_rem = &times_rem_v;
-    let len = &len_v;
-    let total = &total_v;
-    let dst = &dst_v;
-    let src_base = &src_base_v;
-    let inner_src = &inner_src_v;
-    let inner_cnt = &inner_cnt_v;
-    let byte = &byte_v;
+        val_ptr,
+        len,
+        total,
+    } = repeat_measure(builder, value_slot, times_slot)?;
     // allocate total + 9.
     builder.emit_checked_size_add_immediate(abi::return_register(), total, 9, &invalid);
     builder.emit(abi::move_immediate(abi::c_arg(1), "Integer", "8"));
@@ -216,44 +209,40 @@ pub(crate) fn lower(
     builder.emit(abi::label(&alloc_ok));
     // Capture the allocation result while x1 is unambiguously the call result.
     let result_ptr = builder.allocate_register();
-    builder.emit(abi::move_register(&result_ptr, abi::mfb_return(1)));
+    builder.emit(abi::move_register(result_ptr, abi::mfb_return(1)));
     builder.emit(abi::store_u64(
-        &result_ptr,
+        result_ptr,
         abi::stack_pointer(),
         result_slot,
     ));
     builder.emit(abi::load_u64(total, abi::stack_pointer(), total_slot));
-    builder.emit(abi::store_u64(total, &result_ptr, 0));
+    builder.emit(abi::store_u64(total, result_ptr, 0));
 
-    // Copy loop: times_rem outer counter, dst cursor, src_base, len.
+    // bug-1005: the copy is bounded by the output. The first copy is
+    // `min(len, total)` bytes of `value` (none when `times` is 0), and
+    // `emit_repeat_fill` doubles it out to `total`.
+    let first = builder.temporary_vreg();
+    let first_ok = builder.label("strings_repeat_first");
+    let src = builder.temporary_vreg();
+    let dst = builder.temporary_vreg();
     builder.emit(abi::load_u64(val_ptr, abi::stack_pointer(), value_slot));
-    builder.emit(abi::load_u64(times_rem, abi::stack_pointer(), times_slot));
     builder.emit(abi::load_u64(len, val_ptr, 0));
-    builder.emit(abi::add_immediate(src_base, val_ptr, 8));
-    builder.emit(abi::add_immediate(dst, &result_ptr, 8));
-    builder.emit(abi::label(&outer));
-    builder.emit(abi::compare_immediate(times_rem, "0"));
-    builder.emit(abi::branch_eq(&outer_done));
-    // inner: copy len bytes from src_base to dst.
-    builder.emit(abi::move_register(inner_src, src_base));
-    builder.emit(abi::move_register(inner_cnt, len));
-    builder.emit(abi::label(&inner));
-    builder.emit(abi::compare_immediate(inner_cnt, "0"));
-    builder.emit(abi::branch_eq(&inner_done));
-    builder.emit(abi::load_u8(byte, inner_src, 0));
-    builder.emit(abi::store_u8(byte, dst, 0));
-    builder.emit(abi::add_immediate(inner_src, inner_src, 1));
-    builder.emit(abi::add_immediate(dst, dst, 1));
-    builder.emit(abi::subtract_immediate(inner_cnt, inner_cnt, 1));
-    builder.emit(abi::branch(&inner));
-    builder.emit(abi::label(&inner_done));
-    builder.emit(abi::subtract_immediate(times_rem, times_rem, 1));
-    builder.emit(abi::branch(&outer));
-    builder.emit(abi::label(&outer_done));
-    builder.emit(abi::move_immediate(byte, "Integer", "0"));
-    builder.emit(abi::store_u8(byte, dst, 0));
+    builder.emit(abi::move_register(first, len));
+    builder.emit(abi::compare_registers(first, total));
+    builder.emit(abi::branch_le(&first_ok));
+    builder.emit(abi::move_register(first, total));
+    builder.emit(abi::label(&first_ok));
+    builder.emit(abi::add_immediate(src, val_ptr, 8));
+    builder.emit(abi::add_immediate(dst, result_ptr, 8));
+    builder.emit_copy_bytes(dst, src, first, "strings_repeat_first_copy");
+    emit_repeat_fill(builder, result_slot, &first, &total, "strings_repeat");
+    // The terminator after the `total` bytes.
+    builder.emit(abi::load_u64(dst, abi::stack_pointer(), result_slot));
+    builder.emit(abi::add_registers(dst, dst, total));
+    builder.emit(abi::move_immediate(src, "Integer", "0"));
+    builder.emit(abi::store_u8(src, dst, 8));
     let result = builder.allocate_register();
-    builder.emit(abi::load_u64(&result, abi::stack_pointer(), result_slot));
+    builder.emit(abi::load_u64(result, abi::stack_pointer(), result_slot));
     let after = builder.label("strings_repeat_after");
     builder.emit(abi::branch(&after));
     builder.emit(abi::label(&invalid));

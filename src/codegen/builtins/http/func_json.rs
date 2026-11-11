@@ -28,10 +28,9 @@ valid `200` with a zero-length body.
 
 Three details of the returned value matter in practice:
 
-- `reason` is `""`, not `"OK"`. That is deliberate — when the response is
-  serialized, an empty reason is replaced by a phrase derived from the status
-  code, so the response goes out as `HTTP/1.1 200 OK` without you setting
-  anything.
+- `reason` is `""`, not `"OK"`. When the response is served, the reason
+  phrase is always derived from the status code, so the response goes out as
+  `HTTP/1.1 200 OK` whatever `reason` holds.
 - `ok` is a plain stored field, computed once here from the status being in
   `200..299`. A later `WITH resp { status := 500 }` leaves `ok` `TRUE`; set it
   yourself if anything downstream reads it.

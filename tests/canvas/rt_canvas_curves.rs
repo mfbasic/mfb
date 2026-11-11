@@ -111,8 +111,8 @@ END FUNC
 
 FUNC exact(v AS Float) AS String
   LET scaled AS Float = v * 1048576.0
-  LET hi AS Integer = toInt(scaled)
-  LET lo AS Integer = toInt((scaled - toFloat(hi)) * 1099511627776.0)
+  LET hi AS Integer = toInteger(scaled)
+  LET lo AS Integer = toInteger((scaled - toFloat(hi)) * 1099511627776.0)
   RETURN toString(hi) & ":" & toString(lo)
 END FUNC
 
@@ -143,7 +143,7 @@ FUNC main() AS Nothing
   END IF
   IF mode = "chain" THEN
     K_CURVE_MARKS = []
-    show(k_curveChain(curves(os::getEnvOr("CURVES", "")), os::getEnvOr("CLOSED", "0") = "1", eps, toFloat(os::getEnvOr("OX", "0")), toFloat(os::getEnvOr("OY", "0")), toInt(os::getEnvOr("BASE", "0"))))
+    show(k_curveChain(curves(os::getEnvOr("CURVES", "")), os::getEnvOr("CLOSED", "0") = "1", eps, toFloat(os::getEnvOr("OX", "0")), toFloat(os::getEnvOr("OY", "0")), toInteger(os::getEnvOr("BASE", "0"))))
     MUT line AS String = "marks"
     FOR EACH m IN K_CURVE_MARKS
       line = line & " " & toString(m)
@@ -603,8 +603,8 @@ END FUNC
 ' A float to every bit: `v * 2^20` split at the binary point, the fraction in 2^-40ths.
 FUNC exact(v AS Float) AS String
   LET scaled AS Float = v * 1048576.0
-  LET hi AS Integer = toInt(scaled)
-  LET lo AS Integer = toInt((scaled - toFloat(hi)) * 1099511627776.0)
+  LET hi AS Integer = toInteger(scaled)
+  LET lo AS Integer = toInteger((scaled - toFloat(hi)) * 1099511627776.0)
   RETURN toString(hi) & ":" & toString(lo)
 END FUNC
 

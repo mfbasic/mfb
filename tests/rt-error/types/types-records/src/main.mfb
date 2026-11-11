@@ -27,8 +27,8 @@ FUNC main AS Integer
   current = WITH current { x := 7, y := 8 }
   MUT defaults AS Point
 
-  LET flags AS Flags = Flags["ready", TRUE, 9]
-  LET renamed AS Flags = WITH flags { label := "done", active := FALSE, count := 10 }
+  LET flags AS Flags = Flags["ready", TRUE, 9b]
+  LET renamed AS Flags = WITH flags { label := "done", active := FALSE, count := 10b }
 
   io::print(typeName(positional))
   io::print(describeFlags(flags))
@@ -38,7 +38,7 @@ FUNC main AS Integer
   LET c AS Integer = sumPoint(updated)
   LET d AS Integer = sumPoint(current)
   LET e AS Integer = sumPoint(defaults)
-  LET f AS Integer = toInt(flags.count)
-  LET g AS Integer = toInt(renamed.count)
+  LET f AS Integer = toInteger(flags.count)
+  LET g AS Integer = toInteger(renamed.count)
   RETURN a + b + c + d + e + f + g
 END FUNC

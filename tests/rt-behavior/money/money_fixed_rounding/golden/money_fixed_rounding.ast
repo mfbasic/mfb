@@ -31,7 +31,7 @@
       ],
       "returnType": "Nothing",
       "body": [
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "got" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "5" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "got" }, "right": { "kind": "identifier", "value": "want" } }] } }] }, "line": 18 }
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "got" }, { "kind": "number", "value": "5" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "got" }, "right": { "kind": "identifier", "value": "want" } }] } }] }, "line": 18 }
       ]
     },
     {
@@ -66,7 +66,7 @@
         "kind": "trapped",
         "binding": "e",
         "line": 26,
-        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "k" } }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "5" }] }] },
+        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "k" } }, { "kind": "number", "value": "5" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR:" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "line": 27 }
         ]
@@ -90,7 +90,7 @@
         "kind": "trapped",
         "binding": "e",
         "line": 33,
-        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "k" } }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "5" }] }] },
+        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "k" } }, { "kind": "number", "value": "5" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR:" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "line": 34 }
         ]

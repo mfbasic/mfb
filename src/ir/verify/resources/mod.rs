@@ -890,27 +890,86 @@ impl TypeEnv {
     /// a collection element is, which is the whole point of retiring
     /// `TYPE_RESOURCE_FIELD_FORBIDDEN`.
     pub(super) fn res_axis_slot(&self, slot: &ParameterType, subject: &str, example: &str) {
-        let is_res_marked = matches!(slot, ParameterType::Res(_));
         let inner = strip_res(slot);
-        let inner_name = inner.name();
-        let is_resource = self.is_resource_or_resource_union(inner);
-        if is_resource && !is_res_marked {
-            self.emit(
-                "TYPE_RESOURCE_REQUIRES_RES",
+        self.check_res_marker(
+            matches!(slot, ParameterType::Res(_)),
+            inner,
+            |name| {
                 format!(
-                    "{subject} type `{inner_name}` is a resource; mark it `RES` (e.g. {example}), not a bare resource type."
-                ),
-            );
-        } else if is_res_marked && !is_resource && self.provably_data_type(inner) {
+                    "{subject} type `{name}` is a resource; mark it `RES` (e.g. {example}), not a bare resource type."
+                )
+            },
+            &format!("{subject} is marked `RES`"),
+            "drop the `RES`.",
+        );
+        // Nested collections (`List OF List OF RES File`).
+        self.check_collection_res_axis(inner);
+    }
+
+    /// [`check_res_marker`](Self::check_res_marker) for a position whose
+    /// marker the IR carries only from source: a top-level binding
+    /// (`IrBinding::resource`) and a function's return
+    /// (`IrFunction::return_resource`). A decoded `.mfp` does not encode either
+    /// (bug-1031), so on the package path `marked` is not evidence of a missing
+    /// `RES` and only the `RES`-on-data half — which a `false` can never trip —
+    /// is asked. The source path, which owns both diagnostics, asks both.
+    pub(super) fn check_declared_res_marker(
+        &self,
+        marked: bool,
+        type_: &ParameterType,
+        bare: impl FnOnce(&str) -> String,
+        subject: &str,
+        remedy: &str,
+    ) {
+        if !marked && !self.source_path.get() {
+            return;
+        }
+        self.check_res_marker(marked, type_, bare, subject, remedy);
+    }
+
+    /// The `RES` ownership axis at one position the marker can be written: a
+    /// resource is marked `RES` and nothing else is.
+    ///
+    /// The one decision for every such position — a local or top-level binding,
+    /// a function's or a native `LINK` function's return, a record field (with
+    /// or without a `STATE` clause), a collection element or map value — in
+    /// both directions (bug-1031 gave the top-level, return and `STATE`-field
+    /// positions the `RES`-on-data half; bug-1330 the missing-marker half they
+    /// still lacked):
+    ///
+    /// * not `marked` and `type_` is a resource or resource union →
+    ///   `TYPE_RESOURCE_REQUIRES_RES`, worded by `bare` (handed the type's name);
+    /// * `marked` and `type_` is POSITIVELY known data →
+    ///   `TYPE_RES_REQUIRES_RESOURCE` (§15.6), worded `"{subject} but … ;
+    ///   {remedy}"`. An unknown name may be an external package's resource (e.g.
+    ///   sqlite3's `Db`), which the source lowering has no table for.
+    ///
+    /// The question is about the type the marker marks, so a `STATE` clause
+    /// riding it is not part of it: `RES Integer STATE Cur` marks `Integer`.
+    pub(super) fn check_res_marker(
+        &self,
+        marked: bool,
+        type_: &ParameterType,
+        bare: impl FnOnce(&str) -> String,
+        subject: &str,
+        remedy: &str,
+    ) {
+        let base = strip_res(type_).without_state();
+        if !marked {
+            if self.is_resource_or_resource_union(&base) {
+                self.emit("TYPE_RESOURCE_REQUIRES_RES", bare(&base.name()));
+            }
+            return;
+        }
+        if !self.is_resource_or_resource_union(&base) && self.provably_data_type(&base) {
             self.emit(
                 "TYPE_RES_REQUIRES_RESOURCE",
                 format!(
-                    "{subject} is marked `RES` but `{inner_name}` is not a resource type; drop the `RES`."
+                    "{subject} but `{}` is not a resource type; {remedy}",
+                    base.name()
                 ),
             );
         }
-        // Nested collections (`List OF List OF RES File`).
-        self.check_collection_res_axis(inner);
     }
 
     // ===========================================================================

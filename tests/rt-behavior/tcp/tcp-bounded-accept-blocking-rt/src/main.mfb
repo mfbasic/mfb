@@ -16,11 +16,43 @@
 ' and reading, and asserts on BOTH accept forms so the bounded one cannot silently
 ' diverge from the blocking one again.
 
+IMPORT datetime
 IMPORT encoding
 IMPORT net
 IMPORT tcp
 IMPORT strings
 IMPORT io
+
+' bug-1240: another local process (a port probe) may connect to this fresh
+' loopback port before the test's own client does. A connection is the test's
+' only when its peer's port is the client's local port; any other is closed and the
+' accept tried again.
+FUNC acceptClient(server AS tcp::Listener, clientPort AS Integer) AS RES tcp::Socket
+  RES conn = tcp::accept(server)
+  IF tcp::remoteAddress(conn).port = clientPort THEN
+    RETURN conn
+  END IF
+  tcp::close(conn)
+  RETURN acceptClient(server, clientPort)
+END FUNC
+
+' bug-1240: another local process (a port probe) may connect to this fresh
+' loopback port before the test's own client does. A connection is the test's
+' only when its peer's port is the client's local port; any other is closed and the
+' accept tried again, each accept bounded by what is left of one deadline
+' (monotonic nanoseconds).
+FUNC acceptClientWithin(server AS tcp::Listener, clientPort AS Integer, deadline AS Integer) AS RES tcp::Socket
+  MUT remainingMs AS Integer = toInteger((deadline - datetime::monotonicNanos()) DIV 1000000)
+  IF remainingMs < 0 THEN
+    remainingMs = 0
+  END IF
+  RES conn = tcp::accept(server, remainingMs)
+  IF tcp::remoteAddress(conn).port = clientPort THEN
+    RETURN conn
+  END IF
+  tcp::close(conn)
+  RETURN acceptClientWithin(server, clientPort, deadline)
+END FUNC
 
 ' `bounded` selects accept(listener, timeoutMs) over accept(listener).
 FUNC roundTrip(bounded AS Boolean) AS String
@@ -29,7 +61,7 @@ FUNC roundTrip(bounded AS Boolean) AS String
   RES client = tcp::connect("127.0.0.1", at.port, 2000)
 
   IF bounded THEN
-    RES conn = tcp::accept(server, 2000)
+    RES conn = acceptClientWithin(server, tcp::localAddress(client).port, datetime::monotonicNanos() + 2000000000)
     ' Work between accept and read: this is what loses the race when the
     ' accepted socket is wrongly non-blocking.
     LET filler = strings::repeat("x", 64)
@@ -40,7 +72,7 @@ FUNC roundTrip(bounded AS Boolean) AS String
     RETURN got
   END IF
 
-  RES conn2 = tcp::accept(server)
+  RES conn2 = acceptClient(server, tcp::localAddress(client).port)
   LET filler2 = strings::repeat("x", 64)
   tcp::write(client, "hello" & toString(len(filler2)))
   LET got2 = encoding::utf8Decode(tcp::read(conn2, 64)) TRAP(e)
@@ -60,7 +92,7 @@ FUNC main AS Integer
   RES server = tcp::listen("127.0.0.1", 0)
   LET at = tcp::localAddress(server)
   RES client = tcp::connect("127.0.0.1", at.port, 2000)
-  RES conn = tcp::accept(server, 2000)
+  RES conn = acceptClientWithin(server, tcp::localAddress(client).port, datetime::monotonicNanos() + 2000000000)
   tcp::setReadTimeout(conn, 100)
   LET quiet = encoding::utf8Decode(tcp::read(conn, 16)) TRAP(e)
     io::print("explicit read timeout still fires")

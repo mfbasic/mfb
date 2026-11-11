@@ -211,9 +211,30 @@ fn accepts_byte_in_range() {
         "run",
         "Nothing",
         vec![],
-        vec![bind("b", "Byte", Some(int_const("200")), true, false)],
+        vec![bind(
+            "b",
+            "Byte",
+            Some(const_of("Byte", "200")),
+            true,
+            false,
+        )],
     );
     accept(&project(vec![f], vec![]));
+}
+
+// bug-978: no Integer constant becomes a Byte, in range or not, so package IR
+// binding one to a Byte is the binding mismatch source gets for `= 200`.
+#[test]
+fn rejects_integer_const_bound_to_byte() {
+    let f = func_returns(
+        "run",
+        "Nothing",
+        vec![],
+        vec![bind("b", "Byte", Some(int_const("200")), true, true)],
+    );
+    let diagnostics = collect_diagnostics(&project(vec![f], vec![]));
+    let rules: Vec<_> = diagnostics.iter().map(|d| d.rule.as_str()).collect();
+    assert_eq!(rules, ["TYPE_BINDING_MISMATCH"]);
 }
 
 // bug-265 / PKG-08: a hand-crafted `.mfp` can carry a Scalar const the parse-time
@@ -635,10 +656,11 @@ fn rejects_unreachable_after_exit() {
 
 #[test]
 fn rejects_recover_literal_lowered_into_a_byte_slot_out_of_range() {
-    // `RECOVER 300` into a `Byte` success type lowers to a `Const Byte "300"`
-    // (the literal is coerced, not range-checked) — verify must still reject
-    // it as the RECOVER mismatch the source checker reported.
-    for (literal, actual) in [("300", "Integer"), ("1.5", "Float")] {
+    // Lowering emits a `Const Byte` only for a `b`-suffixed whole literal
+    // (bug-978), so a `Const Byte "300"` or `"1.5"` in the RECOVER slot is
+    // crafted package IR whose text no Byte holds: the Byte overflow, judged by
+    // the constant's own type.
+    for literal in ["300", "1.5"] {
         let body = vec![
             IrOp::Bind {
                 mutable: true,
@@ -668,8 +690,8 @@ fn rejects_recover_literal_lowered_into_a_byte_slot_out_of_range() {
         assert_eq!(
             details,
             [(
-                "TYPE_RECOVER_TYPE_MISMATCH",
-                format!("RECOVER has type {actual}, expected Byte.").as_str()
+                "TYPE_BYTE_LITERAL_OVERFLOW",
+                format!("Integer literal `{literal}` is outside the Byte range 0..255.").as_str()
             )]
         );
     }

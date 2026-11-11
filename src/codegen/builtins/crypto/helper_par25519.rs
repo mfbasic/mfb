@@ -10,7 +10,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"FUNC __crypto_par25519(a AS List OF Integer) AS Integer
   LET packed AS List OF Byte = __crypto_pack25519(a)
-  RETURN bits::band(toInt(collections::get(packed, 0)), 1)
+  RETURN bits::band(toInteger(collections::get(packed, 0)), 1)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

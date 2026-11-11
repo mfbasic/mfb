@@ -62,7 +62,7 @@ fn read_key_decodes_every_encoding_on_a_pipe() {
     let exe = key_dump("rt_io_read_key_pipe", "5000");
     let stdout = run_with_stdin(
         &exe,
-        b"a\x1b[D\x1bOA\x1b[1;2C\x1b[3~\x1b[15~\x1b[97;5u\x1b[1;1:3D\x1b[97;1:2;97u\
+        b"a\x1b[D\x1bOA\x1b[1;2C\x1b[3~\x1b[15~\x1b[97;5u\x1b[1;1:1D\x1b[1;1:3D\x1b[97;1:2;97u\
           \x01\x7f\t\r\n\xc3\xa9\x1bx\xff\x1b[200~\x1b",
     );
     assert_eq!(
@@ -74,6 +74,7 @@ fn read_key_decodes_every_encoding_on_a_pipe() {
          Delete  NotSupported 0000\n\
          F5  NotSupported 0000\n\
          Unicode 61 NotSupported 0100\n\
+         Left  Press 0000\n\
          Left  Release 0000\n\
          Unicode 61 Repeat 0000\n\
          Unicode 61 NotSupported 0100\n\
@@ -87,7 +88,8 @@ fn read_key_decodes_every_encoding_on_a_pipe() {
         "one key per encoding; a kitty sequence with no event field reports \
          NotSupported on a pipe (no source of events), the invalid byte and the \
          paste marker are dropped, and the lone ESC at the end of the input is the \
-         Escape key"
+         Escape key; the kitty Left release comes after its press (bug-973: a \
+         release whose press readKey did not return is skipped)"
     );
 }
 
@@ -103,7 +105,7 @@ FUNC main AS Integer
   LET b AS Scalar = io::readScalar()
   LET g AS String = io::readGrapheme()
   LET h AS String = io::readGrapheme()
-  io::print(toString(toInt(a)) & " " & toString(toInt(b)) & " [" & g & "] [" & h & "]")
+  io::print(toString(toInteger(a)) & " " & toString(toInteger(b)) & " [" & g & "] [" & h & "]")
   RETURN 0
 END FUNC
 "#,
@@ -662,8 +664,9 @@ END FUNC
 "#,
     ));
     // A kitty terminal: the line is typed after the pop (ordinary bytes), the key
-    // after the push again (kitty form, a release).
-    let out = run_on_replying_terminal(&exe, b"\x1b[?0u\x1b[?62;c", &[b"hi\r", b"\x1b[97;1:3u"]);
+    // after the push again (kitty form, a press: a release with no press before it
+    // is skipped, bug-973).
+    let out = run_on_replying_terminal(&exe, b"\x1b[?0u\x1b[?62;c", &[b"hi\r", b"\x1b[97;1:1u"]);
     let first_pop = out
         .find("\x1b[<u")
         .unwrap_or_else(|| panic!("no pop: {out:?}"));
@@ -671,7 +674,7 @@ END FUNC
         out[first_pop..].contains("\x1b[>31u"),
         "the flags were not pushed again after the line: {out:?}"
     );
-    assert!(out.contains("[hi] <Unicode Release>"), "{out:?}");
+    assert!(out.contains("[hi] <Unicode Press>"), "{out:?}");
 }
 
 #[cfg(unix)]

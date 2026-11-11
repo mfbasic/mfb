@@ -40,7 +40,7 @@ PRIVATE FUNC decimalOf(value AS Float) AS Decimal
   MUT inExponent AS Boolean = FALSE
   MUT i AS Integer = 0
   WHILE i < len(scalars)
-    LET code AS Integer = toInt(collections::get(scalars, i))
+    LET code AS Integer = toInteger(collections::get(scalars, i))
     IF code = 101 THEN
       inExponent = TRUE
     ELSEIF inExponent THEN
@@ -102,7 +102,7 @@ PRIVATE FUNC parseDigits(text AS String) AS Integer
   MUT total AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < len(text)
-    total = total * 10 + (toInt(toScalar(strings::mid(text, i, 1))) - 48)
+    total = total * 10 + (toInteger(toScalar(strings::mid(text, i, 1))) - 48)
     i = i + 1
   END WHILE
   RETURN total

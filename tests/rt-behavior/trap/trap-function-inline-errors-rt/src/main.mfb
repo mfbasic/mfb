@@ -2,13 +2,13 @@ IMPORT io
 IMPORT collections
 IMPORT fs
 
-' (a) inline toInt invalid-format caught by the function-level TRAP
+' (a) inline toInteger invalid-format caught by the function-level TRAP
 FUNC readAge(input AS String) AS Integer
-  LET n AS Integer = toInt(input)
+  LET n AS Integer = toInteger(input)
   RETURN n
 
   TRAP(err)
-    io::print("trap-toInt: " & err.message)
+    io::print("trap-toInteger: " & err.message)
     RETURN 0
   END TRAP
 END FUNC
@@ -63,7 +63,7 @@ END FUNC
 FUNC withResource(path AS String, input AS String) AS Integer
   RES f AS fs::File = fs::openFile(path, "write")
   fs::writeAll(f, "x")
-  LET n AS Integer = toInt(input)
+  LET n AS Integer = toInteger(input)
   RETURN n
 
   TRAP(err)

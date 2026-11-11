@@ -8,7 +8,7 @@ FUNC add(a AS Integer, b AS Integer) AS Integer
 END FUNC
 
 FUNC parseIt(s AS String) AS Integer
-  RETURN toInt(s)
+  RETURN toInteger(s)
 END FUNC
 
 FUNC main AS Integer

@@ -443,8 +443,9 @@ const NET_HELPERS: &[(&str, Counts)] = &[
 
 /// `tcp::connect`/`connectAddr`/`listen` all route through the shared endpoint
 /// helper and marshal their host; `accept`, `read`, `localAddress`,
-/// `remoteAddress` and `pollList` take no `String` argument. `pollList`'s three
-/// frees are its own poll-array bookkeeping, which predates this change.
+/// `remoteAddress` and `pollList` take no `String` argument. `pollList`'s five
+/// frees are its own poll-array bookkeeping: the three exits that predate this change,
+/// plus bug-1130's closed and moved element exits, which free the array before raising.
 /// `localAddress`/`remoteAddress` are the address builder's 3 allocations and its 2
 /// inline frees (see `NET_HELPERS`).
 const TCP_HELPERS: &[(&str, Counts)] = &[
@@ -455,7 +456,7 @@ const TCP_HELPERS: &[(&str, Counts)] = &[
     ("_mfb_rt_tcp_tcp_listen", (2, 1, 1)),
     ("_mfb_rt_tcp_tcp_localAddress", (3, 2, 0)),
     ("_mfb_rt_tcp_tcp_poll", (0, 0, 0)),
-    ("_mfb_rt_tcp_tcp_pollList", (1, 3, 0)),
+    ("_mfb_rt_tcp_tcp_pollList", (1, 5, 0)),
     ("_mfb_rt_tcp_tcp_read", (2, 5, 0)),
     ("_mfb_rt_tcp_tcp_remoteAddress", (3, 2, 0)),
     ("_mfb_rt_tcp_tcp_setReadTimeout", (0, 0, 0)),
@@ -477,7 +478,7 @@ const UDP_HELPERS: &[(&str, Counts)] = &[
     ("_mfb_rt_udp_udp_close", (0, 0, 0)),
     ("_mfb_rt_udp_udp_localAddress", (3, 2, 0)),
     ("_mfb_rt_udp_udp_poll", (0, 0, 0)),
-    ("_mfb_rt_udp_udp_pollList", (1, 3, 0)),
+    ("_mfb_rt_udp_udp_pollList", (1, 5, 0)),
     ("_mfb_rt_udp_udp_receive", (6, 5, 1)),
     ("_mfb_rt_udp_udp_send", (1, 1, 1)),
     ("_mfb_rt_udp_udp_sendText", (1, 1, 1)),

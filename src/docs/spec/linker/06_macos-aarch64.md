@@ -69,6 +69,36 @@ first-seen library order), the symbol name, and the slot offset. The
 `__mod_init_func` pointers are rebased (not bound) by dyld so the load slide is
 applied before `_main` runs.
 
+## `__LINKEDIT` layout
+
+`__LINKEDIT` starts page-aligned and holds its tables in ld64's order, each one
+starting exactly where the one before it ends:
+
+```text
+rebase opcodes + bind opcodes   (LC_DYLD_INFO_ONLY)    or  chained fixups (LC_DYLD_CHAINED_FIXUPS)
+export trie                     (empty)
+function starts                 (LC_FUNCTION_STARTS)
+data in code                    (empty)
+symbol table                    (LC_SYMTAB nlist_64 entries)
+indirect symbol table           (LC_DYSYMTAB)
+string table                    (LC_SYMTAB)
+code signature                  (LC_CODE_SIGNATURE, at the next 16-byte boundary)
+```
+
+Every size before the indirect symbol table, and the string table's, is rounded
+up to 8 with zero bytes (a zero is the DONE opcode of the rebase and bind streams),
+and the load commands record the rounded sizes, so the symbol table is 8-aligned
+and the indirect symbol table 4-aligned. A missing rebase stream has offset 0.
+This is the order and alignment `strip`/`install_name_tool` (cctools) and dyld's
+linkedit validation (`dyld_info`) require; they refuse a file whose tables are out
+of order or misaligned. [[src/os/macos/link/commands.rs:linkedit_layout]]
+[[src/os/macos/link/macho.rs:encode_unsigned_mach_o]]
+
+The writer leaves no padding after the load commands (`__text` follows them at
+the next 4-byte boundary), so a tool that adds a load command, such as
+`install_name_tool -add_rpath`, has no room for it; one that rewrites a command in
+place at the same size works. [[src/os/macos/link/macho.rs:code_offset]]
+
 ## Debug symbol table
 
 A `--debug` build lists every symbol of the shared debug model (see
@@ -147,13 +177,25 @@ ad-hoc code signature, even for a static, import-free image. The
 (magic `0xfade_0cc0`) wrapping a CodeDirectory (magic `0xfade_0c02`):
 
 - hash type SHA-256 (32-byte hashes),
-- identifier `mfb.<project>`,
+- identifier `mfb.<project>`, flags `adhoc | linker-signed`, no special slots,
 - one page hash per 4096-byte page of the unsigned image (note: the
   CodeDirectory page size is 4096, distinct from the 16 KiB Mach-O page size).
 
 The image is encoded once with a zero signature-size field to determine the
 signature length, then encoded again with that length in its load command. The
 final signature is computed over the second unsigned image and appended. [[src/os/macos/link/commands.rs:code_signature]]
+
+A bundle's main executable carries a **bundle signature** instead (bug-960), the
+shape `codesign -s -` gives one, because `codesign --verify` refuses a bundle whose
+executable binds nothing beyond its pages ("code has no resources but signature
+indicates they must be present"): identifier `dev.mfbasic.<project>` (the
+sanitized `CFBundleIdentifier`), flags `adhoc`, three special slots — `-1` the SHA-256 of
+`Contents/Info.plist`, `-2` that of an empty internal-requirements blob, `-3` that of
+`Contents/_CodeSignature/CodeResources` — and the requirements blob (`0xfade_0c01`)
+and an empty CMS wrapper (`0xfade_0b01`) in the SuperBlob after the CodeDirectory.
+Its length depends only on the image length and the identifier, so the bundle
+encode sizes `LC_CODE_SIGNATURE` for it with a placeholder seal. Both shapes come
+from one encoder. [[src/os/macos/link/commands.rs:bundle_code_signature]] [[src/os/macos/link/commands.rs:signature_superblob]]
 
 This ad-hoc signature is distinct from the optional `__MFB,.mfbsign` segment, which
 carries MFBASIC's own executable signing metadata when the build supplies it. On
@@ -185,7 +227,9 @@ The bundled executable then carries `LC_RPATH @executable_path/../Frameworks`; s
 `./mfb spec language native-libraries`.
 
 `Info.plist` sets `CFBundleName`, `CFBundleExecutable`, `CFBundleIdentifier`
-(`dev.mfbasic.<project>`), `CFBundlePackageType` `APPL`,
+(`dev.mfbasic.<project>`, with every character of the name outside Apple's bundle-ID
+set `A-Z a-z 0-9 - .` replaced by `-`, so `my_app` gives `dev.mfbasic.my-app`;
+bug-1132; [[src/os/macos/link/mod.rs:bundle_identifier]]), `CFBundlePackageType` `APPL`,
 `CFBundleShortVersionString` and `CFBundleVersion` (both the manifest `version`),
 `CFBundleIconFile` (`AppIcon`), and `NSPrincipalClass` `NSApplication`. In app
 mode `_main` is an AppKit bootstrap that creates the window and spawns a worker
@@ -222,13 +266,30 @@ directory: `build/<project>.app/Contents/MacOS` is created with one
 `create_dir_all` (so the intermediate `build` and `Contents` directories are
 materialized too). The Mach-O is encoded by
 the same `encode_executable_bytes` helper the console `build/<project>.out`
-path uses,
-so the executable written to `Contents/MacOS/<project>` is byte-identical to the
-console output for the same image — only the on-disk layout, the `Info.plist`,
-and the `Resources/AppIcon.icns` sidecar differ.
+path uses, for the bundle signature: the executable written to
+`Contents/MacOS/<project>` is the console output for the same image except for the
+signature — its bytes, and the `LC_CODE_SIGNATURE` and `__LINKEDIT` sizes that hold
+it. The on-disk layout, the `Info.plist`, the `Resources/AppIcon.icns` sidecar and the
+seal are the bundle's own.
 
-Byte identity applies only when both writers receive the same project name and
-encoded image. Actual app and console builds have different bootstrap code.
+**The seal.** The bundle is sealed over its contents as they stand: every file of
+`Contents/` but `Info.plist` (bound in its own slot), the main executable and
+`_CodeSignature/` is sealed in `_CodeSignature/CodeResources` under `codesign`'s
+default rules — a `files2` entry with its SHA-256 (`hash2`), or, for nested code
+(a Mach-O under `Frameworks/` and the other nested-code directories), the
+`cdhash` of its arm64 SHA-256 CodeDirectory and the requirement `cdhash H"…"`; and
+the version-1 `files` (SHA-1, `Resources/` and `version.plist` only) a verifier also
+requires. Then the executable's signature is rewritten in place with the
+`Info.plist` and `CodeResources` hashes. Nested code without such a signature cannot
+be sealed and fails the build, naming the file. The bundle writer seals once it has
+written the executable, `Info.plist` and icon, and the build seals again after it
+copies the vendored libraries into `Contents/Frameworks/` and the declared
+resources into `Contents/Resources/`, so `codesign --verify --deep --strict` passes
+on the finished `.app` and on its executable.
+[[src/os/macos/link/bundle_seal.rs:seal_app_bundle]] [[src/target/macos_aarch64/mod.rs:finalize_app_bundle]]
+
+Signature aside, byte identity applies only when both writers receive the same
+project name and encoded image. Actual app and console builds have different bootstrap code.
 Vendored libraries also select different `rpaths`: `@executable_path/vendor`
 for console output and `@executable_path/../Frameworks` for a bundle. Those paths
 change load commands and the code signature; a non-vendoring build has no
@@ -242,7 +303,7 @@ permissions, not marked executable).
 
 The project name is substituted into every `Info.plist` string field
 (`CFBundleName`, `CFBundleExecutable`, and the `dev.mfbasic.<project>`
-identifier) after XML-escaping, as is the version (`CFBundleShortVersionString`,
+identifier, whose name part is first mapped onto the bundle-ID set) after XML-escaping, as is the version (`CFBundleShortVersionString`,
 `CFBundleVersion`). The escaper replaces the five XML predefined entities —
 `&`→`&amp;`, `<`→`&lt;`, `>`→`&gt;`, `"`→`&quot;`, `'`→`&apos;` — so a project
 name or version containing metacharacters produces a well-formed plist.

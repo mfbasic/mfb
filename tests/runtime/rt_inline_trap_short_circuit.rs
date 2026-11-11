@@ -301,7 +301,7 @@ fn a_float_comparison_in_a_selected_operand_keeps_the_observation_model() {
         r#"  MUT yes = TRUE
   MUT bigFloat = 1.0e300
   MUT one = 1
-  MUT b1 AS Byte = 1
+  MUT b1 AS Byte = 1b
   MUT x = 0.1
   MUT y = 0.2
   MUT z = 0.3
@@ -503,7 +503,7 @@ fn the_trapped_conditional_success_path_allocates_what_the_plain_one_does() {
                 "FUNC s_{name}(n AS Integer) AS Integer\n  MUT s AS Integer = 0\n  FOR k = 1 TO n\n    LET i = (k MOD 2) * 3\n    LET sel = k MOD 4 < 2\n{statement}    IF v THEN\n      s = s + 1\n    END IF\n  NEXT\n  RETURN s\nEND FUNC\n\n"
             ));
         }
-        source.push_str("FUNC main AS Integer\n  LET a AS List OF String = os::args()\n  LET which AS String = collections::get(a, 0)\n  LET n AS Integer = toInt(collections::get(a, 1))\n  MUT r AS Integer = 0\n");
+        source.push_str("FUNC main AS Integer\n  LET a AS List OF String = os::args()\n  LET which AS String = collections::get(a, 0)\n  LET n AS Integer = toInteger(collections::get(a, 1))\n  MUT r AS Integer = 0\n");
         for (name, _) in PAYLOAD_RIGHTS {
             source.push_str(&format!(
                 "  IF which = \"{name}\" THEN\n    r = s_{name}(n)\n  END IF\n"

@@ -2,6 +2,7 @@
 //! launch/terminate/append/finish delegate helpers (plan-11 split, pure relocation).
 
 use super::*;
+use crate::codegen::builtins::app::{APP_CLOSE_FINISHED, APP_CLOSE_REQUESTED, APP_CLOSE_SYMBOL};
 use crate::codegen::engine::function::entry::{emit_reserve_standard_fds, DEV_NULL_PATH_SYMBOL};
 
 /// Wire the window input pipe: `pipe(fds)`; `dup2(fds[0], 0)` so the console read
@@ -320,7 +321,7 @@ pub(super) fn emit_main_bootstrap(
         // Synthesize + install the NSApplication delegate (worker spawn + quit-on-close).
         // Extracted so the windowless `None` path can install it too (plan-62-C). A
         // Console-default program never reconciles, so it installs no `mfbReconcile:`.
-        emit_gui_delegate(&mut asm, false, uses_canvas, uses_window);
+        emit_gui_delegate(&mut asm, false, uses_canvas, uses_window, Some(REG_WINDOW));
 
         emit_input_line_buffer(&mut asm);
 
@@ -455,7 +456,7 @@ pub(super) fn emit_main_bootstrap(
         emit_input_line_buffer(&mut asm);
         // A None-default program references setMode, so it reconciles: install
         // `mfbReconcile:` (its IMP is emitted for this program).
-        emit_gui_delegate(&mut asm, true, uses_canvas, uses_window);
+        emit_gui_delegate(&mut asm, true, uses_canvas, uses_window, None);
     }
     asm.push(abi::label("after_show"));
 
@@ -733,7 +734,13 @@ fn emit_input_line_buffer(asm: &mut Asm) {
 /// `None` program has no window, so the terminate handler never fires — but the
 /// launch handler is exactly what spawns its worker under `[NSApp run]`).
 /// Requires `REG_APP` to hold the shared `NSApplication`; clobbers `abi::LOCAL[4]`.
-fn emit_gui_delegate(asm: &mut Asm, with_reconcile: bool, uses_canvas: bool, uses_window: bool) {
+fn emit_gui_delegate(
+    asm: &mut Asm,
+    with_reconcile: bool,
+    uses_canvas: bool,
+    uses_window: bool,
+    window: Option<Reg>,
+) {
     // cls = objc_allocateClassPair(NSObject, "MFBAppDelegate", 0)
     asm.external_data(abi::LOCAL[4], CLASS_NS_OBJECT, LIB_OBJC);
     asm.local_address(abi::c_arg(1), STR_DELEGATE_CLASS.0);
@@ -754,6 +761,20 @@ fn emit_gui_delegate(asm: &mut Asm, with_reconcile: bool, uses_canvas: bool, use
     asm.local_address(abi::c_arg(3), STR_INPUT_TYPES.0); // "v@:@"
     asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[4]));
     asm.call_external("_class_addMethod", LIB_OBJC);
+    // bug-972: a close request reaches the program instead of ending it. One IMP for
+    // both questions: `applicationShouldTerminate:` (Cmd-Q, Quit, the Dock; it answers
+    // NSTerminateCancel 0 / NSTerminateNow 1) and, as the window's delegate,
+    // `windowShouldClose:` (the close button; NO 0 / YES 1).
+    for (selector, types) in [
+        (SEL_APP_SHOULD_QUIT.0, STR_QUIT_REPLY_TYPES.0),
+        (SEL_WINDOW_SHOULD_CLOSE.0, STR_DELEGATE_TYPES.0),
+    ] {
+        asm.load_selector(selector);
+        asm.local_address(abi::c_arg(2), CLOSE_REQUEST_SYMBOL);
+        asm.local_address(abi::c_arg(3), types);
+        asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[4]));
+        asm.call_external("_class_addMethod", LIB_OBJC);
+    }
     // class_addMethod(cls, @selector(mfbReconcile:), imp, "v@:@") — plan-62-C
     // Phase 2: the main-thread presentation-mode reconcile the worker marshals to.
     // Only for a program that can change mode (its reconcile IMP is emitted only
@@ -818,6 +839,71 @@ fn emit_gui_delegate(asm: &mut Asm, with_reconcile: bool, uses_canvas: bool, use
     asm.push(abi::move_register(abi::c_arg(2), abi::LOCAL[4]));
     asm.push(abi::move_register(abi::c_arg(0), REG_APP));
     asm.call_external("_objc_msgSend", LIB_OBJC);
+    // bug-972: and the startup window's delegate (a window the reconcile builds later
+    // gets the same, `emit_set_window_delegate`).
+    if let Some(window) = window {
+        asm.load_selector(SEL_SET_DELEGATE.0);
+        asm.push(abi::move_register(abi::c_arg(2), abi::LOCAL[4]));
+        asm.push(abi::move_register(abi::c_arg(0), window));
+        asm.call_external("_objc_msgSend", LIB_OBJC);
+    }
+}
+
+/// bug-972: `[window setDelegate:<the app delegate>]`, the delegate read from
+/// `DELEGATE_GLOBAL_SYM` (main thread, after the bootstrap made it). Clobbers the
+/// argument registers.
+fn emit_set_window_delegate(asm: &mut Asm, window: Reg) {
+    asm.load_selector(SEL_SET_DELEGATE.0);
+    asm.local_address(abi::c_arg(2), DELEGATE_GLOBAL_SYM);
+    asm.push(abi::load_u64(abi::c_arg(2), abi::c_arg(2), 0));
+    asm.push(abi::move_register(abi::c_arg(0), window));
+    asm.call_external("_objc_msgSend", LIB_OBJC);
+}
+
+/// bug-972: `_mfb_macapp_close_request(self, _cmd, sender)` (main thread), the IMP of
+/// both `applicationShouldTerminate:` and `windowShouldClose:`. While the program
+/// runs it stores 1 into the `requested` word of `APP_CLOSE_SYMBOL` and answers 0
+/// (NSTerminateCancel / NO): the window stays, the process lives, and
+/// `app::shouldClose` answers TRUE. A second request stores the same 1. Once the
+/// worker reached the finish helper (`finished` is 1, a `--debug` window kept open on
+/// the program's last output) it answers 1 (NSTerminateNow / YES), and the close
+/// quits as it did before. A leaf: scratch registers only, no call.
+pub(super) fn emit_close_request_helper() -> CodeFunction {
+    let mut asm = Asm::new(CLOSE_REQUEST_SYMBOL);
+    let allow = format!("{CLOSE_REQUEST_SYMBOL}_allow");
+    asm.push(abi::label("entry"));
+    asm.local_address(abi::SCRATCH[0], APP_CLOSE_SYMBOL);
+    asm.push(abi::load_u64(
+        abi::SCRATCH[1],
+        abi::SCRATCH[0],
+        APP_CLOSE_FINISHED,
+    ));
+    asm.push(abi::compare_immediate(abi::SCRATCH[1], "0"));
+    asm.push(abi::branch_ne(&allow));
+    asm.push(abi::move_immediate(abi::SCRATCH[1], "Integer", "1"));
+    asm.push(abi::store_u64(
+        abi::SCRATCH[1],
+        abi::SCRATCH[0],
+        APP_CLOSE_REQUESTED,
+    ));
+    asm.push(abi::move_immediate(abi::c_return(0), "Integer", "0"));
+    asm.push(abi::return_());
+    asm.push(abi::label(&allow));
+    asm.push(abi::move_immediate(abi::c_return(0), "Integer", "1"));
+    asm.push(abi::return_());
+    CodeFunction {
+        name: "macapp.closeRequest".to_string(),
+        symbol: CLOSE_REQUEST_SYMBOL.to_string(),
+        params: Vec::new(),
+        returns: "Integer".to_string(),
+        frame: CodeFrame {
+            stack_size: 0,
+            callee_saved: Vec::new(),
+        },
+        stack_slots: Vec::new(),
+        instructions: asm.ins,
+        relocations: asm.rel,
+    }
 }
 
 /// Build a `CodeFunction` from a finished `Asm` for the reconcile helpers (all
@@ -1430,6 +1516,9 @@ pub(super) fn emit_reconcile_build_helper() -> CodeFunction {
         asm.push(abi::move_immediate(abi::c_arg(3), "Integer", "0")); // OBJC_ASSOCIATION_ASSIGN
         asm.call_external("_objc_setAssociatedObject", LIB_OBJC);
     }
+    // bug-972: the app delegate is the window's delegate too, so the close button asks
+    // it `windowShouldClose:` -- a running program is told, not closed.
+    emit_set_window_delegate(&mut asm, abi::LOCAL[1]);
     asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[1])); // return the window
     asm.push(abi::load_u64(abi::link_register(), abi::stack_pointer(), 0));
     asm.push(abi::load_u64(abi::LOCAL[0], abi::stack_pointer(), 8));
@@ -2240,6 +2329,15 @@ pub(super) fn emit_finish_helper(uses_term: bool, debug: bool) -> CodeFunction {
         asm.push(abi::load_u64(abi::c_arg(0), abi::stack_pointer(), 40));
     }
     asm.push(abi::move_register(abi::LOCAL[0], abi::c_arg(0))); // exit code
+                                                                // bug-972: the program has finished, so a close request from here on (a `--debug`
+                                                                // window kept open on the last output) closes and quits (`emit_close_request_helper`).
+    asm.local_address(abi::SCRATCH[0], APP_CLOSE_SYMBOL);
+    asm.push(abi::move_immediate(abi::SCRATCH[1], "Integer", "1"));
+    asm.push(abi::store_u64(
+        abi::SCRATCH[1],
+        abi::SCRATCH[0],
+        APP_CLOSE_FINISHED,
+    ));
 
     // Only a `--debug` build lingers on the last output and the exit code; a
     // release app closes the moment its program finishes, like any other app.

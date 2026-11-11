@@ -105,12 +105,18 @@ pub fn render(report: &AuditReport) -> String {
         let _ = writeln!(out);
         let _ = writeln!(out, "Packages:");
         for package in &report.packages {
+            // A source dependency has no verifier; its path is what tells it
+            // apart (bug-1310).
+            let origin = match &package.verifier {
+                Some(verifier) => format!("verifier={}", safe(verifier)),
+                None => format!("source={}", safe(&package.path)),
+            };
             let _ = writeln!(
                 out,
-                "  {} {} verifier={} signature={} exports={} imports={} cleanups={}",
+                "  {} {} {} signature={} exports={} imports={} cleanups={}",
                 safe(&package.name),
                 safe(&package.version),
-                safe(&package.verifier),
+                origin,
                 safe(&package.signature),
                 package.exports,
                 package.imports,

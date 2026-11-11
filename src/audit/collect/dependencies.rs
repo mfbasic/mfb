@@ -1,5 +1,87 @@
 use super::*;
 
+/// How a declared dependency reaches the build, by the same rules the build
+/// uses: an installed `packages/<name>.mfp` wins, then a source directory the
+/// build compiles ([`crate::cli::build::source_dependency_dir`]); anything else
+/// is not available to it.
+pub(super) enum DependencyForm {
+    /// `packages/<name>.mfp`.
+    Installed(PathBuf),
+    /// Compiled from `dir` into the build's package cache (bug-1310). `interface`
+    /// is the compiled `.mfp`, `None` when the directory's own manifest names a
+    /// different package, so nothing was written under this name.
+    Source {
+        dir: PathBuf,
+        interface: Option<PathBuf>,
+    },
+    Missing,
+}
+
+pub(super) fn dependency_form(
+    project_dir: &Path,
+    dependency: &crate::manifest::package::ProjectPackageDependency,
+) -> DependencyForm {
+    let installed = project_dir
+        .join("packages")
+        .join(format!("{}.mfp", dependency.name));
+    if installed.is_file() {
+        return DependencyForm::Installed(installed);
+    }
+    match crate::cli::build::source_dependency_dir(project_dir, dependency) {
+        Some(dir) => DependencyForm::Source {
+            dir,
+            interface: crate::manifest::package::resolved_package_file(
+                project_dir,
+                &dependency.name,
+            ),
+        },
+        None => DependencyForm::Missing,
+    }
+}
+
+/// The artifact the build resolves `dependency` against, and how the report
+/// names it: `packages/<name>.mfp` for an installed package, the source
+/// directory (project-relative when it lies under the project) for a source
+/// dependency. `None` when there is none.
+pub(super) fn dependency_artifact(
+    project_dir: &Path,
+    dependency: &crate::manifest::package::ProjectPackageDependency,
+) -> Option<(PathBuf, String)> {
+    match dependency_form(project_dir, dependency) {
+        DependencyForm::Installed(file) => {
+            Some((file, format!("packages/{}.mfp", dependency.name)))
+        }
+        DependencyForm::Source {
+            dir,
+            interface: Some(interface),
+        } => Some((interface, source_dir_display(project_dir, &dir))),
+        DependencyForm::Source {
+            interface: None, ..
+        }
+        | DependencyForm::Missing => None,
+    }
+}
+
+fn source_dir_display(project_dir: &Path, dir: &Path) -> String {
+    dir.strip_prefix(project_dir)
+        .unwrap_or(dir)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Version, signature and content hash read from a `.mfp` header, for a
+/// dependency entry.
+fn header_fields(
+    package_file: &Path,
+) -> Option<(crate::manifest::package::MfpHeader, String, Option<String>)> {
+    let header = crate::manifest::package::read_mfp_header(package_file).ok()?;
+    let signature = crate::cli::pkg::signature_type_name(header.signature_type);
+    let content_hash = crate::target::package_mfp::package_content_hash_file(package_file)
+        .ok()
+        .map(|hash| crate::cli::pkg::hex_bytes(&hash));
+    Some((header, signature, content_hash))
+}
+
 pub(super) fn collect_dependencies(
     project_dir: &Path,
     manifest: &HashMap<String, JsonValue>,
@@ -15,36 +97,39 @@ pub(super) fn collect_dependencies(
         .iter()
         .filter_map(crate::manifest::package::project_package_dependency)
         .map(|dependency| {
-            let package_file = project_dir
-                .join("packages")
-                .join(format!("{}.mfp", dependency.name));
             let mut resolved_version = None;
             let mut content_hash = None;
             let mut signature = None;
-            let status;
-
-            if package_file.is_file() {
-                match crate::manifest::package::read_mfp_header(&package_file) {
-                    Ok(header) => {
+            let status = match dependency_form(project_dir, &dependency) {
+                DependencyForm::Installed(package_file) => match header_fields(&package_file) {
+                    Some((header, header_signature, header_hash)) => {
                         resolved_version = Some(header.version.clone());
-                        signature =
-                            Some(crate::cli::pkg::signature_type_name(header.signature_type));
-                        content_hash =
-                            crate::target::package_mfp::package_content_hash_file(&package_file)
-                                .ok()
-                                .map(|hash| crate::cli::pkg::hex_bytes(&hash));
-                        status = verify_status_label(crate::cli::pkg::package_dependency_status(
+                        signature = Some(header_signature);
+                        content_hash = header_hash;
+                        verify_status_label(crate::cli::pkg::package_dependency_status(
                             &dependency,
                             &header.name,
                             &header.ident,
                             &header.version,
-                        ));
+                        ))
                     }
-                    Err(_) => status = "invalid".to_string(),
+                    None => "invalid".to_string(),
+                },
+                // Built from source by this same command, so there is no
+                // installed artifact to check against the request: the
+                // compiled interface only supplies what was resolved.
+                DependencyForm::Source { interface, .. } => {
+                    if let Some((header, header_signature, header_hash)) =
+                        interface.as_deref().and_then(header_fields)
+                    {
+                        resolved_version = Some(header.version);
+                        signature = Some(header_signature);
+                        content_hash = header_hash;
+                    }
+                    "source".to_string()
                 }
-            } else {
-                status = "missing".to_string();
-            }
+                DependencyForm::Missing => "missing".to_string(),
+            };
 
             DependencyEntry {
                 name: dependency.name,
@@ -93,13 +178,15 @@ pub(super) fn collect_packages(
         .iter()
         .filter_map(crate::manifest::package::project_package_dependency)
     {
-        let package_file = project_dir
-            .join("packages")
-            .join(format!("{}.mfp", dependency.name));
-        if !package_file.is_file() {
+        // A source dependency's interface is an unsigned build intermediate:
+        // there is no verifier for it (bug-1310 owner ruling).
+        let source = matches!(
+            dependency_form(project_dir, &dependency),
+            DependencyForm::Source { .. }
+        );
+        let Some((package_file, display)) = dependency_artifact(project_dir, &dependency) else {
             continue;
-        }
-        let display = format!("packages/{}.mfp", dependency.name);
+        };
         let header = crate::manifest::package::read_mfp_header(&package_file);
         let info = crate::binary_repr::read_package_info(&package_file);
         let content_hash = crate::target::package_mfp::package_content_hash_file(&package_file)
@@ -114,7 +201,7 @@ pub(super) fn collect_packages(
                 path: display,
                 signature: crate::cli::pkg::signature_type_name(header.signature_type),
                 content_hash,
-                verifier: "ok".to_string(),
+                verifier: (!source).then(|| "ok".to_string()),
                 exports: info.export_count,
                 imports: info.import_count,
                 cleanups: info.cleanup_count,
@@ -125,7 +212,7 @@ pub(super) fn collect_packages(
                 path: display,
                 signature: "unknown".to_string(),
                 content_hash,
-                verifier: "failed".to_string(),
+                verifier: (!source).then(|| "failed".to_string()),
                 exports: 0,
                 imports: 0,
                 cleanups: 0,
@@ -191,7 +278,7 @@ mod tests {
 
         let pkgs = collect_packages(dir.path(), &manifest);
         assert_eq!(pkgs.len(), 1);
-        assert_eq!(pkgs[0].verifier, "failed");
+        assert_eq!(pkgs[0].verifier.as_deref(), Some("failed"));
         assert_eq!(pkgs[0].signature, "unknown");
     }
 
@@ -218,7 +305,7 @@ mod tests {
 
         let pkgs = collect_packages(dir.path(), &manifest);
         assert_eq!(pkgs.len(), 1);
-        assert_eq!(pkgs[0].verifier, "ok");
+        assert_eq!(pkgs[0].verifier.as_deref(), Some("ok"));
         assert!(!pkgs[0].content_hash.is_empty());
     }
 }

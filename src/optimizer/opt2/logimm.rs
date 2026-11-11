@@ -42,7 +42,7 @@ use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::regalloc;
 use crate::codegen::engine::regalloc::analysis::{
-    build_cfg, classify_ref, effect, is_block_terminator, PhysMask, RegRef,
+    build_cfg, classify_ref, effect, is_block_terminator, ClassModel, PhysMask, RegRef,
 };
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
@@ -136,8 +136,16 @@ pub(crate) fn combine(
     if blocks.is_empty() {
         return 0;
     }
-    let overlay = ssa::build(instructions, &blocks, &models);
     let int = &models.0;
+    // The overlay is built only for the variables the row asks about (bug-1280):
+    // the masks of the logical operations, and the sources of the copies that
+    // define them, `COPY_REACH` deep — the walk in `constant` below goes no
+    // further. Every value it reads, and every value the deletion below checks,
+    // is one of these variables', so the result is the full overlay's.
+    let tracked = mask_variables(instructions, int);
+    let overlay = ssa::build_tracking(instructions, &blocks, &models, &|var| {
+        !var.0 && tracked.contains(&var.1)
+    });
 
     // The constant an SSA value holds, and the instructions that set it: a
     // `mov_imm`, reached through any chain of register copies (at `-O1` copy
@@ -301,6 +309,45 @@ pub(crate) fn combine(
         keep
     });
     combined
+}
+
+/// The integer variables [`combine`] reads facts for: each register operand of
+/// a register logical operation it could rewrite, then, `COPY_REACH` times,
+/// the source of each register copy that defines one.
+fn mask_variables(instructions: &[CodeInstruction], int: &ClassModel) -> HashSet<u32> {
+    let vreg = |instruction: &CodeInstruction, field: &str| match instruction
+        .operand(field)
+        .and_then(|operand| classify_ref(operand, int))
+    {
+        Some(RegRef::VReg(id)) => Some(id),
+        _ => None,
+    };
+    let mut tracked: HashSet<u32> = instructions
+        .iter()
+        .filter(|instruction| {
+            immediate_form(instruction.op).is_some()
+                && has_only(instruction, &["dst", "lhs", "rhs"])
+        })
+        .flat_map(|instruction| [vreg(instruction, "lhs"), vreg(instruction, "rhs")])
+        .flatten()
+        .collect();
+    for _ in 0..COPY_REACH {
+        let mut grew = false;
+        for instruction in instructions {
+            if instruction.op != CodeOp::Mov || !has_only(instruction, &["dst", "src"]) {
+                continue;
+            }
+            if let (Some(dst), Some(src)) = (vreg(instruction, "dst"), vreg(instruction, "src")) {
+                if tracked.contains(&dst) {
+                    grew |= tracked.insert(src);
+                }
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    tracked
 }
 
 /// Run the row over one final, selected stream (`machine::finish_selected`),

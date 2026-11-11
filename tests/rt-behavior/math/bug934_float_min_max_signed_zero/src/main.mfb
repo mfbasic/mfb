@@ -1,0 +1,22 @@
+' bug-934: Float math::min/max order the zeros on every target (-0.0 < +0.0):
+' min of a +-0 pair is -0.0 and max is +0.0, whatever the argument order, for
+' the scalar and the List OF Float overloads. x86-64's bare minsd/maxsd
+' (minpd/maxpd) returned the second operand on the tie.
+IMPORT io
+IMPORT math
+
+FUNC main() AS Nothing
+  LET z AS Float = 0.0
+  LET nz AS Float = -1.0 * z
+  io::print("min(+0,-0)=" & toString(math::min(z, nz)) & " min(-0,+0)=" & toString(math::min(nz, z)))
+  io::print("max(+0,-0)=" & toString(math::max(z, nz)) & " max(-0,+0)=" & toString(math::max(nz, z)))
+  io::print("min(-0,-0)=" & toString(math::min(nz, nz)) & " max(+0,+0)=" & toString(math::max(z, z)))
+  io::print("min(1,2)=" & toString(math::min(1.0, 2.0)) & " max(1,2)=" & toString(math::max(1.0, 2.0)))
+  io::print("min(-3,-0)=" & toString(math::min(-3.0, nz)) & " max(3,+0)=" & toString(math::max(3.0, z)))
+  FOR EACH v IN math::min([z, nz, 1.0], [nz, z, 2.0])
+    io::print("lmin " & toString(v))
+  NEXT
+  FOR EACH v IN math::max([z, nz, 1.0], [nz, z, 2.0])
+    io::print("lmax " & toString(v))
+  NEXT
+END FUNC

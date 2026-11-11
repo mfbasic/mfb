@@ -180,7 +180,7 @@
       "else": [
       ]
     },
-    { "op": "return", "line": 66, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.getOr", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "at" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] }] } }
+    { "op": "return", "line": 66, "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "Byte", "target": "collections.getOr", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "at" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] }] } }
     ]
   },
   {
@@ -269,7 +269,7 @@
       {
         "op": "if",
         "line": 95,
-        "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "b" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "at" }, "right": { "kind": "local", "name": "j" } }] }, "right": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "call", "type": "Byte", "target": "collections.getOr", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "j" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] }] } },
+        "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "#tls_at", "args": [{ "kind": "local", "name": "b" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "at" }, "right": { "kind": "local", "name": "j" } }] }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "Byte", "target": "collections.getOr", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "j" }, { "kind": "call", "type": "Byte", "target": "#tls_byte", "args": [{ "kind": "const", "type": "Integer", "value": "0" }] }] }] } },
         "then": [
         { "op": "return", "line": 96, "value": { "kind": "const", "type": "Boolean", "value": "false" } }
         ],

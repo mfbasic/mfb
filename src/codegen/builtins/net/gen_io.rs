@@ -86,7 +86,13 @@ pub(crate) fn lower_net_lookup_helper(
         abi::store_u64(abi::c_arg(1), abi::stack_pointer(), PORT_OFFSET),
     ]);
     // bug-876: the port stamped into every result is 0..=65535 or ErrAddressInvalid.
-    emit_port_range_check(PORT_OFFSET, &port_invalid, &mut instructions, &mut vregs);
+    emit_endpoint_check(
+        HOST_OFFSET,
+        PORT_OFFSET,
+        &port_invalid,
+        &mut instructions,
+        &mut vregs,
+    );
     emit_hints(
         HINTS_OFFSET,
         false,

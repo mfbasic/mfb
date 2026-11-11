@@ -319,7 +319,7 @@ FUNC main AS Integer
         startNanos = datetime::monotonicNanos()
         dirty = TRUE
       ELSEIF len(key) = 1 AND strings::contains("0123456789", key) THEN
-        LET picked AS Integer = toInt(key) TRAP(e)
+        LET picked AS Integer = toInteger(key) TRAP(e)
           RECOVER 0
         END TRAP
         choice = picked

@@ -38,7 +38,7 @@ program entry runs separately on the worker thread under
 | `_mfb_gtkapp_key_pressed` | window `key-pressed` handler (terminal-style input) |
 | `_mfb_gtkapp_key_released` | window `key-released` handler (the release, in raw mode) |
 | `_mfb_gtkapp_key_inject` | shared key translator: one GDK key event → kitty-form bytes on the pipe |
-| `_mfb_gtkapp_window_closed` | `close-request`; quits the GApplication |
+| `_mfb_gtkapp_window_closed` | `close-request`; records the request for `app::shouldClose` and stops the close while the program runs, quits the GApplication once it has finished (`./mfb spec app window`) |
 | `_mfb_gtkapp_finish` | program-completion handler (`FINISH_SYMBOL`) |
 | `_mfb_gtkapp_append` | main-thread `GtkTextBuffer` insert + auto-scroll |
 | `_mfb_gtkapp_append_idle` | `g_idle_add` callback draining a marshaled chunk |
@@ -80,13 +80,15 @@ GLib/GObject type system GTK requires — then calls `main`. It never returns
    launcher-to-window association silently fail.
 
    **It does *not* always match the macOS `CFBundleIdentifier`.** macOS
-   interpolates the project name into `dev.mfbasic.{name}` **verbatim**, with no
-   sanitization, so for any name containing `-`, `.`, or a space the two
-   platforms produce different identifiers: `my-app` is `dev.mfbasic.my_app` on
-   Linux and `dev.mfbasic.my-app` on macOS. Linux cannot simply follow suit —
+   sanitizes the name the other way, to Apple's bundle-ID set `[A-Za-z0-9.-]`
+   with every other character becoming `-` (bug-1132), so for any name
+   containing `-`, `.`, or `_` the two platforms produce different identifiers:
+   `my-app` is `dev.mfbasic.my_app` on Linux and `dev.mfbasic.my-app` on macOS,
+   and `my_app` is `dev.mfbasic.my_app` on Linux and `dev.mfbasic.my-app` on
+   macOS. Linux cannot simply follow suit —
    an invalid GTK id is fatal at runtime (below) — so a project that needs one
    identifier across both platforms must use a name that is already
-   `[A-Za-z0-9_]`. [[src/os/macos/link/mod.rs:app_info_plist]] The accepted
+   `[A-Za-z0-9]`. [[src/os/macos/link/mod.rs:bundle_identifier]] The accepted
    character set is deliberately narrower than `g_application_id_is_valid`
    accepts, because `g_application_new` emits a `g_critical` and the app dies
    before its first frame on an invalid id, with nothing at build time to catch
@@ -412,9 +414,9 @@ each waiting on its own semaphore. [[src/target/linux_gtk/bootstrap.rs:emit_reco
 
 The wait cannot deadlock: no main-loop callback ever blocks on a program thread
 (the key pipe's write end is `O_NONBLOCK`; the window-title lock is held only
-around a read and a GTK call), program code never runs on the main thread, and if
-the window is closed while a `setMode` waits, `g_application_run` returns and the
-process exits, ending the waiting thread with it. The four `sem_*` imports are
+around a read and a GTK call), and program code never runs on the main thread. A
+close request while a `setMode` waits does not close the window or stop the main
+loop (`_mfb_gtkapp_window_closed` refuses it), so the reconcile still runs. The four `sem_*` imports are
 declared by the `app.setMode` call row, from the backend's pthread library.
 [[src/target/linux_common/plan.rs:LinuxPlan]]
 

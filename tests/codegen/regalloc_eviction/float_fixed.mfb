@@ -275,6 +275,6 @@ FUNC main(args AS List OF String) AS Integer
       bestF = t2 - t1
     END IF
   NEXT
-  io::print("nbody_us=" & toString(bestN / 1000) & " fixed_us=" & toString(bestF / 1000) & " cs=" & toString(cs, toByte(9)) & " cf=" & toString(cf, toByte(6)))
+  io::print("nbody_us=" & toString(bestN / 1000) & " fixed_us=" & toString(bestF / 1000) & " cs=" & toString(cs, 9) & " cf=" & toString(cf, 6))
   RETURN 0
 END FUNC

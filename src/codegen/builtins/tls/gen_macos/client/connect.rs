@@ -2,6 +2,7 @@
 //! shared imports live in `builtins/tls/gen_macos/client/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
 pub(crate) fn lower_tls_connect_macos(
     symbol: &str,
@@ -88,7 +89,8 @@ pub(crate) fn lower_tls_connect_macos(
     );
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before any
     // dlopen/alloc/connection work exactly as tcp::connect does.
-    crate::codegen::os::socket::shared::emit_port_range_check(
+    crate::codegen::os::socket::shared::emit_endpoint_check(
+        HOST,
         PORT,
         &port_invalid,
         &mut ins,
@@ -101,20 +103,15 @@ pub(crate) fn lower_tls_connect_macos(
         // at the deadline block); `0`/`> 0` pass through.
         let ts_ok = format!("{symbol}_ts_ok");
         let ts_store = format!("{symbol}_ts_clamped");
+        ins.extend([abi::load_u64(v9, abi::stack_pointer(), TIMEOUT)]);
+        ins.extend(route_timeout(v9, v10, &ts_ok, &conn_invalid));
         ins.extend([
-            abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-            abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_eq(&ts_ok),
-            abi::compare_immediate(&v9, "0"),
-            abi::branch_lt(&conn_invalid),
             // Clamp `> 0` to INT_MAX and store it back so `ms * 1e6` cannot overflow
             // and every backend treats a huge timeout identically (bounded at INT_MAX
             // ms), matching net and the poll-based backends. Sentinel skips this.
-            abi::move_immediate(&v10, "Integer", "2147483647"),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_le(&ts_store),
-            abi::move_register(&v9, &v10),
+        ]);
+        ins.extend(clamp_timeout_to_c_int(v9, v10, &ts_store));
+        ins.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT),
             abi::label(&ts_ok),

@@ -28,7 +28,7 @@ tests/syntax/os/func_os_getConfigOr_invalid/src/main.mfb:17 error[2-203-0022 TYP
   18 |   io::print(toString(os::getConfigOr("flag", TRUE)))
      | ^
 tests/syntax/os/func_os_getConfigOr_invalid/src/main.mfb:18 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
-               Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Byte], Fixed[, Byte], Boolean, String, Byte, Scalar, List OF Byte, or an enum.
+               Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
   16 |   io::print(toString(os::getConfigOr("timeout", 1.0 + 2.0)))
   17 |   io::print(os::getConfigOr("apiUrl"))
   18 |   io::print(toString(os::getConfigOr("flag", TRUE)))

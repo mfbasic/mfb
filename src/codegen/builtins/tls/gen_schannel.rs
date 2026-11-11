@@ -24,6 +24,7 @@ use crate::codegen::error::emission::*;
 // both are helper scratch nothing on the caller side can see.
 use crate::codegen::memory::arena::{emit_helper_scratch_release, HelperScratch};
 use crate::codegen::memory::marshal::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 use std::collections::HashMap;
 
 use super::gen_shared::{

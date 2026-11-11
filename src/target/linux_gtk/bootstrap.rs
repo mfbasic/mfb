@@ -3,6 +3,7 @@
 //! append/finish helpers (plan-11 split, pure relocation).
 
 use super::*;
+use crate::codegen::builtins::app::{APP_CLOSE_FINISHED, APP_CLOSE_REQUESTED, APP_CLOSE_SYMBOL};
 use crate::codegen::engine::function::entry::{emit_reserve_standard_fds, DEV_NULL_PATH_SYMBOL};
 use crate::codegen::memory::data::push_symbol_address;
 use crate::codegen::runtime::canvas::{GRAPHICS_OFFSET_FRAMES, GRAPHICS_STATE_SYMBOL};
@@ -1287,11 +1288,33 @@ pub(super) fn emit_key_pressed_handler() -> Result<CodeFunction, String> {
     asm.finish(KEY_PRESSED_SYMBOL, "Boolean")
 }
 
-/// `gboolean on_window_closed(GtkWindow *window, gpointer user_data)` — quit the
-/// application and allow the default close (return FALSE).
+/// `gboolean on_window_closed(GtkWindow *window, gpointer user_data)`, the window's
+/// `close-request`. bug-972: while the program runs a close request never ends it:
+/// store 1 into the `requested` word `app::shouldClose` reads and return TRUE, which
+/// stops the close (the window stays). Once the program has finished (`finished`,
+/// set by the finish helper -- a `--debug` window kept open on the last output) quit
+/// the application and allow the default close (return FALSE), as before.
 pub(super) fn emit_window_closed_handler() -> Result<CodeFunction, String> {
     let mut asm = Asm::new(WINDOW_CLOSED_SYMBOL);
+    let finished = format!("{WINDOW_CLOSED_SYMBOL}_finished");
     asm.push(abi::label("entry"));
+    asm.local_address(abi::SCRATCH[0], APP_CLOSE_SYMBOL);
+    asm.push(abi::load_u64(
+        abi::SCRATCH[1],
+        abi::SCRATCH[0],
+        APP_CLOSE_FINISHED,
+    ));
+    asm.push(abi::compare_immediate(abi::SCRATCH[1], "0"));
+    asm.push(abi::branch_ne(&finished));
+    asm.push(abi::move_immediate(abi::SCRATCH[1], "Integer", "1"));
+    asm.push(abi::store_u64(
+        abi::SCRATCH[1],
+        abi::SCRATCH[0],
+        APP_CLOSE_REQUESTED,
+    ));
+    asm.push(abi::move_immediate(abi::c_return(0), "Boolean", TRUE)); // stop the close
+    asm.push(abi::return_());
+    asm.push(abi::label(&finished));
     asm.push(abi::subtract_stack(16));
     asm.push(abi::store_u64(
         abi::link_register(),
@@ -1331,6 +1354,15 @@ pub(super) fn emit_finish_helper(debug: bool) -> Result<CodeFunction, String> {
     asm.push(abi::store_u64(abi::LOCAL[0], abi::stack_pointer(), 8));
     asm.push(abi::store_u64(abi::LOCAL[1], abi::stack_pointer(), 16));
     asm.push(abi::move_register(abi::LOCAL[0], abi::c_arg(0))); // exit code
+                                                                // bug-972: the program has finished, so a close request from here on quits
+                                                                // (`emit_window_closed_handler`).
+    asm.local_address(abi::SCRATCH[0], APP_CLOSE_SYMBOL);
+    asm.push(abi::move_immediate(abi::SCRATCH[1], "Integer", "1"));
+    asm.push(abi::store_u64(
+        abi::SCRATCH[1],
+        abi::SCRATCH[0],
+        APP_CLOSE_FINISHED,
+    ));
     if !debug {
         asm.push(abi::branch("fin_exit"));
     }

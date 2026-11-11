@@ -31,7 +31,7 @@
         "kind": "trapped",
         "binding": "e",
         "line": 8,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "s" }] },
         "handler": [
         { "kind": "return", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } }, "line": 9 }
         ]

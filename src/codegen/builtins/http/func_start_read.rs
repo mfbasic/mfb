@@ -21,7 +21,8 @@ connects over the `tls` package (default port 443), anything else over plaintext
 blocking client — `Connection: close` is always sent, `method` (default `GET`) is
 uppercased, and the same control-byte rejection applies to every header name,
 value, and the URL-derived request target and `Host`. The whole request is
-written before `startRead` returns; `state.sentAll` is `TRUE`.
+written before `startRead` returns; `state.sentAll` is `TRUE` and `state.method`
+holds the uppercased method that was sent.
 
 The returned handle is a `RES http::Stream STATE http::PendingState`: a resource
 whose STATE accumulates the response across pumps. It stays bound and open — the
@@ -42,23 +43,40 @@ with a control byte) raises `ErrInvalidArgument`; a socket-level failure raises
 `ErrTimeout`; and an HTTPS handshake failure raises `ErrTlsFailed`.
 `ErrOutOfMemory` means the program ran out of memory."#;
 
-const EX: &str = r#"Drive a GET cooperatively, interleaving other work:
+const EX: &str = r#"Drive a GET cooperatively, interleaving other work, against a server the program
+starts itself. The caller owns the deadline:
 
 ```
-IMPORT net
+IMPORT datetime
 IMPORT http
+IMPORT net
+IMPORT tcp
 IMPORT io
 
-FUNC main() AS Nothing
-  RES s AS http::Stream STATE http::PendingState = http::startRead(net::toUrl("http://example.com/"))
+FUNC hello(req AS http::Request) AS http::Response
+  RETURN http::ok("hello from a local server")
+END FUNC
+
+FUNC main AS Integer
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  LET url = net::toUrl("http://127.0.0.1:" & toString(tcp::localAddress(server).port) & "/")
+  RES s AS http::Stream STATE http::PendingState = http::startRead(url)
+  ' startRead has already sent the request, so the server can answer it now.
+  http::handleRequest(server, [http::route("/", hello)])
+  LET deadline = datetime::monotonicNanos() + 5000000000
   WHILE http::done(s) = FALSE
+    IF datetime::monotonicNanos() > deadline THEN
+      io::print("no reply within 5 seconds")
+      RETURN 1
+    END IF
     IF http::ready(s) THEN
       http::pump(s)
     END IF
     ' ... the caller's own work happens here, uninterrupted ...
   END WHILE
   LET r AS http::Response = http::finish(s)
-  io::print(toString(r.status) & " " & r.reason)
+  io::print(toString(r.status) & " " & r.reason & ": " & toString(r.body))
+  RETURN 0
 END FUNC
 ```"#;
 

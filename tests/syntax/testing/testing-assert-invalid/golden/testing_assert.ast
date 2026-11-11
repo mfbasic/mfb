@@ -52,7 +52,7 @@
           "description": "expectTrap expected-code must be Integer",
           "line": 16,
           "body": [
-          { "kind": "expression", "expression": { "kind": "call", "callee": "expectTrap", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "x" }] }, { "kind": "string", "value": "notacode" }] }, "line": 17 }
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectTrap", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "x" }] }, { "kind": "string", "value": "notacode" }] }, "line": 17 }
           ]
         },
         {

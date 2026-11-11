@@ -1,7 +1,7 @@
 //! The built-in `general` package — the **unqualified global** builtins.
 //!
 //! These are the bare-name builtins available in every program without an `IMPORT`:
-//! `error`, `len`, `typeName`, the numeric conversions (`toString`/`toInt`/`toFloat`/
+//! `error`, `len`, `typeName`, the numeric conversions (`toString`/`toInteger`/`toFloat`/
 //! `toFixed`/`toByte`/`toMoney`/`toScalar`), and the predicates (`isNumeric`/`isEven`/
 //! …/`isNotEmpty`). They are written as bare names (`len(xs)`), never
 //! `general::len`, and there is no writable `IMPORT general`.
@@ -15,14 +15,16 @@
 //! so the name is not arbitrary. The package carries the additive
 //! [`RegistryPackage::mark_unqualified_global`] flag so `mfb man2 --all` skips it.
 //!
-//! WHY the hand-authored [`resolve_call`] rather than the generic matcher: the
-//! argument-dependent returns need per-position accepted-type-SET matching the generic
-//! matcher cannot express (`len`/`isEmpty`/`isNotEmpty` accept String OR List/Map/Set;
-//! `toString` accepts nine scalars plus `List OF Byte`; `error` accepts exactly
-//! `[Integer, String]`). So each registered [`Implementation`] carries only illustrative
-//! parameter *types* and a [`Body::Intrinsic`] marker — resolution is owned by
-//! `resolve_call`, and codegen is the existing `RuntimeHelper::General` bare-name
-//! lowering (`builder_conversions`/`builder_values`/`module_analysis`).
+//! WHY the package's own [`resolve_call`] rather than the generic matcher: the
+//! members need per-position accepted-type-SET matching the generic matcher cannot
+//! express (`len`/`isEmpty`/`isNotEmpty` accept String OR List/Map/Set; `toString`
+//! accepts the scalars, `AttributedString`, `List OF Byte` and any enum; `error`
+//! accepts exactly `[Integer, String]`). Those sets are one table, [`signature`]:
+//! `resolve_call` matches it and [`expected_arguments`] renders the mismatch message
+//! from it, so the message cannot drift from what is accepted (bug-837). Each
+//! registered [`Implementation`] carries only illustrative parameter *types* and a
+//! [`Body::Intrinsic`] marker, and codegen is the existing `RuntimeHelper::General`
+//! bare-name lowering (`builder_conversions`/`builder_values`/`module_analysis`).
 //!
 //! The registry entries exist PRIMARILY so `declares_error("general.toX", err)`
 //! answers for the conversion codegen contract (`raise_error`) and so `arity` matches
@@ -56,7 +58,7 @@ mod func_len;
 mod func_to_byte;
 mod func_to_fixed;
 mod func_to_float;
-mod func_to_int;
+mod func_to_integer;
 mod func_to_money;
 mod func_to_scalar;
 mod func_to_string;
@@ -66,7 +68,7 @@ const ERROR: &str = "error";
 const LEN: &str = "len";
 const TYPE_NAME: &str = "typeName";
 const TO_STRING: &str = "toString";
-const TO_INT: &str = "toInt";
+pub(crate) const TO_INTEGER: &str = "toInteger";
 const TO_FLOAT: &str = "toFloat";
 const TO_FIXED: &str = "toFixed";
 const TO_BYTE: &str = "toByte";
@@ -114,7 +116,7 @@ pub(crate) fn is_general_call(name: &str) -> bool {
             | LEN
             | TYPE_NAME
             | TO_STRING
-            | TO_INT
+            | TO_INTEGER
             | TO_FLOAT
             | TO_FIXED
             | TO_BYTE
@@ -154,7 +156,7 @@ pub(crate) fn reserved_builtin_name(name: &str) -> bool {
 pub(crate) fn override_result_type(name: &str) -> Option<&'static str> {
     match name {
         TO_STRING | TYPE_NAME => Some("String"),
-        LEN | TO_INT => Some("Integer"),
+        LEN | TO_INTEGER => Some("Integer"),
         TO_FLOAT => Some("Float"),
         TO_FIXED => Some("Fixed"),
         TO_BYTE => Some("Byte"),
@@ -172,7 +174,7 @@ pub(crate) fn call_param_names(name: &str) -> Option<&'static [&'static [&'stati
         LEN => Some(&[&["value"]]),
         TYPE_NAME => Some(&[&["value"]]),
         TO_STRING => Some(&[&["value"], &["precision", "decimals"]]),
-        TO_INT => Some(&[&["value", "text"], &["base"]]),
+        TO_INTEGER => Some(&[&["value", "text"], &["base"]]),
         TO_FLOAT => Some(&[&["value"]]),
         TO_FIXED => Some(&[&["value"]]),
         TO_BYTE => Some(&[&["value"]]),
@@ -256,26 +258,267 @@ pub(crate) fn filter_predicate_type_typed(
     })
 }
 
-pub(crate) fn expected_arguments(name: &str) -> Option<&'static str> {
-    match name {
-        LEN => Some("String, List OF T, Set OF T, or Map OF K TO V"),
-        TYPE_NAME => Some("T"),
-        TO_STRING => Some(
-            "Integer, Float[, Byte], Fixed[, Byte], Boolean, String, Byte, Scalar, List OF Byte, or an enum",
-        ),
-        TO_INT => Some("String[, Integer], Byte, Float, Fixed, Money, Scalar, or an enum"),
-        TO_FLOAT => Some("String, Integer, Fixed, or Money"),
-        TO_FIXED => Some("String, Integer, Float, or Money"),
-        TO_BYTE => Some("Integer, Money, or Scalar"),
-        TO_MONEY => Some("String, Integer, Float, Fixed, or Byte"),
-        TO_SCALAR => Some("Integer, String, or Byte"),
-        IS_NUMERIC => Some("String"),
-        IS_EVEN => Some("Integer"),
-        IS_ODD => Some("Integer"),
-        IS_POSITIVE | IS_NEGATIVE | IS_ZERO => Some("Integer, Float, or Fixed"),
-        IS_EMPTY | IS_NOT_EMPTY => Some("String, List OF T, Set OF T, or Map OF K TO V"),
-        _ => None,
+// ---------------------------------------------------------------------------
+// Accepted signatures — the one table resolution and the mismatch message read.
+// ---------------------------------------------------------------------------
+
+/// What one argument position of a general builtin accepts.
+#[derive(Clone, Copy)]
+enum Accepts {
+    Integer,
+    /// An `Integer` the call must keep within `min..=max` (`toString`'s precision,
+    /// bug-977). It types as `Integer`; [`argument_range`] hands the bounds to the
+    /// constant check in `ir::shape` and to the run-time check in the lowering.
+    IntegerIn(i64, i64),
+    Float,
+    Fixed,
+    Money,
+    Boolean,
+    String,
+    Byte,
+    /// A bare nominal type (`Scalar`, `AttributedString`).
+    Named(&'static str),
+    ListOfByte,
+    ListOfAny,
+    SetOfAny,
+    MapOfAny,
+    /// Any one value (`typeName`).
+    Any,
+    /// Any enum (plan-140).
+    Enum,
+}
+
+impl Accepts {
+    fn admits(self, type_: &ParameterType, kinds: &dyn TypeKinds) -> bool {
+        match self {
+            Accepts::Integer | Accepts::IntegerIn(..) => *type_ == ParameterType::Integer,
+            Accepts::Float => *type_ == ParameterType::Float,
+            Accepts::Fixed => *type_ == ParameterType::Fixed,
+            Accepts::Money => *type_ == ParameterType::Money,
+            Accepts::Boolean => *type_ == ParameterType::Boolean,
+            Accepts::String => *type_ == ParameterType::String,
+            Accepts::Byte => *type_ == ParameterType::Byte,
+            Accepts::Named(name) => type_.is_named(name),
+            Accepts::ListOfByte => *type_ == ParameterType::list_of(ParameterType::Byte),
+            Accepts::ListOfAny => matches!(type_, ParameterType::ListOf(_)),
+            Accepts::SetOfAny => matches!(type_, ParameterType::SetOf(_)),
+            Accepts::MapOfAny => matches!(type_, ParameterType::MapOf(..)),
+            Accepts::Any => true,
+            Accepts::Enum => kinds.is_enum(type_),
+        }
     }
+
+    /// How the mismatch message names this position.
+    fn label(self) -> &'static str {
+        match self {
+            Accepts::Integer | Accepts::IntegerIn(..) => "Integer",
+            Accepts::Float => "Float",
+            Accepts::Fixed => "Fixed",
+            Accepts::Money => "Money",
+            Accepts::Boolean => "Boolean",
+            Accepts::String => "String",
+            Accepts::Byte => "Byte",
+            Accepts::Named(name) => name,
+            Accepts::ListOfByte => "List OF Byte",
+            Accepts::ListOfAny => "List OF T",
+            Accepts::SetOfAny => "Set OF T",
+            Accepts::MapOfAny => "Map OF K TO V",
+            Accepts::Any => "T",
+            Accepts::Enum => "an enum",
+        }
+    }
+}
+
+/// One accepted argument list: `args`, of which the first `required` must be
+/// passed (`toString(Float[, Integer])` is one form with `required: 1`).
+struct Form {
+    args: &'static [Accepts],
+    required: usize,
+}
+
+impl Form {
+    fn admits(&self, arg_types: &[ParameterType], kinds: &dyn TypeKinds) -> bool {
+        (self.required..=self.args.len()).contains(&arg_types.len())
+            && arg_types
+                .iter()
+                .zip(self.args)
+                .all(|(type_, accepts)| accepts.admits(type_, kinds))
+    }
+
+    /// `Float[, Integer]`: the required arguments, then each optional one bracketed.
+    fn render(&self) -> String {
+        let mut text = String::new();
+        for (index, accepts) in self.args.iter().enumerate() {
+            match (index, index < self.required) {
+                (0, _) => {}
+                (_, true) => text.push_str(", "),
+                (_, false) => text.push_str("[, "),
+            }
+            text.push_str(accepts.label());
+            if index >= self.required {
+                text.push(']');
+            }
+        }
+        text
+    }
+}
+
+/// Every argument list one bare general builtin accepts, and its result type.
+struct Signature {
+    forms: &'static [Form],
+    returns: fn() -> ParameterType,
+}
+
+/// A form whose every argument is required.
+const fn all(args: &'static [Accepts]) -> Form {
+    Form {
+        args,
+        required: args.len(),
+    }
+}
+
+/// A form whose first argument is required and the rest optional.
+const fn first(args: &'static [Accepts]) -> Form {
+    Form { args, required: 1 }
+}
+
+const COLLECTION_OR_STRING: &[Form] = &[
+    all(&[Accepts::String]),
+    all(&[Accepts::ListOfAny]),
+    all(&[Accepts::SetOfAny]),
+    all(&[Accepts::MapOfAny]),
+];
+
+/// `toString`'s precision: how many decimal places, a count in `0..=32` (owner
+/// decision, bug-977).
+const PRECISION: Accepts = Accepts::IntegerIn(0, 32);
+
+const SIGNED_NUMBER: &[Form] = &[
+    all(&[Accepts::Integer]),
+    all(&[Accepts::Float]),
+    all(&[Accepts::Fixed]),
+];
+
+/// The accepted signatures of the seventeen overridable general builtins (`error`,
+/// the reserved primitive, keeps its own exact `(Integer, String)` arm).
+fn signature(name: &str) -> Option<Signature> {
+    let (forms, returns): (&'static [Form], fn() -> ParameterType) = match name {
+        LEN => (COLLECTION_OR_STRING, || ParameterType::Integer),
+        TYPE_NAME => (const { &[all(&[Accepts::Any])] }, || ParameterType::String),
+        TO_STRING => (
+            const {
+                &[
+                    all(&[Accepts::Integer]),
+                    first(&[Accepts::Float, PRECISION]),
+                    first(&[Accepts::Fixed, PRECISION]),
+                    first(&[Accepts::Money, PRECISION]),
+                    all(&[Accepts::Boolean]),
+                    all(&[Accepts::String]),
+                    all(&[Accepts::Byte]),
+                    all(&[Accepts::Named("Scalar")]),
+                    all(&[Accepts::Named("AttributedString")]),
+                    all(&[Accepts::ListOfByte]),
+                    all(&[Accepts::Enum]),
+                ]
+            },
+            || ParameterType::String,
+        ),
+        TO_INTEGER => (
+            const {
+                &[
+                    first(&[Accepts::String, Accepts::Integer]),
+                    all(&[Accepts::Byte]),
+                    all(&[Accepts::Float]),
+                    all(&[Accepts::Fixed]),
+                    all(&[Accepts::Money]),
+                    all(&[Accepts::Named("Scalar")]),
+                    all(&[Accepts::Enum]),
+                ]
+            },
+            || ParameterType::Integer,
+        ),
+        TO_FLOAT => (
+            const {
+                &[
+                    all(&[Accepts::String]),
+                    all(&[Accepts::Integer]),
+                    all(&[Accepts::Fixed]),
+                    all(&[Accepts::Money]),
+                ]
+            },
+            || ParameterType::Float,
+        ),
+        TO_FIXED => (
+            const {
+                &[
+                    all(&[Accepts::String]),
+                    all(&[Accepts::Integer]),
+                    all(&[Accepts::Float]),
+                    all(&[Accepts::Money]),
+                ]
+            },
+            || ParameterType::Fixed,
+        ),
+        TO_BYTE => (
+            const {
+                &[
+                    all(&[Accepts::Integer]),
+                    all(&[Accepts::Money]),
+                    all(&[Accepts::Named("Scalar")]),
+                ]
+            },
+            || ParameterType::Byte,
+        ),
+        // Explicit crossing into Money from every scalar type (plan-29-G §4.2).
+        TO_MONEY => (
+            const {
+                &[
+                    all(&[Accepts::String]),
+                    all(&[Accepts::Integer]),
+                    all(&[Accepts::Float]),
+                    all(&[Accepts::Fixed]),
+                    all(&[Accepts::Byte]),
+                ]
+            },
+            || ParameterType::Money,
+        ),
+        // Narrowing into a codepoint. `toScalar(Byte)` is infallible (every byte
+        // 0..255 is a valid non-surrogate scalar); `toScalar(Integer)` and
+        // `toScalar(String)` are fallible (plan-41-D §1).
+        TO_SCALAR => (
+            const {
+                &[
+                    all(&[Accepts::Integer]),
+                    all(&[Accepts::String]),
+                    all(&[Accepts::Byte]),
+                ]
+            },
+            || ParameterType::named("Scalar"),
+        ),
+        IS_NUMERIC => (const { &[all(&[Accepts::String])] }, || {
+            ParameterType::Boolean
+        }),
+        IS_EVEN | IS_ODD => (const { &[all(&[Accepts::Integer])] }, || {
+            ParameterType::Boolean
+        }),
+        IS_POSITIVE | IS_NEGATIVE | IS_ZERO => (SIGNED_NUMBER, || ParameterType::Boolean),
+        IS_EMPTY | IS_NOT_EMPTY => (COLLECTION_OR_STRING, || ParameterType::Boolean),
+        _ => return None,
+    };
+    Some(Signature { forms, returns })
+}
+
+/// The mismatch message's list of what `name` accepts, rendered from the same
+/// [`signature`] table [`resolve_call`] matches against, so the two cannot drift
+/// (bug-837): `"Integer, Float[, Integer], …, or an enum"`.
+pub(crate) fn expected_arguments(name: &str) -> Option<String> {
+    let forms: Vec<String> = signature(name)?.forms.iter().map(Form::render).collect();
+    Some(match forms.as_slice() {
+        [] => return None,
+        [only] => only.clone(),
+        [a, b] => format!("{a} or {b}"),
+        [init @ .., last] => format!("{}, or {last}", init.join(", ")),
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +552,7 @@ pub(crate) fn resolve_return_type(
 /// `ReturnType::Fixed`/`Custom` split), consumed by `term_return_type`.
 pub(crate) fn nominal_return_type(name: &str) -> Option<ParameterType> {
     match name {
-        TO_INT => Some(ParameterType::Integer),
+        TO_INTEGER => Some(ParameterType::Integer),
         TO_FLOAT => Some(ParameterType::Float),
         TO_FIXED => Some(ParameterType::Fixed),
         TO_BYTE => Some(ParameterType::Byte),
@@ -332,8 +575,9 @@ pub(crate) fn arity(name: &str) -> Option<(usize, usize)> {
     crate::codegen::registry::registry().arity(&format!("general.{name}"))
 }
 
-/// `kinds` (plan-140-A) tells an enum from any other declared type: `toInt`
-/// (plan-140-B) and `toString` (plan-140-C) accept any enum.
+/// Resolve a general call against its [`signature`] (`error` keeps its exact
+/// `(Integer, String)` arm). `kinds` (plan-140-A) tells an enum from any other
+/// declared type: `toInteger` (plan-140-B) and `toString` (plan-140-C) accept any enum.
 pub(crate) fn resolve_call(
     name: &str,
     arg_types: &[ParameterType],
@@ -349,231 +593,47 @@ pub(crate) fn resolve_call(
                 return None;
             }
         }
-        LEN => {
-            if arg_types.len() != 1 {
-                return None;
-            }
-            if arg_types[0] == ParameterType::String
-                || crate::codegen::engine::types::typed_is_collection_type(&arg_types[0])
+        _ => {
+            let signature = signature(name)?;
+            if !signature
+                .forms
+                .iter()
+                .any(|form| form.admits(arg_types, kinds))
             {
-                ResolvedCall {
-                    return_type: ParameterType::Integer,
-                }
-            } else {
                 return None;
             }
-        }
-        TYPE_NAME => {
-            if arg_types.len() == 1 {
-                ResolvedCall {
-                    return_type: ParameterType::String,
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_STRING => {
-            // 2-arg `(Float|Fixed|Money, Byte)` precision form, or 1-arg over the nine
-            // scalars plus `List OF Byte` and any enum (the member's name,
-            // plan-140-C). Both yield `String`.
-            let two_arg = arg_types.len() == 2
-                && matches!(
-                    arg_types[0],
-                    ParameterType::Float | ParameterType::Fixed | ParameterType::Money
-                )
-                && arg_types[1] == ParameterType::Byte;
-            let one_arg = arg_types.len() == 1
-                && (matches!(
-                    arg_types[0],
-                    ParameterType::Integer
-                        | ParameterType::Float
-                        | ParameterType::Fixed
-                        | ParameterType::Money
-                        | ParameterType::Boolean
-                        | ParameterType::String
-                        | ParameterType::Byte
-                ) || arg_types[0].is_named("Scalar")
-                    || arg_types[0].is_named("AttributedString")
-                    || arg_types[0] == ParameterType::list_of(ParameterType::Byte)
-                    || kinds.is_enum(&arg_types[0]));
-            if two_arg || one_arg {
-                ResolvedCall {
-                    return_type: ParameterType::String,
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_INT => {
-            // 1-arg: parse base-10 (String), numeric narrowing (Byte/Float/Fixed),
-            // or an enum's 0-based declaration index (plan-140-B). 2-arg: `toInt(text AS String, base AS Integer)` parses `text` in
-            // `base` (plan-02-cleanup §5). The optional `base` is a second arity,
-            // not a user-level default parameter, since `toInt` is overloaded.
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::String,
-                    ParameterType::Byte,
-                    ParameterType::Float,
-                    ParameterType::Fixed,
-                    ParameterType::Money,
-                    ParameterType::named("Scalar"),
-                ],
-            ) || exact(arg_types, &[ParameterType::String, ParameterType::Integer])
-                || (arg_types.len() == 1 && kinds.is_enum(&arg_types[0]))
-            {
-                ResolvedCall {
-                    return_type: ParameterType::Integer,
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_FLOAT => {
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::String,
-                    ParameterType::Integer,
-                    ParameterType::Fixed,
-                    ParameterType::Money,
-                ],
-            ) {
-                ResolvedCall {
-                    return_type: ParameterType::Float,
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_FIXED => {
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::String,
-                    ParameterType::Integer,
-                    ParameterType::Float,
-                    ParameterType::Money,
-                ],
-            ) {
-                ResolvedCall {
-                    return_type: ParameterType::Fixed,
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_BYTE => {
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::Integer,
-                    ParameterType::Money,
-                    ParameterType::named("Scalar"),
-                ],
-            ) {
-                ResolvedCall {
-                    return_type: ParameterType::Byte,
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_SCALAR => {
-            // Narrowing into a codepoint. `toScalar(Byte)` is infallible (every
-            // byte 0..255 is a valid non-surrogate scalar); `toScalar(Integer)`
-            // and `toScalar(String)` are fallible (surrogate/range or non-single-
-            // scalar string trap `ErrInvalidArgument`) (plan-41-D §1).
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::Integer,
-                    ParameterType::String,
-                    ParameterType::Byte,
-                ],
-            ) {
-                ResolvedCall {
-                    return_type: ParameterType::named("Scalar"),
-                }
-            } else {
-                return None;
-            }
-        }
-        TO_MONEY => {
-            // Explicit crossing into Money from every scalar type (plan-29-G §4.2).
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::String,
-                    ParameterType::Integer,
-                    ParameterType::Float,
-                    ParameterType::Fixed,
-                    ParameterType::Byte,
-                ],
-            ) {
-                ResolvedCall {
-                    return_type: ParameterType::Money,
-                }
-            } else {
-                return None;
-            }
-        }
-        IS_NUMERIC => {
-            if exact(arg_types, &[ParameterType::String]) {
-                ResolvedCall {
-                    return_type: ParameterType::Boolean,
-                }
-            } else {
-                return None;
-            }
-        }
-        IS_EVEN | IS_ODD => {
-            if exact(arg_types, &[ParameterType::Integer]) {
-                ResolvedCall {
-                    return_type: ParameterType::Boolean,
-                }
-            } else {
-                return None;
-            }
-        }
-        IS_POSITIVE | IS_NEGATIVE | IS_ZERO => {
-            if exact_one_of(
-                arg_types,
-                &[
-                    ParameterType::Integer,
-                    ParameterType::Float,
-                    ParameterType::Fixed,
-                ],
-            ) {
-                ResolvedCall {
-                    return_type: ParameterType::Boolean,
-                }
-            } else {
-                return None;
-            }
-        }
-        IS_EMPTY | IS_NOT_EMPTY
-            if arg_types.len() == 1
-                && (arg_types[0] == ParameterType::String
-                    || crate::codegen::engine::types::typed_is_collection_type(&arg_types[0])) =>
-        {
             ResolvedCall {
-                return_type: ParameterType::Boolean,
+                return_type: (signature.returns)(),
             }
         }
-        _ => return None,
     };
     Some(resolved)
+}
+
+/// The inclusive `(min, max)` range argument `index` of a call to `name` must lie
+/// in, read off the accepted form `arg_types` selects: `Some` only where that form
+/// declares the position [`Accepts::IntegerIn`] (`toString`'s precision, `0..=32`).
+/// A constant outside it is `ir::shape`'s `TYPE_ARGUMENT_OUT_OF_RANGE`; any other
+/// value is checked when the call runs, raising `ErrInvalidArgument`.
+pub(crate) fn argument_range(
+    name: &str,
+    arg_types: &[ParameterType],
+    index: usize,
+    kinds: &dyn TypeKinds,
+) -> Option<(i64, i64)> {
+    let form = signature(name)?
+        .forms
+        .iter()
+        .find(|form| form.admits(arg_types, kinds))?;
+    match form.args.get(index)? {
+        Accepts::IntegerIn(min, max) => Some((*min, *max)),
+        _ => None,
+    }
 }
 
 /// Exactly the `expected` argument types, in order.
 fn exact(arg_types: &[ParameterType], expected: &[ParameterType]) -> bool {
     arg_types.len() == expected.len() && arg_types.iter().zip(expected).all(|(a, e)| a == e)
-}
-
-/// Exactly one argument, of any of the `expected` types.
-fn exact_one_of(arg_types: &[ParameterType], expected: &[ParameterType]) -> bool {
-    arg_types.len() == 1 && expected.contains(&arg_types[0])
 }
 
 // ---------------------------------------------------------------------------
@@ -644,15 +704,16 @@ const INTRO: &str = "The always-available global builtins (no `IMPORT` required)
 const DESC: &str =
     "The `general` builtins are the unqualified global functions available in every \
 program without an `IMPORT`: `error`, `len`, `typeName`, the numeric conversions \
-(`toString`/`toInt`/`toFloat`/`toFixed`/`toByte`/`toMoney`/`toScalar`), and the \
+(`toString`/`toInteger`/`toFloat`/`toFixed`/`toByte`/`toMoney`/`toScalar`), and the \
 predicates (`isNumeric`/`isEven`/…/`isNotEmpty`). They are written as bare names and \
 have no `general::` spelling.
 
 Each conversion accepts several source types, and its page lists every form. \
-`toString` takes `Integer`, `Float`, `Fixed`, `Boolean`, `String`, `Byte`, `Scalar`, \
-or `List OF Byte` (`Float` and `Fixed` also take an optional `Byte` second argument). \
-`toInt` takes `String` (with an optional `Integer` base), `Byte`, `Float`, `Fixed`, \
-`Money`, or `Scalar`. `toFloat` takes `String`, `Integer`, `Fixed`, or `Money`; \
+`toString` takes `Integer`, `Float`, `Fixed`, `Money`, `Boolean`, `String`, `Byte`, \
+`Scalar`, `AttributedString`, `List OF Byte`, or an enum (`Float`, `Fixed` and `Money` \
+also take an optional `Byte` second argument). \
+`toInteger` takes `String` (with an optional `Integer` base), `Byte`, `Float`, `Fixed`, \
+`Money`, `Scalar`, or an enum. `toFloat` takes `String`, `Integer`, `Fixed`, or `Money`; \
 `toFixed` takes `String`, `Integer`, `Float`, or `Money`. `toByte` takes `Integer`, \
 `Money`, or `Scalar`. `toMoney` takes `String`, `Integer`, `Float`, `Fixed`, or \
 `Byte`. `toScalar` takes `Integer`, `String`, or `Byte`.";
@@ -673,7 +734,7 @@ pub(crate) fn register(r: &mut Registry) {
 
     // Conversions.
     func_to_string::register(&mut pkg);
-    func_to_int::register(&mut pkg);
+    func_to_integer::register(&mut pkg);
     func_to_float::register(&mut pkg);
     func_to_fixed::register(&mut pkg);
     func_to_byte::register(&mut pkg);

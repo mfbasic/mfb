@@ -331,7 +331,7 @@ pub(crate) fn lower_tls_connect(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before any
     // resolver/socket/connection work exactly as tcp::connect does.
-    crate::codegen::os::socket::shared::emit_port_range_check(PORT, &port_invalid, &mut ins, &mut vregs);
+    crate::codegen::os::socket::shared::emit_endpoint_check(HOST, PORT, &port_invalid, &mut ins, &mut vregs);
     {
         // plan-73-D: reject a negative (non-sentinel) `timeoutMs` up front — before
         // getaddrinfo/socket. The omitted overload pads the unbounded sentinel
@@ -340,19 +340,16 @@ pub(crate) fn lower_tls_connect(
         let ts_store = format!("{symbol}_ts_clamped");
         ins.extend([
             abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-            abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_eq(&ts_ok),
-            abi::compare_immediate(&v9, "0"),
-            abi::branch_lt(&connect_invalid),
+        ]);
+        ins.extend(route_timeout(v9, v10, &ts_ok, &connect_invalid));
+        ins.extend([
             // Clamp `> 0` to INT_MAX and store it back: WSAPoll takes a C `int`, so a
             // value with bit 31 set would be read as a block-forever (-1) timeout;
             // net clamps identically. Both socket_connect (WSAPoll) and the handshake
             // SO_*TIMEO reload TIMEOUT, so both see the clamped value. Sentinel skips.
-            abi::move_immediate(&v10, "Integer", "2147483647"),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_le(&ts_store),
-            abi::move_register(&v9, &v10),
+        ]);
+        ins.extend(clamp_timeout_to_c_int(v9, v10, &ts_store));
+        ins.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT),
             abi::label(&ts_ok),

@@ -85,7 +85,7 @@ pub(in crate::audit) fn full_report() -> AuditReport {
             path: "packages/alpha.mfp".to_string(),
             signature: "signed".to_string(),
             content_hash: "abcd".to_string(),
-            verifier: "ok".to_string(),
+            verifier: Some("ok".to_string()),
             exports: 3,
             imports: 2,
             cleanups: 1,

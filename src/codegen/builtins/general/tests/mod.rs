@@ -23,7 +23,7 @@ const ALL_GENERAL: &[&str] = &[
     LEN,
     TYPE_NAME,
     TO_STRING,
-    TO_INT,
+    TO_INTEGER,
     TO_FLOAT,
     TO_FIXED,
     TO_BYTE,
@@ -125,7 +125,7 @@ fn override_result_type_all_arms() {
     assert_eq!(override_result_type(TO_STRING), Some("String"));
     assert_eq!(override_result_type(TYPE_NAME), Some("String"));
     assert_eq!(override_result_type(LEN), Some("Integer"));
-    assert_eq!(override_result_type(TO_INT), Some("Integer"));
+    assert_eq!(override_result_type(TO_INTEGER), Some("Integer"));
     assert_eq!(override_result_type(TO_FLOAT), Some("Float"));
     assert_eq!(override_result_type(TO_FIXED), Some("Fixed"));
     assert_eq!(override_result_type(TO_BYTE), Some("Byte"));
@@ -143,7 +143,7 @@ fn call_param_names_all_arms() {
     assert_eq!(call_param_names(LEN).unwrap().len(), 1);
     assert_eq!(call_param_names(TYPE_NAME).unwrap().len(), 1);
     assert_eq!(call_param_names(TO_STRING).unwrap().len(), 2);
-    assert_eq!(call_param_names(TO_INT).unwrap().len(), 2);
+    assert_eq!(call_param_names(TO_INTEGER).unwrap().len(), 2);
     assert_eq!(call_param_names(TO_FLOAT).unwrap().len(), 1);
     assert_eq!(call_param_names(TO_FIXED).unwrap().len(), 1);
     assert_eq!(call_param_names(TO_BYTE).unwrap().len(), 1);
@@ -286,33 +286,34 @@ fn resolve_type_name() {
 #[test]
 fn resolve_to_string() {
     assert_eq!(
-        rt(TO_STRING, &["Float", "Byte"]),
+        rt(TO_STRING, &["Float", "Integer"]),
         Some("String".to_string())
     );
     assert_eq!(
-        rt(TO_STRING, &["Fixed", "Byte"]),
+        rt(TO_STRING, &["Fixed", "Integer"]),
         Some("String".to_string())
     );
     assert_eq!(rt(TO_STRING, &["Integer"]), Some("String".to_string()));
     assert_eq!(rt(TO_STRING, &["Boolean"]), Some("String".to_string()));
     assert_eq!(rt(TO_STRING, &["List OF Byte"]), Some("String".to_string()));
     assert_eq!(rt(TO_STRING, &["Integer", "Byte"]), None);
-    assert_eq!(rt(TO_STRING, &["Float", "Integer"]), None);
+    // bug-977: the precision is an `Integer`; a `Byte` one is a mismatch.
+    assert_eq!(rt(TO_STRING, &["Float", "Byte"]), None);
     assert_eq!(rt(TO_STRING, &["List OF Integer"]), None);
 }
 
 #[test]
 fn resolve_to_int() {
-    assert_eq!(rt(TO_INT, &["String"]), Some("Integer".to_string()));
-    assert_eq!(rt(TO_INT, &["Byte"]), Some("Integer".to_string()));
-    assert_eq!(rt(TO_INT, &["Float"]), Some("Integer".to_string()));
-    assert_eq!(rt(TO_INT, &["Fixed"]), Some("Integer".to_string()));
+    assert_eq!(rt(TO_INTEGER, &["String"]), Some("Integer".to_string()));
+    assert_eq!(rt(TO_INTEGER, &["Byte"]), Some("Integer".to_string()));
+    assert_eq!(rt(TO_INTEGER, &["Float"]), Some("Integer".to_string()));
+    assert_eq!(rt(TO_INTEGER, &["Fixed"]), Some("Integer".to_string()));
     assert_eq!(
-        rt(TO_INT, &["String", "Integer"]),
+        rt(TO_INTEGER, &["String", "Integer"]),
         Some("Integer".to_string())
     );
-    assert_eq!(rt(TO_INT, &["Boolean"]), None);
-    assert_eq!(rt(TO_INT, &["Integer", "Integer"]), None);
+    assert_eq!(rt(TO_INTEGER, &["Boolean"]), None);
+    assert_eq!(rt(TO_INTEGER, &["Integer", "Integer"]), None);
 }
 
 /// An oracle that calls every type an enum.
@@ -335,20 +336,20 @@ fn rt_kinds(name: &str, args: &[&str], kinds: &dyn TypeKinds) -> Option<String> 
     resolve_call(name, &types(args), kinds).map(|r| r.return_type.name().into_owned())
 }
 
-/// plan-140-B: `toInt` accepts one enum argument, and only when the oracle
+/// plan-140-B: `toInteger` accepts one enum argument, and only when the oracle
 /// says it is one; the `base` form stays `String`-only.
 #[test]
 fn resolve_to_int_enum() {
     assert_eq!(
-        rt_kinds(TO_INT, &["Color"], &ColorIsAnEnum),
+        rt_kinds(TO_INTEGER, &["Color"], &ColorIsAnEnum),
         Some("Integer".to_string())
     );
-    assert_eq!(rt_kinds(TO_INT, &["Color"], &NoTypeKinds), None);
+    assert_eq!(rt_kinds(TO_INTEGER, &["Color"], &NoTypeKinds), None);
     assert_eq!(
-        rt_kinds(TO_INT, &["Color", "Integer"], &ColorIsAnEnum),
+        rt_kinds(TO_INTEGER, &["Color", "Integer"], &ColorIsAnEnum),
         None
     );
-    assert_eq!(rt_kinds(TO_INT, &["Shape"], &ColorIsAnEnum), None);
+    assert_eq!(rt_kinds(TO_INTEGER, &["Shape"], &ColorIsAnEnum), None);
 }
 
 /// plan-140-C: `toString` accepts one enum argument, and only when the
@@ -367,7 +368,7 @@ fn resolve_to_string_enum() {
     assert_eq!(rt_kinds(TO_STRING, &["Shape"], &ColorIsAnEnum), None);
 }
 
-/// plan-140-A's seam reaches no built-in but `toInt` and `toString`: every
+/// plan-140-A's seam reaches no built-in but `toInteger` and `toString`: every
 /// other case resolves the same under an always-true and an always-false
 /// oracle.
 #[test]
@@ -465,7 +466,10 @@ fn resolve_return_type_wrapper_delegates() {
 #[test]
 fn nominal_return_type_matches_fast_oracle() {
     // The six numeric narrowing conversions carry a fixed return type.
-    assert_eq!(nominal_return_type(TO_INT), Some(ParameterType::Integer));
+    assert_eq!(
+        nominal_return_type(TO_INTEGER),
+        Some(ParameterType::Integer)
+    );
     assert_eq!(nominal_return_type(TO_FLOAT), Some(ParameterType::Float));
     assert_eq!(nominal_return_type(TO_FIXED), Some(ParameterType::Fixed));
     assert_eq!(nominal_return_type(TO_BYTE), Some(ParameterType::Byte));
@@ -488,16 +492,16 @@ fn expected_arguments_all_arms() {
     assert!(expected_arguments(LEN).is_some());
     assert!(expected_arguments(TYPE_NAME).is_some());
     assert!(expected_arguments(TO_STRING).is_some());
-    assert!(expected_arguments(TO_INT).is_some());
+    assert!(expected_arguments(TO_INTEGER).is_some());
     assert!(expected_arguments(TO_FLOAT).is_some());
     assert!(expected_arguments(TO_FIXED).is_some());
     assert!(expected_arguments(TO_BYTE).is_some());
     assert_eq!(
-        expected_arguments(TO_MONEY),
+        expected_arguments(TO_MONEY).as_deref(),
         Some("String, Integer, Float, Fixed, or Byte")
     );
     assert_eq!(
-        expected_arguments(TO_SCALAR),
+        expected_arguments(TO_SCALAR).as_deref(),
         Some("Integer, String, or Byte")
     );
     assert!(expected_arguments(IS_NUMERIC).is_some());
@@ -512,26 +516,81 @@ fn expected_arguments_all_arms() {
     assert!(expected_arguments("nope").is_none());
 }
 
+/// bug-837: each general builtin's mismatch message names exactly the forms
+/// `resolve_call` accepts. `toString` used to omit its `Money` precision form and
+/// `AttributedString`; every other message is unchanged.
 #[test]
-fn helpers_exact_and_one_of() {
+fn bug_837_expected_arguments_name_every_accepted_form() {
+    let collection = "String, List OF T, Set OF T, or Map OF K TO V";
+    let signed = "Integer, Float, or Fixed";
+    for (name, want) in [
+        (LEN, collection),
+        (TYPE_NAME, "T"),
+        (
+            TO_STRING,
+            "Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, \
+             Scalar, AttributedString, List OF Byte, or an enum",
+        ),
+        (
+            TO_INTEGER,
+            "String[, Integer], Byte, Float, Fixed, Money, Scalar, or an enum",
+        ),
+        (TO_FLOAT, "String, Integer, Fixed, or Money"),
+        (TO_FIXED, "String, Integer, Float, or Money"),
+        (TO_BYTE, "Integer, Money, or Scalar"),
+        (TO_MONEY, "String, Integer, Float, Fixed, or Byte"),
+        (TO_SCALAR, "Integer, String, or Byte"),
+        (IS_NUMERIC, "String"),
+        (IS_EVEN, "Integer"),
+        (IS_ODD, "Integer"),
+        (IS_POSITIVE, signed),
+        (IS_NEGATIVE, signed),
+        (IS_ZERO, signed),
+        (IS_EMPTY, collection),
+        (IS_NOT_EMPTY, collection),
+    ] {
+        assert_eq!(expected_arguments(name).as_deref(), Some(want), "{name}");
+    }
+    // The forms the old `toString` message left out resolve.
+    for args in [&["Money"][..], &["Money", "Integer"], &["AttributedString"]] {
+        assert_eq!(rt(TO_STRING, args), Some("String".to_string()), "{args:?}");
+    }
+}
+
+/// bug-977: `toString`'s precision slot carries the `0..=32` range in the
+/// signature table, for every precision-taking overload and no other slot.
+#[test]
+fn bug_977_to_string_precision_range_is_in_the_table() {
+    for value in ["Float", "Fixed", "Money"] {
+        assert_eq!(
+            argument_range(TO_STRING, &types(&[value, "Integer"]), 1, &NoTypeKinds),
+            Some((0, 32)),
+            "{value}"
+        );
+        assert_eq!(
+            argument_range(TO_STRING, &types(&[value, "Integer"]), 0, &NoTypeKinds),
+            None,
+            "{value}"
+        );
+    }
+    assert_eq!(
+        argument_range(TO_STRING, &types(&["Float", "Byte"]), 1, &NoTypeKinds),
+        None
+    );
+    assert_eq!(
+        argument_range(TO_INTEGER, &types(&["String", "Integer"]), 1, &NoTypeKinds),
+        None
+    );
+}
+
+#[test]
+fn helper_exact() {
     assert!(exact(
         &types(&["Integer", "String"]),
         &types(&["Integer", "String"])
     ));
     assert!(!exact(&types(&["Integer"]), &types(&["Integer", "String"])));
     assert!(!exact(&types(&["String"]), &types(&["Integer"])));
-    assert!(exact_one_of(
-        &types(&["String"]),
-        &types(&["String", "Integer"])
-    ));
-    assert!(!exact_one_of(
-        &types(&["Boolean"]),
-        &types(&["String", "Integer"])
-    ));
-    assert!(!exact_one_of(
-        &types(&["String", "Integer"]),
-        &types(&["String"])
-    ));
 }
 
 /// bug-175 F, repointed by plan-111-F.
@@ -596,7 +655,7 @@ fn nested_function_parameters_split_at_the_top_level_arrow() {
 
 /// The package registers exactly the 18 unqualified globals, all `Body::Intrinsic`,
 /// and reproduces the legacy arities: `(1, 1)` for the single-argument members,
-/// `(1, 2)` for the optional-tail `toString`/`toInt`, and `None` for the reserved
+/// `(1, 2)` for the optional-tail `toString`/`toInteger`, and `None` for the reserved
 /// `error` (validated by `resolve_call`, not the arity gate).
 #[test]
 fn registers_the_eighteen_globals_with_legacy_arities() {
@@ -636,11 +695,11 @@ fn conversions_declare_their_runtime_errors() {
     assert!(r.declares_error("general.toMoney", "ErrOverflow"));
     assert!(r.declares_error("general.toMoney", "ErrInvalidFormat"));
     assert!(r.declares_error("general.toScalar", "ErrInvalidArgument"));
-    // bug-807: toString/toInt/error declared nothing while raising.
+    // bug-807: toString/toInteger/error declared nothing while raising.
     assert!(r.declares_error("general.toString", "ErrEncoding"));
     assert!(r.declares_error("general.toString", "ErrOutOfMemory"));
-    assert!(r.declares_error("general.toInt", "ErrInvalidFormat"));
-    assert!(r.declares_error("general.toInt", "ErrOverflow"));
+    assert!(r.declares_error("general.toInteger", "ErrInvalidFormat"));
+    assert!(r.declares_error("general.toInteger", "ErrOverflow"));
     assert!(r.declares_error("general.error", "ErrOutOfMemory"));
     // A conversion does not declare an error it never raises.
     assert!(!r.declares_error("general.toByte", "ErrInvalidFormat"));
@@ -655,6 +714,6 @@ fn error_arity_is_none_others_delegate() {
     assert_eq!(arity(ERROR), None);
     assert_eq!(arity(LEN), Some((1, 1)));
     assert_eq!(arity(TO_STRING), Some((1, 2)));
-    assert_eq!(arity(TO_INT), Some((1, 2)));
+    assert_eq!(arity(TO_INTEGER), Some((1, 2)));
     assert_eq!(arity(IS_NOT_EMPTY), Some((1, 1)));
 }

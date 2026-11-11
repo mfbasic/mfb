@@ -218,16 +218,20 @@ impl CodeBuilder<'_> {
     /// box that is a fresh 16-byte arena block nothing else holds.
     ///
     /// Two producers make one. A union wrap of a resource variant allocates it. A
-    /// call to a function in this program whose declared return is a resource
-    /// union hands one back: its `RETURN` either moves out a box that function
-    /// alone owned (`returned_resource_union_owns_box`) or copies the value into a
-    /// new block (`store_pending_success_result`, for a parameter, a field, an
-    /// element), so the caller is the box's only holder either way.
+    /// call whose result is a resource union hands one back, whatever the callee
+    /// is (bug-1029: a call through a function value was answered `false` and
+    /// leaked its box): a function body's `RETURN` either moves out a box that
+    /// function alone owned (`returned_resource_union_owns_box`) or copies the
+    /// value into a new block (`store_pending_success_result`, for a parameter, a
+    /// field, an element), and a builtin that folds through a callback hands back
+    /// the callback's box or a copy of its seed (`lower_collection_reduce_impl`),
+    /// so the caller is the box's only holder either way.
     ///
     /// Everything else is a view of a box someone else keeps — a local, a field
-    /// (the record holds the box inline), a `collections::get` element (so does the
-    /// list), a capture — or a call this cannot read (a builtin, a call through a
-    /// function value), which answers `false` and keeps today's behaviour.
+    /// (the record holds the box inline), a capture, a borrowed element (a
+    /// `collections::get`/`getOr`, a `poll`: the call's result aliases a live
+    /// resource, `value_aliases_live_resource`), or a value another thread's arena
+    /// owns (`value_is_runtime_managed`).
     pub(crate) fn value_yields_fresh_union_box(
         &self,
         value: &NirValue,
@@ -238,12 +242,8 @@ impl CodeBuilder<'_> {
         }
         match value {
             NirValue::UnionWrap { member_type, .. } => self.is_resource_nominal(member_type),
-            NirValue::Call { target, .. } => {
-                !self.locals.contains_key(target)
-                    && self
-                        .functions
-                        .get(target.as_str())
-                        .is_some_and(|f| self.resource_union_cleanup(&f.returns).is_some())
+            NirValue::Call { .. } | NirValue::CallResult { .. } | NirValue::RuntimeCall { .. } => {
+                !Self::value_aliases_live_resource(value) && !Self::value_is_runtime_managed(value)
             }
             _ => false,
         }

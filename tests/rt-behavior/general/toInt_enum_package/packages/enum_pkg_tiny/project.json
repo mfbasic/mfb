@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "mfb": "1.0",
   "kind": "package",
-  "description": "plan-140-B: the source-directory dependency consumed by `../../` -- an exported ENUM, and an export that calls `toInt` on it inside the package.",
+  "description": "plan-140-B: the source-directory dependency consumed by `../../` -- an exported ENUM, and an export that calls `toInteger` on it inside the package.",
   "sources": [{ "root": "src", "role": "lib", "include": ["**/*.mfb"] }],
   "targets": ["native"]
 }

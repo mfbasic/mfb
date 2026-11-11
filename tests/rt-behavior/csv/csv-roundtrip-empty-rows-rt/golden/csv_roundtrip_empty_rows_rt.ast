@@ -1,0 +1,140 @@
+{
+  "project": "csv_roundtrip_empty_rows_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "csv", "line": 6 },
+    { "module": "fs", "line": 7 },
+    { "module": "io", "line": 8 },
+    { "module": "strings", "line": 9 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "row",
+      "line": 11,
+      "params": [
+      { "name": "cells", "type": "List OF String", "default": null, "line": 11 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "(" }, "line": 12 },
+      { "kind": "binding", "mutable": true, "name": "first", "type": "Boolean", "value": { "kind": "boolean", "value": true }, "line": 13 },
+      {
+        "kind": "forEach",
+        "name": "cell",
+        "iterable": { "kind": "identifier", "value": "cells" },
+        "line": 14,
+        "body": [
+        {
+          "kind": "if",
+          "condition": { "kind": "identifier", "value": "first" },
+          "line": 15,
+          "then": [
+          { "kind": "assignment", "name": "first", "value": { "kind": "boolean", "value": false }, "line": 16 }
+          ],
+          "else": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "," } }, "line": 18 }
+          ]
+        },
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "'" } }, "right": { "kind": "identifier", "value": "cell" } }, "right": { "kind": "string", "value": "'" } }, "line": 20 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": ")" } }, "line": 22 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "grid",
+      "line": 25,
+      "params": [
+      { "name": "rows", "type": "List OF List OF String", "default": null, "line": 25 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "[" }, "line": 26 },
+      {
+        "kind": "forEach",
+        "name": "r",
+        "iterable": { "kind": "identifier", "value": "rows" },
+        "line": 27,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "call", "callee": "row", "arguments": [{ "kind": "identifier", "value": "r" }] } }, "line": 28 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "]" } }, "line": 30 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "shown",
+      "line": 33,
+      "params": [
+      { "name": "text", "type": "String", "default": null, "line": 33 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "strings.replace", "arguments": [{ "kind": "identifier", "value": "text" }, { "kind": "string", "value": "\n" }, { "kind": "string", "value": "\\n" }] }, "line": 34 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "trip",
+      "line": 37,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 37 },
+      { "name": "x", "type": "List OF List OF String", "default": null, "line": 37 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "callee": "csv.stringify", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "grid", "arguments": [{ "kind": "identifier", "value": "x" }] } }, "right": { "kind": "string", "value": " -> \"" } }, "right": { "kind": "call", "callee": "shown", "arguments": [{ "kind": "identifier", "value": "text" }] } }, "right": { "kind": "string", "value": "\" -> " } }, "right": { "kind": "call", "callee": "grid", "arguments": [{ "kind": "call", "callee": "csv.parse", "arguments": [{ "kind": "identifier", "value": "text" }] }] } }] }, "line": 39 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 42,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "lone-empty-last" }, { "kind": "list", "values": [{ "kind": "list", "values": [{ "kind": "string", "value": "a" }] }, { "kind": "list", "values": [{ "kind": "string", "value": "" }] }] }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "lone-empty-only" }, { "kind": "list", "values": [{ "kind": "list", "values": [{ "kind": "string", "value": "" }] }] }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "lone-empty-first" }, { "kind": "list", "values": [{ "kind": "list", "values": [{ "kind": "string", "value": "" }] }, { "kind": "list", "values": [{ "kind": "string", "value": "a" }] }] }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "zero-cell-middle" }, { "kind": "list", "values": [{ "kind": "list", "values": [{ "kind": "string", "value": "a" }] }, { "kind": "list", "values": [] }, { "kind": "list", "values": [{ "kind": "string", "value": "b" }] }] }] }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "two-empty-cells" }, { "kind": "list", "values": [{ "kind": "list", "values": [{ "kind": "string", "value": "" }, { "kind": "string", "value": "" }] }] }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "empty-grid" }, { "kind": "list", "values": [] }] }, "line": 48 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "zero-cell-ends" }, { "kind": "list", "values": [{ "kind": "list", "values": [] }, { "kind": "list", "values": [{ "kind": "string", "value": "a" }] }, { "kind": "list", "values": [] }] }] }, "line": 49 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "trip", "arguments": [{ "kind": "string", "value": "zero-cell-only" }, { "kind": "list", "values": [{ "kind": "list", "values": [] }] }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "parse trims: " }, "right": { "kind": "call", "callee": "grid", "arguments": [{ "kind": "call", "callee": "csv.parse", "arguments": [{ "kind": "string", "value": "\n\na,b\n\n" }] }] } }] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "parse keeps interior: " }, "right": { "kind": "call", "callee": "grid", "arguments": [{ "kind": "call", "callee": "csv.parse", "arguments": [{ "kind": "string", "value": "a\n\n\nb" }] }] } }] }, "line": 52 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": "fs.File", "value": { "kind": "call", "callee": "fs.openData", "arguments": [{ "kind": "string", "value": "\na\n\nb\n\n" }, { "kind": "string", "value": "r" }] }, "line": 53 },
+      { "kind": "binding", "mutable": true, "name": "records", "type": "String", "value": { "kind": "string", "value": "" }, "line": 54 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "unary", "operator": "NOT", "operand": { "kind": "call", "callee": "fs.eof", "arguments": [{ "kind": "identifier", "value": "f" }] } },
+        "line": 55,
+        "body": [
+        { "kind": "assignment", "name": "records", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "records" }, "right": { "kind": "call", "callee": "row", "arguments": [{ "kind": "call", "callee": "csv.readRow", "arguments": [{ "kind": "identifier", "value": "f" }] }] } }, "line": 56 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "readRow: " }, "right": { "kind": "identifier", "value": "records" } }] }, "line": 58 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -25,6 +25,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+#[path = "rt_canvas_metal/coverage_fallback.rs"]
+mod coverage_fallback;
 #[path = "rt_canvas_metal/group_merge.rs"]
 mod group_merge;
 #[path = "rt_canvas_metal/scenes_and_passes.rs"]

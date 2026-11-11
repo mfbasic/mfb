@@ -240,6 +240,8 @@ primary        = literal | ident | qualifiedIdent | lambda
                | enumMember | listLit | setLit | mapLit
                | "(" expr ")" ;
 literal        = integer | decimal | string | scalar | "TRUE" | "FALSE" | "NOTHING" ;
+                 (* an integer or decimal token may end in one type suffix, §2.1:
+                    f F m M on either, b B (Byte) on a decimal integer only *)
 scalar         = "`" ( scalarChar | escape ) "`" ; (* one Unicode scalar; §2.3 *)
 
 qualifiedIdent = ident "::" ident ;         (* package::identifier only *)

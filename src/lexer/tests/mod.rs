@@ -439,6 +439,13 @@ fn type_suffixes_are_kept_in_the_token() {
         ("2M", "2M"),
         ("1.25m", "1.25m"),
         ("1.25M", "1.25M"),
+        // `b`/`B` (Byte) are kept the same way; `0b`/`0B` with no binary digit
+        // after it is the decimal `0` with the suffix.
+        ("3b", "3b"),
+        ("255B", "255B"),
+        ("1_0b", "10b"),
+        ("0b", "0b"),
+        ("0B", "0B"),
     ] {
         let tokens = lex(Path::new("main.mfb"), &format!("{source}\n")).expect("lex source");
         assert_eq!(
@@ -459,6 +466,28 @@ fn type_suffixes_are_kept_in_the_token() {
         tokens[1].kind,
         TokenKind::Identifier("motorcar".to_string())
     );
+}
+
+#[test]
+fn byte_suffix_is_decimal_and_whole_only() {
+    // After `0x` a `b`/`B` is a hex digit, never the suffix.
+    let tokens = lex(Path::new("main.mfb"), "0x1b\n").expect("lex source");
+    assert_eq!(tokens[0].kind, TokenKind::Number("27".to_string()));
+    // `0b1` is still the binary prefix.
+    let tokens = lex(Path::new("main.mfb"), "0b1\n").expect("lex source");
+    assert_eq!(tokens[0].kind, TokenKind::Number("1".to_string()));
+    // `1bar` is `1` then an identifier.
+    let tokens = lex(Path::new("main.mfb"), "1bar\n").expect("lex source");
+    assert_eq!(tokens[0].kind, TokenKind::Number("1".to_string()));
+    assert_eq!(tokens[1].kind, TokenKind::Identifier("bar".to_string()));
+    // A radix literal followed by `b`, and a fraction or exponent before it,
+    // are malformed.
+    for source in ["0b1010b\n", "0o7b\n", "1.5b\n", "1e2b\n", "1.5B\n"] {
+        assert!(
+            lex(Path::new("main.mfb"), source).is_err(),
+            "expected lex error for {source:?}"
+        );
+    }
 }
 
 #[test]

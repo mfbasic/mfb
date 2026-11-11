@@ -16,7 +16,7 @@ r#"' bug-506 / OS-55: TRUE if `s` carries a byte that may not appear in a header
 ' (the request-side sweep, where the method and names are tokens).
 FUNC __http_hasFieldControlBytes(s AS String) AS Boolean
   FOR EACH b IN strings::toBytes(s)
-    LET v AS Integer = toInt(b)
+    LET v AS Integer = toInteger(b)
     IF (v < 32 AND v <> 9) OR v = 127 THEN
       RETURN TRUE
     END IF

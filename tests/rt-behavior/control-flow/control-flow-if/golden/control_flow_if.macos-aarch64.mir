@@ -519,7 +519,7 @@
     { "op": "str_u64", "src": "%v205", "base": "sp", "offset": "0" },
     { "op": "ldr_u64", "dst": "%v215", "base": "sp", "offset": "0" },
     { "op": "str_u64", "src": "%v215", "base": "sp", "offset": "200" },
-    { "op": "mov_imm", "dst": "%v212", "type": "Byte", "value": "2" },
+    { "op": "mov_imm", "dst": "%v212", "type": "Integer", "value": "2" },
     { "op": "str_u64", "src": "%v212", "base": "sp", "offset": "208" },
     { "op": "ldr_u64", "dst": "%v216", "base": "sp", "offset": "200" },
     { "op": "mov", "dst": "%argC0", "src": "%v216" },

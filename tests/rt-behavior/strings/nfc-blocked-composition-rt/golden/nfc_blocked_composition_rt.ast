@@ -40,7 +40,7 @@
         "iterable": { "kind": "call", "callee": "strings.toScalars", "arguments": [{ "kind": "identifier", "value": "s" }] },
         "line": 13,
         "body": [
-        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "c" }] }] } }, "line": 14 }
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "c" }] }] } }, "line": 14 }
         ]
       },
       { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 16 }

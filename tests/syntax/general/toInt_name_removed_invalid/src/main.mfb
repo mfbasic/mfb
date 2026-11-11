@@ -1,0 +1,11 @@
+' bug-1109: the general Integer conversion is `toInteger`. The old spelling
+' `toInt` is not a builtin at all -- no alias, no deprecation -- so each call
+' below is an unknown identifier, exactly like any other undeclared name.
+IMPORT io
+
+FUNC main AS Integer
+  io::print(toString(toInt("42")))
+  io::print(toString(toInt("ff", 16)))
+  io::print(toString(toInt(1.9)))
+  RETURN 0
+END FUNC

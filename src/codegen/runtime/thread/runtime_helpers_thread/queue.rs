@@ -2,6 +2,7 @@
 //! live in `runtime/thread/runtime_helpers_thread/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::route_timeout;
 
 pub(crate) fn thread_queue_write_helper(
     symbol: &str,
@@ -57,16 +58,14 @@ pub(crate) fn thread_queue_write_helper(
         abi::store_u64(abi::c_arg(2), abi::stack_pointer(), TIMEOUT_OFFSET),
         abi::store_u64(abi::c_arg(3), abi::stack_pointer(), COPY_OFFSET),
         abi::store_u64(abi::c_arg(4), abi::stack_pointer(), DROP_OFFSET),
-        // plan-73-A: a non-negative `timeoutMs` is a real timeout (0 = one immediate
-        // attempt, N = wait N ms). The unbounded sentinel (i64::MIN) is the omit=block
-        // form and is accepted; any OTHER negative value is `ErrInvalidArgument`.
-        abi::compare_immediate(abi::c_arg(2), "0"),
-        abi::branch_ge(&timeout_ok),
-        abi::move_immediate(&r.v9, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(2), &r.v9),
-        abi::branch_ne(&invalid),
-        abi::label(&timeout_ok),
     ]);
+    // plan-73-A: a non-negative `timeoutMs` is a real timeout (0 = one immediate
+    // attempt, N = wait N ms). The unbounded sentinel (i64::MIN) is the omit=block
+    // form and is accepted (the wait below tells it apart); any OTHER negative value
+    // is `ErrInvalidArgument`.
+    ctx.instructions
+        .extend(route_timeout(abi::c_arg(2), r.v9, &timeout_ok, &invalid));
+    ctx.instructions.push(abi::label(&timeout_ok));
     if !parent_send {
         // Re-establish the current-thread register `x20` from the worker's own control
         // block (`x0`, read through its view) rather than asserting equality; see
@@ -335,16 +334,12 @@ pub(crate) fn thread_queue_read_helper(
             .push(abi::move_register(abi::CURRENT_THREAD, abi::c_arg(0)));
     }
     // bug-181: the no-arg overload passes the block sentinel (i64::MIN) to wait
-    // indefinitely; a non-negative `timeoutMs` is a real timeout (0 = poll, N = wait N
-    // ms). Any other negative value is rejected with `ErrInvalidArgument`.
-    ctx.instructions.extend([
-        abi::compare_immediate(abi::c_arg(1), "0"),
-        abi::branch_ge(&timeout_ok),
-        abi::move_immediate(&r.v9, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(1), &r.v9),
-        abi::branch_ne(&invalid),
-        abi::label(&timeout_ok),
-    ]);
+    // indefinitely (the wait below tells it apart); a non-negative `timeoutMs` is a
+    // real timeout (0 = poll, N = wait N ms). Any other negative value is rejected
+    // with `ErrInvalidArgument`.
+    ctx.instructions
+        .extend(route_timeout(abi::c_arg(1), r.v9, &timeout_ok, &invalid));
+    ctx.instructions.push(abi::label(&timeout_ok));
     emit_thread_deadline(&mut ctx, r, TIMEOUT_OFFSET, TIMESPEC_OFFSET)?;
     emit_block_lock(&mut ctx, HANDLE_OFFSET)?;
     // plan-156-A: drop the block-arena message the PREVIOUS read handed out (bug-646's

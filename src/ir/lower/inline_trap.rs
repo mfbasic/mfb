@@ -230,7 +230,7 @@ pub(super) fn lower_inline_trap(
         // was `toString(<bytes>)`, then the one fallible `toString`: answering by
         // name left it a plain `Call` whenever the scrutinee also hoisted, and the
         // raise walked straight past the handler. (Since bug-807 every `toString`
-        // is fallible by name; `replace` and `toInt` still turn on the overload.)
+        // is fallible by name; `replace` and `toInteger` still turn on the overload.)
         IrValue::Call { target, args, .. } if root_is_runtime_call => {
             !chain_can_fail
                 || context.fallible.call_is_fallible(

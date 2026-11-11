@@ -87,7 +87,7 @@ END FUNC
 /// readable, instead of spelling it in loads and compares.
 #[rustfmt::skip]
 const LOAD_FONT: &str =
-r#"FUNC __canvas_loadFont(path AS String) AS canvas::Font
+r#"FUNC __canvas_loadFont(path AS String) AS RES canvas::Font
   LET bytes AS List OF Byte = fs::readBytes(path)
   MUT dir AS Integer = 0
   IF __canvas_isCollection(bytes) THEN
@@ -102,7 +102,7 @@ r#"FUNC __canvas_loadFont(path AS String) AS canvas::Font
   RETURN __canvas_loadFontBytes(path, bytes, dir)
 END FUNC
 
-FUNC __canvas_loadFontBytes(path AS String, bytes AS List OF Byte, dir AS Integer) AS canvas::Font
+FUNC __canvas_loadFontBytes(path AS String, bytes AS List OF Byte, dir AS Integer) AS RES canvas::Font
   LET face AS List OF Byte = __canvas_extractFace(path, bytes, dir)
   IF NOT __canvas_isTrueType(face) THEN
     ' 77050022 is errorCode.ErrBadFontFile. The literal rather than the name because
@@ -143,7 +143,7 @@ END FUNC"#;
 /// a perfectly good font, it is the face that is missing, and the fix is a different name.
 #[rustfmt::skip]
 const LOAD_FONT_NAMED: &str =
-r#"FUNC __canvas_loadFontNamed(path AS String, face AS String) AS canvas::Font
+r#"FUNC __canvas_loadFontNamed(path AS String, face AS String) AS RES canvas::Font
   LET bytes AS List OF Byte = fs::readBytes(path)
   LET faces AS List OF Integer = __canvas_sfntFaces(bytes)
   FOR EACH nameId IN [6, 4]
@@ -271,10 +271,10 @@ r#"FUNC __canvas_isTrueType(bytes AS List OF Byte) AS Boolean
   IF len(bytes) < 12 THEN
     RETURN FALSE
   END IF
-  LET b0 AS Integer = toInt(collections::getOr(bytes, 0, toByte(0)))
-  LET b1 AS Integer = toInt(collections::getOr(bytes, 1, toByte(0)))
-  LET b2 AS Integer = toInt(collections::getOr(bytes, 2, toByte(0)))
-  LET b3 AS Integer = toInt(collections::getOr(bytes, 3, toByte(0)))
+  LET b0 AS Integer = toInteger(collections::getOr(bytes, 0, toByte(0)))
+  LET b1 AS Integer = toInteger(collections::getOr(bytes, 1, toByte(0)))
+  LET b2 AS Integer = toInteger(collections::getOr(bytes, 2, toByte(0)))
+  LET b3 AS Integer = toInteger(collections::getOr(bytes, 3, toByte(0)))
   IF b0 = 0 AND b1 = 1 AND b2 = 0 AND b3 = 0 THEN
     RETURN TRUE
   END IF

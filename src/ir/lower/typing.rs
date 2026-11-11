@@ -3,6 +3,43 @@
 
 use super::*;
 
+/// What the operands of `&` are, decided from both of them (bug-887).
+///
+/// `&` concatenates two Strings or two AttributedStrings, and nothing else mixes
+/// (`mfb spec stdlib astrings`). An operand whose type is not known (`None`, or
+/// `Unknown`) stands for either kind, so it never turns a valid program into a
+/// mix. The lowering's result type, its routing of two AttributedStrings to the
+/// `__astrings_concat` body, and the verifier's operand check all ask this.
+///
+/// NB `AttributedString` is a NOMINAL, not the `ParameterType::AttributeString`
+/// variant — that variant renders `"AttributeString"` (no `d`), a spelling the
+/// language never uses here, so the test is the named type [`attributed_string_type`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ir) enum ConcatOperands {
+    /// Two Strings (or unknowns): a `String` concatenation.
+    Strings,
+    /// Two AttributedStrings, or one and an unknown: an `AttributedString` one.
+    AttributedStrings,
+    /// Anything else, e.g. `AttributedString & String` or `String & Integer`.
+    Mixed,
+}
+
+pub(in crate::ir) fn concat_operands(
+    left: Option<&ParameterType>,
+    right: Option<&ParameterType>,
+) -> ConcatOperands {
+    let attributed = attributed_string_type();
+    let unknown = |t: Option<&ParameterType>| matches!(t, None | Some(ParameterType::Unknown));
+    let is = |t: Option<&ParameterType>, kind: &ParameterType| unknown(t) || t == Some(kind);
+    if is(left, &ParameterType::String) && is(right, &ParameterType::String) {
+        ConcatOperands::Strings
+    } else if is(left, &attributed) && is(right, &attributed) {
+        ConcatOperands::AttributedStrings
+    } else {
+        ConcatOperands::Mixed
+    }
+}
+
 pub(super) fn function_returns(hir: &HirProject) -> HashMap<String, ParameterType> {
     let mut returns = HashMap::new();
     // Native LINK function return types, keyed `alias.func`, so callers like
@@ -254,12 +291,7 @@ pub(in crate::ir) fn expression_type(
 ) -> Option<ParameterType> {
     match expression {
         HirExpression::String(_) => Some(ParameterType::String),
-        HirExpression::Number(value) => Some(match numeric::classify_literal(value).1 {
-            numeric::LiteralType::Integer => ParameterType::Integer,
-            numeric::LiteralType::Float => ParameterType::Float,
-            numeric::LiteralType::Fixed => ParameterType::Fixed,
-            numeric::LiteralType::Money => ParameterType::Money,
-        }),
+        HirExpression::Number(value) => Some(numeric::classify_literal(value).1.parameter_type()),
         HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
         HirExpression::Boolean(_) => Some(ParameterType::Boolean),
         HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),
@@ -371,7 +403,7 @@ pub(in crate::ir) fn expression_type(
                     .map(|argument| expression_type(argument, locals, context))
                     .collect::<Option<Vec<_>>>()?;
                 // plan-140-B: with the type index as the enum oracle, so
-                // `toInt(<enum>)` types as `Integer`.
+                // `toInteger(<enum>)` types as `Integer`.
                 let resolved = builtins::resolve_call_return_type_with_kinds(
                     &canonical_callee,
                     &arg_types,
@@ -541,18 +573,18 @@ pub(in crate::ir) fn expression_type(
                 return Some(ParameterType::Boolean);
             }
             if *operator == BinaryOp::Concat {
-                // plan-89-D: `AttributedString & AttributedString` yields an
-                // AttributedString (both operands attributed); otherwise String.
-                //
-                // NB `AttributedString` is a NOMINAL, not the `ParameterType::
-                // AttributeString` variant — that variant renders
-                // `"AttributeString"` (no `d`), a different spelling the language
-                // never uses here, so `parse("AttributedString")` yields
-                // `Named("AttributedString")` and the comparison must too.
-                if expression_type(left, locals, context) == Some(attributed_string_type()) {
-                    return Some(attributed_string_type());
-                }
-                return Some(ParameterType::String);
+                // plan-89-D / bug-887: what `&` yields is decided from BOTH operands,
+                // in [`concat_operands`]. A mix is typed `String` here, so it lowers
+                // to a plain `&` the verifier reports, located, through the same
+                // function — never to the `__astrings_concat` call. (Typing it
+                // unknown instead lets the AST checker report every use of the
+                // binding it initializes before the `&` itself is reported.)
+                let left = expression_type(left, locals, context);
+                let right = expression_type(right, locals, context);
+                return Some(match concat_operands(left.as_ref(), right.as_ref()) {
+                    ConcatOperands::AttributedStrings => attributed_string_type(),
+                    ConcatOperands::Strings | ConcatOperands::Mixed => ParameterType::String,
+                });
             }
             let left = expression_type(left, locals, context)?;
             let right = expression_type(right, locals, context)?;
@@ -679,7 +711,7 @@ pub(super) fn canonical_import_type(
 /// Square[2.0])` and `append(shapes, squares)` both type `List OF Shape`.
 ///
 /// A literal argument the selection only accepts re-typed to its slot
-/// (`append(bytes, 7)`, see [`literal_retyped_argument_types`]) types the call
+/// (`append(fixeds, 7)`, see [`literal_retyped_argument_types`]) types the call
 /// under that re-typing, the types its arguments lower as.
 fn generic_builtin_call_type(
     canonical_callee: &str,

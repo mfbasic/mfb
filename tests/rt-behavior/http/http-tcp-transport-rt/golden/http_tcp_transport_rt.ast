@@ -4,64 +4,267 @@
   {
     "path": "src/main.mfb",
     "imports": [
-    { "module": "http", "line": 17 },
-    { "module": "net", "line": 18 },
-    { "module": "tcp", "line": 19 },
-    { "module": "io", "line": 20 }
+    { "module": "datetime", "line": 25 },
+    { "module": "errorCode", "line": 26 },
+    { "module": "fs", "line": 27 },
+    { "module": "http", "line": 28 },
+    { "module": "net", "line": 29 },
+    { "module": "os", "line": 30 },
+    { "module": "process", "line": 31 },
+    { "module": "strings", "line": 32 },
+    { "module": "tcp", "line": 33 },
+    { "module": "thread", "line": 34 },
+    { "module": "tls", "line": 35 },
+    { "module": "io", "line": 36 }
     ],
     "items": [
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "CLIENT_PATH", "type": "String", "value": { "kind": "string", "value": "/bug1304" }, "line": 38 },
     {
       "kind": "func",
       "visibility": "public",
       "isolated": false,
-      "name": "main",
-      "line": 22,
+      "name": "identity",
+      "line": 43,
       "params": [
       ],
-      "returnType": "Integer",
+      "returnType": "String",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "plain", "type": "http.Response", "value": { "kind": "call", "callee": "http.read", "arguments": [{ "kind": "call", "callee": "net.toUrl", "arguments": [{ "kind": "string", "value": "http://example.com/" }] }] }, "line": 23 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "plain status=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "plain" }, "member": "status" }] } }] }, "line": 24 },
-      { "kind": "binding", "mutable": false, "name": "secure", "type": "http.Response", "value": { "kind": "call", "callee": "http.read", "arguments": [{ "kind": "call", "callee": "net.toUrl", "arguments": [{ "kind": "string", "value": "https://example.com/" }] }] }, "line": 25 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls status=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "secure" }, "member": "status" }] } }] }, "line": 26 },
-      { "kind": "binding", "mutable": false, "resource": true, "state": "http.PendingState", "name": "s", "type": "http.Stream", "value": { "kind": "call", "callee": "http.startRead", "arguments": [{ "kind": "call", "callee": "net.toUrl", "arguments": [{ "kind": "string", "value": "http://example.com/" }] }] }, "line": 28 },
-      { "kind": "binding", "mutable": true, "name": "spins", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 29 },
+      { "kind": "binding", "mutable": false, "name": "dir", "type": "String", "value": { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "mfb_httptransport_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "os.pid", "arguments": [] }] } }] }] }, "line": 44 },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "fs.directoryExists", "arguments": [{ "kind": "identifier", "value": "dir" }] }, "right": { "kind": "boolean", "value": false } },
+        "line": 45,
+        "then": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "fs.createDirectory", "arguments": [{ "kind": "identifier", "value": "dir" }] }, "line": 46 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "gen", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "openssl" }, { "kind": "string", "value": "req" }, { "kind": "string", "value": "-x509" }, { "kind": "string", "value": "-newkey" }, { "kind": "string", "value": "rsa:2048" }, { "kind": "string", "value": "-nodes" }, { "kind": "string", "value": "-days" }, { "kind": "string", "value": "397" }, { "kind": "string", "value": "-subj" }, { "kind": "string", "value": "/CN=localhost" }, { "kind": "string", "value": "-addext" }, { "kind": "string", "value": "subjectAltName=DNS:localhost,IP:127.0.0.1" }, { "kind": "string", "value": "-addext" }, { "kind": "string", "value": "extendedKeyUsage=serverAuth" }, { "kind": "string", "value": "-keyout" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "key.pem" }] }] }, { "kind": "string", "value": "-out" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "cert.pem" }] }] }] }] }, "line": 48 },
+      { "kind": "binding", "mutable": false, "name": "rc", "type": "Integer", "value": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "gen" }] }, "line": 49 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "dir" }, "line": 50 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "answerPlain",
+      "line": 56,
+      "params": [
+      { "name": "server", "type": "tcp.Listener", "default": null, "line": 56 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "tcp.accept", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 57 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.setReadTimeout", "arguments": [{ "kind": "identifier", "value": "conn" }, { "kind": "number", "value": "5000" }] }, "line": 58 },
+      { "kind": "binding", "mutable": true, "name": "head", "type": "String", "value": { "kind": "string", "value": "" }, "line": 59 },
       {
         "kind": "while",
         "loop": "while",
-        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "http.done", "arguments": [{ "kind": "identifier", "value": "s" }] }, "right": { "kind": "boolean", "value": false } },
-        "line": 30,
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "strings.contains", "arguments": [{ "kind": "identifier", "value": "head" }, { "kind": "string", "value": "\r\n\r\n" }] }, "right": { "kind": "boolean", "value": false } },
+        "line": 60,
+        "body": [
+        { "kind": "assignment", "name": "head", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "head" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "tcp.read", "arguments": [{ "kind": "identifier", "value": "conn" }, { "kind": "number", "value": "4096" }] }] } }, "line": 61 }
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "strings.startsWith", "arguments": [{ "kind": "identifier", "value": "head" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "GET " }, "right": { "kind": "identifier", "value": "CLIENT_PATH" } }, "right": { "kind": "string", "value": " " } }] }, "right": { "kind": "boolean", "value": false } },
+        "line": 63,
+        "then": [
+        { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 64 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.write", "arguments": [{ "kind": "identifier", "value": "conn" }, { "kind": "string", "value": "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok" }] }, "line": 66 },
+      { "kind": "return", "value": { "kind": "boolean", "value": true }, "line": 67 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 68,
+      "body": [
+      { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 69 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "servePlain",
+      "line": 74,
+      "params": [
+      { "name": "w", "type": "ThreadWorker OF Integer TO Integer", "default": null, "line": 74 },
+      { "name": "count", "type": "Integer", "default": null, "line": 74 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": null, "value": { "kind": "call", "callee": "tcp.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 75 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "thread.send", "arguments": [{ "kind": "identifier", "value": "w" }, { "kind": "memberAccess", "target": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "member": "port" }] }, "line": 76 },
+      { "kind": "binding", "mutable": true, "name": "served", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 77 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "served" }, "right": { "kind": "identifier", "value": "count" } },
+        "line": 78,
         "body": [
         {
           "kind": "if",
-          "condition": { "kind": "call", "callee": "http.ready", "arguments": [{ "kind": "identifier", "value": "s" }] },
-          "line": 31,
+          "condition": { "kind": "call", "callee": "answerPlain", "arguments": [{ "kind": "identifier", "value": "server" }] },
+          "line": 79,
           "then": [
-          { "kind": "expression", "expression": { "kind": "call", "callee": "http.pump", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 32 }
-          ],
-          "else": [
-          ]
-        },
-        { "kind": "assignment", "name": "spins", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "spins" }, "right": { "kind": "number", "value": "1" } }, "line": 34 },
-        {
-          "kind": "if",
-          "condition": { "kind": "binary", "operator": ">", "left": { "kind": "identifier", "value": "spins" }, "right": { "kind": "number", "value": "100000" } },
-          "line": 35,
-          "then": [
-          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "spun out" }] }, "line": 36 },
-          { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 37 }
+          { "kind": "assignment", "name": "served", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "served" }, "right": { "kind": "number", "value": "1" } }, "line": 80 }
           ],
           "else": [
           ]
         }
         ]
       },
-      { "kind": "binding", "mutable": false, "name": "async", "type": "http.Response", "value": { "kind": "call", "callee": "http.finish", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 40 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "async status=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "async" }, "member": "status" }] } }] }, "line": 41 },
-      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": "tcp.Listener", "value": { "kind": "call", "callee": "http.server", "arguments": [{ "kind": "number", "value": "0" }, { "kind": "string", "value": "127.0.0.1" }] }, "line": 44 },
-      { "kind": "binding", "mutable": false, "name": "bound", "type": "net.Address", "value": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 45 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "bound=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "bound" }, "member": "port" }, "right": { "kind": "number", "value": "0" } }] } }] }, "line": 46 },
-      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 47 }
+      { "kind": "return", "value": { "kind": "identifier", "value": "served" }, "line": 83 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "acceptOnce",
+      "line": 88,
+      "params": [
+      { "name": "server", "type": "tls.Listener", "default": null, "line": 88 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "tls.accept", "arguments": [{ "kind": "identifier", "value": "server" }, { "kind": "number", "value": "10000" }] }, "line": 89 },
+      { "kind": "return", "value": { "kind": "boolean", "value": true }, "line": 90 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 91,
+      "body": [
+      { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 92 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "serveTls",
+      "line": 97,
+      "params": [
+      { "name": "w", "type": "ThreadWorker OF Integer TO Boolean", "default": null, "line": 97 },
+      { "name": "dir", "type": "String", "default": null, "line": 97 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": null, "value": { "kind": "call", "callee": "tls.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "cert.pem" }] }] }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "key.pem" }] }] }] }, "line": 98 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "thread.send", "arguments": [{ "kind": "identifier", "value": "w" }, { "kind": "memberAccess", "target": { "kind": "call", "callee": "tls.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "member": "port" }] }, "line": 99 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "boolean", "value": true },
+        "line": 100,
+        "body": [
+        { "kind": "binding", "mutable": false, "name": "accepted", "type": "Boolean", "value": { "kind": "call", "callee": "acceptOnce", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 101 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "boolean", "value": true }, "line": 103 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "url",
+      "line": 106,
+      "params": [
+      { "name": "scheme", "type": "String", "default": null, "line": 106 },
+      { "name": "port", "type": "Integer", "default": null, "line": 106 }
+      ],
+      "returnType": "net.Url",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "net.toUrl", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "scheme" }, "right": { "kind": "string", "value": "://127.0.0.1:" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "port" }] } }, "right": { "kind": "identifier", "value": "CLIENT_PATH" } }] }, "line": 107 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "secureRefused",
+      "line": 111,
+      "params": [
+      { "name": "port", "type": "Integer", "default": null, "line": 111 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "secure", "type": "http.Response", "value": { "kind": "call", "callee": "http.read", "arguments": [{ "kind": "call", "callee": "url", "arguments": [{ "kind": "string", "value": "https" }, { "kind": "identifier", "value": "port" }] }] }, "line": 112 },
+      { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 113 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 114,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrTlsFailed" } }, "line": 115 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 119,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "plainPeer", "type": "Thread OF Integer TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "servePlain" }, { "kind": "number", "value": "2" }] }, "line": 120 },
+      { "kind": "binding", "mutable": false, "name": "plainPort", "type": "Integer", "value": { "kind": "call", "callee": "thread.receive", "arguments": [{ "kind": "identifier", "value": "plainPeer" }] }, "line": 121 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "tlsPeer", "type": "Thread OF Integer TO Boolean", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "serveTls" }, { "kind": "call", "callee": "identity", "arguments": [] }] }, "line": 122 },
+      { "kind": "binding", "mutable": false, "name": "tlsPort", "type": "Integer", "value": { "kind": "call", "callee": "thread.receive", "arguments": [{ "kind": "identifier", "value": "tlsPeer" }] }, "line": 123 },
+      { "kind": "binding", "mutable": false, "name": "plain", "type": "http.Response", "value": { "kind": "call", "callee": "http.read", "arguments": [{ "kind": "call", "callee": "url", "arguments": [{ "kind": "string", "value": "http" }, { "kind": "identifier", "value": "plainPort" }] }] }, "line": 125 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "plain status=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "plain" }, "member": "status" }] } }] }, "line": 126 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls refused=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "secureRefused", "arguments": [{ "kind": "identifier", "value": "tlsPort" }] }] } }] }, "line": 127 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": "http.PendingState", "name": "s", "type": "http.Stream", "value": { "kind": "call", "callee": "http.startRead", "arguments": [{ "kind": "call", "callee": "url", "arguments": [{ "kind": "string", "value": "http" }, { "kind": "identifier", "value": "plainPort" }] }] }, "line": 129 },
+      { "kind": "binding", "mutable": false, "name": "deadline", "type": "Integer", "value": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "right": { "kind": "number", "value": "20000000000" } }, "line": 130 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "http.done", "arguments": [{ "kind": "identifier", "value": "s" }] }, "right": { "kind": "boolean", "value": false } },
+        "line": 131,
+        "body": [
+        {
+          "kind": "if",
+          "condition": { "kind": "call", "callee": "http.ready", "arguments": [{ "kind": "identifier", "value": "s" }] },
+          "line": 132,
+          "then": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "http.pump", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 133 }
+          ],
+          "else": [
+          ]
+        },
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "right": { "kind": "identifier", "value": "deadline" } },
+          "line": 135,
+          "then": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "no reply within 20 s" }] }, "line": 136 },
+          { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 137 }
+          ],
+          "else": [
+          ]
+        }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "async", "type": "http.Response", "value": { "kind": "call", "callee": "http.finish", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 140 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "async status=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "async" }, "member": "status" }] } }] }, "line": 141 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "served=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "plainPeer" }] }] } }] }, "line": 142 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": "tcp.Listener", "value": { "kind": "call", "callee": "http.server", "arguments": [{ "kind": "number", "value": "0" }, { "kind": "string", "value": "127.0.0.1" }] }, "line": 145 },
+      { "kind": "binding", "mutable": false, "name": "bound", "type": "net.Address", "value": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 146 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "bound=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "bound" }, "member": "port" }, "right": { "kind": "number", "value": "0" } }] } }] }, "line": 147 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 148 }
       ]
     }
     ]

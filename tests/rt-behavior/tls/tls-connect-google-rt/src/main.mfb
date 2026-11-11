@@ -1,20 +1,73 @@
+' TLS client proof: connect, exchange one request/response, close. Output is
+' reduced to stable booleans so the golden does not depend on response bytes.
+'
+' bug-1304: this fixture used to dial Google Public DNS (8.8.8.8:443, validated
+' against dns.google) and flaked whenever that host was slow. The peer is now a
+' TLS server the fixture starts itself on an OS-chosen loopback port, on its own
+' thread because `tls::connect` returns only after the handshake. Its identity is
+' minted at run time (test-gate.sh needs the `openssl` CLI): a committed
+' certificate expires. The client accepts it with `allowSelfSigned`, which
+' relaxes only the untrusted root; the name `localhost` is still checked and is
+' still sent as the SNI host.
 IMPORT io
 IMPORT strings
 IMPORT encoding
+IMPORT fs
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT thread
 IMPORT tls
 
-' Live-network TLS proof: connect to a stable Google IP. 8.8.8.8 is Google
-' Public DNS's anycast address — permanently allocated, serves HTTPS, and its
-' dns.google certificate includes the bare IP in its subject alternative
-' names. The serverName argument validates the chain against dns.google and
-' sends it as the SNI host. Output is reduced to stable booleans so the
-' golden does not depend on the remote response bytes.
+' Mint a throwaway server identity for `localhost`. `-days 397` and the
+' serverAuth EKU are what macOS requires of any server certificate
+' (`.ai/net-tls.md`). Named with the pid so concurrent runs never share files.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlsconnect_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept the next connection that completes a TLS handshake and sends a request
+' head, and answer it. A port probe from another local process does neither, so
+' it fails here and the peer accepts again rather than serving the probe in
+' place of its client.
+FUNC answerOne(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  MUT request AS String = ""
+  WHILE strings::contains(request, "\r\n\r\n") = FALSE
+    request = request & encoding::utf8Decode(tls::read(conn, 4096))
+  END WHILE
+  tls::write(conn, "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok")
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The peer: send the bound port, then answer the client's one request.
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  WHILE answerOne(server) = FALSE
+  END WHILE
+  RETURN TRUE
+END FUNC
+
 FUNC main AS Integer
-  RES conn = tls::connect("8.8.8.8", 443, 5000, "dns.google")
+  RES peer AS Thread OF Integer TO Boolean = thread::start(servePeer, identity())
+  LET port AS Integer = thread::receive(peer)
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
   io::print("connected=TRUE")
+  ' The local end of a client connection (the `tls::localAddress` man example).
+  io::print("localPort=" & toString(tls::localAddress(conn).port > 0))
   LET crlfBytes AS List OF Byte = [toByte(13), toByte(10)]
   LET crlf AS String = toString(crlfBytes)
-  tls::write(conn, "HEAD / HTTP/1.0" & crlf & "Host: dns.google" & crlf & crlf)
+  tls::write(conn, "HEAD / HTTP/1.0" & crlf & "Host: localhost" & crlf & crlf)
   LET reply AS String = encoding::utf8Decode(tls::read(conn, 4096))
   io::print("httpResponse=" & toString(strings::startsWith(reply, "HTTP/")))
   tls::close(conn)

@@ -1,0 +1,45 @@
+IMPORT io
+IMPORT collections
+
+' A Byte is data, so an untyped Integer literal never becomes one, in any slot
+' (`mfb spec language types`, `Byte`): a parameter, a binding, an assignment, a
+' RETURN, a default, a record field, a WITH update, a list, set or map element, a
+' generic built-in argument and a MATCH pattern each reject `3`, and the detail
+' names the Byte literal to write. The `b`-suffixed spellings below them build.
+TYPE Pixel
+  level AS Byte
+END TYPE
+
+FUNC bump(b AS Byte) AS Byte
+  RETURN b
+END FUNC
+
+FUNC seed() AS Byte
+  RETURN 7
+END FUNC
+
+FUNC dflt(b AS Byte = 9) AS Byte
+  RETURN b
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(toString(bump(4)))
+  LET a AS Byte = 3
+  MUT m AS Byte = 0b
+  m = 255
+  LET p AS Pixel = Pixel[200]
+  LET q AS Pixel = WITH p { level := 17 }
+  LET bytes AS List OF Byte = [104, 0x69]
+  LET seen AS Set OF Byte = Set OF Byte { 1 }
+  LET bag AS Map OF String TO Byte = Map OF String TO Byte { "k" := 5 }
+  LET more AS List OF Byte = collections::append([1b], 33)
+  MATCH m
+    CASE 3
+      io::print("three")
+    CASE ELSE
+      io::print("other")
+  END MATCH
+  LET fine AS Byte = 3b
+  LET fineList AS List OF Byte = [104b, 105b]
+  io::print(toString(a) & toString(p.level) & toString(q.level) & toString(bytes) & toString(more) & toString(collections::get(bag, "k")) & toString(collections::contains(seen, 1b)) & toString(seed()) & toString(dflt()) & toString(fine) & toString(fineList))
+END FUNC

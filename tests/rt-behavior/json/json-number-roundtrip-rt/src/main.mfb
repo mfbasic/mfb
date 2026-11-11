@@ -1,5 +1,5 @@
 ' bug-304: __json_stringifyNumber round-trip-checked only the INTEGER rendering and
-' otherwise fell back to a fixed `toString(value, toByte(9))`. Nine decimal places
+' otherwise fell back to a fixed `toString(value, 9)`. Nine decimal places
 ' cannot represent a general binary64, so significant digits were silently dropped
 ' and json::parse after json::stringify was not the identity on numbers --
 ' 3.141592653589793 came back as 3.141592654.

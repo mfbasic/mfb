@@ -6,7 +6,7 @@ IMPORT math
 ' the ratio/MOD/DIV, comparisons, conversions, toString, money::round with the
 ' rounding-mode switch, and the math:: overloads.
 FUNC main() AS Integer
-  LET p5 AS Byte = 5
+  LET p5 AS Integer = 5
   LET a AS Money = 1.25
   LET b = 2.50m
   LET neg AS Money = -1.25
@@ -39,7 +39,7 @@ FUNC main() AS Integer
   io::print(toString(a <= a))       ' TRUE
 
   ' conversions out of / into Money
-  io::print(toString(toInt(2.99m)))    ' 2
+  io::print(toString(toInteger(2.99m)))    ' 2
   io::print(toString(toFloat(1.25m)))  ' 1.25
   io::print(toString(toByte(2.00m)))   ' 2
   io::print(toString(toFixed(1.25m)))  ' 1.25

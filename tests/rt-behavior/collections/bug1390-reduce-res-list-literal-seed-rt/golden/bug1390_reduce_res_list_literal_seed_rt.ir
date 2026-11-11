@@ -1,0 +1,162 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "bug1390_reduce_res_list_literal_seed_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "bindings": [
+  { "name": "PATH", "line": 16, "visibility": "public", "mutable": false, "type": "String", "value": { "kind": "const", "type": "String", "value": "/tmp/mfb_bug1390_reduce_res_list_literal_seed.txt" } }
+  ],
+  "types": [
+  {
+    "kind": "union",
+    "line": 11,
+    "visibility": "public",
+    "name": "Handle",
+    "includes": [],
+    "variants": [
+    {
+      "name": "fs.File",
+      "line": 12,
+      "fields": [
+      ]
+    },
+    {
+      "name": "tcp.Socket",
+      "line": 13,
+      "fields": [
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "mkH",
+    "line": 18,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Handle",
+    "body": [
+    { "op": "return", "line": 19, "value": { "kind": "unionWrap", "union": "Handle", "member": "fs.File", "value": { "kind": "call", "type": "fs.File", "target": "fs.open", "args": [{ "kind": "global", "name": "PATH" }, { "kind": "const", "type": "String", "value": "read" }] } } }
+    ]
+  },
+  {
+    "name": "pickL",
+    "line": 22,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "acc", "line": 22, "type": "List OF RES Handle", "default": null },
+    { "name": "k", "line": 22, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF RES Handle",
+    "body": [
+    { "op": "return", "line": 23, "value": { "kind": "list", "type": "List OF RES Handle", "values": [{ "kind": "call", "type": "Handle", "target": "mkH", "args": [] }, { "kind": "call", "type": "Handle", "target": "mkH", "args": [] }] } }
+    ]
+  },
+  {
+    "name": "grow",
+    "line": 26,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "acc", "line": 26, "type": "List OF RES Handle", "default": null },
+    { "name": "k", "line": 26, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF RES Handle",
+    "body": [
+    { "op": "return", "line": 27, "value": { "kind": "call", "type": "List OF RES Handle", "target": "collections.append", "args": [{ "kind": "local", "name": "acc" }, { "kind": "call", "type": "Handle", "target": "mkH", "args": [] }] } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 30,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "eval", "line": 31, "value": { "kind": "call", "type": "Nothing", "target": "fs.writeText", "args": [{ "kind": "global", "name": "PATH" }, { "kind": "const", "type": "String", "value": "" }] } },
+    { "op": "bind", "line": 32, "mutable": false, "name": "ks", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "bind", "line": 33, "mutable": false, "name": "direct", "type": "List OF RES Handle", "value": { "kind": "call", "type": "List OF RES Handle", "target": "pickL", "args": [{ "kind": "list", "type": "List OF RES Handle", "values": [{ "kind": "call", "type": "Handle", "target": "mkH", "args": [] }] }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "eval", "line": 34, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "direct " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "direct" }] }] } }] } },
+    { "op": "bind", "line": 35, "mutable": false, "name": "xs", "type": "List OF RES Handle", "value": { "kind": "call", "type": "List OF Handle", "target": "collections.reduce", "args": [{ "kind": "local", "name": "ks" }, { "kind": "list", "type": "List OF RES Handle", "values": [{ "kind": "call", "type": "Handle", "target": "mkH", "args": [] }] }, { "kind": "functionRef", "name": "pickL", "type": "FUNC(List OF RES Handle, Integer) AS List OF RES Handle" }] } },
+    { "op": "eval", "line": 36, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "reduce " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "xs" }] }] } }] } },
+    { "op": "bind", "line": 37, "mutable": false, "name": "ys", "type": "List OF RES Handle", "value": { "kind": "call", "type": "List OF Handle", "target": "collections.reduce", "args": [{ "kind": "local", "name": "ks" }, { "kind": "list", "type": "List OF RES Handle", "values": [{ "kind": "call", "type": "Handle", "target": "mkH", "args": [] }, { "kind": "call", "type": "Handle", "target": "mkH", "args": [] }] }, { "kind": "functionRef", "name": "grow", "type": "FUNC(List OF RES Handle, Integer) AS List OF RES Handle" }] } },
+    { "op": "eval", "line": 38, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "reduce grow " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "ys" }] }] } }] } },
+    { "op": "bind", "line": 39, "mutable": false, "name": "zs", "type": "List OF RES Handle", "value": { "kind": "call", "type": "List OF Handle", "target": "collections.reduceRight", "args": [{ "kind": "local", "name": "ks" }, { "kind": "list", "type": "List OF RES Handle", "values": [{ "kind": "call", "type": "Handle", "target": "mkH", "args": [] }] }, { "kind": "functionRef", "name": "grow", "type": "FUNC(List OF RES Handle, Integer) AS List OF RES Handle" }] } },
+    { "op": "eval", "line": 40, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "reduceRight grow " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "zs" }] }] } }] } },
+    { "op": "return", "line": 41, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

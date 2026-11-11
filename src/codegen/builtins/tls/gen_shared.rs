@@ -20,6 +20,7 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::*;
 use crate::codegen::memory::arena::*;
+use crate::codegen::os::timeout::route_timeout;
 use crate::codegen::string::util::*;
 use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;
@@ -908,11 +909,9 @@ pub(crate) fn lower_tls_poll_list_helper(
         // Timeout → mode: sentinel = infinite (block); <0 = invalid; 0 = one scan,
         // no wait; >0 = ceil(t / SLICE) rounds.
         abi::store_u64(abi::ZERO, abi::stack_pointer(), INFINITE_OFF),
-        abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(1), &v10),
-        abi::branch_eq(&mode_infinite),
-        abi::compare_immediate(abi::c_arg(1), "0"),
-        abi::branch_lt(&invalid),
+    ]);
+    ins.extend(route_timeout(abi::c_arg(1), v10, &mode_infinite, &invalid));
+    ins.extend([
         abi::branch_eq(&mode_zero),
         // rounds = (t + SLICE - 1) / SLICE
         abi::move_immediate(&v10, "Integer", SLICE_MS),

@@ -34,9 +34,10 @@ are first-class function type forms rather than named built-in data types
 The eight core primitives are scalar value types:
 
 - **`Boolean`** — a truth value; the literals are `TRUE` and `FALSE`.
-- **`Byte`** — an unsigned 8-bit integer with range 0 through 255. An `Integer`
-  literal may initialize a `Byte` only when it is statically in range; runtime
-  conversion uses `toByte` and fails on out-of-range values.
+- **`Byte`** — an unsigned 8-bit integer with range 0 through 255, for data.
+  A `Byte` literal carries a `b` suffix (`7b`); a plain number such as `7` is
+  an `Integer` and never becomes a `Byte`. Runtime conversion uses `toByte`
+  and fails on out-of-range values.
 - **`Integer`** — a 64-bit signed integer. Integer arithmetic is checked;
   overflow is an error rather than wraparound.
 - **`Float`** — a 64-bit IEEE floating-point value. MFBASIC guarantees that no
@@ -57,7 +58,7 @@ The eight core primitives are scalar value types:
 - **`Scalar`** — a single 32-bit Unicode scalar value: a code point in
   `U+0000..U+D7FF` or `U+E000..U+10FFFF` (surrogates excluded), written as a single scalar between backticks. It is one scalar,
   not a grapheme cluster. `Scalar` is non-numeric — the arithmetic operators
-  reject it — so code-point math goes through `toInt` and `toScalar`. See
+  reject it — so code-point math goes through `toInteger` and `toScalar`. See
   `mfb man types string`.
 
 `Nothing` is the unit type; its only value is `NOTHING`. A function declared
@@ -241,8 +242,10 @@ A constructor that writes its fields by name may leave some out; each one it lea
 out starts at its default (`0`, `FALSE`, `""`, the first enum member, an empty
 list, map or set), the same value `MUT p AS Point` gives. `Point[x := 5]` is a
 `Point` whose `y` is `0`, and `Point[]` is the all-defaults `Point`. A field with
-no default (a function, a resource handle, a union) must be given. A constructor
-that lists its values in field order, `Point[5, 6]`, still needs all of them.
+no default (a function, a resource handle, a union) must be given. Every name
+must be a field of the record: `Point[x := 5, y := 6, z := 7]` is a compile error
+(`TYPE_UNKNOWN_FIELD`), as reading `p.z` is. A constructor that lists its values
+in field order, `Point[5, 6]`, still needs all of them.
 
 `WITH` builds a changed copy of a record (`mfb man variable`). `RESOURCE … CLOSE BY`
 declares a handle type for a native library binding (`mfb man link`).

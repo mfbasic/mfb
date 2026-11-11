@@ -135,10 +135,10 @@ FUNC __canvas_polylineStops(p AS PolyLine) AS List OF Float
       c = collections::getOr(p.colors, k, p.paint.stroke)
     END IF
     out = collections::append(out, toFloat(k) / segs)
-    out = collections::append(out, toFloat(toInt(c.red)))
-    out = collections::append(out, toFloat(toInt(c.green)))
-    out = collections::append(out, toFloat(toInt(c.blue)))
-    out = collections::append(out, toFloat(__canvas_fadeAlpha(toInt(c.alpha), fade)))
+    out = collections::append(out, toFloat(toInteger(c.red)))
+    out = collections::append(out, toFloat(toInteger(c.green)))
+    out = collections::append(out, toFloat(toInteger(c.blue)))
+    out = collections::append(out, toFloat(__canvas_fadeAlpha(toInteger(c.alpha), fade)))
     k = k + 1
   END WHILE
   RETURN out
@@ -172,10 +172,10 @@ FUNC __canvas_gradientTail(paint AS Paint) AS List OF Float
     END IF
     prev = o
     out = collections::append(out, o)
-    out = collections::append(out, toFloat(toInt(st.color.red)))
-    out = collections::append(out, toFloat(toInt(st.color.green)))
-    out = collections::append(out, toFloat(toInt(st.color.blue)))
-    out = collections::append(out, toFloat(__canvas_fadeAlpha(toInt(st.color.alpha), fade)))
+    out = collections::append(out, toFloat(toInteger(st.color.red)))
+    out = collections::append(out, toFloat(toInteger(st.color.green)))
+    out = collections::append(out, toFloat(toInteger(st.color.blue)))
+    out = collections::append(out, toFloat(__canvas_fadeAlpha(toInteger(st.color.alpha), fade)))
     i = i + 1
   END WHILE
   RETURN out
@@ -252,8 +252,8 @@ FUNC __canvas_textGlyphRun(t AS Text) AS List OF Float
     LET scale AS Float = collections::getOr(scales, collections::getOr(shaped, c * __CANVAS_RUN_STRIDE + __CANVAS_RUN_FONT, 0), 0.0)
     IF scale > 0.0 THEN
       run = collections::append(run, toFloat(collections::getOr(__CANVAS_GLYPH_PINS, c, 0 - 1)))
-      run = collections::append(run, toFloat(toInt(pen + 0.5)))
-      run = collections::append(run, toFloat(toInt(__canvas_textY(t) + 0.5)))
+      run = collections::append(run, toFloat(toInteger(pen + 0.5)))
+      run = collections::append(run, toFloat(toInteger(__canvas_textY(t) + 0.5)))
     END IF
     pen = pen + toFloat(collections::getOr(shaped, c * __CANVAS_RUN_STRIDE + __CANVAS_RUN_ADVANCE, 0)) * scale
     IF t.letterSpacing <> 0.0 AND collections::getOr(shaped, c * __CANVAS_RUN_STRIDE + __CANVAS_RUN_GAP, 0) = 1 THEN

@@ -141,14 +141,14 @@ pub(crate) const ITEM_BAND_TOP: usize = 0;
 pub(crate) const ITEM_BAND_HEIGHT: usize = 4;
 pub(crate) const ITEM_BAND_COUNT: usize = 8;
 pub(crate) const ITEM_BAND_START: usize = 12;
-/// bug-1085: a band header's fifth word, outside its `ivec4`: `F_built`, the norm its
-/// reach was built for, as float32 bits. That is `max(F, sqrt 2)`, `F` the
-/// Frobenius norm of the item's own inverse (0 untransformed) -- the only inverse the
+/// bug-1085: a band header's fifth word, outside its `ivec4`: `N_built`, the norm its
+/// reach was built for, as float32 bits. bug-1103: that is `max(N, 1)`, `N` the
+/// operator norm of the item's own inverse (0 untransformed) -- the only inverse the
 /// builder can know, since a block is built once a pass and may be drawn under several
 /// group matrices -- floored at the identity's norm, so an identity, rotation or
 /// magnifying group keeps the band. The shaders take the band only for a pixel whose
-/// composed norm `N` the reach covers, `0.75 N <= F_built` (the builder adds `2 F_built`
-/// where the five-sample argument needs `1.5 N`), and otherwise walk every edge: only a
+/// composed operator norm `N_pixel` the reach covers, `1.71 N_pixel <= 1.75 N_built`
+/// (`BAND_REACH_PER_NORM`), and otherwise walk every edge: only a
 /// group that shrinks past the floor does.
 ///
 /// The polygon's is `ellipse.x`, an ellipse's rotation cosine, which only an ellipse
@@ -424,6 +424,134 @@ pub(crate) fn emit_item_arc_flags(
         abi::label(done),
     ]
 }
+/// bug-1103: how far a band's reach extends per unit of the norm it is built for, `r =
+/// half + 1 + BAND_REACH_PER_NORM * N_built` (the 1 is the guard), and the factor a pixel's
+/// composed norm is held to before it takes the band: `1.71 * N <= BAND_REACH_PER_NORM *
+/// N_built` (`polygonBand`, `clipBandAt` in both shaders, which spell the literals;
+/// `the_shaders_take_a_band_only_within_the_reach_built` pins them). `N` is the operator norm of an inverse's linear part, the
+/// most shape units half a surface pixel's step can move a sample by, doubled.
+///
+/// The five-sample argument (Metal's `emit_band_index`) needs `r >= half + N + 0.5 g`:
+/// a neighbour sample lies within `N / 2` of the centre, so its nearest edge is within
+/// the centre's distance plus `N`, and past that the coverage must have clamped for any
+/// divisor `g` the shader can take. `g` is the length of the central differences of a
+/// 1-Lipschitz distance, at most the Frobenius norm, which is at most `sqrt 2 * N` (and
+/// the zero-gradient fallback is `N` itself, bug-1090). So `r >= half + (1 + sqrt 2 / 2)
+/// N`, 1.7071 N: 1.75 builds it with room, and 1.71 covers the float32 the shaders
+/// compute `N` in.
+pub(crate) const BAND_REACH_PER_NORM: f64 = 1.75;
+
+/// The band builders' reach and norm (bug-1103), shared by Metal's and Vulkan's
+/// `emit_band_index`: on entry `FP_SCRATCH[1]` is the stroke reach `half`; on exit it is
+/// `half + 1 + BAND_REACH_PER_NORM * N_built`, `FP_SCRATCH[6]` is `N_built` and
+/// `FP_SCRATCH[4]` the minimum band height `2 N_built` (2 untransformed, the height it
+/// always had).
+///
+/// `N_built = max(N, 1)`, `N` the operator norm of the item's own inverse (0
+/// untransformed) -- the only inverse a builder can know, since a block is built once a
+/// pass and drawn under any group matrix -- floored at the identity's, so no group, an
+/// identity, a rotation or a magnifying group keeps the band and only a shrinking group
+/// walks every edge. It was the Frobenius norm floored at `sqrt 2` (bug-1085), which is
+/// up to `sqrt 2` times the operator norm and widened every reach by that much.
+///
+/// `N = (|(a + d, b - c)| + |(a - d, b + c)|) / 2` for the inverse's columns `(a, b)`,
+/// `(c, d)`: the oracle's `__canvas_pixelSpan` and the shaders' `pixelSpan` for the
+/// item's own inverse. The four terms travel as float32 BIT PATTERNS in the header
+/// (`__canvas_float32Bits`), rebuilt here as doubles by hand, sign included: exponent
+/// rebiased by 1023 - 127 = 896, mantissa shifted up 52 - 23 = 29, sign to bit 63. A zero
+/// or subnormal term counts as 0, which the 1-unit guard dwarfs; an infinite or NaN one
+/// leaves for `none` (no bands).
+///
+/// `header` holds the geometry header's address; `prefix` is a fresh label prefix.
+/// No calls; clobbers `SCRATCH[4..=7]` and `FP_SCRATCH` 0, 2, 5 and 7.
+pub(crate) fn emit_band_reach(header: abi::Reg, none: &str, prefix: &str) -> Vec<CodeInstruction> {
+    let s = abi::SCRATCH;
+    let f = abi::FP_SCRATCH;
+    let untransformed = format!("{prefix}_untransformed");
+    let bits = |v: f64| v.to_bits().to_string();
+    let mut out = vec![
+        // r = half + 1 (the guard).
+        abi::move_immediate(s[4], "Integer", &bits(1.0)),
+        abi::float_move_d_from_x(f[2], s[4]),
+        abi::float_add_d(f[1], f[1], f[2]),
+        // N (f6) is 0 untransformed, before the floor below.
+        abi::move_immediate(s[4], "Integer", "0"),
+        abi::signed_convert_to_float_d(f[6], s[4]),
+        abi::load_double(f[5], header, HEADER_HAS_TRANSFORM * 8),
+        abi::float_convert_to_signed_x(s[4], f[5]),
+        abi::compare_immediate(s[4], "0"),
+        abi::branch_eq(&untransformed),
+    ];
+    // One matrix term, as a signed double, into `dst`.
+    let term = |out: &mut Vec<CodeInstruction>, slot: usize, dst: abi::Reg| {
+        let zero = format!("{prefix}_zero_{slot}");
+        let done = format!("{prefix}_term_{slot}");
+        out.extend([
+            abi::load_double(f[7], header, slot * 8),
+            abi::float_convert_to_signed_x(s[4], f[7]),
+            abi::shift_right_immediate(s[5], s[4], 23),
+            abi::move_immediate(s[6], "Integer", "255"),
+            abi::and_registers(s[5], s[5], s[6]),
+            abi::compare_registers(s[5], s[6]),
+            abi::branch_eq(none),
+            abi::compare_immediate(s[5], "0"),
+            abi::branch_eq(&zero),
+            abi::add_immediate(s[5], s[5], 896),
+            abi::shift_left_immediate(s[5], s[5], 52),
+            abi::move_immediate(s[6], "Integer", "8388607"),
+            abi::and_registers(s[7], s[4], s[6]),
+            abi::shift_left_immediate(s[7], s[7], 29),
+            abi::or_registers(s[5], s[5], s[7]),
+            abi::shift_right_immediate(s[7], s[4], 31),
+            abi::shift_left_immediate(s[7], s[7], 63),
+            abi::or_registers(s[5], s[5], s[7]),
+            abi::float_move_d_from_x(dst, s[5]),
+            abi::branch(&done),
+            abi::label(&zero),
+            abi::move_immediate(s[5], "Integer", "0"),
+            abi::float_move_d_from_x(dst, s[5]),
+            abi::label(&done),
+        ]);
+    };
+    // a, d: f5 = a + d, f6 = a - d.
+    term(&mut out, HEADER_TRANSFORM_IA, f[0]);
+    term(&mut out, HEADER_TRANSFORM_ID, f[2]);
+    out.extend([
+        abi::float_add_d(f[5], f[0], f[2]),
+        abi::float_subtract_d(f[6], f[0], f[2]),
+    ]);
+    // b, c: f5 = |(a + d, b - c)|, f6 = |(a - d, b + c)|.
+    term(&mut out, HEADER_TRANSFORM_IB, f[0]);
+    term(&mut out, HEADER_TRANSFORM_IC, f[2]);
+    out.extend([
+        abi::float_subtract_d(f[7], f[0], f[2]),
+        abi::float_multiply_d(f[5], f[5], f[5]),
+        abi::float_multiply_d(f[7], f[7], f[7]),
+        abi::float_add_d(f[5], f[5], f[7]),
+        abi::float_sqrt_d(f[5], f[5]),
+        abi::float_add_d(f[7], f[0], f[2]),
+        abi::float_multiply_d(f[6], f[6], f[6]),
+        abi::float_multiply_d(f[7], f[7], f[7]),
+        abi::float_add_d(f[6], f[6], f[7]),
+        abi::float_sqrt_d(f[6], f[6]),
+        abi::float_add_d(f[6], f[6], f[5]),
+        abi::move_immediate(s[4], "Integer", &bits(0.5)),
+        abi::float_move_d_from_x(f[7], s[4]),
+        abi::float_multiply_d(f[6], f[6], f[7]),
+        abi::label(&untransformed),
+        // N_built = max(N, 1); r += BAND_REACH_PER_NORM N_built; height = 2 N_built.
+        abi::move_immediate(s[4], "Integer", &bits(1.0)),
+        abi::float_move_d_from_x(f[7], s[4]),
+        abi::float_max_d(f[6], f[6], f[7]),
+        abi::move_immediate(s[4], "Integer", &bits(BAND_REACH_PER_NORM)),
+        abi::float_move_d_from_x(f[5], s[4]),
+        abi::float_multiply_d(f[5], f[5], f[6]),
+        abi::float_add_d(f[1], f[1], f[5]),
+        abi::float_add_d(f[4], f[6], f[6]),
+    ]);
+    out
+}
+
 /// `std::f64::consts::SQRT_2` as its IEEE-754 bit pattern, for `float_move_d_from_x`.
 const SQRT_2_F64_BITS: u64 = 0x3FF6_A09E_667F_3BCD;
 
@@ -627,7 +755,7 @@ pub(crate) const HEADER_POLYLINE_LAST: usize = 44;
 /// The header slots holding a picture's pixel-block address, high and low 24 bits.
 ///
 /// Split because every header slot is hashed through `__canvas_hashFloat`, which
-/// scales by 65536 before `toInt` — a whole 48-bit address overflows it. The emitters
+/// scales by 65536 before `toInteger` — a whole 48-bit address overflows it. The emitters
 /// rebuild the address as `hi << PICTURE_SHADOW_SPLIT_BITS | lo`; the block is a
 /// `List OF Byte`, so the texels start `COLLECTION_HEADER_SIZE` bytes in.
 pub(crate) const HEADER_PICTURE_SHADOW_HI: usize = 35;

@@ -12,7 +12,7 @@ tests/syntax/functions/func-nothing-returns-value-invalid/src/main.mfb:11 error[
 tests/syntax/functions/func-nothing-returns-value-invalid/src/main.mfb:15 error[2-203-0041 TYPE_RETURN_MISMATCH]: return value type does not match function success type
                RETURN value has type Error, expected Nothing.
   18 | FUNC returnsCaughtError(s AS String) AS Nothing
-  19 |   LET n = toInt(s) TRAP(e)
+  19 |   LET n = toInteger(s) TRAP(e)
   20 |     RETURN e
      | ^
 tests/syntax/functions/func-nothing-returns-value-invalid/src/main.mfb:20 error[2-203-0041 TYPE_RETURN_MISMATCH]: return value type does not match function success type

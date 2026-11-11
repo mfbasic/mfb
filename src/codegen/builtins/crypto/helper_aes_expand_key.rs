@@ -16,10 +16,10 @@ FUNC __crypto_aesExpandKey(key AS List OF Byte) AS List OF Byte
   MUT rc AS Integer = 0
   WHILE i < 240
     LET t0i AS Integer = i - 4
-    MUT a0 AS Integer = toInt(collections::get(w, t0i))
-    MUT a1 AS Integer = toInt(collections::get(w, t0i + 1))
-    MUT a2 AS Integer = toInt(collections::get(w, t0i + 2))
-    MUT a3 AS Integer = toInt(collections::get(w, t0i + 3))
+    MUT a0 AS Integer = toInteger(collections::get(w, t0i))
+    MUT a1 AS Integer = toInteger(collections::get(w, t0i + 1))
+    MUT a2 AS Integer = toInteger(collections::get(w, t0i + 2))
+    MUT a3 AS Integer = toInteger(collections::get(w, t0i + 3))
     LET pos AS Integer = i / 4
     IF (pos MOD 8) = 0 THEN
       ' RotWord then SubWord then XOR Rcon.
@@ -28,7 +28,7 @@ FUNC __crypto_aesExpandKey(key AS List OF Byte) AS List OF Byte
       a1 = __crypto_aesSub(a2)
       a2 = __crypto_aesSub(a3)
       a3 = __crypto_aesSub(tmp)
-      a0 = bits::bxor(a0, toInt(collections::get(rcon, rc)))
+      a0 = bits::bxor(a0, toInteger(collections::get(rcon, rc)))
       rc = rc + 1
     ELSE
       IF (pos MOD 8) = 4 THEN
@@ -39,10 +39,10 @@ FUNC __crypto_aesExpandKey(key AS List OF Byte) AS List OF Byte
       END IF
     END IF
     LET p0 AS Integer = i - 32
-    w = collections::append(w, toByte(bits::bxor(a0, toInt(collections::get(w, p0)))))
-    w = collections::append(w, toByte(bits::bxor(a1, toInt(collections::get(w, p0 + 1)))))
-    w = collections::append(w, toByte(bits::bxor(a2, toInt(collections::get(w, p0 + 2)))))
-    w = collections::append(w, toByte(bits::bxor(a3, toInt(collections::get(w, p0 + 3)))))
+    w = collections::append(w, toByte(bits::bxor(a0, toInteger(collections::get(w, p0)))))
+    w = collections::append(w, toByte(bits::bxor(a1, toInteger(collections::get(w, p0 + 1)))))
+    w = collections::append(w, toByte(bits::bxor(a2, toInteger(collections::get(w, p0 + 2)))))
+    w = collections::append(w, toByte(bits::bxor(a3, toInteger(collections::get(w, p0 + 3)))))
     i = i + 4
   END WHILE
   RETURN w

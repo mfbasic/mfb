@@ -138,13 +138,13 @@ FUNC main() AS Integer
   MUT size AS Integer = 20000
   MUT threads AS Boolean = FALSE
   IF len(args) >= 1 THEN
-    rounds = toInt(collections::get(args, 0))
+    rounds = toInteger(collections::get(args, 0))
   END IF
   IF len(args) >= 2 THEN
-    size = toInt(collections::get(args, 1))
+    size = toInteger(collections::get(args, 1))
   END IF
   IF len(args) >= 3 THEN
-    threads = toInt(collections::get(args, 2)) = 1
+    threads = toInteger(collections::get(args, 2)) = 1
   END IF
   LET total = runRounds(rounds, size, threads)
   io::print("total: " & toString(total) & " primes")

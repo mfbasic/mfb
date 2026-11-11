@@ -156,7 +156,7 @@ FUNC wrapChain() AS RES Handle
   RETURN d
 END FUNC
 
-FUNC parameterReturned(h AS Handle) AS Handle
+FUNC parameterReturned(h AS Handle) AS RES Handle
   RETURN h
 END FUNC
 

@@ -8,7 +8,7 @@ global that the console backend uses, so `term::isOn` and auto-restore read the
 same flag everywhere. **The inactive no-op gate is uniform, and it is the shared
 `active` slot that every backend tests** — never a surface handle. The
 distinction is normative because the two are not the same lifetime: `term::off`
-clears the `active` slot but deliberately leaves the Windows `TUI_MEMDC` live
+clears the `active` slot but deliberately leaves the Windows surfaces live
 (a program may leave `Console` for `Canvas` and come back), so a body gated on
 the handle still runs after `term::off`. That was the Windows shape until
 bug-541; the memDC test remains, but as the "was a surface ever built" guard it
@@ -22,11 +22,14 @@ every backend, so a redundant `term::off` schedules nothing.
 contract a reimplementer rebuilds against.
 
 Three independent app backends exist: AppKit `TermView : NSView` (macOS), a GTK4
-`GtkDrawingArea` + Cairo surface (Linux), and a GDI off-screen memory DC
+`GtkDrawingArea` + Cairo surface (Linux), and a pair of GDI off-screen memory DCs
 (Windows). All three share the *console* term-state global and the packed-RGB
 colour convention, but their per-surface storage differs: a heap `TermCell[]` on
 macOS, parallel static arrays on Linux, and **no cell grid at all** on Windows,
-which is immediate-mode. All three are described below; divergences are flagged.
+which draws pixels. All three keep the same ownership: the drawing calls change a
+back surface, the paint reads a front surface, and the present (`term::sync`,
+`io::flush`) is the one point where the back is copied to the front. All three are
+described below; divergences are flagged.
 
 **Positioned-drawing coverage is not uniform across the three**, and the gaps are
 normative, not incidental — a reimplementer must know which member each backend
@@ -57,7 +60,7 @@ helper that stamps the cell arrays directly.
 The Windows column read "**fixed 80x25**" and "**always `FALSE`**" on the
 `terminalSize`/`didResize` rows until bug-540 WIN-02/WIN-03: the size was two
 compile-time constants and `didResize` fell through to the console body, whose
-arena flag nothing on Windows latches. See "Windows: GDI memDC" below.
+arena flag nothing on Windows latches. See "Windows: GDI memDC (back and front)" below.
 
 The Windows column read "draws, **style ignored**" on those three rows until
 bug-540: the bodies wrote the glyph as a literal (`9472`, `9474`, the four Light
@@ -252,6 +255,14 @@ replay queue with its own cursor. The drain resets the queue the moment it
 hands over the last owed byte, so a zero cursor always means "nothing owed".
 [[src/codegen/error/constants/error_constants.rs:MOUSE_STATE_DRAIN_POS_OFFSET]]
 [[src/codegen/io/mouse/decode.rs:emit_drain_pending]]
+A sequence of the report's shape that cannot be read as one is not a recognised
+report either, and takes the same path (bug-971): exactly three decimal fields
+`b;x;y` are required, each with at least one digit and no larger than the CSI
+parameter clamp (1 000 000 000), and both coordinates are 1-based, so a `0` is no
+cell or pixel. `ESC [ < 0 ; 5 M`, `ESC [ < 0 ; 0 ; 0 M` and a report with a fourth
+field reach the program byte for byte, never as an event at row or column `-1`.
+[[src/codegen/io/mouse/decode.rs:emit_parse_decimal]]
+[[src/codegen/io/input/mod.rs:CSI_PARAM_MAX]]
 
 **A held prefix is settled by silence or by end of input** (bug-669). Only the
 *next* byte can show that an `ESC` is not a report, and the Esc key sends no next
@@ -406,10 +417,9 @@ bold/underline/fg/bg afterwards, and it needs no new backend code.
 `term::measureText` is the query counterpart to `drawText`: it returns the
 number of grid columns the text occupies without changing any cell, cursor,
 attribute, or presented frame. It accepts `String`, or `AttributedString` when
-`astrings` is imported; attributes do not affect the answer. Its shared grapheme
-walk selects the first non-zero scalar width in each cluster and contributes one
-column for a cluster containing only zero-width scalars, exactly matching grid
-placement. The public ABI function first enforces `app::Mode.Console`, then
+`astrings` is imported; attributes do not affect the answer. It sums the widths
+the shared cell-cluster function (below, "Cell clusters") gives each cluster in
+turn — the function every grid placement uses, so the two cannot disagree. The public ABI function first enforces `app::Mode.Console`, then
 requires an active terminal, raising `ErrWrongMode` before `ErrUnsupported` when
 both conditions are false. Compiler-internal ungated measurement and raw scalar
 width operations serve string padding without granting user source a way around
@@ -444,7 +454,7 @@ are shared.
 
 Plan-70 added a **display width** to every cell: 0/1/2, stored at the pad byte
 (macOS `TermCell` offset 14, `CELL_WIDTH_OFFSET`; GTK packs it into the fg word's
-free bits 27–28; Windows is immediate-mode with no cell, so it recomputes width
+free bits 27–28; Windows draws pixels with no cell, so it recomputes width
 per glyph). A **wide (width-2) grapheme** occupies its primary cell plus a
 **`WIDE_TRAIL` sentinel** in the next cell (`0xFFFFFFFF` in the glyph/char word),
 and **wraps** to the next row rather than straddling the right edge. A
@@ -454,6 +464,39 @@ cell, lifecycle-free; the cell's glyph field holds a pooled tag); the renderer
 rebuilds the whole cluster from the pool so it composes as one glyph. Width comes
 from the utf8proc `charwidth` field (`(flags>>4)&3`, see
 `01_tables-and-algorithms.md`).
+
+### Cell clusters (bug-1117)
+
+Which bytes make one cell and how many columns it takes is decided in **one
+place** for every target: `_mfb_rt_cell_cluster(ptr, bytesLeft)`, a pure runtime
+function (no I/O, no allocation, no arena state, so an app's UI thread may call it).
+`term::measureText` (and the string padding built on it), the console grid writer
+behind `io::write`/`io::print`, the console `drawText`/`drawGlyph`, and the macOS,
+GTK and Windows writers and positioned draws all call it; none keeps a width table
+read or a cluster rule of its own. It returns, packed in the MFB result register,
+the cluster's UTF-8 byte length (bits 0–15), its column width (bits 16–23) and its
+UTF-16 unit count (bits 32–47, what the macOS and Windows walks advance their
+UTF-16 index by).
+
+- **The cluster** is a base scalar plus each following scalar with no UAX #29
+  grapheme boundary before it (the shared segmentation, `01_tables-and-algorithms.md`),
+  except that a byte below U+0020 never joins one — every surface draws a control
+  character as its own column, so CR LF are two cells — and a cluster stops before
+  the scalar that would take it past 64 bytes (`CLUSTER_MAX_BYTES`, the console
+  pool slot); the rest starts the next cell.
+- **The width** is that of the first scalar with a non-zero `charwidth`, or 1 when
+  every scalar is zero-width. A pair of regional indicators joined by GB12/GB13 (a
+  flag) is one two-column glyph in a terminal though each indicator's own
+  `charwidth` is 1, so the pair is 2; a lone indicator keeps 1.
+
+A surface whose own storage is smaller than the cluster keeps what fits and still
+gives the cell the cluster's width: GTK's 32-byte pool slot keeps the longest
+whole-scalar prefix of a longer cluster. Because the function reads the property
+trie, every build that calls it embeds the base trie (`stage1`/`stage2`/`properties`),
+Windows `--app` builds included.
+[[src/codegen/term/cluster.rs:lower_cell_cluster_helper]]
+[[src/codegen/term/cluster.rs:CLUSTER_MAX_BYTES]]
+[[src/codegen/engine/builder/module_finish.rs:lower_relocation_gated_helpers]]
 
 ### Console shadow-grid header block
 
@@ -678,7 +721,11 @@ rect immediately (the FP arg regs are clobbered by the first call). [[src/target
 1. Fill the dirty rect black: `[[NSColor blackColor] set]; NSRectFill(rect)`.
 2. If no state or no front grid (`TV_FRONT_CELLS`, nothing presented yet), stop
    (clean black surface). Everything below reads the front grid, its dimensions
-   and its pool, never the back grid.
+   and its pool, never the back grid. Then clip to the grid:
+   `NSRectClip(0, 0, round(cols*cellW), round(rows*cellH))`, the far edge of the
+   last cell as the cell fills round it. Nothing below paints outside the grid, so
+   a wide glyph's clipped half in the last column never reaches the slack between
+   the grid and the view's edge, which keeps step 1's black (bug-1332).
 3. `font = [NSFont fontWithName:@"Menlo-Regular" size:N]`, falling back to
    `userFixedPitchFontOfSize:N` only when Menlo is missing — the same font
    `_mfb_macapp_term_init` sized the cells with. (Drawing in the user fixed-pitch
@@ -781,9 +828,9 @@ off the grid fills its visible part. Present-driven — no redraw request. [[src
 `TV_GLYPH_G`/`X`/`Y`; the IMP stamps that one cell (clamped) with the current
 attributes. `term::drawText` parks the start cell in `TV_TEXT_X`/`Y` and passes the
 text as an NSString `withObject:` argument (built like `mfbWriteString:`); the IMP
-walks the string by composed character sequence, stamping each cluster at the
-running column and advancing it by the cluster's display width, clipping at the
-right edge; a control character takes one column and stamps nothing — without
+walks the string one cell cluster at a time (the shared function, over the
+NSString's `UTF8String`), stamping each cluster at the running column and
+advancing it by the cluster's display width, clipping at the right edge; a control character takes one column and stamps nothing — without
 moving the cursor. Both
 are marshaled (`waitUntilDone:YES`) and present-driven. Control code points are
 skipped so they cannot corrupt the surface. [[src/target/macos_aarch64/app/term_view.rs:emit_term_draw_glyph_helper]] [[src/target/macos_aarch64/app/term_view.rs:emit_term_draw_text_helper]] [[src/target/macos_aarch64/app/app_io.rs:emit_app_draw_text]]
@@ -792,16 +839,26 @@ skipped so they cannot corrupt the surface. [[src/target/macos_aarch64/app/term_
 
 `drawRect:` decodes an astral scalar's surrogate pair as one glyph and rebuilds a
 pooled cluster via `stringWithCharacters:length:` from the cell's EGC pool slot
-(`TV_POOL_OFFSET`, 64 B/cell). `mfbWriteString:` segments graphemes via AppKit
-`rangeOfComposedCharacterSequenceAtIndex:`, looks up the cluster base's utf8proc
-`charwidth`, writes the primary cell plus a `WIDE_TRAIL` for a wide glyph (wrapping
-rather than straddling the right edge), advances `col += width`, and pools a
-multi-scalar cluster (`getCharacters:range:` into the pool slot). The draw helpers
+(`TV_POOL_OFFSET`, 64 B/cell). `mfbWriteString:` and `mfbDrawText:` read the
+NSString's UTF-8 (`UTF8String`, `lengthOfBytesUsingEncoding:`) and ask the shared
+cell-cluster function for each cluster's bytes, width and UTF-16 unit count,
+advancing a byte cursor and the UTF-16 index in step; `mfbWriteString:` writes the
+primary cell plus a `WIDE_TRAIL` for a wide glyph (wrapping rather than straddling
+the right edge), advances `col += width`, and pools a multi-scalar cluster
+(`getCharacters:range:` into the pool slot). `mfbDrawGlyph:` asks the same
+function for its one scalar's width. The draw helpers
 `mfbDrawGlyph:`/`mfbDrawText:` are width/cluster-aware, and box/line/fill clear the
-orphaned half of an overwritten wide glyph. `setFrameSize:` (resize) and
-`term_scroll` carry the pool slots in lockstep with the cells. The whole
-width/table path is gated on `uses_term`, so a non-term app never embeds the
-~1.5 MB utf8proc table.
+orphaned half of an overwritten wide glyph. At the right edge the two differ, as on
+the console and GTK: the shared stamp clips a wide cluster in the last column to its
+first cell (the primary is stamped width 2, the `WIDE_TRAIL` has no cell and is not
+written), which is what `drawGlyph` shows; `drawText`'s walk drops a wide cluster
+with one column left and ends the run before it reaches the stamp (bug-1118).
+`drawRect:` clips its painting to the grid (step 2 above), so only the first cell of
+such a glyph shows, as on GTK and Windows (bug-1332).
+[[src/target/macos_aarch64/app/term_view.rs:app_stamp_cluster]] `setFrameSize:` (resize) and
+`term_scroll` carry the pool slots in lockstep with the cells. The
+cell-cluster calls are gated on `uses_term`, so a non-term app never embeds the
+property trie.
 
 ### `term_scroll` and `term_clear`
 
@@ -913,7 +970,10 @@ and treats `bg == 0` as "no background fill". [[src/target/linux_gtk/mod.rs:COLO
 ### Renderer + ops
 
 `_mfb_gtkapp_term_draw(area, cr, w, h, user)` is the `gtk_drawing_area_set_draw_func`
-callback: paint the whole area black (`cairo_paint`), then per active cell fill
+callback: paint the whole area black (`cairo_paint`), clip to the grid
+(`cairo_rectangle(cr, 0, 0, cols*cellW, rows*cellH); cairo_clip(cr)`, so nothing,
+in particular the second half of a wide glyph in the last column, paints into the
+slack past it; bug-1332), then per active cell fill
 the bg rect (when COLOR_SET) and `cairo_show_text` the glyph using
 `cairo_select_font_face("monospace", …, weight)` at `TERM_FONT_SIZE=16`, in the
 cell's fg colour. It reads the **snapshot** arrays (never the worker's live arrays),
@@ -922,8 +982,9 @@ channel by 255 into `cairo_set_source_rgb`. [[src/target/linux_gtk/term_draw.rs:
 
 The surface swap and present run as main-loop idle callbacks (GTK calls must run on
 the main loop): `_mfb_gtkapp_term_show_idle` / `_hide_idle` / `_redraw_idle`. The
-present (`_redraw_idle`, scheduled by `term::sync` / `io::flush` / `term::off` /
-`clear` / cursor-visibility) marshals a consistent snapshot — three `memcpy`s of the
+present (`_redraw_idle`, scheduled by `term::sync` / `io::flush` / `term::off`;
+`term::clear` and the cursor-visibility calls only change the live state, which the
+next `term::sync` presents, as on macOS and Windows; bug-1128) marshals a consistent snapshot — three `memcpy`s of the
 live arrays into the snapshot arrays (preserving the COLOR_SET/bold/underline
 bit-packing) — then `queue_draw`. Because the draw only ever reads the snapshot and
 the snapshot is written solely on the main loop, a draw can **never** observe a
@@ -943,8 +1004,10 @@ against a cached "monospace 16" `PangoFontDescription`, replacing the Cairo toy
 font API — so CJK/emoji cascade across fonts (no tofu). The cell **width** rides in
 the fg word's free bits 27–28 (`WIDTH_SHIFT`); a wide glyph reserves a
 `GTK_WIDE_TRAIL` (`0xFFFFFFFF`) char sentinel and wraps rather than straddling the
-edge. Multi-scalar clusters fold combining marks into a per-cell length-prefixed
-**EGC pool** slot (`ST_TERM_POOL`, 32 B/cell) rebuilt via `pango_layout_set_text`.
+edge. The writer asks the shared cell-cluster function for each cluster's bytes and
+width; a cluster longer than its base scalar goes to a per-cell length-prefixed
+**EGC pool** slot (`ST_TERM_POOL`, 32 B/cell, its whole-scalar prefix when longer)
+rebuilt via `pango_layout_set_text`.
 Cell metrics come from `pango_layout_get_pixel_extents`; scroll shifts the pool
 with the char/fg/bg arrays and resize is free (fixed stride).
 
@@ -956,8 +1019,8 @@ and clamps a span and is what every line, box edge and fill row is built from;
 `_mfb_gtkapp_term_hline`/`_vline`/`_box`/`_fill` resolve their glyphs from the
 shared `TERM_*_CODEPOINTS` tables at EMIT time (converted to the packed-UTF-8 cell
 form by `pack_codepoint`, so a style can never drift from the console or macOS
-backend), and `_mfb_gtkapp_term_glyph` encodes one scalar and looks its width up
-through the same `charwidth` trie the writer uses. `term::drawText` is
+backend), and `_mfb_gtkapp_term_glyph` encodes one scalar and asks the same
+cell-cluster function for its width. `term::drawText` is
 `_mfb_gtkapp_term_draw_text` — **the write helper's own cluster walk, emitted a
 second time** under `TermWriteMode::DrawText`: absolute start cell, clipped at both
 edges instead of wrapping, control bytes taking a column without stamping, no
@@ -970,29 +1033,72 @@ Like macOS, the Linux helpers update the shared console term-state global off th
 pinned arena register (the arch-neutral `abi::ARENA`, `x19` on AArch64) so `isOn`
 and the attribute getters agree across backends. [[src/target/shared/abi.rs:ARENA]]
 
-## Windows: GDI memDC (immediate mode)
+## Windows: GDI memDC (back and front)
 
 Plan-70-F gave Windows app mode a `term::` renderer. Unlike macOS/Linux there is
-**no cell grid**: it is **immediate-mode**. `term::` draws into a persistent
-off-screen memory DC (`CreateCompatibleDC` + a compatible bitmap) that `WM_PAINT`
-`BitBlt`s to the client, so expose/redraw work without a retained grid. The font
-is `CreateFontW` for **Consolas** at `DEFAULT_CHARSET`, so GDI font-linking
-supplies CJK from the system fallback (replacing the glyph-less
-`SYSTEM_FIXED_FONT`).
+**no cell grid**: `term::` draws pixels. The font is `CreateFontW` for **Consolas**
+at `DEFAULT_CHARSET`, so GDI font-linking supplies CJK from the system fallback
+(replacing the glyph-less `SYSTEM_FIXED_FONT`).
+
+**Two surfaces, one owner each, one present between them** — the macOS and GTK
+shape (bug-1360). The surface is double-buffered in app mode as on the console:
+
+* **The back** is the worker's: a memory DC (`TUI_MEMDC`, `CreateCompatibleDC(NULL)`)
+  with a 32-bit top-down DIB section (`CreateDIBSection`, its pixels in
+  `BACK_BITS_SYM`), built by `term::on`. Every drawing call — the write path and the
+  six positioned draws below, `term::clear`, the colour setters' `SetTextColor`/
+  `SetBkColor`, the scroll — touches this DC and nothing else, and nothing else
+  touches this DC. A drawing call requests no repaint.
+* **The front** is the UI thread's: a second memory DC (`FRONT_DC_SYM`) with a DIB
+  section of the same shape, built by the first present. `WM_PAINT` `BitBlt`s it to
+  the client at the size it was presented at (`FRONT_COLS_SYM`/`FRONT_ROWS_SYM`),
+  and nothing else reads it. Before the first present `WM_PAINT` takes the default
+  path.
+* **The present** — `term::sync`, `io::flush` while TUI mode is on, and the end of
+  `term::on`, which presents its cleared surface as macOS does — is
+  `_mfb_winapp_term_present` on the worker: it brings the back to the window's size
+  (below), calls `GdiFlush` so every stamp of this thread's GDI batch has reached the
+  back's pixels, and `SendMessageW`s `WM_APP_TERM_PRESENT` (`WM_APP + 5`) to the
+  main window. `SendMessageW` from the worker blocks until the UI thread has handled
+  it — the Win32 form of macOS's `mfbPresent:` marshalled with `waitUntilDone:YES`,
+  and the handshake the mode reconcile and the window sync already use. The UI
+  thread's handler, `_mfb_winapp_term_present_ui`, builds the front if it is not
+  built, copies the back's pixels into the front's **as memory** — `rows * 16` pixel
+  rows of `cols * 8` pixels at the back's size, eight bytes at a time — records that
+  size as the front's, and invalidates the window without erasing. The worker is
+  blocked in the send for the whole copy, so the back's pixels hold still, and the
+  copy never uses the worker's DC. Headless there is no window and no pump
+  (`MAIN_HWND_SYM` is 0), so the send is skipped.
+
+**No GDI DC is used by two threads.** GDI admits a DC to one thread at a time; a
+call made while another thread holds the DC fails. Until bug-1360 there was one
+memory DC: `WM_PAINT` `BitBlt`ed from it while the worker drew into it, the resize
+handler blanked it on the UI thread, and every draw requested its own repaint, so
+the next draw's stamps ran while the UI thread painted the last one's request. Those
+`TextOutW`s returned FALSE with no last error and their stamps never reached the
+bitmap (measured on box 206: 22 of 23 draws right after `term::on()` lost, 0 of 23
+with a pause after every draw), so a frame showed only some of what was drawn
+before its `term::sync`.
+[[src/target/win_x86_64/app/term_surface.rs:emit_term_present]]
+[[src/target/win_x86_64/app/term_surface.rs:emit_term_present_ui]]
+[[src/target/win_x86_64/app/term_surface.rs:emit_wndproc_arm]]
+[[src/target/win_x86_64/app/term_surface.rs:WM_APP_TERM_PRESENT]]
+[[src/target/win_x86_64/app/term_surface.rs:emit_back_bitmap]]
+[[src/target/win_x86_64/app/mod.rs:emit_term_sync]]
+[[src/target/win_x86_64/app/mod.rs:emit_app_io_flush]]
 
 The write path (`emit_app_io_write`) converts UTF-8→UTF-16 once
-(`MultiByteToWideChar`), then iterates UTF-16 units: it decodes an astral
-surrogate pair (drawn as its 2-unit pair = one glyph), computes display width via a
-compact East-Asian-Wide **range check** (`emit_win_wide_width` — the Win64 backend
-has no SCRATCH pool, so utf8proc's two-stage trie is impractical, and a range test
-also keeps the ~1.5 MB table out of every Windows app), and folds trailing
-combining marks (U+0300..U+036F) plus ZWJ sequences into one `TextOutW` so GDI
-composes them. Cursor movement follows the console grid writer's order exactly:
+(`MultiByteToWideChar`), then walks the string one cell cluster at a time: the
+shared cell-cluster function, called on the UTF-8 at a byte cursor, gives the
+cluster's bytes, width and UTF-16 unit count, and one `TextOutW` of those units
+draws it so GDI composes it (bug-1117 replaced this backend's own East-Asian-Wide
+range check and its combining-mark/ZWJ fold, so a Windows app now embeds the base
+property trie like the other targets). Cursor movement follows the console grid writer's order exactly:
 a cursor left past the right edge wraps when the **next** cluster arrives (not
 when the last one is stamped), a width-2 cluster that would straddle the edge
 wraps first, and a cursor below the last row scrolls the surface one row; `\n`
 and `io::print`'s trailing newline are `col = 0; row += 1` with the same scroll.
-Immediate mode has no cells to shift, so the scroll is the memDC's own —
+There are no cells to shift, so the scroll is the back DC's own —
 `BitBlt(memDC, 0, 0, W, (rows-1)*16, memDC, 0, 16, SRCCOPY)` then a `PatBlt`
 `BLACKNESS` of the freed last row, in an out-of-line helper so the walk's frame —
 and so its finalized slot offsets, which `term::drawText` must share — does not
@@ -1000,53 +1106,90 @@ grow by `BitBlt`'s five stack arguments. Until bug-540 this path wrapped eagerly
 scrolled (text past the bottom was stamped below the surface) and `io::print`
 did not end its line on the grid.
 [[src/target/win_x86_64/app/mod.rs:emit_app_io_write]]
-[[src/target/win_x86_64/app/mod.rs:emit_win_wide_width]]
 [[src/target/win_x86_64/app/mod.rs:emit_term_scroll]]
 [[src/target/win_x86_64/app/mod.rs:emit_win_grid_newline]]
 [[src/codegen/term/grid/term_grid/mod.rs:emit_scroll_back]]
 
 The six positioned draw helpers (`drawHLine`/`drawVLine`/`drawBox`/`fillRect`/
 `drawText`/`drawGlyph`) — previously `ErrUnsupported` stubs — stamp the
-style-selected box-drawing glyphs / positioned text directly into the memDC. The cell is a fixed
+style-selected box-drawing glyphs / positioned text directly into the back. The cell is a fixed
 8×16 px grid (Consolas at height 16); a font-linked CJK glyph spans two cells.
-**The surface follows the client area** (bug-540 WIN-02). Its size in cells is two
-writable globals, `GRID_COLS_SYM`/`GRID_ROWS_SYM`, written only by
-`emit_term_resize` and read by every bound in the backend — the line/box/fill
-clips, the `drawText`/`drawGlyph` guards, `moveTo`'s clamp, the write path's wrap
-and scroll, the mouse cell range check and `term::terminalSize` itself. There is
-no compile-time grid size left to clamp against; `GridAxis` names the axis and
-each bound is `size - 1` read at the point of use.
+**The surface follows the client area** (bug-540 WIN-02), through three size
+pairs, one writer each. The window's size in cells, `GRID_COLS_SYM`/`GRID_ROWS_SYM`,
+is written only by `emit_term_resize` on the UI thread and read there by the mouse
+cell range check. The back's size, `BACK_COLS_SYM`/`BACK_ROWS_SYM`, is written only
+by the worker's adoption of the window's size and read by every worker bound — the
+line/box/fill clips, the `drawText`/`drawGlyph` guards, `moveTo`'s clamp, the write
+path's wrap and scroll and `term::terminalSize` itself. The front's,
+`FRONT_COLS_SYM`/`FRONT_ROWS_SYM`, is written only by the present and read only by
+`WM_PAINT`. There is no compile-time grid size left to clamp against; `GridAxis`
+names the axis (`symbol` is the back's pair, `window_symbol` the window's) and each
+bound is `size - 1` read at the point of use.
 [[src/target/win_x86_64/app/mod.rs:GRID_COLS_SYM]]
 [[src/target/win_x86_64/app/mod.rs:GridAxis]]
 [[src/target/win_x86_64/app/mod.rs:emit_win_grid_last]]
+[[src/target/win_x86_64/app/term_surface.rs:BACK_COLS_SYM]]
+[[src/target/win_x86_64/app/term_surface.rs:FRONT_COLS_SYM]]
 
-The **backing bitmap is allocated once at a maximum** — `TUI_MAX_COLS` ×
-`TUI_MAX_ROWS` cells (480 × 135, a 3840×2160 client) — and the globals are the
-*logical* surface inside it; the size is clamped to `1 ..= max` on each axis. The
-bitmap is never recreated, because the resize runs on the UI thread while the
-worker may be drawing into the same memDC: swapping the bitmap under a
-`TextOutW` is the race this design avoids. Everything outside the logical surface
-is kept black (`term::on` and `term::clear` blank the whole bitmap, and a resize
-blanks right of and below the old/new overlap), so `WM_PAINT` `BitBlt`s the whole
-bitmap and lets the client clip it. Cells a grow exposes therefore start blank —
-the console's "keep the top-left overlap" rule.
+**The back takes the window's size where the console's surface does**: at the
+present, and when the program asks for the size. The console's `term::sync`
+re-reads the terminal size on entry and resizes its surface, and `terminalSize`
+reports the new extent; here `_mfb_winapp_term_adopt`, on the worker, runs at the
+start of the present and of `term::terminalSize`. When the window's size differs
+from the back's it records the new size in the back's pair and blanks the back right
+of and below the overlap of the old and new sizes (`PatBlt BLACKNESS` on the back
+DC), so cells a grow exposes start blank — the console's "keep the top-left overlap"
+rule. A program therefore draws at the size it was told, and a draw made between a
+resize and those points stays inside the old surface instead of landing where the
+blank will go.
+[[src/target/win_x86_64/app/term_surface.rs:emit_term_adopt]]
+[[src/target/win_x86_64/app/mod.rs:emit_term_size]]
+
+Each **bitmap is allocated once at a maximum** — `TUI_MAX_COLS` × `TUI_MAX_ROWS`
+cells (480 × 135, a 3840×2160 client, described by the one `BITMAPINFO` both are
+made from) — and the size pairs are the *logical* surface inside it; the size is
+clamped to `1 ..= max` on each axis. Neither bitmap is ever recreated, so the present
+copies between two buffers of one fixed stride. `term::on` and `term::clear` blank
+the whole back. The bitmap past the logical surface is not guaranteed black: a wide
+glyph stamped in the last column leaves its second half there. So `WM_PAINT`
+`BitBlt`s only the front's logical surface (`cols*8` × `rows*16` at the presented
+size) and `PatBlt`s `BLACKNESS` over the client right of and below it: nothing
+paints outside the grid, and the partial cell at the right and bottom edges is black
+rather than whatever the window held (bug-1332, bug-540).
 [[src/target/win_x86_64/app/mod.rs:TUI_MAX_COLS]]
 [[src/target/win_x86_64/app/mod.rs:emit_term_on]]
 
 `emit_term_resize` (`_mfb_winapp_term_resize(widthPx, heightPx)`) is the one
-place the size changes: `columns = width / 8`, `rows = height / 16`, each at
+place the window's size changes: `columns = width / 8`, `rows = height / 16`, each at
 least 1 (the macOS `setFrameSize:` rule) and at most the maximum; a 0×0
 (minimised) client is ignored and an unchanged size is not a resize. It is
 called by `WndProc`'s `WM_SIZE` arm in every presentation mode — the size is the
 window's, not TUI mode's — including the `WM_SIZE` `CreateWindowExW` sends
-before the worker exists, which is what seeds a windowed run. It is a hand-built
-frame (`0x58 ≡ 8 mod 16`) that touches only volatile registers.
+before the worker exists, which is what seeds a windowed run. It publishes the
+size and counts the resize, and touches no surface: the back takes the size from
+the worker's side (above), and the front keeps the size it was presented at, so
+`WM_PAINT` paints the old frame until the next present — as macOS's `drawRect:`
+paints its front grid at the front's dimensions after `setFrameSize:`. It is a
+hand-built frame (`0x48 ≡ 8 mod 16`) that touches only volatile registers.
 [[src/target/win_x86_64/app/mod.rs:emit_term_resize]]
 [[src/target/win_x86_64/app/mod.rs:emit_wndproc]]
 
+**The window opens with a 900×640 client area**, the content size the macOS
+(`NSMakeRect(100, 100, 900, 640)`) and GTK (`gtk_window_set_default_size`) windows
+open with, so a windowed run seeds a 112×40 grid here too (bug-997). The pixels are
+the client pixels `GetClientRect` reports, which are what the canvas size reports;
+the process declares no DPI awareness, so at a display scaling above 100% Windows
+scales the window as a whole. The bootstrap passes `CreateWindowExW` the outer size
+`AdjustWindowRectEx(&{0, 0, 900, 640}, WS_OVERLAPPEDWINDOW, FALSE, 0)` gives for
+this theme, each dimension clamped to the primary monitor's work area
+(`SystemParametersInfoW(SPI_GETWORKAREA)`), so on a smaller screen the window fits
+it and the client is smaller; the position stays `CW_USEDEFAULT`.
+[[src/target/win_x86_64/app/mod.rs:emit_window_outer_size]]
+[[src/target/win_x86_64/app/mod.rs:WINDOW_CLIENT_WIDTH]]
+
 **`term::didResize` is a counter pair**, the `canvas::didResize` shape: the
 handler bumps `TUI_RESIZES_SYM` on a genuine change — only once `term::on` has
-built a surface (`TUI_MEMDC` non-zero), so nothing is reported before the first
+built a back (`TUI_MEMDC` non-zero), so nothing is reported before the first
 `term::on` — and the worker's `didResize` arm compares it with
 `TUI_RESIZES_SEEN_SYM`, recording what it reported. One writer per word, so no
 lock; a read-and-clear flag shared by two threads would lose a resize landing
@@ -1101,24 +1244,22 @@ handles `\n`/`\r`, and leaves the new cursor in the globals. `DrawText` starts a
 arguments (a row off the surface draws nothing), ends the run at the right edge and
 when a width-2 cluster has only one column left, advances a negative start column
 without stamping, gives a control unit one column and no stamp, and never touches
-the cursor. The UTF-16 conversion, surrogate decode, combining-mark/ZWJ fold, width
-lookup and `TextOutW` of the whole cluster are the same instructions — down to the
+the cursor. The UTF-16 conversion, the cell-cluster call and `TextOutW` of the
+whole cluster are the same instructions — down to the
 stack slots (`WALK_*`) — in both bodies. The emitted `rsp` offsets of those slots
 differ by one constant per body: the frame finalizer shifts each function's scratch
 above its own outgoing-argument and callee-save area, and `io::write`'s headless
 write loop keeps two values in callee-saved registers. [[src/codegen/engine/util/vreg_frame.rs:finalize_frame]] Every label the walk emits carries its
-specialization's prefix (`term_*`/`ww_*` for `Write`, the spellings that walk always
-had, and `dt_*`/`dt_ww_*` for `DrawText`); labels are function-scoped, and each
+specialization's prefix (`term_*` for `Write`, the spelling that walk always had,
+and `dt_*` for `DrawText`); labels are function-scoped, and each
 member emits the walk once. Until bug-540 `emit_term_draw_text_at` carried its own
 walk over UTF-16 units, so `io::write` and `term::drawText` disagreed about the same
 string on this one backend.
 [[src/target/win_x86_64/app/mod.rs:emit_win_term_cluster_walk]]
 [[src/target/win_x86_64/app/mod.rs:WinTermWriteMode]]
 
-The walk's cluster rule is this backend's own approximation, not UAX #29: it folds
-combining marks in U+0300..U+036F and a ZWJ plus the scalar it joins. A mark outside
-that block (U+20D0.., U+FE0F) is its own cluster, on `io::write` and `term::drawText`
-alike.
+The walk's clusters are the shared function's (UAX #29, above), the same on
+`io::write`, `term::drawText` and every other target.
 
 ## See Also
 

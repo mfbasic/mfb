@@ -10,7 +10,12 @@ use super::*;
 fn is_trap_discard_conversion(target: &str) -> bool {
     matches!(
         target,
-        "toInt" | "toFloat" | "toFixed" | "toByte" | "toMoney" | "toScalar"
+        crate::codegen::builtins::general::TO_INTEGER
+            | "toFloat"
+            | "toFixed"
+            | "toByte"
+            | "toMoney"
+            | "toScalar"
     )
 }
 
@@ -36,7 +41,7 @@ fn is_trap_discard_conversion(target: &str) -> bool {
 /// Matching only the `Bind` form silently mis-classified every chain as
 /// error-discardable: codegen then emitted the error tag with no `Error` block
 /// while the `Assign` went on to read one, killing the process (the acceptance
-/// suite's `expectTrap(toInt(toFloat("1e20")), …)`). An unrecognised shape here
+/// suite's `expectTrap(toInteger(toFloat("1e20")), …)`). An unrecognised shape here
 /// is not a missed optimisation, it is a miscompile — so this must be kept in
 /// step with `lower_inline_trap`.
 pub(super) fn trap_discard_error_results(ops: &[NirOp]) -> HashSet<String> {

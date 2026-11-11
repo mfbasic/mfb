@@ -1,0 +1,41 @@
+' bug-1127/bug-1306/bug-1450: process::poll's `timeoutMs` follows the timeout
+' convention (spec language builtin-functions, "Timeout convention") in both
+' forms, `poll(p, timeoutMs?)` and `poll(p, from, timeoutMs?)`: omitted waits with
+' no deadline, 0 checks once, a positive value waits up to that long (a value too
+' large for a C int is clamped, not truncated), and a negative value raises
+' ErrInvalidArgument.
+IMPORT errorCode
+IMPORT io
+IMPORT process
+
+FUNC main AS Integer
+  ' `echo` writes, then closes its output: every form reports it readable.
+  RES out = process::spawn(["echo", "hi"])
+  io::print("omitted=" & toString(process::poll(out)))
+  io::print("named=" & toString(process::poll(out, timeoutMs := 1000)))
+  io::print("huge=" & toString(process::poll(out, 4294967346)))
+  RES err = process::shell("echo oops 1>&2")
+  io::print("from-omitted=" & toString(process::poll(err, process::Stream.StdErr)))
+  io::print("from-timed=" & toString(process::poll(err, process::Stream.StdErr, 1000)))
+  ' `sleep` writes nothing: a zero or short bound reports not readable.
+  RES quiet = process::spawn(["sleep", "5"])
+  io::print("zero=" & toString(process::poll(quiet, 0)))
+  io::print("short=" & toString(process::poll(quiet, process::Stream.StdOut, 50)))
+  io::print(negative(quiet, FALSE))
+  io::print(negative(quiet, TRUE))
+  process::signal(quiet, process::Signal.Kill)
+  RETURN 0
+END FUNC
+
+FUNC negative(p AS process::Process, withStream AS Boolean) AS String
+  MUT ready AS Boolean = FALSE
+  IF withStream THEN
+    ready = process::poll(p, process::Stream.StdOut, -1)
+  ELSE
+    ready = process::poll(p, -1)
+  END IF
+  RETURN "negative returned " & toString(ready)
+  TRAP(e)
+    RETURN "negative invalid=" & toString(e.code = errorCode::ErrInvalidArgument)
+  END TRAP
+END FUNC

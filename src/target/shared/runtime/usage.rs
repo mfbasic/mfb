@@ -28,7 +28,7 @@ pub(crate) fn is_native_direct_call(name: &str) -> bool {
             | "toByte"
             | "toFixed"
             | "toFloat"
-            | "toInt"
+            | crate::codegen::builtins::general::TO_INTEGER
             | "toMoney"
             | "toScalar"
             | "toString"

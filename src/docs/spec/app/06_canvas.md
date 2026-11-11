@@ -437,11 +437,24 @@ answer it gives when it has no texture or no drawable. `canvas::metalPresentScen
 `canvas::metalDrawScene` both report that as FALSE; a FALSE from the direct present
 sends the frame down the readback path, and a FALSE from the readback makes
 `__canvas_renderMetal` decline, so the frame is drawn in software and is not counted in
-`gpuFrames=`. The Vulkan readback path does not test the results of `vkQueueSubmit` and
-`vkQueueWaitIdle`. [[src/target/macos_aarch64/app/metal.rs:SEL_STATUS]]
+`gpuFrames=`. [[src/target/macos_aarch64/app/metal.rs:SEL_STATUS]]
 [[src/codegen/builtins/canvas/func_metal_draw.rs:lower_metal_draw_scene]]
 [[src/codegen/builtins/canvas/helper_render/gpu_passes.rs:__canvas_renderMetal]]
+
+**On Vulkan, a frame counts as drawn only when every submit and wait it depends on
+succeeded.** Each `vkQueueSubmit` and each `vkQueueWaitIdle` (and the present's
+`vkQueuePresentKHR`) answers a `VkResult`, a C `int`, which is sign-extended from its
+low word and tested. Any answer but `VK_SUCCESS` (0) on the readback path — or any
+but `VK_SUCCESS` and `VK_SUBOPTIMAL_KHR` from the present — means the target was
+written in part or not at all: the readback answers FALSE, as it does when an entry
+point is missing, and `__canvas_renderVulkan` declines the frame, so it is drawn in
+software and is not counted in `gpuFrames=`; the direct present answers FALSE, gives
+up its image, and the frame is tried again down the readback path.
+[[src/codegen/runtime/canvas/vulkan/calls.rs:emit_require_success]]
 [[src/codegen/runtime/canvas/vulkan/draw_scene/finish.rs:emit_finish_frame]]
+[[src/codegen/runtime/canvas/vulkan/present/submit.rs:emit_submit_and_present]]
+[[src/codegen/builtins/canvas/func_metal_draw.rs:lower_vulkan_draw_scene]]
+[[src/codegen/builtins/canvas/helper_render/gpu_passes.rs:__canvas_renderVulkan]]
 
 **No scene size is a limit on a GPU backend: a frame that does not fit the frame buffer
 is drawn in passes.** Every per-item payload travels in one frame buffer whose regions
@@ -486,12 +499,17 @@ result is identical to testing them all. That holds for a pixel whose samples al
 within a band's reach, and the reach is built for the item's own inverse: a block is
 built once a pass and drawn under every group matrix that names it, so the builder
 cannot know the inverse a pixel is sampled with. So every reach is built for
-`F_built = max(F, √2)`, `F` the Frobenius norm of the item's inverse (0 for an item with
-no transform of its own) floored at the identity's norm, the band header records
-`F_built`, and a pixel takes its band only when `1.5·N ≤ 2·F_built`, `N` the Frobenius
-norm of the composed inverse it samples with (0 for a pixel that takes one sample); any
-other pixel tests every edge. An item under no group, or under an identity, rotation or
-magnifying group, keeps its band; only a group that shrinks past the floor walks. The region sizes are defined once, in Rust,
+`N_built = max(N, 1)`, `N` the operator norm (largest singular value) of the item's
+inverse (0 for an item with no transform of its own) floored at the identity's norm:
+the reach is `half + 1 + 1.75·N_built` (the 1 a guard for float error), which covers the
+five-sample argument's `half + N + 0.5·√2·N` (a neighbour sample is within `N/2` of the
+centre, and the divisor is at most the Frobenius norm, at most `√2·N`). The band header
+records `N_built`, and a pixel takes its band only when `1.71·S ≤ 1.75·N_built`, `S` the
+operator norm of the composed inverse it samples with (its pixel span; 0 for a pixel
+that takes one sample); any other pixel tests every edge. An item under no group, or
+under an identity, rotation or magnifying group, keeps its band; only a group that
+shrinks past the floor walks. Both builders compute the reach with one emitter, and
+both shaders the span with the oracle's formula. The region sizes are defined once, in Rust,
 and generated into the MFBASIC source. So are the region bases the shaders read: Metal
 formats them into its shader source when it compiles it, and Vulkan's checked-in SPIR-V
 declares them as specialization constants that the pipeline sets from the same
@@ -502,6 +520,7 @@ constants, so drawing in passes rebuilds no pipeline.
 [[src/target/macos_aarch64/app/metal.rs:emit_band_index]]
 [[src/codegen/runtime/canvas/vulkan/bands.rs:emit_band_index]]
 [[src/codegen/runtime/canvas/scene_layout.rs:ITEM_BAND_NORM]]
+[[src/codegen/runtime/canvas/scene_layout.rs:emit_band_reach]]
 
 **A pass is told from a whole frame by one word of its draw list.** The emitters are
 handed a pass's blocks and draw entries as they are handed a frame's. Word 12 of the
@@ -517,10 +536,10 @@ Metal every pass renders into the offscreen target and only the last takes the
 window's drawable, copies the target into it and presents; on Vulkan the acquired
 image is drawn into by every pass and reaches the window only through the one
 `vkQueuePresentKHR` of the last. A pass that fails (on Metal, a command buffer that
-did not complete; on Vulkan's present path, a submit or present the driver refused,
-which also gives up the held image) fails the frame: a direct present then draws the
-frame again down the readback path from its first pass, and a failed readback pass on
-Metal makes the frame a software frame. `blocks=`, `draws=` and `gpuFrames=` on the
+did not complete; on Vulkan, a submit, wait or present the driver refused, which on
+the present path also gives up the held image) fails the frame: a direct present then
+draws the frame again down the readback path from its first pass, and a failed
+readback pass makes the frame a software frame. `blocks=`, `draws=` and `gpuFrames=` on the
 stats line describe the frame, not its passes.
 [[src/codegen/runtime/canvas/scene_layout.rs:CANVAS_DRAW_PASS_WORD]]
 [[src/codegen/builtins/canvas/helper_render/gpu_passes.rs:__canvas_renderMetal]]
@@ -953,6 +972,19 @@ evaluated at the inverse-mapped point, divided by how fast that mapping stretche
 distance there. That divisor is what makes the rule direction-aware, and it is
 required rather than optional: under a non-uniform scale a single scalar such as
 `sqrt(|det M|)` is wrong by up to 37 coverage steps of 255 at the shape's edge.
+
+The divisor is the length `g` of the distance's central differences at ±0.5 px. Where
+`g` is at most `1e-6` — at a point equidistant from two parts of a shape the
+differences cancel — it says nothing about the stretch, and the divisor is instead the
+item's **pixel span**: the operator norm (larger singular value) of the composed
+inverse's linear part, the item's own inverse after the groups', computed as
+`(|(a + d, b − c)| + |(a − d, b + c)|) / 2` for its columns `(a, b)` and `(c, d)`. So
+coverage stays in surface pixels there too; a divisor of 1, an item unit, lit pixels
+wherever the distance was under half a unit, which under a 14,000-fold magnification is
+a column of pixels thousands of pixels from the shape. The same rule divides a
+transformed clip's distance and the hit test's `scale`, and the oracle, Metal and
+Vulkan compute it alike. The span is at most the Frobenius norm `F`, so the reach
+shortcuts that bound the divisor by `F` still hold. [[src/codegen/builtins/canvas/helper_items/geo_read.rs:GEO_READ]]
 
 Two consequences follow, both specified rather than left to the backend:
 
@@ -2007,8 +2039,8 @@ pixel.
 is already the distance to the band's edge (the half-width, header slot 6, taken off),
 so the slack is `3·scale − halfWidth`, which is negative — no slack — once the stroke is
 6 px wide. `scale` is shape units per surface pixel: 1 untransformed, otherwise the
-length of `d`'s gradient by central differences at ±0.5 px, the quantity
-`__canvas_drawGeometry` divides a transformed distance by. The 3 px are therefore
+length of `d`'s gradient by central differences at ±0.5 px (the item's pixel span where
+that vanishes), the quantity `__canvas_drawGeometry` divides a transformed distance by. The 3 px are therefore
 surface pixels under any transform. An open kind whose paint has no stroke builds no
 record (`__canvas_segmentHeader`, `__canvas_arcHeader`, `__canvas_polylineHeader`,
 `__canvas_curveBuild`) and is not hit.

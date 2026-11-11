@@ -3,6 +3,7 @@
 //! `term/core/term/mod.rs`.
 
 use super::*;
+use crate::codegen::term::cluster::emit_cell_cluster_call;
 
 /// Runtime UTF-8 encode: `glyph = utf8_pack(cp)`, the grid glyph encoding (bytes
 /// little-endian in a u32). `cp` is a runtime scalar in a register; `b`/`sh`/`mask`
@@ -141,7 +142,6 @@ pub(super) fn emit_draw_glyph(
     let trailc: Reg = vregs.next().into();
     let trailglyph: Reg = vregs.next().into();
     let after_trail = format!("{symbol}_dg_aftertrail");
-    let w_have = format!("{symbol}_dg_whave");
 
     emit_gate_inactive(term_state_offset, &inactive, x, instructions);
     // `drawGlyph(row, column, codepoint)` — the point is row-first.
@@ -198,32 +198,27 @@ pub(super) fn emit_draw_glyph(
         &format!("{symbol}_dg_enc"),
         instructions,
     );
-    // plan-70-C: a single glyph is one scalar (one cluster), so just its width. A
-    // width-2 glyph reserves a WIDE_TRAIL neighbor at x+1; a zero-width glyph
-    // (a lone combining mark) falls back to width 1.
-    crate::codegen::string::unicode_props::emit_unicode_property_ptr_free(
-        symbol,
-        &format!("{symbol}_dg_pp"),
-        cp,
-        prop,
-        wa,
-        instructions,
-        relocations,
-    );
-    crate::codegen::string::unicode_props::emit_read_boundclass_icb_charwidth_free(
-        prop,
-        wa,
-        wb,
-        width,
-        wc,
-        instructions,
-    );
+    // bug-1117: a single glyph is one scalar, one cluster: its width is what the
+    // shared cell-cluster function gives the scalar's UTF-8 bytes (the glyph word,
+    // parked in the scratch buffer). A width-2 glyph reserves a WIDE_TRAIL
+    // neighbor at x+1.
+    let len_known = format!("{symbol}_dg_len");
     instructions.extend([
-        abi::compare_immediate(width, "0"),
-        abi::branch_ne(&w_have),
-        abi::move_immediate(width, "Integer", "1"),
-        abi::label(&w_have),
+        abi::store_u32(glyph, abi::stack_pointer(), SCRATCH_OFFSET),
+        abi::move_immediate(wb, "Integer", "1"),
+        abi::compare_immediate(cp, "128"),
+        abi::branch_lo(&len_known),
+        abi::move_immediate(wb, "Integer", "2"),
+        abi::compare_immediate(cp, "2048"),
+        abi::branch_lo(&len_known),
+        abi::move_immediate(wb, "Integer", "3"),
+        abi::compare_immediate(cp, "65536"),
+        abi::branch_lo(&len_known),
+        abi::move_immediate(wb, "Integer", "4"),
+        abi::label(&len_known),
+        abi::add_immediate(wa, abi::stack_pointer(), SCRATCH_OFFSET),
     ]);
+    emit_cell_cluster_call(wa, wb, wc, width, prop, instructions, relocations, symbol);
     emit_stamp_cell(
         &ctx,
         y,
@@ -312,18 +307,7 @@ pub(super) fn emit_draw_text(
     // plan-70-C cluster walk + EGC pool + wide handling (mirrors emit_grid_write).
     let cp: Reg = vregs.next().into();
     let width: Reg = vregs.next().into();
-    let prop: Reg = vregs.next().into();
-    let sbc: Reg = vregs.next().into();
-    let sicb: Reg = vregs.next().into();
     let clen: Reg = vregs.next().into();
-    let pptr: Reg = vregs.next().into();
-    let pb0: Reg = vregs.next().into();
-    let plen: Reg = vregs.next().into();
-    let pcp: Reg = vregs.next().into();
-    let pprop: Reg = vregs.next().into();
-    let pbc: Reg = vregs.next().into();
-    let picb: Reg = vregs.next().into();
-    let pwidth: Reg = vregs.next().into();
     let sa: Reg = vregs.next().into();
     let sb: Reg = vregs.next().into();
     let sc: Reg = vregs.next().into();
@@ -343,15 +327,6 @@ pub(super) fn emit_draw_text(
     let clamp = format!("{symbol}_dt_clamp");
     let pack = format!("{symbol}_dt_pack");
     let cellw = format!("{symbol}_dt_cellw");
-    let peek_top = format!("{symbol}_dt_peek");
-    let peek_done = format!("{symbol}_dt_peekdone");
-    let peek_nb = format!("{symbol}_dt_peeknb");
-    let peek_l2 = format!("{symbol}_dt_pl2");
-    let peek_l3 = format!("{symbol}_dt_pl3");
-    let peek_clamp = format!("{symbol}_dt_pclamp");
-    let peek_hlen = format!("{symbol}_dt_phlen");
-    let peek_wok = format!("{symbol}_dt_pwok");
-    let w_have = format!("{symbol}_dt_whave");
     let store_inline = format!("{symbol}_dt_inline");
     let pool_copy_loop = format!("{symbol}_dt_pcopy");
     let pool_copy_done = format!("{symbol}_dt_pcopydone");
@@ -435,8 +410,8 @@ pub(super) fn emit_draw_text(
         abi::or_registers(glyph, glyph, t),
         abi::label(&cellw),
     ]);
-    // Base scalar → codepoint → boundclass/icb/charwidth; then fold following
-    // non-breaking scalars into the cluster (plan-70-C, mirrors emit_grid_write).
+    // Base scalar → codepoint, for the DEL/C1 control test below; the cluster and its
+    // width come from the cell-cluster function after it.
     crate::codegen::string::unicode_props::emit_utf8_codepoint_by_len(
         &format!("{symbol}_dtd"),
         ptr,
@@ -456,118 +431,10 @@ pub(super) fn emit_draw_text(
         abi::branch_ls(&skip_ctrl_scalar),
         abi::label(&not_ctrl),
     ]);
-    crate::codegen::string::unicode_props::emit_unicode_property_ptr_free(
-        symbol,
-        &format!("{symbol}_dtb"),
-        cp,
-        prop,
-        sa,
-        instructions,
-        relocations,
-    );
-    crate::codegen::string::unicode_props::emit_read_boundclass_icb_charwidth_free(
-        prop,
-        sbc,
-        sicb,
-        width,
-        sa,
-        instructions,
-    );
-    instructions.push(abi::move_register(clen, len));
-    instructions.push(abi::label(&peek_top));
+    // bug-1117: the cluster starting here, and its width, from the one cell-cluster
+    // function every measuring and drawing path calls.
+    emit_cell_cluster_call(ptr, rem, clen, width, sa, instructions, relocations, symbol);
     instructions.extend([
-        abi::subtract_registers(sc, rem, clen),
-        abi::compare_immediate(sc, "0"),
-        abi::branch_eq(&peek_done),
-        abi::add_registers(pptr, ptr, clen),
-        abi::load_u8(pb0, pptr, 0),
-        abi::compare_immediate(pb0, "32"),
-        abi::branch_lt(&peek_done),
-        abi::move_immediate(plen, "Integer", "1"),
-        abi::compare_immediate(pb0, "128"),
-        abi::branch_lo(&peek_hlen),
-        abi::compare_immediate(pb0, "224"),
-        abi::branch_lo(&peek_l2),
-        abi::compare_immediate(pb0, "240"),
-        abi::branch_lo(&peek_l3),
-        abi::move_immediate(plen, "Integer", "4"),
-        abi::branch(&peek_clamp),
-        abi::label(&peek_l2),
-        abi::move_immediate(plen, "Integer", "2"),
-        abi::branch(&peek_clamp),
-        abi::label(&peek_l3),
-        abi::move_immediate(plen, "Integer", "3"),
-        abi::label(&peek_clamp),
-        abi::compare_registers(plen, sc),
-        abi::branch_ls(&peek_hlen),
-        abi::move_immediate(plen, "Integer", "1"),
-        abi::label(&peek_hlen),
-        abi::add_registers(sc, clen, plen),
-        abi::move_immediate(sd, "Integer", &term_grid::POOL_BYTES_PER_CELL.to_string()),
-        abi::compare_registers(sc, sd),
-        abi::branch_hi(&peek_done),
-    ]);
-    crate::codegen::string::unicode_props::emit_utf8_codepoint_by_len(
-        &format!("{symbol}_dtpd"),
-        pptr,
-        plen,
-        pb0,
-        pcp,
-        sa,
-        sb,
-        instructions,
-    );
-    crate::codegen::string::unicode_props::emit_unicode_property_ptr_free(
-        symbol,
-        &format!("{symbol}_dtpl"),
-        pcp,
-        pprop,
-        sa,
-        instructions,
-        relocations,
-    );
-    crate::codegen::string::unicode_props::emit_read_boundclass_icb_charwidth_free(
-        pprop,
-        pbc,
-        picb,
-        pwidth,
-        sa,
-        instructions,
-    );
-    crate::codegen::string::unicode_props::emit_grapheme_break_branch_free(
-        &format!("{symbol}_dtpb"),
-        sbc,
-        sicb,
-        pbc,
-        picb,
-        &peek_done,
-        &peek_nb,
-        instructions,
-    );
-    instructions.push(abi::label(&peek_nb));
-    instructions.extend([
-        abi::add_registers(clen, clen, plen),
-        abi::compare_immediate(width, "0"),
-        abi::branch_ne(&peek_wok),
-        abi::move_register(width, pwidth),
-        abi::label(&peek_wok),
-    ]);
-    crate::codegen::string::unicode_props::emit_grapheme_state_update_free(
-        &format!("{symbol}_dtps"),
-        sbc,
-        sicb,
-        pbc,
-        picb,
-        instructions,
-    );
-    instructions.push(abi::branch(&peek_top));
-    instructions.push(abi::label(&peek_done));
-    instructions.extend([
-        // A lone zero-width cluster still takes one cell / one column.
-        abi::compare_immediate(width, "0"),
-        abi::branch_ne(&w_have),
-        abi::move_immediate(width, "Integer", "1"),
-        abi::label(&w_have),
         // Clip a wide cluster that would exceed the right edge: drop it and stop
         // the run (never split a wide glyph across the edge).
         abi::compare_immediate(width, "2"),

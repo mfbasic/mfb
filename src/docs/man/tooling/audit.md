@@ -28,14 +28,17 @@ report covers:
   can fail, where its error goes: out of the function, or into a `TRAP`.
 - **Dependencies** — whether each package in `project.json` is installed, valid,
   signed, and the requested version, and whether `mfb.lock` is present and up to
-  date.
+  date. A package named by its source directory (`"source": "file:packages/dep"`)
+  is built the way `mfb build` builds it and listed with status `source` and its
+  directory.
 - **Findings** — a sorted list of coded findings, each an `error`, `warning`, or
   `info`: a missing or outdated dependency, an unsigned package, a package that
   exports mutable state, a resource whose close failure cannot be seen because
   it is closed only when its scope ends, a `tls::connect` that accepts
   self-signed certificates, and one `info` per capability used.
 
-The checks run offline and read only the project and its installed packages.
+The checks run offline and read only the project, its installed packages, and
+the sources of the packages it names by directory.
 The report starts with a summary count of errors, warnings, and infos. Text is
 the default; `--format json` writes the same report as a JSON document for
 tools.
@@ -54,7 +57,7 @@ The exit status says whether the report found a problem:
 | Option | Description |
 | --- | --- |
 | `--format <type>` | `text` (default) or `json`. `--format=json` also works. |
-| `--locked` | Treat a missing or out-of-date `mfb.lock` as an `error` finding instead of a `warning`. |
+| `--locked` | Treat a missing or out-of-date `mfb.lock` as an `error` finding instead of a `warning`. A project with no registry dependencies needs no `mfb.lock`, so a missing one is not reported. |
 
 ## Parameters
 

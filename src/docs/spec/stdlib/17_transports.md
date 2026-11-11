@@ -30,13 +30,22 @@ Addresses are IPv4. `net::lookup` returns only IPv4 results, the emitters use
 `AF_INET`, and an IPv6 literal is rejected with `ErrAddressInvalid` rather than
 silently mis-parsed. [[src/codegen/builtins/net/func_lookup.rs]]
 
-A port is an unsigned 16-bit number. Every host/port entry point (`tcp::connect`,
-`tcp::listen`, `udp::bind`, `udp::send`'s destination, `tls::connect`, `tls::listen`
-and `net::lookup`) raises `ErrAddressInvalid` for a port outside `0..65535` before any
-resolver or socket call; the port is never reduced to its low 16 bits, so `70000`
-does not reach port 4464 and `-1` does not reach 65535. Port `0` keeps its meaning
-"any free port" on `listen`/`bind`.
-[[src/codegen/os/socket/shared/mod.rs:emit_port_range_check]]
+Every host/port entry point (`tcp::connect`, `tcp::listen`, `udp::bind`,
+`udp::send`'s destination, `tls::connect`, `tls::listen` and `net::lookup`) checks
+its endpoint before any resolver or socket call, and raises `ErrAddressInvalid` for
+either of two defects, on every backend:
+
+- A port outside `0..65535`. A port is an unsigned 16-bit number; it is never
+  reduced to its low 16 bits, so `70000` does not reach port 4464 and `-1` does
+  not reach 65535. Port `0` keeps its meaning "any free port" on `listen`/`bind`.
+- A host containing `:`. No host name or dotted-decimal address holds one, so it
+  is an IPv6 literal — `::1`, `[::1]`, `0:0:0:0:0:0:0:1`, `fe80::1%lo0` — and is
+  refused rather than handed to the resolver, which would report a name that
+  does not exist (`ErrAddressNotFound`) or, for `tls`, a handshake failure.
+  `net::Url` still parses a bracketed IPv6 host (`./mfb spec stdlib url`); such a
+  `Url` cannot be connected to.
+
+[[src/codegen/os/socket/shared/mod.rs:emit_endpoint_check]]
 
 ## Handles, ownership, and close
 
@@ -71,6 +80,12 @@ Three specifics are transport-shaped:
 * **The list form of `poll` returns a BORROWED element.** The list remains the
   owner and closes it once; the binding that receives it registers no close
   obligation. Classifying that bind as an owner double-closes the element.
+* **The list form of `poll` checks every element as the scalar form checks its
+  one socket** (bug-702's rule): a closed element raises `ErrResourceClosed`, and
+  one that `thread::transfer` moved raises `ErrResourceMoved`, before anything
+  waits. `udp`/`tcp` guard each element as the `pollfd` array is filled (bug-1130;
+  the array is freed before the raise); `tls` calls its scalar readiness check per
+  element, which guards. [[src/codegen/os/socket/poll.rs:lower_net_poll_list_helper]] [[src/codegen/builtins/tls/gen_shared.rs:lower_tls_poll_list_helper]]
 
 Every transport handle is thread-sendable — `tcp::Socket`, `udp::Socket`,
 `tcp::Listener`, `tls::Socket` and `tls::Listener` — so a server may bind on one

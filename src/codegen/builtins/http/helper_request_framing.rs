@@ -42,12 +42,12 @@ FUNC __http_requestFraming(headers AS Map OF String TO String) AS Integer
     FAIL error(errorCode::ErrInvalidFormat, "invalid Content-Length")
   END IF
   FOR EACH b IN strings::toBytes(clText)
-    LET v AS Integer = toInt(b)
+    LET v AS Integer = toInteger(b)
     IF v < 48 OR v > 57 THEN
       FAIL error(errorCode::ErrInvalidFormat, "invalid Content-Length")
     END IF
   NEXT
-  LET cl AS Integer = toInt(clText, 10) TRAP(e)
+  LET cl AS Integer = toInteger(clText, 10) TRAP(e)
     FAIL error(errorCode::ErrInvalidFormat, "invalid Content-Length")
   END TRAP
   RETURN cl

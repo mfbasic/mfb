@@ -24,7 +24,7 @@
         "kind": "trapped",
         "binding": "er",
         "line": 11,
-        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.pow", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "identifier", "value": "e" }] }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "12" }] }] },
+        "expression": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.pow", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "identifier", "value": "e" }] }, { "kind": "number", "value": "12" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "RAISED " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "er" }, "member": "code" }] } }, "line": 12 }
         ]

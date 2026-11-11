@@ -49,7 +49,7 @@ TESTING
     ' =================================================================
     TGROUP "literals and toString"
       TCASE "decimal literal, m suffix, toMoney round-trip"
-        LET p5 AS Byte = 5
+        LET p5 AS Integer = 5
         expectString(toString(1.25m), "1.25")
         expectString(toString(1.25m, p5), "1.25000")
         expectEqual(1.25m, toMoney("1.25"))
@@ -65,7 +65,7 @@ TESTING
         expectString(toString(2.005m), "2.01")
       END TCASE
       TCASE "the representable range renders at full magnitude"
-        LET p5 AS Byte = 5
+        LET p5 AS Integer = 5
         expectString(toString(92233720368547.75807m, p5), "92233720368547.75807")
         expectString(toString(-92233720368547.75808m, p5), "-92233720368547.75808")
       END TCASE
@@ -146,8 +146,8 @@ TESTING
     ' =================================================================
     TGROUP "conversions out of Money"
       TCASE "to Integer/Float/Byte/Fixed truncate or preserve"
-        expectInteger(toInt(2.99m), 2)
-        expectInteger(toInt(-2.99m), -2)
+        expectInteger(toInteger(2.99m), 2)
+        expectInteger(toInteger(-2.99m), -2)
         expectFloat(toFloat(1.25m), 1.25)
         expectString(toString(toByte(2.00m)), "2")
         expectFixed(toFixed(1.25m), 1.25F)
@@ -156,7 +156,7 @@ TESTING
         LET maxm AS Money = 92233720368547.75807
         expectTrap(toByte(300.00m), errorCode::ErrOverflow)
         expectTrap(toFixed(maxm), errorCode::ErrOverflow)
-        expectNTrap(toInt(maxm))
+        expectNTrap(toInteger(maxm))
         expectNTrap(toByte(255.00m))
       END TCASE
     END TGROUP

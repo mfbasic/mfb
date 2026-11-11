@@ -18,7 +18,7 @@ FUNC scaled(times AS List OF Integer, k AS Float) AS Float
 END FUNC
 
 FUNC main() AS Nothing
-  io::print(toString(half([5, 7]), toByte(6)))
+  io::print(toString(half([5, 7]), 6))
   LET r AS Float = scaled([1, 2], 1.0e308) TRAP(e)
     io::print("len * k: raised " & toString(e.code))
     RECOVER 0.0

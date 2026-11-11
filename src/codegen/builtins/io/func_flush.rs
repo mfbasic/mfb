@@ -26,7 +26,12 @@ pub(crate) fn lower_flush(
     let symbol = builder.current_symbol.clone();
     if ctx.build_mode.is_app() {
         ctx.platform
-            .emit_app_io_flush(&symbol, &mut builder.instructions, &mut builder.relocations)
+            .emit_app_io_flush(
+                &symbol,
+                ctx.term_state_offset,
+                &mut builder.instructions,
+                &mut builder.relocations,
+            )
             .ok_or_else(|| app_unsupported(ctx.platform))??;
     } else {
         // Console: drain the per-arena MFBASIC stdout buffer via write() and report

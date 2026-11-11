@@ -17,7 +17,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "money.round", "arguments": [{ "kind": "number", "value": "1.00m" }, { "kind": "number", "value": "9" }] }] }, "line": 3 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "money.round", "arguments": [{ "kind": "number", "value": "1.00m" }, { "kind": "number", "value": "9" }] }] }, "line": 3 }
       ]
     }
     ]

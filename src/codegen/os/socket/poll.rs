@@ -9,6 +9,7 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::*;
 use crate::codegen::os::syscall::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 use crate::target::shared::abi;
 use std::collections::HashMap;
 
@@ -47,24 +48,18 @@ pub(crate) fn lower_net_poll_helper(
     let v9 = vregs.next();
     let v12 = vregs.next();
     let v13 = vregs.next();
+    // plan-73-C: an OMITTED timeout is padded with the unbounded sentinel
+    // (i64::MIN) → block until readable, i.e. poll() with a -1 timeout. Any
+    // other negative value is rejected; a non-negative value is clamped below.
+    instructions.extend(route_timeout(abi::c_arg(1), v13, &poll_infinite, &invalid));
     instructions.extend([
-        // plan-73-C: an OMITTED timeout is padded with the unbounded sentinel
-        // (i64::MIN) → block until readable, i.e. poll() with a -1 timeout. Any
-        // other negative value is rejected; a non-negative value is clamped below.
-        abi::move_immediate(&v13, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(1), &v13),
-        abi::branch_eq(&poll_infinite),
-        // x1 = timeoutMs; reject negative timeouts.
-        abi::compare_immediate(abi::c_arg(1), "0"),
-        abi::branch_lt(&invalid),
         abi::move_register(&v12, abi::c_arg(1)),
         // Clamp timeoutMs to INT_MAX: poll() takes a C `int`, so a 64-bit value
         // with bit 31 set would be read as a negative timeout (block forever)
         // instead of a long wait (bug-239). Negatives were already rejected above.
-        abi::move_immediate(&v13, "Integer", "2147483647"),
-        abi::compare_registers(&v12, &v13),
-        abi::branch_le(&timeout_ok),
-        abi::move_register(&v12, &v13),
+    ]);
+    instructions.extend(clamp_timeout_to_c_int(v12, v13, &timeout_ok));
+    instructions.extend([
         abi::branch(&timeout_ok),
         // Unbounded (omit) form: -1 makes poll() block until the socket is readable.
         abi::label(&poll_infinite),
@@ -214,6 +209,8 @@ pub(crate) fn lower_net_poll_list_helper(
     let timeout_ok = format!("{symbol}_timeout_ok");
     let fill_loop = format!("{symbol}_fill_loop");
     let fill_done = format!("{symbol}_fill_done");
+    let elem_closed = format!("{symbol}_elem_closed");
+    let elem_moved = format!("{symbol}_elem_moved");
     let poll_retry = format!("{symbol}_poll_retry");
     let poll_fail = format!("{symbol}_poll_fail");
     let expiry = format!("{symbol}_expiry");
@@ -234,17 +231,10 @@ pub(crate) fn lower_net_poll_list_helper(
     let v15 = vregs.next();
 
     // --- Normalize the timeout (identical policy to the scalar helper) ---
+    instructions.extend(route_timeout(abi::c_arg(1), v13, &poll_infinite, &invalid));
+    instructions.extend([abi::move_register(v12, abi::c_arg(1))]);
+    instructions.extend(clamp_timeout_to_c_int(v12, v13, &timeout_ok));
     instructions.extend([
-        abi::move_immediate(&v13, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(abi::c_arg(1), &v13),
-        abi::branch_eq(&poll_infinite),
-        abi::compare_immediate(abi::c_arg(1), "0"),
-        abi::branch_lt(&invalid),
-        abi::move_register(&v12, abi::c_arg(1)),
-        abi::move_immediate(&v13, "Integer", "2147483647"),
-        abi::compare_registers(&v12, &v13),
-        abi::branch_le(&timeout_ok),
-        abi::move_register(&v12, &v13),
         abi::branch(&timeout_ok),
         abi::label(&poll_infinite),
         abi::bitwise_not(&v12, abi::ZERO), // -1 → block until readable
@@ -276,7 +266,10 @@ pub(crate) fn lower_net_poll_list_helper(
     emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
     instructions.extend([
         abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), BUF_OFF),
-        // --- Fill pollfd[i] from each socket's fd (i in a vreg; no call in loop) ---
+        // --- Fill pollfd[i] from each socket's fd (i in a vreg; no call in loop).
+        // bug-1130: each element is guarded as it is read, exactly as the scalar
+        // helper guards its one socket (bug-702), so a closed or moved member
+        // raises its own error instead of handing a stale fd to poll(2). ---
         abi::move_immediate(&v8, "Integer", "0"),
         abi::label(&fill_loop),
         abi::load_u64(&v11, abi::stack_pointer(), COUNT_OFF),
@@ -288,11 +281,19 @@ pub(crate) fn lower_net_poll_list_helper(
         abi::multiply_registers(&v14, &v8, &v13),
         abi::add_immediate(&v9, &v9, COLLECTION_HEADER_SIZE),
         abi::add_registers(&v9, &v9, &v14),
-        // value_offset → element address → socket record ptr → fd
+        // value_offset → element address → socket record ptr → flag word, fd
         abi::load_u64(&v9, &v9, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
         abi::load_u64(&v14, abi::stack_pointer(), DATABASE_OFF),
         abi::add_registers(&v9, &v14, &v9),
         abi::load_u64(&v9, &v9, 0),
+        abi::load_u64(v10, v9, FILE_OFFSET_CLOSED),
+    ]);
+    instructions.extend(crate::codegen::resource::closed_or_moved_guard(
+        v10,
+        &elem_closed,
+        &elem_moved,
+    ));
+    instructions.extend([
         abi::load_u64(&v9, &v9, FILE_OFFSET_FD),
         // pfd_i = buf + i * pollfd_stride
         abi::load_u64(&v11, abi::stack_pointer(), BUF_OFF),
@@ -422,6 +423,20 @@ pub(crate) fn lower_net_poll_list_helper(
         &mut relocations,
         &done,
     );
+    // A closed or moved element (bug-1130): free the array, then raise the
+    // element's own error, as the scalar helper does for its one socket.
+    for (label, code) in [
+        (&elem_closed, "ErrResourceClosed"),
+        (&elem_moved, "ErrResourceMoved"),
+    ] {
+        instructions.extend([
+            abi::label(label),
+            abi::load_u64(abi::return_register(), abi::stack_pointer(), BUF_OFF),
+            abi::load_u64(abi::c_arg(1), abi::stack_pointer(), SIZE_OFF),
+            abi::branch_link(ARENA_FREE_SYMBOL),
+        ]);
+        emit_fail(symbol, code, &mut instructions, &mut relocations, &done);
+    }
     // Empty list or negative timeout — rejected before any allocation.
     instructions.push(abi::label(&invalid));
     emit_fail(

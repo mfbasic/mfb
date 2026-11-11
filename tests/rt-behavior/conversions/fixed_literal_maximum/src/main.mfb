@@ -8,14 +8,14 @@ IMPORT io
 ' lowered to. The values below are pinned through exact Fixed comparisons and
 ' the overflow of one more quantum, not through formatting.
 FUNC plusQuantum(x AS Fixed) AS String
-  LET r = toString(x + 0.00000000023283064365386962890625F, toByte(12)) TRAP(e)
+  LET r = toString(x + 0.00000000023283064365386962890625F, 12) TRAP(e)
     RECOVER "ERR:" & toString(e.code)
   END TRAP
   RETURN r
 END FUNC
 
 FUNC minusQuantum(x AS Fixed) AS String
-  LET r = toString(x - 0.00000000023283064365386962890625F, toByte(12)) TRAP(e)
+  LET r = toString(x - 0.00000000023283064365386962890625F, 12) TRAP(e)
     RECOVER "ERR:" & toString(e.code)
   END TRAP
   RETURN r
@@ -34,13 +34,13 @@ FUNC main() AS Nothing
   LET tie AS Fixed = 0.000000000116415321826934814453125F
   LET tiny AS Fixed = 1e-1000000000F
 
-  io::print("maximum " & toString(maximum, toByte(12)))
+  io::print("maximum " & toString(maximum, 12))
   io::print("maximum + quantum " & plusQuantum(maximum))
   io::print("maximum - quantum < maximum " & toString(maximum - 0.00000000023283064365386962890625F < maximum))
   io::print("annotated = maximum " & toString(annotated = maximum))
   io::print("scientific = maximum " & toString(scientific = maximum))
   io::print("belowTie = maximum " & toString(belowTie = maximum))
-  io::print("minimum " & toString(minimum, toByte(12)))
+  io::print("minimum " & toString(minimum, 12))
   io::print("minimum - quantum " & minusQuantum(minimum))
   io::print("belowMinTie = minimum " & toString(belowMinTie = minimum))
   io::print("negMax = -maximum " & toString(negMax = -maximum))

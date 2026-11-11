@@ -36,7 +36,7 @@ IMPORT money
 FUNC main() AS Nothing
   LET price AS Money = 19.99m
   LET tax AS Money = money::scale(price, money::toRate("0.07"))
-  io::print(toString(tax, toByte(5)))
+  io::print(toString(tax, 5))
   io::print(toString(price + tax))
 END FUNC
 ```
@@ -50,9 +50,9 @@ IMPORT money
 FUNC main() AS Nothing
   LET half AS money::Rate = money::toRate("0.5")
   money::setRounding(money::Rounding.Commercial)
-  io::print(toString(money::scale(0.00001m, half), toByte(5)))
+  io::print(toString(money::scale(0.00001m, half), 5))
   money::setRounding(money::Rounding.Banker)
-  io::print(toString(money::scale(0.00001m, half), toByte(5)))
+  io::print(toString(money::scale(0.00001m, half), 5))
 END FUNC
 ```"#;
 

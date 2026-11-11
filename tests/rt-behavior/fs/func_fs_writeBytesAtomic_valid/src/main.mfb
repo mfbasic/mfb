@@ -4,8 +4,8 @@ IMPORT io
 FUNC main AS Integer
   fs::createDirectories("target/func_fs_writeBytesAtomic_valid")
   fs::writeText("target/func_fs_writeBytesAtomic_valid/data.bin.mfb-tmp", "sentinel")
-  LET first AS List OF Byte = [1, 2, 3]
-  LET second AS List OF Byte = [72, 105]
+  LET first AS List OF Byte = [1b, 2b, 3b]
+  LET second AS List OF Byte = [72b, 105b]
   fs::writeBytesAtomic("target/func_fs_writeBytesAtomic_valid/data.bin", first)
   fs::writeBytesAtomic("target/func_fs_writeBytesAtomic_valid/data.bin", second)
   LET bytes AS List OF Byte = fs::readBytes("target/func_fs_writeBytesAtomic_valid/data.bin")

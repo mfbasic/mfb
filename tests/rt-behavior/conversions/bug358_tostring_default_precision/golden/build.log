@@ -1,8 +1,56 @@
 $ mfb build -ast -ir tests/rt-behavior/conversions/bug358_tostring_default_precision
+  26 |   io::print("f-sci   " & toString(2.5e2) & " | " & toString(floatId(2.5e2)))
+  27 |   io::print("f-down  " & toString(2.675) & " | " & toString(floatId(2.675)))
+  28 |   io::print("x-0.666 " & toString(0.666F) & " | " & toString(fixedId(0.666F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:28 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.666` is not exactly representable; it is stored as 0.66599999996833503246307373046875.
+  26 |   io::print("f-sci   " & toString(2.5e2) & " | " & toString(floatId(2.5e2)))
+  27 |   io::print("f-down  " & toString(2.675) & " | " & toString(floatId(2.675)))
+  28 |   io::print("x-0.666 " & toString(0.666F) & " | " & toString(fixedId(0.666F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:28 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.666` is not exactly representable; it is stored as 0.66599999996833503246307373046875.
+  29 |   io::print("x-tie   " & toString(0.125F) & " | " & toString(fixedId(0.125F)))
+  30 |   io::print("x-2.5   " & toString(2.5F) & " | " & toString(fixedId(2.5F)))
+  31 |   io::print("x-0.99  " & toString(0.99F) & " | " & toString(fixedId(0.99F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:31 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.99` is not exactly representable; it is stored as 0.98999999999068677425384521484375.
+  29 |   io::print("x-tie   " & toString(0.125F) & " | " & toString(fixedId(0.125F)))
+  30 |   io::print("x-2.5   " & toString(2.5F) & " | " & toString(fixedId(2.5F)))
+  31 |   io::print("x-0.99  " & toString(0.99F) & " | " & toString(fixedId(0.99F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:31 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.99` is not exactly representable; it is stored as 0.98999999999068677425384521484375.
 Wrote AST to tests/rt-behavior/conversions/bug358_tostring_default_precision/bug358_tostring_default_precision.ast
 Wrote IR to tests/rt-behavior/conversions/bug358_tostring_default_precision/bug358_tostring_default_precision.ir
 [exit 0]
 $ mfb build tests/rt-behavior/conversions/bug358_tostring_default_precision
+  26 |   io::print("f-sci   " & toString(2.5e2) & " | " & toString(floatId(2.5e2)))
+  27 |   io::print("f-down  " & toString(2.675) & " | " & toString(floatId(2.675)))
+  28 |   io::print("x-0.666 " & toString(0.666F) & " | " & toString(fixedId(0.666F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:28 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.666` is not exactly representable; it is stored as 0.66599999996833503246307373046875.
+  26 |   io::print("f-sci   " & toString(2.5e2) & " | " & toString(floatId(2.5e2)))
+  27 |   io::print("f-down  " & toString(2.675) & " | " & toString(floatId(2.675)))
+  28 |   io::print("x-0.666 " & toString(0.666F) & " | " & toString(fixedId(0.666F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:28 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.666` is not exactly representable; it is stored as 0.66599999996833503246307373046875.
+  29 |   io::print("x-tie   " & toString(0.125F) & " | " & toString(fixedId(0.125F)))
+  30 |   io::print("x-2.5   " & toString(2.5F) & " | " & toString(fixedId(2.5F)))
+  31 |   io::print("x-0.99  " & toString(0.99F) & " | " & toString(fixedId(0.99F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:31 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.99` is not exactly representable; it is stored as 0.98999999999068677425384521484375.
+  29 |   io::print("x-tie   " & toString(0.125F) & " | " & toString(fixedId(0.125F)))
+  30 |   io::print("x-2.5   " & toString(2.5F) & " | " & toString(fixedId(2.5F)))
+  31 |   io::print("x-0.99  " & toString(0.99F) & " | " & toString(fixedId(0.99F)))
+     | ^
+tests/rt-behavior/conversions/bug358_tostring_default_precision/src/main.mfb:31 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.99` is not exactly representable; it is stored as 0.98999999999068677425384521484375.
 Wrote executable to tests/rt-behavior/conversions/bug358_tostring_default_precision/build/bug358_tostring_default_precision.out
 [exit 0]
 $ tests/rt-behavior/conversions/bug358_tostring_default_precision/build/bug358_tostring_default_precision.out

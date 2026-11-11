@@ -16,7 +16,7 @@ FUNC __encoding_utf8Encode(value AS String) AS List OF Integer
   LET data AS List OF Byte = strings::toBytes(value)
   MUT result AS List OF Integer = []
   FOR EACH b IN data
-    result = collections::append(result, toInt(b))
+    result = collections::append(result, toInteger(b))
   NEXT
   RETURN result
 END FUNC"#;

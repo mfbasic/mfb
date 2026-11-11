@@ -2,6 +2,10 @@
 //! emitters plus color-from-packed and is-flipped (plan-11 split, pure relocation).
 
 use super::*;
+use crate::codegen::term::cluster::{
+    CELL_CLUSTER_SYMBOL, CLUSTER_FIELD_MASK, CLUSTER_UNITS_SHIFT, CLUSTER_WIDTH_MASK,
+    CLUSTER_WIDTH_SHIFT,
+};
 
 /// `void _mfb_macapp_key_down(id self /*x0 = MFBTextView*/, SEL _cmd, NSEvent
 /// *event /*x2*/)`: terminal-style input (plan §5.6). The transcript view itself
@@ -637,6 +641,36 @@ pub(super) fn emit_term_view_draw_rect() -> CodeFunction {
         abi::LOCAL[0],
         TV_FRONT_COLS_OFFSET,
     ));
+    // bug-1332: nothing paints outside the grid. The view is rarely a whole number
+    // of cells, and a wide glyph in the last column would otherwise draw its second
+    // half into the slack past the grid edge; `term::drawGlyph` shows only its first
+    // cell there. Clip to (0, 0, round(cols*cellW), round(rows*cellH)), the far edge
+    // of the last cell as `emit_fill_current_cell` rounds it. The slack keeps the
+    // black fill above, which ran before the clip.
+    for (count, cell_off, extent) in [
+        (abi::LOCAL[3], TV_CELL_W_OFFSET, abi::FP_SCRATCH[2]),
+        (abi::LOCAL[2], TV_CELL_H_OFFSET, abi::FP_SCRATCH[3]),
+    ] {
+        asm.push(abi::load_u64(abi::SCRATCH[0], abi::LOCAL[0], cell_off));
+        asm.push(abi::float_move_d_from_x(
+            abi::FP_SCRATCH[4],
+            abi::SCRATCH[0],
+        ));
+        asm.push(abi::signed_convert_to_float_d(extent, count));
+        asm.push(abi::float_multiply_d(extent, extent, abi::FP_SCRATCH[4]));
+        asm.push(abi::float_round_to_signed_x(abi::SCRATCH[1], extent));
+        asm.push(abi::signed_convert_to_float_d(extent, abi::SCRATCH[1]));
+    }
+    asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "0"));
+    asm.push(abi::signed_convert_to_float_d(
+        abi::FP_SCRATCH[0],
+        abi::SCRATCH[0],
+    ));
+    asm.push(abi::signed_convert_to_float_d(
+        abi::FP_SCRATCH[1],
+        abi::SCRATCH[0],
+    ));
+    asm.call_external(NS_RECT_CLIP, LIB_APPKIT);
 
     // font = [NSFont fontWithName:@"Menlo-Regular" size:N], falling back to
     // [NSFont userFixedPitchFontOfSize:N] only if Menlo is unavailable — the SAME
@@ -1997,52 +2031,110 @@ struct AppStampCtx {
     attr: Reg,
 }
 
-/// Emit A's charwidth lookup: `out` = display width (1 or 2) of scalar `cp`, via the
-/// two-stage property trie (`(flags@16 >> 4) & 3`, width 0 folded to 1 since a lone
-/// zero-width scalar still takes a cell). Uses `s1`/`s2`/`s3` as scratch; `tag` makes
-/// the two internal labels unique. The `_mfb_unicode_*` relocations these
-/// `local_address` loads emit are exactly what make the shared build embed the ~1.5 MB
-/// property table (mod.rs `references_unicode_table`) — call ONLY under `uses_term`.
-fn app_emit_charwidth(asm: &mut Asm, cp: Reg, out: Reg, s1: Reg, s2: Reg, s3: Reg, tag: &str) {
-    let lookup = format!("{tag}_lookup");
-    let done = format!("{tag}_done");
-    asm.push(abi::move_immediate(out, "Integer", "1114112")); // 0x110000
-    asm.push(abi::compare_registers(cp, out));
-    asm.push(abi::branch_lt(&lookup));
-    asm.push(abi::move_immediate(out, "Integer", "1"));
-    asm.push(abi::branch(&done));
-    asm.push(abi::label(&lookup));
-    asm.push(abi::shift_right_immediate(s1, cp, 8));
-    asm.push(abi::shift_left_immediate(s1, s1, 1));
-    asm.local_address(s2, crate::codegen::error::constants::UNICODE_STAGE1_SYMBOL);
-    asm.push(abi::add_registers(s2, s2, s1));
-    asm.push(abi::load_u16(s1, s2, 0));
-    asm.push(abi::move_immediate(s3, "Integer", "255"));
-    asm.push(abi::and_registers(s3, cp, s3));
-    asm.push(abi::add_registers(s1, s1, s3));
-    asm.push(abi::shift_left_immediate(s1, s1, 1));
-    asm.local_address(s2, crate::codegen::error::constants::UNICODE_STAGE2_SYMBOL);
-    asm.push(abi::add_registers(s2, s2, s1));
-    asm.push(abi::load_u16(s1, s2, 0));
-    // Property record: 6 live u16 fields = 12 bytes, flags @ offset 6 (plan-77 U1
-    // repacked it from 24 bytes / flags @ 16). Must match the shared reader's
-    // UNICODE_PROPERTY_OFFSET_FLAGS in target/shared/code/private/unicode.rs.
-    asm.push(abi::move_immediate(s3, "Integer", "12")); // property record size
-    asm.push(abi::multiply_registers(s1, s1, s3));
-    asm.local_address(
-        s2,
-        crate::codegen::error::constants::UNICODE_PROPERTIES_SYMBOL,
+/// bug-1117: the frame slots a TermView text walk keeps its UTF-8 view of the
+/// NSString in — the bytes the shared cell-cluster function reads, their count, and
+/// the byte cursor that moves in step with the UTF-16 index.
+struct Utf8Slots {
+    bytes: usize,
+    count: usize,
+    cursor: usize,
+}
+
+/// `bytes = [str UTF8String]`, `count = [str lengthOfBytesUsingEncoding:UTF8]`,
+/// `cursor = 0`, into the walk's [`Utf8Slots`]. The C string lives as long as the
+/// autorelease pool the IMP runs in, which outlives the walk.
+fn app_emit_utf8_view(asm: &mut Asm, strv: Reg, slots: &Utf8Slots) {
+    asm.load_selector(SEL_UTF8_STRING.0);
+    asm.push(abi::move_register(abi::c_arg(0), strv));
+    asm.call_external("_objc_msgSend", LIB_OBJC);
+    asm.push(abi::store_u64(
+        abi::c_arg(0),
+        abi::stack_pointer(),
+        slots.bytes,
+    ));
+    asm.load_selector(SEL_LENGTH_OF_BYTES.0);
+    asm.push(abi::move_immediate(
+        abi::c_arg(2),
+        "Integer",
+        NS_UTF8_ENCODING,
+    ));
+    asm.push(abi::move_register(abi::c_arg(0), strv));
+    asm.call_external("_objc_msgSend", LIB_OBJC);
+    asm.push(abi::store_u64(
+        abi::c_arg(0),
+        abi::stack_pointer(),
+        slots.count,
+    ));
+    // `UTF8String` is NULL for a string with no UTF-8 form; then there is nothing to
+    // walk, and a count of 0 says so to every step.
+    asm.push(abi::load_u64(
+        abi::SCRATCH[0],
+        abi::stack_pointer(),
+        slots.bytes,
+    ));
+    asm.push(abi::compare_immediate(abi::SCRATCH[0], "0"));
+    asm.push(abi::branch_ne("utf8_view_ok"));
+    asm.push(abi::store_u64(
+        abi::SCRATCH[0],
+        abi::stack_pointer(),
+        slots.count,
+    ));
+    asm.push(abi::label("utf8_view_ok"));
+    asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "0"));
+    asm.push(abi::store_u64(
+        abi::SCRATCH[0],
+        abi::stack_pointer(),
+        slots.cursor,
+    ));
+}
+
+/// The cluster at the walk's byte cursor, from the shared cell-cluster function
+/// (`CELL_CLUSTER_SYMBOL`): its UTF-16 unit count to `sp + off_units` (what the
+/// UTF-16 index advances by), its width to `sp + off_width`, and the byte cursor
+/// moved past it. Branches to `done` once the bytes are exhausted. Clobbers the
+/// caller-saved registers.
+fn app_emit_cell_cluster(
+    asm: &mut Asm,
+    slots: &Utf8Slots,
+    off_units: usize,
+    off_width: usize,
+    done: &str,
+) {
+    let (cursor, count, t, mask) = (
+        abi::SCRATCH[0],
+        abi::SCRATCH[1],
+        abi::SCRATCH[2],
+        abi::SCRATCH[3],
     );
-    asm.push(abi::add_registers(s2, s2, s1));
-    // width = (flags @ offset 6 >> 4) & 0b11
-    asm.push(abi::load_u16(out, s2, 6));
-    asm.push(abi::shift_right_immediate(out, out, 4));
-    asm.push(abi::move_immediate(s3, "Integer", "3"));
-    asm.push(abi::and_registers(out, out, s3));
-    asm.push(abi::compare_immediate(out, "0"));
-    asm.push(abi::branch_ne(&done));
-    asm.push(abi::move_immediate(out, "Integer", "1"));
-    asm.push(abi::label(&done));
+    asm.push(abi::load_u64(cursor, abi::stack_pointer(), slots.cursor));
+    asm.push(abi::load_u64(count, abi::stack_pointer(), slots.count));
+    // No byte left (an NSString with no UTF-8 form has none at all): the walk ends.
+    asm.push(abi::subtract_registers(abi::c_arg(1), count, cursor));
+    asm.push(abi::compare_immediate(abi::c_arg(1), "0"));
+    asm.push(abi::branch_le(done));
+    asm.push(abi::load_u64(t, abi::stack_pointer(), slots.bytes));
+    asm.push(abi::add_registers(abi::c_arg(0), t, cursor));
+    asm.call_internal(CELL_CLUSTER_SYMBOL);
+    asm.push(abi::move_immediate(mask, "Integer", CLUSTER_FIELD_MASK));
+    asm.push(abi::shift_right_immediate(
+        t,
+        abi::c_arg(0),
+        CLUSTER_UNITS_SHIFT,
+    ));
+    asm.push(abi::and_registers(t, t, mask));
+    asm.push(abi::store_u64(t, abi::stack_pointer(), off_units));
+    asm.push(abi::and_registers(cursor, abi::c_arg(0), mask));
+    asm.push(abi::load_u64(t, abi::stack_pointer(), slots.cursor));
+    asm.push(abi::add_registers(t, t, cursor));
+    asm.push(abi::store_u64(t, abi::stack_pointer(), slots.cursor));
+    asm.push(abi::shift_right_immediate(
+        t,
+        abi::c_arg(0),
+        CLUSTER_WIDTH_SHIFT,
+    ));
+    asm.push(abi::move_immediate(mask, "Integer", CLUSTER_WIDTH_MASK));
+    asm.push(abi::and_registers(t, t, mask));
+    asm.push(abi::store_u64(t, abi::stack_pointer(), off_width));
 }
 
 /// Store `glyph` + the current attributes into `cell` (already the cell address),
@@ -2211,8 +2303,8 @@ fn app_clear_wide_pair(asm: &mut Asm, ctx: &AppStampCtx, row: Reg, col: Reg, tag
 /// (1 or 2) — the caller looks it up (from the base scalar, so a pooled-tag `glyph`
 /// still gets the right width). Clears any wide glyph it overwrites, stamps the
 /// primary at `(row,col)` with `w`, and for a width-2 cluster stamps a `WIDE_TRAIL` in
-/// the next cell (dropping the whole cluster if it would straddle the right edge).
-/// Branches to `skip` when off-grid or clipped. Mirrors the console C
+/// the next cell when there is one (in the last column the cluster is clipped to its
+/// first cell, bug-1118). Branches to `skip` when the primary cell is off-grid. Mirrors the console C
 /// `emit_draw_glyph`/`emit_draw_text` contract.
 #[allow(clippy::too_many_arguments)]
 fn app_stamp_cluster(
@@ -2234,13 +2326,6 @@ fn app_stamp_cluster(
     asm.push(abi::branch_lt(skip));
     asm.push(abi::compare_registers(col, ctx.cols));
     asm.push(abi::branch_ge(skip));
-    // A wide cluster needs col+1 on the grid, else it is dropped (never split).
-    asm.push(abi::compare_immediate(w, "2"));
-    asm.push(abi::branch_ne(&format!("{tag}_narrow")));
-    asm.push(abi::add_immediate(ctx.tmp, col, 1));
-    asm.push(abi::compare_registers(ctx.tmp, ctx.cols));
-    asm.push(abi::branch_ge(skip));
-    asm.push(abi::label(&format!("{tag}_narrow")));
     // Clear a wide glyph already sitting on the primary cell, then stamp.
     app_clear_wide_pair(asm, ctx, row, col, &format!("{tag}_pc0"));
     asm.push(abi::multiply_registers(ctx.idx, row, ctx.cols));
@@ -2251,6 +2336,13 @@ fn app_stamp_cluster(
     asm.push(abi::store_u8(w, ctx.cell, CELL_WIDTH_OFFSET)); // real width
     asm.push(abi::compare_immediate(w, "2"));
     asm.push(abi::branch_ne(&done));
+    // bug-1118: a wide cluster in the last column is clipped at the surface edge —
+    // its first cell is drawn, its trailing sentinel has no cell to go in — as the
+    // console and GTK stamps clip it. Dropping it at the edge is `drawText`'s rule
+    // for its run, applied by its walk before it calls this.
+    asm.push(abi::add_immediate(ctx.pos, col, 1));
+    asm.push(abi::compare_registers(ctx.pos, ctx.cols));
+    asm.push(abi::branch_ge(&done));
     // Wide: clear + stamp the trailing sentinel in the next cell.
     asm.push(abi::add_immediate(ctx.pos, col, 1));
     app_clear_wide_pair(asm, ctx, row, ctx.pos, &format!("{tag}_pc1"));
@@ -2548,7 +2640,9 @@ pub(super) fn emit_term_fill_rect_helper() -> CodeFunction {
 /// Main-thread only; present-driven.
 pub(super) fn emit_term_draw_glyph_helper(uses_term: bool) -> CodeFunction {
     let mut asm = Asm::new(MFB_DRAW_GLYPH_SYMBOL);
-    let frame = 64; // lr@0, state@8, cells@16, rows@24, cols@32, x@40, y@48
+    // lr@0, state@8, cells@16, rows@24, cols@32, x@40, y@48; bug-1117: the glyph's
+    // UTF-8 bytes@56 and the glyph itself@64, across the cell-cluster call.
+    let frame = 80;
     let state = abi::LOCAL[0];
     let cells = abi::LOCAL[1];
     let rows = abi::LOCAL[2];
@@ -2601,10 +2695,39 @@ pub(super) fn emit_term_draw_glyph_helper(uses_term: bool) -> CodeFunction {
     asm.push(abi::load_u64(glyph, state, TV_GLYPH_G_OFFSET));
     asm.push(abi::load_u64(x, state, TV_GLYPH_X_OFFSET));
     asm.push(abi::load_u64(y, state, TV_GLYPH_Y_OFFSET));
-    // plan-70-D Phase 2: the glyph's display width (gated on uses_term so a non-term
-    // app never references the table); a wide glyph reserves a WIDE_TRAIL neighbour.
+    // bug-1117: the glyph is one scalar, one cluster: its display width is what the
+    // shared cell-cluster function gives its UTF-8 bytes (gated on uses_term so a
+    // non-term app never references the table); a wide glyph reserves a
+    // WIDE_TRAIL neighbour.
     if uses_term {
-        app_emit_charwidth(&mut asm, glyph, width, ctx.idx, ctx.cell, ctx.tmp, "dgl_w");
+        asm.push(abi::store_u64(glyph, abi::stack_pointer(), 64));
+        crate::codegen::term::core::emit_encode_utf8(
+            glyph,
+            ctx.lo,
+            ctx.hi,
+            ctx.pos,
+            ctx.idx,
+            "dgl_enc",
+            &mut asm.ins,
+        );
+        asm.push(abi::store_u32(ctx.lo, abi::stack_pointer(), 56));
+        asm.push(abi::move_immediate(abi::c_arg(1), "Integer", "1"));
+        for (bound, len) in [("128", "2"), ("2048", "3"), ("65536", "4")] {
+            asm.push(abi::compare_immediate(glyph, bound));
+            asm.push(abi::branch_lo("dgl_len"));
+            asm.push(abi::move_immediate(abi::c_arg(1), "Integer", len));
+        }
+        asm.push(abi::label("dgl_len"));
+        asm.push(abi::add_immediate(abi::c_arg(0), abi::stack_pointer(), 56));
+        asm.call_internal(CELL_CLUSTER_SYMBOL);
+        asm.push(abi::shift_right_immediate(
+            width,
+            abi::c_arg(0),
+            CLUSTER_WIDTH_SHIFT,
+        ));
+        asm.push(abi::move_immediate(ctx.tmp, "Integer", CLUSTER_WIDTH_MASK));
+        asm.push(abi::and_registers(width, width, ctx.tmp));
+        asm.push(abi::load_u64(glyph, abi::stack_pointer(), 64));
     } else {
         asm.push(abi::move_immediate(width, "Integer", "1"));
     }
@@ -2641,10 +2764,11 @@ pub(super) fn emit_term_draw_text_helper(uses_term: bool) -> CodeFunction {
     // plan-70-D Phase 2: width/cluster/astral-aware, mirroring mfbWriteString: but
     // positioned (no cursor/wrap/scroll). Loop state is callee-saved (the [str …]
     // calls clobber scratch). Frame: lr@0, self@8, str@16, state@24, cells@32, i@40,
-    // n@48, cols@56, rows@64, col@72, L@80, baseUnits@88, clampedL@96, width@104.
+    // n@48, cols@56, rows@64, col@72, L@80, baseUnits@88, clampedL@96, width@104,
+    // and (bug-1117) the text's UTF-8 bytes@112, their count@120, the byte cursor@128.
     // `selfv` is dead once state is resolved, so it doubles as the decoded codepoint
     // `cp` (callee-saved across the inner characterAtIndex:).
-    let frame = 112;
+    let frame = 144;
     let selfv = abi::LOCAL[0];
     let cp = abi::LOCAL[0]; // reuses selfv's register after state is resolved
     let strv = abi::LOCAL[1];
@@ -2671,6 +2795,11 @@ pub(super) fn emit_term_draw_text_helper(uses_term: bool) -> CodeFunction {
     let width = abi::SCRATCH[7]; // display-width scratch for the stamp / column advance
     let y = abi::SCRATCH[8]; // row, reloaded from state right before each stamp
     let (off_l, off_base, off_clamped, off_w) = (80usize, 88usize, 96usize, 104usize);
+    let utf8 = Utf8Slots {
+        bytes: 112,
+        count: 120,
+        cursor: 128,
+    };
     let saved: [(Reg, usize); 9] = [
         (selfv, 8),
         (strv, 16),
@@ -2718,16 +2847,16 @@ pub(super) fn emit_term_draw_text_helper(uses_term: bool) -> CodeFunction {
     asm.call_external("_objc_msgSend", LIB_OBJC);
     asm.push(abi::move_register(n, abi::c_arg(0)));
     asm.push(abi::move_immediate(i, "Integer", "0"));
+    if uses_term {
+        app_emit_utf8_view(&mut asm, strv, &utf8);
+    }
     asm.push(abi::label("dt_loop"));
     asm.push(abi::compare_registers(i, n));
     asm.push(abi::branch_ge("dt_done"));
-    // Cluster length L (UTF-16 units) — the amount to advance i by.
+    // Cluster length L (UTF-16 units) — the amount to advance i by — and its width,
+    // from the shared cell-cluster function (bug-1117).
     if uses_term {
-        asm.load_selector(SEL_RANGE_COMPOSED.0);
-        asm.push(abi::move_register(abi::c_arg(2), i));
-        asm.push(abi::move_register(abi::c_arg(0), strv));
-        asm.call_external("_objc_msgSend", LIB_OBJC);
-        asm.push(abi::store_u64(abi::c_arg(1), abi::stack_pointer(), off_l));
+        app_emit_cell_cluster(&mut asm, &utf8, off_l, off_w, "dt_done");
     } else {
         asm.push(abi::move_immediate(abi::SCRATCH[0], "Integer", "1"));
         asm.push(abi::store_u64(abi::SCRATCH[0], abi::stack_pointer(), off_l));
@@ -2812,21 +2941,12 @@ pub(super) fn emit_term_draw_text_helper(uses_term: bool) -> CodeFunction {
     asm.push(abi::compare_immediate(cp, "159"));
     asm.push(abi::branch_le("dt_control"));
     asm.push(abi::label("dt_not_ctrl"));
-    // Display width from the base scalar (gated); spilled across the pool msgSend.
-    if uses_term {
-        app_emit_charwidth(
-            &mut asm,
-            cp,
-            width,
-            abi::SCRATCH[1],
-            abi::SCRATCH[2],
-            abi::SCRATCH[3],
-            "dt_w",
-        );
-    } else {
+    // A non-term app's cell is one unit wide; a term app's width is the cluster's,
+    // already in its slot (spilled across the pool msgSend).
+    if !uses_term {
         asm.push(abi::move_immediate(width, "Integer", "1"));
+        asm.push(abi::store_u64(width, abi::stack_pointer(), off_w));
     }
-    asm.push(abi::store_u64(width, abi::stack_pointer(), off_w));
     // Pool a multi-scalar cluster (L > base units) into the (y,col) cell's slot.
     if uses_term {
         asm.push(abi::load_u64(abi::SCRATCH[0], abi::stack_pointer(), off_l));
@@ -2911,7 +3031,17 @@ pub(super) fn emit_term_draw_text_helper(uses_term: bool) -> CodeFunction {
     // Left of the grid: skip the stamp but keep advancing.
     asm.push(abi::compare_immediate(col, "0"));
     asm.push(abi::branch_lt("dt_after_stamp"));
-    asm.push(abi::load_u64(width, abi::stack_pointer(), off_w)); // reload (pool clobbered it)
+    // Reload the width (the pool clobbered it). A wide cluster with one column left
+    // is dropped and ends the run: a clipped run never splits a wide glyph across
+    // the edge (`mfb man term drawText`). `drawGlyph` instead clips it to its first
+    // cell, which the stamp does (bug-1118).
+    asm.push(abi::load_u64(width, abi::stack_pointer(), off_w));
+    asm.push(abi::compare_immediate(width, "2"));
+    asm.push(abi::branch_ne("dt_fits"));
+    asm.push(abi::add_immediate(ctx.tmp, col, 1));
+    asm.push(abi::compare_registers(ctx.tmp, cols));
+    asm.push(abi::branch_ge("dt_done"));
+    asm.push(abi::label("dt_fits"));
     asm.push(abi::load_u64(y, state, TV_TEXT_Y_OFFSET));
     app_stamp_cluster(&mut asm, &ctx, y, col, cp, width, "dt_s", "dt_done");
     asm.push(abi::label("dt_after_stamp"));
@@ -3079,8 +3209,8 @@ pub(super) fn emit_term_scroll_helper() -> CodeFunction {
 /// the surface repaints only on the next present (`term::sync`/`io::flush`), so
 /// redraw is present-driven (plan-35-D §3, mandatory present).
 pub(super) fn emit_term_write_string_helper(uses_term: bool) -> CodeFunction {
-    // plan-70-D: the width path looks up A's charwidth table, whose `_mfb_unicode_*`
-    // relocations make the shared build embed the ~1.5 MB unicode table. Emit it
+    // bug-1117: the width path calls the shared cell-cluster function, which reads the
+    // unicode property trie, so a build that calls it embeds the trie. Emit it
     // ONLY when the app actually uses `term::` — otherwise a non-term app would
     // carry the table for a helper it never calls (the bootstrap always wires the
     // TermView class, so this function is always emitted, but its body is dead code
@@ -3091,7 +3221,15 @@ pub(super) fn emit_term_write_string_helper(uses_term: bool) -> CodeFunction {
     // x23(i)@40, x24(n)@48, x25(cols)@56, x26(rows)@64, x27(char)@72.
     // plan-70-D: sp+80 = display width, sp+88 = cluster unit length L, sp+96 =
     // base-scalar unit count (1 BMP / 2 astral) for the inline-vs-pooled decision.
-    let frame = 112;
+    // sp+104 = the pooled unit count (clampedL). bug-1117: sp+112 = the text's UTF-8
+    // bytes, sp+120 = their count, sp+128 = the byte cursor the shared cell-cluster
+    // function walks.
+    let frame = 144;
+    let utf8 = Utf8Slots {
+        bytes: 112,
+        count: 120,
+        cursor: 128,
+    };
     asm.push(abi::label("entry"));
     asm.push(abi::subtract_stack(frame));
     asm.push(abi::store_u64(
@@ -3133,20 +3271,18 @@ pub(super) fn emit_term_write_string_helper(uses_term: bool) -> CodeFunction {
     asm.call_external("_objc_msgSend", LIB_OBJC);
     asm.push(abi::move_register(abi::LOCAL[5], abi::c_arg(0)));
     asm.push(abi::move_immediate(abi::LOCAL[4], "Integer", "0"));
+    if uses_term {
+        app_emit_utf8_view(&mut asm, abi::LOCAL[1], &utf8);
+    }
 
     asm.push(abi::label("w_loop"));
     asm.push(abi::compare_registers(abi::LOCAL[4], abi::LOCAL[5]));
     asm.push(abi::branch_ge("w_done"));
-    // plan-70-D Phase 2: the extended grapheme cluster at i — its length in UTF-16
-    // units (AppKit groups base+combining marks and emoji ZWJ sequences). The
-    // NSRange result is {location=x0, length=x1}; keep the length (spilled to sp+88)
-    // as the amount to advance and, if >1 scalar, the pooled unit count.
+    // bug-1117: the grapheme cluster at i, from the shared cell-cluster function —
+    // its length in UTF-16 units (spilled to sp+88) as the amount to advance and, if
+    // more than the base scalar, the pooled unit count; its width to sp+80.
     if uses_term {
-        asm.load_selector(SEL_RANGE_COMPOSED.0);
-        asm.push(abi::move_register(abi::c_arg(2), abi::LOCAL[4])); // index i
-        asm.push(abi::move_register(abi::c_arg(0), abi::LOCAL[1])); // str
-        asm.call_external("_objc_msgSend", LIB_OBJC);
-        asm.push(abi::store_u64(abi::c_arg(1), abi::stack_pointer(), 88)); // cluster length L
+        app_emit_cell_cluster(&mut asm, &utf8, 88, 80, "w_done");
     } else {
         // Non-term app: the writer is dead code; a single unit per step is enough
         // and avoids the extra msgSend + table.
@@ -3231,22 +3367,6 @@ pub(super) fn emit_term_write_string_helper(uses_term: bool) -> CodeFunction {
     asm.push(abi::branch_eq("w_cr"));
     asm.push(abi::compare_immediate(abi::LOCAL[8], "9")); // \t
     asm.push(abi::branch_eq("w_tab"));
-
-    if uses_term {
-        // plan-70-D: display width (1/2) of this scalar via A's two-stage property
-        // trie. Spilled to sp+80 (a free frame slot) because the scroll call below
-        // clobbers caller-saved registers.
-        app_emit_charwidth(
-            &mut asm,
-            abi::LOCAL[8],
-            abi::SCRATCH[0],
-            abi::SCRATCH[1],
-            abi::SCRATCH[2],
-            abi::SCRATCH[3],
-            "w_width",
-        );
-        asm.push(abi::store_u64(abi::SCRATCH[0], abi::stack_pointer(), 80)); // spill width
-    }
 
     // printable: wrap if cursor_col >= cols (wide-at-edge handled after w_col_ok)
     asm.push(abi::load_u64(

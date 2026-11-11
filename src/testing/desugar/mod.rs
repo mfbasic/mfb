@@ -33,7 +33,7 @@ mod placement;
 
 pub(crate) use coverage::instrument_coverage;
 pub(crate) use driver::{build_driver, DriverStep};
-pub(crate) use expect::{desugar_case_body, expand_expect};
+pub(crate) use expect::{desugar_case_body, expand_expect, expect_render_helpers};
 pub(crate) use placement::validate_expect_placement;
 
 fn call_arg_value(argument: &CallArg) -> &Expression {
@@ -103,6 +103,7 @@ mod tests {
             &pos(vec![hir_build::num(1), hir_build::num(2)]),
             0,
             9,
+            &[],
         );
         assert_eq!(out.len(), 3);
         assert!(matches!(out[0], HirStatement::Let { .. }));
@@ -122,6 +123,7 @@ mod tests {
             &pos(vec![hir_build::num(1), hir_build::num(1)]),
             3,
             4,
+            &[],
         );
         assert_eq!(out.len(), 3);
         let HirStatement::If { condition, .. } = &out[2] else {
@@ -134,7 +136,13 @@ mod tests {
     fn expand_trap_without_a_code_guards_the_flag() {
         // No expected code → flag init, the guarded expression, and one FAIL when
         // the trap never fired.
-        let out = expand_expect(EXPECT_TRAP, &pos(vec![hir_build::ident("risky")]), 1, 5);
+        let out = expand_expect(
+            EXPECT_TRAP,
+            &pos(vec![hir_build::ident("risky")]),
+            1,
+            5,
+            &[],
+        );
         assert_eq!(out.len(), 3);
         assert!(matches!(out[0], HirStatement::Let { .. }));
         assert!(matches!(out[1], HirStatement::Expression { .. }));
@@ -149,6 +157,7 @@ mod tests {
             &pos(vec![hir_build::ident("risky"), hir_build::num(42)]),
             2,
             6,
+            &[],
         );
         assert_eq!(out.len(), 6);
         // Two of the emitted statements are the missing/mismatch FAIL guards.
@@ -161,7 +170,13 @@ mod tests {
 
     #[test]
     fn expand_ntrap_is_a_single_trap_whose_handler_fails() {
-        let out = expand_expect(EXPECT_NTRAP, &pos(vec![hir_build::ident("safe")]), 0, 7);
+        let out = expand_expect(
+            EXPECT_NTRAP,
+            &pos(vec![hir_build::ident("safe")]),
+            0,
+            7,
+            &[],
+        );
         assert_eq!(out.len(), 1);
         assert!(matches!(out[0], HirStatement::Expression { .. }));
     }
@@ -169,11 +184,13 @@ mod tests {
     #[test]
     fn expand_expect_yields_nothing_for_unknown_or_argless_calls() {
         // An unrecognized callee produces no lowering.
-        assert!(expand_expect("notAnAssertion", &pos(vec![hir_build::num(1)]), 0, 0).is_empty());
+        assert!(
+            expand_expect("notAnAssertion", &pos(vec![hir_build::num(1)]), 0, 0, &[]).is_empty()
+        );
         // Missing operands short-circuit every family.
-        assert!(expand_expect(EXPECT_EQUAL, &[], 0, 0).is_empty());
-        assert!(expand_expect(EXPECT_TRAP, &[], 0, 0).is_empty());
-        assert!(expand_expect(EXPECT_NTRAP, &[], 0, 0).is_empty());
+        assert!(expand_expect(EXPECT_EQUAL, &[], 0, 0, &[]).is_empty());
+        assert!(expand_expect(EXPECT_TRAP, &[], 0, 0, &[]).is_empty());
+        assert!(expand_expect(EXPECT_NTRAP, &[], 0, 0, &[]).is_empty());
     }
 
     #[test]

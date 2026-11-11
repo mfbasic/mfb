@@ -345,6 +345,18 @@ fn collect_diagnostics_with(
         // needs the RES element marking like any collection declaration).
         if !function.name.starts_with('$') {
             env.current_line.set(function.loc.line);
+            env.check_declared_res_marker(
+                function.return_resource,
+                &function.returns,
+                |base| {
+                    format!(
+                        "Function `{}` return type `{base}` is a resource; return it `AS RES {base}`, not a bare resource type.",
+                        function.name
+                    )
+                },
+                &format!("Function `{}` return is marked `RES`", function.name),
+                "drop the `RES`.",
+            );
             env.check_collection_res_axis(&resource_base_type(&function.returns));
             env.check_return_state_declaration(function);
             env.check_thread_sendability(&function.returns.without_state());
@@ -439,6 +451,7 @@ fn collect_diagnostics_with(
                 // stray-capture rejection -- and it is checked with no locals.
                 let no_locals = HashMap::new();
                 env.check_value_captures(default, None);
+                env.mark_declared_literal(&param.type_, default);
                 env.check_value(default, &no_locals);
                 // A parameter default must match the declared parameter type —
                 // the former source checker's TYPE_DEFAULT_VALUE_MISMATCH (skip-if-unknown).
@@ -472,11 +485,12 @@ fn collect_diagnostics_with(
                     };
                     if let Some(actual) = env.infer_type(checked, &no_locals) {
                         if !env.assignable(&expected, &actual, checked) {
+                            let hint = byte_literal_hint(&expected, checked);
                             let (actual, expected) = (actual.name(), expected.name());
                             env.emit(
                                 "TYPE_DEFAULT_VALUE_MISMATCH",
                                 format!(
-                                    "Default value for `{}` has type {actual}, expected {expected}.",
+                                    "Default value for `{}` has type {actual}, expected {expected}.{hint}",
                                     param.name
                                 ),
                             );
@@ -543,18 +557,26 @@ fn collect_diagnostics_with(
     // Global initializers are lowered into a synthetic function later; verify
     // their initializer expressions here with an empty local scope.
     env.current_sites.replace(Vec::new());
+    let thread_starters = module_init::ThreadStarters::solve(&project.functions);
     for binding in &project.bindings {
         env.current_file.replace(binding.file.clone());
         env.current_package.replace(binding.package.clone());
         env.current_line.set(binding.loc.line);
         let binding_type = &binding.type_;
+        env.check_declared_res_marker(
+            binding.resource,
+            binding_type,
+            |base| {
+                format!(
+                    "binding `{}` holds resource `{base}`; bind it with `RES`, not `LET`/`MUT`.",
+                    binding.name
+                )
+            },
+            &format!("binding `{}` is declared `RES`", binding.name),
+            "use `LET`/`MUT`.",
+        );
         if binding.explicit_type {
-            env.check_map_key_comparable(binding_type);
-            env.check_collection_res_axis(&resource_base_type(binding_type));
-            env.check_thread_sendability(&binding_type.without_state());
-            if let Some(state) = binding_type.state() {
-                env.check_thread_sendability(&state);
-            }
+            env.check_declared_binding_type(binding_type, binding.value.as_ref());
             // bug-1013: a top-level binding's `STATE` clause was the one a
             // function-local binding's check never reached.
             env.check_state_clauses(binding_type, &format!("binding `{}`", binding.name));
@@ -602,9 +624,28 @@ fn collect_diagnostics_with(
             }
         }
         if let Some(value) = &binding.value {
+            // bug-1155: every worker re-runs the module-level initializers, so an
+            // initializer that can start a thread would start one per worker.
+            if let Some(via) = thread_starters.initializer_starts(value) {
+                let via = via
+                    .map(|callee| format!(" (through `{callee}`)"))
+                    .unwrap_or_default();
+                env.emit(
+                    "TYPE_MODULE_INIT_STARTS_THREAD",
+                    format!(
+                        "Module-level binding `{}` starts a thread in its initializer{via}. \
+                         Every thread re-runs the module-level initializers, so each one would \
+                         start another; start the thread from `main` (or any function) instead.",
+                        binding.name
+                    ),
+                );
+            }
             // bug-297: a global initializer runs before any closure exists, so a
             // `Capture` in one is malformed IR for the same reason.
             env.check_value_captures(value, None);
+            if binding.explicit_type {
+                env.mark_declared_literal(binding_type, value);
+            }
             env.check_value(value, &HashMap::new());
             let range_errored =
                 env.check_literal_range_errored(&resource_base_type(binding_type), value);
@@ -848,6 +889,10 @@ struct TypeEnv {
     /// the source path — the user-FUNC call arity — is `ir::shape`'s there and
     /// verify's structural check here only on the package path (plan-107-E).
     source_path: Cell<bool>,
+    /// bug-1002: the collection literals whose ownership rule is already judged
+    /// (`TypeEnv::mark_declared_literal`) during the one `check_value` walk in
+    /// progress — identity of IR nodes the walk borrows, emptied when it ends.
+    judged_literals: RefCell<Vec<*const IrValue>>,
     /// Whether this run's type tables are missing the imported types (the source
     /// path lowers with empty external maps; the package path does not). When set,
     /// a type name absent from every table is treated as an unresolvable *import*
@@ -1104,6 +1149,26 @@ fn read_only_record_type(type_: &ParameterType) -> bool {
 /// trailing `STATE T` clause (`File STATE Cursor` → `File`). Composite-safe: a
 /// `STATE` nested inside a thread plane (`Thread OF RES File STATE Cursor TO Out`)
 /// is left intact (plan-54, via `base_resource_name`'s top-level guard).
+/// The detail suffix of a mismatch at a slot of type `expected`: an untyped
+/// Integer literal at a `Byte` slot names the Byte literal to write (`3b`), since
+/// no Integer literal becomes a Byte.
+fn byte_literal_hint(expected: &ParameterType, value: &IrValue) -> String {
+    match (resource_base_type(expected), value) {
+        (
+            ParameterType::Byte,
+            IrValue::Const {
+                type_: ParameterType::Integer,
+                value,
+            },
+        ) => crate::numeric::byte_literal_hint(
+            &crate::numeric::byte_literal_spelling(value)
+                .into_iter()
+                .collect::<Vec<_>>(),
+        ),
+        _ => String::new(),
+    }
+}
+
 fn resource_base_type(type_: &ParameterType) -> ParameterType {
     // plan-106-C: `ParameterType::without_state` is the structural splitter, so
     // this no longer renders the type and re-parses the base out of the spelling.
@@ -1419,8 +1484,12 @@ fn walk_captures(value: &IrValue, visit: &mut impl FnMut(u32)) {
 mod calls;
 mod compat;
 mod env;
+mod fixed_literal;
 mod link;
 mod matching;
+mod members;
+mod module_init;
+mod operands;
 mod ops;
 mod resources;
 mod trap_init;

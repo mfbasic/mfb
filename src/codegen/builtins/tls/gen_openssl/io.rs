@@ -2,6 +2,7 @@
 //! imports live in `builtins/tls/gen_openssl/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
 // ---------------------------------------------------------------------------
 // tls.read (bytes only; plan-110-D removed tls.readText)
@@ -414,15 +415,10 @@ pub(crate) fn lower_tls_poll_openssl(
         // Normalize the timeout (net::poll policy): sentinel→-1 (block), <0→invalid,
         // >0→clamp INT_MAX. Store the effective value back.
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
-        abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_eq(&poll_infinite),
-        abi::compare_immediate(&v9, "0"),
-        abi::branch_lt(&invalid),
-        abi::move_immediate(&v10, "Integer", "2147483647"),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_le(&timeout_ok),
-        abi::move_register(&v9, &v10),
+    ]);
+    instructions.extend(route_timeout(v9, v10, &poll_infinite, &invalid));
+    instructions.extend(clamp_timeout_to_c_int(v9, v10, &timeout_ok));
+    instructions.extend([
         abi::branch(&timeout_ok),
         abi::label(&poll_infinite),
         abi::bitwise_not(&v9, abi::ZERO),

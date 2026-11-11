@@ -17,7 +17,7 @@
 IMPORT io
 
 FUNC trapInteger(text AS String) AS Integer
-  LET v AS Integer = toInt(text) TRAP(e)
+  LET v AS Integer = toInteger(text) TRAP(e)
     RECOVER 0 - 1
   END TRAP
   RETURN v
@@ -59,14 +59,14 @@ FUNC trapScalar(value AS Integer) AS Scalar
 END FUNC
 
 FUNC trapString(text AS String) AS String
-  LET n AS Integer = toInt(text) TRAP(e)
+  LET n AS Integer = toInteger(text) TRAP(e)
     RECOVER 0
   END TRAP
   RETURN toString(n)
 END FUNC
 
 FUNC trapBoolean(text AS String) AS Boolean
-  LET n AS Integer = toInt(text) TRAP(e)
+  LET n AS Integer = toInteger(text) TRAP(e)
     RECOVER 0
   END TRAP
   RETURN n = 0

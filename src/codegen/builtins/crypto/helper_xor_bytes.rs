@@ -14,8 +14,8 @@ FUNC __crypto_xorBytes(a AS List OF Byte, b AS List OF Byte) AS List OF Byte
   LET n AS Integer = len(a)
   MUT i AS Integer = 0
   WHILE i < n
-    LET x AS Integer = toInt(collections::get(a, i))
-    LET y AS Integer = toInt(collections::get(b, i))
+    LET x AS Integer = toInteger(collections::get(a, i))
+    LET y AS Integer = toInteger(collections::get(b, i))
     out = collections::append(out, toByte(bits::bxor(x, y)))
     i = i + 1
   END WHILE

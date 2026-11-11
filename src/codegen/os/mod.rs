@@ -11,3 +11,4 @@ pub(crate) mod ffi;
 pub(crate) mod process;
 pub(crate) mod socket;
 pub(crate) mod syscall;
+pub(crate) mod timeout;

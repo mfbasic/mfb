@@ -19,15 +19,15 @@ FUNC show(parts AS big::DivResult) AS String
 END FUNC
 
 FUNC main() AS Nothing
-  LET correctU AS List OF Byte = [15, 137, 103, 105]
-  LET correctV AS List OF Byte = [50, 128]
+  LET correctU AS List OF Byte = [15b, 137b, 103b, 105b]
+  LET correctV AS List OF Byte = [50b, 128b]
   io::print(show(big::divMod(big::fromBytes(correctU, FALSE), big::fromBytes(correctV, FALSE))))
-  LET addBackU AS List OF Byte = [38, 17, 133, 176]
-  LET addBackV AS List OF Byte = [167, 28, 129]
+  LET addBackU AS List OF Byte = [38b, 17b, 133b, 176b]
+  LET addBackV AS List OF Byte = [167b, 28b, 129b]
   io::print(show(big::divMod(big::fromBytes(addBackU, FALSE), big::fromBytes(addBackV, FALSE))))
-  LET dividend AS List OF Byte = [255, 255, 255, 255, 255, 255]
-  LET below AS List OF Byte = [255, 127]
-  LET at AS List OF Byte = [0, 128]
+  LET dividend AS List OF Byte = [255b, 255b, 255b, 255b, 255b, 255b]
+  LET below AS List OF Byte = [255b, 127b]
+  LET at AS List OF Byte = [0b, 128b]
   io::print(show(big::divMod(big::fromBytes(dividend, FALSE), big::fromBytes(below, FALSE))))
   io::print(show(big::divMod(big::fromBytes(dividend, FALSE), big::fromBytes(at, FALSE))))
   io::print(show(big::divMod(big::fromInteger(-12345), big::fromBytes(dividend, FALSE))))
@@ -299,40 +299,40 @@ FUNC radixRow(r AS Integer, k AS Integer) AS Nothing
 END FUNC
 
 FUNC main() AS Nothing
-  row(1, big::Int[[7, 0], TRUE], big::Int[[4, 201, 142, 83, 24, 221, 0, 0], FALSE], 0)
-  row(2, big::Int[[14, 145, 0, 0], FALSE], big::Int[[5, 202, 143, 84, 25, 222, 163, 104, 45, 242, 183, 0, 0, 0], TRUE], 1)
-  row(3, big::Int[[21, 152, 27], FALSE], big::Int[[6, 203, 144, 85, 26, 223, 164, 105, 46, 243, 184, 125, 66, 7, 204, 145], FALSE], 2)
-  row(4, big::Int[[28, 159, 34, 165, 0], FALSE], big::Int[[7, 204, 145, 86, 0], FALSE], 3)
-  row(5, big::Int[[35, 166, 41, 172, 47, 0, 0], TRUE], big::Int[[8, 205, 146, 87, 28, 225, 166, 107, 48, 0, 0], TRUE], 7)
-  row(6, big::Int[[42, 173, 48, 179, 54, 185], FALSE], big::Int[[9, 206, 147, 88, 29, 226, 167, 108, 49, 246, 187, 128, 69, 10, 0, 0, 0], FALSE], 8)
-  row(7, big::Int[[49, 180, 55, 186, 61, 192, 67, 0], FALSE], big::Int[[10, 207], FALSE], 9)
-  row(8, big::Int[[56, 187, 62, 193, 68, 199, 74, 205, 0, 0], FALSE], big::Int[[11, 208, 149, 90, 31, 228, 169, 0], TRUE], 255)
-  row(9, big::Int[[63, 194, 69, 200, 75, 206, 81, 212, 87], TRUE], big::Int[[12, 209, 150, 91, 32, 229, 170, 111, 52, 249, 190, 131, 0, 0], FALSE], 256)
-  row(10, big::Int[[70, 201, 76, 207, 82, 213, 88, 219, 94, 225, 0], FALSE], big::Int[[13, 210, 151, 92, 33, 230, 171, 112, 53, 250, 191, 132, 73, 14, 211, 152, 93, 0, 0, 0], FALSE], 257)
-  row(11, big::Int[[77, 208, 83, 214, 89, 220, 95, 226, 101, 232, 107, 0, 0], FALSE], big::Int[[14, 211, 152, 93, 34], TRUE], 65535)
-  row(12, big::Int[[84, 215, 90, 221, 96, 227, 102, 233, 108, 239, 114, 245], FALSE], big::Int[[15, 212, 153, 94, 35, 232, 173, 114, 55, 252, 0], FALSE], 65536)
-  row(13, big::Int[[91, 222, 97, 228, 103, 234, 109, 240, 115, 246, 121, 252, 127, 0], TRUE], big::Int[[16, 213, 154, 95, 36, 233, 174, 115, 56, 253, 194, 135, 76, 17, 214, 0, 0], FALSE], 65537)
-  row(14, big::Int[[98, 229, 104, 235, 110, 241, 116, 247, 122, 253, 128, 3, 134, 9, 0, 0], FALSE], big::Int[[17, 214, 155, 0, 0, 0], TRUE], 3)
-  row(15, big::Int[[105, 236, 111, 242, 117, 248, 123, 254, 129, 4, 135, 10, 141, 16, 147], FALSE], big::Int[[18, 215, 156, 97, 38, 235, 176, 117], FALSE], 1)
-  row(16, big::Int[[112, 243, 118, 249, 124, 255, 130, 5, 136, 11, 142, 17, 148, 23, 154, 29, 0], FALSE], big::Int[[19, 216, 157, 98, 39, 236, 177, 118, 59, 0, 197, 138, 79, 0], FALSE], 0)
-  row(17, big::Int[[119, 250, 125, 0, 131, 6, 137, 12, 143, 18, 149, 24, 155, 30, 161, 36, 167, 0, 0], TRUE], big::Int[[20, 0, 0], TRUE], 17)
-  ones(1, big::Int[[255], FALSE])
-  ones(2, big::Int[[255, 255], FALSE])
-  ones(3, big::Int[[255, 255, 255], FALSE])
-  ones(4, big::Int[[255, 255, 255, 255], FALSE])
-  ones(5, big::Int[[255, 255, 255, 255, 255], FALSE])
-  ones(6, big::Int[[255, 255, 255, 255, 255, 255], FALSE])
-  ones(7, big::Int[[255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(8, big::Int[[255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(9, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(10, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(11, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(12, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(13, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(14, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(15, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(16, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
-  ones(17, big::Int[[255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255], FALSE])
+  row(1, big::Int[[7b, 0b], TRUE], big::Int[[4b, 201b, 142b, 83b, 24b, 221b, 0b, 0b], FALSE], 0)
+  row(2, big::Int[[14b, 145b, 0b, 0b], FALSE], big::Int[[5b, 202b, 143b, 84b, 25b, 222b, 163b, 104b, 45b, 242b, 183b, 0b, 0b, 0b], TRUE], 1)
+  row(3, big::Int[[21b, 152b, 27b], FALSE], big::Int[[6b, 203b, 144b, 85b, 26b, 223b, 164b, 105b, 46b, 243b, 184b, 125b, 66b, 7b, 204b, 145b], FALSE], 2)
+  row(4, big::Int[[28b, 159b, 34b, 165b, 0b], FALSE], big::Int[[7b, 204b, 145b, 86b, 0b], FALSE], 3)
+  row(5, big::Int[[35b, 166b, 41b, 172b, 47b, 0b, 0b], TRUE], big::Int[[8b, 205b, 146b, 87b, 28b, 225b, 166b, 107b, 48b, 0b, 0b], TRUE], 7)
+  row(6, big::Int[[42b, 173b, 48b, 179b, 54b, 185b], FALSE], big::Int[[9b, 206b, 147b, 88b, 29b, 226b, 167b, 108b, 49b, 246b, 187b, 128b, 69b, 10b, 0b, 0b, 0b], FALSE], 8)
+  row(7, big::Int[[49b, 180b, 55b, 186b, 61b, 192b, 67b, 0b], FALSE], big::Int[[10b, 207b], FALSE], 9)
+  row(8, big::Int[[56b, 187b, 62b, 193b, 68b, 199b, 74b, 205b, 0b, 0b], FALSE], big::Int[[11b, 208b, 149b, 90b, 31b, 228b, 169b, 0b], TRUE], 255)
+  row(9, big::Int[[63b, 194b, 69b, 200b, 75b, 206b, 81b, 212b, 87b], TRUE], big::Int[[12b, 209b, 150b, 91b, 32b, 229b, 170b, 111b, 52b, 249b, 190b, 131b, 0b, 0b], FALSE], 256)
+  row(10, big::Int[[70b, 201b, 76b, 207b, 82b, 213b, 88b, 219b, 94b, 225b, 0b], FALSE], big::Int[[13b, 210b, 151b, 92b, 33b, 230b, 171b, 112b, 53b, 250b, 191b, 132b, 73b, 14b, 211b, 152b, 93b, 0b, 0b, 0b], FALSE], 257)
+  row(11, big::Int[[77b, 208b, 83b, 214b, 89b, 220b, 95b, 226b, 101b, 232b, 107b, 0b, 0b], FALSE], big::Int[[14b, 211b, 152b, 93b, 34b], TRUE], 65535)
+  row(12, big::Int[[84b, 215b, 90b, 221b, 96b, 227b, 102b, 233b, 108b, 239b, 114b, 245b], FALSE], big::Int[[15b, 212b, 153b, 94b, 35b, 232b, 173b, 114b, 55b, 252b, 0b], FALSE], 65536)
+  row(13, big::Int[[91b, 222b, 97b, 228b, 103b, 234b, 109b, 240b, 115b, 246b, 121b, 252b, 127b, 0b], TRUE], big::Int[[16b, 213b, 154b, 95b, 36b, 233b, 174b, 115b, 56b, 253b, 194b, 135b, 76b, 17b, 214b, 0b, 0b], FALSE], 65537)
+  row(14, big::Int[[98b, 229b, 104b, 235b, 110b, 241b, 116b, 247b, 122b, 253b, 128b, 3b, 134b, 9b, 0b, 0b], FALSE], big::Int[[17b, 214b, 155b, 0b, 0b, 0b], TRUE], 3)
+  row(15, big::Int[[105b, 236b, 111b, 242b, 117b, 248b, 123b, 254b, 129b, 4b, 135b, 10b, 141b, 16b, 147b], FALSE], big::Int[[18b, 215b, 156b, 97b, 38b, 235b, 176b, 117b], FALSE], 1)
+  row(16, big::Int[[112b, 243b, 118b, 249b, 124b, 255b, 130b, 5b, 136b, 11b, 142b, 17b, 148b, 23b, 154b, 29b, 0b], FALSE], big::Int[[19b, 216b, 157b, 98b, 39b, 236b, 177b, 118b, 59b, 0b, 197b, 138b, 79b, 0b], FALSE], 0)
+  row(17, big::Int[[119b, 250b, 125b, 0b, 131b, 6b, 137b, 12b, 143b, 18b, 149b, 24b, 155b, 30b, 161b, 36b, 167b, 0b, 0b], TRUE], big::Int[[20b, 0b, 0b], TRUE], 17)
+  ones(1, big::Int[[255b], FALSE])
+  ones(2, big::Int[[255b, 255b], FALSE])
+  ones(3, big::Int[[255b, 255b, 255b], FALSE])
+  ones(4, big::Int[[255b, 255b, 255b, 255b], FALSE])
+  ones(5, big::Int[[255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(6, big::Int[[255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(7, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(8, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(9, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(10, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(11, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(12, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(13, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(14, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(15, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(16, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
+  ones(17, big::Int[[255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b, 255b], FALSE])
   radixRow(2, 31)
   radixRow(3, 20)
   radixRow(4, 15)
@@ -376,8 +376,8 @@ FUNC main() AS Nothing
   decimals = decimals & " " & big::toString(big::subtract(big::pow(ten, 27), big::fromInteger(1))) & " " & big::toString(big::pow(ten, 27))
   decimals = decimals & " " & big::toString(big::subtract(big::pow(ten, 36), big::fromInteger(1))) & " " & big::toString(big::pow(ten, 36))
   io::print(decimals)
-  LET mpBase AS big::Int = big::Int[[11, 100, 189, 22, 111, 200, 33, 122, 211, 44, 133, 222, 55, 144, 233, 66, 77], FALSE]
-  LET mpMod AS big::Int = big::Int[[5, 58, 111, 164, 217, 14, 67, 120, 201, 0, 0], TRUE]
+  LET mpBase AS big::Int = big::Int[[11b, 100b, 189b, 22b, 111b, 200b, 33b, 122b, 211b, 44b, 133b, 222b, 55b, 144b, 233b, 66b, 77b], FALSE]
+  LET mpMod AS big::Int = big::Int[[5b, 58b, 111b, 164b, 217b, 14b, 67b, 120b, 201b, 0b, 0b], TRUE]
   MUT powers AS String = "mp"
   powers = powers & " " & hex(big::modPow(mpBase, big::fromInteger(0), mpMod))
   powers = powers & " " & hex(big::modPow(mpBase, big::fromInteger(1), mpMod))

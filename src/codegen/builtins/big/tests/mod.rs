@@ -177,7 +177,7 @@ IMPORT big
 
 FUNC main() AS Nothing
   LET a AS big::Int = big::fromInteger(-5)
-  LET pair AS List OF Byte = [1, 2]
+  LET pair AS List OF Byte = [1b, 2b]
   LET b AS big::Int = big::fromBytes(pair, FALSE)
   LET c AS big::Int = big::fromBytes(pair, TRUE, big::Endian.Big)
   LET little AS List OF Byte = big::toBytes(a)

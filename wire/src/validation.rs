@@ -31,8 +31,13 @@
 //! behind a refactor. `the_two_package_name_policies_differ_only_by_a_length_cap`
 //! below is the executable statement of exactly what still differs.
 
-/// Maximum owner-name length in bytes (REPO-17).
-pub const OWNER_LIMIT: usize = 255;
+/// Maximum owner-name length in bytes (REPO-17), shared by every client and the
+/// registry. 100 bytes (bug-948, owner ruling 2026-11-07): the local key store
+/// names files `<owner>.<role>.<ext>`, up to `<owner>.ident.next.prv`, and a
+/// path component is capped at 255 bytes, so the old 255-byte limit admitted
+/// owners that could not register or rotate. A longer owner is refused
+/// everywhere, existing accounts included.
+pub const OWNER_LIMIT: usize = 100;
 /// Maximum registry package-name length in bytes (REPO-17).
 ///
 /// This cap is the **only** substantive difference between the two
@@ -201,6 +206,20 @@ mod tests {
             assert!(validate_owner_name(owner).is_err(), "{owner}");
         }
         assert!(validate_owner_name(&"a".repeat(OWNER_LIMIT + 1)).is_err());
+    }
+
+    /// bug-948: the limit is 100 bytes (owner ruling 2026-11-07), so the
+    /// longest key-store file name (`<owner>.ident.next.prv`) stays far under
+    /// a 255-byte path component.
+    #[test]
+    fn owner_names_are_limited_to_100_bytes() {
+        assert_eq!(OWNER_LIMIT, 100);
+        let longest = format!("L{}", "a".repeat(99));
+        validate_owner_name(&longest).expect("100 bytes");
+        assert_eq!(
+            validate_owner_name(&format!("{longest}a")).unwrap_err(),
+            "invalid owner name: owner name is too long"
+        );
     }
 
     #[test]

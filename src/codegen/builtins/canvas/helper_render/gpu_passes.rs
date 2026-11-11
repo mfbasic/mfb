@@ -53,7 +53,7 @@ LET __CANVAS_VULKAN_MAX_FRAME_NODES AS Integer = @VULKAN_MAX_FRAME_NODES@
 ' The words one item puts in the frame buffer's dash region: its dash tail and the
 ' phase, or nothing for a solid stroke.
 FUNC __canvas_dashWords(offset AS Integer) AS Integer
-  LET count AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_DASH_COUNT, 0.0))
+  LET count AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_DASH_COUNT, 0.0))
   IF count > 0 THEN
     RETURN count + 1
   END IF
@@ -65,11 +65,11 @@ END FUNC
 ' is the only place the two caches meet, and it is why the cost of a block cannot be
 ' taken from the geometry alone.
 FUNC __canvas_runSamples(offset AS Integer) AS Integer
-  LET glyphs AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
+  LET glyphs AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
   MUT total AS Integer = 0
   MUT g AS Integer = 0
   WHILE g < glyphs
-    LET entry AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_HEADER + g * 3, 0.0))
+    LET entry AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_HEADER + g * 3, 0.0))
     IF entry >= 0 THEN
       LET base AS Integer = entry * 5
       total = total + collections::getOr(__CANVAS_GLYPH_META, base + 2, 0) * collections::getOr(__CANVAS_GLYPH_META, base + 3, 0)
@@ -82,7 +82,7 @@ END FUNC
 ' The words one picture puts in the frame buffer's glyph region: its image's texel
 ' count, from the aux pair its header carries (bug-484).
 FUNC __canvas_pictureSamples(offset AS Integer) AS Integer
-  RETURN toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0)) * toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 21, 0.0))
+  RETURN toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0)) * toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 21, 0.0))
 END FUNC
 
 ' bug-765: what ONE block takes of each region of a frame buffer. The answer is the
@@ -104,7 +104,7 @@ MUT __CANVAS_COST_SAMPLES AS Integer = 0
 MUT __CANVAS_COST_PICTURE AS Integer = 0 - 1
 
 FUNC __canvas_blockCost(offset AS Integer) AS Integer
-  LET kind AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset, 0.0))
+  LET kind AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset, 0.0))
   MUT samples AS Integer = 0
   MUT picture AS Integer = 0 - 1
   IF kind = __CANVAS_GEO_TEXT THEN
@@ -114,14 +114,14 @@ FUNC __canvas_blockCost(offset AS Integer) AS Integer
   ' the region overflowing would make one picture read another's texels, a plausible
   ' wrong image.
   IF kind = __CANVAS_GEO_PICTURE OR kind = __CANVAS_GEO_TILE THEN
-    picture = toInt(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_HI)) * __CANVAS_GEO_PICTURE_SPLIT + toInt(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_LO))
+    picture = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_HI)) * __CANVAS_GEO_PICTURE_SPLIT + toInteger(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_LO))
     samples = __canvas_pictureSamples(offset)
   END IF
   __CANVAS_COST_SAMPLES = samples
   __CANVAS_COST_PICTURE = picture
   ' plan-116-F Phase 4: a gradient's stops take a slice of one buffer-wide region. A
   ' count below two is not a gradient and contributes nothing.
-  LET stops AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_GRADIENT_COUNT, 0.0))
+  LET stops AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_GRADIENT_COUNT, 0.0))
   IF stops >= 2 THEN
     __CANVAS_COST_STOPS = stops
   ELSE
@@ -132,21 +132,21 @@ FUNC __canvas_blockCost(offset AS Integer) AS Integer
   ' the emitter indexes a large one by band so the shader does not walk every edge per
   ' pixel.
   IF kind = __CANVAS_GEO_POLYGON THEN
-    edges = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
+    edges = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
   END IF
   ' plan-154-B: a PolyLine's segments take the same region, one edge each.
   IF kind = __CANVAS_GEO_POLYLINE THEN
-    edges = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
+    edges = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
   END IF
   ' plan-164-C: a curve shape's pieces take the same region, TWO slots a piece -- its
   ' chord, which the band index reads as an edge, and its control point and weight.
   IF kind = __CANVAS_GEO_POLYCURVE OR kind = __CANVAS_GEO_CURVEPOLYGON THEN
-    edges = 2 * toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
+    edges = 2 * toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
   END IF
   ' plan-163-B: a stroke's join records ride the same region, two edge slots each.
-  edges = edges + 2 * toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_JOIN_COUNT, 0.0))
+  edges = edges + 2 * toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_JOIN_COUNT, 0.0))
   ' plan-163-C: a path clip's edges ride the edge region too, one slot each.
-  __CANVAS_COST_EDGES = edges + toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_CLIP_EDGE_COUNT, 0.0))
+  __CANVAS_COST_EDGES = edges + toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_CLIP_EDGE_COUNT, 0.0))
   ' plan-163-B: its dash words a region of their own.
   __CANVAS_COST_DASH = __canvas_dashWords(offset)
   ' The item region counts PUBLISHED RECORDS, so it asks the same function the draw list
@@ -601,15 +601,22 @@ FUNC __canvas_renderVulkan(width AS Integer, height AS Integer) AS Boolean
   LET buffer AS List OF Byte = canvas::newSurface(width, height)
   ' plan-116-H: the BLOCK list, not the software walk's offsets. A shared group appears
   ' once in it; `__CANVAS_DRAWS` says who draws which slice and at what offset.
+  ' bug-1086: FALSE is a pass the GPU did not draw (a submit or wait reported an
+  ' error), so the frame is declined and drawn in software, as `__canvas_renderMetal`
+  ' does for bug-1024.
   IF passes = 1 THEN
-    canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_DRAW_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_DRAWS)
+    IF NOT canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_DRAW_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_DRAWS) THEN
+      RETURN FALSE
+    END IF
   ELSE
     ' Walked here for the reason `__canvas_renderMetal` gives.
     __canvas_passBegin()
     MUT more AS Boolean = TRUE
     WHILE more
       more = __canvas_passNext()
-      canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_PASS_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_PASS_DRAWS)
+      IF NOT canvas::vulkanDrawScene(buffer, width, height, __CANVAS_GEO_DATA, __CANVAS_PASS_BLOCKS, __CANVAS_GLYPH_META, __CANVAS_GLYPH_COV, __CANVAS_PASS_DRAWS) THEN
+        RETURN FALSE
+      END IF
     END WHILE
   END IF
   ' Damage mode only -- see `__canvas_renderScene`: a whole-frame copy otherwise paid

@@ -12,7 +12,7 @@ IMPORT os
 ' or drew two out of order has other pixels than the oracle's.
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
-  LET count AS Integer = toInt(os::getEnvOr("MFB_TEST_ITEMS", "1000"))
+  LET count AS Integer = toInteger(os::getEnvOr("MFB_TEST_ITEMS", "1000"))
   LET none AS canvas::Transform = canvas::Transform[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
   MUT scene AS List OF canvas::DrawItem = []
   MUT k AS Integer = 0

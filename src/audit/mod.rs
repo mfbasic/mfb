@@ -88,44 +88,39 @@ pub fn run(options: &AuditOptions) -> i32 {
         .cloned()
         .expect("validate_project_manifest requires a string `name`");
 
-    let Ok(ast) = crate::ast::parse_project(&project_name, &options.location, &manifest) else {
-        return 3;
-    };
-    if crate::resolver::resolve_project(&options.location, &manifest, &ast).is_err() {
-        return 3;
-    }
-    // `resolve_project` has just augmented this same AST (`debug: false`) and
-    // succeeded; the augmentation is deterministic.
-    let augmented = crate::resolver::augment_project(&ast, false)
-        .expect("resolve_project already augmented this AST");
-    // plan-102-D3: monomorph consumes/produces HIR; audit's downstream passes
-    // still consume `crate::ast`, so de-elaborate the concrete HIR back to its
-    // byte-identical AST.
-    let Ok(concrete_hir) = crate::monomorph::monomorphize_project(
-        &options.location,
-        &crate::hir::elaborate(&augmented),
-    ) else {
-        return 3;
-    };
-    if crate::resolver::resolve_augmented(&options.location, &manifest, &concrete_hir, false)
-        .is_err()
+    // bug-1310: compile the source-directory dependencies first, through the
+    // call the build makes, so the front end resolves them against interfaces
+    // this audit just derived. The nested builds print nothing on stdout: it is
+    // the report's.
+    if crate::cli::build::build_source_dependency_interfaces(&options.location, &manifest).is_err()
     {
         return 3;
     }
-    let Ok(entry) =
-        crate::manifest::entry::validate_entry_point(&options.location, &manifest, &concrete_hir)
-    else {
+
+    // bug-850/bug-919: the build's own front end, so audit accepts exactly the
+    // projects `mfb build` accepts and rejects (exit 3) exactly the ones it
+    // rejects — type errors from `ir::verify` included.
+    let reporter = crate::cli::build::Reporter::new(crate::cli::build::Verbosity::Quiet);
+    let Ok(front_end) = crate::cli::build::front_end(&crate::cli::build::FrontEndRequest {
+        location: &options.location,
+        manifest: &manifest,
+        project_name: &project_name,
+        // Audit has no `-app` flag: it checks the project as a plain
+        // `mfb build` of it would, so the manifest's `mode` decides.
+        app_mode: crate::manifest::build_mode_is_app(&manifest),
+        debug: false,
+        mode: crate::testing::CompileMode::Build,
+        // The report is collected from the AST as parsed, so a file-local
+        // PRIVATE name keeps its source spelling.
+        snapshot: crate::cli::build::AstSnapshot::Parsed,
+        reporter: &reporter,
+    }) else {
         return 3;
     };
-    // plan-107: the shape pass gates audit as on the build path (its stream
-    // renders first; `ir::verify` runs over the lowered IR below it).
-    let imported_signatures =
-        crate::manifest::package::external_package_function_types(&options.location, &manifest);
-    if crate::ir::shape::check_project(&options.location, &concrete_hir, &imported_signatures)
-        .is_err()
-    {
-        return 3;
-    }
+    let ast = front_end
+        .snapshot
+        .expect("the front end keeps the parsed AST it was asked for");
+    let entry = front_end.entry;
 
     let inputs = AuditInputs {
         project_dir: &options.location,

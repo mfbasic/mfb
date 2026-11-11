@@ -70,7 +70,13 @@ pub(crate) fn lower_net_bind_udp_helper(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid (the `resolve_fail`
     // arm), refused before any resolver or socket call.
-    emit_port_range_check(PORT_OFFSET, &resolve_fail, &mut instructions, &mut vregs);
+    emit_endpoint_check(
+        HOST_OFFSET,
+        PORT_OFFSET,
+        &resolve_fail,
+        &mut instructions,
+        &mut vregs,
+    );
     emit_hints(
         HINTS_OFFSET,
         true,
@@ -719,7 +725,13 @@ pub(crate) fn lower_net_send_to_helper(
         abi::store_u64(&v9, abi::stack_pointer(), PORT_OFFSET),
     ]);
     // bug-876: refuse a destination port outside 0..=65535 before the resolver.
-    emit_port_range_check(PORT_OFFSET, &port_invalid, &mut instructions, &mut vregs);
+    emit_endpoint_check(
+        HOST_OFFSET,
+        PORT_OFFSET,
+        &port_invalid,
+        &mut instructions,
+        &mut vregs,
+    );
     // bug-497 / bug-508: one payload view for every backend — the text form
     // as before, the byte form after a header check (`push_write_payload_view`).
     let bad_payload = format!("{symbol}_bad_payload");

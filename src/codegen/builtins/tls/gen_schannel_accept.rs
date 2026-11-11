@@ -110,18 +110,15 @@ pub(crate) fn lower_tls_accept(
         // => WSAPoll(0), one immediate attempt (`ErrTimeout` if none pending); `> 0`
         // => WSAPoll(timeoutMs); a negative (non-sentinel) => ErrInvalidArgument.
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-        abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_eq(&no_timeout),
-        abi::compare_immediate(&v9, "0"),
-        abi::branch_lt(&accept_invalid),
+    ]);
+    ins.extend(route_timeout(v9, v10, &no_timeout, &accept_invalid));
+    ins.extend([
         // Clamp `> 0` to INT_MAX and store it back — WSAPoll takes a C `int`, so a
         // value with bit 31 set would be read as a block-forever timeout; net clamps
         // identically. WSAPoll and the handshake SO_*TIMEO both reload TIMEOUT.
-        abi::move_immediate(&v10, "Integer", "2147483647"),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_le(&accept_ts_store),
-        abi::move_register(&v9, &v10),
+    ]);
+    ins.extend(clamp_timeout_to_c_int(v9, v10, &accept_ts_store));
+    ins.extend([
         abi::label(&accept_ts_store),
         abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT),
         abi::load_u64(&v9, abi::stack_pointer(), LISTENFD),

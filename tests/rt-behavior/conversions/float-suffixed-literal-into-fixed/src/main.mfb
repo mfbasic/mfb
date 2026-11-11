@@ -57,7 +57,7 @@ FUNC main() AS Nothing
   ' its decimal spelling, one Fixed quantum higher. The runtime conversion agrees.
   LET viaFloat AS Fixed = 2097152.0000000002f
   LET viaDecimal AS Fixed = 2097152.0000000002
-  io::print("binary64: " & toString(viaFloat, toByte(10)) & " " & toString(viaDecimal, toByte(10)) & " " & toString(viaFloat = toFixed(2097152.0000000002f)))
+  io::print("binary64: " & toString(viaFloat, 10) & " " & toString(viaDecimal, 10) & " " & toString(viaFloat = toFixed(2097152.0000000002f)))
   LET minimum AS Fixed = -2147483648.0f
   io::print("minimum: " & toString(minimum))
 END FUNC

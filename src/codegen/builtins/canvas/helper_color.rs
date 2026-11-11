@@ -117,7 +117,7 @@ r#"FUNC __canvas_gradientChannel(loSrgb AS Integer, hiSrgb AS Integer, num AS In
 END FUNC
 
 FUNC __canvas_gradientStopColor(at AS Integer) AS color::Color
-  RETURN color::Color[red := toByte(toInt(collections::getOr(__CANVAS_GEO_DATA, at + 1, 0.0))), green := toByte(toInt(collections::getOr(__CANVAS_GEO_DATA, at + 2, 0.0))), blue := toByte(toInt(collections::getOr(__CANVAS_GEO_DATA, at + 3, 0.0))), alpha := toByte(toInt(collections::getOr(__CANVAS_GEO_DATA, at + 4, 0.0)))]
+  RETURN color::Color[red := toByte(toInteger(collections::getOr(__CANVAS_GEO_DATA, at + 1, 0.0))), green := toByte(toInteger(collections::getOr(__CANVAS_GEO_DATA, at + 2, 0.0))), blue := toByte(toInteger(collections::getOr(__CANVAS_GEO_DATA, at + 3, 0.0))), alpha := toByte(toInteger(collections::getOr(__CANVAS_GEO_DATA, at + 4, 0.0)))]
 END FUNC
 
 ' plan-163-D: a ramp position past its ends, per the gradient's spread (slot 55): Pad (0)
@@ -178,7 +178,7 @@ FUNC __canvas_gradientColor(base AS Integer, count AS Integer, t AS Float) AS co
   MUT num AS Integer = 0
   LET span AS Float = hiOff - loOff
   IF span > 0.0 THEN
-    num = toInt((tt - loOff) / span * 4096.0)
+    num = toInteger((tt - loOff) / span * 4096.0)
   END IF
   IF num < 0 THEN
     num = 0
@@ -186,9 +186,9 @@ FUNC __canvas_gradientColor(base AS Integer, count AS Integer, t AS Float) AS co
   IF num > 4096 THEN
     num = 4096
   END IF
-  LET loA AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, loAt + 4, 0.0))
-  LET hiA AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, hiAt + 4, 0.0))
-  RETURN color::Color[red := __canvas_gradientChannel(toInt(collections::getOr(__CANVAS_GEO_DATA, loAt + 1, 0.0)), toInt(collections::getOr(__CANVAS_GEO_DATA, hiAt + 1, 0.0)), num, 4096), green := __canvas_gradientChannel(toInt(collections::getOr(__CANVAS_GEO_DATA, loAt + 2, 0.0)), toInt(collections::getOr(__CANVAS_GEO_DATA, hiAt + 2, 0.0)), num, 4096), blue := __canvas_gradientChannel(toInt(collections::getOr(__CANVAS_GEO_DATA, loAt + 3, 0.0)), toInt(collections::getOr(__CANVAS_GEO_DATA, hiAt + 3, 0.0)), num, 4096), alpha := toByte(loA + (hiA - loA) * num / 4096)]
+  LET loA AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, loAt + 4, 0.0))
+  LET hiA AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, hiAt + 4, 0.0))
+  RETURN color::Color[red := __canvas_gradientChannel(toInteger(collections::getOr(__CANVAS_GEO_DATA, loAt + 1, 0.0)), toInteger(collections::getOr(__CANVAS_GEO_DATA, hiAt + 1, 0.0)), num, 4096), green := __canvas_gradientChannel(toInteger(collections::getOr(__CANVAS_GEO_DATA, loAt + 2, 0.0)), toInteger(collections::getOr(__CANVAS_GEO_DATA, hiAt + 2, 0.0)), num, 4096), blue := __canvas_gradientChannel(toInteger(collections::getOr(__CANVAS_GEO_DATA, loAt + 3, 0.0)), toInteger(collections::getOr(__CANVAS_GEO_DATA, hiAt + 3, 0.0)), num, 4096), alpha := toByte(loA + (hiA - loA) * num / 4096)]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

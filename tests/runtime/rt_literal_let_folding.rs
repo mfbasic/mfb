@@ -56,7 +56,7 @@ fn run_at(project: &Path, level: u8) -> (i32, String, String) {
 fn every_scalar_type_reads_the_same() {
     for (type_, literal, expected) in [
         ("Integer", "29", "29"),
-        ("Byte", "200", "200"),
+        ("Byte", "200b", "200"),
         ("Boolean", "TRUE", "TRUE"),
         ("Float", "1.5", "1.5"),
         ("Fixed", "2.25", "2.25"),

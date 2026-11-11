@@ -1,4 +1,4 @@
-' In-memory number-conversion benchmarks (plan-87 Theme 3). `toString`/`toInt`/
+' In-memory number-conversion benchmarks (plan-87 Theme 3). `toString`/`toInteger`/
 ' `toFloat` are exercised elsewhere only INSIDE the file-IO-bound `io format` /
 ' `io readnum` rows, so their cost is entangled with `fs` writes. A pure
 ' in-memory parse+render loop isolates the conversion hot path — the inner loop
@@ -7,11 +7,11 @@ IMPORT io
 IMPORT collections
 IMPORT datetime
 
-' ---- convert int: render toString(i) + reparse toInt(s), no IO ---------------
+' ---- convert int: render toString(i) + reparse toInteger(s), no IO ---------------
 '
 ' The integer<->text formatter/parser round-trip with no file IO. Realistic N.
 ' checksum folds both the reparsed value (proves the parse) and the rendered
-' length (proves the render width). API: toString(Integer), toInt(String).
+' length (proves the render width). API: toString(Integer), toInteger(String).
 FUNC test_convert_int(run AS Integer, tests AS List OF BenchResult) AS List OF BenchResult
   MUT times AS List OF Integer = []
   MUT checksum AS Integer = 0
@@ -20,7 +20,7 @@ FUNC test_convert_int(run AS Integer, tests AS List OF BenchResult) AS List OF B
     MUT acc AS Integer = 0
     FOR i = 0 TO 99999
       LET s AS String = toString(i)
-      LET back AS Integer = toInt(s)
+      LET back AS Integer = toInteger(s)
       acc = acc + back + len(s)
     NEXT
     checksum = acc
@@ -39,7 +39,7 @@ END FUNC
 ' Realistic N. checksum folds the reparsed value scaled to micro-units plus the
 ' rendered length. API: toString(Float, decimals), toFloat(String).
 '
-' The value fold ROUNDS to nearest (`+ 0.5` before `toInt`) rather than
+' The value fold ROUNDS to nearest (`+ 0.5` before `toInteger`) rather than
 ' truncating: mfb's `toFloat` is a naive digit-accumulation parser (acc +=
 ' digit/scale) that is not correctly rounded, so e.g. toFloat("2.375000") lands
 ' one ULP low at 2.37499999999999956; a plain truncation would fold that to
@@ -56,9 +56,9 @@ FUNC test_convert_float(run AS Integer, tests AS List OF BenchResult) AS List OF
     MUT acc AS Integer = 0
     FOR i = 0 TO 99999
       LET v AS Float = toFloat(i) / 8.0
-      LET s AS String = toString(v, toByte(6))
+      LET s AS String = toString(v, 6)
       LET b AS Float = toFloat(s)
-      acc = acc + toInt(b * 1000000.0 + 0.5) + len(s)
+      acc = acc + toInteger(b * 1000000.0 + 0.5) + len(s)
     NEXT
     checksum = acc
     LET t1 AS Integer = datetime::monotonicNanos()

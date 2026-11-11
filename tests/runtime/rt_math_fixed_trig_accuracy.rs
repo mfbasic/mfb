@@ -335,21 +335,21 @@ IMPORT math
 IMPORT collections
 
 FUNC sinOf(x AS Fixed) AS String
-  RETURN "ok " & toString(math::sin(x), toByte(32))
+  RETURN "ok " & toString(math::sin(x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
 END FUNC
 
 FUNC cosOf(x AS Fixed) AS String
-  RETURN "ok " & toString(math::cos(x), toByte(32))
+  RETURN "ok " & toString(math::cos(x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
 END FUNC
 
 FUNC tanOf(x AS Fixed) AS String
-  RETURN "ok " & toString(math::tan(x), toByte(32))
+  RETURN "ok " & toString(math::tan(x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
@@ -376,7 +376,7 @@ FUNC main() AS Nothing
   MUT i AS Integer = 0
   WHILE i < len(his)
     LET x AS Fixed = toFixed(collections::get(his, i)) + toFixed(collections::get(los, i) / 4294967296.0)
-    io::print(toString(x, toByte(32)) & "|" & sinOf(x) & "|" & cosOf(x) & "|" & tanOf(x))
+    io::print(toString(x, 32) & "|" & sinOf(x) & "|" & cosOf(x) & "|" & tanOf(x))
     i = i + 1
   END WHILE
 END FUNC
@@ -619,28 +619,28 @@ FUNC fx(hi AS Integer, lo AS Float) AS Fixed
 END FUNC
 
 FUNC oneasin(x AS Fixed) AS String
-  RETURN "ok " & toString(math::asin(x), toByte(32))
+  RETURN "ok " & toString(math::asin(x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
 END FUNC
 
 FUNC oneacos(x AS Fixed) AS String
-  RETURN "ok " & toString(math::acos(x), toByte(32))
+  RETURN "ok " & toString(math::acos(x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
 END FUNC
 
 FUNC oneatan(x AS Fixed) AS String
-  RETURN "ok " & toString(math::atan(x), toByte(32))
+  RETURN "ok " & toString(math::atan(x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
 END FUNC
 
 FUNC oneatan2(y AS Fixed, x AS Fixed) AS String
-  RETURN "ok " & toString(math::atan2(y, x), toByte(32))
+  RETURN "ok " & toString(math::atan2(y, x), 32)
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP

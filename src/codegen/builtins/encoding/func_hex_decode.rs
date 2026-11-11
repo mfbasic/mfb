@@ -39,8 +39,8 @@ r#"FUNC __encoding_hexDecode(text AS String) AS List OF Byte
   MUT hi AS Integer = 0
   MUT lo AS Integer = 0
   WHILE i < n
-    hi = __encoding_hexValue(toInt(collections::get(data, i)))
-    lo = __encoding_hexValue(toInt(collections::get(data, i + 1)))
+    hi = __encoding_hexValue(toInteger(collections::get(data, i)))
+    lo = __encoding_hexValue(toInteger(collections::get(data, i + 1)))
     IF hi < 0 OR lo < 0 THEN
       FAIL error(77050003, "invalid hex digit")
     END IF

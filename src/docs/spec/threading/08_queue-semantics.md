@@ -129,11 +129,13 @@ A positive `os::sleep` in a worker is also a cancellation point; zero is a no-op
 The implementation is specified by `./mfb spec threading thread-runtime-helpers`.
 Normal `TRAP` and auto-propagation behavior applies to `ErrInterrupted`.
 
-`thread::poll(t, ms)` observes only the outbound data queue and never dequeues.
-It requires `ms >= 0`, returns `TRUE` when data is queued, and returns `FALSE`
-when an empty queue's worker is completed or the wait expires. Zero checks once.
+`thread::poll(t, timeoutMs)` observes only the outbound data queue and never
+dequeues. Its `timeoutMs` follows the timeout convention (`./mfb spec language
+builtin-functions`): omitted waits with no deadline, a negative value is
+`ErrInvalidArgument`, and zero checks once. It returns `TRUE` when data is queued,
+and `FALSE` when an empty queue's worker is completed or the wait expires.
 It does not inspect the cancellation flag or queue-closed flag: cancelling a
-still-running worker does not by itself end a positive poll's wait.
+still-running worker does not by itself end a positive or unbounded poll's wait.
 [[src/codegen/runtime/thread/runtime_helpers_thread/handle.rs:simple_thread_handle_helper]]
 
 Cancellation does not interrupt arbitrary user code, does not asynchronously

@@ -47,7 +47,7 @@ FUNC main() AS Nothing
   LET b AS Byte = toByte(255)
   LET midLinear AS Integer = (color::toLinear(a) + color::toLinear(b)) / 2
   io::print("linear midpoint " & toString(color::fromLinear(midLinear)))
-  io::print("byte midpoint " & toString((toInt(a) + toInt(b)) / 2))
+  io::print("byte midpoint " & toString((toInteger(a) + toInteger(b)) / 2))
 END FUNC
 ```"#;
 

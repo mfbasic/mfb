@@ -65,7 +65,7 @@ IMPORT io
 
 FUNC main AS Integer
   LET c AS Scalar = io::readScalar()
-  io::print(toString(c) & " is code point " & toString(toInt(c)))
+  io::print(toString(c) & " is code point " & toString(toInteger(c)))
   RETURN 0
 END FUNC
 ```

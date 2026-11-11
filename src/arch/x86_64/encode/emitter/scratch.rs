@@ -164,9 +164,9 @@ pub(crate) fn stack_form_moves_rsp(instruction: &CodeInstruction) -> Result<bool
         return Ok(false);
     }
     if matches!(instruction.op.mnemonic(), "udiv" | "sdiv") {
-        let dst = reg(field(instruction, "dst")?)?;
-        let lhs = reg(field(instruction, "lhs")?)?;
-        let rhs = reg(field(instruction, "rhs")?)?;
+        let dst = gpr(instruction, "dst")?;
+        let lhs = gpr(instruction, "lhs")?;
+        let rhs = gpr(instruction, "rhs")?;
         return Ok((lhs == 0 && dst != 0) || rhs == 0 || rhs == 2);
     }
     Ok(true)

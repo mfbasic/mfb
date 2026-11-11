@@ -94,7 +94,7 @@ fn to_fixed_string_matches_the_fixed_literal_and_the_declared_errors() {
     let mut body = String::new();
     for (i, (text, literal)) in EXACT.iter().enumerate() {
         body.push_str(&format!(
-            "  LET l{i} AS Fixed = {literal}\n  io::print(\"{i} \" & tx({}) & \" \" & toString(l{i}, toByte(12)))\n",
+            "  LET l{i} AS Fixed = {literal}\n  io::print(\"{i} \" & tx({}) & \" \" & toString(l{i}, 12))\n",
             quoted(text)
         ));
     }
@@ -107,7 +107,7 @@ IMPORT os
 
 FUNC tx(text AS String) AS String
   LET s AS String = os::getEnvOr(\"MFB_UNSET_TOFIXED_ARG\", text)
-  RETURN toString(toFixed(s), toByte(12))
+  RETURN toString(toFixed(s), 12)
   TRAP(e)
     RETURN \"err \" & toString(e.code)
   END TRAP

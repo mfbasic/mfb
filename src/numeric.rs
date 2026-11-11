@@ -31,23 +31,38 @@ pub(crate) const MONEY_SCALE: i64 = 100_000;
 
 /// The literal type a numeric-literal string classifies to. Distinct from the
 /// runtime numeric-type constants above: this is only the *literal* lattice
-/// (`Integer`/`Float`/`Fixed`/`Money`) that `classify_literal` decides.
+/// (`Integer`/`Float`/`Fixed`/`Money`/`Byte`) that `classify_literal` decides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LiteralType {
     Integer,
     Float,
     Fixed,
     Money,
+    Byte,
+}
+
+impl LiteralType {
+    /// The value type a literal of this type has.
+    pub(crate) fn parameter_type(self) -> ParameterType {
+        match self {
+            LiteralType::Integer => ParameterType::Integer,
+            LiteralType::Float => ParameterType::Float,
+            LiteralType::Fixed => ParameterType::Fixed,
+            LiteralType::Money => ParameterType::Money,
+            LiteralType::Byte => ParameterType::Byte,
+        }
+    }
 }
 
 /// Classify a *canonical* numeric-literal string (as emitted by the lexer:
 /// digit separators already stripped, any radix prefix already decoded to
-/// decimal, optional trailing `.`-fraction / `e`-exponent / `f`|`F` suffix)
+/// decimal, optional trailing `.`-fraction / `e`-exponent / type suffix)
 /// into its literal type and a suffix-free, parse-ready value string.
 ///
 /// This is the single source of truth for numeric-literal typing, replacing the
 /// scattered `value.contains('.')` checks (plan-28-A §4.1). A trailing `f`
-/// forces `Float` and `F` forces `Fixed` (plan-28-B); otherwise a `.` or an
+/// forces `Float` and `F` forces `Fixed` (plan-28-B), `m`/`M` forces `Money`
+/// and `b`/`B` forces `Byte`; otherwise a `.` or an
 /// `e`/`E` exponent is `Float`; otherwise `Integer`. The returned value string
 /// has any suffix removed so every `parse::<i64>()`/`parse::<f64>()` consumer
 /// keeps working.
@@ -66,11 +81,39 @@ pub(crate) fn classify_literal(text: &str) -> (String, LiteralType) {
     if let Some(stripped) = text.strip_suffix('M') {
         return (stripped.to_string(), LiteralType::Money);
     }
+    // `b`/`B` forces `Byte`: like `m`/`M`, one type, so the case is not
+    // load-bearing. The lexer admits it only after a whole decimal literal (a
+    // radix literal is already decoded, so no hex digit reaches here).
+    if let Some(stripped) = text.strip_suffix(['b', 'B']) {
+        return (stripped.to_string(), LiteralType::Byte);
+    }
     if text.contains('.') || text.contains('e') || text.contains('E') {
         (text.to_string(), LiteralType::Float)
     } else {
         (text.to_string(), LiteralType::Integer)
     }
+}
+
+/// The Byte literal an unsuffixed literal spelled `text` would be written as
+/// (`3` → `3b`): `Some` only for a whole decimal in `0..=255`. An untyped Integer
+/// literal never becomes a `Byte`, so a Byte slot's mismatch on one names this
+/// spelling (`byte_literal_hint`).
+pub(crate) fn byte_literal_spelling(text: &str) -> Option<String> {
+    (classify_literal(text).1 == LiteralType::Integer && text.parse::<u8>().is_ok())
+        .then(|| format!("{text}b"))
+}
+
+/// The detail suffix of a mismatch whose untyped Integer literals stand in
+/// Byte slots: the Byte literals to write instead. Empty when there are none.
+pub(crate) fn byte_literal_hint(spellings: &[String]) -> String {
+    if spellings.is_empty() {
+        return String::new();
+    }
+    let quoted: Vec<String> = spellings.iter().map(|text| format!("`{text}`")).collect();
+    format!(
+        " A Byte literal carries the `b` suffix: write {}.",
+        quoted.join(", ")
+    )
 }
 
 /// Longest plain-decimal expansion `expand_scientific_notation` will materialize.
@@ -149,7 +192,7 @@ pub(crate) fn expand_scientific_notation(value: &str) -> String {
 
 /// The text the runtime `toString(value)` helper produces for a `Float`/`Fixed`
 /// constant when no precision argument is supplied — the default is two digits
-/// after the decimal point (`builder_strings/numeric_text.rs` stores `Byte 2` into the
+/// after the decimal point (`builder_strings/to_string.rs` stores `2` into the
 /// precision slot). The constant fold must match the runtime byte-for-byte, or
 /// the same value prints two different ways depending on whether the compiler
 /// could see it (bug-358).
@@ -160,7 +203,8 @@ pub(crate) fn expand_scientific_notation(value: &str) -> String {
 ///   `float_format.rs` computes at runtime.
 /// - `Fixed`: the literal converts through [`fixed_raw_from_decimal`] — the
 ///   same single source of truth the immediate encoder uses — and the Q32.32
-///   raw renders exactly as `emit_fixed_to_string_value` does at precision 2.
+///   raw renders through [`fixed_to_string_text`], the algorithm
+///   `emit_fixed_to_string_value` emits, at precision 2.
 ///
 /// Scientific-notation literals go through the same conversions, so `2.5e2`
 /// still reads the same as the equivalent plain literal (plan-28-B). `None`
@@ -178,38 +222,117 @@ pub(crate) fn default_to_string_text(
         }
         crate::types::ParameterType::Fixed => fixed_raw_from_decimal(literal)
             .ok()
-            .map(fixed_default_to_string_text),
+            .map(|raw| fixed_to_string_text(raw, 2)),
         _ => None,
     }
 }
 
-/// Render a Q32.32 `Fixed` raw at the default precision (2), mirroring
-/// `emit_fixed_to_string_value` exactly: strip the sign, pre-round the
-/// magnitude half-away-from-zero by `ceil(2^31 / 10^2)` (bug-312 K1), split at
-/// the radix point, and emit each fraction digit as the carry of a truncating
-/// ×10 step.
-pub(crate) fn fixed_default_to_string_text(raw: i64) -> String {
-    // Half a 2^-32 ULP at two decimal places, rounded up so an exactly
-    // representable boundary value (`0.125`) lands on the away-from-zero side.
-    const HALF: u64 = (1_u64 << 31).div_ceil(100);
-    let negative = raw < 0;
-    // The magnitude is at most 2^63 and the bias at most 2^31, so the unsigned
-    // sum cannot overflow: every magnitude rounds, the maximum and minimum
-    // Fixed included (bug-818).
-    let magnitude = raw.unsigned_abs() + HALF;
+/// Render a Q32.32 `Fixed` raw at `precision` places: the exact stored value
+/// rounded half away from zero (bug-878), step for step what
+/// `emit_fixed_to_string_value` emits, so a folded constant and the run time
+/// render identically. A Q32.32 fraction has at most 32 decimal digits, so at
+/// 32 places the rendering is exact.
+///
+/// 1. Scan: run the truncating ×10 digit loop `precision` times without
+///    printing, tracking whether every digit is a 9; what remains is the exact
+///    remainder below the last place, and it rounds up when it is at least half
+///    a place (`2^31` of `2^32`).
+/// 2. A round up whose digits are all 9 carries into the integer part and the
+///    fraction prints as zeros; any other round up adds one to the last digit
+///    after printing, turning the trailing 9s into 0s.
+pub(crate) fn fixed_to_string_text(raw: i64, precision: u32) -> String {
+    const MASK: u64 = u32::MAX as u64;
+    let mut magnitude = raw.unsigned_abs();
+    let mut rest = magnitude & MASK;
+    let mut all_nines = true;
+    for _ in 0..precision {
+        rest *= 10;
+        if rest >> 32 != 9 {
+            all_nines = false;
+        }
+        rest &= MASK;
+    }
+    let round_up = rest >= 1 << 31;
+    if round_up && all_nines {
+        // At most 2^63 + 2^32: the minimum Fixed's magnitude never rounds (its
+        // fraction is zero), so this cannot overflow.
+        magnitude = ((magnitude >> 32) + 1) << 32;
+    }
     let mut text = String::new();
-    if negative {
+    if raw < 0 {
         text.push('-');
     }
     text.push_str(&(magnitude >> 32).to_string());
-    text.push('.');
-    let mut fraction = magnitude & u64::from(u32::MAX);
-    for _ in 0..2 {
-        fraction *= 10;
-        text.push(char::from(b'0' + (fraction >> 32) as u8));
-        fraction &= u64::from(u32::MAX);
+    if precision > 0 {
+        text.push('.');
     }
+    let mut fraction = magnitude & MASK;
+    let mut digits = Vec::with_capacity(precision as usize);
+    for _ in 0..precision {
+        fraction *= 10;
+        digits.push(b'0' + (fraction >> 32) as u8);
+        fraction &= MASK;
+    }
+    if round_up && !all_nines {
+        let mut index = digits.len() - 1;
+        while digits[index] == b'9' {
+            digits[index] = b'0';
+            index -= 1;
+        }
+        digits[index] += 1;
+    }
+    text.push_str(std::str::from_utf8(&digits).expect("ASCII digits"));
     text
+}
+
+/// The value a `Fixed` literal spelled `value` actually stores, when that is not
+/// the value the spelling names (bug-878's `TYPE_FIXED_LITERAL_INEXACT`): `1.005`
+/// stores `1.004999999888241291046142578125`, the nearest Q32.32 carrier. The
+/// stored value is exact decimal text (a Q32.32 fraction has at most 32 digits),
+/// without trailing fraction zeros. `None` when the spelling is exact, or when it
+/// does not convert (the range rules report that).
+pub(crate) fn fixed_literal_stored_inexactly(value: &str) -> Option<String> {
+    let raw = fixed_raw_from_decimal(value).ok()?;
+    let stored = without_fraction_zeros(&fixed_to_string_text(raw, 32));
+    let expanded = expand_scientific_notation(value);
+    if expanded.contains(['e', 'E']) {
+        // Left unexpanded only for a nonzero mantissa under 10^-8192, which
+        // stores 0 (a huge one is out of range and returned above).
+        return Some(stored);
+    }
+    let (negative, digits) = match expanded.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, expanded.strip_prefix('+').unwrap_or(&expanded)),
+    };
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let whole = whole.trim_start_matches('0');
+    let fraction = fraction.trim_end_matches('0');
+    let mut written = String::new();
+    if negative && !(whole.is_empty() && fraction.is_empty()) {
+        written.push('-');
+    }
+    written.push_str(if whole.is_empty() { "0" } else { whole });
+    if !fraction.is_empty() {
+        written.push('.');
+        written.push_str(fraction);
+    }
+    (written != stored).then_some(stored)
+}
+
+/// `text` (a rendering with a decimal point) without trailing fraction zeros, and
+/// without the point when no fraction digit is left.
+fn without_fraction_zeros(text: &str) -> String {
+    match text.split_once('.') {
+        Some((whole, fraction)) => {
+            let fraction = fraction.trim_end_matches('0');
+            if fraction.is_empty() {
+                whole.to_string()
+            } else {
+                format!("{whole}.{fraction}")
+            }
+        }
+        None => text.to_string(),
+    }
 }
 
 /// For a string [`expand_scientific_notation`] left unexpanded (its exponent

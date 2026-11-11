@@ -73,6 +73,7 @@ fn lower_binding(binding: &HirTopLevelBinding, context: &mut LowerContext<'_>) -
         loc,
         file: context.current_file.clone(),
         explicit_type: binding.explicit_type,
+        resource: binding.resource,
     }
 }
 
@@ -206,6 +207,7 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
         )
         .owners()
         .clone(),
+        return_resource: function.return_resource,
     }
 }
 
@@ -330,6 +332,7 @@ fn lower_parameter_default(
                 file: context.current_file.clone(),
                 loc,
                 resource_owners: HashMap::new(),
+                return_resource: false,
             });
             IrValue::Call {
                 target: name,

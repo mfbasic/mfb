@@ -18,27 +18,27 @@ FUNC tryDecode(bytes AS List OF Byte) AS Nothing
 END FUNC
 
 FUNC main AS Integer
-  LET overlong AS List OF Byte = [192, 128]              ' 0xC0 0x80 : overlong "/"
+  LET overlong AS List OF Byte = [192b, 128b]              ' 0xC0 0x80 : overlong "/"
   tryDecode(overlong) TRAP(e)
     io::print("overlong " & toString(e.code))
     RECOVER
   END TRAP
-  LET surrogate AS List OF Byte = [237, 160, 128]        ' 0xED 0xA0 0x80 : U+D800
+  LET surrogate AS List OF Byte = [237b, 160b, 128b]        ' 0xED 0xA0 0x80 : U+D800
   tryDecode(surrogate) TRAP(e)
     io::print("surrogate " & toString(e.code))
     RECOVER
   END TRAP
-  LET tooBig AS List OF Byte = [244, 144, 128, 128]      ' 0xF4 0x90 .. : > U+10FFFF
+  LET tooBig AS List OF Byte = [244b, 144b, 128b, 128b]      ' 0xF4 0x90 .. : > U+10FFFF
   tryDecode(tooBig) TRAP(e)
     io::print("tooBig " & toString(e.code))
     RECOVER
   END TRAP
-  LET truncated AS List OF Byte = [226, 130]             ' 0xE2 0x82 : 3-byte lead, 1 byte short
+  LET truncated AS List OF Byte = [226b, 130b]             ' 0xE2 0x82 : 3-byte lead, 1 byte short
   tryDecode(truncated) TRAP(e)
     io::print("truncated " & toString(e.code))
     RECOVER
   END TRAP
-  LET badCont AS List OF Byte = [194, 32]                ' 0xC2 0x20 : continuation not 0x80..0xBF
+  LET badCont AS List OF Byte = [194b, 32b]                ' 0xC2 0x20 : continuation not 0x80..0xBF
   tryDecode(badCont) TRAP(e)
     io::print("badCont " & toString(e.code))
     RECOVER

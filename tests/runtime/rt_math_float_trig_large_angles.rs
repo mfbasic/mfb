@@ -218,6 +218,9 @@ struct Row {
 
 const NAMES: [&str; 6] = ["sin", "cos", "tan", "sin(List)", "cos(List)", "tan(List)"];
 
+/// Every Float crosses to the host as `json::stringify` of it: the shortest
+/// decimal that reads back to the same bits. `toString` stops at 32 places, too
+/// few for a cosine near 4.7e-19 to keep its last bit.
 fn run(xs: &[f64]) -> Vec<Row> {
     let list = xs
         .iter()
@@ -229,7 +232,7 @@ fn run(xs: &[f64]) -> Vec<Row> {
         funcs.push_str(&format!(
             r#"
 FUNC {f}Of(x AS Float) AS String
-  RETURN toString(math::{f}(x), toByte(255))
+  RETURN json::stringify(json::JsonNum[math::{f}(x)])
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
@@ -237,7 +240,7 @@ END FUNC
 
 FUNC {f}ListOf(x AS Float) AS String
   LET pair AS List OF Float = [x, 0.0 - x]
-  RETURN toString(collections::get(math::{f}(pair), 0), toByte(255))
+  RETURN json::stringify(json::JsonNum[collections::get(math::{f}(pair), 0)])
   TRAP(e)
     RETURN "raised " & toString(e.code)
   END TRAP
@@ -249,13 +252,14 @@ END FUNC
         r#"IMPORT io
 IMPORT math
 IMPORT collections
+IMPORT json
 {funcs}
 FUNC main() AS Nothing
   LET xs AS List OF Float = [{list}]
   MUT i AS Integer = 0
   WHILE i < len(xs)
     LET x AS Float = collections::get(xs, i)
-    io::print(toString(x, toByte(255)) & "|" & sinOf(x) & "|" & cosOf(x) & "|" & tanOf(x) & "|" & sinListOf(x) & "|" & cosListOf(x) & "|" & tanListOf(x))
+    io::print(json::stringify(json::JsonNum[x]) & "|" & sinOf(x) & "|" & cosOf(x) & "|" & tanOf(x) & "|" & sinListOf(x) & "|" & cosListOf(x) & "|" & tanListOf(x))
     i = i + 1
   END WHILE
 END FUNC
@@ -389,7 +393,7 @@ FUNC main() AS Nothing
   LET negz AS Float = (0.0 - 1.0) * 0.0
   LET posz AS Float = 0.0
   LET pair AS List OF Float = [negz, posz]
-  LET p AS Byte = toByte(255)
+  LET p AS Integer = 32
   io::print(toString(math::sin(negz), p) & "|" & toString(math::cos(negz), p) & "|" & toString(math::tan(negz), p))
   io::print(toString(math::sin(posz), p) & "|" & toString(math::cos(posz), p) & "|" & toString(math::tan(posz), p))
   io::print(toString(collections::get(math::sin(pair), 0), p) & "|" & toString(collections::get(math::cos(pair), 0), p) & "|" & toString(collections::get(math::tan(pair), 0), p))

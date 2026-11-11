@@ -300,5 +300,5 @@ DOC
 END DOC
 EXPORT FUNC format(a AS Amount) AS String
   LET checked AS Amount = checkedAmount(a)
-  RETURN toString(checked.value, toByte(minorUnitsOf(checked.code))) & " " & checked.code
+  RETURN toString(checked.value, minorUnitsOf(checked.code)) & " " & checked.code
 END FUNC

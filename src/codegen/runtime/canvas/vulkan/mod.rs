@@ -42,14 +42,15 @@ use crate::codegen::error::constants::*;
 use crate::codegen::link::thunk::emit_data_address;
 // plan-163-B: the stroke-style words and the join-record header slots.
 use crate::codegen::runtime::canvas::{
-    emit_f32_bits, emit_f32_word_to_fixed, emit_fixed_to_f32_bits, emit_item_arc_flags,
-    emit_item_float_field, emit_item_polygon_rule, emit_item_stroke_sign, emit_square_cap_reach,
-    push_symbol_address, BAND_LIST_PER_EDGE, BAND_MAX, BAND_MIN_EDGES, BLEND_MODE_COUNT,
-    CANVAS_DRAW_ENTRY_COUNT_SHIFT, CANVAS_DRAW_ENTRY_MODE, CANVAS_DRAW_ENTRY_SHIFT,
-    CURVE_PIECE_SLOTS, EDGE_SLOTS, FIXED_POINT_SCALE, GEO_KIND_CURVEPOLYGON, GEO_KIND_PICTURE,
-    GEO_KIND_POLYCURVE, GEO_KIND_POLYGON, GEO_KIND_POLYLINE, GEO_KIND_TEXT, GEO_KIND_TILE,
-    GLYPH_META_H, GLYPH_META_SLOTS, GLYPH_META_START, GLYPH_META_W, GLYPH_META_X0, GLYPH_META_Y0,
-    GLYPH_RUN_SLOTS, GRADIENT_STOP_WORDS, GRAPHICS_OFFSET_VULKAN_COMMAND_BUFFER,
+    emit_band_reach, emit_f32_bits, emit_f32_word_to_fixed, emit_fixed_to_f32_bits,
+    emit_item_arc_flags, emit_item_float_field, emit_item_polygon_rule, emit_item_stroke_sign,
+    emit_square_cap_reach, push_symbol_address, BAND_LIST_PER_EDGE, BAND_MAX, BAND_MIN_EDGES,
+    BLEND_MODE_COUNT, CANVAS_DRAW_ENTRY_COUNT_SHIFT, CANVAS_DRAW_ENTRY_MODE,
+    CANVAS_DRAW_ENTRY_SHIFT, CURVE_PIECE_SLOTS, EDGE_SLOTS, FIXED_POINT_SCALE,
+    GEO_KIND_CURVEPOLYGON, GEO_KIND_PICTURE, GEO_KIND_POLYCURVE, GEO_KIND_POLYGON,
+    GEO_KIND_POLYLINE, GEO_KIND_TEXT, GEO_KIND_TILE, GLYPH_META_H, GLYPH_META_SLOTS,
+    GLYPH_META_START, GLYPH_META_W, GLYPH_META_X0, GLYPH_META_Y0, GLYPH_RUN_SLOTS,
+    GRADIENT_STOP_WORDS, GRAPHICS_OFFSET_VULKAN_COMMAND_BUFFER,
     GRAPHICS_OFFSET_VULKAN_COMMAND_POOL, GRAPHICS_OFFSET_VULKAN_DESC_POOL,
     GRAPHICS_OFFSET_VULKAN_DESC_SET, GRAPHICS_OFFSET_VULKAN_DEVICE,
     GRAPHICS_OFFSET_VULKAN_EDGE_BUFFER, GRAPHICS_OFFSET_VULKAN_EDGE_MAPPED,

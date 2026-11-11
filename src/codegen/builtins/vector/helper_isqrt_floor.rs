@@ -12,7 +12,7 @@ r#"FUNC __vector_isqrtFloor(n AS Integer) AS Integer
   IF n <= 0 THEN
     RETURN 0
   END IF
-  MUT seed AS Integer = toInt(math::sqrt(toFloat(n)))
+  MUT seed AS Integer = toInteger(math::sqrt(toFloat(n)))
   IF seed < 0 THEN
     seed = 0
   END IF

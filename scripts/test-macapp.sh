@@ -424,11 +424,11 @@ IMPORT os
 FUNC main() AS Integer
   app::setMode(app::Mode.Canvas)
   LET s0 AS canvas::Size = canvas::getSize()
-  io::print("start " & toString(toInt(s0.width)) & "x" & toString(toInt(s0.height)) & " " & toString(canvas::didResize()))
+  io::print("start " & toString(toInteger(s0.width)) & "x" & toString(toInteger(s0.height)) & " " & toString(canvas::didResize()))
   canvas::present([])
   os::sleep(700)
   LET s1 AS canvas::Size = canvas::getSize()
-  io::print("later " & toString(toInt(s1.width)) & "x" & toString(toInt(s1.height)) & " " & toString(canvas::didResize()))
+  io::print("later " & toString(toInteger(s1.width)) & "x" & toString(toInteger(s1.height)) & " " & toString(canvas::didResize()))
   io::flush()
   RETURN 0
 END FUNC

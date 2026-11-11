@@ -574,7 +574,7 @@ FUNC springDraw(s AS SpringState, w AS Float, h AS Float) AS List OF canvas::Dra
   out = collections::append(out, fronds(wx, wy, h, t))
 
   ' The pool's glow lights the stone around it.
-  out = collections::append(out, glow(f.cx, f.poolY, f.rx * 1.6, rgba(80, 220, 230, 40 + toInt(70.0 * s.surge))))
+  out = collections::append(out, glow(f.cx, f.poolY, f.rx * 1.6, rgba(80, 220, 230, 40 + toInteger(70.0 * s.surge))))
   out = collections::append(out, node("spring-wall", f.cx, f.poolY))
   out = collections::append(out, basinRunes(f, s.surge))
   out = collections::append(out, node("spring-rim", f.cx, f.poolY))

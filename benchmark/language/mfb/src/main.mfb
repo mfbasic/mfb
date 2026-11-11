@@ -88,7 +88,7 @@ FUNC padRight(s AS String, w AS Integer) AS String
 END FUNC
 
 FUNC fmtMs(v AS Float) AS String
-  RETURN padLeft(toString(v, toByte(3)), 10)
+  RETURN padLeft(toString(v, 3), 10)
 END FUNC
 
 FUNC printResults(tests AS List OF BenchResult, run AS Integer) AS Nothing
@@ -230,7 +230,7 @@ FUNC test_leibniz(run AS Integer, tests AS List OF BenchResult) AS List OF Bench
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("leibniz = " & toString(checksum, toByte(5)))
+  io::printError("leibniz = " & toString(checksum, 5))
   RETURN collections::append(tests, makeResult("float", "leibniz", times))
 END FUNC
 
@@ -459,7 +459,7 @@ FUNC test_nbody(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRe
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("nbody = " & toString(checksum, toByte(9)))
+  io::printError("nbody = " & toString(checksum, 9))
   RETURN collections::append(tests, makeResult("float", "nbody", times))
 END FUNC
 
@@ -828,7 +828,7 @@ FUNC test_parse_csv(run AS Integer, tests AS List OF BenchResult) AS List OF Ben
     FOR row_i = 0 TO len(grid) - 1
       LET row AS List OF String = collections::get(grid, row_i)
       FOR c = 0 TO len(row) - 1
-        sumv = sumv + toInt(collections::get(row, c))
+        sumv = sumv + toInteger(collections::get(row, c))
       NEXT
     NEXT
     LET t1 AS Integer = datetime::monotonicNanos()
@@ -991,7 +991,7 @@ FUNC parseRun(args AS List OF String) AS Integer
     IF collections::get(args, i) = "--run" THEN
       IF i + 1 < len(args) THEN
         LET raw AS String = collections::get(args, i + 1)
-        MUT parsed AS Integer = toInt(raw) TRAP(err)
+        MUT parsed AS Integer = toInteger(raw) TRAP(err)
           RECOVER 0 - 1
         END TRAP
         IF parsed >= 1 THEN

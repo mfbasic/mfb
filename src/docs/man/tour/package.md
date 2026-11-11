@@ -210,7 +210,7 @@ from the body:
 
 ```
 FUNC readAge(input AS String) AS Integer
-  LET n = toInt(input)                 ' auto-propagates on failure
+  LET n = toInteger(input)             ' auto-propagates on failure
   IF n < 0 THEN FAIL error(77050002, "negative")
   RETURN n
 

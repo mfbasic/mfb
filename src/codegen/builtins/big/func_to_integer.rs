@@ -54,7 +54,7 @@ FUNC describe(value AS big::Int) AS String
 END FUNC
 
 FUNC main() AS Nothing
-  LET twoTo64 AS List OF Byte = [0, 0, 0, 0, 0, 0, 0, 0, 1]
+  LET twoTo64 AS List OF Byte = [0b, 0b, 0b, 0b, 0b, 0b, 0b, 0b, 1b]
   io::print(describe(big::fromBytes(twoTo64, FALSE)))
 END FUNC
 ```"#;

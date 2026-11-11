@@ -1,0 +1,64 @@
+' bug-1109: the general Integer conversion is named after its result type,
+' `toInteger`, like every other `to*` builtin. This fixture walks every source
+' type it accepts -- `String` (with and without `base`), `Float`, `Fixed`,
+' `Money`, `Byte`, `Scalar` and an enum -- and both declared errors.
+IMPORT io
+
+ENUM Color
+  Red, Green, Blue
+END ENUM
+
+FUNC parse(text AS String) AS Integer
+  LET n AS Integer = toInteger(text) TRAP(err)
+    RETURN err.code
+  END TRAP
+  RETURN n
+END FUNC
+
+FUNC parseBase(text AS String, base AS Integer) AS Integer
+  LET n AS Integer = toInteger(text, base) TRAP(err)
+    RETURN err.code
+  END TRAP
+  RETURN n
+END FUNC
+
+FUNC fromFloat(f AS Float) AS Integer
+  LET n AS Integer = toInteger(f) TRAP(err)
+    RETURN err.code
+  END TRAP
+  RETURN n
+END FUNC
+
+FUNC main AS Integer
+  ' String, base 10.
+  io::print("str=" & toString(parse("42")))
+  io::print("strNeg=" & toString(parse("-17")))
+  ' String with a base, positional and named.
+  io::print("hex=" & toString(parseBase("ff", 16)))
+  io::print("bin=" & toString(parseBase("1010", 2)))
+  io::print("b36=" & toString(parseBase("zz", 36)))
+  io::print("named=" & toString(toInteger("777", base := 8)))
+  ' String errors: ErrInvalidFormat (77050003) and ErrOverflow.
+  io::print("decimal=" & toString(parse("1.5")))
+  io::print("empty=" & toString(parse("")))
+  io::print("base1=" & toString(parseBase("1", 1)))
+  io::print("base37=" & toString(parseBase("1", 37)))
+  io::print("strOverflow=" & toString(parse("9223372036854775808")))
+  ' Float truncates toward zero; out of range is ErrOverflow.
+  io::print("f=" & toString(fromFloat(1.9)))
+  io::print("fNeg=" & toString(fromFloat(-1.9)))
+  io::print("fOverflow=" & toString(fromFloat(1.0e19)))
+  ' Fixed and Money truncate toward zero and never fail.
+  LET fx AS Fixed = 2.75
+  io::print("fixed=" & toString(toInteger(fx)))
+  io::print("fixedNeg=" & toString(toInteger(-2.75)))
+  io::print("money=" & toString(toInteger(-1.9m)))
+  io::print("money2=" & toString(toInteger(12.99m)))
+  ' Byte gives its value, Scalar its code point.
+  io::print("byte=" & toString(toInteger(toByte(200))))
+  io::print("scalar=" & toString(toInteger(toScalar("中"))))
+  ' An enum gives the member's 0-based declaration position.
+  io::print("red=" & toString(toInteger(Color.Red)))
+  io::print("blue=" & toString(toInteger(Color.Blue)))
+  RETURN 0
+END FUNC

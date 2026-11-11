@@ -88,7 +88,7 @@ FUNC idNumber(path AS String, prefix AS String) AS Integer
   IF len(parts) = 0 THEN RETURN -1
   LET last AS String = collections::get(parts, len(parts) - 1)
   IF NOT strings::startsWith(last, prefix) THEN RETURN -1
-  LET n AS Integer = toInt(strings::stripPrefix(last, prefix)) TRAP(e)
+  LET n AS Integer = toInteger(strings::stripPrefix(last, prefix)) TRAP(e)
     RECOVER -1
   END TRAP
   RETURN n
@@ -486,9 +486,9 @@ FUNC sceneChrome(f AS Fonts, info AS DemoInfo, w AS Float, h AS Float, visible A
   LET hw AS Float = textWidth(f.body, 13.0, hint)
   LET title AS String = info.numeral & "  ·  " & info.title
   LET tw AS Float = textWidth(f.heading, 15.0, title)
-  MUT out AS List OF canvas::DrawItem = [rrect(16.0, 14.0, tw + 30.0, 32.0, 16.0, WITH fillP(rgba(8, 12, 20, toInt(150.0 * visible))) { stroke := alpha(gold(), 0.35 * visible), strokeWidth := 1.0 })]
+  MUT out AS List OF canvas::DrawItem = [rrect(16.0, 14.0, tw + 30.0, 32.0, 16.0, WITH fillP(rgba(8, 12, 20, toInteger(150.0 * visible))) { stroke := alpha(gold(), 0.35 * visible), strokeWidth := 1.0 })]
   out = collections::append(out, label(f.heading, 15.0, title, 31.0, 35.5, alpha(parchment(), visible)))
-  out = collections::append(out, rrect((w - hw) / 2.0 - 18.0, h - 44.0, hw + 36.0, 28.0, 14.0, fillP(rgba(8, 12, 20, toInt(140.0 * visible)))))
+  out = collections::append(out, rrect((w - hw) / 2.0 - 18.0, h - 44.0, hw + 36.0, 28.0, 14.0, fillP(rgba(8, 12, 20, toInteger(140.0 * visible)))))
   RETURN collections::append(out, label(f.body, 13.0, hint, (w - hw) / 2.0, h - 25.5, alpha(muted(), visible)))
 END FUNC
 

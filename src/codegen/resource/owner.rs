@@ -59,6 +59,16 @@ pub(crate) const SCOPE_TOKEN_MAX_DEPTH: usize = (1 << SCOPE_TOKEN_DEPTH_BITS) - 
 /// still names the record therefore skips it, having read only this word.
 pub(crate) const RESOURCE_OWNER_TAKEN: u64 = u64::MAX - 1;
 
+/// bug-1350: the owner word of an unowned record a superseding value still
+/// reaches, for the span of [`CodeBuilder::emit_close_superseded_value`]'s close
+/// of the value it replaces. It is a take by the lowest token there is: a claim
+/// against `1` takes exactly the records whose word is `0` (only `0` is below it),
+/// a release against the frame base `1` hands back the records whose word is
+/// below `2^SCOPE_TOKEN_DEPTH_BITS` (`(owner >> 12) + 1 == 1`), of which only `0`
+/// and this mark occur, and it equals no scope token (those are stack addresses
+/// shifted left) and is not `0`, so the close skips every record it marks.
+pub(crate) const RESOURCE_OWNER_KEPT: u64 = 1;
+
 impl CodeBuilder<'_> {
     /// The nesting depth of the scope a cleanup registered now belongs to: the
     /// function body is 1, each nested block one more.
@@ -370,6 +380,49 @@ impl CodeBuilder<'_> {
         let slot = self.spill_to_slot("discarded_resources", location);
         self.emit_for_each_resource(slot, type_, &mut |builder, leaf_slot, leaf| {
             builder.emit_close_unowned_at(leaf_slot, leaf)
+        })
+    }
+
+    /// bug-1350, rule 5: the value in `old_slot` is superseded by the one in
+    /// `new_slot` (a fold's next accumulator) and nothing took it, so it is the
+    /// last holder of every unowned resource it reaches, at any depth and in any
+    /// shape — except those the new value reaches too, which travel on with it.
+    /// Those are taken first ([`RESOURCE_OWNER_KEPT`]), the old value goes
+    /// through the walk a discarded value does ([`Self::emit_close_unowned_at`]
+    /// per leaf), and the new value's are handed back unowned, as its producer's
+    /// `RETURN` left them. A record a scope owns is neither marked nor closed.
+    pub(crate) fn emit_close_superseded_value(
+        &mut self,
+        old_slot: usize,
+        new_slot: usize,
+        type_: &ParameterType,
+    ) -> Result<(), String> {
+        if !self.value_may_carry_owned_resources(type_) {
+            return Ok(());
+        }
+        let kept = self.allocate_register();
+        self.emit(abi::move_immediate(
+            kept,
+            "Integer",
+            &RESOURCE_OWNER_KEPT.to_string(),
+        ));
+        let kept_slot = self.spill_to_slot("superseded_kept_token", kept);
+        self.emit_for_each_resource(new_slot, type_, &mut |builder, leaf_slot, leaf| {
+            if builder.is_closure_leaf(leaf) {
+                builder.emit_closure_resource_op(leaf_slot, CLOSURE_ENV_OP_CLAIM, &[kept_slot])
+            } else {
+                builder.emit_leaf_claim_against(leaf_slot, leaf, kept_slot)
+            }
+        })?;
+        self.emit_for_each_resource(old_slot, type_, &mut |builder, leaf_slot, leaf| {
+            builder.emit_close_unowned_at(leaf_slot, leaf)
+        })?;
+        self.emit_for_each_resource(new_slot, type_, &mut |builder, leaf_slot, leaf| {
+            if builder.is_closure_leaf(leaf) {
+                builder.emit_closure_resource_op(leaf_slot, CLOSURE_ENV_OP_RELEASE, &[kept_slot])
+            } else {
+                builder.emit_leaf_release_against(leaf_slot, leaf, kept_slot)
+            }
         })
     }
 

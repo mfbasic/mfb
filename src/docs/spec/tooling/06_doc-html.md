@@ -268,7 +268,8 @@ with the `No documentation is available.` body. This path is unique to
 Renders from source. `location` defaults to the current directory (`.`). If it is
 a directory, the project manifest is validated, the project is parsed, its
 source-directory package dependencies are rebuilt into `build/packages/` exactly as
-`mfb build` rebuilds them (so a stale cached `.mfp` never fails resolution), the
+`mfb build` rebuilds them (so a stale cached `.mfp` never fails resolution) but with
+nothing of those nested builds on stdout, the
 project is resolved, and the renderer runs over the whole resolved project; a
 dependency that does not build is a resolution problem (exit `1`). If it is a single
 file, that file is parsed into a one-file project and its DOC blocks are validated.

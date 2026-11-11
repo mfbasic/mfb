@@ -17,15 +17,15 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "byteZero", "type": "Byte", "value": { "kind": "number", "value": "0" }, "line": 4 },
+      { "kind": "binding", "mutable": false, "name": "byteZero", "type": "Byte", "value": { "kind": "number", "value": "0b" }, "line": 4 },
       { "kind": "binding", "mutable": false, "name": "fixedValue", "type": "Fixed", "value": { "kind": "number", "value": "12.5" }, "line": 5 },
       { "kind": "binding", "mutable": false, "name": "floatValue", "type": "Float", "value": { "kind": "call", "callee": "toFloat", "arguments": [{ "kind": "string", "value": "6.25" }] }, "line": 6 },
       { "kind": "binding", "mutable": false, "name": "negatedByte", "type": "Byte", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "identifier", "value": "byteZero" } }, "line": 8 },
       { "kind": "binding", "mutable": false, "name": "negatedFixed", "type": "Fixed", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "identifier", "value": "fixedValue" } }, "line": 9 },
       { "kind": "binding", "mutable": false, "name": "negatedFloat", "type": "Float", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "identifier", "value": "floatValue" } }, "line": 10 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "negatedByte" }] }] }, "line": 12 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "negatedFixed" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "2" }] }] }] }, "line": 13 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "negatedFloat" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "2" }] }] }] }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "negatedFixed" }, { "kind": "number", "value": "2" }] }] }, "line": 13 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "negatedFloat" }, { "kind": "number", "value": "2" }] }] }, "line": 14 },
       {
         "kind": "if",
         "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "identifier", "value": "negatedByte" }, "right": { "kind": "number", "value": "0" } },

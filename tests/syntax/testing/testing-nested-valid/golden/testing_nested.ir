@@ -96,7 +96,7 @@
     ],
     "returns": "Integer",
     "body": [
-    { "op": "return", "line": 9, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "s" }] } }
+    { "op": "return", "line": 9, "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "s" }] } }
     ]
   },
   {

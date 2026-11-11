@@ -72,6 +72,19 @@ nearest existing ancestor is not a directory), or *other*.
 The helper is emitted once per program, when a member that calls it is used.
 [[src/codegen/builtins/fs/gen_classify.rs:CLASSIFYING_MEMBERS]]
 
+## Resolution
+
+`canonicalPath`, `isWithin` (both arguments) and `openWithin` (its `root`) resolve
+a path through one step: the host `realpath`, then, on Linux and macOS, a `stat`
+of the path as given, so the kernel walks every component. Either failure goes
+through the mapping above (`FsHostOp::Resolve`). The walk is what makes a file
+used as a directory (`file/`, `file/.`, `file/..`) `ENOTDIR` → `ErrInvalidPath` on
+every POSIX host: macOS `realpath(3)` collapses those spellings without looking
+and succeeds, where glibc and musl fail. On Linux the `stat` never fails after a
+successful `realpath`. Windows resolves by opening the entry (`CreateFileW` with
+backup semantics, then `GetFinalPathNameByHandleW`), and issues no `stat`.
+[[src/codegen/builtins/fs/gen_canonical.rs:emit_resolve_path]]
+
 ## Links
 
 The members that promise not to act through a symbolic link keep the promise for

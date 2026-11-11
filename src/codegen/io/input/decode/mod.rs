@@ -27,7 +27,7 @@
 //! returned in the result register.
 
 use super::keys::*;
-use super::{CSI_PARAM_CAP, GRAPHEME_CAP};
+use super::{CSI_PARAM_CAP, CSI_PARAM_MAX, GRAPHEME_CAP, SS3_PARAM_MAX};
 use crate::codegen::engine::operand::VirtualRegister;
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
@@ -68,10 +68,15 @@ pub(crate) const TOKEN_MODS: usize = 32;
 pub(crate) const TOKEN_TEXT_KIND: usize = 40;
 /// Token record: the scalar, when the text kind is [`TEXT_SCALAR`].
 pub(crate) const TOKEN_TEXT_SCALAR: usize = 48;
+/// Token record: for a Unicode key decoded from a kitty `CSI … u`, its kitty key
+/// number (the unshifted key, the same on its press and its release whatever the
+/// Shift state); 0 for every other token. `readKey` names a key by it (bug-973).
+pub(crate) const TOKEN_CODE: usize = 56;
 /// Token record: the grapheme's byte length.
-pub(crate) const TOKEN_GRAPHEME_LEN: usize = 56;
-/// Token record: the grapheme's UTF-8 bytes.
-pub(crate) const TOKEN_GRAPHEME: usize = 64;
+pub(crate) const TOKEN_GRAPHEME_LEN: usize = 64;
+/// Token record: the grapheme's UTF-8 bytes. Right after its length, so the
+/// record's `{length, bytes}` pair is a `String` block.
+pub(crate) const TOKEN_GRAPHEME: usize = 72;
 /// Size of the token record.
 pub(crate) const TOKEN_BYTES: usize = TOKEN_GRAPHEME + GRAPHEME_CAP;
 // The record sits in a reader's frame, which is laid out in 8-byte slots.
@@ -93,8 +98,6 @@ pub(crate) const TEXT_NONE: u64 = 2;
 
 /// "Absent" for a parsed CSI parameter.
 const NONE: &str = "18446744073709551615";
-/// Clamp for a parsed decimal parameter (no key number comes near it).
-const PARAM_MAX: u64 = 1_000_000_000;
 const ESC: u64 = 0x1B;
 
 /// Emission state: the instruction/relocation sinks, a vreg source, and a
@@ -122,6 +125,8 @@ struct Dec<'a> {
     /// Bytes consumed, counted from `p`.
     cons: VirtualRegister,
     glen: VirtualRegister,
+    /// The token's kitty key number ([`TOKEN_CODE`]).
+    code: VirtualRegister,
 }
 
 impl Dec<'_> {
@@ -246,7 +251,7 @@ pub(crate) fn lower_input_decode(clusters: bool) -> CodeFunction {
     let mut instructions = vec![abi::label("entry")];
     let mut relocations = Vec::new();
     let mut v = Vregs::new();
-    let names: Vec<VirtualRegister> = (0..11).map(|_| v.next()).collect();
+    let names: Vec<VirtualRegister> = (0..12).map(|_| v.next()).collect();
     let mut d = Dec {
         ins: &mut instructions,
         rel: &mut relocations,
@@ -264,6 +269,7 @@ pub(crate) fn lower_input_decode(clusters: bool) -> CodeFunction {
         mods: names[8],
         cons: names[9],
         glen: names[10],
+        code: names[11],
     };
     emit_body(&mut d);
     finalize_vreg_helper(
@@ -293,6 +299,8 @@ fn emit_body(d: &mut Dec) {
     d.imm(&p, 0);
     let glen = d.glen;
     d.imm(&glen, 0);
+    let code = d.code;
+    d.imm(code, 0);
     // The event a sequence with no event field reports.
     let events_done = d.label("events_done");
     d.imm(&evdef, KeyEvent::NotSupported as u64);
@@ -479,10 +487,13 @@ fn emit_exits(d: &mut Dec, exits: &Exits) {
     d.imm(&cons, 1);
     d.goto(&exits.named);
 
-    // Named key: its grapheme and text are Decision 2's.
+    // Named key: its grapheme and text are Decision 2's. A named key is named by
+    // its `KeyName`, so it carries no kitty key number.
     let common = d.label("common");
     d.at(&exits.named);
     d.imm(&glen, 0);
+    let code = d.code;
+    d.imm(code, 0);
     d.imm(&text_kind, TEXT_NONE);
     let g = d.r();
     let has = d.label("named_has");
@@ -544,6 +555,7 @@ fn emit_exits(d: &mut Dec, exits: &Exits) {
     d.push(abi::store_u64(&mods, &out, TOKEN_MODS));
     d.push(abi::store_u64(&text_kind, &out, TOKEN_TEXT_KIND));
     d.push(abi::store_u64(&glen, &out, TOKEN_GRAPHEME_LEN));
+    d.push(abi::store_u64(code, out, TOKEN_CODE));
 
     d.at(&ret);
     d.push(abi::load_u64(abi::return_register(), &out, TOKEN_STATUS));

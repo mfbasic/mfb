@@ -19,7 +19,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "p5", "type": "Byte", "value": { "kind": "number", "value": "5" }, "line": 9 },
+      { "kind": "binding", "mutable": false, "name": "p5", "type": "Integer", "value": { "kind": "number", "value": "5" }, "line": 9 },
       { "kind": "binding", "mutable": false, "name": "a", "type": "Money", "value": { "kind": "number", "value": "1.25" }, "line": 10 },
       { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": { "kind": "number", "value": "2.50m" }, "line": 11 },
       { "kind": "binding", "mutable": false, "name": "neg", "type": "Money", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.25" } }, "line": 12 },
@@ -40,7 +40,7 @@
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "b" } }] }] }, "line": 37 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "b" } }] }] }, "line": 38 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "<=", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "a" } }] }] }, "line": 39 },
-      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInt", "arguments": [{ "kind": "number", "value": "2.99m" }] }] }] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "number", "value": "2.99m" }] }] }] }, "line": 42 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toFloat", "arguments": [{ "kind": "number", "value": "1.25m" }] }] }] }, "line": 43 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "2.00m" }] }] }] }, "line": 44 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "number", "value": "1.25m" }] }] }] }, "line": 45 },

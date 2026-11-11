@@ -25,7 +25,7 @@ FUNC fill(n AS Integer, v AS Integer) AS List OF Byte
 END FUNC
 
 FUNC flipBit(b AS List OF Byte, idx AS Integer) AS List OF Byte
-  RETURN collections::set(b, idx, toByte(bits::bxor(toInt(collections::get(b, idx)), 1)))
+  RETURN collections::set(b, idx, toByte(bits::bxor(toInteger(collections::get(b, idx)), 1)))
 END FUNC
 
 FUNC code(err AS Error) AS String
@@ -97,7 +97,7 @@ FUNC main() AS Nothing
   MUT carry AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < 57
-    LET sum AS Integer = toInt(collections::get(sigBlank, 57 + i)) + toInt(collections::get(sPlusL, i)) + carry
+    LET sum AS Integer = toInteger(collections::get(sigBlank, 57 + i)) + toInteger(collections::get(sPlusL, i)) + carry
     sBig = collections::append(sBig, toByte(bits::band(sum, 255)))
     carry = bits::sr(sum, 8)
     i = i + 1
@@ -106,7 +106,7 @@ FUNC main() AS Nothing
   io::print("ed448-s-topbyte=" & v(pub1, empty, collections::set(sigBlank, 113, toByte(1))))
   LET nonCanonical AS List OF Byte = encoding::hexDecode("00000000000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff00")
   io::print("ed448-noncanonical-y=" & v(nonCanonical, empty, sigBlank))
-  io::print("ed448-sign-byte-bits=" & v(collections::set(pub1, 56, toByte(bits::bor(toInt(collections::get(pub1, 56)), 1))), empty, sigBlank))
+  io::print("ed448-sign-byte-bits=" & v(collections::set(pub1, 56, toByte(bits::bor(toInteger(collections::get(pub1, 56)), 1))), empty, sigBlank))
   LET identity AS List OF Byte = collections::set(fill(57, 0), 0, toByte(1))
   LET zeroSig AS List OF Byte = collections::set(fill(114, 0), 0, toByte(1))
   io::print("ed448-low-order-pub=" & v(identity, empty, zeroSig))

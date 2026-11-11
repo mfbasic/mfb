@@ -283,8 +283,33 @@ fn union_converter(
         file: context.current_file.clone(),
         loc,
         resource_owners: HashMap::new(),
+        return_resource: false,
     });
     name
+}
+
+/// The type a constructor `TypeName[...]` builds (its import alias made canonical)
+/// and that type's fields, in declaration order: a record's, or a union variant's.
+/// `None` when the type is no record lowering knows (a built-in nominal), which has
+/// no fields to name. One lookup for lowering and for the shape pass's
+/// "is this a field of the record" question (bug-1250), so the two cannot disagree.
+pub(in crate::ir) fn constructor_fields<'a>(
+    constructor_type: &ParameterType,
+    context: &LowerContext<'a>,
+) -> (ParameterType, Option<&'a Vec<IrField>>) {
+    // plan-111-B: `canonical_import_type` rewrites the import ALIAS on the head
+    // nominal STRUCTURALLY, so the result needs no re-classification — the
+    // name-domain form had to render, edit the spelling and `parse` it back so a
+    // user generic came out a `UserOf` rather than an opaque nominal.
+    let canonical_type = canonical_import_type(constructor_type, context);
+    let index: &'a TypeIndex = context.type_index;
+    let fields = index
+        .records
+        .get(&canonical_type)
+        .or_else(|| index.records.get(constructor_type))
+        .or_else(|| index.variant_fields.get(&canonical_type))
+        .or_else(|| index.variant_fields.get(constructor_type));
+    (canonical_type, fields)
 }
 
 /// The constructor's arguments in field order, and the indices of the fields a
@@ -305,25 +330,13 @@ pub(super) fn lower_constructor_args(
             .collect();
         return (args, Vec::new());
     };
-    // A by-field constructor names at least one field: `Ck[]` names none, so it is the
-    // zero-argument positional form and keeps its arity check (owner's rule covers a
-    // constructor that names SOME fields; coordinator review, bug-staging-24).
-    if !arguments.is_empty()
-        && arguments
-            .iter()
-            .all(|argument| matches!(argument, HirConstructorArg::Named { .. }))
-    {
+    if is_by_field(arguments) {
         // bug-1021: a by-field constructor may name SOME of the fields; each field it
         // leaves out takes its default — the value an uninitialized `MUT x AS T`
-        // holds. That only applies when every name written IS a field: a stray name
-        // keeps today's diagnostics (the arity and argument mismatches), not a
-        // silent default for the field it was meant to be. A field with no default
-        // is refused at the constructor by the verifier, which reads `omitted`).
-        let names_a_field = |name: &str| fields.iter().any(|field| field.name == name);
-        let every_name_is_a_field = arguments.iter().all(|argument| match argument {
-            HirConstructorArg::Named { name, .. } => names_a_field(name),
-            HirConstructorArg::Positional(_) => false,
-        });
+        // holds. A field with no default is refused at the constructor by the
+        // verifier, which reads `omitted`. A name that is no field of the record is
+        // refused by name by the shape pass (TYPE_UNKNOWN_FIELD, bug-1250), the
+        // question a `.` read and a `WITH` update ask, so it lowers to nothing here.
         let mut args = Vec::with_capacity(fields.len());
         let mut omitted = Vec::new();
         for field in fields {
@@ -338,14 +351,12 @@ pub(super) fn lower_constructor_args(
                     locals,
                     context,
                 )),
-                None if every_name_is_a_field => {
+                None => {
                     // `args.len()` is this field's index: every field before it
-                    // pushed exactly one argument (the stray-name case never
-                    // reaches here).
+                    // pushed exactly one argument.
                     omitted.push(args.len() as u32);
                     args.push(omitted_field_default(record_type, field, context));
                 }
-                None => {}
             }
         }
         return (args, omitted);
@@ -413,6 +424,7 @@ fn omitted_field_default(
                 file: context.current_file.clone(),
                 loc,
                 resource_owners: HashMap::new(),
+                return_resource: false,
             });
             name
         }
@@ -423,6 +435,19 @@ fn omitted_field_default(
         type_: field.type_.clone(),
         loc: context.current_loc,
     }
+}
+
+/// Whether a constructor's arguments are the BY-FIELD form, which names any subset of
+/// the fields and gives the rest their defaults (bug-1021): every argument is named. An
+/// empty list names none, so `T[]` is the by-field form with no names and every field
+/// takes its default (owner ruling 2026-11-09, bug-1126) — for a record, a generic or
+/// imported record and a union-variant constructor alike. Any positional argument makes
+/// it the positional form, which needs every field. The one classification point:
+/// lowering and the shape pass both ask it.
+pub(in crate::ir) fn is_by_field(arguments: &[HirConstructorArg]) -> bool {
+    arguments
+        .iter()
+        .all(|argument| matches!(argument, HirConstructorArg::Named { .. }))
 }
 
 pub(super) fn constructor_arg_value(argument: &HirConstructorArg) -> &HirExpression {

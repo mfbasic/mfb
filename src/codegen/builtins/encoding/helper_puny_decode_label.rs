@@ -42,7 +42,7 @@ FUNC __encoding_punyDecodeLabel(label AS String) AS String
   MUT lastDelim AS Integer = -1
   i = 0
   WHILE i < total
-    IF toInt(collections::get(data, i)) = 45 THEN
+    IF toInteger(collections::get(data, i)) = 45 THEN
       lastDelim = i
     END IF
     i = i + 1
@@ -50,7 +50,7 @@ FUNC __encoding_punyDecodeLabel(label AS String) AS String
   IF lastDelim >= 0 THEN
     i = 0
     WHILE i < lastDelim
-      LET bc AS Integer = toInt(collections::get(data, i))
+      LET bc AS Integer = toInteger(collections::get(data, i))
       IF bc >= 128 THEN
         FAIL error(77050003, "invalid punycode")
       END IF
@@ -80,7 +80,7 @@ FUNC __encoding_punyDecodeLabel(label AS String) AS String
       IF idx >= total THEN
         FAIL error(77050003, "invalid punycode")
       END IF
-      digit = __encoding_punyValue(toInt(collections::get(data, idx)))
+      digit = __encoding_punyValue(toInteger(collections::get(data, idx)))
       idx = idx + 1
       IF digit < 0 THEN
         FAIL error(77050003, "invalid punycode")

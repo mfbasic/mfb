@@ -20,7 +20,9 @@ use tinyjson::JsonValue;
 
 use crate::binary_repr;
 use crate::json::json_string;
-use crate::manifest::package::project_package_dependency;
+use crate::manifest::package::{
+    is_registry_dependency, project_package_dependency, registry_dependency_count,
+};
 use crate::manifest::{parse_project_json, validate_packages_array};
 
 use mfb_repository::client;

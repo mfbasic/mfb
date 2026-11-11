@@ -1,8 +1,9 @@
-//! A numeric literal at a GENERIC built-in parameter adopts the slot type the
+//! A numeric literal at a GENERIC built-in parameter meets the slot type the
 //! call's other arguments fix, as it does at a typed binding or a user `FUNC`
 //! parameter (`mfb spec architecture type-inference`, "Numeric literals at a
-//! generic parameter"). `collections::append(bytes, 7)` was rejected because
-//! selection saw `7` as an `Integer` against the pinned `T = Byte`.
+//! generic parameter"): an unsuffixed literal adopts a `Fixed`/`Money` slot,
+//! and a Byte literal carries its `b` suffix, since no untyped literal becomes
+//! a `Byte` (bug-978).
 
 use crate::testutil::check_src_details;
 
@@ -18,20 +19,46 @@ fn byte_literals_fit_every_pinned_collections_slot() {
     let src = "\
 IMPORT collections
 FUNC main() AS Integer
-  MUT xs AS List OF Byte = [1, 2]
-  xs = collections::append(xs, 7)
-  xs = collections::append(xs, [8, 255])
-  xs = collections::prepend(xs, 0)
-  xs = collections::insert(xs, 1, 9)
-  xs = collections::set(xs, 0, 3)
-  LET has AS Boolean = collections::contains(xs, 9)
-  MUT m AS Map OF String TO Byte = Map OF String TO Byte { \"a\" := 1 }
-  m = collections::set(m, \"b\", 2)
-  LET got AS Byte = collections::getOr(m, \"z\", 5)
+  MUT xs AS List OF Byte = [1b, 2b]
+  xs = collections::append(xs, 7b)
+  xs = collections::append(xs, [8b, 255b])
+  xs = collections::prepend(xs, 0b)
+  xs = collections::insert(xs, 1, 9b)
+  xs = collections::set(xs, 0, 3b)
+  LET has AS Boolean = collections::contains(xs, 9b)
+  MUT m AS Map OF String TO Byte = Map OF String TO Byte { \"a\" := 1b }
+  m = collections::set(m, \"b\", 2b)
+  LET got AS Byte = collections::getOr(m, \"z\", 5b)
   RETURN 0
 END FUNC
 ";
     assert_eq!(found(src), []);
+}
+
+#[test]
+fn an_unsuffixed_literal_never_fits_a_pinned_byte_slot() {
+    // No untyped Integer literal becomes a `Byte`, at a generic slot as
+    // anywhere: the call is the argument mismatch, and its detail names the
+    // Byte literal that selects.
+    let src = "\
+IMPORT collections
+FUNC main() AS Integer
+  MUT xs AS List OF Byte = [1b, 2b]
+  xs = collections::append(xs, 7)
+  RETURN 0
+END FUNC
+";
+    assert_eq!(
+        found(src),
+        [(
+            "TYPE_CALL_ARGUMENT_MISMATCH".to_string(),
+            4,
+            "Call to `collections.append` has argument type(s) (List OF Byte, Integer), \
+             expected List OF T, T or List OF T, List OF T. A Byte literal carries the `b` \
+             suffix: write `7b`."
+                .to_string()
+        )]
+    );
 }
 
 #[test]
@@ -58,7 +85,7 @@ fn a_literal_outside_its_slot_is_still_an_argument_mismatch() {
     let src = "\
 IMPORT collections
 FUNC main() AS Integer
-  MUT xs AS List OF Byte = [1, 2]
+  MUT xs AS List OF Byte = [1b, 2b]
   xs = collections::append(xs, 300)
   xs = collections::append(xs, -1)
   MUT mo AS List OF Money = [1.50]
@@ -88,11 +115,13 @@ END FUNC
 
 #[test]
 fn an_out_of_range_list_literal_element_reports_the_byte_overflow() {
+    // A Byte literal list selects exactly, so its out-of-range element is the
+    // one diagnostic: the overflow, judged by the literal's own type.
     let src = "\
 IMPORT collections
 FUNC main() AS Integer
-  MUT xs AS List OF Byte = [1, 2]
-  xs = collections::append(xs, [4, 256])
+  MUT xs AS List OF Byte = [1b, 2b]
+  xs = collections::append(xs, [4b, 256b])
   RETURN 0
 END FUNC
 ";
@@ -100,13 +129,7 @@ END FUNC
         .into_iter()
         .map(|(rule, line, _)| (rule, line))
         .collect();
-    assert_eq!(
-        rules,
-        [
-            ("TYPE_CALL_ARGUMENT_MISMATCH".to_string(), 4),
-            ("TYPE_BYTE_LITERAL_OVERFLOW".to_string(), 4),
-        ]
-    );
+    assert_eq!(rules, [("TYPE_BYTE_LITERAL_OVERFLOW".to_string(), 4)]);
 }
 
 #[test]
@@ -164,7 +187,7 @@ fn only_plain_numeric_literals_are_retyped() {
     let src = "\
 IMPORT collections
 FUNC main() AS Integer
-  MUT xs AS List OF Byte = [1, 2]
+  MUT xs AS List OF Byte = [1b, 2b]
   LET n AS Integer = 3
   xs = collections::append(xs, 2F)
   xs = collections::append(xs, 2m)

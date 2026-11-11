@@ -334,13 +334,6 @@ pub(crate) fn emit_call_fnptr(
     }
 }
 
-// Upper bound on a timed `audio::read` (plan-33-A §3.5). The open-parameter
-// ranges and `READ_FRAMES_MAX` are shared in `common` (bug-330); this bound is
-// ALSA-only, so it stays here.
-// plan-73-B: the convention clamps a too-large `timeoutMs` to INT_MAX (the host
-// deadline math takes a C `int`) rather than raising the old 24h cap.
-pub(crate) const TIMEOUT_CLAMP_MS: &str = "2147483647";
-
 /// dlsym `name` into `FNPTR_OFF`, stage the args via `stage`, call it, and leave
 /// the (sign-extended) result in the return register.
 pub(crate) fn emit_alsa_call(

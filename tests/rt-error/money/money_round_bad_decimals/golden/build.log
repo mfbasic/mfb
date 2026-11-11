@@ -9,6 +9,6 @@ $ tests/rt-error/money/money_round_bad_decimals/build/money_round_bad_decimals.o
 Thread:   0x00000000
 Error:    7-705-0002
 Message:  Argument value is not valid for the requested operation.
-Location: src/main.mfb:3:16
+Location: src/main.mfb:3:20
 
 [exit 255]

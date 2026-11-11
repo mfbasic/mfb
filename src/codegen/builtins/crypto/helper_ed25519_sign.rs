@@ -27,7 +27,7 @@ r#"FUNC __crypto_ed25519Sign(privateKey AS List OF Byte, message AS List OF Byte
   MUT i AS Integer = 0
   WHILE i < 64
     IF i < 32 THEN
-      x = collections::append(x, toInt(collections::get(r, i)))
+      x = collections::append(x, toInteger(collections::get(r, i)))
     ELSE
       x = collections::append(x, 0)
     END IF
@@ -38,7 +38,7 @@ r#"FUNC __crypto_ed25519Sign(privateKey AS List OF Byte, message AS List OF Byte
     MUT j AS Integer = 0
     WHILE j < 32
       LET idx AS Integer = i + j
-      LET add AS Integer = toInt(collections::get(h, i)) * toInt(collections::get(a, j))
+      LET add AS Integer = toInteger(collections::get(h, i)) * toInteger(collections::get(a, j))
       x = collections::set(x, idx, collections::get(x, idx) + add)
       j = j + 1
     END WHILE

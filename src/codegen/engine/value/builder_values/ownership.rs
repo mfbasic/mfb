@@ -705,7 +705,9 @@ impl CodeBuilder<'_> {
             },
             _ => return false,
         };
-        sites.is_last_use(op, &place) && self.move_source_is_owned(&place)
+        sites
+            .charged(op, &place)
+            .is_some_and(|charged| self.move_source_is_owned(&place, charged))
     }
 
     /// plan-134-D: whether the op being lowered binds a borrowed MATCH view (plan-134-C):
@@ -882,26 +884,36 @@ impl CodeBuilder<'_> {
         (!self.record_field_is_inlined(&fields[index].1)).then_some(8 * index)
     }
 
-    /// plan-134-G: a place may be moved out of only if its root local owns its block — a live
-    /// `OwnedValue` cleanup at the local's slot, which is what `release_moved_source` gives up.
-    /// A `MATCH` view, a by-ref capture or any other alias owns nothing, so its store copies.
+    /// plan-134-G: a place may be moved out of only if the local its read is `charged` to
+    /// (plan-134-C) owns its block — a live `OwnedValue` cleanup at that local's slot — and
+    /// `release_moved_source` can give the moved edge up. For a place read as itself that
+    /// local is its own root, which gives the whole local or a pointer field of it up. A read
+    /// through a `MATCH` view is charged to the local that owns the graph the view points into
+    /// (bug-855); the store zeroes the moved pointer field inside that graph, so the owner's
+    /// drop skips it. A whole read through a view cannot give up an edge its owner holds, and
+    /// a by-ref capture owns nothing, so those stores copy.
     fn move_source_is_owned(
         &self,
         place: &crate::codegen::engine::analysis::last_use::Place,
+        charged: &crate::codegen::engine::analysis::last_use::Place,
     ) -> bool {
         use crate::codegen::engine::analysis::last_use::Place;
         let (root, member) = match place {
             Place::Local(name) => (name, None),
             Place::Field(name, member) => (name, Some(member)),
         };
-        let Some(local) = self.locals.get(root) else {
+        if member.is_none() && charged != place {
+            return false;
+        }
+        let (Some(local), Some(owner)) = (self.locals.get(root), self.locals.get(charged.root()))
+        else {
             return false;
         };
-        if local.by_ref {
+        if local.by_ref || owner.by_ref {
             return false;
         }
         let owns = self.active_cleanups.iter().any(|cleanup| {
-            matches!(cleanup, ActiveCleanup::OwnedValue(c) if c.stack_offset == local.stack_offset)
+            matches!(cleanup, ActiveCleanup::OwnedValue(c) if c.stack_offset == owner.stack_offset)
         });
         owns && member
             .is_none_or(|member| self.pointer_field_offset(&local.type_, member).is_some())

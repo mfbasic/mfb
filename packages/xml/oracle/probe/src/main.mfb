@@ -204,7 +204,7 @@ END FUNC
 PRIVATE FUNC allSpace(s AS String) AS Boolean
   IF len(s) = 0 THEN RETURN TRUE
   FOR EACH sc IN strings::toScalars(s)
-    LET code AS Integer = toInt(sc)
+    LET code AS Integer = toInteger(sc)
     IF code <> 32 AND code <> 9 AND code <> 13 AND code <> 10 THEN RETURN FALSE
   NEXT
   RETURN TRUE

@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(registry().arity("process.pid"), Some((1, 1)));
         assert_eq!(registry().arity("process.send"), Some((2, 3)));
         assert_eq!(registry().arity("process.receive"), Some((1, 2)));
-        assert_eq!(registry().arity("process.poll"), Some((2, 3)));
+        assert_eq!(registry().arity("process.poll"), Some((1, 3)));
     }
 
     #[test]

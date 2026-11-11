@@ -85,8 +85,8 @@ END FUNC
 
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
-  LET count AS Integer = toInt(os::getEnvOr("COUNT", "1000"))
-  LET frames AS Integer = toInt(os::getEnvOr("FRAMES", "120"))
+  LET count AS Integer = toInteger(os::getEnvOr("COUNT", "1000"))
+  LET frames AS Integer = toInteger(os::getEnvOr("FRAMES", "120"))
   LET template AS String = os::getEnvOr("TEMPLATE", "circle")
   LET poll AS Boolean = os::getEnvOr("POLL", "0") = "1"
   LET yellow AS canvas::Paint = canvas::fill(color::rgb(255, 220, 80))

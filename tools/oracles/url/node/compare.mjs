@@ -65,7 +65,7 @@ const GROUPS = {
   "chunk/te-with-content-length": ["b", "the client accepts a response carrying both Transfer-Encoding: chunked and Content-Length (spec: the client-side parser stays lenient); llhttp refuses"],
   "chunk/other": [null, "a chunked-framing disagreement no rule explains"],
   // ---- pdecode
-  "pdecode/net/signed-escape": ["a", "net::percentDecode accepts `%+X` / `%-X`-shaped escapes through toInt's sign (bug-868)"],
+  "pdecode/net/signed-escape": ["a", "net::percentDecode accepts `%+X` / `%-X`-shaped escapes through toInteger's sign (bug-868)"],
   "pdecode/net/other": [null, "net::percentDecode disagrees with decodeURIComponent for a reason no rule explains"],
   "pdecode/enc/other": [null, "encoding::percentDecode disagrees with decodeURIComponent"],
   "pdecode/form/strict": ["b", "encoding::formUrlDecode fails a malformed escape or invalid UTF-8 that the WHATWG form decoder passes through or replaces with U+FFFD (spec 08_encoding: decoding fails)"],

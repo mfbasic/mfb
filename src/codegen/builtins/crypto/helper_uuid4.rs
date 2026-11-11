@@ -12,8 +12,8 @@ r#"' A random (version-4) UUID in canonical lowercase 8-4-4-4-12 form (RFC 4122)
 FUNC __crypto_uuid4() AS String
   LET rb AS List OF Byte = crypto::randomBytes(16)
   MUT bytes AS List OF Byte = rb
-  LET b6 AS Integer = bits::bor(bits::band(toInt(collections::get(rb, 6)), 15), 64)
-  LET b8 AS Integer = bits::bor(bits::band(toInt(collections::get(rb, 8)), 63), 128)
+  LET b6 AS Integer = bits::bor(bits::band(toInteger(collections::get(rb, 6)), 15), 64)
+  LET b8 AS Integer = bits::bor(bits::band(toInteger(collections::get(rb, 8)), 63), 128)
   bytes = collections::set(bytes, 6, toByte(b6))
   bytes = collections::set(bytes, 8, toByte(b8))
   LET hex AS String = encoding::hexEncode(bytes)

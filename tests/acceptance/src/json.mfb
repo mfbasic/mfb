@@ -517,14 +517,14 @@ TESTING
         expectTrap(getStr(v, ["items", "1.0"]), errorCode::ErrNotFound)
         expectTrap(getStr(v, ["items", "0x1"]), errorCode::ErrNotFound)
         ' A digit run too wide for an Integer must MISS, not overflow: the
-        ' 19-digit token below would trap in toInt if it were converted.
+        ' 19-digit token below would trap in toInteger if it were converted.
         expectTrap(getStr(v, ["items", "9999999999999999999"]), errorCode::ErrNotFound)
         ' 18 digits IS converted, and is simply out of range.
         expectTrap(getStr(v, ["items", "999999999999999999"]), errorCode::ErrNotFound)
         ' A GRAPHEME that merely starts with a digit is not a digit. "1" plus
         ' U+0308 COMBINING DIAERESIS is one cluster that sorts inside ["0","9"]
         ' under lexicographic compare, so a range test wrongly accepts it and
-        ' toInt then raises -- caught during plan-120-B, see Correction B-C5.
+        ' toInteger then raises -- caught during plan-120-B, see Correction B-C5.
         expectTrap(getStr(v, ["items", "1\u{308}"]), errorCode::ErrNotFound)
         expectTrap(getStr(v, ["items", "11\u{308}"]), errorCode::ErrNotFound)
         ' Non-ASCII digits are not indexes either: fullwidth ONE and
@@ -585,7 +585,7 @@ TESTING
         expectString(json::stringify(json::getOr(v, ["items", ""], fb)), "\"fallback\"")
         expectString(json::stringify(json::getOr(json::parse("[]"), ["0"], fb)), "\"fallback\"")
         ' The overflow guard matters most HERE: getOr must not fail, ever, so a
-        ' 19-digit token has to miss rather than reach toInt.
+        ' 19-digit token has to miss rather than reach toInteger.
         expectString(json::stringify(json::getOr(v, ["items", "9999999999999999999"], fb)), "\"fallback\"")
         expectNTrap(json::stringify(json::getOr(v, ["items", "9999999999999999999"], fb)))
         ' Same reason, for the combining-mark cluster: this FAILED with 77050003

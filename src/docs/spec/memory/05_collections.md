@@ -764,7 +764,11 @@ into `s`'s own block:
 - **grow** — `strings::padLeft`, `padRight`, `padLeftToWidth`, `padRightToWidth`,
   `repeat`, `os::appResourcePath`: the added bytes are written into the block's spare
   capacity, which grows geometrically, so a loop that grows `s` allocates
-  `O(log n)` times;
+  `O(log n)` times. `repeat` writes its copies by doubling the bytes already
+  written, so its work is bounded by the bytes it produces and never by the count:
+  an empty `s` loops zero times for any count. The copying `strings::repeat` fills
+  through the same routine after its first copy (bug-1005);
+  [[src/codegen/builtins/strings/func_repeat.rs:emit_repeat_fill]]
 - **rewrite** — `strings::upper`, `lower`, `caseFold`, `normalizeNfc`,
   `strings::replace`, `fs::pathNormalize`: the result is built in the function's
   self-update scratch (a writer would otherwise overtake the reader — `ß`
@@ -1073,7 +1077,14 @@ does not take) copies the argument once — a tight copy, or the graph copy for 
 type-cycle element — and sorts that copy with the self-update arm's stable
 index-permutation merge, so it costs what `MUT s = xs` / `s = sortBy(s, keyFn)`
 costs. The source body stays for a function that cannot take the
-self-update scratch.
+self-update scratch. The merge compares two elements (or keys) in the
+cheapest form their `<` allows, decided by the value's lane: an integer-ordered
+fixed-width lane is loaded directly and compared once — a signed word compare for
+an 8-byte lane, an unsigned compare for a narrower one, which the list layout
+loads zero-extended (`Byte`, `Scalar`) — and only a value whose `<` is not its
+lane's integer order (`Float`'s IEEE order, a `String` key) goes through the `<`
+operator over two hidden locals (bug-1111).
+[[src/codegen/collection/assign/builder_inplace_sort.rs:lane_order]]
 [[src/codegen/collection/assign/builder_inplace_sort.rs:lower_copying_sort_by]]
 [[src/codegen/collection/assign/builder_inplace_sort.rs:lower_copying_sort]]
 

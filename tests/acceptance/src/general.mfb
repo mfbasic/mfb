@@ -172,10 +172,10 @@ TESTING
 
   TGROUP "toString"
     TCASE "scalars"
-      LET p3 AS Byte = 3
+      LET p3 AS Integer = 3
       expectString(toString(-123), "-123")
       expectString(toString(0), "0")
-      LET byteMax AS Byte = 255
+      LET byteMax AS Byte = 255b
       expectString(toString(byteMax), "255")
       expectString(toString(TRUE), "TRUE")
       expectString(toString(FALSE), "FALSE")
@@ -185,11 +185,11 @@ TESTING
       expectString(toString(fixedVal, p3), "1.250")
     END TCASE
     TCASE "float precision"
-      LET p0 AS Byte = 0
-      LET p3 AS Byte = 3
-      LET p2 AS Byte = 2
-      LET p5 AS Byte = 5
-      LET p6 AS Byte = 6
+      LET p0 AS Integer = 0
+      LET p3 AS Integer = 3
+      LET p2 AS Integer = 2
+      LET p5 AS Integer = 5
+      LET p6 AS Integer = 6
       expectString(toString(2.25), "2.25")
       expectString(toString(2.25, p3), "2.250")
       expectString(toString(toFloat("1000000000000.125"), p3), "1000000000000.125")
@@ -200,65 +200,65 @@ TESTING
       expectString(toString(toFloat("2.0"), p0), "2")
     END TCASE
     TCASE "byte list decodes to text"
-      LET bytes AS List OF Byte = [72, 101, 108, 108, 111, 32, 87, 111, 114, 108, 100]
+      LET bytes AS List OF Byte = [72b, 101b, 108b, 108b, 111b, 32b, 87b, 111b, 114b, 108b, 100b]
       expectString(toString(bytes), "Hello World")
     END TCASE
   END TGROUP
 
-  TGROUP "toInt"
+  TGROUP "toInteger"
     TCASE "from string, byte, float, fixed"
-      LET byteVal AS Byte = 255
+      LET byteVal AS Byte = 255b
       LET floatPos AS Float = 3.9
       LET floatNeg AS Float = 0.0 - 3.9
       LET fixedPos AS Fixed = 12.75
       LET fixedNeg AS Fixed = 0 - 12.75F
-      expectInteger(toInt("0"), 0)
-      expectInteger(toInt("+42"), 42)
-      expectInteger(toInt("-42"), -42)
-      expectInteger(toInt("9223372036854775807"), 9223372036854775807)
-      expectInteger(toInt("-9223372036854775808"), 0 - 9223372036854775807 - 1)
-      expectInteger(toInt(byteVal), 255)
-      expectInteger(toInt(floatPos), 3)
-      expectInteger(toInt(floatNeg), -3)
-      expectInteger(toInt(fixedPos), 12)
-      expectInteger(toInt(fixedNeg), -12)
+      expectInteger(toInteger("0"), 0)
+      expectInteger(toInteger("+42"), 42)
+      expectInteger(toInteger("-42"), -42)
+      expectInteger(toInteger("9223372036854775807"), 9223372036854775807)
+      expectInteger(toInteger("-9223372036854775808"), 0 - 9223372036854775807 - 1)
+      expectInteger(toInteger(byteVal), 255)
+      expectInteger(toInteger(floatPos), 3)
+      expectInteger(toInteger(floatNeg), -3)
+      expectInteger(toInteger(fixedPos), 12)
+      expectInteger(toInteger(fixedNeg), -12)
     END TCASE
     TCASE "radix parsing"
-      expectInteger(toInt("65535", 10), 65535)
-      expectInteger(toInt("ff", 16), 255)
-      expectInteger(toInt("FF", 16), 255)
-      expectInteger(toInt("-1a", 16), -26)
-      expectInteger(toInt("+1a", 16), 26)
-      expectInteger(toInt("101", 2), 5)
-      expectInteger(toInt("777", 8), 511)
-      expectInteger(toInt("z", 36), 35)
-      expectInteger(toInt("zz", 36), 1295)
-      expectInteger(toInt("0", 16), 0)
-      expectInteger(toInt("7fffffffffffffff", 16), 9223372036854775807)
-      expectInteger(toInt("-8000000000000000", 16), 0 - 9223372036854775807 - 1)
+      expectInteger(toInteger("65535", 10), 65535)
+      expectInteger(toInteger("ff", 16), 255)
+      expectInteger(toInteger("FF", 16), 255)
+      expectInteger(toInteger("-1a", 16), -26)
+      expectInteger(toInteger("+1a", 16), 26)
+      expectInteger(toInteger("101", 2), 5)
+      expectInteger(toInteger("777", 8), 511)
+      expectInteger(toInteger("z", 36), 35)
+      expectInteger(toInteger("zz", 36), 1295)
+      expectInteger(toInteger("0", 16), 0)
+      expectInteger(toInteger("7fffffffffffffff", 16), 9223372036854775807)
+      expectInteger(toInteger("-8000000000000000", 16), 0 - 9223372036854775807 - 1)
     END TCASE
     TCASE "power-of-two radix boundaries (bug-49)"
       REM i64::MIN = -2^63 must still parse in a power-of-two base where the
       REM accumulator lands exactly on 2^63 (negative as an i64 register).
-      expectInteger(toInt("-1000000000000000000000000000000000000000000000000000000000000000", 2), 0 - 9223372036854775807 - 1)
-      expectInteger(toInt("-1000000000000000000000", 8), 0 - 9223372036854775807 - 1)
+      expectInteger(toInteger("-1000000000000000000000000000000000000000000000000000000000000000", 2), 0 - 9223372036854775807 - 1)
+      expectInteger(toInteger("-1000000000000000000000", 8), 0 - 9223372036854775807 - 1)
       REM i64::MAX = 2^63-1 must still parse.
-      expectInteger(toInt("111111111111111111111111111111111111111111111111111111111111111", 2), 9223372036854775807)
-      expectInteger(toInt("777777777777777777777", 8), 9223372036854775807)
+      expectInteger(toInteger("111111111111111111111111111111111111111111111111111111111111111", 2), 9223372036854775807)
+      expectInteger(toInteger("777777777777777777777", 8), 9223372036854775807)
     END TCASE
   END TGROUP
 
   TGROUP "toByte"
     TCASE "clamps into byte range values"
-      expectInteger(toInt(toByte(0)), 0)
-      expectInteger(toInt(toByte(255)), 255)
-      expectInteger(toInt(toByte(7)), 7)
+      expectInteger(toInteger(toByte(0)), 0)
+      expectInteger(toInteger(toByte(255)), 255)
+      expectInteger(toInteger(toByte(7)), 7)
     END TCASE
   END TGROUP
 
   TGROUP "toFixed"
     TCASE "parse from string, integer, float"
-      LET p2 AS Byte = 2
+      LET p2 AS Byte = 2b
       expectFixed(toFixed("2.50"), toFixed("2.5"))
       expectFixed(toFixed("-3.75"), toFixed("-3.75"))
       expectFixed(toFixed("1.25e2"), toFixed("125.0"))
@@ -290,7 +290,7 @@ TESTING
 
   TGROUP "typeName"
     TCASE "reports the runtime type name"
-      LET b AS Byte = 1
+      LET b AS Byte = 1b
       LET x AS Fixed = 1.25
       expectString(typeName(1), "Integer")
       expectString(typeName(b), "Byte")
@@ -321,7 +321,7 @@ TESTING
 
   TGROUP "decimalExponent"
     TCASE "absurd exponents do not wrap the accumulator"
-      LET p1 AS Byte = 1
+      LET p1 AS Byte = 1b
       expectEqual(isNumeric("1e18446744073709551616"), FALSE)
       expectEqual(isNumeric("1e-18446744073709551616"), TRUE)
       expectEqual(isNumeric("9e999999"), FALSE)

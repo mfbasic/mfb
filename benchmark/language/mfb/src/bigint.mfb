@@ -79,7 +79,7 @@ FUNC test_bigint_factorial(run AS Integer, tests AS List OF BenchResult) AS List
   NEXT
   MUT checksum AS Integer = len(text)
   FOR EACH b IN strings::toBytes(text)
-    checksum = checksum + toInt(b) - 48
+    checksum = checksum + toInteger(b) - 48
   NEXT
   io::printError("test_bigint_factorial = " & toString(checksum))
   RETURN collections::append(tests, makeResult("bigint", "factorial", times))

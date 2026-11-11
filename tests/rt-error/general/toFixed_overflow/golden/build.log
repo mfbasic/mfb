@@ -9,6 +9,6 @@ $ tests/rt-error/general/toFixed_overflow/build/func_general_toFixed_overflow.ou
 Thread:   0x00000000
 Error:    7-705-0010
 Message:  Arithmetic overflow or numeric conversion outside the destination range.
-Location: src/main.mfb:2:16
+Location: src/main.mfb:2:20
 
 [exit 255]

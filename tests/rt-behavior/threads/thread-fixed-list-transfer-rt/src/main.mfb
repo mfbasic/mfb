@@ -61,7 +61,7 @@ FUNC main AS Integer
   MUT badBytes AS Integer = 0
   MUT m AS Integer = 0
   WHILE m < 200
-    IF toInt(collections::get(echoed, m)) <> m MOD 251 THEN
+    IF toInteger(collections::get(echoed, m)) <> m MOD 251 THEN
       badBytes = badBytes + 1
     END IF
     m = m + 1

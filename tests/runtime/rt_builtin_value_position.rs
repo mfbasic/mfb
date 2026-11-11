@@ -6,6 +6,10 @@
 //! map-literal value, a `LET` initializer, a `RETURN` value. Most of these used
 //! to pass every front-end pass and fail in native lowering with the unlocated
 //! internal `NIR local reference '…' does not resolve`.
+//!
+//! bug-1270: a predicate is a value only where its `FUNC(E) AS Boolean` fits the
+//! type its position expects; where it does not, in any of those positions, it
+//! is refused once, located, at the identifier.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -229,6 +233,150 @@ fn a_builtin_as_a_return_value_is_refused_once() {
     );
 }
 
+/// bug-1270: a predicate is a value only where its `FUNC(E) AS Boolean` fits the
+/// type the position expects. Where it does not, in ANY value position, the
+/// build fails with exactly ONE diagnostic: TYPE_UNKNOWN_VALUE at `line` naming
+/// the predicate and the expected type — never a second report (no argument
+/// mismatch, no initializer cascade), never an internal NIR message.
+fn assert_misfit_once(case: &str, source: &str, line: usize, name: &str, expected: &str) {
+    let (ok, text, root) = build(case, source);
+    assert!(!ok, "{case}: the build must fail:\n{text}");
+    assert!(
+        !text.contains("NIR "),
+        "{case}: an internal NIR error leaked:\n{text}"
+    );
+    let lines: Vec<&str> = text.lines().collect();
+    let errors: Vec<(String, String)> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.contains(" error["))
+        .map(|(index, line)| {
+            let at = line
+                .split("main.mfb:")
+                .nth(1)
+                .unwrap_or_default()
+                .to_string();
+            let detail = lines
+                .get(index + 1)
+                .map_or("", |detail| detail.trim())
+                .to_string();
+            (at, detail)
+        })
+        .collect();
+    assert_eq!(
+        errors,
+        [(
+            format!(
+                "{line} error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined"
+            ),
+            format!(
+                "Built-in `{name}` is a value only as `FUNC(E) AS Boolean` over an element type \
+                 `E` it accepts; {expected}."
+            ),
+        )],
+        "{case}:\n{text}"
+    );
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_predicate_assigned_to_a_misfitting_function_value_is_refused_once() {
+    assert_misfit_once(
+        "misfit_assign",
+        "FUNC main AS Integer\n\
+         \x20 MUT f AS FUNC(String) AS Integer = LAMBDA(x AS String) -> 1\n\
+         \x20 f = isEven\n  RETURN 0\nEND FUNC\n",
+        3,
+        "isEven",
+        "here a `FUNC(String) AS Integer` is expected",
+    );
+}
+
+#[test]
+fn a_predicate_in_a_misfitting_constructor_field_is_refused_once() {
+    assert_misfit_once(
+        "misfit_field",
+        "TYPE H\n  p AS FUNC(String) AS Integer\nEND TYPE\n\n\
+         FUNC main AS Integer\n  LET h = H[p := isEven]\n  RETURN 0\nEND FUNC\n",
+        6,
+        "isEven",
+        "here a `FUNC(String) AS Integer` is expected",
+    );
+}
+
+#[test]
+fn a_predicate_as_a_misfitting_map_literal_value_is_refused_once() {
+    assert_misfit_once(
+        "misfit_map",
+        "FUNC main AS Integer\n\
+         \x20 LET m AS Map OF String TO FUNC(String) AS Boolean = \
+         Map OF String TO FUNC(String) AS Boolean { \"e\" := isEven }\n\
+         \x20 RETURN len(m)\nEND FUNC\n",
+        2,
+        "isEven",
+        "here a `FUNC(String) AS Boolean` is expected",
+    );
+}
+
+#[test]
+fn a_predicate_passed_to_a_misfitting_user_parameter_is_refused_once() {
+    assert_misfit_once(
+        "misfit_user_arg",
+        "FUNC useP(p AS FUNC(Integer) AS Boolean) AS Integer\n  RETURN 0\nEND FUNC\n\n\
+         FUNC main AS Integer\n  RETURN useP(isEmpty)\nEND FUNC\n",
+        6,
+        "isEmpty",
+        "here a `FUNC(Integer) AS Boolean` is expected",
+    );
+}
+
+#[test]
+fn a_predicate_passed_to_a_builtin_callback_over_elements_it_rejects_is_refused_once() {
+    assert_misfit_once(
+        "misfit_callback",
+        "IMPORT collections\n\nFUNC main AS Integer\n\
+         \x20 LET xs AS List OF Integer = collections::filter([1, 2], isEmpty)\n\
+         \x20 RETURN len(xs)\nEND FUNC\n",
+        4,
+        "isEmpty",
+        "here a `FUNC(Integer) AS Boolean` is expected",
+    );
+}
+
+#[test]
+fn a_predicate_as_a_misfitting_let_initializer_is_refused_once() {
+    assert_misfit_once(
+        "misfit_let",
+        "FUNC main AS Integer\n  LET f AS FUNC(String) AS Integer = isEven\n  RETURN 0\nEND FUNC\n",
+        2,
+        "isEven",
+        "here a `FUNC(String) AS Integer` is expected",
+    );
+}
+
+#[test]
+fn a_predicate_with_no_expected_callable_type_is_refused_once() {
+    assert_misfit_once(
+        "misfit_untyped_let",
+        "FUNC main AS Integer\n  LET f = isEven\n  RETURN 0\nEND FUNC\n",
+        2,
+        "isEven",
+        "no callable type is expected here",
+    );
+}
+
+#[test]
+fn a_predicate_returned_where_it_does_not_fit_is_refused_once() {
+    assert_misfit_once(
+        "misfit_return",
+        "FUNC pick() AS FUNC(String) AS Integer\n  RETURN isEven\nEND FUNC\n\n\
+         FUNC main AS Integer\n  RETURN 0\nEND FUNC\n",
+        2,
+        "isEven",
+        "here a `FUNC(String) AS Integer` is expected",
+    );
+}
+
 /// The controls: a predicate is a value wherever its `FUNC(E) AS Boolean` fits
 /// (an assignment, a constructor field, a map value, a callback, a user
 /// parameter); a package constant is an ordinary value; a user override of a
@@ -267,6 +415,57 @@ fn predicates_constants_and_overrides_are_still_values() {
     assert_eq!(
         String::from_utf8_lossy(&run.stdout).trim(),
         "TRUE TRUE 1 2 FALSE TRUE P2"
+    );
+    fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_predicate_as_a_misfitting_list_literal_element_is_refused_once() {
+    assert_misfit_once(
+        "misfit_list",
+        "FUNC main AS Integer\n\
+         \x20 LET fs AS List OF FUNC(String) AS Integer = [isEven]\n\
+         \x20 RETURN len(fs)\nEND FUNC\n",
+        2,
+        "isEven",
+        "here a `FUNC(String) AS Integer` is expected",
+    );
+}
+
+/// bug-1270's control: a predicate is a value wherever its slot is a
+/// `FUNC(E) AS Boolean` it accepts — a pipeline callback, a positional and a
+/// by-name constructor field, a `MUT` initializer, a `WITH` field and every
+/// element of a list literal under a declared type (which the initializer
+/// cascade used to refuse because the literal's first element has no type of
+/// its own).
+#[test]
+fn predicates_fit_in_every_value_position() {
+    let (ok, text, root) = build(
+        "fits",
+        "IMPORT io\nIMPORT collections\n\n\
+         TYPE H\n  p AS FUNC(Integer) AS Boolean\nEND TYPE\n\n\
+         FUNC main AS Integer\n\
+         \x20 LET nums AS List OF Integer = [1, 2, 3, 4]\n\
+         \x20 LET total AS Integer = nums |> collections::filter(_, isEven) |> collections::sum(_)\n\
+         \x20 LET hs AS List OF H = [H[isOdd], H[p := isEven]]\n\
+         \x20 MUT g AS FUNC(Integer) AS Boolean = isOdd\n\
+         \x20 LET h0 = collections::get(hs, 0)\n\
+         \x20 LET h = WITH h0 { p := isEven }\n\
+         \x20 LET fs AS List OF FUNC(Integer) AS Boolean = [isEven, isOdd]\n\
+         \x20 LET f1 = collections::get(fs, 1)\n\
+         \x20 LET hp = h.p\n\
+         \x20 LET h0p = h0.p\n\
+         \x20 io::print(toString(total) & \" \" & toString(g(3)) & \" \" & toString(hp(2)) & \" \" \
+         & toString(f1(5)) & \" \" & toString(h0p(4)))\n\
+         \x20 RETURN 0\nEND FUNC\n",
+    );
+    assert!(ok, "predicates that fit their slot must build:\n{text}");
+    let run = Command::new(root.join("build/p.out"))
+        .output()
+        .expect("run program");
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout).trim(),
+        "6 TRUE TRUE TRUE FALSE"
     );
     fs::remove_dir_all(&root).ok();
 }

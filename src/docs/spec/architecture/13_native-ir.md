@@ -16,6 +16,39 @@ merged into the `IrProject` (see `merge_packages`), so every function flows
 through this one lowering and there are no package-level imports left to resolve.
 [[src/target/shared/nir/lower.rs:merge_packages]]
 
+### Link once (bug-1094)
+
+A package build compiles every builtin it imports into its own `.mfp`, so a builtin
+reached from the program and from a package (or from two packages) arrives as more
+than one copy. Each package's own functions and globals are renamed to its identity
+(`<id>.<package>.<name>`) before they are merged, and its types to `<package>.<Name>`,
+so no two copies would ever meet by name. Before that renaming the merge decides, per
+package, which of its builtin entries — the functions, bindings and types whose names
+pass `is_builtin_internal` — are **the same** as the definition already linked under
+that name: the executable's own copy, or else the first package's.
+
+"The same" is structural. The package's entry, with every name it reaches resolved the
+way this merge resolves it, must encode to exactly the bytes of the linked definition
+in the `.mfp` wire form (which records every IR node), once the local names each
+function binds itself (parameters, `LET`/`MUT` and generated temporaries, loop, match
+and `TRAP` binders) are renamed canonically in binding order. Each unit numbers its
+generated locals from its own counter, so this is what lets two lowerings of one
+builtin meet; the renaming is one bijection between the two functions' bound names,
+every name a function does not bind (a global, function, type or field) must match as
+written, and a function with a bound name used before its binding, or used where a type
+name is read, is never the same as anything.
+[[src/ir/link_once/canonical.rs:canonical_function]] A reference the package keeps
+under its own identity can never equal one the linked copy spells otherwise, so an
+entry that reaches anything not linked is not linked either; that is repeated until
+nothing more drops out. A linked entry takes the linked definition's name, so the
+merge keeps one definition, and one storage slot and one initializer for a global;
+the global initializes with the unit that defined it first. Every other entry is
+renamed exactly as before, so a copy that differs in any way (another compiler
+version's body, a paired helper chunk, a different free name) is
+linked as its own instance. The rule runs at every `-O` level and does not change
+the `.mfp` format. [[src/ir/link_once.rs:link_once]]
+[[src/ir/package.rs:prefix_package_symbols]]
+
 **A `type` field in the tables below is a rendering, not the representation.**
 NIR nodes carry `ParameterType`, the same variant tree the shared IR carries; the
 `-nir` dump and the `.ncode` goldens print `ParameterType::name()` because a JSON
@@ -203,7 +236,7 @@ The one semantically interesting rewrite happens in `lower_value` for
 1. `is_native_direct_call(target)` -> keep as `NirValue::Call`. These builtins
    are lowered inline by the backend (no helper). The set includes every
    `native_builtin_target`, plus a fixed list: `len`, the `fs.path*` family,
-   the numeric coercions (`toByte`/`toFixed`/`toFloat`/`toInt`/`toString`), the
+   the numeric coercions (`toByte`/`toFixed`/`toFloat`/`toInteger`/`toString`), the
    `is*` predicates, and the `math.abs`/`math.min`/… inline-math group.
    [[src/target/shared/runtime/usage.rs:is_native_direct_call]]
 2. Otherwise `helper_for_call(target)` -> if it returns a `RuntimeHelper`,

@@ -893,6 +893,21 @@ impl Externals for WinMainModel {
                 Some(units.len() as u64)
             }
             "RegisterClassExW" => Some(0xC001),
+            // bug-997: `_main` sizes the window from a 900x640 client. Leaving the RECT as
+            // passed (no frame) and reporting a 4K work area keeps the window unclamped;
+            // these tests are about input posting, not the window's size.
+            "AdjustWindowRectEx" => Some(1),
+            "SystemParametersInfoW" => {
+                const SPI_GETWORKAREA: u64 = 0x30;
+                if m.arg(0) != SPI_GETWORKAREA {
+                    return None;
+                }
+                let at = m.arg(2);
+                for (i, v) in [0u64, 0, 3840, 2160].into_iter().enumerate() {
+                    m.write_uint(at + 4 * i as u64, 4, v);
+                }
+                Some(1)
+            }
             "CreateWindowExW" | "SetWindowLongPtrW" | "CreateThread" => Some(self.handle()),
             "CreatePipe" => {
                 let (read, write) = (self.handle(), self.handle());

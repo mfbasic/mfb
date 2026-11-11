@@ -23,7 +23,7 @@
         "kind": "trapped",
         "binding": "#err",
         "line": 11,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "s" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, "line": 12 }
         ]
@@ -45,7 +45,7 @@
         "kind": "trapped",
         "binding": "#err",
         "line": 19,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "bad" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "bad" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, "line": 20 }
         ]
@@ -55,7 +55,7 @@
         "kind": "trapped",
         "binding": "#err",
         "line": 25,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "nope" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "nope" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } }, "line": 26 }
         ]
@@ -65,7 +65,7 @@
         "kind": "trapped",
         "binding": "#err",
         "line": 31,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "still bad" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "still bad" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3" } }, "line": 32 }
         ]
@@ -75,7 +75,7 @@
         "kind": "trapped",
         "binding": "#err",
         "line": 37,
-        "expression": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "string", "value": "42" }] },
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "42" }] },
         "handler": [
         { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9" } }, "line": 38 }
         ]

@@ -6,9 +6,9 @@ IMPORT io
 ' sharpest proof that a bare inline TRAP keeps the error live internally rather
 ' than discarding it.
 
-' Bare inline handler that PROPAGATEs the toInt failure to the caller.
+' Bare inline handler that PROPAGATEs the toInteger failure to the caller.
 FUNC inner(s AS String) AS Integer
-  LET n AS Integer = toInt(s) TRAP
+  LET n AS Integer = toInteger(s) TRAP
     PROPAGATE
   END TRAP
   RETURN n

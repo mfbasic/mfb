@@ -49,7 +49,9 @@ collapse last-wins, so read a header with the ordinary collections accessors, e.
 `collections::getOr(resp.headers, "content-type", "")`. Redirects are **not**
 followed: a 3xx reply is returned as-is, with `ok` `FALSE` and its target in
 `resp.headers` under `"location"`. A `chunked` transfer-encoded body is de-chunked
-before it is placed in `body`.
+before it is placed in `body`. A reply to `HEAD`, and a `1xx`, `204` or `304`
+reply, has no body: `read` returns as soon as its head arrives and `body` is
+empty, even when the head carries the `Content-Length` a `GET` would have had.
 
 The client applies a 30-second connect deadline and a 30-second per-read
 deadline on both transports, so a stalled or black-holed peer fails cleanly rather than
@@ -68,32 +70,71 @@ Parsing the response's status line or headers can also raise
 `ErrIndexOutOfRange`/`ErrNotFound`. `ErrOutOfMemory` means the program ran
 out of memory."#;
 
-const EX: &str = r#"A plain GET, reading the status line:
+const EX: &str = r#"A plain GET to a server the program starts itself, reading the status line:
 
 ```
-IMPORT net
 IMPORT http
+IMPORT net
+IMPORT tcp
+IMPORT thread
 IMPORT io
 
-FUNC main() AS Nothing
-  LET r = http::read(net::toUrl("http://example.com/"))
+FUNC hello(req AS http::Request) AS http::Response
+  RETURN http::ok("hello")
+END FUNC
+
+' The server this example talks to, on a port the OS picks. It runs on its own
+' thread because the blocking call waits for the reply. It sends its port back,
+' then answers one request.
+ISOLATED FUNC serveOne(w AS ThreadWorker OF Integer TO Boolean, pattern AS String) AS Boolean
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  thread::send(w, tcp::localAddress(server).port)
+  http::handleRequest(server, [http::route(pattern, hello)])
+  RETURN TRUE
+END FUNC
+
+FUNC main AS Integer
+  RES t AS Thread OF Integer TO Boolean = thread::start(serveOne, "/")
+  LET port AS Integer = thread::receive(t)
+  LET r = http::read(net::toUrl("http://127.0.0.1:" & toString(port) & "/"))
   io::print(toString(r.status) & " " & r.reason)
+  RETURN 0
 END FUNC
 ```
 
-A GET with an Authorization header and an explicit method, then a header lookup:
+A DELETE with an Authorization header, then a header lookup:
 
 ```
-IMPORT net
-IMPORT http
 IMPORT collections
+IMPORT http
+IMPORT net
+IMPORT tcp
+IMPORT thread
 IMPORT io
 
-FUNC main() AS Nothing
+FUNC remove(req AS http::Request) AS http::Response
+  LET who = collections::getOr(req.headers, "authorization", "nobody")
+  RETURN http::ok(req.method & " item " & collections::getOr(req.params, "id", "?") & " by " & who)
+END FUNC
+
+' The server this example talks to, on a port the OS picks. It runs on its own
+' thread because the blocking call waits for the reply. It sends its port back,
+' then answers one request.
+ISOLATED FUNC serveOne(w AS ThreadWorker OF Integer TO Boolean, pattern AS String) AS Boolean
+  RES server AS tcp::Listener = http::server(0, "127.0.0.1")
+  thread::send(w, tcp::localAddress(server).port)
+  http::handleRequest(server, [http::route(pattern, remove)])
+  RETURN TRUE
+END FUNC
+
+FUNC main AS Integer
+  RES t AS Thread OF Integer TO Boolean = thread::start(serveOne, "/item/:id")
+  LET port AS Integer = thread::receive(t)
   LET h = Map OF String TO String { "Authorization" := "Bearer xyz" }
-  LET r = http::read(net::toUrl("http://example.com/item/1"), h, "DELETE")
-  LET ct = collections::getOr(r.headers, "content-type", "")
-  io::print(ct)
+  LET r = http::read(net::toUrl("http://127.0.0.1:" & toString(port) & "/item/1"), h, "DELETE")
+  io::print(collections::getOr(r.headers, "content-type", ""))
+  io::print(toString(r.body))
+  RETURN 0
 END FUNC
 ```"#;
 

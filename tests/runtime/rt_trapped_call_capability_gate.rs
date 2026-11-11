@@ -15,7 +15,7 @@
 //! The fix collects a `CallResult`'s target when it is package-qualified *and*
 //! names a runtime-helper family — the same predicate the sibling pass
 //! (`runtime::usage::push_value_helpers`) already used. Both halves matter: the
-//! bare-named `general` family (`toString`, `toInt`) also answers to
+//! bare-named `general` family (`toString`, `toInteger`) also answers to
 //! `helper_for_call` but appears in no backend's `runtime_calls`, so collecting it
 //! would fail every program that traps a conversion.
 //!
@@ -92,7 +92,7 @@ fn a_trapped_general_builtin_is_not_capability_gated() {
     let (ok, log) = build(
         "trap_gate_general",
         "FUNC main AS Integer\n\
-        \x20 LET n AS Integer = toInt(\"12\") TRAP(err)\n\
+        \x20 LET n AS Integer = toInteger(\"12\") TRAP(err)\n\
         \x20   RETURN 1\n\
         \x20 END TRAP\n\
         \x20 RETURN n - 12\n\

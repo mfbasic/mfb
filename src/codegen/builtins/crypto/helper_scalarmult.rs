@@ -23,7 +23,7 @@ FUNC __crypto_scalarmult(q AS List OF Integer, s AS List OF Byte) AS List OF Int
   WHILE i >= 0
     LET byteIdx AS Integer = i / 8
     LET bitIdx AS Integer = bits::band(i, 7)
-    LET b AS Integer = bits::band(bits::sr(toInt(collections::get(s, byteIdx)), bitIdx), 1)
+    LET b AS Integer = bits::band(bits::sr(toInteger(collections::get(s, byteIdx)), bitIdx), 1)
     pair = __crypto_cswap128(pair, b)
     LET pp AS List OF Integer = __crypto_first64(pair)
     LET qq AS List OF Integer = __crypto_last64(pair)

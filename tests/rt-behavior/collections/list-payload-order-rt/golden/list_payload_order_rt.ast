@@ -258,7 +258,7 @@
         { "kind": "assignment", "name": "bytes", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "bytes" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "identifier", "value": "i" }] }] }, "line": 141 }
         ]
       },
-      { "kind": "binding", "mutable": false, "name": "marker", "type": "Byte", "value": { "kind": "number", "value": "200" }, "line": 143 },
+      { "kind": "binding", "mutable": false, "name": "marker", "type": "Byte", "value": { "kind": "number", "value": "200b" }, "line": 143 },
       { "kind": "binding", "mutable": true, "name": "byteOrder", "type": "String", "value": { "kind": "string", "value": "" }, "line": 144 },
       {
         "kind": "forEach",

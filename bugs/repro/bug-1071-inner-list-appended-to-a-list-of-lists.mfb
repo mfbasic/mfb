@@ -41,7 +41,7 @@ END FUNC
 
 FUNC main AS Integer
   MUT t AS Integer = 0
-  FOR i = 1 TO toInt(os::getEnvOr("N", "10"))
+  FOR i = 1 TO toInteger(os::getEnvOr("N", "10"))
     t = t + once()
   NEXT
   io::print(toString(t))

@@ -1,0 +1,44 @@
+$ mfb build -ast -ir tests/syntax/resources/bug1032_state_only_on_resources_invalid
+  11 | END TYPE
+  12 | 
+  13 | LET top AS Integer STATE Cur = 3          ' BAD: a LET
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:13 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `LET top` attaches `STATE Cur`, but a STATE clause belongs only on a resource binding (`RES`), never on a LET or MUT; bind a resource with `RES`, or remove the STATE clause.
+  12 | 
+  13 | LET top AS Integer STATE Cur = 3          ' BAD: a LET
+  14 | MUT topm STATE Cur = 4                    ' BAD: a MUT (unannotated)
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:14 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `MUT topm` attaches `STATE Cur`, but a STATE clause belongs only on a resource binding (`RES`), never on a LET or MUT; bind a resource with `RES`, or remove the STATE clause.
+  19 | 
+  20 | FUNC main AS Integer
+  21 |   LET a AS Integer STATE Cur = 1          ' BAD: a LET
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:21 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `LET a` attaches `STATE Cur`, but a STATE clause belongs only on a resource binding (`RES`), never on a LET or MUT; bind a resource with `RES`, or remove the STATE clause.
+  20 | FUNC main AS Integer
+  21 |   LET a AS Integer STATE Cur = 1          ' BAD: a LET
+  22 |   MUT b AS Integer STATE Cur = 2          ' BAD: a MUT
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:22 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `MUT b` attaches `STATE Cur`, but a STATE clause belongs only on a resource binding (`RES`), never on a LET or MUT; bind a resource with `RES`, or remove the STATE clause.
+  22 |   MUT b AS Integer STATE Cur = 2          ' BAD: a MUT
+  23 |   RES f AS fs::File STATE Cur = fs::createTempFile()
+  24 |   LET g AS fs::File STATE Cur = f         ' BAD: a LET (and a resource needs RES)
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:24 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `LET g` attaches `STATE Cur`, but a STATE clause belongs only on a resource binding (`RES`), never on a LET or MUT; bind a resource with `RES`, or remove the STATE clause.
+  14 | MUT topm STATE Cur = 4                    ' BAD: a MUT (unannotated)
+  15 | 
+  16 | FUNC gen OF T(x AS T STATE Cur) AS Integer ' BAD: T is not a resource (reported once)
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:16 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               Parameter `x` attaches `STATE Cur` to `T`, which is not a resource; remove the STATE clause.
+  22 |   MUT b AS Integer STATE Cur = 2          ' BAD: a MUT
+  23 |   RES f AS fs::File STATE Cur = fs::createTempFile()
+  24 |   LET g AS fs::File STATE Cur = f         ' BAD: a LET (and a resource needs RES)
+     | ^
+tests/syntax/resources/bug1032_state_only_on_resources_invalid/src/main.mfb:24 error[2-203-0082 TYPE_RESOURCE_REQUIRES_RES]: resource must be bound with RES
+               binding `g` holds resource `fs.File`; bind it with `RES`, not `LET`/`MUT`.
+[exit 1]

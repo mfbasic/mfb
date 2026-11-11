@@ -29,6 +29,7 @@ pub(super) fn fn_named(name: &str, visibility: &str, kind: &str, returns: &str) 
         file: "src/main.mfb".to_string(),
         resource_owners: std::collections::HashMap::new(),
         loc: loc(),
+        return_resource: false,
     }
 }
 
@@ -74,6 +75,7 @@ pub(super) fn rich_project() -> IrProject {
             loc: loc(),
             file: String::new(),
             explicit_type: false,
+            resource: false,
         },
         IrBinding {
             package: String::new(),
@@ -85,6 +87,7 @@ pub(super) fn rich_project() -> IrProject {
             loc: loc(),
             file: String::new(),
             explicit_type: false,
+            resource: false,
         },
         IrBinding {
             package: String::new(),
@@ -96,6 +99,7 @@ pub(super) fn rich_project() -> IrProject {
             loc: loc(),
             file: String::new(),
             explicit_type: false,
+            resource: false,
         },
     ];
     project.types = vec![

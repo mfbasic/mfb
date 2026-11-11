@@ -103,7 +103,7 @@ const FIXTURES: &[&str] = &[
     "func_os_userDocumentsPath_valid",
     "func_os_userHomePath_valid",
     "func_overload_value_valid",
-    "func_override_toint_enum_precedence",
+    "func_override_tointeger_enum_precedence",
     "func_override_tostring_enum_precedence",
     "func_override_visibility",
     "func_thread_closeStdIn_valid",

@@ -20,7 +20,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "text" }] }, "line": 8 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "text" }] }, "line": 8 }
       ]
     },
     {

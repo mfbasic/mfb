@@ -32,14 +32,14 @@
 //!    sweep INLINES it: scans the helper's own `FUNC __name … END FUNC`
 //!    block for further `FAIL`s and calls, recursively, memoized and guarded
 //!    against a cycle.
-//! 5. A bare call to a `general` member (`toString(`, `toInt(`, `toByte(`, …,
+//! 5. A bare call to a `general` member (`toString(`, `toInteger(`, `toByte(`, …,
 //!    bug-807) counts the codes of the OVERLOAD it reaches, read off
 //!    `general_declared_errors.rs`'s measured per-overload rows: the argument's
 //!    type comes from what the text fixes (a literal, a declared name or field,
 //!    a conversion, a call with one concrete return type — [`infer_type`]), and
 //!    an argument the text does not type counts every overload. Without this the
 //!    guard either missed those calls entirely (before bug-807) or charged a
-//!    `toInt(<Byte>)` with the `String` parse's errors. A call no row can raise
+//!    `toInteger(<Byte>)` with the `String` parse's errors. A call no row can raise
 //!    for, from its arguments' ranges, is proven in [`UNREACHABLE_GENERAL_CALL`].
 //! 6. The member's expected `errors` is the union of 1 and the propagated sets
 //!    from 3/4/5; a mismatch against the descriptor's actual `errors` is

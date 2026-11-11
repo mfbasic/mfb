@@ -135,13 +135,6 @@ fn walker_types_bindings_exactly_as_lowering_does() {
     assert_eq!(lowered_by_name["e"], ParameterType::Integer);
 }
 
-// The standalone entry renders nothing and passes on a clean program.
-#[test]
-fn check_project_accepts_clean_source() {
-    let hir = hir_from("FUNC main AS Integer\n  RETURN 0\nEND FUNC\n");
-    assert!(check_project(Path::new("/proj"), &hir, &HashMap::new()).is_ok());
-}
-
 // ---- named arguments: user functions ----------------------------------
 
 #[test]
@@ -410,10 +403,11 @@ fn declared_function_argument_type_mismatch() {
 
 #[test]
 fn declared_function_literal_coercions_accepted() {
-    // A `Byte`/`Fixed` parameter accepts a fitting literal, and a list of
-    // literals coerces element by element (the checker's rules).
+    // A `Byte` parameter accepts a Byte literal (`200b`), a `Fixed` one an
+    // unsuffixed literal, and a list of literals coerces element by element
+    // (the checker's rules).
     assert!(accepts(
-        "FUNC g(a AS Byte, b AS Fixed, c AS List OF Fixed) AS Integer\n  RETURN 0\nEND FUNC\nFUNC main AS Integer\n  RETURN g(200, -1, [1, 2.5])\nEND FUNC\n"
+        "FUNC g(a AS Byte, b AS Fixed, c AS List OF Fixed) AS Integer\n  RETURN 0\nEND FUNC\nFUNC main AS Integer\n  RETURN g(200b, -1, [1, 2.5])\nEND FUNC\n"
     ));
 }
 

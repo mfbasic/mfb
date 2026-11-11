@@ -1,6 +1,6 @@
 $ mfb build -ast -ir tests/syntax/scope/duplicate-local-at-every-binding-site-invalid
   22 |   LET err AS Integer = 1
-  23 |   RETURN toInt("nope") + err
+  23 |   RETURN toInteger("nope") + err
   24 |   TRAP(err)
      | ^
 tests/syntax/scope/duplicate-local-at-every-binding-site-invalid/src/main.mfb:24 error[2-201-0009 SYMBOL_DUPLICATE_LOCAL]: local symbol is declared more than once
@@ -13,7 +13,7 @@ tests/syntax/scope/duplicate-local-at-every-binding-site-invalid/src/main.mfb:32
                Lambda parameter `x` is already declared in this function.
   33 |   ' Inline-TRAP binding duplicating a live local.
   34 |   LET e AS Integer = 3
-  35 |   LET parsed AS Integer = toInt("7") TRAP(e)
+  35 |   LET parsed AS Integer = toInteger("7") TRAP(e)
      | ^
 tests/syntax/scope/duplicate-local-at-every-binding-site-invalid/src/main.mfb:35 error[2-201-0009 SYMBOL_DUPLICATE_LOCAL]: local symbol is declared more than once
                Local binding `e` is already declared in this function.

@@ -25,8 +25,8 @@ FUNC __crypto_constantTimeEqual(a AS List OF Byte, b AS List OF Byte) AS Boolean
   END IF
   MUT i AS Integer = 0
   WHILE i < n
-    LET x AS Integer = toInt(collections::get(a, i))
-    LET y AS Integer = toInt(collections::get(b, i))
+    LET x AS Integer = toInteger(collections::get(a, i))
+    LET y AS Integer = toInteger(collections::get(b, i))
     diff = bits::bor(diff, bits::bxor(x, y))
     i = i + 1
   END WHILE

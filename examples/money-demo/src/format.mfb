@@ -55,7 +55,7 @@ END FUNC
 
 ' The full five-place Money value: 45.92280
 FUNC fx(x AS Money) AS String
-  RETURN toString(x, toByte(5))
+  RETURN toString(x, 5)
 END FUNC
 
 FUNC fmPlain(x AS Money) AS String
@@ -82,7 +82,7 @@ FUNC fraw(x AS Float) AS String
   LOOP
   MUT places AS Integer = 17 - digits
   IF places < 2 THEN places = 2
-  MUT s AS String = toString(x, toByte(places))
+  MUT s AS String = toString(x, places)
   LET dot AS Integer = strings::find(s, ".")
   DO WHILE strings::endsWith(s, "0") AND len(s) - dot - 1 > 2
     s = strings::left(s, len(s) - 1)
@@ -93,14 +93,14 @@ END FUNC
 ' A tiny difference in scientific form: -8.3e-12
 FUNC fsci(d AS Float) AS String
   IF d = 0.0 THEN RETURN "0 (closest)"
-  IF math::abs(d) >= 0.001 THEN RETURN signed(toString(d, toByte(3)))
+  IF math::abs(d) >= 0.001 THEN RETURN signed(toString(d, 3))
   MUT e AS Integer = math::floor(math::log10(math::abs(d)))
   MUT mant AS Float = d / math::pow(10.0, toFloat(e))
   IF math::abs(mant) >= 9.95 THEN
     mant = mant / 10.0
     e = e + 1
   END IF
-  RETURN toString(mant, toByte(1)) & "e" & toString(e)
+  RETURN toString(mant, 1) & "e" & toString(e)
 END FUNC
 
 ' 612400 thousandths -> "612.400"

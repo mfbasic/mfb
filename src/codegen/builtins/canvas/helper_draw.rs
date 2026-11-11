@@ -283,12 +283,12 @@ END FUNC"#;
 const POLYLINE_SCAN: &str =
 r#"FUNC __canvas_polylineScan(tail AS Integer, edges AS Integer, px AS Float, py AS Float, half AS Float, cap AS Integer, wantParam AS Boolean) AS Float
   LET offset AS Integer = tail - __CANVAS_GEO_HEADER
-  LET first AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_POLYLINE_FIRST, 0.0))
-  LET last AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_POLYLINE_LAST, 0.0))
+  LET first AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_POLYLINE_FIRST, 0.0))
+  LET last AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_POLYLINE_LAST, 0.0))
   ' plan-163-B: with join records the inner ends are cut butt and the corners are the
   ' records; the colour parameter still comes from the round walk, so it stays
   ' continuous round a corner.
-  LET joins AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_JOIN_COUNT, 0.0))
+  LET joins AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_JOIN_COUNT, 0.0))
   MUT joined AS Float = 1000000.0
   MUT best AS Float = 1000000.0
   MUT bestParam AS Float = 0.0

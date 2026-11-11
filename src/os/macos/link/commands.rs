@@ -478,11 +478,16 @@ pub(super) struct LinkeditLayout {
     pub(super) fixups_size: usize,
     pub(super) exports_offset: usize,
     pub(super) function_starts_offset: usize,
+    /// The `LC_FUNCTION_STARTS` payload's size, its zero padding included.
+    pub(super) function_starts_size: usize,
     pub(super) data_in_code_offset: usize,
     pub(super) symtab_offset: usize,
     pub(super) indirect_symbol_offset: usize,
     pub(super) string_offset: usize,
     pub(super) string_size: usize,
+    /// Where the last table (the string table) ends; the code signature
+    /// follows at the next 16-byte boundary.
+    pub(super) end: usize,
     /// Every symtab entry: the `--debug` locals followed by the imports.
     pub(super) symbol_count: usize,
     /// The leading `--debug` locals (plan-166); 0 for every other build.
@@ -490,6 +495,15 @@ pub(super) struct LinkeditLayout {
     pub(super) indirect_symbol_count: usize,
 }
 
+/// `__LINKEDIT`'s tables in ld64's canonical order — the fixup streams
+/// (rebase + bind, or chained fixups), the export trie, function starts,
+/// data-in-code, the symbol table, the indirect symbol table, the string
+/// table — each starting exactly where the one before it ends, every size up to
+/// the symbol table padded to 8 so the `nlist_64` symbol table lands 8-aligned
+/// and the indirect table 4-aligned (bug-958). cctools (`strip`, `install_name_tool`) refuse a
+/// file whose tables are out of this order or not contiguous, and dyld's
+/// linkedit validation (`dyld_info`) refuses a misaligned symbol table. The
+/// code signature follows at the next 16-byte boundary ([`LinkeditLayout::end`]).
 pub(super) fn linkedit_layout(
     image: &EncodedImage,
     libraries: &[(String, String)],
@@ -499,45 +513,57 @@ pub(super) fn linkedit_layout(
     let local_symbol_count = debug.map_or(0, |debug| debug.entries.len());
     let has_imports = !libraries.is_empty();
     let needs_data_const = has_imports || !image.initializers.is_empty() || rodata_len(image) > 0;
+    let mut cursor = linkedit_file_offset;
+    // Places one table of `len` bytes at the cursor, its size (the bytes the
+    // load command claims, zero padding included) rounded up to `pad`.
+    let mut place = |len: usize, pad: usize| {
+        let offset = cursor;
+        let size = align(len, pad);
+        cursor += size;
+        (offset, size)
+    };
     // Rebase opcodes (for `__mod_init_func` pointers) lead the dyld_info payload,
     // followed by the bind opcodes. `rebase_offset` is 0 when there is nothing to
-    // rebase, leaving the bind stream exactly where it was for imports-only images.
-    let rebase_size = rebase_info(image).len();
-    let rebase_offset = if rebase_size > 0 {
-        linkedit_file_offset
+    // rebase. Both streams end in a DONE opcode (0x00), so their zero padding is
+    // more DONE opcodes.
+    let rebase_len = rebase_info(image).len();
+    let (rebase_offset, rebase_size) = if rebase_len > 0 {
+        place(rebase_len, 8)
     } else {
-        0
+        (0, 0)
     };
-    let fixups_offset = linkedit_file_offset + rebase_size;
-    let fixups_size = if needs_data_const {
+    let fixups_len = if needs_data_const {
         bind_info(image, libraries).len()
     } else {
         empty_chained_fixups().len()
     };
-    let exports_offset = fixups_offset + fixups_size;
-    let symtab_offset = exports_offset;
+    let (fixups_offset, fixups_size) = place(fixups_len, 8);
+    let (exports_offset, _) = place(0, 8);
+    let (function_starts_offset, function_starts_size) = place(function_starts(debug).len(), 8);
+    let (data_in_code_offset, _) = place(0, 8);
     let symbol_count = local_symbol_count
         + if needs_data_const {
             image.imports.len()
         } else {
             0
         };
-    let indirect_symbol_offset = symtab_offset + symbol_count * 16;
+    let (symtab_offset, _) = place(symbol_count * 16, 8);
     let indirect_symbol_count = if needs_data_const {
         image.imports.len()
     } else {
         0
     };
-    let string_offset = indirect_symbol_offset + indirect_symbol_count * 4;
+    // 4-byte entries, so the string table may start 4 past an 8 boundary, as
+    // in ld64's own output.
+    let (indirect_symbol_offset, _) = place(indirect_symbol_count * 4, 4);
     // The import-less chained-fixups path writes no symtab at all unless a
     // `--debug` build has locals to list.
-    let string_size = if needs_data_const || local_symbol_count > 0 {
+    let string_len = if needs_data_const || local_symbol_count > 0 {
         string_table(image, debug).len()
     } else {
         0
     };
-    let function_starts_offset = string_offset + string_size;
-    let data_in_code_offset = function_starts_offset + function_starts(debug).len();
+    let (string_offset, string_size) = place(string_len, 8);
     LinkeditLayout {
         rebase_offset,
         rebase_size,
@@ -545,11 +571,13 @@ pub(super) fn linkedit_layout(
         fixups_size,
         exports_offset,
         function_starts_offset,
+        function_starts_size,
         data_in_code_offset,
         symtab_offset,
         indirect_symbol_offset,
         string_offset,
         string_size,
+        end: cursor,
         symbol_count,
         local_symbol_count,
         indirect_symbol_count,
@@ -754,15 +782,94 @@ pub(super) fn empty_chained_fixups() -> Vec<u8> {
     bytes
 }
 
+/// `CS_ADHOC`: the signature carries no certificate.
+const CS_ADHOC: u32 = 0x2;
+/// `CS_LINKER_SIGNED`: the signature is the one a linker writes, binding the
+/// Mach-O's pages and nothing else.
+const CS_LINKER_SIGNED: u32 = 0x2_0000;
+/// Superblob index types of the blobs a bundle signature carries beside its
+/// CodeDirectory (type 0).
+const CSSLOT_REQUIREMENTS: u32 = 2;
+const CSSLOT_SIGNATURESLOT: u32 = 0x1_0000;
+
+/// What a bundle's main executable binds beyond its own pages (bug-960): the
+/// SHA-256 of the bundle's `Info.plist` (special slot -1) and of its
+/// `_CodeSignature/CodeResources` seal (special slot -3).
+pub(super) struct BundleSeal {
+    pub(super) info_plist: [u8; 32],
+    pub(super) code_resources: [u8; 32],
+}
+
+/// The console executable's signature: an ad-hoc, linker-signed CodeDirectory
+/// over the pages alone, identifier `mfb.<name>`.
 pub(super) fn code_signature(unsigned: &[u8], name: &str) -> Vec<u8> {
+    signature_superblob(
+        unsigned,
+        &format!("mfb.{name}"),
+        CS_ADHOC | CS_LINKER_SIGNED,
+        &[],
+        &[],
+    )
+}
+
+/// A bundle's main-executable signature (bug-960), the shape `codesign -s -`
+/// gives one: ad-hoc, identified by the bundle's `CFBundleIdentifier`, with
+/// `Info.plist` bound in special slot -1, the (empty) internal requirements in
+/// slot -2 and the `CodeResources` seal in slot -3, and the requirements and an
+/// empty CMS wrapper as blobs of their own. Without the special slots `codesign`
+/// refuses the bundle: "code has no resources but signature indicates they must
+/// be present".
+///
+/// Its length depends only on the image length and `bundle_id`, never on the
+/// seal's hashes, so a placeholder seal sizes `LC_CODE_SIGNATURE` and the real
+/// one is written over it once the bundle's contents exist.
+pub(super) fn bundle_code_signature(
+    unsigned: &[u8],
+    bundle_id: &str,
+    seal: &BundleSeal,
+) -> Vec<u8> {
+    // An empty requirement set: `{magic, length 12, count 0}`.
+    let mut requirements = Vec::new();
+    put_be_u32(&mut requirements, 0xfade_0c01);
+    put_be_u32(&mut requirements, 12);
+    put_be_u32(&mut requirements, 0);
+    // An ad-hoc signature's CMS wrapper is empty: `{magic, length 8}`.
+    let mut cms = Vec::new();
+    put_be_u32(&mut cms, 0xfade_0b01);
+    put_be_u32(&mut cms, 8);
+    let requirements_hash: [u8; 32] = Sha256::digest(&requirements).into();
+    signature_superblob(
+        unsigned,
+        bundle_id,
+        CS_ADHOC,
+        &[seal.info_plist, requirements_hash, seal.code_resources],
+        &[
+            (CSSLOT_REQUIREMENTS, requirements),
+            (CSSLOT_SIGNATURESLOT, cms),
+        ],
+    )
+}
+
+/// The one encoder of an embedded signature: a superblob holding a version
+/// 0x20400 SHA-256 CodeDirectory over `unsigned` in 4 KiB pages, then `extra`
+/// blobs in order. `special[i]` is the hash of special slot `-(i + 1)`.
+fn signature_superblob(
+    unsigned: &[u8],
+    ident: &str,
+    flags: u32,
+    special: &[[u8; 32]],
+    extra: &[(u32, Vec<u8>)],
+) -> Vec<u8> {
     let page_size = 4096;
     let page_count = unsigned.len().div_ceil(page_size);
-    let ident = format!("mfb.{name}");
     let ident = ident.as_bytes();
     let ident_offset = 88usize;
-    let hash_offset = align(ident_offset + ident.len() + 1, 4);
+    let special_offset = align(ident_offset + ident.len() + 1, 4);
+    let hash_offset = special_offset + special.len() * 32;
     let code_directory_len = hash_offset + page_count * 32;
-    let superblob_len = 20 + code_directory_len;
+    let header_len = 12 + 8 * (1 + extra.len());
+    let superblob_len =
+        header_len + code_directory_len + extra.iter().map(|(_, blob)| blob.len()).sum::<usize>();
     let mut bytes = Vec::new();
     // The Code Signature superblob is a 32-bit format: superblob/directory
     // lengths, nCodeSlots (page_count) and codeLimit (image length) are all u32
@@ -774,19 +881,25 @@ pub(super) fn code_signature(unsigned: &[u8], name: &str) -> Vec<u8> {
     };
     put_be_u32(&mut bytes, 0xfade_0cc0);
     put_be_u32(&mut bytes, u32_field("superblob length", superblob_len));
-    put_be_u32(&mut bytes, 1);
+    put_be_u32(&mut bytes, 1 + extra.len() as u32);
     put_be_u32(&mut bytes, 0);
-    put_be_u32(&mut bytes, 20);
+    put_be_u32(&mut bytes, header_len as u32);
+    let mut blob_offset = header_len + code_directory_len;
+    for (slot, blob) in extra {
+        put_be_u32(&mut bytes, *slot);
+        put_be_u32(&mut bytes, u32_field("blob offset", blob_offset));
+        blob_offset += blob.len();
+    }
     put_be_u32(&mut bytes, 0xfade_0c02);
     put_be_u32(
         &mut bytes,
         u32_field("code directory length", code_directory_len),
     );
     put_be_u32(&mut bytes, 0x20400);
-    put_be_u32(&mut bytes, 0x20002);
+    put_be_u32(&mut bytes, flags);
     put_be_u32(&mut bytes, hash_offset as u32);
     put_be_u32(&mut bytes, ident_offset as u32);
-    put_be_u32(&mut bytes, 0);
+    put_be_u32(&mut bytes, special.len() as u32);
     put_be_u32(&mut bytes, u32_field("code slot count", page_count));
     put_be_u32(&mut bytes, u32_field("code limit", unsigned.len()));
     bytes.extend_from_slice(&[32, 2, 0, 12]);
@@ -800,9 +913,16 @@ pub(super) fn code_signature(unsigned: &[u8], name: &str) -> Vec<u8> {
     put_be_u64(&mut bytes, 1);
     bytes.extend_from_slice(ident);
     bytes.push(0);
-    bytes.resize(20 + hash_offset, 0);
+    bytes.resize(header_len + special_offset, 0);
+    // Special slots sit below the code hashes, the most negative first.
+    for hash in special.iter().rev() {
+        bytes.extend_from_slice(hash);
+    }
     for page in unsigned.chunks(page_size) {
         bytes.extend_from_slice(&Sha256::digest(page));
+    }
+    for (_, blob) in extra {
+        bytes.extend_from_slice(blob);
     }
     bytes
 }

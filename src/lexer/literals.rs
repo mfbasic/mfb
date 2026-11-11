@@ -372,6 +372,8 @@ impl Lexer<'_> {
 
         // Radix prefix: `0x`/`0o`/`0b` (case-insensitive prefix letter) followed
         // by base-appropriate digits, decoded to canonical decimal (plan-28-A §4.3).
+        // A `0b`/`0B` with no identifier-continue character after it has no
+        // binary digit to prefix: it is the decimal `0` with the `Byte` suffix.
         if self.peek() == '0' {
             if let Some(radix) = self.peek_next().and_then(|ch| match ch {
                 'x' | 'X' => Some(16u32),
@@ -379,8 +381,15 @@ impl Lexer<'_> {
                 'b' | 'B' => Some(2),
                 _ => None,
             }) {
-                self.lex_radix_number(line, start, radix);
-                return;
+                let byte_zero = radix == 2
+                    && self
+                        .chars
+                        .get(self.index + 2)
+                        .is_none_or(|&ch| !is_identifier_continue(ch));
+                if !byte_zero {
+                    self.lex_radix_number(line, start, radix);
+                    return;
+                }
             }
         }
 
@@ -421,16 +430,28 @@ impl Lexer<'_> {
         }
 
         // Type suffix (plan-28-B §4.2, plan-29-A §4.4): a single trailing `f`
-        // (Float), `F` (Fixed), or `m`/`M` (Money), only when not followed by an
-        // identifier-continue char (so `1foo` is `1` then `foo`, but `1f` is a
-        // suffixed literal). The suffix stays in the token value; `classify_literal`
-        // reads and strips it.
+        // (Float), `F` (Fixed), `m`/`M` (Money), or `b`/`B` (Byte), only when not
+        // followed by an identifier-continue char (so `1foo` is `1` then `foo`,
+        // but `1f` is a suffixed literal). The suffix stays in the token value;
+        // `classify_literal` reads and strips it. A Byte is a whole number, so a
+        // `b`/`B` after a fraction or an exponent is a malformed literal.
         if !self.is_at_end()
-            && matches!(self.peek(), 'f' | 'F' | 'm' | 'M')
+            && matches!(self.peek(), 'f' | 'F' | 'm' | 'M' | 'b' | 'B')
             && self
                 .peek_next()
                 .is_none_or(|ch| !is_identifier_continue(ch))
         {
+            if matches!(self.peek(), 'b' | 'B') && value.contains(['.', 'e', 'E']) {
+                self.report(
+                    "MFB_LEX_MALFORMED_NUMBER",
+                    "A `b` (Byte) suffix needs a whole decimal literal: a Byte has no fraction or exponent.",
+                    line,
+                    start,
+                    self.column + 1,
+                );
+                self.advance();
+                return;
+            }
             value.push(self.peek());
             self.advance();
         }

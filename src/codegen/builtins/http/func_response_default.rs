@@ -24,11 +24,11 @@ Two consequences of the returned field values matter when you edit them:
 - `ok` is a plain stored field, not a computed one. `WITH resp { status := 500 }`
   leaves `ok` `TRUE`; set it yourself in the same or a following `WITH` if
   anything downstream reads it.
-- `reason` is `"OK"` rather than `""`. The server fills in a status-appropriate
-  reason phrase only when `reason` is empty, so a response whose `status` you
-  changed but whose `reason` you did not will be written on the wire as, for
-  example, `HTTP/1.1 418 OK`. Set `reason` explicitly, or clear it to `""` to let
-  the server derive it.
+- `reason` is `"OK"` and is not updated when you change `status`. The server
+  never writes `reason`: it derives the reason phrase from `status` when the
+  response is served, so `WITH resp { status := 418 }` goes out as
+  `HTTP/1.1 418 I'm a teapot`. Update `reason` yourself only if your own code
+  reads it.
 
 When the response is served, `Content-Length` and `Connection` are always supplied
 by the server and any handler-set value for those two names is dropped; the empty

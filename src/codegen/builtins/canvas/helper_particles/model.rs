@@ -88,7 +88,7 @@ FUNC __canvas_particleAge(burstMode AS Boolean, maxParticles AS Integer, rate AS
     IF NOT (bursts < 1000000000000.0) THEN
       RETURN 0.0 - 1.0
     END IF
-    __CANVAS_PARTICLE_CYCLE = toInt(bursts)
+    __CANVAS_PARTICLE_CYCLE = toInteger(bursts)
     RETURN time - toFloat(__CANVAS_PARTICLE_CYCLE) * burstPeriod
   END IF
   IF NOT (rate > 0.0) THEN
@@ -103,7 +103,7 @@ FUNC __canvas_particleAge(burstMode AS Boolean, maxParticles AS Integer, rate AS
   IF NOT (rounds < 1000000000000.0) THEN
     RETURN 0.0 - 1.0
   END IF
-  __CANVAS_PARTICLE_CYCLE = toInt(rounds)
+  __CANVAS_PARTICLE_CYCLE = toInteger(rounds)
   RETURN since - toFloat(__CANVAS_PARTICLE_CYCLE) * period
 END FUNC
 
@@ -342,7 +342,7 @@ FUNC __canvas_particleExpNeg(x AS Float) AS Float
   IF x > 745.0 THEN
     RETURN 0.0
   END IF
-  LET halvings AS Integer = toInt(x / 0.6931471805599453 + 0.5)
+  LET halvings AS Integer = toInteger(x / 0.6931471805599453 + 0.5)
   LET r AS Float = toFloat(halvings) * 0.6931471805599453 - x
   MUT term AS Float = 1.0
   MUT sum AS Float = 1.0

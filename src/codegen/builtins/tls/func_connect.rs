@@ -141,7 +141,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 params: vec![
                     Parameter {
                         name: "host",
-                        desc: "The host name or textual IP address of the peer. Resolved with the host resolver; a name that cannot be resolved raises an error. Also used as the certificate validation and SNI name when `serverName` is omitted or empty.",
+                        desc: "The host name or textual IP address of the peer. Resolved with the host resolver; a name that cannot be resolved raises an error. Also used as the certificate validation and SNI name when `serverName` is omitted or empty. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4.",
                         aliases: &[],
                         ty: ParameterType::String,
                         default: DefaultValue::None,

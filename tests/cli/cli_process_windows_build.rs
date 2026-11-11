@@ -120,7 +120,7 @@ fn windows_process_shell_compiles_and_imports_the_same_win32_surface() {
 ///    would relocate against symbols the PE does not import.
 #[test]
 fn windows_process_spawnenv_compiles_and_imports_the_environment_block_calls() {
-    const SPAWNENV_SOURCE: &str = "IMPORT process\nIMPORT io\n\nFUNC main AS Integer\n  LET env AS Map OF String TO String = Map OF String TO String { \"K\" := \"V\" }\n  RES a = process::spawn([\"cmd.exe\", \"/C\", \"set\"], \"C:\\\\Windows\", env, FALSE)\n  RES b = process::spawn([\"cmd.exe\", \"/C\", \"set\"], \"\", env, TRUE)\n  process::send(a, \"x\", 1000)\n  process::sendBytes(a, [toByte(65)], 1000)\n  LET ready = process::poll(a, 10, process::Stream.StdErr)\n  LET line = process::receive(a, process::Stream.StdErr)\n  LET raw = process::receiveBytes(a, process::Stream.StdErr)\n  io::print(line)\n  RETURN process::waitFor(b)\nEND FUNC\n";
+    const SPAWNENV_SOURCE: &str = "IMPORT process\nIMPORT io\n\nFUNC main AS Integer\n  LET env AS Map OF String TO String = Map OF String TO String { \"K\" := \"V\" }\n  RES a = process::spawn([\"cmd.exe\", \"/C\", \"set\"], \"C:\\\\Windows\", env, FALSE)\n  RES b = process::spawn([\"cmd.exe\", \"/C\", \"set\"], \"\", env, TRUE)\n  process::send(a, \"x\", 1000)\n  process::sendBytes(a, [toByte(65)], 1000)\n  LET ready = process::poll(a, process::Stream.StdErr, 10)\n  LET line = process::receive(a, process::Stream.StdErr)\n  LET raw = process::receiveBytes(a, process::Stream.StdErr)\n  io::print(line)\n  RETURN process::waitFor(b)\nEND FUNC\n";
     let project = temp_project("spawnenv", SPAWNENV_SOURCE);
     let (ok, stdout, stderr) = run_mfb(&project, &["-target", "windows-x86_64", "-nplan"]);
     assert!(

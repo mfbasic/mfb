@@ -47,9 +47,9 @@ PRIVATE FUNC escapeScalar(c AS Scalar) AS String
   IF c = `\n` THEN RETURN "\\n"
   IF c = `\r` THEN RETURN "\\r"
   IF c = `\t` THEN RETURN "\\t"
-  IF toInt(c) >= 32 AND toInt(c) <= 126 THEN RETURN toString(c)
+  IF toInteger(c) >= 32 AND toInteger(c) <= 126 THEN RETURN toString(c)
   IF regex::match(toString(c), "^[\\p{L}\\p{M}\\p{N}\\p{P}\\p{S} ]$") THEN RETURN toString(c)
-  RETURN "\\u{" & hexDigits(toInt(c)) & "}"
+  RETURN "\\u{" & hexDigits(toInteger(c)) & "}"
 END FUNC
 
 ' Keep one entry on one line, and keep what a reader sees faithful to what was

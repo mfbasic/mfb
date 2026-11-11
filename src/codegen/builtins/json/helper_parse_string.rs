@@ -36,7 +36,7 @@ FUNC __json_parseString(bytes AS List OF Byte, index AS Integer) AS __json_Strin
     IF idx >= n THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
-    code = toInt(collections::get(bytes, idx))
+    code = toInteger(collections::get(bytes, idx))
     IF code = 34 THEN
       IF idx > runStart THEN
         LET run AS String = encoding::utf8Decode(collections::mid(bytes, runStart, idx - runStart))

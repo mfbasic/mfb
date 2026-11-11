@@ -11,8 +11,18 @@ the exact rejection conditions. [[wire/src/validation.rs:validate_owner_name]]
 
 An owner name is a non-empty ASCII string of at most `OWNER_LIMIT` bytes whose
 first character is an ASCII letter or underscore and whose remaining characters
-are ASCII letters, digits, or underscores. `OWNER_LIMIT` is **255**.
+are ASCII letters, digits, or underscores. `OWNER_LIMIT` is **100**.
 [[wire/src/validation.rs:OWNER_LIMIT]]
+
+The limit leaves room for the local key store's file names: a key file is
+`<owner>.<role>.<ext>` in one path component, the longest being
+`<owner>.ident.next.prv` (15 bytes past the owner), and a path component is
+capped at 255 bytes on macOS and Linux (`./mfb spec package-manager key-store`).
+The client and the registry share the one validator, so an owner over 100 bytes
+is refused everywhere, existing accounts included: registration, the login
+challenge and every owner-validated request answer the length error below. There
+is no compatibility path for an account registered under the former 255-byte
+limit. [[wire/src/validation.rs:validate_owner_name]]
 
 ```text
 owner   = head tail
@@ -25,7 +35,7 @@ DIGIT   = %x30-39                    ; 0-9
 | rule | value |
 | --- | --- |
 | character set | ASCII only (`str::is_ascii`) |
-| max length | `OWNER_LIMIT` = 255 bytes |
+| max length | `OWNER_LIMIT` = 100 bytes |
 | min length | 1 (non-empty) |
 | first char | `[A-Za-z_]` |
 | subsequent chars | `[A-Za-z0-9_]` |
@@ -43,7 +53,7 @@ rejection; there are no warnings. [[wire/src/validation.rs:validate_owner_name]]
 | order | condition | error message |
 | --- | --- | --- |
 | 1 | empty string | `missing owner name` |
-| 2 | length > 255 bytes | `invalid owner name: owner name is too long` |
+| 2 | length > 100 bytes | `invalid owner name: owner name is too long` |
 | 3 | contains a non-ASCII byte | `invalid owner name: owner name must be ASCII` |
 | 4 | equals `std` case-insensitively | `reserved owner name: std` |
 | 5 | first char not `[A-Za-z_]` | `invalid owner name: must start with a letter or underscore` |

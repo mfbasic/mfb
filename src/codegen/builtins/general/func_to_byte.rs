@@ -14,7 +14,7 @@ prefix.
 It accepts Integer, Money, and Scalar. Money is first truncated toward zero to
 whole units, then checked: `toByte(-0.9m)` is zero, but `toByte(-1m)` raises
 `ErrOverflow`. This truncation does not use the Money rounding mode. Float and
-Fixed have no direct overload; use `toByte(toInt(value))` to request truncation.
+Fixed have no direct overload; use `toByte(toInteger(value))` to request truncation.
 
 **It does not wrap.** A whole-unit value outside 0 through 255 raises `ErrOverflow` —
 `toByte(256)` and `toByte(-1)` both fail rather than silently becoming `0` and
@@ -25,8 +25,7 @@ bound is usually a bug, and this is where you find out.
 
 `toByte` is also how you produce a `Byte` where a literal will not do — there is
 no `Byte` suffix, so a call taking a `Byte` parameter needs `toByte(2)` rather
-than a bare `2`. `toString`'s `precision` argument is the one you will meet
-first."#;
+than a bare `2`."#;
 
 const EX: &str = r#"Convert in range, and see the out-of-range failure:
 

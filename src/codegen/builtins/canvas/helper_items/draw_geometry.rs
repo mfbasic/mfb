@@ -28,7 +28,7 @@ r#"' plan-116-G: `gdx`/`gdy` are the accumulated translation of the groups this 
 ' the clip, which is a surface rectangle by definition, and the surface write itself.
 FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS Integer, offset AS Integer, gdx AS Float, gdy AS Float) AS List OF Byte
   MUT out AS List OF Byte = surface
-  LET kind AS Integer = toInt(__canvas_geoAt(offset, 0))
+  LET kind AS Integer = toInteger(__canvas_geoAt(offset, 0))
   IF kind = __CANVAS_GEO_NONE THEN
     RETURN out
   END IF
@@ -48,11 +48,11 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' Everything this needs is already in the cache: the run carries entry indices, not
   ' glyph ids, so drawing touches no font and allocates nothing (Correction 13).
   IF kind = __CANVAS_GEO_TEXT THEN
-    LET tGlyphs AS Integer = toInt(__canvas_geoAt(offset, 20))
+    LET tGlyphs AS Integer = toInteger(__canvas_geoAt(offset, 20))
     LET tR AS Byte = __canvas_geoByte(offset, 8)
     LET tG AS Byte = __canvas_geoByte(offset, 9)
     LET tB AS Byte = __canvas_geoByte(offset, 10)
-    LET tA AS Integer = toInt(__canvas_geoAt(offset, 11))
+    LET tA AS Integer = toInteger(__canvas_geoAt(offset, 11))
     IF tA <= 0 OR tGlyphs <= 0 THEN
       RETURN out
     END IF
@@ -64,11 +64,11 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
     ' identically to a clipped shape edge.
     LET tClipped AS Boolean = __canvas_hasClip(offset)
     LET tTransformed AS Boolean = __canvas_hasTransform(offset)
-    LET tBlend AS Integer = toInt(__canvas_geoAt(offset, 26))
+    LET tBlend AS Integer = toInteger(__canvas_geoAt(offset, 26))
     MUT gi AS Integer = 0
     WHILE gi < tGlyphs
       LET runBase AS Integer = runAt + gi * 3
-      LET meta AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, runBase, 0.0)) * 5
+      LET meta AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, runBase, 0.0)) * 5
       ' plan-116-G / G5. A glyph is a cached coverage bitmap indexed by whole pixels
       ' from this origin, not a distance field, so the "evaluate at p - offset" rule
       ' that moves every shape does not reach it: text in a translated group would
@@ -80,10 +80,10 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
       ' would be rotated and scaled with the glyph. The composition is
       ' `surface = groupOffset + transform(shape)`, so each path applies the offset on
       ' its own side of the map: see `gsx`/`gsy` below and the AABB.
-      LET gx AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta, 0) + toInt(collections::getOr(__CANVAS_GEO_DATA, runBase + 1, 0.0))
-      LET gy AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta + 1, 0) + toInt(collections::getOr(__CANVAS_GEO_DATA, runBase + 2, 0.0))
-      LET gsx AS Integer = gx + toInt(gdx)
-      LET gsy AS Integer = gy + toInt(gdy)
+      LET gx AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta, 0) + toInteger(collections::getOr(__CANVAS_GEO_DATA, runBase + 1, 0.0))
+      LET gy AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta + 1, 0) + toInteger(collections::getOr(__CANVAS_GEO_DATA, runBase + 2, 0.0))
+      LET gsx AS Integer = gx + toInteger(gdx)
+      LET gsy AS Integer = gy + toInteger(gdy)
       LET gw AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta + 2, 0)
       LET gh AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta + 3, 0)
       LET gStart AS Integer = collections::getOr(__CANVAS_GLYPH_META, meta + 4, 0)
@@ -128,10 +128,10 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
         LET cy2 AS Float = fb * bx0 + fd * by1 + fty + gdy
         LET cx3 AS Float = fa * bx1 + fc * by1 + ftx + gdx
         LET cy3 AS Float = fb * bx1 + fd * by1 + fty + gdy
-        LET loX AS Integer = __canvas_maxI(toInt(__canvas_minF(__canvas_minF(cx0, cx1), __canvas_minF(cx2, cx3))) - 1, drawX0)
-        LET loY AS Integer = __canvas_maxI(toInt(__canvas_minF(__canvas_minF(cy0, cy1), __canvas_minF(cy2, cy3))) - 1, drawY0)
-        LET hiX AS Integer = __canvas_minI(toInt(__canvas_maxF(__canvas_maxF(cx0, cx1), __canvas_maxF(cx2, cx3))) + 1, drawX1)
-        LET hiY AS Integer = __canvas_minI(toInt(__canvas_maxF(__canvas_maxF(cy0, cy1), __canvas_maxF(cy2, cy3))) + 1, drawY1)
+        LET loX AS Integer = __canvas_maxI(toInteger(__canvas_minF(__canvas_minF(cx0, cx1), __canvas_minF(cx2, cx3))) - 1, drawX0)
+        LET loY AS Integer = __canvas_maxI(toInteger(__canvas_minF(__canvas_minF(cy0, cy1), __canvas_minF(cy2, cy3))) - 1, drawY0)
+        LET hiX AS Integer = __canvas_minI(toInteger(__canvas_maxF(__canvas_maxF(cx0, cx1), __canvas_maxF(cx2, cx3))) + 1, drawX1)
+        LET hiY AS Integer = __canvas_minI(toInteger(__canvas_maxF(__canvas_maxF(cy0, cy1), __canvas_maxF(cy2, cy3))) + 1, drawY1)
         MUT ty AS Integer = loY
         WHILE ty <= hiY
           LET tRowBase AS Integer = ty * width * 4
@@ -148,7 +148,7 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
             ' shaders make.
             '
             ' Truncation is wrong rather than merely different here: the texel holding a
-            ' point `u` is `floor(u)`, and `toInt` rounds toward zero, so every glyph
+            ' point `u` is `floor(u)`, and `toInteger` rounds toward zero, so every glyph
             ' above the baseline -- which is all of them, ink runs up from the pen --
             ' has negative shape-space coordinates and picks the texel on the wrong
             ' side. And the order matters independently: mapped 4.3 with origin 12 gives
@@ -156,7 +156,7 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
             LET ux AS Integer = math::floor(__canvas_invX(offset, fpx, fpy)) - gx
             LET uy AS Integer = math::floor(__canvas_invY(offset, fpx, fpy)) - gy
             IF ux >= 0 AND uy >= 0 AND ux < gw AND uy < gh THEN
-              MUT tcov AS Integer = toInt(collections::getOr(__CANVAS_GLYPH_COV, gStart + uy * gw + ux, toByte(0)))
+              MUT tcov AS Integer = toInteger(collections::getOr(__CANVAS_GLYPH_COV, gStart + uy * gw + ux, toByte(0)))
               IF tClipped THEN
                 tcov = (tcov * __canvas_glyphClip(offset, __canvas_invX(offset, fpx, fpy), __canvas_invY(offset, fpx, fpy), fpx, fpy)) / 255
               END IF
@@ -190,7 +190,7 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
           WHILE gCol < gw
             LET sx AS Integer = gsx + gCol
             IF sx >= drawX0 AND sx <= drawX1 THEN
-              MUT cover AS Integer = toInt(collections::getOr(__CANVAS_GLYPH_COV, gStart + gRow * gw + gCol, toByte(0)))
+              MUT cover AS Integer = toInteger(collections::getOr(__CANVAS_GLYPH_COV, gStart + gRow * gw + gCol, toByte(0)))
               IF tClipped THEN
                 cover = (cover * __canvas_glyphClip(offset, toFloat(sx) + 0.5 - gdx, toFloat(sy) + 0.5 - gdy, toFloat(sx) + 0.5 - gdx, toFloat(sy) + 0.5 - gdy)) / 255
               END IF
@@ -231,9 +231,9 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' the stop base and the axis. Hoisted for the reason plan-116-B hoisted the blend
   ' mode: an item without a gradient is every item written before this letter, and it
   ' must not pay a per-pixel branch on a field it does not use.
-  LET gradCount AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT))
+  LET gradCount AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_COUNT))
   LET gradBase AS Integer = __canvas_gradientStopBase(offset)
-  LET gradRadial AS Boolean = toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_KIND)) = 1
+  LET gradRadial AS Boolean = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_KIND)) = 1
   LET gradFX AS Float = __canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_FROMX)
   LET gradFY AS Float = __canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_FROMY)
   LET gradTX AS Float = __canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_TOX)
@@ -244,7 +244,7 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' rather than a divide by zero: `t` stays 0, so the first stop fills.
   LET gradLen2 AS Float = gradAX * gradAX + gradAY * gradAY
   LET gradLen AS Float = math::sqrt(gradLen2)
-  LET gradSpread AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_SPREAD))
+  LET gradSpread AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_GRADIENT_SPREAD))
   ' plan-163-D: a radial ramp's inverse transform (float32 bit patterns, decoded once) and
   ' its focal circle, and whether the ramp paints the stroke -- for a Line or Arc, whose
   ' stroke is drawn as a fill, the FILL tinted by the stroke colour in the fill slots.
@@ -264,22 +264,22 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   LET fillR AS Byte = __canvas_geoByte(offset, 8)
   LET fillG AS Byte = __canvas_geoByte(offset, 9)
   LET fillB AS Byte = __canvas_geoByte(offset, 10)
-  LET fillA AS Integer = toInt(__canvas_geoAt(offset, 11))
+  LET fillA AS Integer = toInteger(__canvas_geoAt(offset, 11))
   LET strokeR AS Byte = __canvas_geoByte(offset, 12)
   LET strokeG AS Byte = __canvas_geoByte(offset, 13)
   LET strokeB AS Byte = __canvas_geoByte(offset, 14)
-  LET strokeA AS Integer = toInt(__canvas_geoAt(offset, 15))
-  LET edges AS Integer = toInt(__canvas_geoAt(offset, 20))
+  LET strokeA AS Integer = toInteger(__canvas_geoAt(offset, 15))
+  LET edges AS Integer = toInteger(__canvas_geoAt(offset, 20))
   LET tail AS Integer = offset + __CANVAS_GEO_HEADER
   ' plan-163-B: a Miter or Bevel stroke's join records (`helper_joins.rs`); zero for
   ' every Round stroke, which keeps the band `|d| - half` it always had.
-  LET joinCount AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
+  LET joinCount AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
   ' plan-163-B: a dashed stroke (`helper_dashes.rs`); false for every undashed item.
-  LET dashed AS Boolean = toInt(__canvas_geoAt(offset, __CANVAS_GEO_DASH_COUNT)) > 0
+  LET dashed AS Boolean = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_DASH_COUNT)) > 0
   ' plan-116-D. Read once per item, not per pixel: it is a per-shape constant like the
   ' arc's sweep vectors below. Only Line and Arc ever write it; every other kind leaves
   ' it at the blank header's zero and never reaches a cap branch.
-  LET cap AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_CAP))
+  LET cap AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_CAP))
   ' plan-116-D: an arc's two sweep endpoints, read once per item like the cap. Zero for
   ' every other kind, and never read by one -- only the arc arm touches them.
   LET capSX AS Float = __canvas_geoAt(offset, __CANVAS_GEO_CAPSTARTX)
@@ -304,10 +304,10 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   MUT picStep AS Integer = 0
   IF isPicture OR isTile THEN
     distKind = __CANVAS_KIND_RECT
-    picShadow = toInt(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_HI)) * __CANVAS_GEO_PICTURE_SPLIT + toInt(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_LO))
-    picW = toInt(__canvas_geoAt(offset, 20))
-    picH = toInt(__canvas_geoAt(offset, 21))
-    picStep = toInt(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_TRANSPARENCY))
+    picShadow = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_HI)) * __CANVAS_GEO_PICTURE_SPLIT + toInteger(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_SHADOW_LO))
+    picW = toInteger(__canvas_geoAt(offset, 20))
+    picH = toInteger(__canvas_geoAt(offset, 21))
+    picStep = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_PICTURE_TRANSPARENCY))
   END IF
   ' The destination's left/top edge and extent, from the rectangle slots.
   LET picX0 AS Float = p0 - p2
@@ -362,9 +362,9 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' at most two columns and two rows the clip edge crosses need per-pixel attention,
   ' and `__canvas_clipCoverage` handles those below.
   '
-  ' `toInt` truncation is the right rounding here rather than a floor/ceil pair. A clip
+  ' `toInteger` truncation is the right rounding here rather than a floor/ceil pair. A clip
   ' starting at x = 10.3 must still visit pixel 10, which covers [10, 11) and is 70%
-  ' inside; toInt gives 10. A clip ENDING at x = 20.0 gives 20, so pixel 20 is visited
+  ' inside; toInteger gives 10. A clip ENDING at x = 20.0 gives 20, so pixel 20 is visited
   ' and then contributes nothing -- its centre 20.5 is outside, so the coverage is 0.
   ' Visiting one pixel too many is free; missing one would clip a whole column.
   ' plan-116-G: offset FIRST, then clamp to the surface. A group translated partly
@@ -373,10 +373,10 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' *into* and keep ones it was moved out of.
   ' plan-172-G: `__canvas_drawBound` is that sum for a translated entry, and the hull of
   ' the box through the groups' linear part for one with a matrix.
-  MUT firstX AS Integer = __canvas_maxI(toInt(__canvas_drawBound(offset, 0, gdx, gdy)), drawX0)
-  MUT lastX AS Integer = __canvas_minI(toInt(__canvas_drawBound(offset, 2, gdx, gdy)), drawX1)
-  MUT lastY AS Integer = __canvas_minI(toInt(__canvas_drawBound(offset, 3, gdx, gdy)), drawY1)
-  MUT y AS Integer = __canvas_maxI(toInt(__canvas_drawBound(offset, 1, gdx, gdy)), drawY0)
+  MUT firstX AS Integer = __canvas_maxI(toInteger(__canvas_drawBound(offset, 0, gdx, gdy)), drawX0)
+  MUT lastX AS Integer = __canvas_minI(toInteger(__canvas_drawBound(offset, 2, gdx, gdy)), drawX1)
+  MUT lastY AS Integer = __canvas_minI(toInteger(__canvas_drawBound(offset, 3, gdx, gdy)), drawY1)
+  MUT y AS Integer = __canvas_maxI(toInteger(__canvas_drawBound(offset, 1, gdx, gdy)), drawY0)
   LET clipped AS Boolean = __canvas_hasClip(offset)
   LET clipPath AS Boolean = __canvas_geoAt(offset, __CANVAS_GEO_CLIP_MODE) = 2.0
   LET transformed AS Boolean = __canvas_hasTransform(offset)
@@ -386,7 +386,7 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' pixel loop -- see the Corrections in the plan for the measurement behind that. Mode
   ' 0 keeps the existing full-coverage fast path below, so an unblended item's inner
   ' loop is exactly the one it had.
-  LET blendMode AS Integer = toInt(__canvas_geoAt(offset, 26))
+  LET blendMode AS Integer = toInteger(__canvas_geoAt(offset, 26))
   ' plan-163-C: the clip is in the item's own coordinates, so a group's translation moves
   ' it with the item -- reversing plan-116-G's G5, where it was a surface rectangle the
   ' group moved the shape through. These four narrow the already-offset bounds by the
@@ -396,10 +396,10 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
   ' on the surface. The per-pixel clip coverage below is 0 outside it, so the loop
   ' visits more pixels and draws the same ones.
   IF clipped AND NOT __CANVAS_GM THEN
-    firstX = __canvas_maxI(firstX, toInt(__canvas_geoAt(offset, 22) + gdx))
-    y = __canvas_maxI(y, toInt(__canvas_geoAt(offset, 23) + gdy))
-    lastX = __canvas_minI(lastX, toInt(__canvas_geoAt(offset, 24) + gdx))
-    lastY = __canvas_minI(lastY, toInt(__canvas_geoAt(offset, 25) + gdy))
+    firstX = __canvas_maxI(firstX, toInteger(__canvas_geoAt(offset, 22) + gdx))
+    y = __canvas_maxI(y, toInteger(__canvas_geoAt(offset, 23) + gdy))
+    lastX = __canvas_minI(lastX, toInteger(__canvas_geoAt(offset, 24) + gdx))
+    lastY = __canvas_minI(lastY, toInteger(__canvas_geoAt(offset, 25) + gdy))
   END IF
   WHILE y <= lastY
     LET rowBase AS Integer = y * width * 4
@@ -454,11 +454,8 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
         LET dym AS Float = __canvas_geoDistance(distKind, tail, edges, __canvas_invX(offset, px, py - 0.5), __canvas_invY(offset, px, py - 0.5), p0, p1, p2, p3, radius, sx, sy, ex, ey, turn, cap, capSX, capSY, capEX, capEY, ellCos, ellSin, dashed)
         LET gx AS Float = dxp - dxm
         LET gy AS Float = dyp - dym
-        LET g AS Float = math::sqrt(gx * gx + gy * gy)
         dRaw = d0
-        IF g > 0.000001 THEN
-          dScale = g
-        END IF
+        dScale = __canvas_pixelScale(offset, math::sqrt(gx * gx + gy * gy))
         distance = dRaw / dScale
       ELSE
         dRaw = __canvas_geoDistance(distKind, tail, edges, px, py, p0, p1, p2, p3, radius, sx, sy, ex, ey, turn, cap, capSX, capSY, capEX, capEY, ellCos, ellSin, dashed)
@@ -528,7 +525,7 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
         gR = gc.red
         gG = gc.green
         gB = gc.blue
-        gA = toInt(gc.alpha)
+        gA = toInteger(gc.alpha)
         rampR = gc.red
         rampG = gc.green
         rampB = gc.blue
@@ -536,9 +533,9 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
         ' colour the fill slots carry, whose alpha is the tint's strength (the picture
         ' tint, `__canvas_tintChannel`); the ramp's alpha is what draws.
         IF gradTintFill THEN
-          gR = __canvas_tintChannel(toInt(gc.red), toInt(fillR), fillA)
-          gG = __canvas_tintChannel(toInt(gc.green), toInt(fillG), fillA)
-          gB = __canvas_tintChannel(toInt(gc.blue), toInt(fillB), fillA)
+          gR = __canvas_tintChannel(toInteger(gc.red), toInteger(fillR), fillA)
+          gG = __canvas_tintChannel(toInteger(gc.green), toInteger(fillG), fillA)
+          gB = __canvas_tintChannel(toInteger(gc.blue), toInteger(fillB), fillA)
         END IF
       END IF
       ' bug-484: a picture's fill colour is its image, sampled NEAREST -- the plan-116-C
@@ -591,9 +588,9 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
             gB = toByte((texel / 65536) MOD 256)
             gA = texel / 16777216
           ELSE
-            gR = __canvas_tintChannel(texel MOD 256, toInt(fillR), fillA)
-            gG = __canvas_tintChannel((texel / 256) MOD 256, toInt(fillG), fillA)
-            gB = __canvas_tintChannel((texel / 65536) MOD 256, toInt(fillB), fillA)
+            gR = __canvas_tintChannel(texel MOD 256, toInteger(fillR), fillA)
+            gG = __canvas_tintChannel((texel / 256) MOD 256, toInteger(fillG), fillA)
+            gB = __canvas_tintChannel((texel / 65536) MOD 256, toInteger(fillB), fillA)
             gA = __canvas_fadeAlpha(texel / 16777216, picStep)
           END IF
         END IF
@@ -628,9 +625,9 @@ FUNC __canvas_drawGeometry(surface AS List OF Byte, width AS Integer, height AS 
         MUT sB AS Byte = strokeB
         MUT sA AS Integer = strokeA
         IF gradApply THEN
-          sR = __canvas_tintChannel(toInt(rampR), toInt(strokeR), strokeA)
-          sG = __canvas_tintChannel(toInt(rampG), toInt(strokeG), strokeA)
-          sB = __canvas_tintChannel(toInt(rampB), toInt(strokeB), strokeA)
+          sR = __canvas_tintChannel(toInteger(rampR), toInteger(strokeR), strokeA)
+          sG = __canvas_tintChannel(toInteger(rampG), toInteger(strokeG), strokeA)
+          sB = __canvas_tintChannel(toInteger(rampB), toInteger(strokeB), strokeA)
           sA = gA
         END IF
         IF sA > 0 THEN

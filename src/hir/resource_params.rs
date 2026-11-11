@@ -149,18 +149,53 @@ impl ResourceTypes {
     /// Only with the imported packages folded in: before that an imported
     /// resource is indistinguishable from a data type. An unannotated
     /// declaration has no host to judge and is left to its own rule.
+    ///
+    /// A template parameter `T` is never a resource, so that answer needs no
+    /// imports and is given on the generic HIR (bug-1032, owner decision
+    /// 2026-11-09): a parameter cannot be declared `RES` and there is no generic
+    /// resource type, so `x AS T STATE S` is a clause on a non-resource like
+    /// `x AS Integer STATE S`. (Left in place it was applied twice at
+    /// instantiation, once from the argument `T` binds to and once from the
+    /// declaration: `STATE Cur STATE Cur`.)
     fn take_stray_state(
         &self,
         type_: &ParameterType,
         state: &mut Option<ParameterType>,
     ) -> Option<ParameterType> {
-        if !self.complete
-            || matches!(type_, ParameterType::Unknown | ParameterType::Var(_))
-            || self.is_resource(type_)
-        {
+        let on_a_resource = match type_ {
+            ParameterType::Unknown => return None,
+            // Known on the generic HIR already, before monomorphization binds `T`.
+            ParameterType::Var(_) => false,
+            _ if !self.complete => return None,
+            _ => self.is_resource(type_),
+        };
+        if on_a_resource {
             return None;
         }
         state.take()
+    }
+
+    /// bug-1032: the `STATE` clause a `LET`/`MUT` binding wrote, taken out of
+    /// `state` when the binding's type is not a resource. A clause belongs only on
+    /// a resource, and a `LET` or `MUT` never declares one, whatever its type
+    /// (owner decision 2026-11-09); `ir::shape` reports every such clause
+    /// (`check_stray_binding_state`). It is moved aside for the reason a
+    /// parameter's is: left on a data type it un-types every use. On a resource
+    /// type it stays, so the binding still describes the resource it holds and
+    /// only its own missing-`RES` rule joins the report. A `RES` binding keeps
+    /// its clause; `ir::verify` judges it against the bound type
+    /// (`check_state_clauses`). An unannotated binding types as its initializer.
+    fn take_stray_binding_state(
+        &self,
+        resource: bool,
+        type_: &ParameterType,
+        state: &mut Option<ParameterType>,
+    ) -> Option<ParameterType> {
+        match type_ {
+            _ if resource => None,
+            ParameterType::Unknown => state.take(),
+            _ => self.take_stray_state(type_, state),
+        }
     }
 
     /// A parameter's resource-ness: its type is a resource, or it carries `STATE`.
@@ -195,6 +230,7 @@ fn derive_in_file(file: &mut HirFile, types: &ResourceTypes) {
                     types.take_stray_state(&function.returns, &mut function.return_state_type)
                 {
                     function.return_stray_state = Some(stray);
+                    function.return_stray_host = Some(function.returns.clone());
                 }
                 derive_in_params(&mut function.params, types);
                 derive_in_statements(&mut function.body, types);
@@ -217,6 +253,13 @@ fn derive_in_file(file: &mut HirFile, types: &ResourceTypes) {
                 }
             }
             HirItem::Binding(binding) => {
+                if let Some(stray) = types.take_stray_binding_state(
+                    binding.resource,
+                    &binding.type_,
+                    &mut binding.state_type,
+                ) {
+                    binding.stray_state = Some(stray);
+                }
                 if let Some(value) = &mut binding.value {
                     derive_in_expression(value, types);
                 }
@@ -234,6 +277,7 @@ fn derive_in_params(params: &mut [HirParam], types: &ResourceTypes) {
     for param in params {
         if let Some(stray) = types.take_stray_state(&param.type_, &mut param.state_type) {
             param.stray_state = Some(stray);
+            param.stray_host = Some(param.type_.clone());
         }
         param.resource = types.is_resource_param(&param.type_, param.state_type.as_ref());
         if let Some(default) = &mut param.default {
@@ -250,9 +294,22 @@ fn derive_in_statements(statements: &mut [HirStatement], types: &ResourceTypes) 
 
 fn derive_in_statement(statement: &mut HirStatement, types: &ResourceTypes) {
     match statement {
-        HirStatement::Let { value, .. }
-        | HirStatement::Return { value, .. }
-        | HirStatement::Recover { value, .. } => {
+        HirStatement::Let {
+            resource,
+            state_type,
+            stray_state,
+            type_,
+            value,
+            ..
+        } => {
+            if let Some(stray) = types.take_stray_binding_state(*resource, type_, state_type) {
+                *stray_state = Some(stray);
+            }
+            if let Some(value) = value {
+                derive_in_expression(value, types);
+            }
+        }
+        HirStatement::Return { value, .. } | HirStatement::Recover { value, .. } => {
             if let Some(value) = value {
                 derive_in_expression(value, types);
             }

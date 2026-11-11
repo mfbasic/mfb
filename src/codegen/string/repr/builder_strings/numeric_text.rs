@@ -293,6 +293,7 @@ impl CodeBuilder<'_> {
         let magnitude_slot = self.allocate_stack_object("to_string_fixed_magnitude", 8);
         let precision_slot = self.allocate_stack_object("to_string_fixed_precision", 8);
         let result_slot = self.allocate_stack_object("to_string_fixed_result", 8);
+        let carry_slot = self.allocate_stack_object("to_string_fixed_digit_carry", 8);
 
         let raw = &scratch8;
         let negative = &scratch9;
@@ -320,12 +321,17 @@ impl CodeBuilder<'_> {
         let copy_integer_done = self.label("fixed_string_copy_integer_done");
         let fraction_loop = self.label("fixed_string_fraction_loop");
         let fraction_done = self.label("fixed_string_fraction_done");
-        // bug-312 K1 presentation pre-round.
-        let round_skip = self.label("fixed_string_round_skip");
-        let round_pow_loop = self.label("fixed_string_round_pow_loop");
-        let round_pow_done = self.label("fixed_string_round_pow_done");
-        let exponent_s = self.temporary_vreg();
-        let exponent = &exponent_s;
+        // bug-878 exact half-away rounding.
+        let scan_loop = self.label("fixed_string_round_scan_loop");
+        let scan_keep = self.label("fixed_string_round_scan_keep");
+        let scan_done = self.label("fixed_string_round_scan_done");
+        let digit_carry = self.label("fixed_string_round_digit_carry");
+        let round_done = self.label("fixed_string_round_done");
+        let carry_loop = self.label("fixed_string_carry_loop");
+        let carry_increment = self.label("fixed_string_carry_increment");
+        let carry_done = self.label("fixed_string_carry_done");
+        let all_nines_s = self.temporary_vreg();
+        let all_nines = &all_nines_s;
 
         self.emit_decimal_sign_prologue(
             raw,
@@ -336,54 +342,53 @@ impl CodeBuilder<'_> {
             precision_slot,
             &nonnegative,
         );
-        // bug-312 K1: presentation pre-round, half-away-from-zero, mirroring the
-        // Money renderer below. The fraction loop truncates -- it emits
-        // `(frac*10)>>32` per digit and stops -- so `toString(toFixed("0.666"), 2b)`
-        // gave "0.66" where the Float overload gives "0.67", and
-        // `toString(toFixed("0.99"), 1b)` gave "0.9" instead of "1.0". The man page
-        // documents all three fixed-precision overloads identically, so they must
-        // not disagree.
+        // bug-878: the exact Q32.32 value rounded half away from zero at
+        // `precision` places, the algorithm `numeric::fixed_to_string_text` runs
+        // for a folded constant. `raw` is the magnitude here (the sign was
+        // stripped above), so half away is half up.
         //
-        // Rounding the RAW magnitude before it is split into int/frac is what makes
-        // a carry work: `0.99` at one place carries into the integer part, and the
-        // split below then sees the carried value. Adjusting digits after they were
-        // emitted could not do that. `raw` is already the magnitude here (the sign
-        // was stripped above), so half-away is a plain half-up add.
-        //
-        // half ULP at `precision` places = 2^32 * 0.5 * 10^-p = 2^31 / 10^p.
-        // For p >= 10 the Q32.32 fraction (~9.6 decimal digits) is exhausted and the
-        // remaining places render as trailing zeros, so no rounding is needed --
-        // which also keeps 10^p inside 64 bits.
-        self.emit(abi::compare_immediate(precision, "10"));
-        self.emit(abi::branch_ge(&round_skip));
-        self.emit(abi::move_register(exponent, precision));
-        self.emit(abi::move_immediate(divisor, "Integer", "1"));
-        self.emit(abi::move_immediate(scale, "Integer", "10"));
-        self.emit(abi::label(&round_pow_loop));
-        self.emit(abi::compare_immediate(exponent, "0"));
-        self.emit(abi::branch_eq(&round_pow_done));
-        self.emit(abi::multiply_registers(divisor, divisor, scale));
-        self.emit(abi::subtract_immediate(exponent, exponent, 1));
-        self.emit(abi::branch(&round_pow_loop));
-        self.emit(abi::label(&round_pow_done));
-        // half = ceil(2^31 / 10^p).
-        //
-        // The ceiling matters. A truncating divide makes the bias strictly LESS
-        // than half a ULP, so a value sitting exactly on the boundary rounds DOWN:
-        // 2^31/100 is 21474836.48, and with 21474836 the exactly-representable
-        // `0.125` rendered at two places gave "0.12" instead of "0.13". Rounding
-        // the bias up puts the boundary case on the away-from-zero side, which is
-        // the documented intent.
+        // Scan: run the truncating x10 digit loop `precision` times without
+        // printing, noting whether every digit is a 9. What remains is the exact
+        // remainder below the last place; it rounds up when it is at least half a
+        // place (2^31 of 2^32). A round up over all 9s carries into the integer
+        // part (the fraction then prints as zeros); any other adds one to the
+        // last printed digit after the fraction loop, through `carry_slot`.
+        self.emit(abi::shift_left_immediate(quotient, raw, 32));
+        self.emit(abi::shift_right_immediate(quotient, quotient, 32));
+        self.emit(abi::move_immediate(all_nines, "Integer", "1"));
+        self.emit(abi::move_immediate(counter, "Integer", "0"));
+        self.emit(abi::move_immediate(divisor, "Integer", "10"));
+        self.emit(abi::label(&scan_loop));
+        self.emit(abi::compare_registers(counter, precision));
+        self.emit(abi::branch_eq(&scan_done));
+        self.emit(abi::multiply_registers(quotient, quotient, divisor));
+        self.emit(abi::shift_right_immediate(digit, quotient, 32));
+        self.emit(abi::compare_immediate(digit, "9"));
+        self.emit(abi::branch_eq(&scan_keep));
+        self.emit(abi::move_immediate(all_nines, "Integer", "0"));
+        self.emit(abi::label(&scan_keep));
+        self.emit(abi::shift_left_immediate(quotient, quotient, 32));
+        self.emit(abi::shift_right_immediate(quotient, quotient, 32));
+        self.emit(abi::add_immediate(counter, counter, 1));
+        self.emit(abi::branch(&scan_loop));
+        self.emit(abi::label(&scan_done));
+        self.emit(abi::move_immediate(length, "Integer", "0"));
         self.emit(abi::move_immediate(scale, "Integer", "2147483648"));
-        self.emit(abi::add_registers(scale, scale, divisor));
-        self.emit(abi::subtract_immediate(scale, scale, 1));
-        self.emit(abi::unsigned_divide_registers(scale, scale, divisor));
-        // `raw` is the unsigned magnitude (at most 2^63, the minimum Fixed) and the
-        // bias at most 2^31, so the sum fits in 64 unsigned bits and the logical
-        // shifts below split it correctly. No magnitude skips the bump: next to the
-        // maximum Fixed it carries into an integer part of 2^31 (bug-818).
-        self.emit(abi::add_registers(raw, raw, scale));
-        self.emit(abi::label(&round_skip));
+        self.emit(abi::compare_registers(quotient, scale));
+        self.emit(abi::branch_lo(&round_done));
+        self.emit(abi::compare_immediate(all_nines, "0"));
+        self.emit(abi::branch_eq(&digit_carry));
+        // `raw` is at most 2^63 (the minimum Fixed, whose zero fraction never
+        // rounds) and a carrying one has a nonzero fraction, so the next integer
+        // fits 64 unsigned bits (bug-818).
+        self.emit(abi::shift_right_immediate(raw, raw, 32));
+        self.emit(abi::add_immediate(raw, raw, 1));
+        self.emit(abi::shift_left_immediate(raw, raw, 32));
+        self.emit(abi::branch(&round_done));
+        self.emit(abi::label(&digit_carry));
+        self.emit(abi::move_immediate(length, "Integer", "1"));
+        self.emit(abi::label(&round_done));
+        self.emit(abi::store_u64(length, abi::stack_pointer(), carry_slot));
         self.emit(abi::store_u64(raw, abi::stack_pointer(), magnitude_slot));
         self.emit(abi::shift_right_immediate(int_part, raw, 32));
         self.emit(abi::shift_left_immediate(frac_part, raw, 32));
@@ -443,6 +448,29 @@ impl CodeBuilder<'_> {
             &fraction_loop,
             &fraction_done,
         );
+        // The digit carry: `dst` is at the terminator, one past the last digit.
+        // The scan saw a digit other than 9, so the walk back stops inside the
+        // fraction.
+        self.emit(abi::load_u64(length, abi::stack_pointer(), carry_slot));
+        self.emit(abi::compare_immediate(length, "0"));
+        self.emit(abi::branch_eq(&carry_done));
+        self.emit(abi::subtract_immediate(cursor, dst, 1));
+        self.emit(abi::label(&carry_loop));
+        self.emit(abi::load_u8(digit, cursor, 0));
+        self.emit(abi::compare_immediate(digit, &(b'9' as u64).to_string()));
+        self.emit(abi::branch_ne(&carry_increment));
+        self.emit(abi::move_immediate(
+            digit,
+            "Integer",
+            &(b'0' as u64).to_string(),
+        ));
+        self.emit(abi::store_u8(digit, cursor, 0));
+        self.emit(abi::subtract_immediate(cursor, cursor, 1));
+        self.emit(abi::branch(&carry_loop));
+        self.emit(abi::label(&carry_increment));
+        self.emit(abi::add_immediate(digit, digit, 1));
+        self.emit(abi::store_u8(digit, cursor, 0));
+        self.emit(abi::label(&carry_done));
 
         let result = self.allocate_register();
         self.emit(abi::load_u64(&result, abi::stack_pointer(), result_slot));

@@ -5,9 +5,24 @@
 use super::*;
 
 impl<'a> Walker<'a> {
+    /// Walk an expression in a position lowering gives no expected type.
     pub(super) fn walk_expression(
         &mut self,
         expression: &HirExpression,
+        locals: &HashMap<String, ParameterType>,
+    ) {
+        self.walk_expecting(expression, None, locals);
+    }
+
+    /// Walk an expression lowered against `expected` — the type its position
+    /// hands `lower_expression_with_expected`, read from the same lowering
+    /// helpers. Only the identifier rule reads it (a predicate named as a
+    /// value has a callable type only from its slot, bug-1270); every
+    /// sub-expression receives the expectation lowering gives it.
+    pub(super) fn walk_expecting(
+        &mut self,
+        expression: &HirExpression,
+        expected: Option<&ParameterType>,
         locals: &HashMap<String, ParameterType>,
     ) {
         match expression {
@@ -15,7 +30,7 @@ impl<'a> Walker<'a> {
             | HirExpression::Number(_)
             | HirExpression::Scalar(_)
             | HirExpression::Boolean(_) => {}
-            HirExpression::Identifier(_) => self.check_builtin_value(expression, locals),
+            HirExpression::Identifier(_) => self.check_builtin_value(expression, expected, locals),
             HirExpression::Binary {
                 left,
                 operator,
@@ -80,6 +95,14 @@ impl<'a> Walker<'a> {
                 // before inferring any argument, so a nested call's rule follows
                 // the enclosing call's.
                 self.call_typed_unknown = false;
+                let expectations = lower::call_argument_expectations(
+                    callee,
+                    arguments,
+                    expected,
+                    locals,
+                    &self.context,
+                );
+                self.argument_expectations.extend(expectations);
                 self.check_call_shape(callee, arguments, *line, locals);
                 // plan-167-B: OS_CONFIG_ARGUMENT_NOT_LITERAL. The fold after the
                 // package merge replaces the call with a constant, so neither
@@ -99,7 +122,8 @@ impl<'a> Walker<'a> {
                 for argument in arguments {
                     match argument {
                         HirCallArg::Positional(value) | HirCallArg::Named { value, .. } => {
-                            self.walk_expression(value, locals)
+                            let slot = self.argument_expectation(value);
+                            self.walk_expecting(value, slot.as_ref(), locals)
                         }
                     }
                 }
@@ -145,6 +169,29 @@ impl<'a> Walker<'a> {
                         self.current_line,
                     );
                 }
+                // TYPE_UNKNOWN_FIELD, the by-field constructor form (bug-1250):
+                // every name must be a field of the record, the question a `.`
+                // read and a `WITH` update ask. Lowering places the named values
+                // into field order, so the IR carries no names and a stray one is
+                // gone. Asked of every name, before arity: naming every real
+                // field as well leaves no arity error to catch it.
+                let (record_type, fields) = lower::constructor_fields(type_, &self.context);
+                if let Some(fields) = fields {
+                    for argument in arguments {
+                        if let HirConstructorArg::Named { name, line, .. } = argument {
+                            if !fields.iter().any(|field| &field.name == name) {
+                                self.emit(
+                                    "TYPE_UNKNOWN_FIELD",
+                                    format!(
+                                        "record `{}` has no member `{name}`.",
+                                        record_type.name()
+                                    ),
+                                    *line,
+                                );
+                            }
+                        }
+                    }
+                }
                 // TYPE_DUPLICATE_FIELD, the constructor form: lowering reorders
                 // the named arguments into field order (the last spelling of a
                 // repeated field wins), so the IR holds one value per field and
@@ -169,30 +216,67 @@ impl<'a> Walker<'a> {
                         }
                     }
                 }
-                for argument in arguments {
-                    match argument {
-                        HirConstructorArg::Positional(value)
-                        | HirConstructorArg::Named { value, .. } => {
-                            self.walk_expression(value, locals)
-                        }
-                    }
+                // Each argument against its field's type, as
+                // `lower_constructor_args` lowers it: by name when every
+                // argument is named, else by position.
+                let by_field = lower::is_by_field(arguments);
+                for (index, argument) in arguments.iter().enumerate() {
+                    let field_type = fields.and_then(|fields| match argument {
+                        HirConstructorArg::Named { name, .. } if by_field => fields
+                            .iter()
+                            .find(|field| &field.name == name)
+                            .map(|field| &field.type_),
+                        _ => fields.get(index).map(|field| &field.type_),
+                    });
+                    let (HirConstructorArg::Positional(value)
+                    | HirConstructorArg::Named { value, .. }) = argument;
+                    self.walk_expecting(value, field_type, locals);
                 }
             }
             HirExpression::WithUpdate { target, updates } => {
                 self.walk_expression(target, locals);
+                let record_type = self.type_of(target, locals);
                 for update in updates {
-                    self.walk_expression(&update.value, locals);
+                    let field_type =
+                        lower::with_update_field_type(&record_type, &update.field, &self.context);
+                    self.walk_expecting(&update.value, field_type.as_ref(), locals);
                 }
             }
-            HirExpression::ListLiteral(elements) | HirExpression::SetLiteral { elements, .. } => {
+            HirExpression::ListLiteral(elements) => {
+                let element_type = match expected {
+                    Some(ParameterType::ListOf(element)) => Some(element.as_ref()),
+                    _ => None,
+                };
                 for element in elements {
-                    self.walk_expression(element, locals);
+                    self.walk_expecting(element, element_type, locals);
                 }
             }
-            HirExpression::MapLiteral { entries, .. } => {
+            HirExpression::SetLiteral {
+                element_type,
+                elements,
+            } => {
+                let element_type = match expected {
+                    Some(ParameterType::SetOf(element)) => element.as_ref(),
+                    _ => element_type,
+                };
+                for element in elements {
+                    self.walk_expecting(element, Some(element_type), locals);
+                }
+            }
+            HirExpression::MapLiteral {
+                key_type,
+                value_type,
+                entries,
+            } => {
+                let (key_slot, value_slot) = lower::map_literal_entry_expectations(
+                    key_type,
+                    value_type,
+                    expected,
+                    &self.context,
+                );
                 for (key, value) in entries {
-                    self.walk_expression(key, locals);
-                    self.walk_expression(value, locals);
+                    self.walk_expecting(key, key_slot.as_ref(), locals);
+                    self.walk_expecting(value, value_slot.as_ref(), locals);
                 }
             }
             HirExpression::MemberAccess { target, member } => {
@@ -370,13 +454,14 @@ impl<'a> Walker<'a> {
         locals: &HashMap<String, ParameterType>,
     ) {
         // An argument that is a built-in named as a value is reported at the
-        // identifier (`check_builtin_value`); with no value there, the call
-        // has no argument types to select an overload by, and is not reported
-        // again as a mismatch.
-        if normalized
-            .iter()
-            .any(|argument| self.types_from_builtin_non_value(argument, locals))
-        {
+        // identifier (`check_builtin_value`) — a non-predicate anywhere, a
+        // predicate where its slot gives it no type; with no value there, the
+        // call has no argument types to select an overload by, and is not
+        // reported again as a mismatch.
+        if normalized.iter().any(|argument| {
+            self.types_from_builtin_non_value(argument, locals)
+                || self.refused_predicate_argument(argument, locals)
+        }) {
             return;
         }
         let registry = crate::codegen::registry::registry();
@@ -384,10 +469,9 @@ impl<'a> Walker<'a> {
             .iter()
             .map(|argument| self.type_of(argument, locals).without_state())
             .collect();
-        // A bare general built-in predicate (`len(isEven)`) has no value type
-        // of its own, so lowering types it `Unknown`; name it as written, as
-        // the package path does (`bare_builtin_misfit`), rather than report
-        // "(Unknown)".
+        // A bare general built-in predicate has no value type of its own, so
+        // lowering's typer answers `Unknown` for it; name it as written rather
+        // than report "(Unknown)".
         let names: Vec<String> = arg_types
             .iter()
             .zip(normalized)
@@ -402,10 +486,11 @@ impl<'a> Walker<'a> {
             builtins::expected_arguments(canonical)
                 .unwrap_or_else(|| "supported overload".to_string())
         };
-        let mismatch = |names: &[String], expected: String| {
+        let mismatch = |names: &[String], expected: String, types: &HashMap<_, _>| {
             format!(
-                "Call to `{callee}` has argument type(s) ({}), expected {expected}.",
-                names.join(", ")
+                "Call to `{callee}` has argument type(s) ({}), expected {expected}.{}",
+                names.join(", "),
+                byte_literal_call_hint(canonical, &arg_types, normalized, &ShapeKinds(types))
             )
         };
 
@@ -429,39 +514,26 @@ impl<'a> Walker<'a> {
                 {
                     return;
                 }
-                let detail = mismatch(&names, expected_overloads());
+                let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
+                return;
             }
+            self.check_constant_argument_ranges(callee, canonical, normalized, &arg_types, line);
             return;
         }
 
         if registry.owning_package(canonical) == Some("collections") {
             // A bare general built-in predicate in the callback position
-            // (bug-368): its type derives from the list's element type, and the
-            // diagnostic quotes the predicate's NAME. (A built-in that is no
-            // predicate at all is no value, reported at the identifier.)
-            if crate::codegen::registry::callback_member(canonical) && normalized.len() == 2 {
-                if let Some(predicate) = self.bare_builtin_predicate(normalized[1], locals) {
-                    let collection = arg_types[0].clone();
-                    // plan-111-C: the typed twin, so the predicate type is a
-                    // `Func` rather than a `format!`ed spelling.
-                    let predicate_type = match &arg_types[0] {
-                        ParameterType::ListOf(element) => {
-                            crate::codegen::builtins::general::filter_predicate_type_typed(
-                                predicate, element,
-                            )
-                        }
-                        _ => None,
-                    };
-                    let Some(predicate_type) = predicate_type else {
-                        let detail = mismatch(
-                            &[collection.name().into_owned(), predicate.to_string()],
-                            expected_overloads(),
-                        );
-                        self.emit_call_typed_unknown(detail, line);
-                        return;
-                    };
-                    let trial = vec![collection, predicate_type];
+            // (bug-368): the call resolves with the callable type lowering
+            // gives it there (`lower::call_argument_expectations`), and the
+            // diagnostic quotes the types. A predicate that slot gives no type
+            // is refused at the identifier and returned above.
+            if crate::codegen::registry::callback_member(canonical)
+                && normalized.len() == 2
+                && self.bare_builtin_predicate(normalized[1], locals).is_some()
+            {
+                if let Some(predicate_type) = self.argument_expectation(normalized[1]) {
+                    let trial = vec![arg_types[0].clone(), predicate_type];
                     if builtins::resolve_call_return_type_with_kinds(
                         canonical,
                         &trial,
@@ -472,19 +544,13 @@ impl<'a> Walker<'a> {
                     {
                         let names: Vec<String> =
                             trial.iter().map(|t| t.name().into_owned()).collect();
-                        let detail = mismatch(&names, expected_overloads());
+                        let detail = mismatch(&names, expected_overloads(), &self.types);
                         self.emit_call_typed_unknown(detail, line);
                     }
-                    return;
                 }
-            }
-            if self.check_builtin_arity(callee, canonical, normalized.len(), line) {
                 return;
             }
-            if let Some(names) = self.bare_builtin_misfit(canonical, &arg_types, normalized, locals)
-            {
-                let detail = mismatch(&names, expected_overloads());
-                self.emit_call_typed_unknown(detail, line);
+            if self.check_builtin_arity(callee, canonical, normalized.len(), line) {
                 return;
             }
             if builtins::resolve_call_return_type_with_kinds(
@@ -496,7 +562,7 @@ impl<'a> Walker<'a> {
             .is_none()
                 && !self.selects_with_retyped_literals(canonical, &arg_types, normalized)
             {
-                let detail = mismatch(&names, expected_overloads());
+                let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
             }
             return;
@@ -553,7 +619,7 @@ impl<'a> Walker<'a> {
             if mismatched {
                 let expected = builtins::expected_arguments(canonical)
                     .unwrap_or_else(|| "no arguments".to_string());
-                let detail = mismatch(&names, expected);
+                let detail = mismatch(&names, expected, &self.types);
                 self.emit("TYPE_CALL_ARGUMENT_MISMATCH", detail, line);
             }
             return;
@@ -572,60 +638,73 @@ impl<'a> Walker<'a> {
             .is_none()
                 && !self.selects_with_retyped_literals(canonical, &arg_types, normalized)
             {
-                let detail = mismatch(&names, expected_overloads());
+                let detail = mismatch(&names, expected_overloads(), &self.types);
                 self.emit_call_typed_unknown(detail, line);
             }
             return;
         }
 
-        // The shared package table: arity, then arg-typed overload resolution
-        // with the literal→`Byte` retry the checker gave the table packages.
+        // The shared package table: arity, then arg-typed overload resolution.
         if self.check_builtin_arity(callee, canonical, normalized.len(), line) {
             return;
         }
-        if let Some(names) = self.bare_builtin_misfit(canonical, &arg_types, normalized, locals) {
-            let detail = mismatch(&names, expected_overloads());
-            self.emit_call_typed_unknown(detail, line);
-            return;
-        }
-        if resolve_table_call_with_byte_literals(
+        if builtins::resolve_call_return_type_with_kinds(
             canonical,
             &arg_types,
-            normalized,
+            true,
             &ShapeKinds(&self.types),
         )
         .is_none()
             && !self.selects_with_retyped_literals(canonical, &arg_types, normalized)
         {
-            let detail = mismatch(&names, expected_overloads());
+            let detail = mismatch(&names, expected_overloads(), &self.types);
             self.emit_call_typed_unknown(detail, line);
         }
     }
 
-    /// TYPE_UNKNOWN_VALUE, the built-in-as-value form (bug-915, bug-1260): only
-    /// the general `is*` predicates are built-in values. Every identifier in a
-    /// value position reaches this arm, so an argument, an assignment, a
-    /// constructor field, a collection element, a binding initializer and a
-    /// `RETURN` value are all judged here, once.
+    /// TYPE_UNKNOWN_VALUE, the built-in-as-value form (bug-915, bug-1260,
+    /// bug-1270): only the general `is*` predicates are built-in values, and
+    /// each only where its `FUNC(E) AS Boolean` fits the type its position
+    /// expects. Every identifier in a value position reaches this arm with that
+    /// expectation, so an argument, an assignment, a constructor or `WITH`
+    /// field, a collection element, a binding initializer and a `RETURN` value
+    /// are all judged here, once.
     ///
     /// Erased fact: lowering resolves a name that is no local, function, global
     /// or package constant to an `IrValue::Local` that no bind introduces, under
-    /// the spelling written (`o.print` after `IMPORT io AS o`); the IR keeps
-    /// neither the import binding nor that the name was a built-in, so native
-    /// lowering met it as the unlocated `NIR local reference '…' does not
-    /// resolve`.
+    /// the spelling written (`o.print` after `IMPORT io AS o`) — and so a
+    /// predicate whose slot gives it no type (`builtin_predicate_ref_type`
+    /// answers `None`); the IR keeps neither the import binding nor that the
+    /// name was a built-in, so native lowering met it as the unlocated
+    /// `NIR local reference '…' does not resolve`.
     fn check_builtin_value(
         &mut self,
         expression: &HirExpression,
+        expected: Option<&ParameterType>,
         locals: &HashMap<String, ParameterType>,
     ) {
         let Some(name) = self.builtin_named_as_value(expression, locals) else {
             return;
         };
         if crate::codegen::builtins::general::builtin_function_id(name).is_some() {
-            // A predicate is a value; whether its `FUNC(E) AS Boolean` fits the
-            // slot is the typing `bare_builtin_fits` and `checker_types_unknown`
-            // apply where the expectation is known.
+            if predicate_value_fits(name, expected) {
+                return;
+            }
+            self.refused_predicates
+                .insert(expression as *const HirExpression as usize);
+            let slot = match expected {
+                Some(expected) if !matches!(expected, ParameterType::Unknown) => {
+                    format!("here a `{}` is expected", expected.name())
+                }
+                _ => "no callable type is expected here".to_string(),
+            };
+            self.emit(
+                "TYPE_UNKNOWN_VALUE",
+                format!(
+                    "Built-in `{name}` is a value only as `FUNC(E) AS Boolean` over an element type `E` it accepts; {slot}."
+                ),
+                self.current_line,
+            );
             return;
         }
         let name = crate::internal_name::display_name(name);
@@ -636,6 +715,30 @@ impl<'a> Walker<'a> {
             ),
             self.current_line,
         );
+    }
+
+    /// The type call argument `argument` is lowered against, as the enclosing
+    /// `Call` arm recorded it (`lower::call_argument_expectations`); `None` for
+    /// an argument the call's normalization drops.
+    pub(super) fn argument_expectation(&self, argument: &HirExpression) -> Option<ParameterType> {
+        self.argument_expectations
+            .get(&(argument as *const HirExpression as usize))
+            .cloned()
+            .flatten()
+    }
+
+    /// Whether `argument` is a built-in predicate the identifier rule refuses at
+    /// its call slot: the call's own rules have no argument type to judge then,
+    /// so they do not report it again.
+    fn refused_predicate_argument(
+        &self,
+        argument: &HirExpression,
+        locals: &HashMap<String, ParameterType>,
+    ) -> bool {
+        self.bare_builtin_predicate(argument, locals)
+            .is_some_and(|name| {
+                !predicate_value_fits(name, self.argument_expectation(argument).as_ref())
+            })
     }
 
     /// A built-in named as a value (`isEven`, `toString`, `io::print` written
@@ -665,8 +768,8 @@ impl<'a> Walker<'a> {
     /// callable is expected). Lowering types it only through the callable
     /// type its position expects (`builtin_predicate_ref_type`), so on its
     /// own it is `Unknown` — which every compatibility check accepts. The
-    /// shape pass therefore judges it by [`Self::bare_builtin_fits`] instead.
-    /// Any other built-in is no value at all ([`Self::check_builtin_value`]).
+    /// identifier rule judges it against that slot instead, and any other
+    /// built-in is no value at all ([`Self::check_builtin_value`]).
     pub(super) fn bare_builtin_predicate<'e>(
         &self,
         expression: &'e HirExpression,
@@ -674,64 +777,6 @@ impl<'a> Walker<'a> {
     ) -> Option<&'e str> {
         self.builtin_named_as_value(expression, locals)
             .filter(|name| crate::codegen::builtins::general::builtin_function_id(name).is_some())
-    }
-
-    /// Whether the bare general built-in `name` can stand where `expected` is
-    /// required: only a predicate does (bug-368), as `FUNC(E) AS Boolean`
-    /// over an element `E` it accepts — the type lowering selects for it.
-    /// A non-predicate (`toString`, `len`) has no callable type at all.
-    pub(super) fn bare_builtin_fits(&self, name: &str, expected: &ParameterType) -> bool {
-        let ParameterType::Func(params, _, _) = expected else {
-            return false;
-        };
-        let [element] = params.as_slice() else {
-            return false;
-        };
-        crate::codegen::builtins::general::filter_predicate_type_typed(name, element)
-            .is_some_and(|predicate| self.compatible(expected, &predicate))
-    }
-
-    /// The argument spellings of a registry built-in call in which a general
-    /// built-in predicate stands where its parameter's type — read in
-    /// lowering's `call_argument_expected_type` order — is not one it can
-    /// take, each misfit spelled by its NAME as the bug-368 mismatch spells a
-    /// predicate; `None` when every such argument fits. `collections::reduce(xs,
-    /// 0, isEven)` is the mismatch `filter(xs, isEmpty)` is, not an `Unknown`
-    /// callback the call silently accepts.
-    fn bare_builtin_misfit(
-        &self,
-        canonical: &str,
-        arg_types: &[ParameterType],
-        normalized: &[&HirExpression],
-        locals: &HashMap<String, ParameterType>,
-    ) -> Option<Vec<String>> {
-        let mut names: Vec<String> = arg_types
-            .iter()
-            .map(|type_| type_.name().into_owned())
-            .collect();
-        let mut misfit = false;
-        for (index, argument) in normalized.iter().enumerate() {
-            let Some(name) = self.bare_builtin_predicate(argument, locals) else {
-                continue;
-            };
-            let expected = builtins::argument_types_typed(canonical)
-                .and_then(|params| params.get(index).cloned())
-                .or_else(|| builtins::agreed_argument_type(canonical, index))
-                .or_else(|| {
-                    builtins::resolved_argument_type(
-                        canonical,
-                        index,
-                        arg_types,
-                        None,
-                        &ShapeKinds(&self.types),
-                    )
-                });
-            if !expected.is_some_and(|expected| self.bare_builtin_fits(name, &expected)) {
-                names[index] = name.to_string();
-                misfit = true;
-            }
-        }
-        misfit.then_some(names)
     }
 
     /// Whether a generic built-in call whose exact-typed selection failed
@@ -815,7 +860,7 @@ impl<'a> Walker<'a> {
         // where the checker could not type it (see `checker_types_unknown`).
         let operand = |walker: &Self, index: usize| {
             values.get(index).map_or(ParameterType::Unknown, |value| {
-                if walker.checker_types_unknown(value, locals, None) {
+                if walker.checker_types_unknown(value, locals) {
                     ParameterType::Unknown
                 } else {
                     walker.type_of(value, locals)
@@ -928,4 +973,11 @@ impl<'a> Walker<'a> {
             );
         }
     }
+}
+
+/// Whether the general built-in predicate `name` is a value where `expected` is
+/// expected: lowering's own question (`lower::builtin_predicate_ref_type`), so a
+/// predicate the shape pass accepts is one lowering types, and no other.
+fn predicate_value_fits(name: &str, expected: Option<&ParameterType>) -> bool {
+    expected.is_some_and(|expected| lower::builtin_predicate_ref_type(name, expected).is_some())
 }

@@ -55,6 +55,7 @@ fn fn_body(name: &str, body: Vec<IrOp>) -> IrFunction {
         file: "src/main.mfb".to_string(),
         resource_owners: HashMap::new(),
         loc: loc(),
+        return_resource: false,
     }
 }
 
@@ -97,7 +98,7 @@ fn every_value() -> Vec<IrValue> {
             type_: crate::types::ParameterType::parse("Integer"),
         },
         IrValue::CallResult {
-            target: "toInt".to_string(),
+            target: "toInteger".to_string(),
             args: vec![IrValue::Local("s".to_string())],
             loc: loc(),
             type_: crate::types::ParameterType::parse("Integer"),
@@ -475,6 +476,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             loc: loc(),
             file: "src/main.mfb".to_string(),
             explicit_type: true,
+            resource: false,
         }],
         types: vec![
             IrType {
@@ -569,6 +571,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             file: "src/main.mfb".to_string(),
             resource_owners,
             loc: loc(),
+            return_resource: false,
         }],
         native_resources: vec![IrNativeResource {
             name: "Db".to_string(),

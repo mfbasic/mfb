@@ -17,6 +17,7 @@ use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::emit_fail;
+use crate::codegen::os::timeout::route_timeout;
 use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;
 use std::collections::HashMap;
@@ -498,7 +499,7 @@ pub(crate) fn lower_process_send_helper(
     platform_imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
     is_bytes: bool,
-    _with_timeout: bool,
+    with_timeout: bool,
 ) -> Result<ProcBodyParts, String> {
     const WRITTEN: usize = 0x28;
     const FILE: usize = 0x30;
@@ -509,6 +510,8 @@ pub(crate) fn lower_process_send_helper(
     const FRAME: usize = 0x60;
     let sp = abi::stack_pointer();
     let closed_l = format!("{symbol}_closed");
+    let invalid = format!("{symbol}_invalid");
+    let timeout_ok = format!("{symbol}_timeout_ok");
     let done = format!("{symbol}_done");
     let mut relocations = Vec::new();
     // The payload pointer arrives in the 2nd MFB arg; stash it before it is
@@ -517,6 +520,20 @@ pub(crate) fn lower_process_send_helper(
         abi::subtract_stack(FRAME),
         abi::store_u64(abi::return_register(), sp, FILE),
         abi::store_u64(abi::mfb_arg(1), sp, SRCP), // payload object (temp)
+    ];
+    if with_timeout {
+        // spec §18.4, the routing the Unix path takes: a negative `timeoutMs` other
+        // than the sentinel is rejected here too. The bound itself is best-effort
+        // (above), so the sentinel and a value `>= 0` continue alike.
+        instructions.extend(route_timeout(
+            abi::mfb_arg(2),
+            abi::mfb_arg(0),
+            &timeout_ok,
+            &invalid,
+        ));
+        instructions.push(abi::label(&timeout_ok));
+    }
+    instructions.extend([
         abi::load_u64(abi::mfb_arg(0), sp, FILE),
         abi::load_u64(abi::mfb_arg(1), abi::mfb_arg(0), RESOURCE_OFFSET_CLOSED),
         abi::compare_immediate(abi::mfb_arg(1), "0"),
@@ -526,7 +543,7 @@ pub(crate) fn lower_process_send_helper(
         abi::branch_lt(&closed_l), // stdin -1 sentinel / closed
         abi::store_u64(abi::mfb_arg(1), sp, FD),
         abi::load_u64(abi::mfb_arg(0), sp, SRCP), // payload object
-    ];
+    ]);
     if is_bytes {
         // List OF Byte: count in the header, bytes contiguous at data + HEADER
         // (byte_list_entry_stride() == 0).
@@ -596,6 +613,16 @@ pub(crate) fn lower_process_send_helper(
         &mut relocations,
         &done,
     );
+    if with_timeout {
+        instructions.push(abi::label(&invalid));
+        emit_fail(
+            symbol,
+            "ErrInvalidArgument",
+            &mut instructions,
+            &mut relocations,
+            &done,
+        );
+    }
     instructions.extend([abi::label(&done), abi::add_stack(FRAME), abi::return_()]);
     Ok((instructions, relocations, 0))
 }

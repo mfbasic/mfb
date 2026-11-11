@@ -256,7 +256,7 @@ MUT __CANVAS_PARTICLE_TINT_A AS Integer = 255
 FUNC __canvas_particleChannel(s AS Byte, e AS Byte, u AS Float) AS Integer
   LET lo AS Float = toFloat(color::toLinear(s))
   LET hi AS Float = toFloat(color::toLinear(e))
-  RETURN toInt(color::fromLinear(toInt(lo + (hi - lo) * u + 0.5)))
+  RETURN toInteger(color::fromLinear(toInteger(lo + (hi - lo) * u + 0.5)))
 END FUNC
 
 ' The tint at `u` of the way through a particle's life. Alpha is not a light level and
@@ -267,14 +267,14 @@ FUNC __canvas_particleTint(look AS Appearance, u AS Float) AS Nothing
   __CANVAS_PARTICLE_TINT_R = __canvas_particleChannel(s.red, e.red, u)
   __CANVAS_PARTICLE_TINT_G = __canvas_particleChannel(s.green, e.green, u)
   __CANVAS_PARTICLE_TINT_B = __canvas_particleChannel(s.blue, e.blue, u)
-  LET lo AS Float = toFloat(toInt(s.alpha))
-  __CANVAS_PARTICLE_TINT_A = toInt(lo + (toFloat(toInt(e.alpha)) - lo) * u + 0.5)
+  LET lo AS Float = toFloat(toInteger(s.alpha))
+  __CANVAS_PARTICLE_TINT_A = toInteger(lo + (toFloat(toInteger(e.alpha)) - lo) * u + 0.5)
 END FUNC
 
 ' A colour under the tint: each channel multiplied, alpha included, so white leaves it
 ' as it was and a transparent tint hides it. The rule a `Picture`'s fill follows.
 FUNC __canvas_particleTinted(c AS color::Color) AS color::Color
-  RETURN color::rgba((toInt(c.red) * __CANVAS_PARTICLE_TINT_R + 127) / 255, (toInt(c.green) * __CANVAS_PARTICLE_TINT_G + 127) / 255, (toInt(c.blue) * __CANVAS_PARTICLE_TINT_B + 127) / 255, (toInt(c.alpha) * __CANVAS_PARTICLE_TINT_A + 127) / 255)
+  RETURN color::rgba((toInteger(c.red) * __CANVAS_PARTICLE_TINT_R + 127) / 255, (toInteger(c.green) * __CANVAS_PARTICLE_TINT_G + 127) / 255, (toInteger(c.blue) * __CANVAS_PARTICLE_TINT_B + 127) / 255, (toInteger(c.alpha) * __CANVAS_PARTICLE_TINT_A + 127) / 255)
 END FUNC
 
 ' A paint under the tint: its fill and its stroke. A gradient's stops are not reached.

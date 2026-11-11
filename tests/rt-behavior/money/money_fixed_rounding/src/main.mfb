@@ -15,7 +15,7 @@ TYPE Holding
 END TYPE
 
 FUNC m(label AS String, got AS Money, want AS Money) AS Nothing
-  io::print(label & " " & toString(got, toByte(5)) & " " & toString(got = want))
+  io::print(label & " " & toString(got, 5) & " " & toString(got = want))
 END FUNC
 
 FUNC f(label AS String, got AS Fixed, want AS Fixed) AS Nothing
@@ -23,14 +23,14 @@ FUNC f(label AS String, got AS Fixed, want AS Fixed) AS Nothing
 END FUNC
 
 FUNC productOf(a AS Money, k AS Fixed) AS String
-  LET r = toString(a * k, toByte(5)) TRAP(e)
+  LET r = toString(a * k, 5) TRAP(e)
     RECOVER "ERR:" & toString(e.code)
   END TRAP
   RETURN r
 END FUNC
 
 FUNC quotientOf(a AS Money, k AS Fixed) AS String
-  LET r = toString(a / k, toByte(5)) TRAP(e)
+  LET r = toString(a / k, 5) TRAP(e)
     RECOVER "ERR:" & toString(e.code)
   END TRAP
   RETURN r

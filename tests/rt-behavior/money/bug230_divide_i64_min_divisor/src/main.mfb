@@ -8,7 +8,7 @@ IMPORT money
 ' The fix runtime-guards k == i64::MIN and returns the exact truncated quotient.
 ' Here raw(m) = i64::MIN and k = i64::MIN, so m / k = quotient 1, remainder 0 = 0.00001m.
 FUNC main AS Integer
-  LET p5 AS Byte = 5
+  LET p5 AS Integer = 5
   LET m AS Money = -92233720368547.75808m
   LET k AS Integer = -9223372036854775808
   io::print(toString(m / k, p5))   ' 0.00001 post-fix; 0.00002 pre-fix

@@ -40,7 +40,7 @@ END FUNC
 
 ' Function-level TRAP binding.
 FUNC byFunctionTrap() AS Integer
-  RETURN toInt("nope")
+  RETURN toInteger("nope")
   TRAP(beta)
     RETURN 0
   END TRAP
@@ -73,7 +73,7 @@ FUNC main() AS Integer
       io::print("other")
   END MATCH
   ' Inline-TRAP binding.
-  LET parsed AS Integer = toInt("7") TRAP(beta)
+  LET parsed AS Integer = toInteger("7") TRAP(beta)
     RECOVER 0
   END TRAP
   ' A LET against a binding declared in another file.

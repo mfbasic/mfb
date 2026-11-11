@@ -13,7 +13,7 @@ r#"FUNC __json_parseObject(bytes AS List OF Byte, index AS Integer, depth AS Int
   IF nextIndex >= len(bytes) THEN
     FAIL error(77050003, "invalid JSON format")
   END IF
-  IF toInt(collections::get(bytes, nextIndex)) = 125 THEN
+  IF toInteger(collections::get(bytes, nextIndex)) = 125 THEN
     LET emptyFields AS Map OF String TO Json = Map OF String TO Json {}
     LET value AS Json = JsonObj[emptyFields]
     RETURN __json_Node[value, nextIndex + 1]

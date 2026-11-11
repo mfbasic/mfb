@@ -30,7 +30,7 @@ PRIVATE FUNC hardSetChecksum(raw AS List OF Byte, at AS Integer) AS List OF Byte
   MUT out AS List OF Byte = hardPutText(raw, at + 148, "        ")
   MUT sum AS Integer = 0
   FOR i = 0 TO 511
-    sum = sum + toInt(collections::get(out, at + i))
+    sum = sum + toInteger(collections::get(out, at + i))
   NEXT
   MUT text AS String = ""
   MUT rest AS Integer = sum
@@ -52,7 +52,7 @@ END FUNC
 ' Index of the first `value` byte at or after `from`.
 PRIVATE FUNC indexOfByte(raw AS List OF Byte, from AS Integer, value AS Integer) AS Integer
   FOR i = from TO len(raw) - 1
-    IF toInt(collections::get(raw, i)) = value THEN
+    IF toInteger(collections::get(raw, i)) = value THEN
       RETURN i
     END IF
   NEXT

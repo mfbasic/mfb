@@ -177,12 +177,7 @@ fn collect_captured_locals(
 pub(super) fn literal_expression_type(expression: &HirExpression) -> Option<ParameterType> {
     match expression {
         HirExpression::String(_) => Some(ParameterType::String),
-        HirExpression::Number(value) => Some(match numeric::classify_literal(value).1 {
-            numeric::LiteralType::Integer => ParameterType::Integer,
-            numeric::LiteralType::Float => ParameterType::Float,
-            numeric::LiteralType::Fixed => ParameterType::Fixed,
-            numeric::LiteralType::Money => ParameterType::Money,
-        }),
+        HirExpression::Number(value) => Some(numeric::classify_literal(value).1.parameter_type()),
         HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
         HirExpression::Boolean(_) => Some(ParameterType::Boolean),
         HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),

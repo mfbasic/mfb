@@ -1,4 +1,4 @@
-//! Every `general` member (the bare-name globals `toString`, `toInt`, `len`, …)
+//! Every `general` member (the bare-name globals `toString`, `toInteger`, `len`, …)
 //! declares exactly the error codes its lowering can raise (bug-807).
 //!
 //! The `general` members are `Body::Intrinsic`: their registry entry carries no
@@ -6,7 +6,7 @@
 //! (`builder_conversions/`, `builder_strings/`) — so neither
 //! `declared_errors_all.rs` (which lowers `AbiFunction`/`AbiInline` bodies) nor
 //! `mfb_body_declared_errors/` (which scans `Body::Mfb` source) could see
-//! them, and `toString`/`toInt` declared no errors while raising four.
+//! them, and `toString`/`toInteger` declared no errors while raising four.
 //!
 //! So this guard compiles a real program per OVERLOAD — one `probe` function
 //! whose parameters have that overload's argument types and whose body is the
@@ -47,28 +47,29 @@ pub(super) const OVERLOADS: &[(&str, &[&str], &str, &[&str])] = &[
     // toString: every arm builds a new String (the integer/float formatters, the
     // out-of-line Scalar/Fixed/Money helpers whose failure the call site
     // re-raises as one code, `copy_flat_block` for String/enum/Boolean), so every
-    // arm can run out of memory; only the `List OF Byte` arm decodes UTF-8.
+    // arm can run out of memory; only the `List OF Byte` arm decodes UTF-8, and a
+    // precision outside 0..32 is an invalid argument (bug-977).
     ("toString", &["Integer"], "String", &["ErrOutOfMemory"]),
     ("toString", &["Float"], "String", &["ErrOutOfMemory"]),
     (
         "toString",
-        &["Float", "Byte"],
+        &["Float", "Integer"],
         "String",
-        &["ErrOutOfMemory"],
+        &["ErrInvalidArgument", "ErrOutOfMemory"],
     ),
     ("toString", &["Fixed"], "String", &["ErrOutOfMemory"]),
     (
         "toString",
-        &["Fixed", "Byte"],
+        &["Fixed", "Integer"],
         "String",
-        &["ErrOutOfMemory"],
+        &["ErrInvalidArgument", "ErrOutOfMemory"],
     ),
     ("toString", &["Money"], "String", &["ErrOutOfMemory"]),
     (
         "toString",
-        &["Money", "Byte"],
+        &["Money", "Integer"],
         "String",
-        &["ErrOutOfMemory"],
+        &["ErrInvalidArgument", "ErrOutOfMemory"],
     ),
     ("toString", &["Boolean"], "String", &["ErrOutOfMemory"]),
     ("toString", &["String"], "String", &["ErrOutOfMemory"]),
@@ -81,27 +82,27 @@ pub(super) const OVERLOADS: &[(&str, &[&str], &str, &[&str])] = &[
         &["ErrEncoding", "ErrOutOfMemory"],
     ),
     ("toString", &["Color"], "String", &["ErrOutOfMemory"]),
-    // toInt: the two parses and the Float truncation raise; a Fixed, Money, Byte,
+    // toInteger: the two parses and the Float truncation raise; a Fixed, Money, Byte,
     // Scalar or enum always fits (a move, a shift or a division by 100000).
     // A Float is finite (see UNREACHABLE), so it can only be out of range.
     (
-        "toInt",
+        "toInteger",
         &["String"],
         "Integer",
         &["ErrInvalidFormat", "ErrOverflow"],
     ),
     (
-        "toInt",
+        "toInteger",
         &["String", "Integer"],
         "Integer",
         &["ErrInvalidFormat", "ErrOverflow"],
     ),
-    ("toInt", &["Float"], "Integer", &["ErrOverflow"]),
-    ("toInt", &["Fixed"], "Integer", &[]),
-    ("toInt", &["Money"], "Integer", &[]),
-    ("toInt", &["Byte"], "Integer", &[]),
-    ("toInt", &["Scalar"], "Integer", &[]),
-    ("toInt", &["Color"], "Integer", &[]),
+    ("toInteger", &["Float"], "Integer", &["ErrOverflow"]),
+    ("toInteger", &["Fixed"], "Integer", &[]),
+    ("toInteger", &["Money"], "Integer", &[]),
+    ("toInteger", &["Byte"], "Integer", &[]),
+    ("toInteger", &["Scalar"], "Integer", &[]),
+    ("toInteger", &["Color"], "Integer", &[]),
     // error builds the `Error` record and its message; `FAIL error(...)` is the
     // FAIL statement's own raise, not this call.
     (
@@ -190,7 +191,7 @@ pub(super) const OVERLOADS: &[(&str, &[&str], &str, &[&str])] = &[
 /// `unreachable_own_raise`. `(member, argument types, code, proof)`.
 const UNREACHABLE: &[(&str, &[&str], &str, &str)] = &[
     (
-        "toInt",
+        "toInteger",
         &["Float"],
         "ErrInvalidFormat",
         "emit_float_to_int_value's `invalid` label is its NaN/infinity exit. A Float \
@@ -203,7 +204,7 @@ const UNREACHABLE: &[(&str, &[&str], &str, &str)] = &[
         &["Float"],
         "ErrInvalidFormat",
         "emit_float_bits_to_fixed_value's `invalid` label is its NaN/infinity exit; the \
-         argument is finite for the same reason as toInt(Float) (lower_to_fixed's \
+         argument is finite for the same reason as toInteger(Float) (lower_to_fixed's \
          observe_float).",
     ),
     (
@@ -211,7 +212,7 @@ const UNREACHABLE: &[(&str, &[&str], &str, &str)] = &[
         &["Float"],
         "ErrInvalidFormat",
         "lower_to_money's Float arm raises ErrInvalidFormat only for a non-finite value; \
-         the argument is finite for the same reason as toInt(Float) (lower_to_money's \
+         the argument is finite for the same reason as toInteger(Float) (lower_to_money's \
          observe_float).",
     ),
 ];

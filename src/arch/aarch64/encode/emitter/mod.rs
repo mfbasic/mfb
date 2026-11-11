@@ -1,5 +1,6 @@
 use super::operand::{
-    field, immediate, is_stack_pointer, reg, scratch_excluding, shift, shifted_reg, vreg,
+    field, fpr, gpr, gpr_spelled, immediate, is_stack_pointer, scratch_excluding, shift,
+    shifted_gpr, shifted_gpr_spelled,
 };
 use super::sizing::{
     add_sub_chunk_count, branch_imm14, branch_imm19, branch_imm26, checked_imm12,
@@ -46,168 +47,153 @@ impl Encoder {
     pub(super) fn emit_instruction(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
         match instruction.op.mnemonic() {
             "label" => Ok(()),
-            "mov" => self.emit_mov(&field(instruction, "dst")?, &field(instruction, "src")?),
+            "mov" => self.emit_mov(instruction),
             "mov_imm" => self.emit_mov_imm(
-                reg(field(instruction, "dst")?)?,
+                gpr(instruction, "dst")?,
                 immediate(field(instruction, "value")?)?,
             ),
             "add" => self.emit_add(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "adds" => self.emit_adds(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "sub" => self.emit_sub(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "subs" => self.emit_subs(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "and" => self.emit_and(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "orr" => self.emit_orr(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "eor" => self.emit_eor(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "mvn" => self.emit_mvn(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "src")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "src")?,
             ),
             "mul" => self.emit_mul(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "smulh" => self.emit_smulh(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "umulh" => self.emit_umulh(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "add_carry" => self.emit_add_carry(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "carry_out")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
-                reg(field(instruction, "carry_in")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "carry_out")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
+                gpr(instruction, "carry_in")?,
             ),
             "sub_borrow" => self.emit_sub_borrow(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "borrow_out")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
-                reg(field(instruction, "borrow_in")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "borrow_out")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
+                gpr(instruction, "borrow_in")?,
             ),
             "rorv" => self.emit_rorv(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
             ),
             "rorv_w" => self.emit_rorv_w(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
             ),
             "lslv" => self.emit_lslv(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
             ),
             "lsrv" => self.emit_lsrv(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
             ),
             "asrv" => self.emit_asrv(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
             ),
-            "clz" => self.emit_clz(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "rbit" => self.emit_rbit(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "rev_w" => self.emit_rev_w(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "rev_x" => self.emit_rev_x(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "sxtw" => self.emit_sxtw(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
+            "clz" => self.emit_clz(gpr(instruction, "dst")?, gpr(instruction, "src")?),
+            "rbit" => self.emit_rbit(gpr(instruction, "dst")?, gpr(instruction, "src")?),
+            "rev_w" => self.emit_rev_w(gpr(instruction, "dst")?, gpr(instruction, "src")?),
+            "rev_x" => self.emit_rev_x(gpr(instruction, "dst")?, gpr(instruction, "src")?),
+            "sxtw" => self.emit_sxtw(gpr(instruction, "dst")?, gpr(instruction, "src")?),
             "sdiv" => self.emit_sdiv(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "udiv" => self.emit_udiv(
-                shifted_reg(field(instruction, "dst")?)?,
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "dst")?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "msub" => self.emit_msub(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
-                reg(field(instruction, "minuend")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "lhs")?,
+                gpr(instruction, "rhs")?,
+                gpr(instruction, "minuend")?,
             ),
             "lsl_imm" => self.emit_lsl_imm(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "src")?,
                 shift(field(instruction, "shift")?)?,
             ),
             "lsr_imm" => self.emit_lsr_imm(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "src")?,
                 shift(field(instruction, "shift")?)?,
             ),
             "asr_imm" => self.emit_asr_imm(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "src")?,
                 shift(field(instruction, "shift")?)?,
             ),
             "add_imm" => self.emit_add_imm(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "src")?,
                 immediate(field(instruction, "imm")?)?,
             ),
             "adds_imm" => self.emit_adds_imm(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "src")?,
                 immediate(field(instruction, "imm")?)?,
             ),
             "sub_imm" => self.emit_sub_imm(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "src")?,
                 immediate(field(instruction, "imm")?)?,
             ),
             "and_imm" => self.emit_logical_immediate(0x9200_0000, instruction),
@@ -221,11 +207,15 @@ impl Encoder {
                 // the immediate form reads register 31 as SP (bug-284 C1).
                 let lhs = field(instruction, "lhs")?;
                 let lhs_is_sp = is_stack_pointer(&lhs);
-                self.emit_cmp_imm(reg(lhs)?, immediate(field(instruction, "rhs")?)?, lhs_is_sp)
+                self.emit_cmp_imm(
+                    gpr_spelled(instruction, "lhs", &lhs)?,
+                    immediate(field(instruction, "rhs")?)?,
+                    lhs_is_sp,
+                )
             }
             "cmp" => self.emit_cmp(
-                shifted_reg(field(instruction, "lhs")?)?,
-                shifted_reg(field(instruction, "rhs")?)?,
+                shifted_gpr(instruction, "lhs")?,
+                shifted_gpr(instruction, "rhs")?,
             ),
             "cset" | "csel" => self.emit_conditional_set_select(instruction),
             // plan-171-G: the combined forms (`emitter/combined.rs`).
@@ -255,193 +245,171 @@ impl Encoder {
             "cbz" | "cbnz" | "tbz" | "tbnz" => self.emit_zero_or_bit_branch(instruction),
             "br_table" => self.emit_br_table(instruction),
             "bl" => self.emit_bl(field(instruction, "target")?.into_owned()),
-            "blr" => self.emit_blr(reg(field(instruction, "register")?)?),
+            "blr" => self.emit_blr(gpr(instruction, "register")?),
             "svc" => self.emit_word(0xd400_0001),
             "branch_self" => self.emit_word(0x1400_0000),
             "ret" => self.emit_word(0xd65f_03c0),
             "ldr_u64" => self.emit_ldr_u64(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "ldr_u32" => self.emit_ldr_u32(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "ldr_u16" => self.emit_ldr_u16(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "ldr_u8" => self.emit_ldr_u8(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "dst")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "str_u64" => self.emit_str_u64(
-                reg(field(instruction, "src")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "src")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "str_u32" => self.emit_str_u32(
-                reg(field(instruction, "src")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "src")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "str_u16" => self.emit_str_u16(
-                reg(field(instruction, "src")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "src")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "str_u8" => self.emit_str_u8(
-                reg(field(instruction, "src")?)?,
-                reg(field(instruction, "base")?)?,
+                gpr(instruction, "src")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             // bug-564: load-acquire / store-release. No offset form exists in
             // A64, so the address is materialised by the caller.
             "stlr_u64" => self.emit_word(
                 STLR_X
-                    | (u32::from(reg(field(instruction, "base")?)?) << 5)
-                    | u32::from(reg(field(instruction, "src")?)?),
+                    | (u32::from(gpr(instruction, "base")?) << 5)
+                    | u32::from(gpr(instruction, "src")?),
             ),
             // plan-183-A: the arena zero fill's block-size probe and block zero.
-            "mrs_dczid" => {
-                self.emit_word(MRS_DCZID_EL0 | u32::from(reg(field(instruction, "dst")?)?))
-            }
-            "dc_zva" => self.emit_word(DC_ZVA | (u32::from(reg(field(instruction, "base")?)?))),
+            "mrs_dczid" => self.emit_word(MRS_DCZID_EL0 | u32::from(gpr(instruction, "dst")?)),
+            "dc_zva" => self.emit_word(DC_ZVA | (u32::from(gpr(instruction, "base")?))),
             "ldar_u64" => self.emit_word(
                 LDAR_X
-                    | (u32::from(reg(field(instruction, "base")?)?) << 5)
-                    | u32::from(reg(field(instruction, "dst")?)?),
+                    | (u32::from(gpr(instruction, "base")?) << 5)
+                    | u32::from(gpr(instruction, "dst")?),
             ),
             "ldar_u32" => self.emit_word(
                 LDAR_W
-                    | (u32::from(reg(field(instruction, "base")?)?) << 5)
-                    | u32::from(reg(field(instruction, "dst")?)?),
+                    | (u32::from(gpr(instruction, "base")?) << 5)
+                    | u32::from(gpr(instruction, "dst")?),
             ),
             // plan-171-A: the store/load pair, X or Q, all three addressing modes.
             "stp" => self.emit_pair(instruction, false),
             "ldp" => self.emit_pair(instruction, true),
             "ldr_d" => self.emit_ldr_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "base")?)?,
+                fpr(instruction, "dst")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "str_d" => self.emit_str_d(
-                reg(field(instruction, "src")?)?,
-                reg(field(instruction, "base")?)?,
+                fpr(instruction, "src")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "adrp" => self.emit_symbol_ref(
                 "adrp",
-                reg(field(instruction, "dst")?)?,
+                gpr(instruction, "dst")?,
                 field(instruction, "symbol")?.into_owned(),
             ),
             "add_pageoff" => self.emit_symbol_ref(
                 "add_pageoff",
-                reg(field(instruction, "dst")?)?,
+                gpr(instruction, "dst")?,
                 field(instruction, "symbol")?.into_owned(),
             ),
-            "fmov_x_from_d" => self.emit_fmov_x_from_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fmov_d_from_x" => self.emit_fmov_d_from_x(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fmov_d_from_d" => self.emit_fmov_d_from_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
+            "fmov_x_from_d" => {
+                self.emit_fmov_x_from_d(gpr(instruction, "dst")?, fpr(instruction, "src")?)
+            }
+            "fmov_d_from_x" => {
+                self.emit_fmov_d_from_x(fpr(instruction, "dst")?, gpr(instruction, "src")?)
+            }
+            "fmov_d_from_d" => {
+                self.emit_fmov_d_from_d(fpr(instruction, "dst")?, fpr(instruction, "src")?)
+            }
             "fadd_d" => self.emit_fadd_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             "fsub_d" => self.emit_fsub_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             "fmul_d" => self.emit_fmul_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             "fdiv_d" => self.emit_fdiv_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             "fminnm_d" => self.emit_fminnm_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             "fmaxnm_d" => self.emit_fmaxnm_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
-            "fneg_d" => self.emit_fneg_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fabs_d" => self.emit_fabs_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fsqrt_d" => self.emit_fsqrt_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
+            "fneg_d" => self.emit_fneg_d(fpr(instruction, "dst")?, fpr(instruction, "src")?),
+            "fabs_d" => self.emit_fabs_d(fpr(instruction, "dst")?, fpr(instruction, "src")?),
+            "fsqrt_d" => self.emit_fsqrt_d(fpr(instruction, "dst")?, fpr(instruction, "src")?),
             // FCVT Sd, Dn / FCVT Dd, Sn (FP data-processing, 1 source).
             "fcvt_s_from_d" => self.emit_rr(
                 0x1e62_4000,
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "src")?,
             ),
             "fcvt_d_from_s" => self.emit_rr(
                 0x1e22_c000,
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "src")?,
             ),
-            "fcmp_d" => self.emit_fcmp_d(
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
-            ),
-            "fcmp_zero_d" => self.emit_fcmp_zero_d(reg(field(instruction, "src")?)?),
-            "scvtf_d_from_x" => self.emit_scvtf_d_from_x(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fcvtzs_x_from_d" => self.emit_fcvtzs_x_from_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fcvtms_x_from_d" => self.emit_fcvtms_x_from_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fcvtps_x_from_d" => self.emit_fcvtps_x_from_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
-            "fcvtas_x_from_d" => self.emit_fcvtas_x_from_d(
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
+            "fcmp_d" => self.emit_fcmp_d(fpr(instruction, "lhs")?, fpr(instruction, "rhs")?),
+            "fcmp_zero_d" => self.emit_fcmp_zero_d(fpr(instruction, "src")?),
+            "scvtf_d_from_x" => {
+                self.emit_scvtf_d_from_x(fpr(instruction, "dst")?, gpr(instruction, "src")?)
+            }
+            "fcvtzs_x_from_d" => {
+                self.emit_fcvtzs_x_from_d(gpr(instruction, "dst")?, fpr(instruction, "src")?)
+            }
+            "fcvtms_x_from_d" => {
+                self.emit_fcvtms_x_from_d(gpr(instruction, "dst")?, fpr(instruction, "src")?)
+            }
+            "fcvtps_x_from_d" => {
+                self.emit_fcvtps_x_from_d(gpr(instruction, "dst")?, fpr(instruction, "src")?)
+            }
+            "fcvtas_x_from_d" => {
+                self.emit_fcvtas_x_from_d(gpr(instruction, "dst")?, fpr(instruction, "src")?)
+            }
             "ldr_q" => self.emit_ldr_q(
-                vreg(field(instruction, "dst")?)?,
-                reg(field(instruction, "base")?)?,
+                fpr(instruction, "dst")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "str_q" => self.emit_str_q(
-                vreg(field(instruction, "src")?)?,
-                reg(field(instruction, "base")?)?,
+                fpr(instruction, "src")?,
+                gpr(instruction, "base")?,
                 immediate(field(instruction, "offset")?)?,
             ),
             "fadd_v" | "fsub_v" | "fmul_v" | "fdiv_v" | "fmla_v" | "fmls_v" | "fmin_v"
@@ -449,39 +417,38 @@ impl Encoder {
             | "cmge_v" | "cmeq_v" | "sshl_v" | "ushl_v" | "and_v" | "orr_v" | "eor_v" | "bsl_v"
             | "bit_v" => self.emit_v_three_same(
                 instruction.op,
-                vreg(field(instruction, "dst")?)?,
-                vreg(field(instruction, "lhs")?)?,
-                vreg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             "fabs_v" | "fneg_v" | "fsqrt_v" | "frintp_v" | "frintm_v" | "frinta_v" | "frintn_v"
             | "frintz_v" | "fcvtzs_v" | "fcvtas_v" | "scvtf_v" | "neg_v" | "abs_v"
             | "fcmgt_zero_v" | "fcmge_zero_v" | "fcmeq_zero_v" | "fcmlt_zero_v"
             | "fcmle_zero_v" | "cnt8b_v" | "addv8b_v" => self.emit_v_two_misc(
                 instruction.op,
-                vreg(field(instruction, "dst")?)?,
-                vreg(field(instruction, "src")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "src")?,
             ),
             "shl_v" | "sshr_v" | "ushr_v" => self.emit_v_shift_imm(
                 instruction.op,
-                vreg(field(instruction, "dst")?)?,
-                vreg(field(instruction, "src")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "src")?,
                 shift(field(instruction, "shift")?)?,
             ),
-            "dup_v_from_x" => self.emit_dup_v_from_x(
-                vreg(field(instruction, "dst")?)?,
-                reg(field(instruction, "src")?)?,
-            ),
+            "dup_v_from_x" => {
+                self.emit_dup_v_from_x(fpr(instruction, "dst")?, gpr(instruction, "src")?)
+            }
             "umov_x_from_v" => self.emit_umov_x_from_v(
-                reg(field(instruction, "dst")?)?,
-                vreg(field(instruction, "src")?)?,
+                gpr(instruction, "dst")?,
+                fpr(instruction, "src")?,
                 immediate(field(instruction, "index")?)?,
             ),
             "fmadd_d" | "fmsub_d" | "fnmsub_d" | "fnmadd_d" => self.emit_fma_d(
                 instruction.op,
-                reg(field(instruction, "dst")?)?,
-                reg(field(instruction, "addend")?)?,
-                reg(field(instruction, "lhs")?)?,
-                reg(field(instruction, "rhs")?)?,
+                fpr(instruction, "dst")?,
+                fpr(instruction, "addend")?,
+                fpr(instruction, "lhs")?,
+                fpr(instruction, "rhs")?,
             ),
             other => Err(match instruction.op {
                 // plan-171-J: x86-64's memory-operand ALU forms; AArch64 has none.

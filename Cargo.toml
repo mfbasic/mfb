@@ -37,6 +37,7 @@ mfb_repository = { path = "repository" }
 # plan-126-B: the one home for the byte primitives and `.mfp`/MFPC framing this
 # crate and `mfb_repository` both need. It depends on neither of them.
 mfb_wire = { path = "wire" }
+sha1 = "0.10"
 sha2 = "0.10"
 tinyjson = "2.5"
 unicode-normalization = "0.1"
@@ -157,6 +158,10 @@ name = "cli_audit_audio_surface"
 path = "tests/cli/cli_audit_audio_surface.rs"
 
 [[test]]
+name = "cli_audit_front_end"
+path = "tests/cli/cli_audit_front_end.rs"
+
+[[test]]
 name = "cli_audit_malformed_lock"
 path = "tests/cli/cli_audit_malformed_lock.rs"
 
@@ -233,6 +238,10 @@ name = "cli_linux_app_mode"
 path = "tests/cli/cli_linux_app_mode.rs"
 
 [[test]]
+name = "cli_macho_apple_tools"
+path = "tests/cli/cli_macho_apple_tools.rs"
+
+[[test]]
 name = "cli_macos_app_io_input_imports"
 path = "tests/cli/cli_macos_app_io_input_imports.rs"
 
@@ -299,6 +308,10 @@ path = "tests/cli/cli_windows_console_utf8.rs"
 [[test]]
 name = "cli_windows_winsock_startup"
 path = "tests/cli/cli_windows_winsock_startup.rs"
+
+[[test]]
+name = "cli_fs_is_within_parameter_names"
+path = "tests/cli/cli_fs_is_within_parameter_names.rs"
 
 # --- tests/canvas/ ----------------------------------------------------
 [[test]]
@@ -419,6 +432,18 @@ name = "codegen_canvas_vulkan_off_frame_path"
 path = "tests/codegen/codegen_canvas_vulkan_off_frame_path.rs"
 
 [[test]]
+name = "codegen_canvas_vulkan_frame_result"
+path = "tests/codegen/codegen_canvas_vulkan_frame_result.rs"
+
+[[test]]
+name = "app_close_request"
+path = "tests/codegen/app_close_request.rs"
+
+[[test]]
+name = "app_windows_window_size"
+path = "tests/codegen/app_windows_window_size.rs"
+
+[[test]]
 name = "codegen_canvas_metal_off_frame_path"
 path = "tests/codegen/codegen_canvas_metal_off_frame_path.rs"
 
@@ -441,6 +466,14 @@ path = "tests/codegen/codegen_inplace_record_field.rs"
 [[test]]
 name = "codegen_place_forward"
 path = "tests/codegen/codegen_place_forward.rs"
+
+[[test]]
+name = "codegen_sort_narrow_lanes"
+path = "tests/codegen/codegen_sort_narrow_lanes.rs"
+
+[[test]]
+name = "codegen_for_constant_step"
+path = "tests/codegen/codegen_for_constant_step.rs"
 
 [[test]]
 name = "codegen_forwarded_field_fast_path"
@@ -529,6 +562,18 @@ path = "tests/codegen/codegen_term_color_record_offsets.rs"
 [[test]]
 name = "codegen_term_app_cursor"
 path = "tests/codegen/codegen_term_app_cursor.rs"
+
+[[test]]
+name = "app_term_grid_clip"
+path = "tests/codegen/app_term_grid_clip.rs"
+
+[[test]]
+name = "term_cell_cluster"
+path = "tests/codegen/term_cell_cluster.rs"
+
+[[test]]
+name = "app_term_present_only_on_sync"
+path = "tests/codegen/app_term_present_only_on_sync.rs"
 
 [[test]]
 name = "codegen_thread_c_return_x86_64"
@@ -703,6 +748,10 @@ path = "tests/runtime/rt_strings_casefold_unicode16.rs"
 [[test]]
 name = "rt_tofixed_string_exact"
 path = "tests/runtime/rt_tofixed_string_exact.rs"
+
+[[test]]
+name = "rt_fixed_tostring_exact_rounding"
+path = "tests/runtime/rt_fixed_tostring_exact_rounding.rs"
 
 [[test]]
 name = "rt_math_atan2_negative_zero_x"
@@ -1073,6 +1122,10 @@ name = "rt_moved_handle_guards"
 path = "tests/runtime/rt_moved_handle_guards.rs"
 
 [[test]]
+name = "rt_self_narrowing_walk_moves"
+path = "tests/runtime/rt_self_narrowing_walk_moves.rs"
+
+[[test]]
 name = "rt_fs_create_directories_existing_entry"
 path = "tests/runtime/rt_fs_create_directories_existing_entry.rs"
 
@@ -1353,6 +1406,26 @@ name = "rt_fs_realpath_posix_symbol"
 path = "tests/runtime/rt_fs_realpath_posix_symbol.rs"
 
 [[test]]
+name = "rt_fs_read_all_remainder"
+path = "tests/runtime/rt_fs_read_all_remainder.rs"
+
+[[test]]
+name = "rt_fs_resolve_non_directory"
+path = "tests/runtime/rt_fs_resolve_non_directory.rs"
+
+[[test]]
+name = "rt_process_poll_unbounded"
+path = "tests/runtime/rt_process_poll_unbounded.rs"
+
+[[test]]
+name = "rt_thread_poll_timeout"
+path = "tests/runtime/rt_thread_poll_timeout.rs"
+
+[[test]]
+name = "rt_process_send_timeout"
+path = "tests/runtime/rt_process_send_timeout.rs"
+
+[[test]]
 name = "rt_map_list_value_grow_cost"
 path = "tests/runtime/rt_map_list_value_grow_cost.rs"
 
@@ -1397,6 +1470,10 @@ name = "rt_term_draw_control_skip"
 path = "tests/runtime/rt_term_draw_control_skip.rs"
 
 [[test]]
+name = "rt_term_flag_cluster_width"
+path = "tests/runtime/rt_term_flag_cluster_width.rs"
+
+[[test]]
 name = "rt_folded_branch_runtime_helper"
 path = "tests/runtime/rt_folded_branch_runtime_helper.rs"
 
@@ -1435,6 +1512,10 @@ path = "tests/runtime/rt_operand_snapshot.rs"
 [[test]]
 name = "rt_package_calls_software_curve_builtin"
 path = "tests/runtime/rt_package_calls_software_curve_builtin.rs"
+
+[[test]]
+name = "rt_package_builtin_linked_once"
+path = "tests/runtime/rt_package_builtin_linked_once.rs"
 
 [[test]]
 name = "rt_debug_arena"

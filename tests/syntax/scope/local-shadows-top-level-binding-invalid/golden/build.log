@@ -12,7 +12,7 @@ tests/syntax/scope/local-shadows-top-level-binding-invalid/src/main.mfb:32 error
 tests/syntax/scope/local-shadows-top-level-binding-invalid/src/main.mfb:37 error[2-201-0022 SYMBOL_SHADOWS_TOP_LEVEL_BINDING]: local binding reuses the name of a visible top-level binding
                `kappa` is already a top-level binding (declared at src/main.mfb:29); a local cannot reuse its name.
   42 | FUNC byFunctionTrap() AS Integer
-  43 |   RETURN toInt("nope")
+  43 |   RETURN toInteger("nope")
   44 |   TRAP(beta)
      | ^
 tests/syntax/scope/local-shadows-top-level-binding-invalid/src/main.mfb:44 error[2-201-0022 SYMBOL_SHADOWS_TOP_LEVEL_BINDING]: local binding reuses the name of a visible top-level binding
@@ -67,7 +67,7 @@ tests/syntax/scope/local-shadows-top-level-binding-invalid/src/main.mfb:70 error
                `alpha` is already a top-level binding (declared at src/main.mfb:20); a local cannot reuse its name.
   74 |   END MATCH
   75 |   ' Inline-TRAP binding.
-  76 |   LET parsed AS Integer = toInt("7") TRAP(beta)
+  76 |   LET parsed AS Integer = toInteger("7") TRAP(beta)
      | ^
 tests/syntax/scope/local-shadows-top-level-binding-invalid/src/main.mfb:76 error[2-201-0022 SYMBOL_SHADOWS_TOP_LEVEL_BINDING]: local binding reuses the name of a visible top-level binding
                `beta` is already a top-level binding (declared at src/main.mfb:21); a local cannot reuse its name.

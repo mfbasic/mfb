@@ -239,10 +239,12 @@ fn native_resource_closes_on_fail() {
         \x20 END TRAP\n\
          END FUNC\n",
         "_mfb_fn_dropIt",
-        // Two exit paths: the `FAIL`, and the out-of-memory raise while building
-        // the `error(...)` record, which closes `db` too since bug-695 (before it,
-        // that exit returned leaving the handle open).
-        2,
+        // Three exit paths — the `FAIL`, and the out-of-memory raises while
+        // building the `error(...)` record, which close `db` too since bug-695
+        // (before it, those exits returned leaving the handle open) — and one
+        // close: since bug-1035 every error exit branches to the one shared
+        // cleanup of the scope (`mfb spec memory fallible-call-abi`).
+        1,
     );
 }
 

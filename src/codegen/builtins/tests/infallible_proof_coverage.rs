@@ -30,7 +30,7 @@ fn census_target(package: &str, member: &str) -> String {
 }
 
 /// An oracle for which every declared type is an enum: the widest grant the
-/// census's one argument-dependent rule (`toInt` over an enum, bug-679) can
+/// census's one argument-dependent rule (`toInteger` over an enum, bug-679) can
 /// make, so the enumeration below sees it.
 struct EveryNamedIsEnum;
 
@@ -64,7 +64,7 @@ fn census_grants() -> Vec<String> {
 /// Whether a raise-checking guard covers one census grant.
 fn grant_is_covered(grant: &str) -> bool {
     match grant.strip_suffix("(<enum>)") {
-        // bug-679's `toInt(<enum>)`: `general_declared_errors` has the `Color`
+        // bug-679's `toInteger(<enum>)`: `general_declared_errors` has the `Color`
         // row, and it raises nothing.
         Some(member) => OVERLOADS.iter().any(|(name, args, _, codes)| {
             *name == member && *args == ["Color"] && codes.is_empty()
@@ -230,14 +230,14 @@ fn an_inline_builtin_named_like_a_pure_query_is_not_granted_by_name() {
     assert!(!inline_builtin_is_infallible("contains", &[], &NoTypeKinds));
 }
 
-/// Fail-closed: an argument of unknown type never earns a grant. `toInt` is
+/// Fail-closed: an argument of unknown type never earns a grant. `toInteger` is
 /// total only over a proven enum, and `replace` only as the proven `List`
 /// overload; `Unknown` proves neither, whatever the oracle says about names.
 #[test]
 fn an_inline_builtin_with_unknown_argument_types_is_not_granted() {
     for kinds in [&NoTypeKinds as &dyn TypeKinds, &EveryNamedIsEnum] {
         assert!(!inline_builtin_is_infallible(
-            "toInt",
+            "toInteger",
             &[ParameterType::Unknown],
             kinds
         ));

@@ -382,7 +382,9 @@ impl CodeBuilder<'_> {
             | NirValue::CallResult { target, args, .. }
             | NirValue::RuntimeCall { target, args, .. } => match target.as_str() {
                 "replace" | "typeName" | "toString" => Some(ParameterType::String),
-                "find" | "len" | "toInt" => Some(ParameterType::Integer),
+                "find" | "len" | crate::codegen::builtins::general::TO_INTEGER => {
+                    Some(ParameterType::Integer)
+                }
                 "mid" => Some(ParameterType::String),
                 "toFloat" => Some(ParameterType::Float),
                 "toFixed" => Some(ParameterType::Fixed),

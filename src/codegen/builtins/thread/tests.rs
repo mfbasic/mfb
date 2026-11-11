@@ -75,7 +75,7 @@ fn arity_ranges() {
     assert_eq!(registry().arity("thread.start"), Some((2, 4)));
     assert_eq!(registry().arity("thread.isRunning"), Some((1, 1)));
     assert_eq!(registry().arity("thread.send"), Some((2, 3)));
-    assert_eq!(registry().arity("thread.poll"), Some((2, 2)));
+    assert_eq!(registry().arity("thread.poll"), Some((1, 2)));
     assert_eq!(registry().arity("thread.receive"), Some((1, 2)));
     assert_eq!(registry().arity("thread.transfer"), Some((2, 3)));
     assert_eq!(registry().arity("thread.accept"), Some((1, 2)));
@@ -120,6 +120,7 @@ fn parent_and_worker_queries() {
     assert_eq!(rt("thread.isRunning", &[t]), Some("Boolean".into()));
     assert_eq!(rt("thread.waitFor", &[t]), Some("String".into()));
     assert_eq!(rt("thread.cancel", &[t]), Some("Nothing".into()));
+    assert_eq!(rt("thread.poll", &[t]), Some("Boolean".into()));
     assert_eq!(rt("thread.poll", &[t, "Integer"]), Some("Boolean".into()));
     assert_eq!(rt("thread.isCancelled", &[w]), Some("Boolean".into()));
     // Parent-only ops reject a worker; worker-only ops reject a parent.

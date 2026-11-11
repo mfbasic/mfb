@@ -102,7 +102,7 @@
         "body": [
         { "kind": "binding", "mutable": false, "name": "x", "type": "Integer", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "ints" }, { "kind": "identifier", "value": "i" }] }, "line": 61 },
         { "kind": "binding", "mutable": false, "name": "y", "type": "Integer", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "ints" }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }] }, "line": 62 },
-        { "kind": "binding", "mutable": false, "name": "b", "type": "Integer", "value": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "bytes" }, { "kind": "identifier", "value": "i" }] }] }, "line": 63 },
+        { "kind": "binding", "mutable": false, "name": "b", "type": "Integer", "value": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "bytes" }, { "kind": "identifier", "value": "i" }] }] }, "line": 63 },
         { "kind": "assignment", "name": "s0", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "s0" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "identifier", "value": "y" } } }, "right": { "kind": "number", "value": "1000000007" } }, "line": 64 },
         { "kind": "assignment", "name": "s1", "value": { "kind": "binary", "operator": "-", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "s1" }, "right": { "kind": "identifier", "value": "x" } }, "right": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "s0" }, "right": { "kind": "number", "value": "1000" } } }, "line": 65 },
         { "kind": "assignment", "name": "s2", "value": { "kind": "call", "callee": "bits.bxor", "arguments": [{ "kind": "identifier", "value": "s2" }, { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "3" } }, "right": { "kind": "identifier", "value": "b" } }] }, "line": 66 },
@@ -125,7 +125,7 @@
         "iterable": { "kind": "identifier", "value": "scalars" },
         "line": 79,
         "body": [
-        { "kind": "assignment", "name": "sc", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sc" }, "right": { "kind": "number", "value": "31" } }, "right": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "c" }] } }, "line": 80 },
+        { "kind": "assignment", "name": "sc", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "sc" }, "right": { "kind": "number", "value": "31" } }, "right": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "c" }] } }, "line": 80 },
         { "kind": "assignment", "name": "sc", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "sc" }, "right": { "kind": "number", "value": "1000000007" } }, "line": 81 }
         ]
       },

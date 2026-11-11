@@ -29,6 +29,14 @@ maximum Integer to that same value executes its body and then raises
 `ErrOverflow` on the increment, unless the body exits explicitly.
 [[src/codegen/engine/control/builder_control/loops.rs:lower_numeric_for]]
 
+The bound test is `counter <= end` for a non-negative `STEP` and
+`counter >= end` for a negative one. When `STEP` is a compile-time constant of
+the loop's type (the default `1` included), its sign is decided at compile time
+and only that one comparison is executed each iteration; any other `STEP` (a
+run-time value, or a constant of another numeric type, which the test itself
+promotes as above) has its sign tested on every iteration. A `Float` `STEP` of
+`-0.0` is non-negative. [[src/codegen/engine/control/builder_control/loops.rs:constant_step_is_negative]]
+
 There is no runtime zero-step or progress check. Zero takes the non-negative
 step bound test (`counter <= end`); if entered, an otherwise unchanged counter
 repeats. A finite Float increment that rounds back to the same counter also

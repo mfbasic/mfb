@@ -165,6 +165,9 @@ impl NativePlanPlatform for Platform {
             import("CallWindowProcW", USER32, "_main"),
             import("RegisterClassExW", USER32, "_main"),
             import("CreateWindowExW", USER32, "_main"),
+            // bug-997: the outer size of a 900x640 client, clamped to the work area.
+            import("AdjustWindowRectEx", USER32, "_main"),
+            import("SystemParametersInfoW", USER32, "_main"),
             // plan-98-C Phase 3: the canvas frame blit. The worker allocates and
             // swizzles the frame into a process-heap block and posts it; WM_PAINT
             // draws it with SetDIBitsToDevice and the message arm frees the block it
@@ -180,11 +183,11 @@ impl NativePlanPlatform for Platform {
             import("PostQuitMessage", USER32, "_main"),
             import("PostMessageW", USER32, "_main"),
             import("SendMessageW", USER32, "_main"),
-            // plan-66-J-5 term:: TUI grid: an off-screen GDI memory DC + fixed-pitch
-            // stock font (built by term::on), drawn per-cell (SetTextColor/SetBkColor
-            // + TextOutW) and BitBlt'd to the window on WM_PAINT; term::sync presents.
-            import("GetDC", USER32, "_main"),
-            import("ReleaseDC", USER32, "_main"),
+            // plan-66-J-5 term:: TUI grid: the worker's back memory DC (built by
+            // term::on), drawn per-cell (SetTextColor/SetBkColor + TextOutW); bug-1360:
+            // term::sync flushes the worker's GDI batch and sends the present, and the
+            // UI thread copies the back's DIB pixels to its own front DC, which
+            // WM_PAINT BitBlts to the window.
             import("ShowWindow", USER32, "_main"),
             // bug-688 V6: the WndProc fits the canvas child window to the client.
             import("GetClientRect", USER32, "_main"),
@@ -199,7 +202,8 @@ impl NativePlanPlatform for Platform {
             import("BeginPaint", USER32, "_main"),
             import("EndPaint", USER32, "_main"),
             import("CreateCompatibleDC", GDI32, "_main"),
-            import("CreateCompatibleBitmap", GDI32, "_main"),
+            import("CreateDIBSection", GDI32, "_main"),
+            import("GdiFlush", GDI32, "_main"),
             import("SelectObject", GDI32, "_main"),
             import("GetStockObject", GDI32, "_main"),
             import("PatBlt", GDI32, "_main"),

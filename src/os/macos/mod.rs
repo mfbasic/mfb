@@ -50,6 +50,15 @@ pub(crate) fn write_linked_app_bundle(
     link::write_app_bundle(project_dir, project_name, image, app_icon, app_version)
 }
 
+/// Seal `build/<project_name>.app` over its current contents (bug-960): its
+/// `CodeResources` and its main executable's bundle signature.
+pub(crate) fn seal_app_bundle(project_dir: &Path, project_name: &str) -> Result<(), String> {
+    let bundle = project_dir
+        .join(crate::os::BUILD_DIR)
+        .join(format!("{project_name}.app"));
+    link::seal_app_bundle(&bundle, project_name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

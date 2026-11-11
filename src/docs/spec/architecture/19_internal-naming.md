@@ -78,6 +78,16 @@ to internal definitions. [[src/ir/lower/expression.rs:lower_expression_with_expe
 | Codegen        | `_mfb_ifn_<name>`   | sigil stripped, reserved native namespace        |
 | Diagnostics    | `__name`            | `display_name` maps `#` back to `__`             |
 
+A manifest package carries its own copy of every builtin it imports, so the same
+sigil name can arrive from several units. The name alone never decides that two of
+them are one definition — a user file's PRIVATE mangle `#<hash>$name` shares the
+sigil, and one builtin name can carry different bodies (paired helper chunks, another
+compiler version). A package copy whose name passes `is_builtin_internal` keeps the
+bare name, and so links to the definition already merged, only when the two are
+structurally identical (`./mfb spec architecture native-ir`, *Link once*); otherwise
+it is renamed into the package's identity like any package symbol.
+[[src/internal_name.rs:is_builtin_internal]] [[src/ir/link_once.rs:link_once]]
+
 ## Strip sigil: codegen mapping
 
 At native code generation the sigil is removed and the remainder is routed into a
@@ -115,6 +125,12 @@ sees `__collections_sort` rather than `#collections_sort`.
 display_name("#collections_sort") -> "__collections_sort"
 display_name("parse")             -> "parse"
 ```
+
+A file-scoped PRIVATE name (`#<hash>$len`) is internal too. Every diagnostic's
+text passes `display_text`, which drops each `#<hash>$` prefix, at the one render
+boundary (`rules::show_diagnostic`), so no pass's message can name the mangled
+spelling (bug-1040: an argument mismatch on a PRIVATE `len` named `#c2515768f1aa7dc6$len`).
+[[src/internal_name.rs:display_text]] [[src/rules/mod.rs:show_diagnostic]]
 
 ## See Also
 

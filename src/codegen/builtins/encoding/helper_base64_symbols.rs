@@ -20,7 +20,7 @@ FUNC __encoding_base64Symbols(text AS String, urlSafe AS Boolean) AS List OF Int
   MUT c AS Integer = 0
   MUT v AS Integer = 0
   WHILE i < n
-    c = toInt(collections::get(data, i))
+    c = toInteger(collections::get(data, i))
     IF c = 61 THEN
       seenPad = TRUE
     ELSE

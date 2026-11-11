@@ -57,7 +57,7 @@ fn prelude(data: &Path) -> String {
          END FUNC\n\
          FUNC main AS Integer\n\
          \x20 MUT t AS Integer = 0\n\
-         \x20 FOR i = 1 TO toInt(os::getEnvOr(\"N\", \"10\"))\n\
+         \x20 FOR i = 1 TO toInteger(os::getEnvOr(\"N\", \"10\"))\n\
          \x20   t = t + once()\n\
          \x20 NEXT\n\
          \x20 io::print(toString(t))\n\
@@ -483,7 +483,7 @@ fn a_returned_box_is_freed_by_its_caller() {
         "FUNC mkH AS RES Handle\n\
          \x20 RETURN openOne()\n\
          END FUNC\n\
-         FUNC pick(b AS HB) AS Handle\n\
+         FUNC pick(b AS HB) AS RES Handle\n\
          \x20 RETURN b.h\n\
          END FUNC\n\
          FUNC once() AS Integer\n\
@@ -720,4 +720,293 @@ fn a_trapped_binding_recovered_with_an_alias_owns_its_box() {
         1,
         48,
     );
+}
+
+/// bug-1029: the box a call hands back is the statement's whatever the callee is
+/// — a named function, a function value, or a builtin that folds through a
+/// callback (`collections::reduce`, whose result is the callback's box or a copy
+/// of its seed). A call through a function value leaked the 16 B box per call.
+#[test]
+fn bug_1029_a_call_frees_the_box_it_returns_whatever_the_callee() {
+    const MAKERS: &str = "FUNC mkH AS RES Handle\n\
+         \x20 RETURN openOne()\n\
+         END FUNC\n\
+         FUNC pick(acc AS Handle, h AS Handle) AS RES Handle\n\
+         \x20 RETURN mkH()\n\
+         END FUNC\n\
+         FUNC keep(acc AS Handle, h AS Handle) AS RES Handle\n\
+         \x20 RETURN acc\n\
+         END FUNC\n";
+    for (case, once) in [
+        (
+            "named",
+            "FUNC once() AS Integer\n\
+             \x20 RETURN which(\"x\", mkH())\n\
+             END FUNC\n",
+        ),
+        (
+            "function_value",
+            "FUNC once() AS Integer\n\
+             \x20 LET f = mkH\n\
+             \x20 RETURN which(\"x\", f())\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_one",
+            "FUNC once() AS Integer\n\
+             \x20 LET hs AS List OF RES Handle = [mkH()]\n\
+             \x20 RETURN which(\"x\", collections::reduce(hs, mkH(), pick))\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_empty_call_seed",
+            "FUNC once() AS Integer\n\
+             \x20 LET none AS List OF RES Handle = []\n\
+             \x20 RETURN which(\"x\", collections::reduce(none, mkH(), pick))\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_empty_bound_seed",
+            "FUNC once() AS Integer\n\
+             \x20 LET none AS List OF RES Handle = []\n\
+             \x20 RES seed AS Handle = mkH()\n\
+             \x20 LET n AS Integer = which(\"x\", collections::reduce(none, seed, pick))\n\
+             \x20 RETURN which(\"seed\", seed)\n\
+             END FUNC\n",
+        ),
+        (
+            "reduce_kept_accumulator",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES Handle = [mkH(), mkH(), mkH()]\n\
+             \x20 RES seed AS Handle = mkH()\n\
+             \x20 RETURN which(\"x\", collections::reduce(three, seed, keep))\n\
+             END FUNC\n",
+        ),
+    ] {
+        check(case, &format!("{MAKERS}{once}"), 1, 0);
+    }
+}
+
+/// bug-1331: a `reduce`/`reduceRight` whose reducer hands back a NEW resource
+/// supersedes the accumulator it was given; that accumulator is the reduce's to
+/// close (rule 5), once, when the next step replaces it. Before the fix each
+/// superseded one stayed open (a descriptor and its 112 B record per step). The
+/// cases also pin what the reduce must NOT close: the seed (the caller's), an
+/// adopted list element (the list's), and an accumulator a later step hands back
+/// again (`keep`, a fresh box over the same record). Concrete `RES fs::File`
+/// accumulators take the same path as a union's, and so does the accumulator a
+/// failing step leaves behind.
+#[test]
+fn bug_1331_reduce_closes_a_superseded_resource_accumulator() {
+    const MAKERS: &str = "FUNC mkH AS RES Handle\n\
+         \x20 RETURN openOne()\n\
+         END FUNC\n\
+         FUNC pick(acc AS Handle, h AS Handle) AS RES Handle\n\
+         \x20 RETURN mkH()\n\
+         END FUNC\n\
+         FUNC adopt(acc AS Handle, h AS Handle) AS RES Handle\n\
+         \x20 RETURN h\n\
+         END FUNC\n\
+         FUNC mix(acc AS Handle, k AS Integer) AS RES Handle\n\
+         \x20 IF k = 2 THEN\n\
+         \x20   RETURN mkH()\n\
+         \x20 END IF\n\
+         \x20 RETURN acc\n\
+         END FUNC\n\
+         FUNC failAt3(acc AS Handle, k AS Integer) AS RES Handle\n\
+         \x20 IF k = 3 THEN\n\
+         \x20   FAIL error(7, \"three\")\n\
+         \x20 END IF\n\
+         \x20 RETURN mkH()\n\
+         END FUNC\n\
+         FUNC pickF(acc AS fs::File, f AS fs::File) AS RES fs::File\n\
+         \x20 RETURN openOne()\n\
+         END FUNC\n";
+    for (case, once, per_iteration) in [
+        (
+            "reduce_fresh",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES Handle = [mkH(), mkH(), mkH()]\n\
+             \x20 RETURN which(\"x\", collections::reduce(three, mkH(), pick))\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_right_fresh",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES Handle = [mkH(), mkH(), mkH()]\n\
+             \x20 RETURN which(\"x\", collections::reduceRight(three, mkH(), pick))\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_fresh_bound_seed",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES Handle = [mkH(), mkH(), mkH()]\n\
+             \x20 RES seed AS Handle = mkH()\n\
+             \x20 LET n AS Integer = which(\"x\", collections::reduce(three, seed, pick))\n\
+             \x20 RETURN n + which(\"seed\", seed)\n\
+             END FUNC\n",
+            2,
+        ),
+        (
+            "reduce_adopts_elements",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES Handle = [mkH(), mkH(), mkH()]\n\
+             \x20 MUT n AS Integer = which(\"x\", collections::reduce(three, mkH(), adopt))\n\
+             \x20 FOR EACH h IN three\n\
+             \x20   n = n + which(\"h\", h)\n\
+             \x20 NEXT\n\
+             \x20 RETURN n\n\
+             END FUNC\n",
+            4,
+        ),
+        (
+            "reduce_keeps_a_produced_accumulator",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3, 2, 1]\n\
+             \x20 RETURN which(\"x\", collections::reduce(ks, mkH(), mix))\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_failing_step",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 RES r AS Handle = collections::reduce(ks, mkH(), failAt3) TRAP(e)\n\
+             \x20   IF e.code = 7 THEN\n\
+             \x20     RETURN 1\n\
+             \x20   END IF\n\
+             \x20   RETURN 1000\n\
+             \x20 END TRAP\n\
+             \x20 RETURN which(\"r\", r)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_file_fresh",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES fs::File = [openOne(), openOne(), openOne()]\n\
+             \x20 RES r AS fs::File = collections::reduce(three, openOne(), pickF)\n\
+             \x20 RETURN which(\"r\", r)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_right_file_fresh",
+            "FUNC once() AS Integer\n\
+             \x20 LET three AS List OF RES fs::File = [openOne(), openOne(), openOne()]\n\
+             \x20 RES r AS fs::File = collections::reduceRight(three, openOne(), pickF)\n\
+             \x20 RETURN which(\"r\", r)\n\
+             END FUNC\n",
+            1,
+        ),
+    ] {
+        check(case, &format!("{MAKERS}{once}"), per_iteration, 0);
+    }
+}
+
+/// bug-1350: rule 5 holds for an accumulator that only REACHES a resource. A
+/// reducer that hands back a new record (or list) supersedes the one it was
+/// given, and the resources the superseded one reaches that nobody took are the
+/// reduce's to close, once; the ones the new accumulator still reaches (`bump`'s
+/// `WITH acc { n := k }` keeps `acc.inner.h`) stay open. Before the fix every
+/// superseded aggregate's resources stayed open (224 B and two descriptors per
+/// call for `reduce_file_record`).
+#[test]
+fn bug_1350_reduce_closes_what_a_superseded_aggregate_accumulator_reaches() {
+    const MAKERS: &str = "TYPE FB\n\
+         \x20 f AS RES fs::File\n\
+         END TYPE\n\
+         FUNC mkH AS RES Handle\n\
+         \x20 RETURN openOne()\n\
+         END FUNC\n\
+         FUNC pickR(acc AS HB, k AS Integer) AS HB\n\
+         \x20 RETURN HB[mkH()]\n\
+         END FUNC\n\
+         FUNC pickF(acc AS FB, k AS Integer) AS FB\n\
+         \x20 RETURN FB[openOne()]\n\
+         END FUNC\n\
+         FUNC pickL(acc AS List OF RES Handle, k AS Integer) AS List OF RES Handle\n\
+         \x20 RETURN [mkH(), mkH()]\n\
+         END FUNC\n\
+         FUNC bump(acc AS Outer, k AS Integer) AS Outer\n\
+         \x20 IF k = 2 THEN\n\
+         \x20   RETURN Outer[k, HB[mkH()]]\n\
+         \x20 END IF\n\
+         \x20 RETURN WITH acc { n := k }\n\
+         END FUNC\n\
+         FUNC failAt3(acc AS HB, k AS Integer) AS HB\n\
+         \x20 IF k = 3 THEN\n\
+         \x20   FAIL error(7, \"three\")\n\
+         \x20 END IF\n\
+         \x20 RETURN HB[mkH()]\n\
+         END FUNC\n";
+    for (case, once, per_iteration) in [
+        (
+            "reduce_file_record",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS FB = collections::reduce(ks, FB[openOne()], pickF)\n\
+             \x20 RETURN which(\"b\", b.f)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_union_record",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS HB = collections::reduce(ks, HB[mkH()], pickR)\n\
+             \x20 RETURN which(\"b\", b.h)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_right_union_record",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS HB = collections::reduceRight(ks, HB[mkH()], pickR)\n\
+             \x20 RETURN which(\"b\", b.h)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_keeps_what_the_new_record_reaches",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3, 2, 1]\n\
+             \x20 LET o AS Outer = collections::reduce(ks, Outer[0, HB[mkH()]], bump)\n\
+             \x20 RETURN which(\"o\", o.inner.h)\n\
+             END FUNC\n",
+            1,
+        ),
+        (
+            "reduce_list_of_resources",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET xs AS List OF RES Handle = collections::reduce(ks, pickL([mkH()], 0), pickL)\n\
+             \x20 MUT n AS Integer = 0\n\
+             \x20 FOR EACH h IN xs\n\
+             \x20   n = n + which(\"h\", h)\n\
+             \x20 NEXT\n\
+             \x20 RETURN n\n\
+             END FUNC\n",
+            2,
+        ),
+        (
+            "reduce_record_failing_step",
+            "FUNC once() AS Integer\n\
+             \x20 LET ks AS List OF Integer = [1, 2, 3]\n\
+             \x20 LET b AS HB = collections::reduce(ks, HB[mkH()], failAt3) TRAP(e)\n\
+             \x20   IF e.code = 7 THEN\n\
+             \x20     RETURN 1\n\
+             \x20   END IF\n\
+             \x20   RETURN 1000\n\
+             \x20 END TRAP\n\
+             \x20 RETURN which(\"b\", b.h)\n\
+             END FUNC\n",
+            1,
+        ),
+    ] {
+        check(case, &format!("{MAKERS}{once}"), per_iteration, 0);
+    }
 }

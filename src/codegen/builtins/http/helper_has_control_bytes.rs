@@ -16,7 +16,7 @@ r#"' bug-262: TRUE if `s` carries any byte below 0x20 (in particular CR 0x0D / L
 ' silently truncated header.
 FUNC __http_hasControlBytes(s AS String) AS Boolean
   FOR EACH b IN strings::toBytes(s)
-    IF toInt(b) < 32 THEN
+    IF toInteger(b) < 32 THEN
       RETURN TRUE
     END IF
   NEXT

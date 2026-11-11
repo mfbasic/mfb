@@ -11,6 +11,7 @@ mod br_table;
 mod emitter_and_rvv;
 mod encoder;
 mod logical_immediates;
+mod register_classes;
 mod relax_edges;
 mod short_branches;
 

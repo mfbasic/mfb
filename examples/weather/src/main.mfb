@@ -246,7 +246,7 @@ END FUNC
 ' How far in the view is, written the way a map says it.
 FUNC zoomCaption(v AS View, size AS canvas::Size) AS String
   LET times AS Float = v.scale / fitScale(size)
-  RETURN "zoom " & toString(times, toByte(1)) & "x"
+  RETURN "zoom " & toString(times, 1) & "x"
 END FUNC
 
 ' The mode switch at the top right. Its icon names the active layer: three wind

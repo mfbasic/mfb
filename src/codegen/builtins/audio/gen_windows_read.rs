@@ -161,10 +161,9 @@ pub(crate) fn lower_read(
             abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFF),
             abi::compare_immediate(&v9, "0"),
             abi::branch_lt(&invalid),
-            abi::move_immediate(&v11, "Integer", TIMEOUT_CLAMP_MS),
-            abi::compare_registers(&v9, &v11),
-            abi::branch_le(&timeout_clamped),
-            abi::move_register(&v9, &v11),
+        ]);
+        ins.extend(clamp_timeout_to_c_int(v9, v11, &timeout_clamped));
+        ins.extend([
             abi::label(&timeout_clamped),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFF),
         ]);

@@ -118,7 +118,7 @@ FUNC test_dispatch_trap(run AS Integer, tests AS List OF BenchResult) AS List OF
     MUT acc AS Integer = 0
     FOR p = 0 TO passes - 1
       FOR EACH tok IN tokens
-        MUT v AS Integer = toInt(tok) TRAP(err)
+        MUT v AS Integer = toInteger(tok) TRAP(err)
           RECOVER 0 - 1
         END TRAP
         acc = acc + v

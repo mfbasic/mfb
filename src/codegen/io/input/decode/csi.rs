@@ -172,6 +172,9 @@ pub(super) fn emit_csi(d: &mut Dec, exits: &Exits) {
     d.at(&marker_done);
 
     let params = emit_parse_params(d, &base, &pe);
+    // bug-971: a parameter past its clamp is unreadable, so the sequence is an
+    // unrecognised one (`cons` is already the whole sequence).
+    d.bne(params.overflow, 0, &exits.skip);
     // Modifiers and event, from the second field.
     let mods = d.mods;
     emit_modifier_bits(d, &params.f10, &mods);
@@ -193,6 +196,8 @@ struct Params {
     text_count: VirtualRegister,
     /// A text code point was not a scalar value.
     text_bad: VirtualRegister,
+    /// A subfield went past [`CSI_PARAM_MAX`] (bug-971).
+    overflow: VirtualRegister,
 }
 
 /// Parse `buf[from..to)` as `;`-separated fields of `:`-separated decimals.
@@ -209,6 +214,7 @@ fn emit_parse_params(d: &mut Dec, from: impl Into<abi::Reg>, to: impl Into<abi::
         f20: d.r(),
         text_count: d.r(),
         text_bad: d.r(),
+        overflow: d.r(),
     };
     let text_full = d.r();
     for reg in [
@@ -222,6 +228,7 @@ fn emit_parse_params(d: &mut Dec, from: impl Into<abi::Reg>, to: impl Into<abi::
     }
     d.imm(&params.text_count, 0);
     d.imm(&params.text_bad, 0);
+    d.imm(params.overflow, 0);
     d.imm(&text_full, 0);
     let (fi, si, acc, has) = (d.r(), d.r(), d.r(), d.r());
     d.imm(&fi, 0);
@@ -250,10 +257,12 @@ fn emit_parse_params(d: &mut Dec, from: impl Into<abi::Reg>, to: impl Into<abi::
     d.push(abi::subtract_immediate(&dv, &c, 48));
     d.push(abi::add_registers(&acc, &acc, &dv));
     let clamped = d.label("pp_clamped");
-    d.imm(&cap, PARAM_MAX);
+    d.imm(cap, CSI_PARAM_MAX);
     d.push(abi::compare_registers(&acc, &cap));
     d.push(abi::branch_ls(&clamped));
+    // Held at the clamp so the next digit cannot wrap; the flag is the verdict.
     d.push(abi::move_register(&acc, &cap));
+    d.imm(params.overflow, 1);
     d.at(&clamped);
     d.imm(&has, 1);
     d.goto(&next);
@@ -463,6 +472,10 @@ fn emit_csi_final(d: &mut Dec, fin: impl Into<abi::Reg>, params: &Params, exits:
     d.push(abi::move_immediate(&t, "Integer", NONE));
     d.push(abi::compare_registers(&params.f00, &t));
     d.push(abi::branch_eq(&exits.skip));
+    // The key number names the key for `readKey`'s press/release pairing
+    // (bug-973); a named key's exit clears it.
+    let code = d.code;
+    d.push(abi::move_register(code, params.f00));
     let no_text = d.label("kitty_no_text");
     let text_token = d.label("kitty_text_token");
     d.beq(&params.text_count, 0, &no_text);
@@ -564,9 +577,10 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
     let cons = d.cons;
     let j = d.r();
     d.push(abi::add_immediate(&j, &p, 2));
-    let (value, has) = (d.r(), d.r());
+    let (value, has, overflow) = (d.r(), d.r(), d.r());
     d.imm(&value, 0);
     d.imm(&has, 0);
+    d.imm(overflow, 0);
     let top = d.label("ss3_top");
     let digits_done = d.label("ss3_digits_done");
     d.at(&top);
@@ -581,10 +595,11 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
     d.push(abi::subtract_immediate(&dv, &b, 48));
     d.push(abi::add_registers(&value, &value, &dv));
     let clamped = d.label("ss3_clamped");
-    d.imm(&cap, 1_000_000);
+    d.imm(cap, SS3_PARAM_MAX);
     d.push(abi::compare_registers(&value, &cap));
     d.push(abi::branch_ls(&clamped));
     d.push(abi::move_register(&value, &cap));
+    d.imm(overflow, 1);
     d.at(&clamped);
     d.imm(&has, 1);
     d.push(abi::add_immediate(&j, &j, 1));
@@ -618,6 +633,10 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
     d.push(abi::move_register(&parameter, &value));
     d.at(&mods_set);
     emit_modifier_bits(d, &parameter, &mods);
+    // bug-971: a modifier past its clamp names no key, so the final takes the
+    // unrecognised-final path below.
+    let unrecognised = d.label("ss3_unrecognised");
+    d.bne(overflow, 0, &unrecognised);
     d.lookup(&fin, &table_of(SS3_KEYS), &key, &exits.named);
     let rxvt = d.label("ss3_rxvt");
     d.lookup(&fin, &table_of(RXVT_ARROWS), &key, &rxvt);
@@ -629,6 +648,7 @@ pub(super) fn emit_ss3(d: &mut Dec, exits: &Exits) {
         .collect();
     d.lookup(&fin, &keypad_table, &g, &keypad);
     let other = d.label("ss3_other");
+    d.at(&unrecognised);
     d.blo(&fin, 0x40, &other);
     d.bhi(&fin, 0x7E, &other);
     d.goto(&exits.skip);

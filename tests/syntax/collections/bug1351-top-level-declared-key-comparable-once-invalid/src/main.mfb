@@ -1,0 +1,26 @@
+' bug-1351: a declared Set/Map type's comparability is judged once, by the
+' collection literal that initializes it (bug-832), at the top level exactly as
+' in a function: each line below reports TYPE_REQUIRES_COMPARABLE once. A
+' declaration whose initializer is not a literal of its type (`fromCall`) judges
+' the type itself, once.
+IMPORT io
+
+TYPE Box
+  xs AS List OF Integer
+END TYPE
+
+FUNC makeMap() AS Map OF Box TO Integer
+  RETURN Map OF Box TO Integer {}
+END FUNC
+
+LET top AS Map OF Box TO Integer = Map OF Box TO Integer {}
+LET topSet AS Set OF Box = Set OF Box {}
+LET fromCall AS Map OF Box TO Integer = makeMap()
+
+FUNC main AS Integer
+  LET loc AS Map OF Box TO Integer = Map OF Box TO Integer {}
+  LET locSet AS Set OF Box = Set OF Box {}
+  LET locCall AS Map OF Box TO Integer = makeMap()
+  io::print("x")
+  RETURN 0
+END FUNC

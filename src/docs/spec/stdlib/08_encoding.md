@@ -65,9 +65,15 @@ bytes that already back a `String`. Its inverse is the universal
   Base64) through the codec's alphabet. The alphabets are RFC 4648: Base32 §6
   (uppercase `A–Z 2–7`, `=` padding), Base64 §4 (`A–Za–z0–9+/`, `=` padding), and
   Base64url §5 (`-`/`_`, **no** padding). Decoding validates the alphabet, that
-  `=` appears only as a trailing run, the group length, and (Base64) that the
-  total input length is a multiple of 4. Base64url decoding accepts input with or
-  without padding.
+  `=` appears only as a trailing run, the group length, that the total input
+  length is a multiple of the group (4 for Base64, 8 for Base32), and that the
+  pad count is exactly the one the symbol count implies: `(4 - symbols mod 4) mod
+  4` for Base64, `(8 - symbols mod 8) mod 8` for Base32, so `"AAAA===="` or a
+  whole extra `========` group is `ErrInvalidFormat`. Discarded final bits are not
+  checked (`"AB=="` decodes to one zero byte).
+  [[src/codegen/builtins/encoding/func_base64_decode.rs:register]]
+  [[src/codegen/builtins/encoding/func_base32_decode.rs:register]] Base64url
+  decoding accepts input with or without padding.
 
 ## URL and HTML escaping
 

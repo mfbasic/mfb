@@ -2,6 +2,7 @@
 //! imports live in `builtins/tls/gen_macos/client/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::route_timeout;
 
 /// plan-76-B Phase 4: `tls::poll(sock[, timeoutMs]) AS Boolean` on macOS
 /// Network.framework, via the outstanding-receive model (Corrections
@@ -79,11 +80,9 @@ pub(crate) fn lower_tls_poll_macos(
         abi::store_u64(&v9, abi::stack_pointer(), CTX),
         // Reject a genuine negative timeout (the unbounded sentinel is allowed).
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-        abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_eq(&skip_neg),
-        abi::compare_immediate(&v9, "0"),
-        abi::branch_lt(&invalid),
+    ]);
+    ins.extend(route_timeout(v9, v10, &skip_neg, &invalid));
+    ins.extend([
         abi::label(&skip_neg),
         // Fast path: undelivered buffered plaintext already present → readable now.
         abi::load_u64(&v9, abi::stack_pointer(), CTX),

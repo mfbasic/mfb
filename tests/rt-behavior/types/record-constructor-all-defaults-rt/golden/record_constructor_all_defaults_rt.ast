@@ -1,0 +1,122 @@
+{
+  "project": "record_constructor_all_defaults_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 },
+    { "module": "json", "line": 6 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Point",
+      "line": 8,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 9 },
+      { "visibility": null, "name": "y", "type": "Integer", "line": 10 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Line",
+      "line": 13,
+      "fields": [
+      { "visibility": null, "name": "a", "type": "Point", "line": 14 },
+      { "visibility": null, "name": "b", "type": "Point", "line": 15 },
+      { "visibility": null, "name": "label", "type": "String", "line": 16 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "templateParams": ["T"],
+      "line": 19,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 20 },
+      { "visibility": null, "name": "n", "type": "Integer", "line": 21 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Circle",
+      "line": 24,
+      "fields": [
+      { "visibility": null, "name": "r", "type": "Integer", "line": 25 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Square",
+      "line": 28,
+      "fields": [
+      { "visibility": null, "name": "s", "type": "Integer", "line": 29 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Shape",
+      "line": 32,
+      "includes": [],
+      "variants": [
+      { "name": "Circle", "line": 33 },
+      { "name": "Square", "line": 34 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 37,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "p", "type": null, "value": { "kind": "constructor", "type": "Point", "arguments": [] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "x" }] }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "y" }] } }] }, "line": 39 },
+      { "kind": "binding", "mutable": false, "name": "l", "type": null, "value": { "kind": "constructor", "type": "Line", "arguments": [] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "l" }, "member": "a" }, "member": "x" }] }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "l" }, "member": "b" }, "member": "y" }] } }, "right": { "kind": "string", "value": "[" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "l" }, "member": "label" } }, "right": { "kind": "string", "value": "]" } }] }, "line": 41 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": "Box OF Integer", "value": { "kind": "constructor", "type": "Box", "arguments": [] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "v" }] }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "n" }] } }] }, "line": 43 },
+      { "kind": "binding", "mutable": false, "name": "sh", "type": "Shape", "value": { "kind": "constructor", "type": "Circle", "arguments": [] }, "line": 44 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "sh" },
+        "line": 45,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Circle", "binding": "c" },
+          "guard": null,
+          "line": 46,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "circle " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "r" }] } }] }, "line": 47 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Square", "binding": "q" },
+          "guard": null,
+          "line": 48,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "square" }] }, "line": 49 }
+          ]
+        }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "jn", "type": "json.Json", "value": { "kind": "constructor", "type": "json.JsonNull", "arguments": [] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "json.stringify", "arguments": [{ "kind": "identifier", "value": "jn" }] }] }, "line": 52 },
+      { "kind": "binding", "mutable": false, "name": "same", "type": null, "value": { "kind": "binary", "operator": "=", "left": { "kind": "constructor", "type": "Point", "arguments": [] }, "right": { "kind": "constructor", "type": "Point", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "0" } }, { "kind": "named", "name": "y", "value": { "kind": "number", "value": "0" } }] } }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "same" }] }] }, "line": 54 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 55 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -128,7 +128,7 @@ r#"FUNC __datetime_parseIso(value AS String) AS DateTime
     MUT frac AS Integer = 0
     MUT digits AS Integer = 0
     WHILE pos < n AND __datetime_isDigit(strings::mid(value, pos, 1)) AND digits < 9
-      frac = frac * 10 + toInt(strings::mid(value, pos, 1))
+      frac = frac * 10 + toInteger(strings::mid(value, pos, 1))
       digits = digits + 1
       pos = pos + 1
     END WHILE

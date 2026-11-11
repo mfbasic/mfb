@@ -37,6 +37,7 @@ use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::*;
 use crate::codegen::memory::arena::*;
 use crate::codegen::os::ffi::*;
+use crate::codegen::os::timeout::clamp_timeout_to_c_int;
 use std::collections::HashMap;
 
 use super::gen_common::*;
@@ -166,10 +167,6 @@ const DEVLIST_OFF: usize = 280; // the built list
 // plan-158-C: the least a render wait allows before declaring the stream stalled
 // (`emit_render_wait_timeout`); two buffer periods, when longer, win.
 const RENDER_WAIT_FLOOR_MS: &str = "200";
-
-// plan-73-B: the convention clamps a too-large `timeoutMs` to INT_MAX (the
-// deadline math takes a C `int`) rather than raising the old 24h cap.
-const TIMEOUT_CLAMP_MS: &str = "2147483647";
 
 // --- GUID / CLSID / IID data objects (Windows GUID byte order) --------------
 fn guid_symbol(name: &str) -> String {

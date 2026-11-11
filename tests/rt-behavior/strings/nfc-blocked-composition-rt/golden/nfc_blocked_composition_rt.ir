@@ -113,7 +113,7 @@
       "type": "Scalar",
       "iterable": { "kind": "call", "type": "List OF Scalar", "target": "strings.toScalars", "args": [{ "kind": "local", "name": "s" }] },
       "body": [
-      { "op": "assign", "line": 14, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "c" }] }] } } }
+      { "op": "assign", "line": 14, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "c" }] }] } } }
       ]
     },
     { "op": "return", "line": 16, "value": { "kind": "local", "name": "out" } }

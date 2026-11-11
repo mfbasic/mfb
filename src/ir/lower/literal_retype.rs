@@ -1,22 +1,23 @@
 //! Literal coercion at a GENERIC built-in parameter.
 //!
-//! An unsuffixed numeric literal adopts the type of the slot it is written in
-//! (`mfb spec architecture type-inference`, "Literal Coercion"): `LET b AS Byte
-//! = 7`, a user `FUNC` taking `Byte`, and an element of a typed `List OF Byte`
-//! literal all take `7` as a `Byte`. At a generic built-in parameter the slot's
-//! type is only known once the registry's overload selection has unified the
-//! call — and that selection sees the literal as its intrinsic `Integer` (or
-//! `Float`), so `collections::append(bytes, 7)` pinned `T := Byte` from the list
-//! and then rejected the `Integer` item. This module is the retry both the shape
-//! pass (validation) and lowering (expected type and result type) run when that
-//! exact-typed selection fails: re-type literal arguments toward the types a
-//! literal can coerce to and ask the registry again.
+//! An unsuffixed numeric literal adopts the `Fixed` or `Money` type of the slot
+//! it is written in (`mfb spec architecture type-inference`, "Literal
+//! Coercion"): `LET f AS Fixed = 7`, a user `FUNC` taking `Money`, and an
+//! element of a typed `List OF Fixed` literal all take `7` as that type. At a
+//! generic built-in parameter the slot's type is only known once the registry's
+//! overload selection has unified the call — and that selection sees the literal
+//! as its intrinsic `Integer` (or `Float`), so `collections::append(fixeds, 7)`
+//! pinned `T := Fixed` from the list and then rejected the `Integer` item. This
+//! module is the retry both the shape pass (validation) and lowering (expected
+//! type and result type) run when that exact-typed selection fails: re-type
+//! literal arguments toward the types a literal can coerce to and ask the
+//! registry again. `Byte` is never one: a Byte literal is written `7b`.
 
 use super::*;
 
 /// Most literal positions one call may re-type: every combination of their
 /// candidates is tried, so the bound keeps the retry's worst case small
-/// (4^6 selections) on a call that is already failing.
+/// (3^6 selections) on a call that is already failing.
 const MAX_RETYPED_POSITIONS: usize = 6;
 
 /// The digits of a numeric literal written plainly or negated.
@@ -35,26 +36,18 @@ fn literal_number(expression: &HirExpression) -> Option<&str> {
 
 /// The types a numeric literal spelled `text` may be re-typed to, in trial
 /// order. These are the slot types of `expression_compatible`'s literal arms.
-/// `Byte` is offered for any integer literal, in range or not: selection only
-/// decides the slot, and the range is then judged against that slot by the
-/// caller — so `append(bytes, 300)` is the argument mismatch a built-in's
-/// monomorphic Byte parameter gives (`toString(1.5, 300)`), and an out-of-range
-/// element of `append(bytes, [4, 256])` lowers against `Byte` and reports the
-/// Byte overflow a typed list literal reports. A suffixed literal keeps its type,
-/// except that an `f`-suffixed one converts into a Fixed slot (never Money,
-/// bug-820).
+/// A suffixed literal keeps its type, except that an `f`-suffixed one converts
+/// into a Fixed slot (never Money, bug-820).
 fn number_candidates(text: &str) -> Vec<ParameterType> {
     match crate::numeric::classify_literal(text).1 {
         crate::numeric::LiteralType::Integer => {
-            vec![
-                ParameterType::Byte,
-                ParameterType::Fixed,
-                ParameterType::Money,
-            ]
+            vec![ParameterType::Fixed, ParameterType::Money]
         }
         crate::numeric::LiteralType::Float if text.ends_with('f') => vec![ParameterType::Fixed],
         crate::numeric::LiteralType::Float => vec![ParameterType::Fixed, ParameterType::Money],
-        crate::numeric::LiteralType::Fixed | crate::numeric::LiteralType::Money => Vec::new(),
+        crate::numeric::LiteralType::Fixed
+        | crate::numeric::LiteralType::Money
+        | crate::numeric::LiteralType::Byte => Vec::new(),
     }
 }
 
@@ -105,7 +98,7 @@ fn literal_candidates(expression: &HirExpression) -> Vec<ParameterType> {
 /// then at each candidate, positions varying odometer-style; the first
 /// combination that selects wins. Selection is strict — the shape pass's
 /// validation rule — and the caller still checks each re-typed literal against
-/// its slot (`expression_compatible`: the Byte range, the Money suffix rule).
+/// its slot (`expression_compatible`: the Money suffix rule).
 pub(crate) fn literal_retyped_argument_types(
     canonical_callee: &str,
     arg_types: &[ParameterType],

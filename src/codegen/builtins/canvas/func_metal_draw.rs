@@ -173,18 +173,18 @@ pub(crate) fn lower_metal_draw_scene(
     })
 }
 
-/// `canvas::vulkanDrawScene(surface, width, height, geometry, offsets) AS Nothing`.
+/// `canvas::vulkanDrawScene(surface, width, height, geometry, offsets) AS Boolean`.
 ///
 /// The Vulkan twin of `metalDrawScene`, and the same contract: it writes **through**
 /// the surface argument rather than returning a new collection, because the buffer
 /// comes straight from `canvas::newSurface` inside `__canvas_renderVulkan` and is
-/// aliased by nothing.
+/// aliased by nothing; and FALSE is "not drawn" (bug-1086) — an entry point was
+/// missing, or a submit or wait reported an error — so the caller declines the frame.
 ///
 /// Unlike the Metal one this needs no platform seam: Vulkan is plain C reached
 /// through `dlopen`, so the whole emitter is target-neutral and lives in
-/// `runtime/canvas/vulkan/`. On a target with no Vulkan path it emits nothing and
-/// the call is a no-op — unreachable anyway, since the renderer branch gates on
-/// `canvas::vulkanReady`.
+/// `runtime/canvas/vulkan/`. On a target with no Vulkan path it answers FALSE —
+/// unreachable anyway, since the renderer branch gates on `canvas::vulkanReady`.
 pub(crate) fn lower_vulkan_draw_scene(
     builder: &mut CodeBuilder,
     args: &[ValueResult],
@@ -325,7 +325,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         internal_only: true,
         implementations: vec![Implementation {
             params: scene_params(),
-            return_type: ParameterType::Nothing,
+            return_type: ParameterType::Boolean,
             errors: vec![],
             body: Body::abi_function(lower_vulkan_draw_scene),
         }],

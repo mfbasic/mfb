@@ -409,7 +409,7 @@ and a `Float` local store/load (`str d`/`ldr d`) all stay in the FP
 domain with no `fmov`-to-GPR shuttle and no stack traffic as integer bits. A GPR
 copy is materialized **lazily**, through a single choke point, only at the
 consumers that genuinely need the raw bits: integer/bitwise reinterpretation,
-`toString`/print formatting, `toInt`/`toByte`/`toFixed` conversion, map-key
+`toString`/print formatting, `toInteger`/`toByte`/`toFixed` conversion, map-key
 hashing, comparison spill, collection/record/closure-env element stores, call
 arguments and returns (the `Float` arg/return ABI still travels in a GPR), and
 thread marshalling. Storing a `d`-native float writes the same 8 bytes a `str x`
@@ -512,7 +512,7 @@ of a spilled value is then scheduled as a one-instruction interval that must
 also get a register; when none is free, the lowest-priority value busy at that
 instruction and not named by it spills to make room. At `-O0` a value holds its
 register over its whole span and the value being colored always spills.
-[[src/codegen/engine/regalloc/linear_scan.rs:SpillCosts]] [[src/codegen/engine/regalloc/analysis.rs:Liveness]]
+[[src/codegen/engine/regalloc/spill_costs.rs:SpillCosts]] [[src/codegen/engine/regalloc/analysis.rs:Liveness]]
 A spilled value is reloaded into a free scratch register
 at each use; when every allocatable register is live there, the allocator
 **evicts** one the instruction does not name — saving it to an evict slot before
@@ -523,7 +523,7 @@ covers only the fall-through edge, so the taken edge is split: the branch is
 retargeted to a fresh label that restores the victim and jumps to the original
 target. No flag-reading branch has a register operand, so no other target ever
 evicts around a terminator.[[src/codegen/engine/regalloc/linear_scan.rs:run]]
-[[src/codegen/engine/regalloc/linear_scan.rs:fresh_label]]
+[[src/codegen/engine/regalloc/evict_edges.rs:fresh_label]]
 
 A call and a `ret` name no argument or result operand, so an argument register
 looks free between its setup and the call. A target whose register model sets

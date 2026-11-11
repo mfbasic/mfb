@@ -18,7 +18,7 @@ FUNC signOfZero(z AS Float) AS Float
 END FUNC
 
 FUNC main AS Integer
-  LET p AS Byte = 4
+  LET p AS Integer = 4
   LET pz AS Float = 0.0
   LET nz AS Float = 0.0 * (0.0 - 1.0)   ' a genuine -0.0
 

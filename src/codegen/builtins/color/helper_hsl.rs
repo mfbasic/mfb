@@ -26,11 +26,11 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __color_channelFraction(channel AS Byte) AS Float
-  RETURN toFloat(toInt(channel)) / 255.0
+  RETURN toFloat(toInteger(channel)) / 255.0
 END FUNC
 
 FUNC __color_fractionChannel(value AS Float) AS Byte
-  RETURN __color_clampByte(toInt(value * 255.0 + 0.5))
+  RETURN __color_clampByte(toInteger(value * 255.0 + 0.5))
 END FUNC
 
 FUNC __color_wrapHue(hue AS Float) AS Float

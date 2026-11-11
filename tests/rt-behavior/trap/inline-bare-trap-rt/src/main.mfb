@@ -8,7 +8,7 @@ IMPORT io
 FUNC report(label AS String, s AS String) AS Nothing
   ' bare-expression-statement inline trap: the trapped call's value is discarded,
   ' the handler RECOVERs a sentinel so the statement still succeeds.
-  toInt(s) TRAP
+  toInteger(s) TRAP
     RECOVER -1
   END TRAP
   io::print(label & " expr-stmt ok")
@@ -16,25 +16,25 @@ END FUNC
 
 FUNC main() AS Integer
   ' LET binding
-  LET a AS Integer = toInt("bad") TRAP
+  LET a AS Integer = toInteger("bad") TRAP
     RECOVER -1
   END TRAP
   io::print("let=" & toString(a))
 
   ' MUT binding
-  MUT b AS Integer = toInt("nope") TRAP
+  MUT b AS Integer = toInteger("nope") TRAP
     RECOVER -2
   END TRAP
   io::print("mut=" & toString(b))
 
   ' plain assignment
-  b = toInt("still bad") TRAP
+  b = toInteger("still bad") TRAP
     RECOVER -3
   END TRAP
   io::print("assign=" & toString(b))
 
   ' the same forms succeed when the call succeeds (handler skipped)
-  LET c AS Integer = toInt("42") TRAP
+  LET c AS Integer = toInteger("42") TRAP
     RECOVER -9
   END TRAP
   io::print("ok=" & toString(c))

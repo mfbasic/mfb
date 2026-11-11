@@ -50,10 +50,10 @@ fn overloads_get_their_own_fallibility_verdict() {
     assert!(at(7).fallible, "main calls the fallible overload");
 }
 
-/// bug-679: `toInt(<enum>)` is the ordinal the value already holds and cannot
-/// fail (plan-140-B), so a function whose only `toInt` is over an enum is
+/// bug-679: `toInteger(<enum>)` is the ordinal the value already holds and cannot
+/// fail (plan-140-B), so a function whose only `toInteger` is over an enum is
 /// total and must not be reported — nor must its callers, which is where the
-/// over-reporting actually hurt (one `toInt(f)` marked 29 further functions).
+/// over-reporting actually hurt (one `toInteger(f)` marked 29 further functions).
 /// `toString(<enum>)` was total then too; since the owner's 2026-10-04
 /// decision every `toString` overload is fallible (it builds a `String` and
 /// can raise `ErrOutOfMemory` — bug-811), so the two halves no longer agree.
@@ -64,20 +64,20 @@ fn toint_over_an_enum_is_not_fallible() {
         "  Red, Green, Blue\n",
         "END ENUM\n",
         "FUNC ordinalOf(c AS Color) AS Integer\n",
-        "  RETURN toInt(c)\n",
+        "  RETURN toInteger(c)\n",
         "END FUNC\n",
         "FUNC nameOf(c AS Color) AS String\n",
         "  RETURN toString(c)\n",
         "END FUNC\n",
         "FUNC literalOrdinal() AS Integer\n",
-        "  RETURN toInt(Color.Blue)\n",
+        "  RETURN toInteger(Color.Blue)\n",
         "END FUNC\n",
         "FUNC viaLet(c AS Color) AS Integer\n",
         "  LET held AS Color = c\n",
-        "  RETURN toInt(held)\n",
+        "  RETURN toInteger(held)\n",
         "END FUNC\n",
         "FUNC parseIt(s AS String) AS Integer\n",
-        "  RETURN toInt(s)\n",
+        "  RETURN toInteger(s)\n",
         "END FUNC\n",
         "FUNC caller(c AS Color) AS Integer\n",
         "  RETURN ordinalOf(c) + 1\n",
@@ -89,20 +89,29 @@ fn toint_over_an_enum_is_not_fallible() {
             .find(|entry| entry.line == line)
             .unwrap_or_else(|| panic!("no function declared at line {line}"))
     };
-    assert!(!at(4).fallible, "toInt of an enum parameter cannot fail");
+    assert!(
+        !at(4).fallible,
+        "toInteger of an enum parameter cannot fail"
+    );
     assert!(
         at(7).fallible,
         "toString of an enum builds a String and can raise ErrOutOfMemory"
     );
     assert!(
         !at(10).fallible,
-        "toInt of an enum member literal cannot fail"
+        "toInteger of an enum member literal cannot fail"
     );
-    assert!(!at(13).fallible, "toInt of an enum-typed LET cannot fail");
+    assert!(
+        !at(13).fallible,
+        "toInteger of an enum-typed LET cannot fail"
+    );
     // The non-goal half: every other overload really can fail, and a caller of
     // one stays fallible. Marking the name infallible outright would delete the
     // only guard between a bad parse and a dead process.
-    assert!(at(17).fallible, "toInt of a String can fail on a bad parse");
+    assert!(
+        at(17).fallible,
+        "toInteger of a String can fail on a bad parse"
+    );
     // The transitive half — the actual blast radius of the over-report.
     assert!(!at(20).fallible, "a caller of a total function is total");
 }

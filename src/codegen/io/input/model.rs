@@ -43,6 +43,8 @@ pub(crate) struct Token {
     pub(crate) mods: u64,
     pub(crate) grapheme: Vec<u8>,
     pub(crate) text: Text,
+    /// A Unicode key from a kitty `CSI … u`: its key number; else 0 (bug-973).
+    pub(crate) code: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +58,7 @@ pub(crate) enum Outcome {
     Skip(usize),
 }
 
-use super::{CSI_PARAM_CAP, GRAPHEME_CAP};
+use super::{CSI_PARAM_CAP, CSI_PARAM_MAX, GRAPHEME_CAP, SS3_PARAM_MAX};
 
 fn event_default(flags: u64) -> KeyEvent {
     if flags & EVENTS != 0 {
@@ -79,6 +81,7 @@ fn named(consumed: usize, key: KeyName, event: KeyEvent, mods: u64) -> Token {
         } else {
             Text::None
         },
+        code: 0,
     }
 }
 
@@ -101,6 +104,7 @@ fn unicode(consumed: usize, grapheme: Vec<u8>, event: KeyEvent, mods: u64) -> To
         mods,
         grapheme,
         text,
+        code: 0,
     }
 }
 
@@ -248,9 +252,19 @@ fn alt_introducer(buf: &[u8]) -> Outcome {
     Outcome::Token(unicode(2, vec![buf[1]], KeyEvent::NotSupported, MOD_ALT))
 }
 
+/// The value of a run of decimal digits, or `None` once it passes `max`
+/// (bug-971: a parameter past its clamp is not a value the decoder can read).
+fn decimal(digits: &[u8], max: u64) -> Option<u64> {
+    digits.iter().try_fold(0u64, |acc, d| {
+        let value = (acc * 10 + u64::from(d - b'0')).min(max + 1);
+        (value <= max).then_some(value)
+    })
+}
+
 /// The parsed parameters of a CSI: `;`-separated fields of `:`-separated
-/// decimal subfields, each `None` when empty.
-fn parse_params(params: &[u8]) -> Vec<Vec<Option<u64>>> {
+/// decimal subfields, each `None` when empty. `None` for the whole when a
+/// subfield is past [`CSI_PARAM_MAX`].
+fn parse_params(params: &[u8]) -> Option<Vec<Vec<Option<u64>>>> {
     params
         .split(|b| *b == b';')
         .map(|field| {
@@ -258,11 +272,9 @@ fn parse_params(params: &[u8]) -> Vec<Vec<Option<u64>>> {
                 .split(|b| *b == b':')
                 .map(|sub| {
                     if sub.is_empty() {
-                        None
+                        Some(None)
                     } else {
-                        Some(sub.iter().fold(0u64, |acc, d| {
-                            (acc * 10 + u64::from(d - b'0')).min(1_000_000_000)
-                        }))
+                        decimal(sub, CSI_PARAM_MAX).map(Some)
                     }
                 })
                 .collect()
@@ -332,7 +344,9 @@ fn csi(buf: &[u8], flags: u64) -> Outcome {
         // mouse decoder did not claim. Nothing a program types.
         return Outcome::Skip(consumed);
     }
-    let params = parse_params(raw);
+    let Some(params) = parse_params(raw) else {
+        return Outcome::Skip(consumed);
+    };
     let mods = modifier_bits(field(&params, 1, 0).unwrap_or(1));
     let Ok(event) = event_of(&params, flags) else {
         return Outcome::Skip(consumed);
@@ -374,7 +388,12 @@ fn csi(buf: &[u8], flags: u64) -> Outcome {
                 .get(2)
                 .map(|f| f.iter().flatten().copied().collect())
                 .unwrap_or_default();
-            kitty_token(consumed, code, shifted, &text, event, mods)
+            match kitty_token(consumed, code, shifted, &text, event, mods) {
+                Outcome::Token(token) if token.key == KeyName::Unicode => {
+                    Outcome::Token(Token { code, ..token })
+                }
+                other => other,
+            }
         }
         _ => Outcome::Skip(consumed),
     }
@@ -472,22 +491,22 @@ fn ss3(buf: &[u8], flags: u64) -> Outcome {
     let fin = buf[j];
     let consumed = j + 1;
     let digits = &buf[2..j];
+    // A modifier past its clamp: not a key this final names (bug-971), so the
+    // sequence takes the unrecognised-final path below.
+    let parameter = decimal(digits, SS3_PARAM_MAX);
     let mods = if digits.is_empty() {
         0
     } else {
-        modifier_bits(
-            digits
-                .iter()
-                .fold(0u64, |a, d| (a * 10 + u64::from(d - b'0')).min(1_000_000)),
-        )
+        modifier_bits(parameter.unwrap_or(1))
     };
-    if let Some((_, key)) = SS3_KEYS.iter().find(|(c, _)| *c == fin) {
+    let known = parameter.is_some();
+    if let Some((_, key)) = SS3_KEYS.iter().find(|(c, _)| known && *c == fin) {
         return Outcome::Token(named(consumed, *key, KeyEvent::NotSupported, mods));
     }
-    if let Some((_, key)) = RXVT_ARROWS.iter().find(|(c, _)| *c == fin) {
+    if let Some((_, key)) = RXVT_ARROWS.iter().find(|(c, _)| known && *c == fin) {
         return Outcome::Token(named(consumed, *key, KeyEvent::NotSupported, MOD_CTRL));
     }
-    if let Some((_, b)) = SS3_KEYPAD_TEXT.iter().find(|(c, _)| *c == fin) {
+    if let Some((_, b)) = SS3_KEYPAD_TEXT.iter().find(|(c, _)| known && *c == fin) {
         return Outcome::Token(unicode(consumed, vec![*b], KeyEvent::NotSupported, mods));
     }
     if (0x40..=0x7E).contains(&fin) {

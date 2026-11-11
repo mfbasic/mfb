@@ -74,15 +74,15 @@ FUNC unknownZone(name AS String) AS Error
 END FUNC
 
 PRIVATE FUNC transitionTime(record AS String) AS Integer
-  RETURN toInt(collections::get(strings::split(record, ","), 0))
+  RETURN toInteger(collections::get(strings::split(record, ","), 0))
 END FUNC
 
 PRIVATE FUNC transitionType(record AS String) AS Integer
-  RETURN toInt(collections::get(strings::split(record, ","), 1))
+  RETURN toInteger(collections::get(strings::split(record, ","), 1))
 END FUNC
 
 ' Time type `index` of a `utoff,isdst,abbr;...` list.
 PRIVATE FUNC typeAt(types AS String, index AS Integer) AS LocalType
   LET parts AS List OF String = strings::split(collections::get(strings::split(types, ";"), index), ",")
-  RETURN LocalType[toInt(collections::get(parts, 0)), collections::get(parts, 1) = "1", collections::get(parts, 2)]
+  RETURN LocalType[toInteger(collections::get(parts, 0)), collections::get(parts, 1) = "1", collections::get(parts, 2)]
 END FUNC

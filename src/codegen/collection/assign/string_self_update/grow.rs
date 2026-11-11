@@ -301,7 +301,7 @@ impl CodeBuilder<'_> {
                     measure.total_slot,
                 ));
                 self.emit(abi::store_u64(&total, abi::stack_pointer(), newlen_slot));
-                Ok(GrowWrite::Repeat { times_slot })
+                Ok(GrowWrite::Repeat)
             }
         }
     }
@@ -502,36 +502,27 @@ impl CodeBuilder<'_> {
                     // far end, so the copy never overwrites a byte it has yet to
                     // read; then the pads go at the front.
                     self.emit_string_move_right(&block, &len, &newlen);
-                    self.emit(abi::add_immediate(&dst, &block, 8));
+                    self.emit(abi::add_immediate(dst, block, 8));
                 }
                 self.emit_pad_copies(&dst, *pad_slot, *pad_len_slot, *pad_count_slot);
             }
-            (GrowKind::Repeat, GrowWrite::Repeat { times_slot }) => {
-                // The block already holds copy 1; write copies 2..times after it,
-                // each from the fixed prefix `[8, 8 + len)`.
+            (GrowKind::Repeat, GrowWrite::Repeat) => {
+                // The block already holds copy 1; fill out to the new length by
+                // doubling it (bug-1005: bounded by the bytes written, not by the
+                // count, so an empty string loops zero times).
                 let block = self.temporary_vreg();
-                let len = self.temporary_vreg();
-                let times = self.temporary_vreg();
-                let dst = self.temporary_vreg();
-                let src = self.temporary_vreg();
-                let count = self.temporary_vreg();
-                let outer = self.label("inplace_str_repeat_outer");
-                let outer_done = self.label("inplace_str_repeat_done");
-                self.emit(abi::load_u64(&block, abi::stack_pointer(), block_slot));
-                self.emit(abi::load_u64(&len, &block, 0));
-                self.emit(abi::load_u64(&times, abi::stack_pointer(), *times_slot));
-                self.emit(abi::add_immediate(&dst, &block, 8));
-                self.emit(abi::add_registers(&dst, &dst, &len));
-                self.emit(abi::label(&outer));
-                self.emit(abi::compare_immediate(&times, "1"));
-                self.emit(abi::branch_le(&outer_done));
-                self.emit(abi::load_u64(&block, abi::stack_pointer(), block_slot));
-                self.emit(abi::add_immediate(&src, &block, 8));
-                self.emit(abi::move_register(&count, &len));
-                self.emit_copy_bytes(&dst, &src, &count, "inplace_str_repeat_copy");
-                self.emit(abi::subtract_immediate(&times, &times, 1));
-                self.emit(abi::branch(&outer));
-                self.emit(abi::label(&outer_done));
+                let written = self.temporary_vreg();
+                let newlen = self.temporary_vreg();
+                self.emit(abi::load_u64(block, abi::stack_pointer(), block_slot));
+                self.emit(abi::load_u64(written, block, 0));
+                self.emit(abi::load_u64(newlen, abi::stack_pointer(), newlen_slot));
+                crate::codegen::builtins::strings::func_repeat::emit_repeat_fill(
+                    self,
+                    block_slot,
+                    &written,
+                    &newlen,
+                    "inplace_str_repeat",
+                );
             }
             (
                 GrowKind::AppResourcePath,

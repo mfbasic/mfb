@@ -165,6 +165,27 @@ pub(crate) fn build(
     blocks: &[Block],
     models: &(ClassModel, ClassModel),
 ) -> Ssa {
+    build_tracking(instructions, blocks, models, &|_| true)
+}
+
+/// [`build`] over only the variables `tracked` accepts: an untracked variable
+/// has no values, phis or facts (`value_of_use` is `None` for it), exactly as if
+/// its operands named no register. A tracked variable's values, phis and uses
+/// are the ones [`build`] gives it — phi placement, renaming and the reaching
+/// value of a use are decided per variable — under different value ids.
+///
+/// bug-1280: a row that asks about a few variables need not pay for every
+/// variable's phis. A variable live across the whole function, such as a
+/// promoted frame slot, gets a phi at nearly every join, so the full overlay of
+/// a function with many of them is `variables × joins`: logical-immediate
+/// combining (Level 1, which asks only about masks and their copies) took 589 s
+/// and most of a 1.8 GB peak on one `main` of 176,000 instructions.
+pub(crate) fn build_tracking(
+    instructions: &[CodeInstruction],
+    blocks: &[Block],
+    models: &(ClassModel, ClassModel),
+    tracked: &dyn Fn(Var) -> bool,
+) -> Ssa {
     let empty = Ssa {
         values: Vec::new(),
         use_value: Vec::new(),
@@ -188,12 +209,16 @@ pub(crate) fn build(
             let eff = effect(instruction, model);
             for used in eff.uses {
                 if let RegRef::VReg(id) = used {
-                    inst_uses[i].push((model.is_fp, id));
+                    if tracked((model.is_fp, id)) {
+                        inst_uses[i].push((model.is_fp, id));
+                    }
                 }
             }
             for def in eff.defs {
                 if let RegRef::VReg(id) = def {
-                    inst_defs[i].push((model.is_fp, id));
+                    if tracked((model.is_fp, id)) {
+                        inst_defs[i].push((model.is_fp, id));
+                    }
                 }
             }
         }
@@ -316,7 +341,9 @@ pub(crate) fn build(
     // phi set — conservative in the right direction.
     for instruction in instructions {
         if let Some((_, src, _)) = copy_parts(instruction, models) {
-            needs_phis.entry(src).or_default();
+            if tracked(src) {
+                needs_phis.entry(src).or_default();
+            }
         }
     }
     for &b in &order {
@@ -591,6 +618,71 @@ mod tests {
             .collect();
         sources.sort_unstable();
         assert_eq!(sources, vec![1, 4]);
+    }
+
+    /// bug-1280: an overlay tracking only `%v1` gives `%v1` the same value graph
+    /// as the full one (a phi at the join of the two arm definitions), and the
+    /// untracked `%v2`, live across the same join, no facts at all.
+    #[test]
+    fn a_tracked_overlay_keeps_its_variables_values_and_drops_the_rest() {
+        let stream = vec![
+            /* 0 */ ci("b.eq", &[("target", "else")]),
+            /* 1 */
+            ci(
+                "mov_imm",
+                &[("dst", "%v1"), ("type", "Integer"), ("value", "1")],
+            ),
+            /* 2 */
+            ci(
+                "mov_imm",
+                &[("dst", "%v2"), ("type", "Integer"), ("value", "1")],
+            ),
+            /* 3 */ ci("b", &[("target", "join")]),
+            /* 4 */ ci("label", &[("name", "else")]),
+            /* 5 */
+            ci(
+                "mov_imm",
+                &[("dst", "%v1"), ("type", "Integer"), ("value", "2")],
+            ),
+            /* 6 */
+            ci(
+                "mov_imm",
+                &[("dst", "%v2"), ("type", "Integer"), ("value", "2")],
+            ),
+            /* 7 */ ci("label", &[("name", "join")]),
+            /* 8 */ ci("add", &[("dst", "%v3"), ("lhs", "%v1"), ("rhs", "%v2")]),
+            /* 9 */ ci("ret", &[]),
+        ];
+        let models = regalloc::class_models(&crate::arch::aarch64::regmodel::Aarch64RegisterModel);
+        let blocks = build_cfg(&stream);
+        let full = build(&stream, &blocks, &models);
+        let tracked = build_tracking(&stream, &blocks, &models, &|var| var == v(1));
+        let arms = |ssa: &Ssa| -> Vec<usize> {
+            let value = ssa.value_of_use(8, v(1)).expect("tracked use");
+            let ValueDef::Phi { args, .. } = &ssa.values[value] else {
+                panic!("the join use resolves to a phi");
+            };
+            let mut defs: Vec<usize> = args
+                .iter()
+                .map(|&(_, arg)| match ssa.values[arg] {
+                    ValueDef::Inst(at) => at,
+                    _ => panic!("phi args are the arm definitions"),
+                })
+                .collect();
+            defs.sort_unstable();
+            defs
+        };
+        assert_eq!(arms(&full), vec![1, 5]);
+        assert_eq!(arms(&tracked), arms(&full));
+        assert!(full.value_of_use(8, v(2)).is_some());
+        assert_eq!(tracked.value_of_use(8, v(2)), None);
+        let phis = |ssa: &Ssa| {
+            ssa.values
+                .iter()
+                .filter(|value| matches!(value, ValueDef::Phi { .. }))
+                .count()
+        };
+        assert_eq!((phis(&full), phis(&tracked)), (2, 1));
     }
 
     /// A use with no definition anywhere resolves to `Entry`, not to a panic

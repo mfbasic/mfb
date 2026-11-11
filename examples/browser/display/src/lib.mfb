@@ -455,7 +455,7 @@ FUNC buildRow(rowText AS String, spans AS List OF RowSpan) AS AttributedString
     IF s1 >= s0 THEN
       IF sp.bold THEN a = astrings::addAttribute(a, s0, s1, astrings::bold())
       IF sp.underline THEN a = astrings::addAttribute(a, s0, s1, astrings::underline())
-      IF sp.color >= 0 THEN a = astrings::addAttribute(a, s0, s1, astrings::foreground(color::rgb(toInt(redOf(sp.color)), toInt(greenOf(sp.color)), toInt(blueOf(sp.color)))))
+      IF sp.color >= 0 THEN a = astrings::addAttribute(a, s0, s1, astrings::foreground(color::rgb(toInteger(redOf(sp.color)), toInteger(greenOf(sp.color)), toInteger(blueOf(sp.color)))))
     END IF
   NEXT
   RETURN a

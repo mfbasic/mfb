@@ -53,7 +53,7 @@
         "iterable": { "kind": "identifier", "value": "data" },
         "line": 17,
         "body": [
-        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "identifier", "value": "b" }] } }, "line": 18 }
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "b" }] } }, "line": 18 }
         ]
       },
       { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 20 }

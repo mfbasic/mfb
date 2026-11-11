@@ -57,7 +57,7 @@ PRIVATE LET OFF_PREFIX AS Integer = 345
 ' Whether every byte of a block is zero, which is how tar marks its end.
 FUNC isZeroBlock(block AS List OF Byte) AS Boolean
   FOR EACH b IN block
-    IF toInt(b) <> 0 THEN
+    IF toInteger(b) <> 0 THEN
       RETURN FALSE
     END IF
   NEXT
@@ -75,7 +75,7 @@ FUNC verifyChecksum(block AS List OF Byte, offset AS Integer) AS Nothing
   MUT unsignedSum AS Integer = 0
   MUT signedSum AS Integer = 0
   FOR i = 0 TO BLOCK - 1
-    MUT value AS Integer = toInt(collections::get(block, i))
+    MUT value AS Integer = toInteger(collections::get(block, i))
     IF i >= OFF_CHKSUM AND i < OFF_CHKSUM + 8 THEN
       value = 32
     END IF
@@ -95,7 +95,7 @@ END FUNC
 ' negative only when the field is base-256 with the negative marker; callers
 ' that cannot use a negative value pass it through `requireNonNegative`.
 FUNC readNumber(block AS List OF Byte, at AS Integer, width AS Integer, field AS String) AS Integer
-  LET first AS Integer = toInt(collections::get(block, at))
+  LET first AS Integer = toInteger(collections::get(block, at))
   IF first >= 128 THEN
     RETURN readBase256(block, at, width, field)
   END IF
@@ -115,14 +115,14 @@ END FUNC
 ' whole field. For a negative value the magnitude is the one's complement of the
 ' remaining bytes, plus one.
 PRIVATE FUNC readBase256(block AS List OF Byte, at AS Integer, width AS Integer, field AS String) AS Integer
-  LET marker AS Integer = toInt(collections::get(block, at))
+  LET marker AS Integer = toInteger(collections::get(block, at))
   IF marker <> 128 AND marker <> 255 THEN
     FAIL error(errorCode::ErrInvalidFormat, "tar: " & field & " is not a valid base-256 number")
   END IF
   LET negative AS Boolean = marker = 255
   MUT value AS Integer = 0
   FOR i = 1 TO width - 1
-    LET b AS Integer = toInt(collections::get(block, at + i))
+    LET b AS Integer = toInteger(collections::get(block, at + i))
     MUT digit AS Integer = b
     IF negative THEN
       digit = 255 - b
@@ -146,7 +146,7 @@ PRIVATE FUNC readOctal(block AS List OF Byte, at AS Integer, width AS Integer, f
   MUT value AS Integer = 0
   MUT seen AS Boolean = FALSE
   FOR i = 0 TO width - 1
-    LET b AS Integer = toInt(collections::get(block, at + i))
+    LET b AS Integer = toInteger(collections::get(block, at + i))
     IF b = 0 THEN
       RETURN value
     END IF
@@ -170,7 +170,7 @@ FUNC readText(block AS List OF Byte, at AS Integer, width AS Integer) AS String
   MUT bytes AS List OF Byte = []
   FOR i = 0 TO width - 1
     LET b AS Byte = collections::get(block, at + i)
-    IF toInt(b) = 0 THEN
+    IF toInteger(b) = 0 THEN
       RETURN decodeUtf8Lenient(bytes)
     END IF
     bytes = collections::append(bytes, b)
@@ -194,7 +194,7 @@ END FUNC
 PRIVATE FUNC latin1(bytes AS List OF Byte) AS String
   MUT scalars AS List OF Scalar = []
   FOR EACH b IN bytes
-    scalars = collections::append(scalars, toScalar(toInt(b)))
+    scalars = collections::append(scalars, toScalar(toInteger(b)))
   NEXT
   RETURN strings::fromScalars(scalars)
 END FUNC
@@ -245,7 +245,7 @@ FUNC headerMtime(block AS List OF Byte) AS Integer
 END FUNC
 
 FUNC headerTypeFlag(block AS List OF Byte) AS Integer
-  RETURN toInt(collections::get(block, OFF_TYPE))
+  RETURN toInteger(collections::get(block, OFF_TYPE))
 END FUNC
 
 FUNC headerLinkTarget(block AS List OF Byte) AS String
@@ -292,8 +292,8 @@ PUBLIC FUNC parsePaxRecords(data AS List OF Byte) AS Map OF String TO String
     MUT length AS Integer = 0
     MUT cursor AS Integer = at
     MUT digits AS Integer = 0
-    WHILE cursor < len(data) AND toInt(collections::get(data, cursor)) <> 32
-      LET b AS Integer = toInt(collections::get(data, cursor))
+    WHILE cursor < len(data) AND toInteger(collections::get(data, cursor)) <> 32
+      LET b AS Integer = toInteger(collections::get(data, cursor))
       IF b < 48 OR b > 57 THEN
         FAIL error(errorCode::ErrInvalidFormat, "tar: PAX record length is not a number")
       END IF
@@ -313,7 +313,7 @@ PUBLIC FUNC parsePaxRecords(data AS List OF Byte) AS Map OF String TO String
     LET body AS List OF Byte = collections::mid(data, bodyAt, bodyLength)
     MUT split AS Integer = -1
     FOR i = 0 TO len(body) - 1
-      IF split < 0 AND toInt(collections::get(body, i)) = 61 THEN
+      IF split < 0 AND toInteger(collections::get(body, i)) = 61 THEN
         split = i
       END IF
     NEXT
@@ -342,7 +342,7 @@ PUBLIC FUNC parsePaxNumber(text AS String, field AS String, allowFraction AS Boo
   MUT value AS Integer = 0
   MUT digits AS Integer = 0
   MUT fraction AS Boolean = FALSE
-  IF len(bytes) > 0 AND toInt(collections::get(bytes, 0)) = 45 THEN
+  IF len(bytes) > 0 AND toInteger(collections::get(bytes, 0)) = 45 THEN
     IF NOT allowNegative THEN
       FAIL error(errorCode::ErrInvalidFormat, "tar: PAX " & field & " is not a valid number")
     END IF
@@ -350,7 +350,7 @@ PUBLIC FUNC parsePaxNumber(text AS String, field AS String, allowFraction AS Boo
     at = 1
   END IF
   FOR i = at TO len(bytes) - 1
-    LET b AS Integer = toInt(collections::get(bytes, i))
+    LET b AS Integer = toInteger(collections::get(bytes, i))
     IF b = 46 AND allowFraction AND NOT fraction AND digits > 0 THEN
       fraction = TRUE
     ELSE

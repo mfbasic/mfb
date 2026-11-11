@@ -211,7 +211,8 @@ pub(crate) fn lower_tls_listen_macos(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before any
     // dlopen/alloc/resolution exactly as tcp::listen does.
-    crate::codegen::os::socket::shared::emit_port_range_check(
+    crate::codegen::os::socket::shared::emit_endpoint_check(
+        HOST,
         PORT,
         &env.port_invalid,
         &mut ins,

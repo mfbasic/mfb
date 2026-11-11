@@ -19,7 +19,7 @@ tests/syntax/testing/testing-assert-invalid/src/main.mfb:14 error[2-208-0006 TES
                `expectTrap` requires a call to trap-guard (got a non-call).
   15 |     END TCASE
   16 |     TCASE "expectTrap expected-code must be Integer"
-  17 |       expectTrap(toInt("x"), "notacode")
+  17 |       expectTrap(toInteger("x"), "notacode")
      | ^
 tests/syntax/testing/testing-assert-invalid/src/main.mfb:17 error[2-208-0005 TESTING_EXPECT_CODE_TYPE]: expectTrap expected-code argument must be an Integer
                `expectTrap` expected-code argument must be an Integer; got String.
@@ -67,7 +67,7 @@ tests/syntax/testing/testing-assert-invalid/src/main.mfb:11 error[2-203-0001 TYP
                Operator `=` requires compatible comparable operands, got Integer and String.
   15 |     END TCASE
   16 |     TCASE "expectTrap expected-code must be Integer"
-  17 |       expectTrap(toInt("x"), "notacode")
+  17 |       expectTrap(toInteger("x"), "notacode")
      | ^
 tests/syntax/testing/testing-assert-invalid/src/main.mfb:17 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
                Operator `<>` requires compatible comparable operands, got Integer and String.

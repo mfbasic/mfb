@@ -39,7 +39,7 @@ fn resolved_generic_argument_type(
     )
     .or_else(|| {
         // A literal argument the selection only accepts re-typed to its slot
-        // (`append(bytes, 7)` binds `T := Byte`): the slot is the expected type,
+        // (`append(fixeds, 7)` binds `T := Fixed`): the slot is the expected type,
         // so the literal lowers as that slot's constant.
         let retyped = literal_retyped_argument_types(
             canonical_callee,
@@ -66,9 +66,6 @@ pub(super) fn call_argument_expected_type(
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     let canonical_callee = canonical_import_name(callee, context);
-    if callee == "toString" && index == 1 && arguments.len() == 2 {
-        return Some(ParameterType::Byte);
-    }
     if let Some(params) = builtins::argument_types_typed(&canonical_callee) {
         return params.get(index).cloned();
     }
@@ -280,4 +277,84 @@ pub(super) fn call_arg_value(argument: &HirCallArg) -> &HirExpression {
         HirCallArg::Positional(value) => value,
         HirCallArg::Named { value, .. } => value,
     }
+}
+
+/// A bare general built-in predicate as the callback of a native higher-order member
+/// (bug-368): `(predicate, its FUNC(E) AS Boolean)` when `normalized` is exactly
+/// `(collection, predicate)` and the predicate accepts the list's element `E`. The
+/// callback's parameter type is the element type, which is not written at the call,
+/// so the `FunctionRef` is built from both here. Anything else answers `None` and
+/// takes the general argument path.
+pub(super) fn builtin_callback_predicate_type<'h>(
+    canonical_callee: &str,
+    normalized: &[&'h HirExpression],
+    locals: &HashMap<String, ParameterType>,
+    context: &LowerContext<'_>,
+) -> Option<(&'h str, ParameterType)> {
+    if !crate::codegen::registry::callback_member(canonical_callee) || normalized.len() != 2 {
+        return None;
+    }
+    let HirExpression::Identifier(predicate) = normalized[1] else {
+        return None;
+    };
+    let collection_type = expression_type(normalized[0], locals, context)?;
+    filter_predicate_arg_type(predicate, &collection_type)
+        .map(|predicate_type| (predicate.as_str(), predicate_type))
+}
+
+/// The type each argument the source wrote is lowered against, keyed by the
+/// argument expression's address: the expectation `lower_expression_unwrapped`'s
+/// `Call` arm hands each argument (`expected` is the call's own). An argument the
+/// call's normalization drops (a name no parameter takes) has no entry. The shape
+/// pass reads it to judge a predicate named as an argument by the slot lowering
+/// types it for (bug-1270), so the two cannot disagree.
+pub(in crate::ir) fn call_argument_expectations(
+    callee: &str,
+    arguments: &[HirCallArg],
+    expected: Option<&ParameterType>,
+    locals: &HashMap<String, ParameterType>,
+    context: &LowerContext<'_>,
+) -> HashMap<usize, Option<ParameterType>> {
+    let address = |argument: &HirExpression| argument as *const HirExpression as usize;
+    let canonical_callee = canonical_import_name(callee, context);
+    let declared = context.function_params.contains_key(callee)
+        || context.function_params.contains_key(&canonical_callee);
+    if canonical_callee == "error" && !declared {
+        return arguments
+            .iter()
+            .map(|argument| (address(call_arg_value(argument)), None))
+            .collect();
+    }
+    let normalized = normalize_builtin_call_arguments(canonical_callee.as_str(), arguments);
+    if let Some((_, predicate_type)) =
+        builtin_callback_predicate_type(&canonical_callee, &normalized, locals, context)
+    {
+        return [
+            (address(normalized[0]), None),
+            (address(normalized[1]), Some(predicate_type)),
+        ]
+        .into_iter()
+        .collect();
+    }
+    if declared {
+        return normalize_local_call_arguments(callee, arguments, context)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, argument)| {
+                let argument = argument?;
+                let expected =
+                    call_argument_expected_type(callee, index, arguments, None, locals, context);
+                Some((address(argument), expected))
+            })
+            .collect();
+    }
+    normalized
+        .iter()
+        .enumerate()
+        .map(|(index, argument)| {
+            let expected =
+                call_argument_expected_type(callee, index, arguments, expected, locals, context);
+            (address(argument), expected)
+        })
+        .collect()
 }

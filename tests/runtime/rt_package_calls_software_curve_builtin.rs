@@ -153,7 +153,7 @@ DOC
 END DOC
 EXPORT FUNC roundTrip(curve AS crypto::Certificate) AS Integer
   LET pair AS crypto::KeyPair = crypto::generate(curve)
-  LET message AS List OF Byte = [1, 2, 3]
+  LET message AS List OF Byte = [1b, 2b, 3b]
   LET signature AS List OF Byte = crypto::sign(curve, pair.privateKey, message)
   IF NOT crypto::verify(curve, pair.publicKey, message, signature) THEN
     RETURN 0

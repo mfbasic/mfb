@@ -12,8 +12,10 @@
 //!
 //! The comparison is the language's own `<`: for a `String` element the native
 //! byte compare the fast path uses, for a signed 8-byte element a word compare,
-//! and for every other ordered type — and for every `sortBy` key — the `<`
-//! operator itself, lowered over two hidden locals. `sortBy` calls `keyFn` for
+//! for an unsigned narrow lane (`Byte`, `Scalar`) one unsigned compare of the
+//! lanes (bug-1111, [`lane_order`]), and for every other ordered type — a
+//! `Float`, and a `sortBy` key that is not integer-ordered — the `<` operator
+//! itself, lowered over two hidden locals. `sortBy` calls `keyFn` for
 //! every element before anything is reordered, so a failing key leaves `x`
 //! untouched.
 
@@ -35,8 +37,12 @@ enum SortCompare {
     /// (`emit_index_string_less_branch`, the native `sort` fast path's compare).
     StringElements { coll_slot: usize },
     /// The source list's signed 8-byte elements (`Integer`/`Fixed`/`Money`), or
-    /// signed 8-byte keys: a word compare.
+    /// keys parked as words whose order is their integer order: a word compare.
     SignedWords { values_slot: usize },
+    /// bug-1111: the source list's elements ordered as unsigned integer lanes of
+    /// `width` bytes (`Byte`, `Scalar`), at `values + (idx << log2 width)`: one
+    /// unsigned compare, the `SignedWords` shape.
+    UnsignedLanes { values_slot: usize, width: usize },
     /// Any other ordered value, through the `<` operator on two hidden locals.
     /// `values` locates value `idx`: a source lane or a parked key word.
     Operator {
@@ -64,6 +70,31 @@ fn is_ordered(type_: &ParameterType) -> bool {
             | ParameterType::Byte
             | ParameterType::String
     ) || type_.is_named("Scalar")
+}
+
+/// bug-1111: how a value's `<` orders it when that order is the integer order of
+/// its fixed-width lane — the cheapest compare a sort can use.
+struct LaneOrder {
+    /// The lane's byte width (the list layout's, `kind2_payload_size`).
+    width: usize,
+    /// Two's-complement word (`Integer`/`Fixed`/`Money` raws) or a narrower lane
+    /// the list layout loads zero-extended, hence unsigned (`Byte`, `Scalar`).
+    signed: bool,
+}
+
+/// The [`LaneOrder`] of an ordered element type, or `None` when its `<` is not
+/// the integer order of its lane: a `String` (byte-lexicographic, not fixed
+/// width) and a `Float` (IEEE order, which no integer compare of its bits keeps:
+/// negative values, `-0.0`, `NaN`).
+fn lane_order(type_: &ParameterType) -> Option<LaneOrder> {
+    if !is_ordered(type_) || *type_ == ParameterType::Float {
+        return None;
+    }
+    let width = kind2_payload_size(type_)?;
+    Some(LaneOrder {
+        width,
+        signed: width == 8,
+    })
 }
 
 /// Whether the word merge (`lower_collection_sortby_call`) takes the copying
@@ -145,6 +176,42 @@ impl CodeBuilder<'_> {
                 }
                 self.emit(abi::compare_registers(&val_j, &val_i));
                 self.emit(abi::branch_lt(take_j));
+                self.emit(abi::branch(take_i));
+            }
+            SortCompare::UnsignedLanes { values_slot, width } => {
+                let shift = match width {
+                    1 => 0,
+                    2 => 1,
+                    4 => 2,
+                    8 => 3,
+                    other => {
+                        return Err(format!(
+                            "native in-place sort: {other} bytes is not an integer lane width"
+                        ))
+                    }
+                };
+                let values = self.temporary_vreg();
+                let address = self.temporary_vreg();
+                let val_i = self.temporary_vreg();
+                let val_j = self.temporary_vreg();
+                self.emit(abi::load_u64(values, abi::stack_pointer(), *values_slot));
+                for (position, value) in [(ii, &val_i), (jj, &val_j)] {
+                    self.emit(abi::shift_left_immediate(address, position, 3));
+                    self.emit(abi::add_registers(address, its, address));
+                    self.emit(abi::load_u64(address, address, 0));
+                    if shift > 0 {
+                        self.emit(abi::shift_left_immediate(address, address, shift));
+                    }
+                    self.emit(abi::add_registers(address, values, address));
+                    self.emit(match width {
+                        1 => abi::load_u8(value, address, 0),
+                        2 => abi::load_u16(value, address, 0),
+                        4 => abi::load_u32(value, address, 0),
+                        _ => abi::load_u64(value, address, 0),
+                    });
+                }
+                self.emit(abi::compare_registers(val_j, val_i));
+                self.emit(abi::branch_lo(take_j));
                 self.emit(abi::branch(take_i));
             }
             SortCompare::Operator { values, value_type } => {
@@ -580,19 +647,26 @@ impl CodeBuilder<'_> {
         let (areas, temp_slot) = self.emit_sort_scratch(count_slot, 2, &element_type)?;
         let (perm_slot, pingpong_slot) = (areas[0], areas[1]);
         self.emit_identity_permutation(perm_slot, count_slot);
-        let compare = match &element_type {
-            ParameterType::String => SortCompare::StringElements {
+        let compare = match (&element_type, lane_order(&element_type)) {
+            (ParameterType::String, _) => SortCompare::StringElements {
                 coll_slot: buffer_slot,
             },
-            ParameterType::Integer | ParameterType::Fixed | ParameterType::Money => {
+            (_, Some(lane)) => {
                 let values_slot = self.allocate_stack_object("inplace_sort_lanes", 8);
                 let base = self.temporary_vreg();
                 self.emit(abi::load_u64(&base, abi::stack_pointer(), buffer_slot));
                 self.emit_collection_data_pointer_for(&base, &base, &element_type);
                 self.emit(abi::store_u64(&base, abi::stack_pointer(), values_slot));
-                SortCompare::SignedWords { values_slot }
+                if lane.signed {
+                    SortCompare::SignedWords { values_slot }
+                } else {
+                    SortCompare::UnsignedLanes {
+                        values_slot,
+                        width: lane.width,
+                    }
+                }
             }
-            other => SortCompare::Operator {
+            (other, None) => SortCompare::Operator {
                 values: OperatorValues::Lanes {
                     coll_slot: buffer_slot,
                 },
@@ -725,13 +799,18 @@ impl CodeBuilder<'_> {
 
         // Merge over the keys, then reorder `x`.
         self.emit_identity_permutation(perm_slot, count_slot);
-        let compare = match &key_type {
-            ParameterType::Integer | ParameterType::Fixed | ParameterType::Money => {
-                SortCompare::SignedWords {
-                    values_slot: keys_slot,
-                }
-            }
-            other => SortCompare::Operator {
+        // Each key is parked as a word: a signed key as itself, a narrow
+        // unsigned key zero-extended (the value `keyFn` returns), so either
+        // orders as a word (bug-1111).
+        let compare = match (&key_type, lane_order(&key_type)) {
+            (_, Some(LaneOrder { signed: true, .. })) => SortCompare::SignedWords {
+                values_slot: keys_slot,
+            },
+            (_, Some(LaneOrder { signed: false, .. })) => SortCompare::UnsignedLanes {
+                values_slot: keys_slot,
+                width: 8,
+            },
+            (other, None) => SortCompare::Operator {
                 values: OperatorValues::Words {
                     words_slot: keys_slot,
                 },

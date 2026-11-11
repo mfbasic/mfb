@@ -14,7 +14,7 @@ FUNC __regex_parseHexEscape(pat AS List OF String, n AS Integer, i AS Integer) A
     FAIL error(77050003, "invalid regex")
   END IF
   IF collections::get(pat, i) = "{" THEN
-    ' Collect the run between `{` and `}`, then let toInt(_, 16) validate the
+    ' Collect the run between `{` and `}`, then let toInteger(_, 16) validate the
     ' hex digits (it FAILs on any non-hex char). The 1-6 digit bound and the
     ' surrogate/range clamp stay regex's own checks (regex.md §8.2).
     MUT j AS Integer = i + 1
@@ -30,7 +30,7 @@ FUNC __regex_parseHexEscape(pat AS List OF String, n AS Integer, i AS Integer) A
     IF digits < 1 OR digits > 6 THEN
       FAIL error(77050003, "invalid regex")
     END IF
-    LET value AS Integer = toInt(hexText, 16) TRAP(err)
+    LET value AS Integer = toInteger(hexText, 16) TRAP(err)
       FAIL error(77050003, "invalid regex")
     END TRAP
     IF value > 1114111 OR (value >= 55296 AND value <= 57343) THEN
@@ -42,7 +42,7 @@ FUNC __regex_parseHexEscape(pat AS List OF String, n AS Integer, i AS Integer) A
     FAIL error(77050003, "invalid regex")
   END IF
   LET hexPair AS String = collections::get(pat, i) & collections::get(pat, i + 1)
-  LET value AS Integer = toInt(hexPair, 16) TRAP(err)
+  LET value AS Integer = toInteger(hexPair, 16) TRAP(err)
     FAIL error(77050003, "invalid regex")
   END TRAP
   RETURN __regex_LitScalar[__regex_chr(value), i + 2]

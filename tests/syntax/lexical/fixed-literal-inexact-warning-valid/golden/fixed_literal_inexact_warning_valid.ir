@@ -1,0 +1,108 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "fixed_literal_inexact_warning_valid",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "keep",
+    "line": 7,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 7, "type": "Fixed", "default": null }
+    ],
+    "returns": "Fixed",
+    "body": [
+    { "op": "return", "line": 8, "value": { "kind": "local", "name": "x" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 11,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 12, "mutable": false, "name": "a", "type": "Fixed", "value": { "kind": "const", "type": "Fixed", "value": "1.005" } },
+    { "op": "bind", "line": 13, "mutable": false, "name": "b", "type": "Fixed", "value": { "kind": "const", "type": "Fixed", "value": "0.1" } },
+    { "op": "bind", "line": 14, "mutable": false, "name": "c", "type": "Fixed", "value": { "kind": "unary", "type": "Fixed", "op": "-", "operand": { "kind": "const", "type": "Fixed", "value": "2.675" } } },
+    { "op": "bind", "line": 15, "mutable": false, "name": "d", "type": "Fixed", "value": { "kind": "binary", "type": "Fixed", "op": "*", "left": { "kind": "call", "type": "Fixed", "target": "keep", "args": [{ "kind": "const", "type": "Fixed", "value": "0.3" }] }, "right": { "kind": "const", "type": "Fixed", "value": "0.7" } } },
+    { "op": "bind", "line": 16, "mutable": false, "name": "exact", "type": "Fixed", "value": { "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "const", "type": "Fixed", "value": "1.25" }, "right": { "kind": "const", "type": "Float", "value": "0.5" } }, "right": { "kind": "const", "type": "Integer", "value": "3" } } },
+    { "op": "bind", "line": 17, "mutable": false, "name": "f", "type": "Float", "value": { "kind": "const", "type": "Float", "value": "0.1" } },
+    { "op": "eval", "line": 18, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "binary", "type": "Fixed", "op": "+", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } }, "right": { "kind": "local", "name": "c" } }, "right": { "kind": "local", "name": "d" } }, "right": { "kind": "local", "name": "exact" } }] }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "f" }] } }] } },
+    { "op": "return", "line": 19, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

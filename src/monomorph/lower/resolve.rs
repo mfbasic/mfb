@@ -116,22 +116,29 @@ impl<'a> Monomorphizer<'a> {
         // compatible, and a stateful parameter's clause must be the argument's,
         // qualifiers aside — the relation a same-project member's parameter
         // uses (`state_param_accepts`).
-        let chosen = self.select_call_overload(
-            &signatures,
-            |this, declared, actual| {
-                this.types_compatible(&this.normalize_type(declared), &this.normalize_type(actual))
-                    && this
+        let chosen = self
+            .select_call_overload(
+                &signatures,
+                |this, declared, actual| {
+                    this.types_compatible(
+                        &this.normalize_type(declared),
+                        &this.normalize_type(actual),
+                    ) && this
                         .normalize_qualifiers(declared)
                         .state()
                         .is_none_or(|state| {
                             this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
                         })
-            },
-            arg_types,
-            expected,
-            callee,
-            line,
-        )?;
+                },
+                arg_types,
+                expected,
+                callee,
+                line,
+            )
+            // An imported set's no-match is `ir::verify`'s call rule, which checks the
+            // call against the package's signatures (`TYPE_CALL_ARITY_MISMATCH`,
+            // `TYPE_CALL_ARGUMENT_MISMATCH` naming the accepted types).
+            .ok()?;
         symbols.into_iter().nth(chosen)
     }
 
@@ -142,7 +149,8 @@ impl<'a> Monomorphizer<'a> {
     /// package-qualified one for an imported set).
     ///
     /// The candidates whose parameters accept the arguments are kept; a sole one
-    /// is the answer. When several remain, the call's expected (contextual) type
+    /// is the answer, and none is [`NoOverload::NoneAccepts`], which the caller
+    /// reports for its kind of set (bug-836). When several remain, the call's expected (contextual) type
     /// selects the one that returns it (plan-01-overload.md §F.2.3) — a candidate
     /// with no return type is selected only where no value is expected.
     /// Anything else is ambiguous and reported here: a set whose remaining
@@ -158,7 +166,7 @@ impl<'a> Monomorphizer<'a> {
         expected: Option<&ParameterType>,
         display: &str,
         line: usize,
-    ) -> Option<usize> {
+    ) -> Result<usize, NoOverload> {
         let accepts = |declared: &[ParameterType], actual: &[ParameterType]| {
             declared.len() == actual.len()
                 && declared
@@ -172,8 +180,11 @@ impl<'a> Monomorphizer<'a> {
             .filter(|(_, (params, _))| accepts(params, arg_types))
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
-        if param_matches.len() <= 1 {
-            return param_matches.first().copied();
+        let Some(&first_match) = param_matches.first() else {
+            return Err(NoOverload::NoneAccepts);
+        };
+        if param_matches.len() == 1 {
+            return Ok(first_match);
         }
         let returns_expected = |returns: &Option<ParameterType>| match (returns, expected) {
             (Some(returns), Some(expected)) => fits(self, returns, expected),
@@ -184,7 +195,7 @@ impl<'a> Monomorphizer<'a> {
             .iter()
             .filter(|index| returns_expected(&signatures[**index].1));
         if let (Some(unique), None) = (by_return.next(), by_return.next()) {
-            return Some(*unique);
+            return Ok(*unique);
         }
         let first = &signatures[param_matches[0]].0;
         let return_type_set = param_matches
@@ -203,7 +214,45 @@ impl<'a> Monomorphizer<'a> {
             )
         };
         self.report("TYPE_OVERLOAD_AMBIGUOUS", &message, line);
-        None
+        Err(NoOverload::Ambiguous)
+    }
+
+    /// bug-836: `TYPE_OVERLOAD_NO_MATCH` for a call no member of the project's
+    /// overload set `display` accepts, naming the argument types and every member.
+    /// Reported here, where the members are still visible: left unrevised, the bare
+    /// name reads as undeclared once every member is mangled ("is not a top-level
+    /// function").
+    fn report_call_no_match(
+        &mut self,
+        display: &str,
+        signatures: &[(Vec<ParameterType>, Option<ParameterType>)],
+        arg_types: &[ParameterType],
+        line: usize,
+    ) {
+        let render = |types: &[ParameterType]| {
+            types
+                .iter()
+                .map(|type_| type_.name().into_owned())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let overloads = signatures
+            .iter()
+            .map(|(params, returns)| match returns {
+                Some(returns) => format!("`{display}({}) AS {}`", render(params), returns.name()),
+                None => format!("`{display}({})`", render(params)),
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.report(
+            "TYPE_OVERLOAD_NO_MATCH",
+            &format!(
+                "No overload of `{display}` accepts the argument types ({}); its overloads \
+                 are {overloads}.",
+                render(arg_types)
+            ),
+            line,
+        );
     }
 
     /// Whether a declared parameter type and an actual argument type match,
@@ -397,7 +446,7 @@ impl<'a> Monomorphizer<'a> {
     ) -> Option<String> {
         // Built-in-named overrides are routed by `resolve_general_builtin_override`,
         // which enforces the gap-fill rule (the built-in wins for its own types).
-        if crate::codegen::builtins::general::is_overridable(name) {
+        if overridden_builtin(name).is_some() {
             return None;
         }
         let candidates = self.function_overloads.get(name)?;
@@ -430,14 +479,32 @@ impl<'a> Monomorphizer<'a> {
             })
             .collect::<Vec<_>>();
         // A project set compares as `params_match` does.
-        let chosen_index = self.select_call_overload(
+        let chosen_index = match self.select_call_overload(
             &signatures,
             |_, declared, actual| param_type_matches(declared, actual),
             arg_types,
             expected,
             display,
             line,
-        )?;
+        ) {
+            Ok(index) => index,
+            Err(NoOverload::NoneAccepts) => {
+                // A built-in package's set keeps the registry's call rule:
+                // `ir::verify` still sees its bare name and names the accepted
+                // types (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).
+                // A project set's members are mangled by then, so only here can
+                // its no-match be named.
+                let builtin_set = self
+                    .function_files
+                    .get(name)
+                    .is_some_and(|path| self.internal_files.contains(path));
+                if !builtin_set {
+                    self.report_call_no_match(display, &signatures, arg_types, line);
+                }
+                return None;
+            }
+            Err(NoOverload::Ambiguous) => return None,
+        };
         self.overload_names.get(&keys[chosen_index]).cloned()
     }
 
@@ -506,7 +573,7 @@ impl<'a> Monomorphizer<'a> {
         // is imported (its package types compare as an imported call's do).
         let (display, imported, members): (String, bool, Vec<(String, ParameterType)>) =
             if let Some(candidates) = self.function_overloads.get(name) {
-                if crate::codegen::builtins::general::is_overridable(name) {
+                if overridden_builtin(name).is_some() {
                     return self.resolve_builtin_override_reference(name, expected, substitutions);
                 }
                 if candidates.len() <= 1 {
@@ -655,10 +722,15 @@ impl<'a> Monomorphizer<'a> {
         let ParameterType::Func(params, _, _) = &expected else {
             return None;
         };
-        if crate::codegen::builtins::resolve_call_return_type_with_kinds(name, params, false, self)
-            .is_some()
+        let builtin = overridden_builtin(name)?;
+        if crate::codegen::builtins::resolve_call_return_type_with_kinds(
+            builtin, params, false, self,
+        )
+        .is_some()
         {
-            return None;
+            // The built-in, by its own name: a file-scoped override's spelling is
+            // not the built-in's (bug-1040).
+            return (builtin != name).then(|| builtin.to_string());
         }
         let candidates = self.function_overloads.get(name)?.clone();
         let mut matching = Vec::new();
@@ -691,9 +763,7 @@ impl<'a> Monomorphizer<'a> {
         name: &str,
         arg_types: &[ParameterType],
     ) -> Option<String> {
-        if !crate::codegen::builtins::general::is_overridable(name) {
-            return None;
-        }
+        let builtin = overridden_builtin(name)?;
         // `name` is already gated to a general-overridable builtin above, so the
         // registry aggregate resolves it exactly as `general::resolve_call` did
         // (plan-72-BB). plan-106-A: through the TYPED entry (plan-104-C's
@@ -702,11 +772,14 @@ impl<'a> Monomorphizer<'a> {
         // that supports enums is authoritative for them here too, while a record
         // override keeps its gap-fill dispatch.
         if crate::codegen::builtins::resolve_call_return_type_with_kinds(
-            name, arg_types, false, self,
+            builtin, arg_types, false, self,
         )
         .is_some()
         {
-            return None;
+            // The built-in answers these types. A file-scoped override's call is
+            // spelled `#<hash>$len`; it goes to the built-in by the built-in's own
+            // name, exactly as a PUBLIC override's bare `len` does (bug-1040).
+            return (builtin != name).then(|| builtin.to_string());
         }
         let chosen = self
             .function_overloads
@@ -731,4 +804,23 @@ impl<'a> Monomorphizer<'a> {
         let candidates = self.function_overloads.get(callee)?;
         (candidates.len() == 1).then(|| candidates[0].params.clone())
     }
+}
+
+/// The overridable general built-in `name` overloads, read off the name its source
+/// declared (bug-1040). A file's `PRIVATE FUNC len` and every in-file call to it are
+/// spelled `#<hash>$len` (`ast::scope_privates`), an internal spelling: the built-in
+/// `len` is still a candidate for those calls and fills the gaps the override leaves,
+/// exactly as it does for a PUBLIC `len`. `None` when `name` overloads no built-in.
+fn overridden_builtin(name: &str) -> Option<&str> {
+    let declared = crate::internal_name::private_name_parts(name).map_or(name, |(_, plain)| plain);
+    crate::codegen::builtins::general::is_overridable(declared).then_some(declared)
+}
+
+/// Why [`Monomorphizer::select_call_overload`] selected no member.
+pub(super) enum NoOverload {
+    /// No member's parameters accept the arguments; the caller reports it for
+    /// its kind of set (bug-836).
+    NoneAccepts,
+    /// Several members accept them; already reported (`TYPE_OVERLOAD_AMBIGUOUS`).
+    Ambiguous,
 }

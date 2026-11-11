@@ -241,6 +241,13 @@ pub(crate) struct BuildOptions {
     /// minimal artifact-line-only output; `-v`/`--verbose` adds per-phase
     /// timings. Never reaches codegen.
     pub(crate) verbosity: Verbosity,
+    /// Whether this build prints its artifact lines (`Wrote … to`, `uses …`)
+    /// on stdout. A source-dependency build inherits it from its importer's
+    /// build. Off only for [`build_source_dependency_interfaces`]: its callers
+    /// (`mfb audit`, `mfb doc`) read the dependencies' interfaces and own
+    /// stdout for their own report, which a nested build's lines would corrupt
+    /// (bug-1310: `mfb audit --format json` stopped being JSON).
+    pub(crate) announce: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,7 +329,12 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
     // project-pinned trust anchor before it is decoded, merged, or lowered, and
     // print a per-package verification report. A tampered signed dependency (or a
     // disallowed unsigned one) hard-fails the build with a non-zero exit.
-    verify_and_report_packages(&options.location, &manifest, options.allow_unsigned)?;
+    verify_and_report_packages(
+        &options.location,
+        &manifest,
+        options.allow_unsigned,
+        options.announce,
+    )?;
 
     // App mode is requested by either the `-app` CLI flag or `"mode": "app"` in
     // the manifest (plan-22-A §4.2); `-app` is additive, never subtractive, so the
@@ -408,292 +420,26 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         "Building {project_name} ({project_kind}) for {}",
         target.name()
     ));
-    let parse_start = std::time::Instant::now();
-    // The `-vv` span tree mirrors the `-v` phase lines at the top level, then
-    // keeps going: every `reporter.phase(name, …)` below has a `trace::span`
-    // with the same name wrapped around it, so a reader can descend from a slow
-    // `phase` line straight into the sub-steps that account for it. The spans
-    // are inert unless `-vv` armed the tracer (`crate::trace`).
-    let parse_span = crate::trace::span("parse");
-    let mut ast = {
-        let _span = crate::trace::span("parse_project");
-        ast::parse_project(project_name, &options.location, &manifest)?
-    };
-    // plan-62-A §3.3 / plan-98-B: the `app::` and `canvas::` packages are importable
-    // ONLY in `--app` builds. `is_builtin_import` makes `IMPORT app` legal at the
-    // name gate (so the resolver does not reject it as an unknown package); the CLI
-    // is the sole place that sees the full `app_mode` decision (the additive `-app`
-    // flag over the manifest `"mode":"app"`), so the app-mode requirement is
-    // enforced here, before any lowering — the same shape as the
-    // `target_supports_app_mode` reject above. A console build that imports either
-    // is a compile error: `app` controls a window's presentation surface and
-    // `canvas` draws on one, and a console binary has neither.
-    if !app_mode {
-        let app_only = ast.files.iter().find_map(|file| {
-            file.imports
-                .iter()
-                .map(|import| import.package_name())
-                .find(|name| *name == "app" || *name == "canvas")
-        });
-        if let Some(package) = app_only {
-            eprintln!(
-                "error: the `{package}` package requires app mode (build with -app or set \"mode\": \"app\" in project.json)"
-            );
-            return Err(());
-        }
-    }
-    // plan-18: the assertion builtins are valid only inside a TCASE body; reject
-    // any that appear elsewhere before lowering the TESTING blocks away.
-    if crate::testing::validate_expect_placement(&ast) {
-        return Err(());
-    }
-    // plan-24-C: rename file-local PRIVATE top-level declarations to unique
-    // `#<hash>$name` internal names (and rewrite their in-file references) BEFORE
-    // resolving, so same-named privates in different files never collide and every
-    // later stage sees globally-unique names. Runs before the TESTING lowering so
-    // case bodies (which may reference privates) are rewritten consistently.
-    // Returns shadow warnings (rendered with the other diagnostics below) and a
-    // should-never-fire hash-collision.
-    let scope_diagnostics = {
-        let _span = crate::trace::span("scope_privates");
-        crate::ast::scope_privates::scope_privates(&mut ast)
-    };
-    // The `-ast` dump shows the parsed TESTING syntax (post-rename), so snapshot
-    // after `scope_privates` but before the blocks are lowered away — only when
-    // the dump is actually requested.
-    let ast_dump = options
-        .outputs
-        .contains(&BuildOutput::Ast)
-        .then(|| ast.clone());
-    // Lower every TESTING block: `mfb build` drops them (byte-identical to a
-    // program without them); `mfb test` desugars them into a runnable driver and
-    // (with --coverage) instruments the user statements. The absolute project dir
-    // fixes where the instrumented binary writes its coverage sidecars.
-    let project_abs =
-        std::fs::canonicalize(&options.location).unwrap_or_else(|_| options.location.clone());
-    let test_lowering = {
-        let _span = crate::trace::span("lower_testing_blocks");
-        crate::testing::lower_testing_blocks(&mut ast, options.mode, &project_abs)
-    };
-    if options.mode.coverage() {
-        let covmap = project_abs.join(crate::testing::COVMAP_FILE);
-        if let Err(err) = crate::testing::coverage::write_covmap(&covmap, &test_lowering.cov_slots)
-        {
-            eprintln!("warning: failed to write coverage map: {err}");
-        }
-    }
-    drop(parse_span);
-    reporter.phase("parse", parse_start.elapsed());
-    crate::trace::count("source files", ast.files.len() as u64);
-    let resolve_start = std::time::Instant::now();
-    let resolve_span = crate::trace::span("resolve");
-    {
-        let _span = crate::trace::span("resolve_project");
-        resolver::resolve_project(&options.location, &manifest, &ast)?;
-    }
-    // Inject the builtin package sources BEFORE monomorphization so the
-    // monomorphizer sees them (in particular so a builtin's native overload set is
-    // mangled to private symbols like a user overload, not collided at codegen).
-    let augmented = {
-        let _span = crate::trace::span("augment_project");
-        resolver::augment_project(&ast, options.debug)?
-    };
-    // plan-102-D3: elaborate ABOVE monomorph, then monomorphize the generic HIR
-    // into concrete HIR, which `ir::lower_augmented_project` consumes directly.
-    let generic_hir = {
-        let _span = crate::trace::span("elaborate");
-        crate::hir::elaborate(&augmented)
-    };
-    crate::trace::count("HIR functions (generic)", hir_function_count(&generic_hir));
-    let mut concrete_hir = {
-        let _span = crate::trace::span("monomorphize");
-        monomorph::monomorphize_project(&options.location, &generic_hir)?
-    };
-    // bug-377: the imported packages' resources and types. Read here
-    // because bug-976 needs them before anything consumes the concrete HIR.
-    let imported_resources = imported_resource_closers(&options.location, &manifest);
-    let imported_types = imported_type_defs(&options.location, &manifest);
-    // bug-976: a parameter is a resource because its type is one. `elaborate`
-    // derived the flag from what the sources declare; derive it again on the
-    // concrete HIR, so an instantiated generic parameter is answered from its
-    // concrete type and an imported package's resource counts as one.
-    {
-        let types = crate::hir::resource_params::ResourceTypes::from_project(&concrete_hir)
-            .with_imported(&imported_resources, &imported_types);
-        crate::hir::resource_params::derive_resource_params(&mut concrete_hir, &types);
-    }
-    let concrete_hir = concrete_hir;
-    // The pair of counters straddling monomorphization is the one that explains
-    // a slow *back* end: everything below here is per-function work, so a 10x
-    // jump across this line means codegen was handed 10x the input, which is a
-    // different problem from codegen being slow per function.
-    crate::trace::count(
-        "HIR functions (concrete)",
-        hir_function_count(&concrete_hir),
-    );
-    // plan-106-D: every pass from here down consumes `&concrete_hir` directly.
-    // This is where the compile path used to turn around — `deelaborate` rendered
-    // the concrete HIR back to an AST for `resolve_augmented`, entry validation
-    // and the former source checker, and that render was the last backward edge in the
-    // compiler (and the last thing depending on `parse`↔`name` byte-exactness).
-    //
-    // Skip DOC validation on the post-monomorph pass: monomorphization renames
-    // overloaded/generic declarations, so their doc headers would falsely appear
-    // unresolved. The original-AST pass above already validated them. The AST is
-    // already augmented, so resolve without re-injecting the package sources.
-    {
-        let _span = crate::trace::span("resolve_augmented");
-        resolver::resolve_augmented(&options.location, &manifest, &concrete_hir, false)?;
-    }
-    drop(resolve_span);
-    reporter.phase("resolve", resolve_start.elapsed());
-    let verify_start = std::time::Instant::now();
-    let verify_span = crate::trace::span("verify");
-    // In test mode the synthesized driver is the entry point (it replaces the
-    // manifest `main`), so bypass entry validation and point at the driver.
-    let entry = match &test_lowering.entry {
-        Some(name) => Some(ir::EntryPoint {
-            name: name.clone(),
-            returns: crate::types::ParameterType::Integer,
-            accepts_args: false,
-        }),
-        None => validate_entry_point(&options.location, &manifest, &concrete_hir)?,
-    };
-    // The semantic rules are split across two passes that both run to
-    // completion (neither short-circuits the other) so a program with errors of
-    // both kinds reports all of them (plan-107):
-    //   - `ir::shape` walks the concrete HIR for the rules whose evidence
-    //     lowering ERASES — named arguments, EXIT flavors, inline-trap
-    //     boundaries, literal spellings, the TESTING assertions, native CONST
-    //     pins and FREE signatures — each with a justification line naming
-    //     the erased fact; its stream renders first;
-    //   - `ir::verify` runs on the source-lowered IR and is the sole rejecter
-    //     for every other rule — the same implementation that guards decoded
-    //     package IR, so source and package are checked once.
-    // Lowering is total (plan-20-D), so it is safe to run even when the shape
-    // pass found errors.
-    //
-    // Empty external maps for everything EXCEPT imported resource producers
-    // (bug-377). An inferred binding takes its type from the initializer, so
-    // `LET music = libsnd::openSound(...)` lowers to a bind of unknown type when
-    // the imported signature is missing, and the `RES` ownership axis — which
-    // keys on the bound type — can never fire.
-    //
-    // Handing over *every* imported signature is the wrong cure: it tells verify
-    // an imported name's type without also giving it that type's definition, and
-    // a half-informed checker is worse than an uninformed one. `LET result =
-    // thread::waitFor(t)` then resolves to the imported union `ReturnChoice`
-    // whose variants are still absent, so `check_match_exhaustive` reads it as an
-    // *open* type and demands a `CASE ELSE` from an exhaustive match
-    // (`rt-behavior/threads/thread-return-union`). Same trap bug-258 documents a
-    // few hundred lines into `verify`: only a POSITIVELY known type may reject.
-    //
-    // So restrict the map to functions returning an imported RESOURCE type —
-    // exactly the names `imported_resource_closers` also gives verify the
-    // registry rows to interpret. Signature and definition arrive together, and
-    // no other inference shifts.
-    //
-    // Both passes collect (rather than print) so their diagnostics can be
-    // merged and rendered in a single line-ordered pass, in the stream order
-    // the goldens record (plan-20-Z).
-    // bug-377: the source IR names an imported resource's type but carries no
-    // record that it *is* a resource, so verify's resource rules need the
-    // imported packages' `RESOURCE_TABLE` rows handed to them explicitly.
-    let imported_resource_types: std::collections::HashSet<&str> = imported_resources
-        .iter()
-        .map(|resource| resource.type_name.as_str())
-        .collect();
-    let all_external_signatures = external_package_function_types(&options.location, &manifest);
-    // plan-105-A: the signature arrives TYPED, so the return type is a field —
-    // not the tail after the last ` AS ` of a string the driver formatted itself.
-    // A stateful resource return (`SoundFile STATE FileInfo`) carries its STATE
-    // clause inside the nominal leaf; plan-111-G strips it structurally, so the
-    // driver no longer reaches into codegen's `&str` name helpers at all.
-    // `imported_resource_types` is a NAME set, so the base renders for that
-    // lookup only.
-    let returns_imported_resource = |signature: &ir::ExternalSignature| {
-        imported_resource_types.contains(signature.returns.without_state().name().as_ref())
-    };
-    let source_external_signatures: HashMap<String, ir::ExternalSignature> =
-        all_external_signatures
-            .iter()
-            .filter(|(_, signature)| returns_imported_resource(signature))
-            .map(|(name, signature)| (name.clone(), signature.clone()))
-            .collect();
-    // bug-551: the imported packages' exported `EXPORT LET`/`EXPORT MUT`, typed.
-    // The shape pass, lowering and verify each need them for the same reason
-    // they need `imported_types` — the source-path project tables hold only the
-    // importer's own declarations.
-    let imported_globals = imported_global_defs(&options.location, &manifest);
-    // plan-107-E: the pre-lowering shape pass — the source rules whose evidence
-    // lowering erases — runs over the same HIR, with the same signature and
-    // type inputs, that lowering is about to consume. Its stream comes first.
-    let imported_resource_type_names: Vec<String> = imported_resource_types
-        .iter()
-        .map(|name| name.to_string())
-        .collect();
-    let shape_diagnostics = {
-        let _span = crate::trace::span("shape");
-        ir::shape::collect_diagnostics(
-            &options.location,
-            &concrete_hir,
-            &imported_types,
-            &imported_globals,
-            &all_external_signatures,
-            &imported_resource_type_names,
-        )
-    };
-    let source_ir = {
-        let _span = crate::trace::span("lower to IR");
-        ir::lower_augmented_project(
-            &concrete_hir,
-            entry.clone(),
-            &source_external_signatures,
-            &imported_types,
-            &imported_globals,
-        )
-    };
-    crate::trace::count("IR functions", source_ir.functions.len() as u64);
-    // plan-107-C: the LINK declarations' source spans, so verify's native-ABI
-    // rules report at the slot/parameter/field lines the former source checker did.
-    let link_spans = ir::link_spans(&concrete_hir);
-    let verify_diagnostics = {
-        let _span = crate::trace::span("verify rules");
-        ir::verify_source_diagnostics(
-            &source_ir,
-            &options.location,
-            &imported_resources,
-            &imported_types,
-            &imported_globals,
-            &link_spans,
-        )
-    };
-    let mut diagnostics = shape_diagnostics;
-    diagnostics.extend(verify_diagnostics);
-    // EXPORT is only valid in a package project (it is the `.mfp` export flag);
-    // in an executable a top-level EXPORT is an error. Checked here because the
-    // manifest `kind` is known at the build boundary (see
-    // `ir::shape::export_in_executable_diagnostics`).
-    let is_package = crate::manifest::project_kind(&manifest) == "package";
-    diagnostics.extend(ir::shape::export_in_executable_diagnostics(
-        is_package, &ast,
-    ));
-    // bug-624 B: a package's EXPORT surface may not name a type it does not
-    // export — the `.mfp` type table would not carry it, and every importer
-    // would reject the package.
-    diagnostics.extend(ir::shape::export_names_non_exported_type_diagnostics(
-        is_package,
-        &source_ir,
-        &options.location,
-    ));
-    diagnostics.extend(scope_diagnostics);
-    drop(verify_span);
-    reporter.phase("verify", verify_start.elapsed());
-    let had_error = diagnostics.iter().any(|d| crate::rules::is_error(&d.rule));
-    crate::rules::render_pending(diagnostics);
-    if had_error {
-        return Err(());
-    }
+    let FrontEnd {
+        ast,
+        snapshot: ast_dump,
+        concrete_hir,
+        entry,
+        project_abs,
+    } = front_end(&FrontEndRequest {
+        location: &options.location,
+        manifest: &manifest,
+        project_name,
+        app_mode,
+        debug: options.debug,
+        mode: options.mode,
+        snapshot: if options.outputs.contains(&BuildOutput::Ast) {
+            AstSnapshot::Scoped
+        } else {
+            AstSnapshot::None
+        },
+        reporter: &reporter,
+    })?;
     let signing = match &options.sign_owner {
         Some(owner) if options.outputs.is_empty() => {
             // The proof and attestation pin the exact package identity, so the
@@ -912,8 +658,8 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // plan-51-C §3.2: seal the Linux AppDir into `build/<name>.AppImage`.
             // Must run *after* vendoring and the resource copy — an AppImage is a
             // sealed file, and everything that belongs inside it has to be there
-            // before it closes. macOS returns `None` (its `.app` is a directory
-            // and is already complete), as does every console build.
+            // before it closes. macOS re-seals its `.app` directory the same way
+            // (bug-960) and keeps it as the artifact; a console build does nothing.
             let executable_paths = match target::finalize_app_bundle(
                 output_dir,
                 &ir.name,
@@ -1024,7 +770,9 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             };
             reporter.phase("codegen+link", codegen_start.elapsed());
             reporter.trace_report();
-            println!("Wrote package to {}", package_path.display());
+            if options.announce {
+                println!("Wrote package to {}", package_path.display());
+            }
         } else {
             // bug-300 E8 reported this arm as unreachable ("validate_project_manifest
             // restricts kind to exactly executable|package") and proposed replacing
@@ -1033,10 +781,12 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // (`PROJECT_JSON_UNKNOWN_KIND`, "continuing validation"), not an error, so
             // a project with e.g. `"kind": "program"` reaches here, builds nothing,
             // and exits 0. Verified by building one.
-            println!(
-                "Validated MFBASIC project at {}",
-                options.location.display()
-            );
+            if options.announce {
+                println!(
+                    "Validated MFBASIC project at {}",
+                    options.location.display()
+                );
+            }
         }
         return Ok(());
     }
@@ -1281,7 +1031,7 @@ pub(crate) fn native_libraries_for_test(
 /// each dependency's `.mfp` from `build/packages/`, and that cache is only as
 /// fresh as the last build. A stale one (left by an older compiler) fails
 /// resolution with `IMPORT_PACKAGE_INVALID`, while `mfb build` on the same project
-/// succeeds because it rebuilds the cache first. Callers: `mfb doc`, and
+/// succeeds because it rebuilds the cache first. Callers: `mfb audit`, `mfb doc`, and
 /// `testutil::fixture_project` (a fixture whose dependency has no committed
 /// `.mfp` otherwise resolved only when some earlier build left one behind).
 ///
@@ -1309,11 +1059,14 @@ pub(crate) fn build_source_dependency_interfaces(
             allow_unsigned: true,
             mode: crate::testing::CompileMode::Build,
             verbosity: Verbosity::Quiet,
+            // The caller's stdout is its own report (bug-1310).
+            announce: false,
         },
         manifest,
     )
 }
 
+mod front_end;
 mod native_libs;
 mod options;
 mod packages;
@@ -1329,8 +1082,10 @@ use signing::*;
 use source_packages::*;
 use test_mode::*;
 
+pub(crate) use front_end::{front_end, AstSnapshot, FrontEnd, FrontEndRequest};
 pub(crate) use options::{parse_build_options, parse_test_options};
 pub(crate) use packages::{classify_installed_package, PackageVerification};
+pub(crate) use source_packages::source_dependency_dir;
 
 #[cfg(test)]
 mod tests;

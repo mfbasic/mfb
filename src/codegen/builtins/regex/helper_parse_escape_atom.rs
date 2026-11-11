@@ -46,7 +46,7 @@ r#"FUNC __regex_parseEscapeAtom(pat AS List OF String, n AS Integer, i AS Intege
   LET lit AS __regex_LitScalar = __regex_parseLiteralEscape(pat, n, i, flags.verbose)
   ' bug-773: `lit.ch` is one scalar, so toScalar gives its code point without the
   ' utf32Encode list __regex_scalarToCp builds.
-  LET node AS __regex_Node = __regex_Lit[lit.ch, flags.ci, toInt(toScalar(lit.ch))]
+  LET node AS __regex_Node = __regex_Lit[lit.ch, flags.ci, toInteger(toScalar(lit.ch))]
   RETURN __regex_Parse[node, lit.nxt, g, names]
 END FUNC"#;
 

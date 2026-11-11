@@ -35,10 +35,4 @@ tests/syntax/json/func_json_stringify_invalid/src/main.mfb:6 error[2-203-0021 TY
      | ^
 tests/syntax/json/func_json_stringify_invalid/src/main.mfb:6 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `tooMany` does not have a known type.
-   5 |   LET wrongType AS String = json::stringify("x")
-   6 |   LET tooMany AS String = json::stringify(json::JsonNull[NOTHING], json::JsonNull[NOTHING])
-   7 |   LET oldNullShape AS json::Json = json::JsonNull[]
-     | ^
-tests/syntax/json/func_json_stringify_invalid/src/main.mfb:7 error[2-203-0024 TYPE_CONSTRUCTOR_ARITY_MISMATCH]: constructor has the wrong number of arguments
-               Constructor `json.JsonNull` has 0 argument(s), expected 1.
 [exit 1]

@@ -21,7 +21,7 @@ FUNC __crypto_gf448Unpack(b AS List OF Byte) AS List OF Integer
     MUT v AS Integer = 0
     MUT i AS Integer = 0
     WHILE i < 7
-      v = bits::bor(v, bits::sl(toInt(collections::get(b, g * 7 + i)), i * 8))
+      v = bits::bor(v, bits::sl(toInteger(collections::get(b, g * 7 + i)), i * 8))
       i = i + 1
     END WHILE
     o = collections::append(o, bits::band(v, 268435455))

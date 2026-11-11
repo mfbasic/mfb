@@ -127,12 +127,12 @@ FUNC main AS Integer
   RES client AS tcp::Socket = tcp::connect("127.0.0.1", bound.port)
   RES conn AS tcp::Socket = tcp::accept(server)
 
-  LET lit AS List OF Byte = [65, 66, 67]
+  LET lit AS List OF Byte = [65b, 66b, 67b]
   bad = bad + writeOne(conn, "literal", lit)
 
   MUT built AS List OF Byte = []
   FOR i = 0 TO 9
-    LET bv AS Byte = 68
+    LET bv AS Byte = 68b
     built = collections::append(built, bv)
   NEXT
   bad = bad + writeOne(conn, "append-built", built)

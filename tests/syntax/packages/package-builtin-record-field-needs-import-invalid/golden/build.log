@@ -6,7 +6,7 @@ uses builtin_record_pkg - [Unsigned]
   10 |   io::print(toString(at.date.year))
      | ^
 tests/syntax/packages/package-builtin-record-field-needs-import-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
-               Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Byte], Fixed[, Byte], Boolean, String, Byte, Scalar, List OF Byte, or an enum.
+               Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
    8 | FUNC main AS Integer
    9 |   LET at = builtin_record_pkg::leapDay()
   10 |   io::print(toString(at.date.year))

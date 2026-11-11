@@ -87,12 +87,20 @@ pub(super) fn registry_record_constant(name: &str) -> Option<IrValue> {
 /// `filter_predicate_type`, so the type the checker assigns and the type the
 /// `FunctionRef` carries cannot diverge. A divergence would emit a wrapper under
 /// one symbol and reference another.
+/// The shape pass asks this same question at the identifier (bug-1270,
+/// `ir::shape`'s `check_builtin_value`): a predicate named where this answers
+/// `None` is refused there, located, so it never reaches native lowering as an
+/// unbound `Local`.
+///
 /// plan-106-A: the unary-predicate shape is matched on the expected type's
 /// [`Func`](ParameterType::Func) variant, deleting the private
 /// `function_type_parts_for_predicate` splitter this used to call — a
 /// `strip_prefix("FUNC(")` + `split_once(") AS ")` copy of the type grammar that
 /// mis-cut a higher-order parameter (it split at the FIRST `") AS "`).
-fn builtin_predicate_ref_type(name: &str, expected: &ParameterType) -> Option<ParameterType> {
+pub(in crate::ir) fn builtin_predicate_ref_type(
+    name: &str,
+    expected: &ParameterType,
+) -> Option<ParameterType> {
     let ParameterType::Func(params, returns, _) = expected else {
         return None;
     };
@@ -138,17 +146,14 @@ fn lower_expression_unwrapped(
         },
         HirExpression::Number(value) => {
             let (canonical, literal_type) = numeric::classify_literal(value);
-            // An explicit `f`/`F` *suffix* makes the literal intrinsically
-            // Float/Fixed and wins over the expected type (plan-28-B §4.3). An
-            // *unsuffixed* literal — including a `.`/exponent Float-shaped one — is
-            // untyped and still coerces to a `Fixed`/`Byte` slot, so the expected
-            // type wins there (the pre-existing rule). In plan-28-A no suffix or
-            // exponent is lexed yet, so this is byte-identical to the previous
-            // expected-first behavior.
-            let is_suffixed = value.ends_with('f')
-                || value.ends_with('F')
-                || value.ends_with('m')
-                || value.ends_with('M');
+            // An explicit type *suffix* makes the literal intrinsically
+            // Float/Fixed/Money/Byte and wins over the expected type (plan-28-B
+            // §4.3). An *unsuffixed* literal — including a `.`/exponent
+            // Float-shaped one — is untyped and still coerces to a `Fixed`/`Money`
+            // slot, so the expected type wins there. It never becomes a `Byte`: a
+            // Byte is data, written with the `b` suffix (`mfb spec architecture
+            // type-inference`, "Literal Coercion").
+            let is_suffixed = value.ends_with(['f', 'F', 'm', 'M', 'b', 'B']);
             // bug-820: a `Float`-suffixed literal stays a Float, but a Fixed slot
             // accepts a Float literal (`mfb spec architecture type-inference`,
             // "Literal Coercion"), so it is converted here, as `toFixed(Float)`
@@ -165,27 +170,16 @@ fn lower_expression_unwrapped(
                 };
             }
             let type_ = if is_suffixed {
-                match literal_type {
-                    numeric::LiteralType::Fixed => ParameterType::Fixed,
-                    numeric::LiteralType::Money => ParameterType::Money,
-                    _ => ParameterType::Float,
-                }
+                literal_type.parameter_type()
             } else if expected == Some(&ParameterType::Fixed) {
                 ParameterType::Fixed
-            } else if expected == Some(&ParameterType::Byte) {
-                ParameterType::Byte
             } else if expected == Some(&ParameterType::Money) {
                 // An unsuffixed decimal literal coerces to a Money slot
-                // (`LET a AS Money = 1.25`), mirroring the Fixed/Byte paths
+                // (`LET a AS Money = 1.25`), mirroring the Fixed path
                 // (plan-29-A §4.4).
                 ParameterType::Money
             } else {
-                match literal_type {
-                    numeric::LiteralType::Float => ParameterType::Float,
-                    numeric::LiteralType::Fixed => ParameterType::Fixed,
-                    numeric::LiteralType::Money => ParameterType::Money,
-                    numeric::LiteralType::Integer => ParameterType::Integer,
-                }
+                literal_type.parameter_type()
             };
             IrValue::Const {
                 type_,
@@ -308,23 +302,16 @@ fn lower_expression_unwrapped(
             // which supplies the expected type and sets `nonescaping_callback`.
             // Diverting those too silently dropped `forEach`'s licence for a
             // lambda to slot-reference a `MUT` capture.
-            let builtin_predicate_arg =
-                (crate::codegen::registry::callback_member(&canonical_callee)
-                    && normalized_builtin.len() == 2)
-                    .then(|| match normalized_builtin[1] {
-                        HirExpression::Identifier(predicate) => {
-                            expression_type(normalized_builtin[0], locals, context)
-                                .and_then(|collection_type| {
-                                    filter_predicate_arg_type(predicate, &collection_type)
-                                })
-                                .map(|predicate_type| IrValue::FunctionRef {
-                                    name: predicate.clone(),
-                                    type_: predicate_type,
-                                })
-                        }
-                        _ => None,
-                    })
-                    .flatten();
+            let builtin_predicate_arg = builtin_callback_predicate_type(
+                &canonical_callee,
+                &normalized_builtin,
+                locals,
+                context,
+            )
+            .map(|(predicate, predicate_type)| IrValue::FunctionRef {
+                name: predicate.to_string(),
+                type_: predicate_type,
+            });
             let args = if let Some(predicate_ref) = builtin_predicate_arg {
                 vec![
                     lower_expression(normalized_builtin[0], locals, context),
@@ -807,6 +794,7 @@ fn lower_expression_unwrapped(
                 file: context.current_file.clone(),
                 loc,
                 resource_owners: HashMap::new(),
+                return_resource: false,
             });
             let params = params.iter().map(lambda_param_type).collect::<Vec<_>>();
             // A lambda is never `ISOLATED`, matching the un-prefixed
@@ -845,19 +833,7 @@ fn lower_expression_unwrapped(
             type_: constructor_type,
             arguments,
         } => {
-            // plan-111-B: `canonical_import_type` rewrites the import ALIAS on
-            // the head nominal STRUCTURALLY, so the result needs no
-            // re-classification — the name-domain form had to render, edit the
-            // spelling and `parse` it back so a user generic came out a `UserOf`
-            // rather than an opaque nominal.
-            let canonical_type = canonical_import_type(constructor_type, context);
-            let fields = context
-                .type_index
-                .records
-                .get(&canonical_type)
-                .or_else(|| context.type_index.records.get(constructor_type))
-                .or_else(|| context.type_index.variant_fields.get(&canonical_type))
-                .or_else(|| context.type_index.variant_fields.get(constructor_type));
+            let (canonical_type, fields) = constructor_fields(constructor_type, context);
             let (args, omitted) =
                 lower_constructor_args(&canonical_type, arguments, fields, locals, context);
             IrValue::Constructor {
@@ -876,7 +852,7 @@ fn lower_expression_unwrapped(
                     // declared type, mirroring `lower_constructor_args` — else an
                     // unsuffixed literal updating a `Fixed`/`Money` field is typed
                     // `Integer` and reinterpreted as raw bits (bug-156).
-                    let field_type = context.type_index.record_field_type(&type_, &update.field);
+                    let field_type = with_update_field_type(&type_, &update.field, context);
                     IrRecordUpdate {
                         field: update.field.clone(),
                         value: lower_expression_with_expected(
@@ -973,23 +949,8 @@ fn lower_expression_unwrapped(
             // carries, and the whole literal is then converted like any other
             // map value. Lowered against the expected type instead, the entries
             // were wrapped inside a literal still typed as the variant map.
-            let annotation = ParameterType::map_of(key_type.clone(), value_type.clone());
-            let expected = match expected {
-                Some(expected)
-                    if context
-                        .type_index
-                        .union_collection_converts(&annotation, expected) =>
-                {
-                    Some(&annotation)
-                }
-                other => other,
-            };
-            let (expected_key, expected_value) = match expected {
-                Some(ParameterType::MapOf(key, value)) => {
-                    (Some((**key).clone()), Some((**value).clone()))
-                }
-                _ => (None, None),
-            };
+            let (expected_key, expected_value) =
+                map_literal_entry_expectations(key_type, value_type, expected, context);
             let expected_key = expected_key.as_ref();
             let expected_value = expected_value.as_ref();
             IrValue::MapLiteral {
@@ -1171,4 +1132,43 @@ fn lower_expression_unwrapped(
             }
         }
     }
+}
+
+/// The types a map literal `Map OF K TO V { … }` lowers each key and value against.
+/// bug-989: a map literal's type is its own annotation. When the position expects
+/// that map's UNION form (`Map OF String TO Square { … }` where a `Map OF String TO
+/// Shape` is expected) the entries lower against the annotation, so they match the
+/// type the literal carries, and the whole literal is then converted like any other
+/// map value. Shared with the shape pass (bug-1270).
+pub(in crate::ir) fn map_literal_entry_expectations(
+    key_type: &ParameterType,
+    value_type: &ParameterType,
+    expected: Option<&ParameterType>,
+    context: &LowerContext<'_>,
+) -> (Option<ParameterType>, Option<ParameterType>) {
+    let annotation = ParameterType::map_of(key_type.clone(), value_type.clone());
+    let expected = match expected {
+        Some(expected)
+            if context
+                .type_index
+                .union_collection_converts(&annotation, expected) =>
+        {
+            Some(&annotation)
+        }
+        other => other,
+    };
+    match expected {
+        Some(ParameterType::MapOf(key, value)) => (Some((**key).clone()), Some((**value).clone())),
+        _ => (None, None),
+    }
+}
+
+/// The type a `WITH` update of `field` on a value of `record_type` lowers its value
+/// against: the record field's declared type. Shared with the shape pass (bug-1270).
+pub(in crate::ir) fn with_update_field_type(
+    record_type: &ParameterType,
+    field: &str,
+    context: &LowerContext<'_>,
+) -> Option<ParameterType> {
+    context.type_index.record_field_type(record_type, field)
 }

@@ -119,8 +119,8 @@ END FUNC
 FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
   LET kind AS String = os::getEnvOr("KIND", "rect")
-  LET count AS Integer = toInt(os::getEnvOr("COUNT", "100"))
-  LET frames AS Integer = toInt(os::getEnvOr("FRAMES", "120"))
+  LET count AS Integer = toInteger(os::getEnvOr("COUNT", "100"))
+  LET frames AS Integer = toInteger(os::getEnvOr("FRAMES", "120"))
   LET big AS Boolean = os::getEnvOr("SIZE", "small") = "big"
   LET paint AS canvas::Paint = paintOf(os::getEnvOr("PAINT", "fill"))
   LET ink AS canvas::Paint = canvas::stroke(color::rgb(255, 220, 80), 2.0)

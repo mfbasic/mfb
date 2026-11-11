@@ -512,7 +512,7 @@ pub(super) const RULES: &[Rule] = &[
         code: "2-203-0144",
         name: "TYPE_OVERLOAD_NO_MATCH",
         severity: Severity::Error,
-        message: "no overload has the expected callable type",
+        message: "no overload matches the call's arguments or the expected callable type",
     },
     // bug-998: a `STATE` clause written on a type that is not a resource. Its
     // own rule, not `TYPE_STATE_INVALID`, which is about the STATE TYPE: this
@@ -555,6 +555,30 @@ pub(super) const RULES: &[Rule] = &[
         name: "TYPE_CONSTRUCTOR_OMITS_UNDEFAULTABLE_FIELD",
         severity: Severity::Error,
         message: "a constructor leaves out a field whose type has no default",
+    },
+    // bug-1155: each worker re-runs the module-level initializers, so a start in
+    // one would chain workers (owner ruling 2026-11-07: refuse it).
+    Rule {
+        code: "2-203-0151",
+        name: "TYPE_MODULE_INIT_STARTS_THREAD",
+        severity: Severity::Error,
+        message: "a module-level initializer cannot start a thread",
+    },
+    // bug-977: a constant argument outside the range a general builtin's signature
+    // table declares for its slot (`toString`'s precision, 0..32).
+    Rule {
+        code: "2-203-0152",
+        name: "TYPE_ARGUMENT_OUT_OF_RANGE",
+        severity: Severity::Error,
+        message: "a constant argument is outside the range its parameter accepts",
+    },
+    // bug-878: a Fixed literal whose decimal spelling is not a Q32.32 value; the
+    // detail names the value it stores (modelled on TYPE_MONEY_LITERAL_PRECISION).
+    Rule {
+        code: "2-203-0153",
+        name: "TYPE_FIXED_LITERAL_INEXACT",
+        severity: Severity::Warn,
+        message: "Fixed literal is not exactly representable and is stored rounded",
     },
     // 2-203-0102 (TYPE_INLINE_TRAP_ON_INLINED_BUILTIN) retired in plan-26-C: every
     // inline-lowered builtin is now trappable (raw-supported or infallible), so an

@@ -255,7 +255,7 @@
       { "op": "assign", "line": 71, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
       ]
     },
-    { "op": "bind", "line": 73, "mutable": false, "name": "$trap_res0", "type": "#Result OF Integer", "value": { "kind": "callResult", "type": "Integer", "target": "toInt", "args": [{ "kind": "local", "name": "s" }] } },
+    { "op": "bind", "line": 73, "mutable": false, "name": "$trap_res0", "type": "#Result OF Integer", "value": { "kind": "callResult", "type": "Integer", "target": "toInteger", "args": [{ "kind": "local", "name": "s" }] } },
     { "op": "bind", "line": 73, "mutable": true, "name": "$trap_val1", "type": "Integer", "value": null },
     {
       "op": "if",
@@ -469,7 +469,7 @@
     { "op": "bind", "line": 132, "mutable": false, "name": "wholeSeconds", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "/", "left": { "kind": "const", "type": "Float", "value": "60.0" }, "right": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "tempo" }] } }, "right": { "kind": "const", "type": "Float", "value": "4.0" } } },
     { "op": "bind", "line": 133, "mutable": false, "name": "base", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "/", "left": { "kind": "local", "name": "wholeSeconds" }, "right": { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "lengthN" }] } } },
     { "op": "bind", "line": 134, "mutable": false, "name": "dotFactor", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "-", "left": { "kind": "const", "type": "Float", "value": "2.0" }, "right": { "kind": "call", "type": "Float", "target": "math.pow", "args": [{ "kind": "const", "type": "Float", "value": "0.5" }, { "kind": "call", "type": "Float", "target": "toFloat", "args": [{ "kind": "local", "name": "dots" }] }] } } },
-    { "op": "return", "line": 135, "value": { "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "base" }, "right": { "kind": "local", "name": "dotFactor" } }, "right": { "kind": "const", "type": "Float", "value": "48000.0" } }] } }
+    { "op": "return", "line": 135, "value": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "base" }, "right": { "kind": "local", "name": "dotFactor" } }, "right": { "kind": "const", "type": "Float", "value": "48000.0" } }] } }
     ]
   },
   {
@@ -1444,7 +1444,7 @@
               }
               ]
             },
-            { "op": "assign", "line": 474, "name": "si", "value": { "kind": "call", "type": "Integer", "target": "#audio_clampS16", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "w" }, "right": { "kind": "local", "name": "amp" } }, "right": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "ev" }, "member": "gain" } }, "right": { "kind": "const", "type": "Float", "value": "32767.0" } }] }] } }
+            { "op": "assign", "line": 474, "name": "si", "value": { "kind": "call", "type": "Integer", "target": "#audio_clampS16", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "w" }, "right": { "kind": "local", "name": "amp" } }, "right": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "ev" }, "member": "gain" } }, "right": { "kind": "const", "type": "Float", "value": "32767.0" } }] }] } }
             ],
             "else": [
             ]
@@ -1684,7 +1684,7 @@
         }
         ]
       },
-      { "op": "bind", "line": 579, "mutable": false, "name": "sample", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#audio_clampS16", "args": [{ "kind": "call", "type": "Integer", "target": "toInt", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "wave" }, "right": { "kind": "local", "name": "env" } }, "right": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "note" }, "member": "gainOverall" } }] }] } },
+      { "op": "bind", "line": 579, "mutable": false, "name": "sample", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#audio_clampS16", "args": [{ "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "wave" }, "right": { "kind": "local", "name": "env" } }, "right": { "kind": "memberAccess", "type": "Float", "target": { "kind": "local", "name": "note" }, "member": "gainOverall" } }] }] } },
       { "op": "bind", "line": 580, "mutable": true, "name": "v", "type": "Integer", "value": { "kind": "local", "name": "sample" } },
       {
         "op": "if",

@@ -40,7 +40,7 @@ TYPE Layer
 END TYPE
 
 FUNC count() AS Integer
-  RETURN toInt(os::getEnv("N"))
+  RETURN toInteger(os::getEnv("N"))
 END FUNC
 
 FUNC mkList() AS List OF RES fs::File
@@ -260,7 +260,7 @@ fn every_statement_kind_drops_its_own_temporaries() {
     assert_statement_owns_it(
         "bug999_nested_argument",
         "",
-        "    n = n + toInt(toString(len(mkList())))",
+        "    n = n + toInteger(toString(len(mkList())))",
         2,
     );
     assert_statement_owns_it(

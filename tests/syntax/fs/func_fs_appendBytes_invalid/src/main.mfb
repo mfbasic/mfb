@@ -2,8 +2,8 @@ IMPORT fs
 
 FUNC main AS Integer
   LET missing AS Nothing = fs::appendBytes()
-  LET wrongPath AS Nothing = fs::appendBytes(1, [1])
+  LET wrongPath AS Nothing = fs::appendBytes(1, [1b])
   LET wrongBytes AS Nothing = fs::appendBytes("a", "x")
-  LET tooMany AS Nothing = fs::appendBytes("a", [1], [2])
+  LET tooMany AS Nothing = fs::appendBytes("a", [1b], [2])
   RETURN 0
 END FUNC

@@ -37,7 +37,7 @@
       },
       {
         "kind": "if",
-        "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "back" }, { "kind": "number", "value": "0" }] }] }, "right": { "kind": "identifier", "value": "b" } },
+        "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "back" }, { "kind": "number", "value": "0" }] }] }, "right": { "kind": "identifier", "value": "b" } },
         "line": 28,
         "then": [
         { "kind": "return", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, "line": 29 }

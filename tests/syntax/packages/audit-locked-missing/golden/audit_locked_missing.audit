@@ -18,10 +18,7 @@ Entry: main
 Lockfile: absent [--locked]
 
 Summary:
-  errors: 1
+  errors: 0
   warnings: 0
   infos: 0
-
-Findings:
-  error AUDIT-LOCK-MISSING mfb.lock is required by --locked but was not found (mfb.lock)
-[exit 1]
+[exit 0]

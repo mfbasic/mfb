@@ -67,7 +67,7 @@ IMPORT io
 IMPORT os
 
 FUNC u32At(b AS List OF Byte, at AS Integer) AS Integer
-  RETURN toInt(collections::get(b, at)) + 256 * toInt(collections::get(b, at + 1)) + 65536 * toInt(collections::get(b, at + 2)) + 16777216 * toInt(collections::get(b, at + 3))
+  RETURN toInteger(collections::get(b, at)) + 256 * toInteger(collections::get(b, at + 1)) + 65536 * toInteger(collections::get(b, at + 2)) + 16777216 * toInteger(collections::get(b, at + 3))
 END FUNC
 
 FUNC probeRunning(running AS Integer) AS String
@@ -239,7 +239,7 @@ IMPORT io
 IMPORT os
 
 FUNC u32At(b AS List OF Byte, at AS Integer) AS Integer
-  RETURN toInt(collections::get(b, at)) + 256 * toInt(collections::get(b, at + 1)) + 65536 * toInt(collections::get(b, at + 2)) + 16777216 * toInt(collections::get(b, at + 3))
+  RETURN toInteger(collections::get(b, at)) + 256 * toInteger(collections::get(b, at + 1)) + 65536 * toInteger(collections::get(b, at + 2)) + 16777216 * toInteger(collections::get(b, at + 3))
 END FUNC
 
 FUNC described(out AS List OF Byte) AS String
@@ -602,7 +602,7 @@ IMPORT io
 IMPORT os
 
 FUNC u32At(b AS List OF Byte, at AS Integer) AS Integer
-  RETURN toInt(collections::get(b, at)) + 256 * toInt(collections::get(b, at + 1)) + 65536 * toInt(collections::get(b, at + 2)) + 16777216 * toInt(collections::get(b, at + 3))
+  RETURN toInteger(collections::get(b, at)) + 256 * toInteger(collections::get(b, at + 1)) + 65536 * toInteger(collections::get(b, at + 2)) + 16777216 * toInteger(collections::get(b, at + 3))
 END FUNC
 
 FUNC encodeOnce(data AS List OF Byte, fmt AS Integer, level AS Integer) AS List OF Byte

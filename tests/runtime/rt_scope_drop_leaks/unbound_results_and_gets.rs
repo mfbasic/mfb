@@ -950,8 +950,8 @@ fn a_borrowed_get_with_a_fresh_key_operand_runs_at_constant_rss() {
 // 10.1 -> 14.1 MB. What remains on each is the tombstone or the default list.
 
 /// A loop of `{N}` iterations whose callee always `FAIL`s with `message` into a
-/// binding declared `binding`, produced by `producer` (whose success body is
-/// never reached).
+/// binding declared `binding` (the callee's return type, `RES`-marked for a
+/// resource), produced by `producer` (whose success body is never reached).
 #[cfg(unix)]
 fn b593_trapped_error_probe(imports: &str, binding: &str, producer: &str, message: &str) -> String {
     format!(
@@ -1008,7 +1008,7 @@ fn b593_long_message() -> String {
 fn b593_resource_probe(message: &str) -> String {
     b593_trapped_error_probe(
         "IMPORT fs\n",
-        "fs::File",
+        "RES fs::File",
         "RES f AS fs::File = fs::open(\"/tmp/b593-does-not-exist/nope.txt\", \"r\")\n  RETURN f",
         message,
     )
@@ -1084,7 +1084,7 @@ FUNC hoisted(i AS Integer) AS String\n  RES f AS fs::File = fs::open(pathFor(i),
 END FUNC\n\
 FUNC refused(i AS Integer) AS String\n  RES s AS tcp::Socket = tcp::connect(\"127.0.0.1\", 1, 1000) TRAP(e)\n    RETURN \"tcp:\" & describe(e)\n  END TRAP\n  tcp::close(s)\n  RETURN \"connected\"\n\
 END FUNC\n\
-FUNC opener(i AS Integer) AS fs::File\n  IF i >= 0 THEN\n    FAIL error(7, \"opener-\" & toString(i MOD 1))\n  END IF\n  RES f AS fs::File = fs::open(\"/tmp/b593-does-not-exist/nope.txt\", \"r\")\n  RETURN f\n\
+FUNC opener(i AS Integer) AS RES fs::File\n  IF i >= 0 THEN\n    FAIL error(7, \"opener-\" & toString(i MOD 1))\n  END IF\n  RES f AS fs::File = fs::open(\"/tmp/b593-does-not-exist/nope.txt\", \"r\")\n  RETURN f\n\
 END FUNC\n\
 FUNC userRes(i AS Integer) AS String\n  RES f AS fs::File = opener(i) TRAP(e)\n    RETURN \"user:\" & describe(e)\n  END TRAP\n  fs::close(f)\n  RETURN \"opened\"\n\
 END FUNC\n\

@@ -32,10 +32,10 @@ END FUNC
 '
 ' a picture or tile record must name that block; any other record names none.
 FUNC __canvas_pictureShadowOk(offset AS Integer, shadow AS Integer) AS Boolean
-  LET kind AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset, 0.0))
+  LET kind AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset, 0.0))
   IF kind = __CANVAS_GEO_PICTURE OR kind = __CANVAS_GEO_TILE THEN
-    LET hi AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_PICTURE_SHADOW_HI, 0.0))
-    LET lo AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_PICTURE_SHADOW_LO, 0.0))
+    LET hi AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_PICTURE_SHADOW_HI, 0.0))
+    LET lo AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_PICTURE_SHADOW_LO, 0.0))
     RETURN hi * __CANVAS_GEO_PICTURE_SPLIT + lo = shadow
   END IF
   RETURN TRUE
@@ -97,7 +97,7 @@ FUNC __canvas_tileRecord(tile AS Tile, shadow AS Integer, iw AS Integer, ih AS I
   MUT paint AS Paint
   LET base AS List OF Float = __canvas_rectHeader(tile.position.x, tile.position.y, tile.size.x, tile.size.y, 0.0, paint, __canvas_noTransform(), tile.position.x, tile.position.y)
   MUT header AS List OF Float = __canvas_pictureStamp(base, paint, shadow, iw, ih)
-  IF toInt(collections::getOr(header, 0, 0.0)) <> __CANVAS_GEO_PICTURE THEN
+  IF toInteger(collections::getOr(header, 0, 0.0)) <> __CANVAS_GEO_PICTURE THEN
     RETURN __canvas_pictureNothing()
   END IF
   header = collections::set(header, 0, toFloat(__CANVAS_GEO_TILE))
@@ -129,7 +129,7 @@ END FUNC
 ' fresh block in, so the header differs, the cache confirmation fails, and the damage
 ' diff sees a changed item -- although nothing in the scene the program wrote changed.
 FUNC __canvas_pictureStamp(base AS List OF Float, paint AS Paint, shadow AS Integer, iw AS Integer, ih AS Integer) AS List OF Float
-  IF toInt(collections::getOr(base, 0, 0.0)) <> __CANVAS_KIND_RECT THEN
+  IF toInteger(collections::getOr(base, 0, 0.0)) <> __CANVAS_KIND_RECT THEN
     RETURN base
   END IF
   MUT out AS List OF Float = base
@@ -142,7 +142,7 @@ FUNC __canvas_pictureStamp(base AS List OF Float, paint AS Paint, shadow AS Inte
   out = collections::set(out, __CANVAS_GEO_GRADIENT_COUNT, 0.0)
   ' plan-163-C: a picture's fill is a TINT, whose alpha is the tint's strength, so it is
   ' not faded; the picture's own alpha is faded at draw time by T.
-  out = collections::set(out, 11, toFloat(toInt(paint.fill.alpha)))
+  out = collections::set(out, 11, toFloat(toInteger(paint.fill.alpha)))
   out = collections::set(out, __CANVAS_GEO_PICTURE_TRANSPARENCY, toFloat(__canvas_transparencyStep(paint)))
   out = collections::set(out, 20, toFloat(iw))
   out = collections::set(out, 21, toFloat(ih))
@@ -158,7 +158,7 @@ FUNC __canvas_pictureFinish(stamped AS List OF Float, paint AS Paint, clipEdges 
   LET dashes AS List OF Float = __canvas_rectDashes(stamped, paint)
   MUT tail AS List OF Float = collections::append(joins, dashes)
   MUT header AS List OF Float = __canvas_withDashes(__canvas_withJoins(stamped, joins, __canvas_joinReach(__canvas_strokeHalf(paint), paint)), dashes, paint)
-  IF toInt(collections::getOr(header, __CANVAS_GEO_CLIP_EDGE_COUNT, 0.0)) > 0 THEN
+  IF toInteger(collections::getOr(header, __CANVAS_GEO_CLIP_EDGE_COUNT, 0.0)) > 0 THEN
     tail = collections::append(tail, clipEdges)
     header = collections::set(header, 1, collections::getOr(header, 1, 0.0) + toFloat(len(clipEdges)))
   END IF
@@ -184,7 +184,7 @@ FUNC __canvas_picturePlain(r AS Rectangle, shadow AS Integer, iw AS Integer, ih 
   LET by AS Float = __canvas_buildY(r.position, r.transform)
   LET base AS List OF Float = __canvas_rectHeader(__canvas_rectLeft(r), __canvas_rectTop(r), r.size.width, r.size.height, 0.0, r.paint, __canvas_placement(r.position, r.transform), bx, by)
   LET stamped AS List OF Float = __canvas_pictureStamp(base, r.paint, shadow, iw, ih)
-  IF toInt(collections::getOr(stamped, 0, 0.0)) <> __CANVAS_GEO_PICTURE THEN
+  IF toInteger(collections::getOr(stamped, 0, 0.0)) <> __CANVAS_GEO_PICTURE THEN
     LET none AS List OF Float = []
     RETURN [stamped, none]
   END IF
@@ -273,7 +273,7 @@ FUNC __canvas_pictureImageOf(outline AS List OF List OF vector::Float2, exact AS
   ' alone, and takes the clip computed above in place of the paint's own.
   LET base AS List OF Float = __canvas_rectHeader(dx, dy, dw, dh, 0.0, paint, carried, 0.0, 0.0)
   LET stamped AS List OF Float = __canvas_pictureStamp(base, paint, shadow, iw, ih)
-  IF toInt(collections::getOr(stamped, 0, 0.0)) <> __CANVAS_GEO_PICTURE THEN
+  IF toInteger(collections::getOr(stamped, 0, 0.0)) <> __CANVAS_GEO_PICTURE THEN
     RETURN __canvas_pictureNothing()
   END IF
   MUT header AS List OF Float = __canvas_boundsHeader(stamped, dx - 2.0, dy - 2.0, dx + dw + 2.0, dy + dh + 2.0, 0.0, 0.0, 0.0)
@@ -388,7 +388,7 @@ FUNC __canvas_pictureOutlinePaint(paint AS Paint) AS Paint
 END FUNC
 
 FUNC __canvas_pictureStrokes(paint AS Paint, always AS Boolean) AS Boolean
-  RETURN always OR (toInt(paint.stroke.alpha) > 0 AND paint.strokeWidth > 0.0)
+  RETURN always OR (toInteger(paint.stroke.alpha) > 0 AND paint.strokeWidth > 0.0)
 END FUNC
 
 FUNC __canvas_pictureOutlineItem(shape AS DrawItem, always AS Boolean) AS DrawItem
@@ -517,11 +517,11 @@ FUNC __canvas_pictureBlocksOf(shape AS DrawItem, pic AS Picture, geo AS Integer,
     END IF
   END IF
   MUT out AS List OF Integer = []
-  IF fixed OR toInt(collections::getOr(__CANVAS_GEO_DATA, image, 0.0)) <> __CANVAS_GEO_NONE THEN
+  IF fixed OR toInteger(collections::getOr(__CANVAS_GEO_DATA, image, 0.0)) <> __CANVAS_GEO_NONE THEN
     out = collections::append(out, image)
     out = collections::append(out, imageKey)
   END IF
-  IF fixed OR toInt(collections::getOr(__CANVAS_GEO_DATA, outline, 0.0)) <> __CANVAS_GEO_NONE THEN
+  IF fixed OR toInteger(collections::getOr(__CANVAS_GEO_DATA, outline, 0.0)) <> __CANVAS_GEO_NONE THEN
     out = collections::append(out, outline)
     out = collections::append(out, outlineKey)
   END IF
@@ -611,12 +611,12 @@ FUNC __canvas_pictureShapedHit(geo AS Integer, hash AS Integer, shadow AS Intege
     RETURN FALSE
   END IF
   __CANVAS_PIC_IMAGE = image
-  IF toInt(collections::getOr(__CANVAS_GEO_DATA, image, 0.0)) = __CANVAS_GEO_NONE THEN
+  IF toInteger(collections::getOr(__CANVAS_GEO_DATA, image, 0.0)) = __CANVAS_GEO_NONE THEN
     __CANVAS_PIC_IMAGE = 0 - 1
   END IF
   __CANVAS_PIC_IMAGE_KEY = imageKey
   __CANVAS_PIC_OUTLINE = outline
-  IF toInt(collections::getOr(__CANVAS_GEO_DATA, outline, 0.0)) = __CANVAS_GEO_NONE THEN
+  IF toInteger(collections::getOr(__CANVAS_GEO_DATA, outline, 0.0)) = __CANVAS_GEO_NONE THEN
     __CANVAS_PIC_OUTLINE = 0 - 1
   END IF
   __CANVAS_PIC_OUTLINE_KEY = outlineKey

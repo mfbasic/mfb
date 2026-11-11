@@ -18,7 +18,7 @@ r#"FUNC __encoding_parseDecimal(text AS String) AS Integer
   MUT i AS Integer = 0
   MUT c AS Integer = 0
   WHILE i < n
-    c = toInt(collections::get(data, i))
+    c = toInteger(collections::get(data, i))
     IF c < 48 OR c > 57 THEN
       RETURN -1
     END IF

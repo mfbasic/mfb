@@ -29,7 +29,7 @@ drawing area a scene is presented into, in the same pixel coordinates every
 
 The two numbers are `Float`s, because `canvas::Size` is also a shape's extent and a
 shape may be a fraction of a pixel wide. A surface's and an image's are always whole
-numbers; use `toInt` where you need them as `Integer`s.
+numbers; use `toInteger` where you need them as `Integer`s.
 
 It reads the runtime's own record — no backend round trip — so it costs a load.
 

@@ -214,13 +214,19 @@ impl TypeEnv {
             // (infer_type -> None), so they fall through harmlessly here. A
             // literal pattern takes the scrutinee's type (bug-816), so it is
             // range-checked in that type like any other typed slot.
-            self.check_literal_range(&scrutinee, v);
+            // An out-of-range literal is reported once, as the range error.
+            if self.check_literal_range_errored(&scrutinee, v) {
+                return;
+            }
             if let Some(pattern_type) = self.infer_type(v, locals) {
                 if !self.expression_compatible(&scrutinee, &pattern_type, v) {
+                    let hint = byte_literal_hint(&scrutinee, v);
                     let pattern_type = pattern_type.name();
                     self.emit(
                         "TYPE_MATCH_PATTERN_MISMATCH",
-                        format!("CASE pattern has type {pattern_type}, expected {scrutinee_name}."),
+                        format!(
+                            "CASE pattern has type {pattern_type}, expected {scrutinee_name}.{hint}"
+                        ),
                     );
                 }
             }

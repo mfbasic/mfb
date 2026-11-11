@@ -1,0 +1,35 @@
+' bug-1330: a resource (or resource union) is marked `RES` at every position the
+' marker can be written; a bare `AS <resource>` is TYPE_RESOURCE_REQUIRES_RES, by
+' the same shared check that refuses `RES` on data. Every line marked BAD reports
+' it once.
+'
+' The lines marked OK are the contrast: the same type with the marker.
+IMPORT fs
+IMPORT io
+
+UNION Stream
+  fs::File
+END UNION
+
+LET g AS fs::File = fs::createTempFile()        ' BAD: a top-level binding
+LET gs AS Stream = fs::createTempFile()         ' BAD: a top-level resource union
+RES ok AS fs::File = fs::createTempFile()       ' OK
+
+FUNC mk() AS fs::File                           ' BAD: a return
+  RETURN fs::createTempFile()
+END FUNC
+
+FUNC mkStream() AS Stream                       ' BAD: a resource-union return
+  RETURN fs::createTempFile()
+END FUNC
+
+FUNC opens() AS RES fs::File                    ' OK
+  RETURN fs::createTempFile()
+END FUNC
+
+FUNC main AS Integer
+  LET f AS fs::File = opens()                   ' BAD: a local binding
+  RES h AS fs::File = opens()                   ' OK
+  io::print("built")
+  RETURN 0
+END FUNC

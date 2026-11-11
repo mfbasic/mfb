@@ -126,7 +126,7 @@ LET __CANVAS_GEO_GROUP AS Integer = 8
 ' 2-3, half-extent 4-5, radius 6 = 0), so its coverage and stroke ARE a rectangle's;
 ' the image's width and height in the per-kind aux pair 20-21; and its pixel block's
 ' address in two 24-bit halves. Halves because a slot holding a whole 48-bit address
-' would not survive the float round trips the renderers make through `toInt` (the font
+' would not survive the float round trips the renderers make through `toInteger` (the font
 ' handle note in `__canvas_hashItem` measures exactly that overflow).
 ' 35-36 are the cap slots, which only Line and Arc read.
 LET __CANVAS_GEO_PICTURE AS Integer = 9

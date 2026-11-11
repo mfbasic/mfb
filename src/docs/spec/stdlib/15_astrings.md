@@ -16,7 +16,7 @@ any field access (`a.text`, `a.foo`) is `TYPE_FIELD_ACCESS_REQUIRES_RECORD` at t
 access, exactly as on a primitive, `AttributedString[...]` is
 `TYPE_READ_ONLY_RECORD_CONSTRUCTOR`, and `WITH a { }` is
 `TYPE_READ_ONLY_RECORD_UPDATE`. The three rules ask one opaque-built-in predicate.
-[[src/ir/verify/mod.rs:is_opaque_builtin]] [[src/ir/verify/values.rs:check_member_access]] The visible text is reached only through
+[[src/ir/verify/mod.rs:is_opaque_builtin]] [[src/ir/verify/members.rs:check_member_access]] The visible text is reached only through
 `toString(a)` (or an explicit overload), never by implicit coercion.
 
 Internally it pairs a visible `String` with an attribute overlay — a list of
@@ -107,7 +107,17 @@ trimmed on write, removing a covering winner can reveal a lower-start loser.
 
 `AttributedString & AttributedString` concatenates: the text joins and both
 overlays are kept, the right operand's spans shifted by the left's scalar length.
-There is no mixing with `String`.
+There is no mixing with `String`. What `&` is follows from **both** operands, decided
+in one place (`concat_operands`): two Strings make a String, two AttributedStrings
+(an operand of unknown type standing for either) make an AttributedString and route
+to the `__astrings_concat` body, and any other pair — `AttributedString & String` in
+either order, `AttributedString & Integer` — is one `TYPE_BINARY_OPERATOR_MISMATCH`
+located at the `&`, naming both operand types and pointing at `astrings::fromString`.
+The verifier's operand check asks the same function, so the lowering and the
+diagnostic cannot disagree, and `s = s & t` takes the same path. Before bug-887 the
+choice looked at the left operand alone, so `a & "x"` formed the internal call and
+failed with an unlocated message naming `#astrings_concat`.
+[[src/ir/lower/typing.rs:concat_operands]]
 
 ## `toMarkdown`
 
@@ -123,7 +133,10 @@ format is read by the `astrings` toolchain.
   and an omitted slot is left unchanged (`::font::` font-only, `::;size::`
   size-only, `::-::` font reset).
 - **Escaping**: `\ * _ ~ ^ :` in the visible text are backslash-escaped; font names
-  additionally escape `;` and a literal `-`.
+  additionally escape `;`, `"` and a literal `-`. The empty font name is an ordinary
+  stored name and renders as `""` (`::""::`, `::"";12::`), a spelling no other name
+  escapes to, so it is never read as an omitted slot; a font literally named `""`
+  renders `\"\"` (bug-888). [[src/codegen/builtins/astrings/helper_md_escape_font.rs:BODY]]
 
 ## See Also
 

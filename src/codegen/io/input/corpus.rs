@@ -53,6 +53,7 @@ fn k(consumed: usize, key: KeyName, event: KeyEvent, mods: u64) -> Outcome {
         mods,
         grapheme: grapheme.to_vec(),
         text,
+        code: 0,
     })
 }
 
@@ -69,6 +70,7 @@ fn u(consumed: usize, grapheme: &str, event: KeyEvent, mods: u64) -> Outcome {
         } else {
             Text::Grapheme
         },
+        code: 0,
     })
 }
 
@@ -81,7 +83,17 @@ fn uc(consumed: usize, grapheme: &str, event: KeyEvent, mods: u64, scalar: u8) -
         mods,
         grapheme: grapheme.as_bytes().to_vec(),
         text: Text::Scalar(scalar),
+        code: 0,
     })
+}
+
+/// `token` decoded from a kitty `CSI code … u`: a Unicode key carries its key
+/// number (bug-973).
+fn kc(code: u64, token: Outcome) -> Outcome {
+    match token {
+        Outcome::Token(token) => Outcome::Token(Token { code, ..token }),
+        other => other,
+    }
 }
 
 fn skip(n: usize) -> Outcome {
@@ -521,37 +533,37 @@ pub(crate) fn cases() -> Vec<Case> {
         "kitty a press",
         b"\x1b[97u",
         EVENTS,
-        vec![u(5, "a", Press, 0)],
+        vec![kc(97, u(5, "a", Press, 0))],
     ));
     c.push(stream(
         "kitty a, events unknown",
         b"\x1b[97u",
         0,
-        vec![u(5, "a", NS, 0)],
+        vec![kc(97, u(5, "a", NS, 0))],
     ));
     c.push(stream(
         "kitty a press explicit",
         b"\x1b[97;1:1u",
         EVENTS,
-        vec![u(9, "a", Press, 0)],
+        vec![kc(97, u(9, "a", Press, 0))],
     ));
     c.push(stream(
         "kitty a repeat",
         b"\x1b[97;1:2u",
         EVENTS,
-        vec![u(9, "a", Repeat, 0)],
+        vec![kc(97, u(9, "a", Repeat, 0))],
     ));
     c.push(stream(
         "kitty a release has no text",
         b"\x1b[97;1:3u",
         EVENTS,
-        vec![u(9, "a", Release, 0)],
+        vec![kc(97, u(9, "a", Release, 0))],
     ));
     c.push(stream(
         "kitty Ctrl+a",
         b"\x1b[97;5u",
         EVENTS,
-        vec![uc(7, "a", Press, MOD_CTRL, 0x01)],
+        vec![kc(97, uc(7, "a", Press, MOD_CTRL, 0x01))],
     ));
     c.push(stream(
         "kitty Ctrl+a release",
@@ -564,67 +576,71 @@ pub(crate) fn cases() -> Vec<Case> {
             mods: MOD_CTRL,
             grapheme: b"a".to_vec(),
             text: Text::None,
+            code: 97,
         })],
     ));
     c.push(stream(
         "kitty Alt+a",
         b"\x1b[97;3u",
         EVENTS,
-        vec![u(7, "a", Press, MOD_ALT)],
+        vec![kc(97, u(7, "a", Press, MOD_ALT))],
     ));
     c.push(stream(
         "kitty Super+a is meta",
         b"\x1b[97;9u",
         EVENTS,
-        vec![u(7, "a", Press, MOD_META)],
+        vec![kc(97, u(7, "a", Press, MOD_META))],
     ));
     c.push(stream(
         "kitty Meta+a is meta",
         b"\x1b[97;33u",
         EVENTS,
-        vec![u(8, "a", Press, MOD_META)],
+        vec![kc(97, u(8, "a", Press, MOD_META))],
     ));
     c.push(stream(
         "kitty Alt+Ctrl+Super+a",
         b"\x1b[97;15u",
         EVENTS,
-        vec![uc(8, "a", Press, MOD_ALT | MOD_CTRL | MOD_META, 0x01)],
+        vec![kc(
+            97,
+            uc(8, "a", Press, MOD_ALT | MOD_CTRL | MOD_META, 0x01),
+        )],
     ));
     c.push(stream(
         "kitty Caps Lock and Num Lock are not modifiers",
         b"\x1b[97;193u",
         EVENTS,
-        vec![u(9, "a", Press, 0)],
+        vec![kc(97, u(9, "a", Press, 0))],
     ));
     c.push(stream(
         "kitty Shift+a without text is A",
         b"\x1b[97;2u",
         EVENTS,
-        vec![u(7, "A", Press, MOD_SHIFT)],
+        vec![kc(97, u(7, "A", Press, MOD_SHIFT))],
     ));
     c.push(stream(
         "kitty Shift+a with alternate key",
         b"\x1b[97:65;2u",
         EVENTS,
-        vec![u(10, "A", Press, MOD_SHIFT)],
+        vec![kc(97, u(10, "A", Press, MOD_SHIFT))],
     ));
     c.push(stream(
         "kitty Shift+a with associated text",
         b"\x1b[97;2;65u",
         EVENTS,
-        vec![u(10, "A", Press, MOD_SHIFT)],
+        vec![kc(97, u(10, "A", Press, MOD_SHIFT))],
     ));
     c.push(stream(
         "kitty text-only event (key 0)",
         b"\x1b[0;;229u",
         EVENTS,
-        vec![u(9, "å", Press, 0)],
+        vec![kc(0, u(9, "å", Press, 0))],
     ));
     c.push(stream(
         "kitty text is a cluster of code points",
         b"\x1b[0;;101:769u",
         EVENTS,
-        vec![u(13, "e\u{301}", Press, 0)],
+        vec![kc(0, u(13, "e\u{301}", Press, 0))],
     ));
     c.push(stream(
         "kitty Enter",
@@ -690,7 +706,7 @@ pub(crate) fn cases() -> Vec<Case> {
         "kitty KP_0 types 0",
         b"\x1b[57399u",
         EVENTS,
-        vec![u(8, "0", Press, 0)],
+        vec![kc(57399, u(8, "0", Press, 0))],
     ));
     c.push(stream(
         "kitty KP_Enter",
@@ -761,6 +777,39 @@ pub(crate) fn cases() -> Vec<Case> {
         vec![skip(6), u(1, "h", NS, 0), u(1, "i", NS, 0), skip(6)],
     ));
     c.push(stream("unknown CSI final", b"\x1b[5y", 0, vec![skip(4)]));
+    // bug-971: a parameter past its clamp is not a value the decoder can read,
+    // so the sequence is unrecognised and dropped like any other — never a key
+    // with every modifier the clamped value's low bits would set.
+    c.push(stream(
+        "CSI modifier past the clamp is dropped",
+        b"\x1b[1;999999999999999999999A",
+        0,
+        vec![skip(26)],
+    ));
+    c.push(stream(
+        "CSI modifier past u64 is dropped",
+        b"\x1b[1;18446744073709551617A",
+        0,
+        vec![skip(25)],
+    ));
+    c.push(stream(
+        "CSI modifier one past the clamp is dropped, the next key is read",
+        b"\x1b[1;1000000001Aq",
+        0,
+        vec![skip(15), u(1, "q", NS, 0)],
+    ));
+    c.push(stream(
+        "kitty key number past the clamp is dropped",
+        b"\x1b[99999999999999999999999u",
+        EVENTS,
+        vec![skip(26)],
+    ));
+    c.push(stream(
+        "SS3 modifier past the clamp is dropped",
+        b"\x1bO1000001A",
+        0,
+        vec![skip(10)],
+    ));
     c.push(stream(
         "CSI with an intermediate",
         b"\x1b[1 q",

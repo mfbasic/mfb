@@ -249,7 +249,7 @@ END FUNC
 ' A rectangle's or picture's join records, one per side. A rounded rectangle (radius slot
 ' non-zero) has no corners and builds nothing.
 FUNC __canvas_rectJoins(header AS List OF Float, paint AS Paint) AS List OF Float
-  LET kind AS Integer = toInt(collections::getOr(header, 0, 0.0))
+  LET kind AS Integer = toInteger(collections::getOr(header, 0, 0.0))
   IF kind <> __CANVAS_KIND_RECT AND kind <> __CANVAS_GEO_PICTURE THEN
     RETURN []
   END IF
@@ -284,7 +284,7 @@ r#"' plan-163-B: where a record's join tail starts -- right before its dash tail
 ' is right before its gradient stops, counted back from the end of the record as
 ' `__canvas_gradientStopBase` counts them.
 FUNC __canvas_joinBase(offset AS Integer) AS Integer
-  LET joins AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
+  LET joins AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
   RETURN __canvas_dashBase(offset) - joins * 8
 END FUNC
 
@@ -343,7 +343,7 @@ END FUNC
 
 ' The nearest join record of the item at `offset`, or 1e6 when it has none.
 FUNC __canvas_joinsDistance(offset AS Integer, px AS Float, py AS Float) AS Float
-  LET count AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
+  LET count AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_JOIN_COUNT))
   LET base AS Integer = __canvas_joinBase(offset)
   MUT best AS Float = 1000000.0
   MUT k AS Integer = 0

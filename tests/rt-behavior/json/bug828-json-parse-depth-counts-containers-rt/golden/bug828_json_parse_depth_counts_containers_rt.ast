@@ -1,0 +1,92 @@
+{
+  "project": "bug828_json_parse_depth_counts_containers_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 6 },
+    { "module": "json", "line": 7 },
+    { "module": "strings", "line": 8 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "tryParse",
+      "line": 10,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 10 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "v", "type": "json.Json", "value": { "kind": "call", "callee": "json.parse", "arguments": [{ "kind": "identifier", "value": "s" }] }, "line": 11 },
+      { "kind": "return", "value": { "kind": "string", "value": "ok" }, "line": 12 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 13,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err:" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "line": 14 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "arrays",
+      "line": 18,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 18 },
+      { "name": "inner", "type": "String", "default": null, "line": 18 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "[" }, { "kind": "identifier", "value": "n" }] }, "right": { "kind": "identifier", "value": "inner" } }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "]" }, { "kind": "identifier", "value": "n" }] } }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "objects",
+      "line": 22,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 22 },
+      { "name": "inner", "type": "String", "default": null, "line": 22 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "{\"a\":" }, { "kind": "identifier", "value": "n" }] }, "right": { "kind": "identifier", "value": "inner" } }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "}" }, { "kind": "identifier", "value": "n" }] } }, "line": 23 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 26,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "256 arrays, empty innermost:   " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "256" }, { "kind": "string", "value": "" }] }] } }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "256 arrays around a 1:         " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "256" }, { "kind": "string", "value": "1" }] }] } }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "255 arrays around [1]:         " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "255" }, { "kind": "string", "value": "[1]" }] }] } }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "255 objects around {}:         " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "objects", "arguments": [{ "kind": "number", "value": "255" }, { "kind": "string", "value": "{}" }] }] } }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "256 objects around a 1:        " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "objects", "arguments": [{ "kind": "number", "value": "256" }, { "kind": "string", "value": "1" }] }] } }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "128 arrays in 128 objects:     " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "objects", "arguments": [{ "kind": "number", "value": "128" }, { "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "128" }, { "kind": "string", "value": "\"s\"" }] }] }] } }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "257 arrays, empty innermost:   " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "257" }, { "kind": "string", "value": "" }] }] } }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "257 arrays around a 1:         " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "257" }, { "kind": "string", "value": "1" }] }] } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "256 arrays around [1]:         " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "256" }, { "kind": "string", "value": "[1]" }] }] } }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "256 objects around {}:         " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "objects", "arguments": [{ "kind": "number", "value": "256" }, { "kind": "string", "value": "{}" }] }] } }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "257 objects around a 1:        " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "objects", "arguments": [{ "kind": "number", "value": "257" }, { "kind": "string", "value": "1" }] }] } }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "129 arrays in 128 objects:     " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "call", "callee": "objects", "arguments": [{ "kind": "number", "value": "128" }, { "kind": "call", "callee": "arrays", "arguments": [{ "kind": "number", "value": "129" }, { "kind": "string", "value": "" }] }] }] } }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "scalar:                        " }, "right": { "kind": "call", "callee": "tryParse", "arguments": [{ "kind": "string", "value": "1" }] } }] }, "line": 39 }
+      ]
+    }
+    ]
+  }
+  ]
+}

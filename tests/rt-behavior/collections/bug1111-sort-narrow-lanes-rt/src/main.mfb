@@ -1,0 +1,65 @@
+' bug-1111: `collections::sort` of a `List OF Byte` and a `List OF Scalar`
+' compares unsigned integer lanes directly. The results are the language's `<`
+' order: duplicates, the extremes (0/255, U+0000/U+10FFFF), lengths 0/1/2, the
+' copying and the self-update forms, and `sortBy` with Byte and Scalar keys
+' (stable: equal keys keep their order).
+IMPORT io
+IMPORT collections
+IMPORT strings
+
+FUNC showBytes(label AS String, xs AS List OF Byte) AS Nothing
+  MUT out AS String = ""
+  FOR EACH b IN xs
+    out = out & " " & toString(b)
+  NEXT
+  io::print(label & ":" & out)
+END FUNC
+
+FUNC showScalars(label AS String, xs AS List OF Scalar) AS Nothing
+  MUT out AS String = ""
+  FOR EACH s IN xs
+    out = out & " " & toString(toInteger(s))
+  NEXT
+  io::print(label & ":" & out)
+END FUNC
+
+FUNC keyByte(s AS String) AS Byte
+  RETURN toByte(len(s))
+END FUNC
+
+FUNC keyScalar(s AS String) AS Scalar
+  RETURN collections::get(strings::toScalars(s), 0)
+END FUNC
+
+FUNC main AS Integer
+  LET none AS List OF Byte = []
+  showBytes("byte empty", collections::sort(none))
+  showBytes("byte one", collections::sort([toByte(7)]))
+  showBytes("byte two", collections::sort([toByte(255), toByte(0)]))
+  showBytes("byte dups", collections::sort([toByte(3), toByte(255), toByte(0), toByte(3), toByte(128), toByte(127), toByte(0), toByte(255)]))
+  MUT mb AS List OF Byte = [toByte(200), toByte(1), toByte(200), toByte(0), toByte(129)]
+  mb = collections::sort(mb)
+  showBytes("byte self", mb)
+
+  LET noScalars AS List OF Scalar = []
+  showScalars("scalar empty", collections::sort(noScalars))
+  showScalars("scalar one", collections::sort([`a`]))
+  showScalars("scalar two", collections::sort([`\u{10FFFF}`, `\u{0}`]))
+  showScalars("scalar dups", collections::sort([`z`, `\u{10FFFF}`, `a`, `\u{0}`, `z`, `\u{FFFF}`, `\u{10000}`, `a`]))
+  MUT ms AS List OF Scalar = [`\u{10000}`, `b`, `\u{FFFF}`, `b`, `\u{80}`]
+  ms = collections::sort(ms)
+  showScalars("scalar self", ms)
+
+  LET words AS List OF String = ["ccc", "a", "bb", "x", "dd", "e", "fff"]
+  MUT out AS String = ""
+  FOR EACH w IN collections::sortBy(words, keyByte)
+    out = out & " " & w
+  NEXT
+  io::print("sortBy byte key:" & out)
+  out = ""
+  FOR EACH w IN collections::sortBy(["zeta", "alpha", "zulu", "beta", "abc"], keyScalar)
+    out = out & " " & w
+  NEXT
+  io::print("sortBy scalar key:" & out)
+  RETURN 0
+END FUNC

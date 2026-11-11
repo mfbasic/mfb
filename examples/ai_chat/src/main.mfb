@@ -205,13 +205,13 @@ FUNC jsonStr(doc AS json::Json, path AS List OF String) AS String
 END FUNC
 
 ' Read one Integer member out of a Json object path, or 0 if it is absent or not
-' a number. JSON numbers are Float; toInt narrows (token counts are finite).
+' a number. JSON numbers are Float; toInteger narrows (token counts are finite).
 FUNC jsonInt(doc AS json::Json, path AS List OF String) AS Integer
   LET absent AS json::Json = json::JsonNull[NOTHING]
   LET v AS json::Json = json::getOr(doc, path, absent)
   MATCH v
     CASE json::JsonNum(m)
-      LET n AS Integer = toInt(m.value) TRAP(e)
+      LET n AS Integer = toInteger(m.value) TRAP(e)
         RECOVER 0
       END TRAP
       RETURN n

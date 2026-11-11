@@ -260,7 +260,7 @@ call (`TYPE_STATE_MISMATCH`). [[src/codegen/registry/unify.rs:resource_base_eq]]
 [[src/ir/verify/calls.rs:check_argument_state_agreement]] A variable keeps an argument's `RES` ownership marker, because the
 instantiation is built from it — a `List OF RES fs.File` argument binds
 `T := RES fs.File`, a callback over its elements declares `FUNC(fs.File)`, and
-the two agree modulo the marker, keeping the marked binding (the verifier's
+the two agree modulo the marker at any depth, keeping the marked binding (the verifier's
 `compatible` likewise compares a callable's parameters modulo the marker); and an
 argument of unknown type fits none of the built-in container shapes. A
 template parameter met only in a callback's result binds `Nothing` like any
@@ -364,6 +364,14 @@ binding's type is known.
   differs (`params_match`'s per-parameter `param_type_matches` here,
   `types_compatible` over `normalize_type` for an imported set).
   [[src/monomorph/lower/resolve.rs:select_call_overload]]
+- No survivor → a project set reports `TYPE_OVERLOAD_NO_MATCH` here, naming the
+  call's argument types and every member (`f(Integer)` against `` `f(Integer,
+  Integer) AS Integer` `` and `` `f(String) AS Integer` ``): once its members are
+  mangled the bare name would read as undeclared. A set a built-in package
+  declares (its companion source) and an imported set are left to `ir::verify`'s
+  call rule, which still sees the bare name and names the accepted types
+  (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).
+  [[src/monomorph/lower/resolve.rs:report_call_no_match]]
 - One survivor → that overload's mangled symbol via the `overload_key`.
 - Several survivors → a **return-type overload set** (identical parameter types,
   differing return). The call's **expected (contextual) type** must uniquely
@@ -394,6 +402,16 @@ its gap-fill dispatch.
 [[src/codegen/builtins/mod.rs:resolve_call_return_type_with_kinds]] A user FUNC whose name is an
 overridable built-in is *always* force-mangled at registration so its codegen
 symbol never equals the built-in's dispatch name.
+
+Whether a name overloads a built-in is read off the name its source **declared**
+(bug-1040): a file's `PRIVATE FUNC len` and every in-file call to it are spelled
+`#<hash>$len`, and that spelling is internal. Such a call's candidates are the
+file's own `len` declarations plus the built-in, exactly as a `PUBLIC` override's
+are: the built-in answers the types it supports, and the call is rewritten to the
+built-in's bare `len` for codegen dispatch; the file-scoped set fills the rest. A
+function-value reference follows the same rule. (Other files' declarations of
+`len` stay shadowed inside the file, as for any PRIVATE name.)
+[[src/monomorph/lower/resolve.rs:overridden_builtin]]
 
 ### Function-value references
 
@@ -460,6 +478,7 @@ through `lower_expression`'s `expected_type` parameter and set at these sites:
 | map literal key / value | the literal's spelled key / value type — only for a call or bare-name operand |
 | typed constructor field | the field's declared type |
 | `WITH` update field | the updated field's declared type — only for a call or bare-name operand |
+| inline `<expr> TRAP(e) … END TRAP` | the trap's own expected type, unchanged, for the guarded expression; and the same type for the handler's `RECOVER` value (an inline `TRAP` has the type of the expression it guards) [[src/monomorph/lower/body.rs:lower_expression]] |
 
 The argument-slot expectation is supplied only when the callee names **exactly
 one** user function (`single_signature_params` returns `None` for an overloaded,

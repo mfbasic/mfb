@@ -115,6 +115,7 @@ fn fn_named(name: &str, body: Vec<IrOp>) -> IrFunction {
         file: "src/main.mfb".to_string(),
         resource_owners: HashMap::new(),
         loc: IrSourceLoc::default(),
+        return_resource: false,
     }
 }
 
@@ -153,7 +154,7 @@ fn package_identity_prefix_is_applied_consistently() {
     assert!(ref_fns.contains("pkg.g"));
 
     let id = "abcd1234";
-    prefix_package_symbols(&mut pkg, id, &Default::default());
+    prefix_package_symbols(&mut pkg, id, &Default::default(), &Default::default());
 
     // Definitions carry the full `<id>.package.symbol` prefix...
     assert_eq!(pkg.functions[0].name, "abcd1234.pkg.f");
@@ -207,7 +208,7 @@ fn prefix_package_symbols_qualifies_link_tables() {
     assert!(!pkg.link_aliases.is_empty());
 
     let id = "id123";
-    prefix_package_symbols(&mut pkg, id, &Default::default());
+    prefix_package_symbols(&mut pkg, id, &Default::default(), &Default::default());
 
     let want = format!("{id}.{name}.");
     assert!(
@@ -261,6 +262,7 @@ fn package_bindings_initialize_dependencies_first() {
             loc: crate::ir::IrSourceLoc { line: 1, column: 1 },
             file: String::new(),
             explicit_type: true,
+            resource: false,
         }
     }
     fn set(names: &[&str]) -> HashSet<String> {
@@ -335,6 +337,7 @@ fn builtin_bindings_initialize_first() {
             loc: crate::ir::IrSourceLoc { line: 1, column: 1 },
             file: String::new(),
             explicit_type: true,
+            resource: false,
         }
     }
     let private = crate::internal_name::mangle_private(
@@ -388,6 +391,7 @@ fn a_package_s_builtin_bindings_initialize_first() {
             loc: crate::ir::IrSourceLoc { line: 1, column: 1 },
             file: String::new(),
             explicit_type: true,
+            resource: false,
         }
     }
     let private = format!(
@@ -646,6 +650,7 @@ fn json_binding_and_param_null_value_and_default() {
         loc: IrSourceLoc::default(),
         file: String::new(),
         explicit_type: false,
+        resource: false,
     });
     project.functions[0].params.push(IrParam {
         name: "p".to_string(),

@@ -21,8 +21,11 @@ r#"' bug-303: chunk framing is byte-length framing. The text version read a hex
 ' means close-delimited (bug-858's other half, handled in frameComplete), and a
 ' non-numeric value is caught by `__http_framingLength` recovering to 0 (an
 ' existing, unrelated behavior this change does not touch).
-FUNC __http_decodeBody(status AS Integer, headers AS Map OF String TO String, bodyRaw AS List OF Byte) AS List OF Byte
-  IF status = 204 OR status = 304 THEN
+' bug-986: a bodyless response (`__http_bodylessResponse`: a reply to HEAD, or
+' 1xx/204/304) has no body whatever was read after its head -- the same
+' predicate `__http_frameComplete` used to stop the read at the head.
+FUNC __http_decodeBody(status AS Integer, method AS String, headers AS Map OF String TO String, bodyRaw AS List OF Byte) AS List OF Byte
+  IF __http_bodylessResponse(status, method) THEN
     RETURN []
   END IF
   LET transferEncoding AS String = collections::getOr(headers, "transfer-encoding", "")
@@ -31,7 +34,7 @@ FUNC __http_decodeBody(status AS Integer, headers AS Map OF String TO String, bo
   END IF
   LET clText AS String = collections::getOr(headers, "content-length", "")
   IF clText <> "" THEN
-    LET cl AS Integer = toInt(strings::trim(clText), 10) TRAP(e)
+    LET cl AS Integer = toInteger(strings::trim(clText), 10) TRAP(e)
       RECOVER -1
     END TRAP
     IF cl >= 0 AND cl < len(bodyRaw) THEN

@@ -9,7 +9,7 @@ r#"FUNC __canvas_geoAt(offset AS Integer, slot AS Integer) AS Float
 END FUNC
 
 FUNC __canvas_geoByte(offset AS Integer, slot AS Integer) AS Byte
-  RETURN __canvas_clampByte(toInt(__canvas_geoAt(offset, slot)))
+  RETURN __canvas_clampByte(toInteger(__canvas_geoAt(offset, slot)))
 END FUNC
 
 ' plan-116-B: does this item clip at all?
@@ -211,7 +211,7 @@ END FUNC
 ' Decoding is arithmetic for the same reason encoding was: `bits::` never takes a
 ' Float, so there is no reinterpret to borrow.
 FUNC __canvas_f32FromBits(raw AS Float) AS Float
-  LET bits AS Integer = toInt(raw)
+  LET bits AS Integer = toInteger(raw)
   IF bits = 0 OR bits = 2147483648 THEN
     RETURN 0.0
   END IF
@@ -264,6 +264,54 @@ FUNC __canvas_invY(offset AS Integer, px AS Float, py AS Float) AS Float
   RETURN __canvas_f32FromBits(__canvas_geoAt(offset, 28)) * px + __canvas_f32FromBits(__canvas_geoAt(offset, 30)) * py + __canvas_f32FromBits(__canvas_geoAt(offset, 32))
 END FUNC
 
+' bug-1090: how many of the item's own units one surface pixel spans at most -- the
+' operator norm (the larger singular value) of the composed inverse's linear part, the
+' item's own after the groups' (`__canvas_invX`). Coverage is measured in surface
+' pixels: a transformed distance is divided by the length `g` of its central
+' differences, which is that span along the distance's gradient. Where the
+' differences cancel (a point equidistant from two parts of a shape) `g` says nothing,
+' and this is the divisor instead, in every renderer; it used to be 1, an item unit,
+' which under a large magnification lit pixels far from the shape.
+'
+' `(|(a + d, b - c)| + |(a - d, b + c)|) / 2` for the columns `(a, b)`, `(c, d)`: no
+' squared sum is squared again, so a tiny or huge span keeps its precision.
+FUNC __canvas_pixelSpan(offset AS Integer) AS Float
+  MUT a AS Float = 1.0
+  MUT b AS Float = 0.0
+  MUT c AS Float = 0.0
+  MUT d AS Float = 1.0
+  IF __CANVAS_GM THEN
+    a = __CANVAS_GM_IA
+    b = __CANVAS_GM_IB
+    c = __CANVAS_GM_IC
+    d = __CANVAS_GM_ID
+  END IF
+  IF __canvas_geoAt(offset, 33) > 0.5 THEN
+    LET ia AS Float = __canvas_f32FromBits(__canvas_geoAt(offset, 27))
+    LET ib AS Float = __canvas_f32FromBits(__canvas_geoAt(offset, 28))
+    LET ic AS Float = __canvas_f32FromBits(__canvas_geoAt(offset, 29))
+    LET id AS Float = __canvas_f32FromBits(__canvas_geoAt(offset, 30))
+    LET na AS Float = ia * a + ic * b
+    LET nb AS Float = ib * a + id * b
+    LET nc AS Float = ia * c + ic * d
+    LET nd AS Float = ib * c + id * d
+    a = na
+    b = nb
+    c = nc
+    d = nd
+  END IF
+  RETURN (math::sqrt((a + d) * (a + d) + (b - c) * (b - c)) + math::sqrt((a - d) * (a - d) + (b + c) * (b + c))) / 2.0
+END FUNC
+
+' The divisor that turns a transformed distance into surface pixels: `g`, the length of
+' its central differences, or the item's pixel span where those vanish (bug-1090).
+FUNC __canvas_pixelScale(offset AS Integer, g AS Float) AS Float
+  IF g > 0.000001 THEN
+    RETURN g
+  END IF
+  RETURN __canvas_pixelSpan(offset)
+END FUNC
+
 ' bug-995: how far a transformed clip's CENTRE distance must be from its edge for the
 ' pixel's clip coverage to be decided by that one sample: `0.5 * max(F, 1)`, `F` the
 ' Frobenius norm of the composed inverse (the item's own, after the groups'), taken as
@@ -272,10 +320,11 @@ END FUNC
 '
 ' Why one sample is enough there: the surface distance is `d / g`, `g` the length of the
 ' central differences of the clip's distance at the four inverse-mapped neighbours (or
-' `d` itself when `g` is under 1e-6). A clip's distance is 1-Lipschitz in its own space
-' and the neighbours are the inverse's columns halved either side of the centre, so
-' `g <= F`. Past the reach `|d / g| > 0.5 * max(F, 1) / g >= 0.5`, and `|d| > 0.5`:
-' `__canvas_coverage` answers 0 or 255 by the sign for the quotient and for `d` alike.
+' the pixel span when `g` is under 1e-6, bug-1090). A clip's distance is 1-Lipschitz in
+' its own space and the neighbours are the inverse's columns halved either side of the
+' centre, so `g <= F`, and the span (the operator norm) is at most `F` too. Past the
+' reach `|d / g| > 0.5 * max(F, 1) / g >= 0.5`: `__canvas_coverage` answers 0 or 255 by
+' the sign for the quotient and for `d` alike.
 FUNC __canvas_clipReach(offset AS Integer) AS Float
   MUT norm AS Float = 1.0
   IF __canvas_geoAt(offset, 33) > 0.5 THEN
@@ -330,11 +379,7 @@ FUNC __canvas_clipPathSurface(offset AS Integer, px AS Float, py AS Float, qx AS
   LET dym AS Float = __canvas_clipPathDistance(offset, __canvas_invX(offset, px, py - 0.5), __canvas_invY(offset, px, py - 0.5))
   LET gx AS Float = dxp - dxm
   LET gy AS Float = dyp - dym
-  LET g AS Float = math::sqrt(gx * gx + gy * gy)
-  IF g > 0.000001 THEN
-    RETURN d / g
-  END IF
-  RETURN d
+  RETURN d / __canvas_pixelScale(offset, math::sqrt(gx * gx + gy * gy))
 END FUNC
 
 ' plan-163-C: a glyph's clip coverage -- a path clip at the glyph's shape-space point
@@ -380,17 +425,13 @@ FUNC __canvas_clipRectSurface(offset AS Integer, px AS Float, py AS Float, qx AS
   LET dym AS Float = __canvas_clipRectDistance(offset, __canvas_invX(offset, px, py - 0.5), __canvas_invY(offset, px, py - 0.5))
   LET gx AS Float = dxp - dxm
   LET gy AS Float = dyp - dym
-  LET g AS Float = math::sqrt(gx * gx + gy * gy)
-  IF g > 0.000001 THEN
-    RETURN d / g
-  END IF
-  RETURN d
+  RETURN d / __canvas_pixelScale(offset, math::sqrt(gx * gx + gy * gy))
 END FUNC
 
 ' plan-163-C: a path clip's signed distance at the item's own point (`x`, `y`, the
 ' shape-space point): its edges under its rule, negative inside.
 FUNC __canvas_clipPathDistance(offset AS Integer, x AS Float, y AS Float) AS Float
-  LET edges AS Integer = toInt(__canvas_geoAt(offset, __CANVAS_GEO_CLIP_EDGE_COUNT))
+  LET edges AS Integer = toInteger(__canvas_geoAt(offset, __CANVAS_GEO_CLIP_EDGE_COUNT))
   RETURN __canvas_edgeDistanceRule(__canvas_clipEdgeBase(offset), edges, x, y, __canvas_geoAt(offset, __CANVAS_GEO_CLIP_RULE) <> 0.0)
 END FUNC
 

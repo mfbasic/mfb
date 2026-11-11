@@ -76,7 +76,7 @@ client. A handler that fails for any reason is answered with a built-in `500
 Internal Server Error`, as is a handler whose response carries a control byte
 (CR, LF, NUL, ...) in its reason phrase or in a header name or value — such a
 response could otherwise be split by a reflected value, so it is never
-serialized; a path matching no route is answered with `404 Not Found`; an
+serialized — or whose status lies outside `100` to `599`; a path matching no route is answered with `404 Not Found`; an
 unparsable request line, header block, or
 chunk-size line is answered with `400 Bad Request`; an over-cap request is
 answered with `413 Payload Too Large` or `431 Request Header Fields Too Large`.
@@ -94,10 +94,11 @@ already closed and the listener is unaffected, so the very next
 but, unlike every failure above, the caller's own loop must `TRAP` this one
 itself to keep running (see the example).
 
-**Emission.** The status line is `HTTP/1.1 <status> <reason>`; an empty
-`http::Response.reason` is filled in from a built-in table keyed by status code, falling
-back to `OK` below 300, `Redirect` below 400, `Client Error` below 500, and
-`Server Error` otherwise. Handler-set `Content-Length` and `Connection` headers
+**Emission.** The status line is `HTTP/1.1 <status> <reason>`, and the reason
+phrase is always the server's: it comes from a built-in table keyed by status code,
+falling back to `OK` below 300, `Redirect` below 400, `Client Error` below 500, and
+`Server Error` otherwise. Whatever the handler stored in `http::Response.reason` is
+not written. Handler-set `Content-Length` and `Connection` headers
 are dropped so framing stays correct, and the server always emits its own
 `Content-Length` (the byte length of `http::Response.body`) plus `Connection: close`.
 The body is written only when it is non-empty.

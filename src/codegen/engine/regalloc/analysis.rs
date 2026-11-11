@@ -72,10 +72,19 @@ const DEF_FIELDS: &[&str] = &["dst", "dst2", "carry_out", "borrow_out", "scratch
 /// are the explicit-carry input of `add_carry`/`sub_borrow`; `src2` is the second
 /// source of an `stp` (plan-171-A); `idx` is the register offset of a
 /// plan-171-G `ldr_*_idx`/`str_*_idx` (not `index`, which is the lane
-/// immediate of `umov_x_from_v`).
+/// immediate of `umov_x_from_v`); `gpr` is the integer source an riscv64
+/// `rv.vop` reads beside its vector operands (`vmv.v.x`, `vmv.s.x`, the `.vx`
+/// forms — bug-1300).
+///
+/// A field name a backend gives a register operand must be in one of these two
+/// lists: the allocator learns liveness from them and the optimizer rows rewrite
+/// only them, so a register anywhere else is invisible to both.
+/// [`assert_virtual_registers_in_register_fields`] refuses a selected stream that
+/// breaks this.
 const USE_FIELDS: &[&str] = &[
     "src",
     "idx",
+    "gpr",
     "src2",
     "lhs",
     "rhs",
@@ -91,6 +100,35 @@ const USE_FIELDS: &[&str] = &[
 /// set `CodeInstruction::field` refuses text for (bug-721).
 pub(crate) fn is_register_field(name: &str) -> bool {
     DEF_FIELDS.contains(&name) || USE_FIELDS.contains(&name)
+}
+
+/// Refuse a selected stream holding a virtual register in a field the
+/// allocator does not treat as a register (bug-1300). Such a register is
+/// neither counted as live nor reliably given a physical home: an optimizer row
+/// may delete its only visible definition, leaving the `%vN` for the encoder to
+/// reject long after the backend that named the field. Run at the allocator's
+/// entry, so the new field name fails the build where it is introduced. A plain
+/// `assert`, not a debug one (bug-550: CI builds release): one field-name scan
+/// per operand that renders as a virtual register.
+pub(crate) fn assert_virtual_registers_in_register_fields(instructions: &[CodeInstruction]) {
+    for instruction in instructions {
+        for (name, value) in &instruction.fields {
+            let virtual_register = match value {
+                Operand::VReg { .. } => true,
+                Operand::Raw(text) => {
+                    super::parse_vreg(text).is_some() || super::parse_fp_vreg(text).is_some()
+                }
+                Operand::Phys { .. } | Operand::Imm(_) | Operand::Abi { .. } => false,
+            };
+            assert!(
+                !virtual_register || is_register_field(name),
+                "virtual register {} in field `{name}` of `{}`, which the register allocator \
+                 does not treat as a register (regalloc::analysis DEF_FIELDS/USE_FIELDS)",
+                value.rendered(),
+                instruction.op.mnemonic()
+            );
+        }
+    }
 }
 
 /// Whether `name` is a field naming a register the instruction writes.
@@ -437,9 +475,88 @@ pub(crate) enum RegRef {
 /// is a call/syscall (clobbers caller-saved registers). Each register is already
 /// classified to a [`RegRef`], so no consumer re-parses an operand string.
 pub(crate) struct Effect {
-    pub(crate) defs: Vec<RegRef>,
-    pub(crate) uses: Vec<RegRef>,
+    pub(crate) defs: RegRefs,
+    pub(crate) uses: RegRefs,
     pub(crate) is_call: bool,
+}
+
+/// How many [`RegRef`]s a [`RegRefs`] holds without a heap block.
+const INLINE_REG_REFS: usize = 3;
+
+/// The registers of one role of an [`Effect`]: up to [`INLINE_REG_REFS`] held
+/// inline, more in a heap block. bug-1035: `linear_scan` keeps one `Effect` per
+/// instruction alive through coloring and the rewrite, and two `Vec`s made that
+/// two heap blocks per instruction (an instruction names at most three
+/// registers of a role nearly always). It reads as a slice.
+#[derive(Clone)]
+pub(crate) enum RegRefs {
+    Inline(u8, [RegRef; INLINE_REG_REFS]),
+    Heap(Vec<RegRef>),
+}
+
+impl RegRefs {
+    pub(crate) fn new() -> Self {
+        RegRefs::Inline(0, [RegRef::Phys(0); INLINE_REG_REFS])
+    }
+
+    pub(crate) fn push(&mut self, reg: RegRef) {
+        match self {
+            RegRefs::Inline(len, refs) if (*len as usize) < INLINE_REG_REFS => {
+                refs[*len as usize] = reg;
+                *len += 1;
+            }
+            RegRefs::Inline(_, refs) => {
+                let mut heap = refs.to_vec();
+                heap.push(reg);
+                *self = RegRefs::Heap(heap);
+            }
+            RegRefs::Heap(heap) => heap.push(reg),
+        }
+    }
+}
+
+impl std::ops::Deref for RegRefs {
+    type Target = [RegRef];
+    fn deref(&self) -> &[RegRef] {
+        match self {
+            RegRefs::Inline(len, refs) => &refs[..*len as usize],
+            RegRefs::Heap(heap) => heap,
+        }
+    }
+}
+
+impl<'a> IntoIterator for &'a RegRefs {
+    type Item = &'a RegRef;
+    type IntoIter = std::slice::Iter<'a, RegRef>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl IntoIterator for RegRefs {
+    type Item = RegRef;
+    type IntoIter = RegRefsIter;
+    fn into_iter(self) -> RegRefsIter {
+        RegRefsIter {
+            refs: self,
+            next: 0,
+        }
+    }
+}
+
+/// The owning iterator of a [`RegRefs`] (a `RegRef` is `Copy`).
+pub(crate) struct RegRefsIter {
+    refs: RegRefs,
+    next: usize,
+}
+
+impl Iterator for RegRefsIter {
+    type Item = RegRef;
+    fn next(&mut self) -> Option<RegRef> {
+        let reg = self.refs.get(self.next).copied();
+        self.next += 1;
+        reg
+    }
 }
 
 /// Classify one operand to `model`'s class numbering, once. A typed operand of
@@ -495,8 +612,8 @@ pub(crate) fn reads_destination(op: CodeOp) -> bool {
 
 pub(crate) fn effect(instruction: &CodeInstruction, model: &ClassModel) -> Effect {
     let classify = |value: &Operand| -> Option<RegRef> { classify_ref(value, model) };
-    let mut defs = Vec::new();
-    let mut uses = Vec::new();
+    let mut defs = RegRefs::new();
+    let mut uses = RegRefs::new();
     for (name, value) in &instruction.fields {
         if DEF_FIELDS.contains(name) {
             if let Some(reg) = classify(value) {

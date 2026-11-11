@@ -46,7 +46,7 @@ FUNC __crypto_randomIntBig(min AS big::Int, max AS big::Int) AS big::Int
   MUT accepted AS Boolean = FALSE
   WHILE NOT accepted
     MUT draw AS List OF Byte = crypto::randomBytes(byteCount)
-    LET top AS Integer = toInt(collections::get(draw, byteCount - 1)) MOD topLimit
+    LET top AS Integer = toInteger(collections::get(draw, byteCount - 1)) MOD topLimit
     draw = collections::set(draw, byteCount - 1, toByte(top))
     candidate = big::fromBytes(draw, FALSE)
     accepted = big::compare(candidate, span) < 0

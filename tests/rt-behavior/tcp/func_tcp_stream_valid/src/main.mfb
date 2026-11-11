@@ -11,10 +11,29 @@
 ' tcp::localAddress has to import the package that declares the type.
 
 IMPORT collections
+IMPORT datetime
 IMPORT encoding
 IMPORT net
 IMPORT tcp
 IMPORT io
+
+' bug-1240: another local process (a port probe) may connect to this fresh
+' loopback port before the test's own client does. A connection is the test's
+' only when its peer's port is the client's local port; any other is closed and the
+' accept tried again, each accept bounded by what is left of one deadline
+' (monotonic nanoseconds).
+FUNC acceptClientWithin(server AS tcp::Listener, clientPort AS Integer, deadline AS Integer) AS RES tcp::Socket
+  MUT remainingMs AS Integer = toInteger((deadline - datetime::monotonicNanos()) DIV 1000000)
+  IF remainingMs < 0 THEN
+    remainingMs = 0
+  END IF
+  RES conn = tcp::accept(server, remainingMs)
+  IF tcp::remoteAddress(conn).port = clientPort THEN
+    RETURN conn
+  END IF
+  tcp::close(conn)
+  RETURN acceptClientWithin(server, clientPort, deadline)
+END FUNC
 
 FUNC main AS Integer
   ' listen(host, port) with port 0 -> the OS picks; localAddress reports which.
@@ -22,9 +41,9 @@ FUNC main AS Integer
   LET bound = tcp::localAddress(server)
   io::print("bound host=" & bound.host & " port>0=" & toString(bound.port > 0))
 
-  ' connect(host, port, timeoutMs) and the bounded accept.
+  ' connect(host, port, timeoutMs) and the bounded accept (of this client).
   RES client = tcp::connect("127.0.0.1", bound.port, 2000)
-  RES conn = tcp::accept(server, 2000)
+  RES conn = acceptClientWithin(server, tcp::localAddress(client).port, datetime::monotonicNanos() + 2000000000)
   io::print("peer=" & tcp::remoteAddress(conn).host)
   io::print("client local=" & tcp::localAddress(client).host)
 
@@ -33,7 +52,7 @@ FUNC main AS Integer
   io::print("text=" & encoding::utf8Decode(tcp::read(conn, 64)))
 
   ' write(sock, List OF Byte) -> the byte code form. 255 proves no sign extension.
-  LET payload AS List OF Byte = [1, 2, 3, 255]
+  LET payload AS List OF Byte = [1b, 2b, 3b, 255b]
   tcp::write(client, payload)
   LET raw = tcp::read(conn, 64)
   io::print("bytes=" & toString(len(raw)) & " last=" & toString(collections::get(raw, 3)))
@@ -47,7 +66,7 @@ FUNC main AS Integer
   ' connect(Address, timeoutMs) -> the connectAddr code form, fed by net::lookup.
   LET dest = collections::get(net::lookup("127.0.0.1", bound.port), 0)
   RES viaAddr = tcp::connect(dest, 2000)
-  RES conn2 = tcp::accept(server, 2000)
+  RES conn2 = acceptClientWithin(server, tcp::localAddress(viaAddr).port, datetime::monotonicNanos() + 2000000000)
   tcp::write(viaAddr, "addr")
   io::print("via address=" & encoding::utf8Decode(tcp::read(conn2, 16)))
 

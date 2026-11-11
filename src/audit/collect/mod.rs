@@ -3,7 +3,7 @@
 //! package, and `.mfp` helpers that builds use (via `crate::`).
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tinyjson::JsonValue;
 

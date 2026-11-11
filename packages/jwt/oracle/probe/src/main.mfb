@@ -200,7 +200,7 @@ END FUNC
 PRIVATE FUNC countOf(value AS json::Json, member AS String, fallback AS Integer) AS Integer
   IF NOT hasKey(value, member) THEN RETURN fallback
   MATCH collections::get(fieldsOf(value), member)
-    CASE json::JsonNum(number) : RETURN toInt(number.value)
+    CASE json::JsonNum(number) : RETURN toInteger(number.value)
     CASE ELSE : FAIL error(77050003, "jwtprobe: job member `" & member & "` is not a number")
   END MATCH
 END FUNC

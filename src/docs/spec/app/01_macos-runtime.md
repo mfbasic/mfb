@@ -110,6 +110,15 @@ The GUI path constructs, in order:
      [[src/target/macos_aarch64/app/bootstrap.rs:emit_reconcile_helper]]
    - `applicationDidFinishLaunching:` (type `"v@:@"`, `STR_INPUT_TYPES`), IMP
      `_mfb_macapp_did_finish_launching` — spawns the worker thread (below).
+   - `applicationShouldTerminate:` (type `"Q@:@"`) and `windowShouldClose:` (type
+     `"c@:@"`), both IMP `_mfb_macapp_close_request` (bug-972): a running program's
+     Cmd-Q, Quit or close button is refused and recorded for `app::shouldClose`;
+     once the program has finished it is allowed. The delegate is also set as the
+     startup window's delegate (and the reconcile sets it on a window it builds),
+     which is what makes the close button ask it. So "closing the window quits the
+     app" above holds only after the program has finished. `./mfb spec app window`,
+     *Close requests*.
+     [[src/target/macos_aarch64/app/bootstrap.rs:emit_close_request_helper]]
 
    [[src/target/macos_aarch64/app/bootstrap.rs:emit_main_bootstrap]] [[src/target/macos_aarch64/app/bootstrap.rs:emit_should_terminate_helper]]
 4. **Input plumbing.** An `NSMutableString` line buffer (`[NSMutableString string]`)

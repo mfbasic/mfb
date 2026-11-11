@@ -29,7 +29,7 @@ use crate::codegen::error::constants::error_constants::{
     RESOURCE_OFFSET_HANDLE, RESOURCE_OFFSET_OWNER, RESOURCE_OFFSET_STATE, RESOURCE_OFFSET_TAG,
     RESOURCE_RECORD_SIZE_BYTES,
 };
-use crate::numeric::{fixed_default_to_string_text, MONEY_SCALE};
+use crate::numeric::{fixed_to_string_text, MONEY_SCALE};
 // From a part, `super` is `debugger::values`; `collection.rs` spells `super::prompt`, a
 // sibling module of `values` in `debugger`.
 use super::prompt;
@@ -461,7 +461,7 @@ fn scalar_text(scalar: Scalar, bytes: &[u8], address: u64) -> Result<String, Str
                 Scalar::Integer => (raw as i64).to_string(),
                 Scalar::Float => format!("{:?}", f64::from_bits(raw)),
                 // As `toString` prints it, rounded to two places.
-                Scalar::Fixed => fixed_default_to_string_text(raw as i64),
+                Scalar::Fixed => fixed_to_string_text(raw as i64, 2),
                 _ => money_text(raw as i64),
             };
             format!("0x{raw:016x} ({value})")

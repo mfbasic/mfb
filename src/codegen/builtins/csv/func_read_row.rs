@@ -28,10 +28,13 @@ breaks, so a record whose quoted field is still open at the end of a line goes o
 to the next line, and as many more as it takes for the quote to close; the line
 breaks inside the field are kept exactly as written (LF or CRLF).
 
-The records `csv::readRow` returns, in order, are exactly the rows `csv::parse`
-gives for the same text and dialect, including the RFC-4180 rules for quoting,
-doubled quotes, LF and CRLF record separators, and a final record with no line
-break after it. The optional `delimiter` and `quote` select the dialect exactly as
+`csv::parse` of the same text and dialect is every record `csv::readRow` would
+return from it, with leading and trailing zero-cell rows dropped. Both follow the
+RFC-4180 rules for quoting, doubled quotes, LF and CRLF record separators, and a
+final record with no line break after it. An empty line is a record with no
+cells: `csv::readRow` returns `[]` for every one, including those at the start
+and end of the file (it cannot know a line is the last), while `csv::parse` drops
+the ones at either end. The optional `delimiter` and `quote` select the dialect exactly as
 for `csv::parse` (defaults `,` and `"`); each must be non-empty — an empty one
 raises `ErrInvalidFormat` without reading anything — and only its first Unicode
 scalar is used. Pass the same dialect on every call for one document.

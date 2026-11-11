@@ -363,6 +363,7 @@ fn decode_rejects_unknown_value_tag() {
         loc: loc(),
         file: String::new(),
         explicit_type: false,
+        resource: false,
     }];
     let mut bytes = encode_binary_repr(&project);
     let mut hit = false;
@@ -409,6 +410,7 @@ fn decode_rejects_depth_limit() {
                 loc: loc(),
                 file: String::new(),
                 explicit_type: false,
+                resource: false,
             }];
             let bytes = encode_binary_repr(&project);
             decode_err(&bytes)
@@ -569,6 +571,7 @@ fn prefix_and_apply_identity_rewrite_all_reference_shapes() {
         loc: loc(),
         file: String::new(),
         explicit_type: false,
+        resource: false,
     }];
     pkg.functions = vec![
         {
@@ -629,7 +632,7 @@ fn prefix_and_apply_identity_rewrite_all_reference_shapes() {
     assert!(ref_globals.contains("pkg.gv"));
 
     let id = "abc123";
-    prefix_package_symbols(&mut pkg, id, &Default::default());
+    prefix_package_symbols(&mut pkg, id, &Default::default(), &Default::default());
     assert_eq!(pkg.functions[0].name, "abc123.pkg.f");
     assert_eq!(pkg.bindings[0].name, "abc123.pkg.gv");
     assert_eq!(pkg.entry.as_ref().unwrap().name, "abc123.pkg.start");
@@ -674,6 +677,7 @@ fn prefix_and_apply_identity_rewrite_all_reference_shapes() {
         loc: loc(),
         file: String::new(),
         explicit_type: false,
+        resource: false,
     }];
     // A defaulted parameter referencing the package's symbols exercises the
     // param-default rewrite branch of apply_package_identity.
@@ -732,6 +736,7 @@ fn merge_package_dedups_by_name_and_carries_link_tables() {
         loc: loc(),
         file: String::new(),
         explicit_type: true,
+        resource: false,
     }];
 
     let mut pkg = empty_project("pkg");
@@ -761,6 +766,7 @@ fn merge_package_dedups_by_name_and_carries_link_tables() {
         loc: loc(),
         file: String::new(),
         explicit_type: true,
+        resource: false,
     });
     pkg.link_functions = vec![link_function(), link_function()];
     pkg.link_aliases = vec![("a".to_string(), "sqliteLink.open".to_string())];

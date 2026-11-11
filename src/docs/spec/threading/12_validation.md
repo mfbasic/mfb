@@ -35,6 +35,8 @@ The test corpus covers:
 - Evaluating package-level global initializers inside a worker: constant
   initializers yield their declared values, and a worker's write to a `MUT`
   global must stay in that worker's arena (`thread-package-globals-rt`).
+- Refusing a module-level initializer that starts a thread, directly or
+  through a function it calls (`thread-start-module-level-invalid`).
 - Calling a native `LINK` binding from inside a worker
   (`thread-link-worker-rt`): the dlsym-resolved pointer slots live in that same
   per-arena region, so they must be resolved on the worker too.

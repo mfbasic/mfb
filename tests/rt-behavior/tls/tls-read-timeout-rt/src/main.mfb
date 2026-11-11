@@ -8,12 +8,64 @@
 '
 '   macOS 77050008 ErrTimeout   Linux 77070008 ErrTlsFailed   Windows 77070003 ErrNetworkFailed
 '
-' All three must now answer 77050008. Live-network like tls-connect-google-rt:
-' 8.8.8.8 is Google Public DNS's permanently-allocated anycast address, serves
-' HTTPS, and its dns.google certificate covers the bare IP.
+' All three must now answer 77050008.
+'
+' bug-1304: the peer is a TLS server this fixture starts itself on an OS-chosen
+' loopback port, never a public host. It runs on its own thread because
+' `tls::connect` returns only after the handshake, and it answers only once the
+' request arrives, so the first read has nothing to receive. Its identity is
+' minted at run time (test-gate.sh needs the `openssl` CLI): a committed
+' certificate expires. The client accepts it with `allowSelfSigned`, which
+' relaxes only the untrusted root; the name `localhost` is still checked.
 IMPORT collections
-IMPORT tls
+IMPORT encoding
+IMPORT fs
 IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT strings
+IMPORT thread
+IMPORT tls
+
+' Mint a throwaway server identity for `localhost`. `-days 397` and the
+' serverAuth EKU are what macOS requires of any server certificate
+' (`.ai/net-tls.md`). Named with the pid so concurrent runs never share files.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlsrto_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept the next connection that completes a TLS handshake and sends a request
+' head, and answer it. A port probe from another local process does neither, so
+' it fails here and the peer accepts again rather than serving the probe in
+' place of its client.
+FUNC answerOne(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  MUT request AS String = ""
+  WHILE strings::contains(request, "\r\n\r\n") = FALSE
+    request = request & encoding::utf8Decode(tls::read(conn, 4096))
+  END WHILE
+  tls::write(conn, "HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok")
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+' The peer: send the bound port, then answer the client's one request.
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  WHILE answerOne(server) = FALSE
+  END WHILE
+  RETURN TRUE
+END FUNC
 
 FUNC negativeIsRejected(c AS tls::Socket) AS Integer
   tls::setReadTimeout(c, -1)
@@ -24,7 +76,9 @@ FUNC negativeIsRejected(c AS tls::Socket) AS Integer
 END FUNC
 
 FUNC main AS Integer
-  RES conn = tls::connect("8.8.8.8", 443, 5000, "dns.google")
+  RES peer AS Thread OF Integer TO Boolean = thread::start(servePeer, identity())
+  LET port AS Integer = thread::receive(peer)
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
   io::print("connected=TRUE")
 
   ' A negative deadline is rejected before anything is stored.
@@ -46,7 +100,7 @@ FUNC main AS Integer
   ' are delivered to the NEXT read rather than stranded on the receive that was
   ' already outstanding when the deadline fired.
   tls::setReadTimeout(conn, 10000)
-  tls::write(conn, "HEAD / HTTP/1.0\r\nHost: dns.google\r\n\r\n")
+  tls::write(conn, "HEAD / HTTP/1.0\r\nHost: localhost\r\n\r\n")
   LET reply = tls::read(conn, 16)
   io::print("recoveredAfterTimeout=" & toString(len(reply) > 0))
   io::print("looksLikeHttp=" & toString(collections::get(reply, 0) = toByte(72)))

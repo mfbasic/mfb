@@ -70,7 +70,7 @@ PRIVATE FUNC repairChecksum(raw AS List OF Byte) AS List OF Byte
   NEXT
   MUT sum AS Integer = 0
   FOR i = 0 TO 511
-    sum = sum + toInt(collections::get(out, i))
+    sum = sum + toInteger(collections::get(out, i))
   NEXT
   ' Six octal digits, right-aligned and zero-padded, then NUL and space.
   MUT text AS String = ""
@@ -203,7 +203,7 @@ TESTING
       NEXT
       MUT sum AS Integer = 0
       FOR i = 0 TO 511
-        sum = sum + toInt(collections::get(out, secondAt + i))
+        sum = sum + toInteger(collections::get(out, secondAt + i))
       NEXT
       MUT text AS String = ""
       MUT rest AS Integer = sum

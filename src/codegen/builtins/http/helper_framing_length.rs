@@ -25,7 +25,7 @@ FUNC __http_framingLength(headStr AS String) AS Integer
   IF clText = "" THEN
     RETURN -2
   END IF
-  LET cl AS Integer = toInt(strings::trim(clText), 10) TRAP(e)
+  LET cl AS Integer = toInteger(strings::trim(clText), 10) TRAP(e)
     RECOVER 0
   END TRAP
   RETURN cl

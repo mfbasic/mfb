@@ -2,7 +2,7 @@ IMPORT io
 IMPORT math
 
 FUNC main AS Integer
-  LET p AS Byte = 6
+  LET p AS Integer = 6
   LET f1 AS Fixed = 1.50F
   LET f2 AS Fixed = 2.00F
   LET fixedNeg AS Fixed = 0 - 4.75F

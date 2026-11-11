@@ -19,10 +19,10 @@ r#"FUNC __json_parseUnicodeEscape(bytes AS List OF Byte, index AS Integer) AS __
     IF index + 10 >= len(bytes) THEN
       FAIL error(77050025, "invalid JSON string: high surrogate escape is not followed by a low surrogate escape")
     END IF
-    IF toInt(collections::get(bytes, index + 4)) <> 92 THEN
+    IF toInteger(collections::get(bytes, index + 4)) <> 92 THEN
       FAIL error(77050025, "invalid JSON string: high surrogate escape is not followed by a low surrogate escape")
     END IF
-    IF toInt(collections::get(bytes, index + 5)) <> 117 THEN
+    IF toInteger(collections::get(bytes, index + 5)) <> 117 THEN
       FAIL error(77050025, "invalid JSON string: high surrogate escape is not followed by a low surrogate escape")
     END IF
     LET second AS Integer = __json_parseHexQuad(bytes, index + 6)

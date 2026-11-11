@@ -95,7 +95,7 @@ END FUNC
 /// takes the generic body rather than the constant fast path.
 fn dynamic(args: &str) -> String {
     args.split(", ")
-        .map(|a| format!("toInt(os::getEnvOr(\"MFB_UNSET_CHUNKS_ARG\", \"{a}\"))"))
+        .map(|a| format!("toInteger(os::getEnvOr(\"MFB_UNSET_CHUNKS_ARG\", \"{a}\"))"))
         .collect::<Vec<_>>()
         .join(", ")
 }

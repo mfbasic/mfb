@@ -25,7 +25,7 @@ tests/syntax/scope/local-shadows-enum-invalid/src/main.mfb:44 error[2-201-0023 S
                `Phase` is already an enum (declared at src/main.mfb:19); a local cannot reuse its name.
   44 |   LET twice = LAMBDA(Phase AS Integer) -> Phase * 2
   45 |   ' Inline-TRAP binding.
-  46 |   LET parsed AS Integer = toInt("7") TRAP(Tone)
+  46 |   LET parsed AS Integer = toInteger("7") TRAP(Tone)
      | ^
 tests/syntax/scope/local-shadows-enum-invalid/src/main.mfb:46 error[2-201-0023 SYMBOL_SHADOWS_ENUM]: local binding reuses the name of a visible enum
                `Tone` is already an enum (declared at src/main.mfb:22); a local cannot reuse its name.

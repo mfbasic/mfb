@@ -265,9 +265,10 @@ role-discriminated registration message (signing domain `mfb-repo-register-v1`;
 the role string is inside the signed bytes, so an auth proof can never be
 replayed as an ident proof). Both keypairs are **written to local storage
 first**, then the request is posted. Existing local auth or ident private
-files cause an early refusal. If the POST fails, cleanup attempts to remove the
-just-written keypairs; removal errors are ignored. Failures during the earlier
-key-file writes can leave partial local state. Private keys never leave the machine.[[repository/src/client/identity.rs:register]][[repository/src/crypto.rs:registration_message]]
+files cause an early refusal. If any key-file write fails, or the POST does,
+cleanup removes all four key files for the owner (a write that failed part-way
+leaves nothing behind, so a retry is not refused as "keys already exist
+locally"); removal errors are ignored. Private keys never leave the machine.[[repository/src/client/identity.rs:register]][[repository/src/crypto.rs:registration_message]]
 
 Request `RegisterRequest`:[[repository/src/server/wire.rs:RegisterRequest]]
 

@@ -89,7 +89,10 @@ ABI roles (`zero`, `ra`, `sp`, `gp`, `tp`, `t0`–`t6`, `s0`/`fp`, `s1`–`s11`,
 `a0`–`a7`) and float registers likewise (`ft0`–`ft11`, `fs0`–`fs11`,
 `fa0`–`fa7`), each decoded to its 0–31 number; immediates parse a `u64` (also
 accepting `"true"`→1 / `"false"`→0); a shift immediate is validated into 0–63.
+A field reads only its own class (integer, FP, or vector): a name of another class is an internal error
+naming the instruction (the shared class check, `./mfb spec architecture aarch64-instruction-set`).
 [[src/arch/riscv64/encode/operand.rs:reg]] [[src/arch/riscv64/encode/operand.rs:freg]]
+[[src/arch/riscv64/encode/operand.rs:Registers]]
 [[src/arch/encode_operand.rs:shift]]
 
 ## Register model

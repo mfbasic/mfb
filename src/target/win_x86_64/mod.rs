@@ -117,6 +117,7 @@ const RUNTIME_CALLS: &[&str] = &[
     "app.getTitle",
     "app.setFullscreen",
     "app.getFullscreen",
+    "app.shouldClose",
     // plan-98-B: the canvas:: scene surface.
     "canvas.present",
     "canvas.setGroup",

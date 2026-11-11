@@ -6,7 +6,12 @@ pub(super) fn lockfile_findings(
     inputs: &AuditInputs,
     findings: &mut Vec<Finding>,
 ) {
-    if lockfile.locked && !lockfile.present {
+    // A project needs `mfb.lock` exactly when it declares registry
+    // dependencies — the same predicate the lock-writing commands use to skip
+    // (and delete) the lock (bug-941). Absent with nothing to lock is the
+    // correctly configured state, so `--locked` has nothing to report.
+    let needs_lock = crate::manifest::package::registry_dependency_count(inputs.manifest) > 0;
+    if lockfile.locked && !lockfile.present && needs_lock {
         findings.push(Finding {
             code: "AUDIT-LOCK-MISSING".to_string(),
             category: "lockfile".to_string(),
@@ -60,8 +65,6 @@ pub(super) fn lockfile_findings(
             package: None,
         });
     }
-
-    let _ = inputs;
 }
 
 pub(super) fn dependency_findings(dependencies: &[DependencyEntry], findings: &mut Vec<Finding>) {
@@ -112,7 +115,7 @@ pub(super) fn package_findings(
     findings: &mut Vec<Finding>,
 ) {
     for package in packages {
-        if package.verifier == "failed" {
+        if package.verifier.as_deref() == Some("failed") {
             findings.push(Finding {
                 code: "AUDIT-PKG-VERIFY-FAILED".to_string(),
                 category: "package".to_string(),
@@ -149,13 +152,16 @@ pub(super) fn package_findings(
         .iter()
         .filter_map(crate::manifest::package::project_package_dependency)
     {
-        let package_file = project_dir
-            .join("packages")
-            .join(format!("{}.mfp", dependency.name));
+        // The interface the build resolves, whichever form declared it: an
+        // installed `.mfp` or a source dependency's compiled one (bug-1310).
+        let Some((package_file, display)) =
+            super::dependencies::dependency_artifact(project_dir, &dependency)
+        else {
+            continue;
+        };
         let Ok(info) = crate::binary_repr::read_package_info(&package_file) else {
             continue;
         };
-        let display = format!("packages/{}.mfp", dependency.name);
         for global in &info.globals {
             if global.mutable && global.visibility == "export" {
                 findings.push(Finding {

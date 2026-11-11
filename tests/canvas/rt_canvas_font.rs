@@ -351,6 +351,49 @@ fn stat(stats: &str, key: &str) -> i64 {
         .unwrap_or_else(|e| panic!("`{key}=` is not a number in `{last}`: {e}"))
 }
 
+/// bug-1059: the machine state a GPU frame was drawn under, for a GPU-vs-oracle
+/// failure message. A frame missing every glyph has been seen with no source change
+/// (bug-1059: 4,536 differing pixels, the oracle's whole ink count), so a mismatch
+/// has to say what the renderer and the display were doing, not only which pixels
+/// differ.
+///
+/// It names the last frame's renderer stats that bear on a glyph reaching the GPU
+/// (`metalReady`, `gpuFrames`, `glyphs`, `profTexels`), and the display's last
+/// on/off transition from the power log, read-only (`pmset -g log`, its last
+/// `Display is turned on|off` line). The I/O Registry's `CurrentPowerState` is not
+/// used: on Apple silicon `IOMobileFramebufferAP` kept reporting 1 with the display
+/// asleep, and `IODisplayWrangler` publishes none (measured 2026-11-07, bug-1059).
+/// A field that is not there is named as missing rather than guessed.
+fn gpu_machine_state(stats: &str) -> String {
+    let last = stats
+        .lines()
+        .rfind(|line| line.contains("metalReady="))
+        .unwrap_or("");
+    let field = |key: &str| {
+        last.split_whitespace()
+            .find_map(|word| word.strip_prefix(&format!("{key}=")))
+            .map_or_else(|| format!("{key}=<missing>"), |v| format!("{key}={v}"))
+    };
+    let display = match Command::new("pmset").args(["-g", "log"]).output() {
+        Ok(out) => String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .rfind(|line| line.contains("Display is turned"))
+            .map_or_else(
+                || "<no display transition in the power log>".to_string(),
+                |line| line.split_whitespace().collect::<Vec<_>>().join(" "),
+            ),
+        Err(e) => format!("<pmset failed: {e}>"),
+    };
+    format!(
+        "machine state: {} {} {} {}; display (last power-log transition): {}",
+        field("metalReady"),
+        field("gpuFrames"),
+        field("glyphs"),
+        field("profTexels"),
+        display,
+    )
+}
+
 fn pixel(frame: &[u8], x: usize, y: usize) -> (u8, u8, u8, u8) {
     let at = (y * WIDTH + x) * 4;
     (frame[at], frame[at + 1], frame[at + 2], frame[at + 3])

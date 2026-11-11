@@ -16,7 +16,7 @@ IMPORT io
 IMPORT os
 
 FUNC u32At(b AS List OF Byte, at AS Integer) AS Integer
-  RETURN toInt(collections::get(b, at)) + 256 * toInt(collections::get(b, at + 1)) + 65536 * toInt(collections::get(b, at + 2)) + 16777216 * toInt(collections::get(b, at + 3))
+  RETURN toInteger(collections::get(b, at)) + 256 * toInteger(collections::get(b, at + 1)) + 65536 * toInteger(collections::get(b, at + 2)) + 16777216 * toInteger(collections::get(b, at + 3))
 END FUNC
 
 ' crc32: the checksum in one call, and chained across the split point.

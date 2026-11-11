@@ -618,10 +618,6 @@ pub(crate) const RINGCAP_OFF: usize = 472;
 
 pub(crate) const MAPSIZE_OFF: usize = 480;
 
-// plan-73-B: the convention clamps a too-large `timeoutMs` to INT_MAX (the
-// deadline math takes a C `int`) rather than raising the old 24h cap.
-pub(crate) const TIMEOUT_CLAMP_MS: &str = "2147483647";
-
 /// Store `1` into `out_off` of the record `%v12` (record ptr) when the u64 at
 /// `a_off` equals the u64 at `b_off`, else `0`. Uses the record ptr already in
 /// `%v12`.

@@ -155,8 +155,8 @@ END FUNC
 FUNC main AS Integer
   LET args = os::args()
   LET shape = collections::get(args, 0)
-  LET n = toInt(collections::get(args, 1))
-  LET rounds = toInt(collections::get(args, 2))
+  LET n = toInteger(collections::get(args, 1))
+  LET rounds = toInteger(collections::get(args, 2))
   MUT total AS Integer = 0
   MUT last AS String = ""
   FOR r = 1 TO rounds

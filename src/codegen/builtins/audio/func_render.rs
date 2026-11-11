@@ -50,7 +50,7 @@ FUNC __audio_render(note AS AudioNote) AS List OF Byte
     ELSEIF i >= releaseStart THEN
       env = sustain * (toFloat(n - i) / toFloat(r))
     END IF
-    LET sample AS Integer = __audio_clampS16(toInt(wave * env * note.gainOverall))
+    LET sample AS Integer = __audio_clampS16(toInteger(wave * env * note.gainOverall))
     MUT v AS Integer = sample
     IF v < 0 THEN
       v = v + 65536

@@ -14,13 +14,13 @@
 IMPORT io
 
 FUNC fx(v AS String, p AS Integer) AS Integer
-  io::print("fixed " & v & "@" & toString(p) & "=" & toString(toFixed(v), toByte(p)))
+  io::print("fixed " & v & "@" & toString(p) & "=" & toString(toFixed(v), p))
   RETURN 0
 END FUNC
 
 FUNC pw(b AS Float, e AS Float, label AS String) AS Integer
   LET r AS Float = b ^ e
-  io::print(label & "=" & toString(r, toByte(4)))
+  io::print(label & "=" & toString(r, 4))
   RETURN 0
   TRAP(err)
     io::print(label & "->" & toString(err.code))
@@ -30,7 +30,7 @@ END FUNC
 
 FUNC sc(s AS String, label AS String) AS Integer
   LET c AS Scalar = toScalar(s)
-  io::print(label & "=" & toString(toInt(c)))
+  io::print(label & "=" & toString(toInteger(c)))
   RETURN 0
   TRAP(e)
     io::print(label & "->" & toString(e.code))
@@ -51,8 +51,8 @@ FUNC main AS Integer
   LET i AS Integer = fx("123.456", 3)
   LET j AS Integer = fx("1.0", 2)
   ' The Float overload it must now agree with.
-  io::print("float 0.666@2=" & toString(0.666, toByte(2)))
-  io::print("float 0.99@1=" & toString(0.99, toByte(1)))
+  io::print("float 0.666@2=" & toString(0.666, 2))
+  io::print("float 0.99@1=" & toString(0.99, 1))
 
   ' K3: a whole exponent beyond i64 range keeps its value; overflow is coded as
   ' overflow, not as a domain error; ordinary and invalid exponents unchanged.

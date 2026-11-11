@@ -266,6 +266,7 @@ mod tests {
             loc: loc(3, 1),
             file: "src/main.mfb".to_string(),
             explicit_type: false,
+            resource: false,
         }
     }
 

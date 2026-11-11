@@ -11,7 +11,7 @@ TYPE Node
 END TYPE
 
 FUNC main() AS Nothing
-  LET n AS Integer = toInt(collections::get(os::args(), 0))
+  LET n AS Integer = toInteger(collections::get(os::args(), 0))
   MUT cur AS Node = Node[kids := [], tag := 0]
   MUT i AS Integer = 1
   WHILE i <= n

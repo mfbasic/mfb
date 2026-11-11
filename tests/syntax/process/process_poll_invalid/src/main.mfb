@@ -1,0 +1,15 @@
+' bug-1127/bug-1306: process::poll is `poll(p, timeoutMs?)` or
+' `poll(p, from, timeoutMs?)`. The timeout is the optional trailing argument, so
+' the pre-convention spelling `poll(p, ms, from)` no longer type-checks.
+IMPORT process
+
+FUNC main AS Integer
+  RES p = process::spawn(["echo", "hi"])
+  LET missing AS Boolean = process::poll()
+  LET wrongProcess AS Boolean = process::poll(1, 0)
+  LET wrongTimeout AS Boolean = process::poll(p, "bad")
+  LET timeoutFirst AS Boolean = process::poll(p, 0, process::Stream.StdErr)
+  LET tooMany AS Boolean = process::poll(p, process::Stream.StdErr, 0, 1)
+  LET retiredName AS Boolean = process::poll(p, ms := 0)
+  RETURN 0
+END FUNC

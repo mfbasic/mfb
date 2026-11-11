@@ -1,0 +1,10 @@
+IMPORT io
+
+' A Byte is a data carrier with no sign, so a negated literal is never a Byte
+' literal (`mfb spec language types` §4.12): `-0` in a Byte slot is
+' TYPE_BYTE_LITERAL_UNDERFLOW exactly as `-1` is, never the Byte zero.
+FUNC main() AS Nothing
+  LET x AS Byte = -0
+  LET y AS Byte = -1
+  io::print(toString(x) & toString(y))
+END FUNC

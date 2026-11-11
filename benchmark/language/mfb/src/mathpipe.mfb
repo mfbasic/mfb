@@ -40,7 +40,7 @@ FUNC test_matmul(run AS Integer, tests AS List OF BenchResult) AS List OF BenchR
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT
-  io::printError("matmul = " & toString(checksum, toByte(6)))
+  io::printError("matmul = " & toString(checksum, 6))
   RETURN collections::append(tests, makeResult("float", "matmul", times))
 END FUNC
 
@@ -123,7 +123,7 @@ FUNC test_stats(run AS Integer, tests AS List OF BenchResult) AS List OF BenchRe
     NEXT
     LET variance AS Float = sq / toFloat(n)
     LET stddev AS Float = math::sqrt(variance)
-    checksum = toString(mean, toByte(6)) & "," & toString(variance, toByte(6))
+    checksum = toString(mean, 6) & "," & toString(variance, 6)
     LET t1 AS Integer = datetime::monotonicNanos()
     times = collections::append(times, t1 - t0)
   NEXT

@@ -26,7 +26,7 @@ FUNC main AS Integer
 
   ' readiness + reads: poll/receive/receiveBytes, stdout and stream-selected.
   LET ready = process::poll(p, 100)
-  LET readyErr = process::poll(p, 100, process::Stream.StdErr)
+  LET readyErr = process::poll(p, process::Stream.StdErr, 100)
   LET line = process::receive(p)
   LET lineErr = process::receive(p, process::Stream.StdErr)
   LET raw = process::receiveBytes(p)

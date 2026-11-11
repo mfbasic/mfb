@@ -31,6 +31,7 @@ use crate::codegen::engine::types::*;
 use crate::target::shared::regmodel::{RegClass, RegisterModel};
 
 use super::analysis::{self, physical_busy, ClassModel, RegRef};
+use super::spill_costs::SpillCosts;
 use crate::optimizer::opt2::plans::mark::removable_op as mark_removable;
 
 pub(crate) struct RunResult {
@@ -681,13 +682,17 @@ pub(crate) fn run(
     // Set if an instruction cannot be colored (more simultaneously-live registers
     // than the pool holds); surfaced by `allocate` (bug-127.2).
     let mut alloc_error: Option<String> = None;
-    // bug-746: every label name the function already uses, so the edge-split
-    // labels minted below for an eviction around a conditional branch never
-    // collide with one (labels are function-scoped).
+    // bug-746: every label name the function already uses that an edge-split
+    // label minted below for an eviction around a conditional branch could
+    // collide with (labels are function-scoped). Every minted name starts with
+    // `EVICT_LABEL_PREFIX`, so only those labels can collide; keeping the rest
+    // cost a `String` per label of the function (bug-1035: a large function is
+    // one label in about every eight instructions).
     let mut label_names: std::collections::HashSet<String> = instructions
         .iter()
         .filter(|instruction| instruction.op == CodeOp::Label)
         .filter_map(|instruction| instruction.get("name"))
+        .filter(|name| name.starts_with(super::evict_edges::EVICT_LABEL_PREFIX))
         .collect();
     // Consume the input stream: each instruction is moved through `substitute`,
     // which rewrites only its this-class vreg operands in place (plan-84 Phase 3),
@@ -1246,106 +1251,6 @@ fn spill_colored(
     }
 }
 
-/// What keeping each virtual register in memory would cost, for the spill
-/// choice in [`run`].
-///
-/// A spilled value pays one memory access per instruction that names it, so
-/// its cost is its occurrence count, each weighted by `8^loop depth` (capped
-/// at depth 3) — the loop depth of an instruction is the number of CFG back
-/// edges (a branch to a block at or before its own) whose span covers it. The
-/// spill *priority* divides that by the interval length (first to last busy
-/// instruction): a value touched rarely over a long range frees the most
-/// register-time for the least memory traffic, and goes first. The hull, not
-/// the busy runs: dividing by live length instead (measured) kept more
-/// read-mostly loop values in registers at the price of reloads on the hot
-/// path — `nbody` at -O2 went 8.6 -> 9.4 ms.
-#[derive(Default)]
-struct SpillCosts {
-    /// Per vreg, the distinct instruction indices naming it, ascending.
-    occurrences: analysis::U32Map<Vec<usize>>,
-    /// Per vreg, weighted cost / interval length.
-    priority: analysis::U32Map<f64>,
-    /// Per vreg, interval end (the tie-break: the furthest end spills first).
-    end: analysis::U32Map<usize>,
-}
-
-impl SpillCosts {
-    fn new(
-        instructions: &[CodeInstruction],
-        effects: &[analysis::Effect],
-        intervals: &analysis::U32Map<(usize, usize)>,
-    ) -> Self {
-        let n = instructions.len();
-        let mut depth_delta = vec![0i32; n + 1];
-        let blocks = analysis::build_cfg(instructions);
-        for block in &blocks {
-            for &successor in &block.succ {
-                let head = blocks[successor].start;
-                if head <= block.start {
-                    depth_delta[head] += 1;
-                    depth_delta[block.end] -= 1;
-                }
-            }
-        }
-        let mut weight = Vec::with_capacity(n);
-        let mut depth = 0i32;
-        for delta in depth_delta.iter().take(n) {
-            depth += delta;
-            weight.push(8f64.powi(depth.clamp(0, 3)));
-        }
-        let mut occurrences: analysis::U32Map<Vec<usize>> = analysis::U32Map::default();
-        let mut cost: analysis::U32Map<f64> = analysis::U32Map::default();
-        for (i, eff) in effects.iter().enumerate() {
-            for reg in eff.defs.iter().chain(eff.uses.iter()) {
-                if let RegRef::VReg(v) = *reg {
-                    let at = occurrences.entry(v).or_default();
-                    if at.last() != Some(&i) {
-                        at.push(i);
-                        *cost.entry(v).or_insert(0.0) += weight[i];
-                    }
-                }
-            }
-        }
-        let priority = cost
-            .iter()
-            .map(|(&v, &c)| {
-                let length = intervals.get(&v).map_or(1, |&(s, e)| e - s + 1);
-                (v, c / length as f64)
-            })
-            .collect();
-        let end = intervals.iter().map(|(&v, &(_, e))| (v, e)).collect();
-        SpillCosts {
-            occurrences,
-            priority,
-            end,
-        }
-    }
-
-    fn occurrences(&self, v: u32) -> &[usize] {
-        self.occurrences.get(&v).map_or(&[], Vec::as_slice)
-    }
-
-    fn occurs_at(&self, v: u32, i: usize) -> bool {
-        self.occurrences(v).binary_search(&i).is_ok()
-    }
-
-    fn priority(&self, v: u32) -> f64 {
-        self.priority.get(&v).copied().unwrap_or(0.0)
-    }
-
-    /// Order two `active` entries so the better one to spill is `Less`: lower
-    /// priority, then the later end, then the lower vreg id (determinism).
-    fn cheaper_victim(&self, a: &(usize, u32, u32), b: &(usize, u32, u32)) -> std::cmp::Ordering {
-        self.priority(a.1)
-            .total_cmp(&self.priority(b.1))
-            .then_with(|| {
-                let end = |v: u32| self.end.get(&v).copied().unwrap_or(0);
-                end(b.1).cmp(&end(a.1))
-            })
-            .then_with(|| a.1.cmp(&b.1))
-    }
-}
-
 /// Per-instruction physical-occupancy mask over the colored virtual registers,
 /// built by an endpoint sweep (plan-78-C Phase 1).
 ///
@@ -1386,22 +1291,31 @@ fn sweep_runs(
     phys_busy_at: &[u64],
     runs: impl IntoIterator<Item = (usize, usize, u32)>,
 ) -> Vec<u64> {
-    let n = phys_busy_at.len();
     let mut masks = phys_busy_at.to_vec();
-    // `deltas[i]` = list of (physical index, +1 start / -1 end) events at `i`.
-    // Sized `n + 1` so an interval ending at the last instruction can post its
-    // `-1` at `e + 1 == n` without bounds trouble (that slot is never masked).
-    let mut deltas: Vec<Vec<(u32, i32)>> = vec![Vec::new(); n + 1];
+    // `(i, physical index, +1 start / -1 end)` events, ordered by `i`. An interval
+    // ending at the last instruction posts its `-1` at `e + 1 == n`, never
+    // reached. One flat list sorted by position, not a list per instruction
+    // (bug-1035: `n + 1` vectors were a header per instruction and a heap block
+    // per instruction with an event). After all of position `i`'s events, bit
+    // `pi` of `running` is "count > 0" whatever their order, so ordering only by
+    // position gives the same masks.
+    let mut events: Vec<(u32, u32, i32)> = Vec::new();
     for (s, e, pi) in runs {
-        deltas[s].push((pi, 1));
-        deltas[e + 1].push((pi, -1));
+        events.push((s as u32, pi, 1));
+        events.push(((e + 1) as u32, pi, -1));
     }
+    events.sort_unstable_by_key(|&(at, _, _)| at);
     // Reference count per physical index; a bit is live in `running` while its
     // count is > 0. Physical indices span 0..=63 (one machine word).
     let mut count = [0i32; 64];
     let mut running = 0u64;
-    for i in 0..n {
-        for &(pi, delta) in &deltas[i] {
+    let mut next = 0usize;
+    for (i, mask) in masks.iter_mut().enumerate() {
+        while let Some(&(at, pi, delta)) = events.get(next) {
+            if at as usize != i {
+                break;
+            }
+            next += 1;
             let slot = &mut count[pi as usize];
             let was_zero = *slot == 0;
             *slot += delta;
@@ -1411,7 +1325,7 @@ fn sweep_runs(
                 running &= !(1u64 << pi);
             }
         }
-        masks[i] |= running;
+        *mask |= running;
     }
     masks
 }

@@ -65,7 +65,7 @@ FUNC copyF(files AS List OF RES fs::File) AS List OF RES fs::File
   NEXT
   RETURN out
 END FUNC
-FUNC idH(h AS Handle) AS Handle
+FUNC idH(h AS Handle) AS RES Handle
   RETURN h
 END FUNC
 UNION Shape
@@ -85,7 +85,7 @@ FUNC main AS Integer
   files = collections::append(files, f1)
   RES f2 AS fs::File = fs::createTempFile()
   files = collections::append(files, f2)
-  FOR i = 1 TO toInt(os::getEnvOr("N", "10"))
+  FOR i = 1 TO toInteger(os::getEnvOr("N", "10"))
     gF = copyF(files)
     n = n + len(gF)
   NEXT

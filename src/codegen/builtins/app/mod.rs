@@ -37,8 +37,12 @@ mod func_get_title;
 mod func_set_fullscreen;
 mod func_set_mode;
 mod func_set_title;
+mod func_should_close;
 pub(crate) mod gen_window;
 
+pub(crate) use func_should_close::{
+    app_close_data_object, APP_CLOSE_FINISHED, APP_CLOSE_REQUESTED, APP_CLOSE_SYMBOL,
+};
 pub(crate) use gen_window::{app_window_data_objects, module_uses_app_window};
 
 const MODULE_INTRO: &str = r#"Presentation mode, window title and fullscreen for `--app` builds"#;
@@ -67,6 +71,10 @@ set and read the text in its title bar, and `app::setFullscreen` and
 `app::getFullscreen` put it into or out of fullscreen and report which it is. Both
 are remembered while there is no window, and take effect when `app::setMode` next
 shows one.
+
+Closing the window, or quitting the app, does not end a running program: it makes
+`app::shouldClose` return `TRUE`, and the program finishes when it chooses, through
+its normal end.
 
 `app::getMode` and `app::setMode` raise no errors from the mode machinery itself:
 the argument to `setMode` is an `app::Mode` the type checker has already constrained, and
@@ -117,6 +125,7 @@ pub(crate) fn register(r: &mut Registry) {
     func_get_title::register(&mut pkg);
     func_set_fullscreen::register(&mut pkg);
     func_get_fullscreen::register(&mut pkg);
+    func_should_close::register(&mut pkg);
 
     r.add_package(pkg);
 }
@@ -134,11 +143,27 @@ mod tests {
     const GET_TITLE: &str = "app.getTitle";
     const SET_FULLSCREEN: &str = "app.setFullscreen";
     const GET_FULLSCREEN: &str = "app.getFullscreen";
+    const SHOULD_CLOSE: &str = "app.shouldClose";
+
+    /// bug-972: `shouldClose() AS Boolean`, no arguments, no errors, owned by `app`.
+    #[test]
+    fn should_close_signature() {
+        assert_eq!(registry().owning_package(SHOULD_CLOSE), Some("app"));
+        assert_eq!(registry::native_member_declares_error(SHOULD_CLOSE), None);
+        assert_eq!(registry::argument_types(SHOULD_CLOSE), Some(vec![]));
+        assert_eq!(
+            registry::call_return_type_typed(SHOULD_CLOSE)
+                .map(|t| t.name().into_owned())
+                .as_deref(),
+            Some("Boolean")
+        );
+    }
 
     #[test]
     fn app_registered_on_the_clean_room_registry() {
         let pkg = registry().resolve_package("app").expect("app package");
-        assert_eq!(pkg.functions().len(), 6);
+        // bug-972 added `shouldClose` (owner decision 2026-10-05) to the six.
+        assert_eq!(pkg.functions().len(), 7);
         // The `Mode` enum is rendered into the injected companion source.
         let source = pkg.get_mfb();
         assert!(source.contains("EXPORT ENUM Mode"));

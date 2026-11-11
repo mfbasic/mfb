@@ -173,6 +173,7 @@
   { "library": "AppKit", "symbol": "_NSUnderlineStyleAttributeName", "requiredBy": "_main" },
   { "library": "AppKit", "symbol": "_NSStrokeWidthAttributeName", "requiredBy": "_main" },
   { "library": "AppKit", "symbol": "_NSRectFill", "requiredBy": "_main" },
+  { "library": "AppKit", "symbol": "_NSRectClip", "requiredBy": "_main" },
   { "library": "Foundation", "symbol": "_OBJC_CLASS_$_NSString", "requiredBy": "_main" },
   { "library": "Foundation", "symbol": "_OBJC_CLASS_$_NSMutableString", "requiredBy": "_main" },
   { "library": "Foundation", "symbol": "_OBJC_CLASS_$_NSDictionary", "requiredBy": "_main" },

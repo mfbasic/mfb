@@ -30,7 +30,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const FONT_BYTES_READ: &str =
 r#"FUNC __canvas_beU8(b AS List OF Byte, off AS Integer) AS Integer
-  RETURN toInt(collections::getOr(b, off, toByte(0)))
+  RETURN toInteger(collections::getOr(b, off, toByte(0)))
 END FUNC
 
 FUNC __canvas_beU16(b AS List OF Byte, off AS Integer) AS Integer

@@ -48,7 +48,7 @@ UNION Mixed
   fs::File
 END UNION
 
-FUNC pick(k AS Integer) AS Duo
+FUNC pick(k AS Integer) AS RES Duo
   IF k = 1 THEN
     RES t AS Duo = c::open("A1\n")
     RETURN t

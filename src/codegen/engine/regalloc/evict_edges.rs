@@ -10,6 +10,10 @@ use crate::codegen::engine::types::CodeInstruction;
 
 use super::analysis;
 
+/// The prefix of every label [`split`] mints, so the used-name set `linear_scan`
+/// keeps need only hold the function's labels that start with it.
+pub(super) const EVICT_LABEL_PREFIX: &str = "ra_evict_";
+
 /// A label name not yet used in this function, derived from `base` (bug-746).
 pub(super) fn fresh_label(used: &mut std::collections::HashSet<String>, base: &str) -> String {
     let mut name = base.to_string();
@@ -62,8 +66,8 @@ pub(super) fn split(
         let target = substituted
             .get("target")
             .expect("a conditional branch names its target");
-        let taken = fresh_label(label_names, &format!("ra_evict_{i}_taken"));
-        let join = fresh_label(label_names, &format!("ra_evict_{i}_join"));
+        let taken = fresh_label(label_names, &format!("{EVICT_LABEL_PREFIX}{i}_taken"));
+        let join = fresh_label(label_names, &format!("{EVICT_LABEL_PREFIX}{i}_join"));
         for (name, operand) in substituted.fields.iter_mut() {
             if *name == "target" {
                 *operand = Operand::from(taken.as_str());
@@ -82,7 +86,7 @@ pub(super) fn split(
                 None => {
                     let edge = fresh_label(
                         label_names,
-                        &format!("ra_evict_{i}_case{}", edges.table.len()),
+                        &format!("{EVICT_LABEL_PREFIX}{i}_case{}", edges.table.len()),
                     );
                     edges.table.push((target, edge.clone()));
                     edge

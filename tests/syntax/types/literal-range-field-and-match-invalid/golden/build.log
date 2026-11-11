@@ -41,18 +41,12 @@ tests/syntax/types/literal-range-field-and-match-invalid/src/main.mfb:19 error[2
      | ^
 tests/syntax/types/literal-range-field-and-match-invalid/src/main.mfb:19 error[2-203-0105 TYPE_MONEY_LITERAL_OVERFLOW]: numeric literal is outside the Money range
                Numeric literal `1e400` is outside the Money range.
-  20 |   LET fine AS Box = Box[255, 1, 1.5, 2.5]
+  20 |   LET fine AS Box = Box[255b, 1, 1.5, 2.5]
   21 |   MATCH fine.small
   22 |     CASE 300
      | ^
 tests/syntax/types/literal-range-field-and-match-invalid/src/main.mfb:22 error[2-203-0013 TYPE_BYTE_LITERAL_OVERFLOW]: integer literal is outside the Byte range
                Integer literal `300` is outside the Byte range 0..255.
-  20 |   LET fine AS Box = Box[255, 1, 1.5, 2.5]
-  21 |   MATCH fine.small
-  22 |     CASE 300
-     | ^
-tests/syntax/types/literal-range-field-and-match-invalid/src/main.mfb:22 error[2-203-0049 TYPE_MATCH_PATTERN_MISMATCH]: match pattern type does not match the scrutinee type
-               CASE pattern has type Integer, expected Byte.
   26 |   END MATCH
   27 |   MATCH fine.ratio
   28 |     CASE 1e400F

@@ -20,7 +20,7 @@ FUNC __encoding_codepoints(value AS String) AS List OF Integer
   MUT j AS Integer = 0
   MUT cont AS Integer = 0
   WHILE i < n
-    lead = toInt(collections::get(data, i))
+    lead = toInteger(collections::get(data, i))
     IF lead <= 127 THEN
       result = collections::append(result, lead)
       i = i + 1
@@ -39,7 +39,7 @@ FUNC __encoding_codepoints(value AS String) AS List OF Integer
       END IF
       j = 0
       WHILE j < extra
-        cont = toInt(collections::get(data, i + 1 + j))
+        cont = toInteger(collections::get(data, i + 1 + j))
         codePoint = codePoint * 64 + (cont - 128)
         j = j + 1
       END WHILE

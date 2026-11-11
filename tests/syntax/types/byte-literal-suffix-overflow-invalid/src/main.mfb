@@ -1,0 +1,24 @@
+IMPORT io
+IMPORT collections
+
+' A Byte literal is range-checked by its own type wherever it is written (`mfb
+' spec language types` §4.12): above 255 is TYPE_BYTE_LITERAL_OVERFLOW in a Byte
+' slot, an inferred binding, a list element and a generic argument, each reported
+' once. A negated Byte literal is TYPE_BYTE_LITERAL_UNDERFLOW, `-0b` included. A
+' Byte literal in an Integer slot is a type error, as `2F` is in a Float slot.
+FUNC pick(b AS Byte) AS Byte
+  RETURN b
+END FUNC
+
+FUNC main() AS Nothing
+  LET a AS Byte = 256b
+  LET b = 300b
+  LET c AS List OF Byte = [1b, 999b]
+  io::print(toString(256b))
+  LET d = collections::append([1b], 1000b)
+  LET e AS Byte = -3b
+  LET f = -0b
+  io::print(toString(pick(-1b)))
+  LET g AS Integer = 3b
+  io::print(toString(a) & toString(b) & toString(c) & toString(d) & toString(e) & toString(f) & toString(g))
+END FUNC

@@ -150,7 +150,7 @@ fn lambda_captures_through_trapped_expression() {
     // The lambda body contains a trapped call referencing a captured local,
     // exercising the Trapped arm of collect_captured_locals.
     let src = "IMPORT collections\n\
-             FUNC parse(s AS String) AS Integer\n  RETURN toInt(s)\nEND FUNC\n\
+             FUNC parse(s AS String) AS Integer\n  RETURN toInteger(s)\nEND FUNC\n\
              FUNC run(seed AS String) AS List OF Integer\n\
                LET xs AS List OF Integer = [1]\n\
                RETURN collections::transform(xs, LAMBDA(v AS Integer) -> v + (parse(seed) TRAP(e) RECOVER 0 END TRAP))\n\
@@ -223,7 +223,7 @@ fn inline_trap_binding_type_from_trapped_expression() {
     // expression_type over the inner call (the inline-trap success-type path).
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n = toInt(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
+               LET n = toInteger(s) TRAP(e)\n    RECOVER 0\n  END TRAP\n\
                RETURN n\n\
              END FUNC\n\
              FUNC main AS Nothing\nEND FUNC\n",
@@ -432,7 +432,7 @@ fn trap_handler_global_assign_arm_without_error_read() {
     let ir = lower_src(
         "MUT flag AS Integer = 0\n\
              FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  flag = 7\n\
                  RECOVER 0\n\
                END TRAP\n\
@@ -455,7 +455,7 @@ fn trap_handler_exit_program_arm() {
     let ir = lower_src(
         "IMPORT os\n\
                FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  os::exit(3)\n\
                END TRAP\n\
                RETURN n\n\
@@ -479,7 +479,7 @@ fn trap_handler_continue_loop_arm() {
         "FUNC parse(s AS String) AS Integer\n\
                MUT total AS Integer = 0\n\
                FOR i = 1 TO 3\n\
-                 LET n AS Integer = toInt(s) TRAP(e)\n\
+                 LET n AS Integer = toInteger(s) TRAP(e)\n\
                    CONTINUE FOR\n\
                  END TRAP\n\
                  total = total + n\n\
@@ -500,7 +500,7 @@ fn trap_handler_if_arm_recurses_both_branches() {
     // walk recurses into both the then- and else-bodies.
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  IF len(s) > 0 THEN\n\
                    RECOVER 0\n\
                  ELSE\n\
@@ -527,7 +527,7 @@ fn trap_handler_match_arm_with_guard_recurses() {
     // case body.
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  MATCH len(s)\n\
                    CASE 1 WHEN len(s) > 0\n\
                      RECOVER 0\n\
@@ -554,7 +554,7 @@ fn trap_handler_empty_loop_body_treeifies_to_nothing() {
     // a handler makes `treeify_handler(&[])` return an empty Vec.
     let ir = lower_src(
         "FUNC parse(s AS String) AS Integer\n\
-               LET n AS Integer = toInt(s) TRAP(e)\n\
+               LET n AS Integer = toInteger(s) TRAP(e)\n\
                  FOR i = 1 TO 0\n\
                  NEXT\n\
                  RECOVER 0\n\
@@ -604,12 +604,12 @@ fn untyped_money_and_scalar_literal_types() {
 #[test]
 fn expected_typed_numeric_literals_coerce() {
     // `lower_expression_with_expected` Number arm: unsuffixed literals coerce
-    // to the annotated Fixed / Byte / Money slot; a `m`-suffixed literal is
-    // intrinsically Money.
+    // to the annotated Fixed / Money slot; a `b`-suffixed literal is
+    // intrinsically Byte and a `m`-suffixed one intrinsically Money.
     let ir = lower_src(
         "FUNC main() AS Integer\n\
                LET a AS Fixed = 5\n\
-               LET b AS Byte = 7\n\
+               LET b AS Byte = 7b\n\
                LET c AS Money = 1.25\n\
                LET d = 2.50m\n\
                RETURN b\n\

@@ -5,8 +5,6 @@
 //! record's field, an exported union's variant field (its `INCLUDES` expanded
 //! first), an exported function's parameter and return, an exported
 //! binding's type — and each hidden type is named once per position.
-//!
-//! Plus `check_project`, the render-and-report form `mfb audit` calls.
 
 use super::*;
 
@@ -93,26 +91,6 @@ fn every_exported_position_naming_a_hidden_type_is_reported_once() {
 #[test]
 fn an_executable_has_no_export_surface_to_check() {
     assert!(surface(false).is_empty());
-}
-
-#[test]
-fn check_project_reports_whether_any_diagnostic_was_an_error() {
-    let clean = hir_from("FUNC main() AS Integer\n  RETURN 0\nEND FUNC\n");
-    assert!(check_project(Path::new("/proj"), &clean, &HashMap::new()).is_ok());
-    let wrong = hir_from(
-        "FUNC f(x AS Integer) AS Integer\n  RETURN x\nEND FUNC\n\
-         FUNC main() AS Integer\n  RETURN f(1, 2)\nEND FUNC\n",
-    );
-    let (result, collected) = crate::rules::collecting_diagnostics(|| {
-        check_project(Path::new("/proj"), &wrong, &HashMap::new())
-    });
-    assert!(result.is_err());
-    assert!(
-        collected
-            .iter()
-            .any(|(rule, _)| rule.starts_with("TYPE_CALL")),
-        "{collected:?}"
-    );
 }
 
 /// One position naming a hidden type twice (`Map OF Hidden TO Hidden`) reports

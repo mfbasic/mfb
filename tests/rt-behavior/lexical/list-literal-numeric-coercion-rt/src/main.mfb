@@ -48,7 +48,7 @@ FUNC oneMoney(x AS Money) AS Money
 END FUNC
 
 FUNC oneByte(b AS Byte) AS Integer
-  RETURN toInt(b)
+  RETURN toInteger(b)
 END FUNC
 
 FUNC main() AS Integer
@@ -61,7 +61,7 @@ FUNC main() AS Integer
     & " " & toString(oneMoney(-0.25)))
 
   ' ---- an integer literal into Byte, at the top of its range -------------
-  io::print("byte       " & toString(oneByte(0)) & " " & toString(oneByte(255)))
+  io::print("byte       " & toString(oneByte(0b)) & " " & toString(oneByte(255b)))
 
   ' ---- a LIST literal of numeric literals into a list of Fixed / Money ---
   ' Each element is classified on its own, so a list may mix the literal

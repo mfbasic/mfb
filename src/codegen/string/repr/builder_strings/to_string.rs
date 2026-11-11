@@ -110,13 +110,31 @@ impl CodeBuilder<'_> {
         ));
 
         let precision_slot = self.allocate_stack_object("to_string_precision", 8);
-        if let Some(precision) = args.get(1) {
-            let precision = self.lower_value(precision)?;
-            if precision.type_ != ParameterType::Byte {
+        if let Some(precision_arg) = args.get(1) {
+            let precision = self.lower_value(precision_arg)?;
+            // bug-977: the precision slot's range is the general signature table's
+            // (`0..=32`). A constant outside it never builds (`ir::shape`'s
+            // TYPE_ARGUMENT_OUT_OF_RANGE); any other value is checked here and an
+            // out-of-range one raises `ErrInvalidArgument` at this call.
+            let arg_types = [value.type_.clone(), precision.type_.clone()];
+            let Some((min, max)) = crate::codegen::builtins::general::argument_range(
+                "toString",
+                &arg_types,
+                1,
+                &crate::codegen::builtins::NoTypeKinds,
+            ) else {
                 return Err(format!(
-                    "native toString precision must be Byte, got {}",
+                    "native toString precision must be Integer, got {}",
                     precision.type_
                 ));
+            };
+            let in_range = matches!(
+                precision_arg,
+                NirValue::Const { value, .. }
+                    if value.parse::<i64>().is_ok_and(|n| (min..=max).contains(&n))
+            );
+            if !in_range {
+                self.emit_argument_range_check(&precision.location, min, max)?;
             }
             self.emit(abi::store_u64(
                 &precision.location,
@@ -124,7 +142,7 @@ impl CodeBuilder<'_> {
                 precision_slot,
             ));
         } else {
-            self.emit(abi::move_immediate(&scratch8, "Byte", "2"));
+            self.emit(abi::move_immediate(&scratch8, "Integer", "2"));
             self.emit(abi::store_u64(
                 &scratch8,
                 abi::stack_pointer(),
@@ -282,6 +300,37 @@ impl CodeBuilder<'_> {
                 "native toString does not accept argument type '{other}'"
             )),
         }
+    }
+
+    /// Raise `ErrInvalidArgument` at this call unless the `Integer` in `value` lies
+    /// in `min..=max`, a general builtin's declared argument range
+    /// (`general::argument_range`) checked when the call runs. A range starting at
+    /// zero is one unsigned compare (a negative value reads as a huge one); any
+    /// other is two signed compares.
+    pub(crate) fn emit_argument_range_check(
+        &mut self,
+        value: &Operand,
+        min: i64,
+        max: i64,
+    ) -> Result<(), String> {
+        let in_range = self.label("argument_in_range");
+        if min == 0 {
+            self.emit(abi::compare_immediate(value, &max.to_string()));
+            self.emit(abi::branch_ls(&in_range));
+        } else {
+            let out_of_range = self.label("argument_out_of_range");
+            let bound = self.temporary_vreg();
+            self.emit(abi::move_immediate(&bound, "Integer", &min.to_string()));
+            self.emit(abi::compare_registers(value, &bound));
+            self.emit(abi::branch_lt(&out_of_range));
+            self.emit(abi::move_immediate(&bound, "Integer", &max.to_string()));
+            self.emit(abi::compare_registers(value, &bound));
+            self.emit(abi::branch_le(&in_range));
+            self.emit(abi::label(&out_of_range));
+        }
+        self.raise_error_bare("ErrInvalidArgument")?;
+        self.emit(abi::label(&in_range));
+        Ok(())
     }
 
     pub(crate) fn lower_boolean_to_string(

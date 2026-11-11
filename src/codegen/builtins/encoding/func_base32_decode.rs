@@ -20,15 +20,17 @@ inverse of `encoding::base32Encode`.
 Decoding is case-insensitive: `A`–`Z` and `a`–`z` map to the same values `0`–`25`,
 and the digits `2`–`7` map to `26`–`31`. The `=` character is treated as padding
 and may appear only as a trailing run; once a `=` is seen, any later non-padding
-character is rejected. Padding characters are otherwise ignored and do not
-contribute bits.
+character is rejected. Padding contributes no bits, and there must be exactly as
+much of it as completes the last group of eight: none after a whole group, and
+six, four, three or one `=` after two, four, five or seven symbols. A whole extra
+group of `=` (`"========"`, `"AAAAAAAA========"`) is rejected.
 
 The total input length (including padding) must be a multiple of eight
 characters. In addition, the number of non-padding symbols must correspond to a
 valid Base32 group boundary: a symbol count whose remainder modulo eight is `1`,
 `3`, or `6` cannot occur in any well-formed Base32 encoding and is rejected. Every
-rejection — an invalid character, a bad length, padding followed by a symbol, or an
-impossible symbol count — raises `ErrInvalidFormat`. The empty string decodes to
+rejection — an invalid character, a bad length, padding followed by a symbol, an
+impossible symbol count, or a wrong amount of padding — raises `ErrInvalidFormat`. The empty string decodes to
 the empty list. Building the result list can raise `ErrOutOfMemory`;
 `ErrOutOfMemory` means the program ran out of memory."#;
 #[rustfmt::skip]
@@ -45,7 +47,7 @@ r#"FUNC __encoding_base32Decode(text AS String) AS List OF Byte
   MUT c AS Integer = 0
   MUT v AS Integer = 0
   WHILE i < total
-    c = toInt(collections::get(data, i))
+    c = toInteger(collections::get(data, i))
     IF c = 61 THEN
       seenPad = TRUE
     ELSE
@@ -64,6 +66,10 @@ r#"FUNC __encoding_base32Decode(text AS String) AS List OF Byte
   LET tail AS Integer = symbols - (symbols / 8) * 8
   IF tail = 1 OR tail = 3 OR tail = 6 THEN
     FAIL error(77050003, "invalid base32 length")
+  END IF
+  ' The pad completes the last group, no more: (8 - symbols MOD 8) MOD 8.
+  IF total - symbols <> (8 - tail) - ((8 - tail) / 8) * 8 THEN
+    FAIL error(77050003, "invalid base32 padding")
   END IF
   RETURN __encoding_baseDecodeBits(values, 5)
 END FUNC"#;

@@ -140,7 +140,7 @@ FUNC main() AS Integer
   MUT byteOut AS String = ""
   FOR EACH row IN bytes
     FOR EACH v IN row
-      byteOut = byteOut & toString(toInt(v)) & ","
+      byteOut = byteOut & toString(toInteger(v)) & ","
     NEXT
     byteOut = byteOut & "|"
   NEXT

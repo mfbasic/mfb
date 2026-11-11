@@ -55,7 +55,7 @@ LET FADE_SECONDS AS Float = 0.35
 LET AT_MENU AS Integer = -1
 LET NO_TARGET AS Integer = -2
 
-FUNC loadFace(file AS String) AS canvas::Font
+FUNC loadFace(file AS String) AS RES canvas::Font
   RETURN canvas::loadFont(os::appResourcePath("fonts/" & file))
 END FUNC
 
@@ -64,7 +64,7 @@ FUNC startScene AS Integer
   LET args AS List OF String = os::args()
   FOR i = 0 TO len(args) - 2
     IF collections::get(args, i) = "--scene" THEN
-      LET n AS Integer = toInt(collections::get(args, i + 1)) TRAP(e)
+      LET n AS Integer = toInteger(collections::get(args, i + 1)) TRAP(e)
         RECOVER 0
       END TRAP
       IF n >= 1 AND n <= DEMO_COUNT THEN RETURN n - 1
@@ -122,7 +122,6 @@ FUNC main AS Integer
   MUT held AS List OF String = []
   MUT clock AS Float = 0.0
   MUT showStats AS Boolean = collections::contains(os::args(), "--stats")
-  MUT sizeChecked AS Boolean = FALSE
 
   DO WHILE running
     LET stats AS canvas::FrameStats = canvas::getFrameStats()
@@ -132,13 +131,6 @@ FUNC main AS Integer
     LET size AS canvas::Size = canvas::getSize()
     LET w AS Float = size.width
     LET h AS Float = size.height
-    ' The scenes are composed for a window of at least 720 by 480; a smaller
-    ' one (Windows opens new windows at 400 by 300) goes full screen, once,
-    ' as soon as the surface has a size to measure.
-    IF NOT sizeChecked AND size.width > 0 AND stats.frames > 0 THEN
-      sizeChecked = TRUE
-      IF size.width < 720 OR size.height < 480 THEN app::setFullscreen(TRUE)
-    END IF
 
     ' Gather this frame's input.
     MUT pressed AS Boolean = FALSE

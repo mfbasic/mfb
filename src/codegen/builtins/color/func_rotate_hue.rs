@@ -61,7 +61,7 @@ END FUNC
 const BODY: &str =
 r#"FUNC __color_rotateHue(base AS Color, degrees AS Float) AS Color
   LET parts AS Hsl = __color_colorToHsl(base)
-  RETURN __color_hslToColor(parts.hue + degrees, parts.saturation, parts.lightness, toInt(base.alpha))
+  RETURN __color_hslToColor(parts.hue + degrees, parts.saturation, parts.lightness, toInteger(base.alpha))
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

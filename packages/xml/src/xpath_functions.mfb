@@ -56,7 +56,7 @@ PRIVATE FUNC normalizeSpace(text AS String) AS String
   MUT parts AS List OF String = []
   MUT word AS String = ""
   FOR EACH sc IN strings::toScalars(text)
-    LET code AS Integer = toInt(sc)
+    LET code AS Integer = toInteger(sc)
     IF isSpace(code) THEN
       IF len(word) > 0 THEN
         parts = collections::append(parts, word)
@@ -98,11 +98,11 @@ END FUNC
 PRIVATE FUNC translateOf(text AS String, fromText AS String, toText AS String) AS String
   MUT fromCodes AS List OF Integer = []
   FOR EACH sc IN strings::toScalars(fromText)
-    fromCodes = collections::append(fromCodes, toInt(sc))
+    fromCodes = collections::append(fromCodes, toInteger(sc))
   NEXT
   MUT toCodes AS List OF Integer = []
   FOR EACH sc IN strings::toScalars(toText)
-    toCodes = collections::append(toCodes, toInt(sc))
+    toCodes = collections::append(toCodes, toInteger(sc))
   NEXT
   MUT table AS Map OF Integer TO Integer = Map OF Integer TO Integer { }
   MUT i AS Integer = 0
@@ -119,7 +119,7 @@ PRIVATE FUNC translateOf(text AS String, fromText AS String, toText AS String) A
   LOOP
   MUT parts AS List OF String = []
   FOR EACH sc IN strings::toScalars(text)
-    LET code AS Integer = toInt(sc)
+    LET code AS Integer = toInteger(sc)
     IF collections::hasKey(table, code) THEN
       LET replacement AS Integer = collections::get(table, code)
       IF replacement >= 0 THEN

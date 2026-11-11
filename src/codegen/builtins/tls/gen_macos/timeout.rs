@@ -12,6 +12,7 @@
 // dlopen and cannot fail except on a closed socket or a negative argument.
 
 use super::*;
+use crate::codegen::os::timeout::route_timeout;
 use crate::target::shared::abi;
 use std::collections::HashMap;
 
@@ -41,11 +42,9 @@ pub(crate) fn lower_tls_set_timeout_macos(
         // unbounded sentinel is rejected before anything is stored, matching the
         // convention `net`/`tcp` enforce in their setsockopt path.
         abi::move_register(&v10, abi::c_arg(1)),
-        abi::move_immediate(&v9, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v10, &v9),
-        abi::branch_eq(&format!("{symbol}_ts_ok")),
-        abi::compare_immediate(&v10, "0"),
-        abi::branch_lt(&invalid),
+    ]);
+    ins.extend(route_timeout(v10, v9, &format!("{symbol}_ts_ok"), &invalid));
+    ins.extend([
         abi::label(&format!("{symbol}_ts_ok")),
         abi::load_u64(&v9, abi::return_register(), REC_CLOSED),
     ]);

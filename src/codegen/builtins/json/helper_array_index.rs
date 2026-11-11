@@ -17,7 +17,7 @@ r#"' plan-120-B: the array-index grammar for a `json::get`/`json::getOr` path st
 ' Tokens longer than 18 digits return -1 rather than being converted. 18 digits
 ' is the widest value that cannot overflow a 64-bit Integer, and no List can hold
 ' 10^18 items, so such a token is out of range no matter what it converts to --
-' the outcome is the same miss, and `toInt`'s ErrOverflow never escapes. That
+' the outcome is the same miss, and `toInteger`'s ErrOverflow never escapes. That
 ' matters most for `json::getOr`, whose whole contract is that it does not fail.
 '
 ' The digit test is a SUBSTRING search, not the `ch >= "0" AND ch <= "9"` range
@@ -27,7 +27,7 @@ r#"' plan-120-B: the array-index grammar for a `json::get`/`json::getOr` path st
 ' caller text, and `strings::graphemes` yields whole grapheme clusters. The
 ' cluster "1" + U+0308 COMBINING DIAERESIS sorts INSIDE ["0", "9"] because
 ' comparison is lexicographic and it starts with "1" -- so the range compare
-' called it a digit, `toInt("1<U+0308>")` then raised ErrInvalidFormat, and that
+' called it a digit, `toInteger("1<U+0308>")` then raised ErrInvalidFormat, and that
 ' escaped `json::getOr`. Measured before the fix:
 '   [1 + combining-1] getOr: FAILED 77050003
 ' A substring test cannot make that mistake: the cluster is not a substring of
@@ -53,7 +53,7 @@ FUNC __json_arrayIndex(token AS String) AS Integer
     END IF
     i = i + 1
   END WHILE
-  RETURN toInt(token)
+  RETURN toInteger(token)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

@@ -32,6 +32,6 @@ FUNC main() AS Integer
   io::print("x-sci   " & toString(2.5e2F) & " | " & toString(fixedId(2.5e2F)))
   io::print("x-min   " & toString(-2147483648.0F) & " | " & toString(fixedId(-2147483648.0F)))
   ' The explicit two-argument form is not folded and must stay unchanged.
-  io::print("f-prec  " & toString(0.666, toByte(1)) & " | " & toString(floatId(0.666), toByte(1)))
+  io::print("f-prec  " & toString(0.666, 1) & " | " & toString(floatId(0.666), 1))
   RETURN 0
 END FUNC

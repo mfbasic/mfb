@@ -14,7 +14,7 @@ FUNC __crypto_aesAddRoundKey(state AS List OF Byte, roundKeys AS List OF Byte, r
   LET base AS Integer = round * 16
   MUT i AS Integer = 0
   WHILE i < 16
-    LET v AS Integer = bits::bxor(toInt(collections::get(s, i)), toInt(collections::get(roundKeys, base + i)))
+    LET v AS Integer = bits::bxor(toInteger(collections::get(s, i)), toInteger(collections::get(roundKeys, base + i)))
     s = collections::set(s, i, toByte(v))
     i = i + 1
   END WHILE

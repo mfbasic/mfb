@@ -2,6 +2,7 @@
 //! imports live in `builtins/tls/gen_openssl/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
 pub(crate) fn lower_tls_connect_openssl(
     symbol: &str,
@@ -99,7 +100,8 @@ pub(crate) fn lower_tls_connect_openssl(
     ]);
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid, refused before
     // getaddrinfo/socket exactly as tcp::connect does.
-    crate::codegen::os::socket::shared::emit_port_range_check(
+    crate::codegen::os::socket::shared::emit_endpoint_check(
+        HOST_OFFSET,
         PORT_OFFSET,
         &port_invalid,
         &mut instructions,
@@ -112,22 +114,17 @@ pub(crate) fn lower_tls_connect_openssl(
         // handshake below); `0`/`> 0` pass through.
         let ts_ok = format!("{symbol}_ts_ok");
         let ts_store = format!("{symbol}_ts_clamped");
+        instructions.extend([abi::load_u64(v9, abi::stack_pointer(), TIMEOUT_OFFSET)]);
+        instructions.extend(route_timeout(v9, v10, &ts_ok, &connect_invalid));
         instructions.extend([
-            abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
-            abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_eq(&ts_ok),
-            abi::compare_immediate(&v9, "0"),
-            abi::branch_lt(&connect_invalid),
             // Clamp `> 0` to INT_MAX and store it back: poll() and the handshake
             // SO_*TIMEO take a bounded C `int`, so a value with bit 31 set would be
             // read as a negative (block-forever) timeout (bug-239). net clamps the
             // same way (net/poll.rs); tls was missing it. The sentinel skips this
             // (branch_eq above) and stays in the slot as the block form.
-            abi::move_immediate(&v10, "Integer", "2147483647"),
-            abi::compare_registers(&v9, &v10),
-            abi::branch_le(&ts_store),
-            abi::move_register(&v9, &v10),
+        ]);
+        instructions.extend(clamp_timeout_to_c_int(v9, v10, &ts_store));
+        instructions.extend([
             abi::label(&ts_store),
             abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
             abi::label(&ts_ok),

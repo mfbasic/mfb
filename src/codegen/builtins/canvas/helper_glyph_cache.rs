@@ -67,7 +67,7 @@ FUNC __canvas_glyphKey(fontId AS Integer, sizeQ AS Integer, gid AS Integer) AS I
 END FUNC
 
 FUNC __canvas_sizeQ(size AS Float) AS Integer
-  RETURN toInt(size * 16.0 + 0.5)
+  RETURN toInteger(size * 16.0 + 0.5)
 END FUNC"#;
 
 /// Rasterise a glyph at the origin and return its cache entry index.
@@ -140,10 +140,10 @@ r#"FUNC __canvas_glyphEntry(fontId AS Integer, gid AS Integer, size AS Float, sc
     END WHILE
     ' One pixel of margin on each side, so the antialiased rim of a shape that ends
     ' exactly on a pixel boundary is inside the bitmap rather than clipped by it.
-    x0 = toInt(__canvas_floorF(minX)) - 1
-    y0 = toInt(__canvas_floorF(minY)) - 1
-    w = toInt(__canvas_floorF(maxX)) + 2 - x0
-    h = toInt(__canvas_floorF(maxY)) + 2 - y0
+    x0 = toInteger(__canvas_floorF(minX)) - 1
+    y0 = toInteger(__canvas_floorF(minY)) - 1
+    w = toInteger(__canvas_floorF(maxX)) + 2 - x0
+    h = toInteger(__canvas_floorF(maxY)) + 2 - y0
     ' The bitmap is sized by the outline, and the outline is the file's: int16
     ' coordinates over the smallest legal `unitsPerEm` put one glyph 375,000 px a side
     ' at size 200 (bug-509, DEC-53). 8192 a side and 2^24 bytes -- sixteen times the
@@ -236,7 +236,7 @@ r#"FUNC __canvas_edgeDistanceIn(edges AS List OF Float, count AS Integer, px AS 
 END FUNC
 
 FUNC __canvas_floorF(v AS Float) AS Float
-  LET t AS Float = toFloat(toInt(v))
+  LET t AS Float = toFloat(toInteger(v))
   IF t > v THEN
     RETURN t - 1.0
   END IF
@@ -268,7 +268,7 @@ FUNC __canvas_budgetOr(text AS String, fallback AS Integer) AS Integer
   IF len(text) = 0 THEN
     RETURN fallback
   END IF
-  RETURN toInt(text)
+  RETURN toInteger(text)
   TRAP(err)
     RETURN fallback
   END TRAP
@@ -356,7 +356,7 @@ r#"FUNC __canvas_glyphEvict() AS Nothing
     IF lastUsed = __CANVAS_GEO_FRAME THEN
       live = collections::append(live, cachedOffset)
     ELSE
-      IF lastUsed >= 0 AND toInt(collections::getOr(__CANVAS_GEO_DATA, cachedOffset, 0.0)) = __CANVAS_GEO_TEXT THEN
+      IF lastUsed >= 0 AND toInteger(collections::getOr(__CANVAS_GEO_DATA, cachedOffset, 0.0)) = __CANVAS_GEO_TEXT THEN
         canvas::geoForget(cs)
       END IF
     END IF
@@ -367,11 +367,11 @@ r#"FUNC __canvas_glyphEvict() AS Nothing
   LET slots AS Integer = len(live)
   WHILE slot < slots
     LET offset AS Integer = collections::getOr(live, slot, 0)
-    IF toInt(collections::getOr(__CANVAS_GEO_DATA, offset, 0.0)) = __CANVAS_GEO_TEXT THEN
-      LET glyphs AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
+    IF toInteger(collections::getOr(__CANVAS_GEO_DATA, offset, 0.0)) = __CANVAS_GEO_TEXT THEN
+      LET glyphs AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + 20, 0.0))
       MUT g AS Integer = 0
       WHILE g < glyphs
-        LET entry AS Integer = toInt(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_HEADER + g * 3, 0.0))
+        LET entry AS Integer = toInteger(collections::getOr(__CANVAS_GEO_DATA, offset + __CANVAS_GEO_HEADER + g * 3, 0.0))
         IF entry >= 0 AND entry < count THEN
           pinned = collections::set(pinned, entry, TRUE)
         END IF
@@ -452,12 +452,12 @@ r#"FUNC __canvas_glyphEvict() AS Nothing
   slot = 0
   WHILE slot < slots
     LET offset AS Integer = collections::getOr(live, slot, 0)
-    IF toInt(collections::getOr(data, offset, 0.0)) = __CANVAS_GEO_TEXT THEN
-      LET glyphs AS Integer = toInt(collections::getOr(data, offset + 20, 0.0))
+    IF toInteger(collections::getOr(data, offset, 0.0)) = __CANVAS_GEO_TEXT THEN
+      LET glyphs AS Integer = toInteger(collections::getOr(data, offset + 20, 0.0))
       MUT g AS Integer = 0
       WHILE g < glyphs
         LET at AS Integer = offset + __CANVAS_GEO_HEADER + g * 3
-        LET entry AS Integer = toInt(collections::getOr(data, at, 0.0))
+        LET entry AS Integer = toInteger(collections::getOr(data, at, 0.0))
         IF entry >= 0 AND entry < count THEN
           data = collections::set(data, at, toFloat(collections::getOr(remap, entry, 0 - 1)))
         END IF

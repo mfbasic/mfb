@@ -34,6 +34,7 @@ fn function(name: &str, returns: &str, calls: Option<&str>) -> IrFunction {
         file: "src/main.mfb".to_string(),
         resource_owners: std::collections::HashMap::new(),
         loc: IrSourceLoc::default(),
+        return_resource: false,
     }
 }
 

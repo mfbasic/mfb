@@ -3,6 +3,7 @@
 //! `builtins/net/gen_ping/mod.rs`.
 
 use super::*;
+use crate::codegen::os::timeout::route_timeout;
 
 // ---------------------------------------------------------------------------
 // Windows (iphlpapi)
@@ -206,11 +207,9 @@ pub(super) fn lower_ping_windows(
         abi::compare_registers(&v9, &v10),
         abi::branch_gt(&invalid),
         abi::load_u64(&v9, abi::stack_pointer(), W_TIMEOUT),
-        abi::move_immediate(&v10, "Integer", TIMEOUT_UNBOUNDED_SENTINEL),
-        abi::compare_registers(&v9, &v10),
-        abi::branch_eq(&timeout_ok),
-        abi::compare_immediate(&v9, "0"),
-        abi::branch_lt(&invalid),
+    ]);
+    instructions.extend(route_timeout(v9, v10, &timeout_ok, &invalid));
+    instructions.extend([
         abi::label(&timeout_ok),
         abi::store_u64(abi::ZERO, abi::stack_pointer(), W_RES),
         abi::store_u64(abi::ZERO, abi::stack_pointer(), W_HANDLE),

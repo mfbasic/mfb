@@ -191,7 +191,8 @@ pub(crate) trait NativeBackend: Sync {
     /// every artifact that replaces what [`NativeBackend::write_executable`]
     /// reported, or an empty vec to keep those.
     ///
-    /// macOS returns empty — a `.app` is a directory and is already complete.
+    /// macOS seals its `.app` again over the files the build added (bug-960) and
+    /// returns empty: the bundle directory stays the artifact.
     /// The Linux backends seal **one AppImage per libc flavor** (plan-56-B §4.4)
     /// and, unless `keep_intermediate` (`--app-debug`), delete each AppDir.
     fn finalize_app_bundle(
@@ -320,8 +321,8 @@ pub fn write_executable(
 /// image before it closes. A non-empty result replaces the paths
 /// `write_executable` reported; an empty one keeps them.
 ///
-/// A no-op for console builds and for macOS, whose `.app` is a directory and is
-/// already complete when `write_executable` returns.
+/// A no-op for console builds. macOS re-seals its `.app` directory over the
+/// vendored libraries and resources copied into it (bug-960).
 pub fn finalize_app_bundle(
     project_dir: &Path,
     project_name: &str,

@@ -38,8 +38,11 @@ is rounded to the nearest representable `Fixed` value. Uppercase `F` selects
 expected type: a lowercase-`f` literal written where a `Fixed` is expected is
 converted the way `toFixed` converts that `Float`, and one written where a
 `Money` is expected is an error (use `1.25`, `1.25m`, or `toMoney(1.25f)`).
-An `Integer` literal may initialize a `Byte` only when statically in range. A
-`Money` literal uses an `m` or `M` suffix (`1.25m`) or an expected `Money` type.
+A `Money` literal uses an `m` or `M` suffix (`1.25m`) or an expected `Money` type.
+A `Byte` holds data, not arithmetic, so a plain number never becomes one: write
+a `Byte` literal with a `b` or `B` suffix (`3b`, `0b`, `[104b, 105b]`). It must
+be a whole number from `0` to `255`; `LET b AS Byte = 3` is a type error that
+suggests `3b`, and `300b` or `-1b` is rejected before the program runs.
 
 ```
 LET x = 1.25             ' inferred Float
@@ -48,6 +51,7 @@ LET explicitFixed = 1.25F ' Fixed
 LET y AS Fixed = 1.25    ' Fixed
 LET z = toFixed("1.25")  ' Fixed, fallible parse
 LET price = 1.25m        ' Money
+LET flag = 7b            ' Byte
 ```
 
 Bare numeric literals are also range-checked statically before any code runs; a
@@ -57,7 +61,11 @@ literal that cannot be represented in its target type is a compile error in the
 A Fixed literal is rounded to the nearest value a Fixed can hold (ties away
 from zero) and is accepted exactly when that rounded value is in range, so the
 largest Fixed, `2147483647.99999999976716935634613037109375F`, and the smallest,
-`-2147483648.0F`, can both be written. See `mfb spec language types` for the
+`-2147483648.0F`, can both be written. When a Fixed literal is not exactly a
+value a Fixed can hold, the compiler warns (`TYPE_FIXED_LITERAL_INEXACT`) and
+tells you the value it stores: `1.005F` is stored as
+`1.004999999888241291046142578125`, so `toString(1.005F)` is `1.00`, because
+`toString` rounds the value a Fixed really holds. See `mfb spec language types` for the
 precise literal acceptance rules.
 
 ## Promotion and result types
@@ -216,12 +224,12 @@ the program's responsibility.
 
 ## Conversions
 
-`toInt(Float)`, `toInt(Fixed)`, and `toInt(Money)` truncate toward zero.
+`toInteger(Float)`, `toInteger(Fixed)`, and `toInteger(Money)` truncate toward zero.
 Fixed and Money always fit Integer after this conversion; Float can raise
 `ErrOverflow`. `toByte` accepts Integer, Money, and Scalar, with no direct Float
 or Fixed conversion. For Money it first truncates to whole units, then checks
 0 through 255: `toByte(-0.9m)` returns zero, while `toByte(-1m)` raises
-`ErrOverflow`. Use `toByte(toInt(value))` when explicitly truncating a Float or
+`ErrOverflow`. Use `toByte(toInteger(value))` when explicitly truncating a Float or
 Fixed to Byte. Converting text to a numeric
 type fails with `ErrInvalidFormat` when the text is malformed or names a
 non-finite value such as `NaN` or `Infinity`.
@@ -244,5 +252,5 @@ non-finite value such as `NaN` or `Infinity`.
 - `mfb man types`
 - `mfb man types comparisons`
 - `mfb man money`
-- `mfb man general toInt`
+- `mfb man general toInteger`
 - `mfb man errors`

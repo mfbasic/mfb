@@ -1,0 +1,56 @@
+' bug-1126 (owner ruling 2026-11-09): `T[]` is the by-field constructor with no names,
+' so every field takes its default: a record, one nested in another, a generic
+' record, a union variant and an imported record (`json::JsonNull`, whose `Nothing`
+' field defaults) alike. `Point[]` equals the spelled-out all-defaults `Point`.
+IMPORT io
+IMPORT json
+
+TYPE Point
+  x AS Integer
+  y AS Integer
+END TYPE
+
+TYPE Line
+  a AS Point
+  b AS Point
+  label AS String
+END TYPE
+
+TYPE Box OF T
+  v AS T
+  n AS Integer
+END TYPE
+
+TYPE Circle
+  r AS Integer
+END TYPE
+
+TYPE Square
+  s AS Integer
+END TYPE
+
+UNION Shape
+  Circle
+  Square
+END UNION
+
+FUNC main AS Integer
+  LET p = Point[]
+  io::print(toString(p.x) & "," & toString(p.y))
+  LET l = Line[]
+  io::print(toString(l.a.x) & "," & toString(l.b.y) & "[" & l.label & "]")
+  LET b AS Box OF Integer = Box[]
+  io::print(toString(b.v) & "," & toString(b.n))
+  LET sh AS Shape = Circle[]
+  MATCH sh
+    CASE Circle(c)
+      io::print("circle " & toString(c.r))
+    CASE Square(q)
+      io::print("square")
+  END MATCH
+  LET jn AS json::Json = json::JsonNull[]
+  io::print(json::stringify(jn))
+  LET same = Point[] = Point[x := 0, y := 0]
+  io::print(toString(same))
+  RETURN 0
+END FUNC

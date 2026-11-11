@@ -11,7 +11,7 @@ END FUNC
 FUNC show(s AS String) AS String
   MUT out = ""
   FOR EACH c IN strings::toScalars(s)
-    out = out & " " & toString(toInt(c))
+    out = out & " " & toString(toInteger(c))
   NEXT
   RETURN out
 END FUNC

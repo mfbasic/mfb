@@ -49,7 +49,10 @@ fn default_to_string_text_matches_the_runtime_default() {
         ("2.5", "2.50"),
         ("0.99", "0.99"),
         ("2.5e2", "250.00"),
-        ("-0.005", "-0.01"),
+        // bug-878: `-0.005` stores -0.00499999988824..., below the midpoint, so
+        // the exact value rounds to zero (the old ceiling bias gave `-0.01`).
+        ("-0.005", "-0.00"),
+        ("1.005", "1.00"),
         ("-0.001", "-0.00"),
         // The minimum Fixed's magnitude is 2^63.
         ("-2147483648.0", "-2147483648.00"),
@@ -79,6 +82,42 @@ fn default_to_string_text_matches_the_runtime_default() {
         default_to_string_text(&crate::types::ParameterType::Float, "not-a-number"),
         None
     );
+}
+
+/// bug-878: the inexact-literal warning names the exact stored value, and is
+/// silent for every spelling of an exact one.
+#[test]
+fn fixed_literal_stored_inexactly_names_the_stored_value() {
+    for (literal, stored) in [
+        ("1.005", "1.004999999888241291046142578125"),
+        ("0.1", "0.1000000000931322574615478515625"),
+        ("-0.1", "-0.1000000000931322574615478515625"),
+        ("1e-1", "0.1000000000931322574615478515625"),
+        ("0.0000000000001", "0"),
+        ("-0.0000000000001", "0"),
+    ] {
+        assert_eq!(
+            fixed_literal_stored_inexactly(literal).as_deref(),
+            Some(stored),
+            "{literal}"
+        );
+    }
+    for literal in [
+        "1.25",
+        "0.125000",
+        "007.5",
+        "2.5e2",
+        "-0",
+        "0.0",
+        "-2147483648.0",
+        "2147483647.99999999976716935634613037109375",
+        "0.00000000023283064365386962890625000",
+        "3",
+    ] {
+        assert_eq!(fixed_literal_stored_inexactly(literal), None, "{literal}");
+    }
+    // Out of range is the range rules' to report.
+    assert_eq!(fixed_literal_stored_inexactly("2147483648"), None);
 }
 
 /// bug-820: a `Float`-suffixed literal in a `Fixed` slot converts its
@@ -485,6 +524,17 @@ fn is_numeric_type_accepts_only_the_five_numerics() {
         assert!(!legacy_is_numeric_type(t), "{t} should not be numeric");
         assert_eq!(numeric_variant(t), None, "{t} should have no variant");
     }
+}
+
+#[test]
+fn classify_literal_types_byte_suffix() {
+    // `b`/`B` both force Byte; the value string is left parse-ready.
+    assert_eq!(classify_literal("3b"), ("3".to_string(), LiteralType::Byte));
+    assert_eq!(
+        classify_literal("255B"),
+        ("255".to_string(), LiteralType::Byte)
+    );
+    assert_eq!(classify_literal("0b"), ("0".to_string(), LiteralType::Byte));
 }
 
 #[test]

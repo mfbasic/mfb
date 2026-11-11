@@ -99,7 +99,7 @@ FUNC main() AS Nothing
   app::setMode(app::Mode.Canvas)
   LET a AS canvas::DrawItem = system(dot(5.0))
   LET b AS canvas::DrawItem = system(dot(6.0))
-  LET loops AS Integer = toInt(os::getEnvOr("LOOPS", "1"))
+  LET loops AS Integer = toInteger(os::getEnvOr("LOOPS", "1"))
   MUT i AS Integer = 0
   WHILE i < loops
     canvas::present([a])
@@ -253,11 +253,11 @@ END FUNC
 ' A Float in full: `toString` keeps two decimals, so a value is printed as the whole
 ' number of billionths (or, `pico`, trillionths) it holds.
 FUNC nano(v AS Float) AS String
-  RETURN toString(toInt(v * 1000000000.0))
+  RETURN toString(toInteger(v * 1000000000.0))
 END FUNC
 
 FUNC pico(v AS Float) AS String
-  RETURN toString(toInt(v * 1000000000000.0))
+  RETURN toString(toInteger(v * 1000000000000.0))
 END FUNC
 
 FUNC at(x AS Float, y AS Float) AS vector::Float2

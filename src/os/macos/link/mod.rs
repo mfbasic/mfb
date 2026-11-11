@@ -19,11 +19,13 @@ const PAGE_SIZE: usize = 0x4000;
 /// `load_commands_size`/`load_command_count`.
 const NOTE_COMMAND_SIZE: usize = 40;
 
+mod bundle_seal;
 mod commands;
 mod macho;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use bundle_seal::seal_app_bundle;
 use macho::*;
 
 pub(crate) fn write_executable(
@@ -32,7 +34,7 @@ pub(crate) fn write_executable(
     image: &EncodedImage,
 ) -> Result<PathBuf, String> {
     crate::os::validate_output_name(project_name)?;
-    let bytes = encode_executable_bytes(project_name, image)?;
+    let bytes = encode_executable_bytes(ExecutableShape::Console, project_name, image)?;
     // Every build emits into the project's `build/` directory (plan-46-D §4.1) so
     // the executable and the `vendor/` its RPATH points at move as one unit, and
     // one `.gitignore` line covers every artifact.
@@ -55,17 +57,18 @@ pub(crate) fn write_executable(
 ///       <name>
 /// ```
 ///
-/// The inner Mach-O is byte-identical to the `<name>.out` the console path
-/// produces from the same image; only the on-disk layout and the accompanying
-/// `Info.plist` differ.
+/// The inner Mach-O is the `<name>.out` the console path produces from the same
+/// image except for its signature (bug-960): a bundle's main executable is signed
+/// as one, binding `Info.plist` and the `_CodeSignature/CodeResources` seal
+/// ([`seal_app_bundle`]), which changes the signature bytes and the
+/// `LC_CODE_SIGNATURE`/`__LINKEDIT` sizes that hold them. The on-disk layout,
+/// `Info.plist` and seal are the bundle's own.
 ///
-/// **Unless the build vendors native libraries** (plan-46-D §4.4): the two shapes
-/// then load their dylibs from different places — `build/vendor/` beside a console
-/// `.out`, `Contents/Frameworks/` inside a bundle — so each carries its own
-/// `LC_RPATH` and they differ by exactly that one load command. Identical bytes
-/// would mean one of them is wrong. A non-vendoring image emits no `LC_RPATH` at
-/// all, so the unqualified invariant still holds for every existing project; both
-/// halves are pinned by tests.
+/// **When the build vendors native libraries** (plan-46-D §4.4) the two shapes
+/// also load their dylibs from different places — `build/vendor/` beside a
+/// console `.out`, `Contents/Frameworks/` inside a bundle — so each carries its
+/// own `LC_RPATH`, and they differ by that load command as well. A non-vendoring
+/// image emits no `LC_RPATH` at all. Both halves are pinned by tests.
 ///
 /// Returns the path to the `build/<name>.app` bundle directory.
 pub(crate) fn write_app_bundle(
@@ -76,7 +79,7 @@ pub(crate) fn write_app_bundle(
     app_version: &str,
 ) -> Result<PathBuf, String> {
     crate::os::validate_output_name(project_name)?;
-    let bytes = encode_executable_bytes(project_name, image)?;
+    let bytes = encode_executable_bytes(ExecutableShape::Bundle, project_name, image)?;
     let bundle_path = project_dir
         .join(BUILD_DIR)
         .join(format!("{project_name}.app"));
@@ -102,12 +105,40 @@ pub(crate) fn write_app_bundle(
     fs::write(&plist_path, app_info_plist(project_name, app_version))
         .map_err(|err| format!("failed to write '{}': {err}", plist_path.display()))?;
 
+    // bug-960: sign the bundle as a bundle over what it holds now. The build
+    // copies vendored libraries and declared resources in afterwards and seals
+    // again (`finalize_app_bundle`), so the seal covers those too.
+    seal_app_bundle(&bundle_path, project_name)?;
     Ok(bundle_path)
+}
+
+/// `CFBundleIdentifier` of the bundle for `project_name`: the `Info.plist` value
+/// and the identifier its main executable is signed under.
+///
+/// bug-1132: Apple allows only `A-Z a-z 0-9 - .` in a bundle ID, while a project
+/// name may also hold `_` (it is a path component), so every character outside
+/// that set becomes `-`.
+fn bundle_identifier(project_name: &str) -> String {
+    let name: String = project_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("dev.mfbasic.{name}")
 }
 
 /// Encode the final Mach-O executable image to bytes, shared by the console
 /// `<name>.out` and app-mode bundle writers so both emit identical binaries.
-fn encode_executable_bytes(project_name: &str, image: &EncodedImage) -> Result<Vec<u8>, String> {
+fn encode_executable_bytes(
+    shape: ExecutableShape,
+    project_name: &str,
+    image: &EncodedImage,
+) -> Result<Vec<u8>, String> {
     // Load-time initializers (plan-linker.md §5.3/§7.5) lower to a
     // `__mod_init_func` section dyld runs after binding and before `LC_MAIN`.
     // Each must name an internal text symbol; refuse rather than silently drop a
@@ -193,6 +224,7 @@ fn encode_executable_bytes(project_name: &str, image: &EncodedImage) -> Result<V
         None
     };
     encode_mach_o(
+        shape,
         project_name,
         code_offset,
         entry_offset,
@@ -242,7 +274,7 @@ fn app_info_plist(project_name: &str, app_version: &str) -> String {
             "  <key>CFBundleExecutable</key>\n",
             "  <string>{name}</string>\n",
             "  <key>CFBundleIdentifier</key>\n",
-            "  <string>dev.mfbasic.{name}</string>\n",
+            "  <string>{bundle_id}</string>\n",
             "  <key>CFBundlePackageType</key>\n",
             "  <string>APPL</string>\n",
             "  <key>CFBundleShortVersionString</key>\n",
@@ -263,6 +295,7 @@ fn app_info_plist(project_name: &str, app_version: &str) -> String {
             "</plist>\n"
         ),
         name = plist_escape(project_name),
+        bundle_id = plist_escape(&bundle_identifier(project_name)),
         version = plist_escape(app_version)
     )
 }

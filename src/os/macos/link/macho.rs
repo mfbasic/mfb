@@ -1,8 +1,36 @@
 use super::commands::*;
 use super::*;
 
+/// Which signature the encoded executable carries.
+#[derive(Clone, Copy)]
+pub(super) enum ExecutableShape {
+    /// `build/<name>.out`: the linker-signed CodeDirectory over the pages.
+    Console,
+    /// A `.app` bundle's main executable (bug-960): sized for the bundle
+    /// signature, written here with a placeholder seal that
+    /// [`super::seal_app_bundle`] replaces once the bundle's contents exist.
+    Bundle,
+}
+
+impl ExecutableShape {
+    fn sign(self, unsigned: &[u8], name: &str) -> Vec<u8> {
+        match self {
+            ExecutableShape::Console => code_signature(unsigned, name),
+            ExecutableShape::Bundle => bundle_code_signature(
+                unsigned,
+                &super::bundle_identifier(name),
+                &BundleSeal {
+                    info_plist: [0; 32],
+                    code_resources: [0; 32],
+                },
+            ),
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn encode_mach_o(
+    shape: ExecutableShape,
     name: &str,
     code_offset: usize,
     entry_offset: usize,
@@ -22,7 +50,7 @@ pub(super) fn encode_mach_o(
         image,
         debug,
     );
-    let signature = code_signature(&unsigned, name);
+    let signature = shape.sign(&unsigned, name);
     let mut unsigned = encode_unsigned_mach_o(
         code_offset,
         entry_offset,
@@ -39,7 +67,7 @@ pub(super) fn encode_mach_o(
     if let Some(signing) = &image.signing_metadata {
         crate::os::content_signature::seal(&mut unsigned, signing)?;
     }
-    let signature = code_signature(&unsigned, name);
+    let signature = shape.sign(&unsigned, name);
     let mut bytes = unsigned;
     bytes.extend_from_slice(&signature);
     Ok(bytes)
@@ -82,7 +110,7 @@ fn encode_unsigned_mach_o(
         signing_metadata_len,
     );
     let linkedit = linkedit_layout(image, libraries, layout.linkedit_file_offset, debug);
-    let signature_offset = align(linkedit.data_in_code_offset, 16);
+    let signature_offset = align(linkedit.end, 16);
     let linkedit_file_size = signature_offset + signature_size - layout.linkedit_file_offset;
     let load_commands_size = load_commands_size(
         libraries,
@@ -187,7 +215,7 @@ fn encode_unsigned_mach_o(
         &mut bytes,
         0x26,
         linkedit.function_starts_offset,
-        function_starts(debug).len(),
+        linkedit.function_starts_size,
     );
     linkedit_data(&mut bytes, 0x29, linkedit.data_in_code_offset, 0);
     // The `MFBasic\0` provenance marker (plan-43), before `LC_CODE_SIGNATURE` so
@@ -236,33 +264,32 @@ fn encode_unsigned_mach_o(
     // The out-of-line `LC_NOTE` payload (plan-43), in the gap before `__LINKEDIT`.
     bytes.resize(layout.note_file_offset, 0);
     bytes.extend_from_slice(&mfb_note_descriptor());
+    // `__LINKEDIT`, table by table at the offsets `linkedit_layout` placed in
+    // canonical order; each `resize` writes the zero padding before a table.
     bytes.resize(layout.linkedit_file_offset, 0);
     if needs_data_const {
         bytes.extend_from_slice(&rebase_info(image));
         bytes.resize(linkedit.fixups_offset, 0);
         bytes.extend_from_slice(&bind_info(image, libraries));
+    } else {
+        bytes.extend_from_slice(&empty_chained_fixups());
+    }
+    bytes.resize(linkedit.function_starts_offset, 0);
+    bytes.extend_from_slice(function_starts(debug));
+    if needs_data_const || linkedit.local_symbol_count > 0 {
         bytes.resize(linkedit.symtab_offset, 0);
         bytes.extend_from_slice(&symbol_table(image, debug));
         bytes.resize(linkedit.indirect_symbol_offset, 0);
         // The indirect table indexes the symtab, where the imports follow a
         // `--debug` build's locals (plan-166). A stale index binds every stub to
-        // the wrong symbol, which crashes at the first libc call.
-        for index in 0..image.imports.len() {
+        // the wrong symbol, which crashes at the first libc call. Empty on the
+        // import-less path.
+        for index in 0..linkedit.indirect_symbol_count {
             put_u32(&mut bytes, (linkedit.local_symbol_count + index) as u32);
         }
         bytes.resize(linkedit.string_offset, 0);
         bytes.extend_from_slice(&string_table(image, debug));
-    } else {
-        bytes.extend_from_slice(&empty_chained_fixups());
-        if linkedit.local_symbol_count > 0 {
-            bytes.resize(linkedit.symtab_offset, 0);
-            bytes.extend_from_slice(&symbol_table(image, debug));
-            bytes.resize(linkedit.string_offset, 0);
-            bytes.extend_from_slice(&string_table(image, debug));
-        }
     }
-    bytes.resize(linkedit.function_starts_offset, 0);
-    bytes.extend_from_slice(function_starts(debug));
     bytes.resize(signature_offset, 0);
     bytes
 }

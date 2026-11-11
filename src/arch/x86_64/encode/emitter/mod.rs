@@ -16,7 +16,7 @@
 //! form (rel8 or rel32) is fixed beforehand by `relax_x86_branches` in its
 //! `form` field, so a size never depends on a label that hasn't been placed yet.
 
-use super::operand::{field, fp_reg, immediate, is_zero_token, reg, shift};
+use super::operand::{field, fpr, gpr, immediate, is_zero_token, shift};
 use super::*;
 use crate::codegen::engine::types::RelocIntent;
 

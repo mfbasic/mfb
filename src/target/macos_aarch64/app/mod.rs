@@ -156,6 +156,17 @@ const SEL_APP_SHOULD_TERMINATE: (&str, &str) = (
     "_mfb_macapp_sel_appShouldTerminate",
     "applicationShouldTerminateAfterLastWindowClosed:",
 );
+/// bug-972: asked by `-[NSApplication terminate:]` before it quits.
+const SEL_APP_SHOULD_QUIT: (&str, &str) = (
+    "_mfb_macapp_sel_appShouldQuit",
+    "applicationShouldTerminate:",
+);
+/// bug-972: asked of the window's delegate by the close button (`performClose:`).
+const SEL_WINDOW_SHOULD_CLOSE: (&str, &str) =
+    ("_mfb_macapp_sel_windowShouldClose", "windowShouldClose:");
+/// Objective-C method type encoding for
+/// `NSApplicationTerminateReply (id self, SEL _cmd, NSApplication *sender)`.
+const STR_QUIT_REPLY_TYPES: (&str, &str) = ("_mfb_macapp_str_quitReplyTypes", "Q@:@");
 const STR_DELEGATE_CLASS: (&str, &str) = ("_mfb_macapp_str_delegateClass", "MFBAppDelegate");
 /// Objective-C method type encoding for `BOOL (id self, SEL _cmd, id sender)`.
 const STR_DELEGATE_TYPES: (&str, &str) = ("_mfb_macapp_str_delegateTypes", "c@:@");
@@ -216,12 +227,11 @@ const SEL_KEY_DOWN: (&str, &str) = ("_mfb_macapp_sel_keyDown", "keyDown:");
 const SEL_CHARACTERS: (&str, &str) = ("_mfb_macapp_sel_characters", "characters");
 const SEL_LENGTH: (&str, &str) = ("_mfb_macapp_sel_length", "length");
 const SEL_CHAR_AT_INDEX: (&str, &str) = ("_mfb_macapp_sel_characterAtIndex", "characterAtIndex:");
-// plan-70-D Phase 2: AppKit's own extended-grapheme-cluster segmentation. Returns
-// the NSRange of the composed character sequence (grapheme cluster) at an index —
-// groups a base + combining marks and emoji ZWJ sequences into one cluster.
-const SEL_RANGE_COMPOSED: (&str, &str) = (
-    "_mfb_macapp_sel_rangeOfComposedCharacterSequenceAtIndex",
-    "rangeOfComposedCharacterSequenceAtIndex:",
+// bug-1117: a TermView text walk reads the NSString's UTF-8 (`UTF8String`) and its
+// byte count, the form the shared cell-cluster function segments.
+const SEL_LENGTH_OF_BYTES: (&str, &str) = (
+    "_mfb_macapp_sel_lengthOfBytesUsingEncoding",
+    "lengthOfBytesUsingEncoding:",
 );
 // Copy a range of UTF-16 units into a caller buffer (for pooling a cluster).
 const SEL_GET_CHARACTERS: (&str, &str) =
@@ -291,6 +301,11 @@ pub(crate) const FINISH_SYMBOL: &str = "_mfb_macapp_program_finish";
 /// `applicationShouldTerminateAfterLastWindowClosed:` (returns YES so closing
 /// the window quits the app).
 const SHOULD_TERMINATE_SYMBOL: &str = "_mfb_macapp_should_terminate";
+/// bug-972: the IMP for both close paths of a running program, the delegate's
+/// `applicationShouldTerminate:` (Cmd-Q, the app menu's Quit, the Dock) and the
+/// window delegate's `windowShouldClose:` (the close button). It records the request
+/// in `APP_CLOSE_SYMBOL` and refuses it; once the program has finished it allows it.
+const CLOSE_REQUEST_SYMBOL: &str = "_mfb_macapp_close_request";
 
 // `term::` macOS app backend (plan-01-term.md §6.3, Phase 4). A synthesized
 // `TermView : NSView` grid surface, swapped in as the window content view while
@@ -599,6 +614,9 @@ const CLASS_NS_LAYOUT_MANAGER: &str = "_OBJC_CLASS_$_NSLayoutManager";
 /// `void NSRectFill(NSRect)` — fills the rect (passed in d0..d3) with the current
 /// graphics-context colour. An AppKit C function, not an Obj-C method.
 const NS_RECT_FILL: &str = "_NSRectFill";
+/// `void NSRectClip(NSRect)` — intersects the graphics context's clip with the rect
+/// (d0..d3). `drawRect:` bounds every cell it paints to the grid with it (bug-1332).
+const NS_RECT_CLIP: &str = "_NSRectClip";
 const STR_TERMVIEW_CLASS_NAME: (&str, &str) = ("_mfb_macapp_str_termviewClassName", "TermView");
 /// Obj-C method type encodings: `drawRect:` is `void (id, SEL, NSRect)`,
 /// `isFlipped` is `BOOL (id, SEL)`.
@@ -726,7 +744,7 @@ const CELL_FG_OFFSET: usize = 4; // u32 packed r|g<<8|b<<16
 const CELL_BG_OFFSET: usize = 8; // u32 packed r|g<<8|b<<16
 const CELL_BOLD_OFFSET: usize = 12; // u8
 const CELL_UNDERLINE_OFFSET: usize = 13; // u8
-                                         // plan-70-D: display width (0/1/2) of the cell's scalar, from A's charwidth table.
+                                         // plan-70-D: display width (0/1/2) of the cell's cluster (the cell-cluster function).
 const CELL_WIDTH_OFFSET: usize = 14; // u8
                                      // A wide scalar occupies its primary cell (width 2) plus this wide-trailing
                                      // sentinel in the next column; drawRect skips it. 0xFFFF_FFFF is not a valid
@@ -918,6 +936,7 @@ pub(crate) fn emit_app_program_entry(spec: &AppEntrySpec) -> Result<Vec<CodeFunc
     }
     functions.extend([
         emit_should_terminate_helper(spec.initial_mode == PresentationMode::None),
+        emit_close_request_helper(),
         emit_did_finish_launching_helper(),
         emit_key_down_helper(),
         // bug-699: the shared key translator and the raw-mode keyUp: IMP.
@@ -1184,9 +1203,12 @@ pub(crate) fn app_mode_data_objects(
         SEL_INIT,
         SEL_SET_DELEGATE,
         SEL_APP_SHOULD_TERMINATE,
+        SEL_APP_SHOULD_QUIT,
+        SEL_WINDOW_SHOULD_CLOSE,
         SEL_APP_DID_FINISH_LAUNCHING,
         STR_DELEGATE_CLASS,
         STR_DELEGATE_TYPES,
+        STR_QUIT_REPLY_TYPES,
         STR_EXIT_PREFIX,
         // Monospaced font + application menu.
         SEL_USER_FIXED_FONT,
@@ -1208,7 +1230,7 @@ pub(crate) fn app_mode_data_objects(
         SEL_CHARACTERS,
         SEL_LENGTH,
         SEL_CHAR_AT_INDEX,
-        SEL_RANGE_COMPOSED,
+        SEL_LENGTH_OF_BYTES,
         SEL_GET_CHARACTERS,
         SEL_APPEND_STRING,
         SEL_SET_STRING,

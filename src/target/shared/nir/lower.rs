@@ -104,6 +104,10 @@ pub(crate) fn merge_packages(
     // the identity-prefixed definitions after every package is merged.
     let mut identities: Vec<(String, HashSet<String>, HashSet<String>)> = Vec::new();
     let mut initializations = Vec::new();
+    // bug-1094: link once. Each builtin entry's first definition — the program's
+    // own, else the first package's — and, per package below, which of its copies
+    // are that definition.
+    let mut linked = crate::ir::LinkOnceIndex::of_program(&merged);
     for package in packages {
         let (id, mut package_ir) = binary_repr::read_package_ir_with_identity(package)?;
         // Verify the decoded package IR against the package-format invariants
@@ -129,9 +133,20 @@ pub(crate) fn merge_packages(
                 crate::manifest::package::package_type_owners(&decode, &name)
             })
             .unwrap_or_default();
-        crate::ir::prefix_package_symbols(&mut package_ir, &id, &owners);
+        let links = crate::ir::link_once(&linked, &merged, &package_ir, &id, &owners);
+        let declared = crate::ir::DeclaredNames::of(&package_ir);
+        crate::ir::prefix_package_symbols(&mut package_ir, &id, &owners, &links);
+        linked.record(&declared, &crate::ir::DeclaredNames::of(&package_ir));
+        // A linked binding is the definition another unit owns and initializes, so
+        // it orders with that unit, not with this package.
+        let shared_bindings = links.linked_bindings();
         initializations.push(crate::ir::PackageInitialization {
-            bindings: package_ir.bindings.iter().map(|b| b.name.clone()).collect(),
+            bindings: package_ir
+                .bindings
+                .iter()
+                .map(|b| b.name.clone())
+                .filter(|name| !shared_bindings.contains(name))
+                .collect(),
             exports: ref_fns.union(&ref_globals).cloned().collect(),
             references,
         });

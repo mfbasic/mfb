@@ -167,8 +167,19 @@ impl CodeBuilder<'_> {
     /// `__json_parseArrayItems(bytes, nextIndex, [], depth)`. Only a call's exit may do
     /// this: a `FAIL`'s error adopts its message temp (`TransferTemps::AdoptedByTheCatcher`),
     /// and a callee's error is its own block.
+    ///
+    /// bug-1035: leaving by `ret` with a cleanup live, the exit parks the result, frees
+    /// its statement's temporaries (they differ per statement) and branches to the
+    /// function's shared error-return pad for the live cleanup stack
+    /// ([`Self::emit_error_return_through_pad`]).
     pub(crate) fn emit_call_error_exit(&mut self) -> Result<(), String> {
         let destination = self.error_exit_destination();
+        if matches!(destination, ExitDestination::Return) && !self.active_cleanups.is_empty() {
+            self.store_pending_current_result();
+            self.emit_pending_temp_frees_in_place()?;
+            self.emit_thread_exit_mark(false);
+            return self.emit_error_return_through_pad();
+        }
         if !self.pending_temp_frees.is_empty() {
             self.store_pending_current_result();
             self.emit_pending_temp_frees_in_place()?;
@@ -228,31 +239,35 @@ impl CodeBuilder<'_> {
     /// bug-695: the error exit of an inline raise (a failing conversion, a division by
     /// zero, an overflow, a bounds check — everything `emit_error_register_return`
     /// ends) that is not captured by an inline `TRAP`. It frees exactly what a failing
-    /// call at the same point frees ([`Self::emit_call_error_exit`]): the statement's
-    /// pending temporaries, then every active cleanup (§14.7 — an error edge is a scope
-    /// edge). Before this, the return route was a bare `return_()` that leaked every
-    /// owned local, and the trap route skipped the temporaries.
-    ///
-    /// Raise sites are dense (every checked `+`, every conversion, every bounds check),
-    /// so the return route does not repeat the walk per site — that grew the byte-identity
-    /// covers by 21% in total and `vector` by 44%. The site parks the `Result` in the
-    /// pending slots, frees its own statement temps (they differ per statement), and
-    /// branches to a landing pad shared by every site with the same cleanup stack. Pads
-    /// chain by prefix (`emit_error_return_pad`), so a function has one drop per
-    /// distinct cleanup-stack prefix. The trap route keeps its per-site walk.
+    /// call at the same point frees, by the same route ([`Self::emit_call_error_exit`]):
+    /// the statement's pending temporaries, then every active cleanup (§14.7 — an error
+    /// edge is a scope edge). Before this, the return route was a bare `return_()` that
+    /// leaked every owned local, and the trap route skipped the temporaries.
     pub(crate) fn emit_inline_error_exit(&mut self) -> Result<(), String> {
-        if matches!(self.error_exit_destination(), ExitDestination::Trap)
-            || self.active_cleanups.is_empty()
-        {
-            return self.emit_call_error_exit();
-        }
-        self.store_pending_current_result();
-        self.emit_pending_temp_frees_in_place()?;
-        self.emit_thread_exit_mark(false);
+        self.emit_call_error_exit()
+    }
+
+    /// Leave the function by `ret` through the shared cleanup of the live cleanup stack.
+    /// Entry contract: the error (or program-exit) `Result` is in the pending result
+    /// slots, the exit's own statement temporaries are freed, and the thread-exit mark
+    /// is emitted (bug-1142).
+    ///
+    /// bug-695, bug-1035: a scope's cleanup is emitted once, and every error exit from
+    /// inside it branches to it. Exits are dense (every fallible call, every checked
+    /// `+`, every conversion, every bounds check, every `FAIL`), and a per-exit walk of
+    /// the cleanup stack made a function's code quadratic in its fallible statements —
+    /// 100 inline-`TRAP` binds of a `String` emitted 731,845 instructions in one
+    /// `main`. The exit branches to a landing pad shared by every exit with the same
+    /// cleanup stack; pads chain by prefix ([`Self::error_return_pad_label`]), so a
+    /// function has one drop per distinct cleanup-stack prefix. Each pad drops
+    /// innermost first, so the order of the drops on every exit is the per-exit walk's.
+    /// A `RETURN` keeps its own walk: it is the hot exit, and a branch there is taken on
+    /// every call (plan-171-H Correction 11). The trap route keeps its per-site walk.
+    fn emit_error_return_through_pad(&mut self) -> Result<(), String> {
         let cleanups = self.active_cleanups.clone();
         let previous_escaping = self.escaping_value_slot;
-        // Same identity skip as `emit_current_result_exit`'s `Return` arm, so a pad
-        // drops exactly what the per-site walk would have.
+        // The same identity skip as a `RETURN`'s walk (plan-59-D): the pending value
+        // slot is the one value this exit carries out of the scope.
         self.escaping_value_slot = self.pending_result_slots.map(|slots| slots.value);
         let result = self.emit_error_return_pad(&cleanups);
         self.escaping_value_slot = previous_escaping;
@@ -273,15 +288,37 @@ impl CodeBuilder<'_> {
     /// [`Self::append_error_return_pads`] to place after the body. The pad for
     /// `[c0..ck]` drops `ck` and continues into the pad for `[c0..ck-1]`; the empty
     /// prefix's pad reloads the parked `Result` and returns.
+    ///
+    /// A pad is keyed by its successor's label and the one cleanup it drops, so two
+    /// stacks share a pad exactly when their whole prefixes agree, and the keys
+    /// grow with the number of pads. bug-1035: keying each pad by its whole prefix
+    /// held `k` cleanup copies for the pad of depth `k`, quadratic memory in the
+    /// function's cleanups (906 MB of the lowering state of a `main` with 600
+    /// inline-`TRAP` binds).
     fn error_return_pad_label(&mut self, cleanups: &[ActiveCleanup]) -> Result<String, String> {
-        let key = self.error_return_pad_key(cleanups);
-        if let Some(label) = self.error_return_pads.get(&key) {
-            return Ok(label.clone());
+        let mut successor: Option<String> = None;
+        for depth in 0..=cleanups.len() {
+            let dropped = depth
+                .checked_sub(1)
+                .map(|last| self.error_return_pad_entry(&cleanups[last]));
+            let key = (successor.clone(), dropped);
+            let label = match self.error_return_pads.get(&key) {
+                Some(label) => label.clone(),
+                None => self.new_error_return_pad(key, &cleanups[..depth])?,
+            };
+            successor = Some(label);
         }
-        let successor = match cleanups.split_last() {
-            Some((_, rest)) => Some(self.error_return_pad_label(rest)?),
-            None => None,
-        };
+        Ok(successor.expect("the empty prefix always has a pad"))
+    }
+
+    /// Emit the pad for `cleanups` under `key` (its successor's label and the
+    /// cleanup it drops; [`Self::error_return_pad_label`]).
+    fn new_error_return_pad(
+        &mut self,
+        key: ErrorReturnPadKey,
+        cleanups: &[ActiveCleanup],
+    ) -> Result<String, String> {
+        let successor = key.0.clone();
         let label = self.label("error_return_pad");
         self.error_return_pads.insert(key, label.clone());
         let body = std::mem::take(&mut self.instructions);
@@ -350,24 +387,20 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
-    fn error_return_pad_key(&self, cleanups: &[ActiveCleanup]) -> Vec<ErrorReturnPadEntry> {
-        cleanups
-            .iter()
-            .map(|cleanup| {
-                let name = match cleanup {
-                    ActiveCleanup::Resource(cleanup) => Some(&cleanup.name),
-                    ActiveCleanup::ResourceUnion(cleanup) => Some(&cleanup.name),
-                    ActiveCleanup::OwnedList(cleanup) => Some(&cleanup.name),
-                    ActiveCleanup::OwnedValue(_) => None,
-                };
-                ErrorReturnPadEntry {
-                    cleanup: cleanup.clone(),
-                    local_slot: name
-                        .and_then(|name| self.locals.get(name))
-                        .map(|local| local.stack_offset),
-                }
-            })
-            .collect()
+    /// The key element for one cleanup a pad drops.
+    fn error_return_pad_entry(&self, cleanup: &ActiveCleanup) -> ErrorReturnPadEntry {
+        let name = match cleanup {
+            ActiveCleanup::Resource(cleanup) => Some(&cleanup.name),
+            ActiveCleanup::ResourceUnion(cleanup) => Some(&cleanup.name),
+            ActiveCleanup::OwnedList(cleanup) => Some(&cleanup.name),
+            ActiveCleanup::OwnedValue(_) => None,
+        };
+        ErrorReturnPadEntry {
+            cleanup: cleanup.clone(),
+            local_slot: name
+                .and_then(|name| self.locals.get(name))
+                .map(|local| local.stack_offset),
+        }
     }
 
     pub(crate) fn emit_current_result_exit(
@@ -379,37 +412,24 @@ impl CodeBuilder<'_> {
         // scope; `trap_route_cleanups` omits their owned arena values so the
         // handler can read them and free them once on its own exit (freeing them
         // here would double-free).
-        let cleanups = match destination {
-            ExitDestination::Return => self.active_cleanups.clone(),
-            ExitDestination::Trap => self.trap_route_cleanups(),
-        };
+        if matches!(destination, ExitDestination::Return) {
+            if self.active_cleanups.is_empty() {
+                self.emit(abi::return_());
+                return Ok(());
+            }
+            self.store_pending_current_result();
+            self.emit_thread_exit_mark(false);
+            return self.emit_error_return_through_pad();
+        }
+        // Not an escape, so no identity skip: routing to a handler is not leaving
+        // the scope, and §15 requires the resource still be closed.
+        let cleanups = self.trap_route_cleanups();
         if !cleanups.is_empty() {
             self.store_pending_current_result();
-            if matches!(destination, ExitDestination::Return) {
-                self.emit_thread_exit_mark(false);
-            }
-            // plan-59-D: only a `RETURN` carries a value out of this scope, so
-            // only here is a cleanup allowed to skip on pointer identity. The
-            // slot is the one `store_pending_current_result` just wrote, which is
-            // live precisely across `emit_cleanups` (cleanups clobber every
-            // caller-saved register, so the result must be parked anyway).
-            //
-            // Left `None` for `ExitDestination::Trap`: routing to a handler is
-            // not an escape, and §15 requires the resource still be closed.
-            let previous_escaping = self.escaping_value_slot;
-            if matches!(destination, ExitDestination::Return) {
-                self.escaping_value_slot = self.pending_result_slots.map(|slots| slots.value);
-            }
-            let result = self.emit_cleanups(&cleanups);
-            self.escaping_value_slot = previous_escaping;
-            result?;
+            self.emit_cleanups(&cleanups)?;
             self.load_pending_result_registers();
         }
-        match destination {
-            ExitDestination::Return => self.emit(abi::return_()),
-            ExitDestination::Trap => self.route_current_result_to_trap()?,
-        }
-        Ok(())
+        self.route_current_result_to_trap()
     }
 
     /// The exit of a `FAIL`. `enclosing_temps` is the pending-temp depth at the
@@ -447,13 +467,12 @@ impl CodeBuilder<'_> {
         // The error is parked in the pending result slots, so the frees below may
         // clobber every result register; `load_pending_result_registers` restores them.
         self.emit_pending_temp_frees_in_place_below(enclosing_temps)?;
+        if matches!(destination, ExitDestination::Return) {
+            return self.emit_error_return_through_pad();
+        }
         self.emit_cleanups(&cleanups)?;
         self.load_pending_result_registers();
-        match destination {
-            ExitDestination::Return => self.emit(abi::return_()),
-            ExitDestination::Trap => self.route_current_result_to_trap()?,
-        }
-        Ok(())
+        self.route_current_result_to_trap()
     }
 
     /// Lower a returned value as a caller-owned, standalone block. An aliasing

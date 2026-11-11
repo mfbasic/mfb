@@ -1,0 +1,157 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "process_poll_timeout_forms",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "enum",
+    "line": 1,
+    "visibility": "export",
+    "name": "process.Stream",
+    "members": [
+    { "name": "StdOut" },
+    { "name": "StdErr" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 6,
+    "visibility": "export",
+    "name": "process.Signal",
+    "members": [
+    { "name": "None" },
+    { "name": "Kill" },
+    { "name": "Terminate" },
+    { "name": "Error" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "main",
+    "line": 11,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 13, "mutable": false, "name": "out", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.spawn", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "echo" }, { "kind": "const", "type": "String", "value": "hi" }] }] } },
+    { "op": "eval", "line": 14, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "omitted=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "out" }, { "kind": "const", "type": "Integer", "value": "9223372036854775808" }] }] } }] } },
+    { "op": "eval", "line": 15, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "named=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "out" }, { "kind": "const", "type": "Integer", "value": "1000" }] }] } }] } },
+    { "op": "eval", "line": 16, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "huge=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "out" }, { "kind": "const", "type": "Integer", "value": "4294967346" }] }] } }] } },
+    { "op": "bind", "line": 17, "mutable": false, "name": "err", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.shell", "args": [{ "kind": "const", "type": "String", "value": "echo oops 1>&2" }] } },
+    { "op": "eval", "line": 18, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "from-omitted=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "err" }, { "kind": "memberAccess", "type": "process.Stream", "target": { "kind": "local", "name": "process.Stream" }, "member": "StdErr" }, { "kind": "const", "type": "Integer", "value": "9223372036854775808" }] }] } }] } },
+    { "op": "eval", "line": 19, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "from-timed=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "err" }, { "kind": "memberAccess", "type": "process.Stream", "target": { "kind": "local", "name": "process.Stream" }, "member": "StdErr" }, { "kind": "const", "type": "Integer", "value": "1000" }] }] } }] } },
+    { "op": "bind", "line": 21, "mutable": false, "name": "quiet", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.spawn", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "sleep" }, { "kind": "const", "type": "String", "value": "5" }] }] } },
+    { "op": "eval", "line": 22, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "zero=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "quiet" }, { "kind": "const", "type": "Integer", "value": "0" }] }] } }] } },
+    { "op": "eval", "line": 23, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "short=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "quiet" }, { "kind": "memberAccess", "type": "process.Stream", "target": { "kind": "local", "name": "process.Stream" }, "member": "StdOut" }, { "kind": "const", "type": "Integer", "value": "50" }] }] } }] } },
+    { "op": "eval", "line": 24, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "negative", "args": [{ "kind": "local", "name": "quiet" }, { "kind": "const", "type": "Boolean", "value": "false" }] }] } },
+    { "op": "eval", "line": 25, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "negative", "args": [{ "kind": "local", "name": "quiet" }, { "kind": "const", "type": "Boolean", "value": "true" }] }] } },
+    { "op": "eval", "line": 26, "value": { "kind": "call", "type": "Nothing", "target": "process.signal", "args": [{ "kind": "local", "name": "quiet" }, { "kind": "memberAccess", "type": "process.Signal", "target": { "kind": "local", "name": "process.Signal" }, "member": "Kill" }] } },
+    { "op": "return", "line": 27, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  },
+  {
+    "name": "negative",
+    "line": 30,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "p", "line": 30, "type": "process.Process", "default": null },
+    { "name": "withStream", "line": 30, "type": "Boolean", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 31, "mutable": true, "name": "ready", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    {
+      "op": "if",
+      "line": 32,
+      "condition": { "kind": "local", "name": "withStream" },
+      "then": [
+      { "op": "assign", "line": 33, "name": "ready", "value": { "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "p" }, { "kind": "memberAccess", "type": "process.Stream", "target": { "kind": "local", "name": "process.Stream" }, "member": "StdOut" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }] } }
+      ],
+      "else": [
+      { "op": "assign", "line": 35, "name": "ready", "value": { "kind": "call", "type": "Boolean", "target": "process.poll", "args": [{ "kind": "local", "name": "p" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }] } }
+      ]
+    },
+    { "op": "return", "line": 37, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "negative returned " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "ready" }] } } },
+    {
+      "op": "trap",
+      "line": 38,
+      "name": "e",
+      "body": [
+      { "op": "return", "line": 39, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "negative invalid=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }, "right": { "kind": "const", "type": "Integer", "value": "77050002" } }] } } }
+      ]
+    }
+    ]
+  }
+  ]
+}

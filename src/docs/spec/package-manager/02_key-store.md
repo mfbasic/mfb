@@ -20,10 +20,19 @@ collides. [[src/cli/mod.rs:local_paths_for_repo]]
 
 | source | precedence | value |
 | --- | --- | --- |
-| `MFB_HOME` | highest | taken verbatim as the store base |
+| `MFB_HOME` | highest | taken verbatim as the store base; a relative value is a hard error: `MFB_HOME must be an absolute path: '<value>'` |
 | `HOME` | fallback | store base is `$HOME/.mfb` |
 | `USERPROFILE` | fallback after `HOME` | store base is `$USERPROFILE/.mfb` |
 | none set | — | hard error: `HOME is not set` |
+
+An empty variable counts as **unset**: `MFB_HOME=` falls back to `HOME`, and
+an empty `HOME` falls back to `USERPROFILE`. A relative `HOME` or
+`USERPROFILE` is not a home either, so with no absolute candidate the error is
+`HOME is not set`. The store base is therefore always an absolute path: the
+store holds the account's private keys, and a relative base would resolve
+against the current directory (typically a project checkout).
+`LocalPaths::from_env` and the CLI read the environment through the one helper.
+[[repository/src/local.rs:store_base_from_env]]
 
 The per-repository root is `<base>/<repo-hash>/` where `repo-hash =
 hex(SHA-256(repo_url))`. `MFB_HOME` is used exactly as given (it is *not*

@@ -311,7 +311,7 @@ pub(super) const UNREACHABLE_GENERAL_CALL: &[(&str, &str, &str)] = &[
     // Every toByte argument is in 0 .. 255: `value` after the `< 0` / `> 255`
     // guards above it, and the literals 0 and 255.
     ("__color_clampByte", "toByte", "ErrOverflow"),
-    // `255 - toInt(<Byte channel>)` is in 0 .. 255.
+    // `255 - toInteger(<Byte channel>)` is in 0 .. 255.
     ("__color_invert", "toByte", "ErrOverflow"),
     // `lo` starts at 0 and `hi` at 255; `lo = mid + 1` runs only while `lo < hi`
     // with `mid < hi`, so `lo` ends in 0 .. 255.
@@ -325,20 +325,20 @@ pub(super) const UNREACHABLE_GENERAL_CALL: &[(&str, &str, &str)] = &[
     ("__color_hslToColor", "toFloat", "ErrOverflow"),
     ("__audio_mmlSynth", "toFloat", "ErrInvalidFormat"),
     ("__audio_mmlSynth", "toFloat", "ErrOverflow"),
-    // `t` is `__color_clampFraction(amount)`, so 0.0 .. 1.0: `aa + toInt((ba -
+    // `t` is `__color_clampFraction(amount)`, so 0.0 .. 1.0: `aa + toInteger((ba -
     // aa) * t)` lies between the two Byte alphas, and the product fits an
     // Integer.
     ("__color_mix", "toByte", "ErrOverflow"),
-    ("__color_mix", "toInt", "ErrOverflow"),
+    ("__color_mix", "toInteger", "ErrOverflow"),
     // The channel helpers' only callers (`__color_brighten`, `__color_darken`,
     // `__color_mix`) pass `amount` through `__color_clampFraction` (0.0 .. 1.0),
     // and `color::toLinear` is in 0 .. 65535, so each product is at most 65535.
-    ("__color_brightenChannel", "toInt", "ErrOverflow"),
-    ("__color_darkenChannel", "toInt", "ErrOverflow"),
-    ("__color_mixChannel", "toInt", "ErrOverflow"),
-    // `c` is a `color::Color` from a PolyLine's `colors`: toInt of a Byte channel.
-    ("__canvas_hashItem", "toInt", "ErrInvalidFormat"),
-    ("__canvas_hashItem", "toInt", "ErrOverflow"),
+    ("__color_brightenChannel", "toInteger", "ErrOverflow"),
+    ("__color_darkenChannel", "toInteger", "ErrOverflow"),
+    ("__color_mixChannel", "toInteger", "ErrOverflow"),
+    // `c` is a `color::Color` from a PolyLine's `colors`: toInteger of a Byte channel.
+    ("__canvas_hashItem", "toInteger", "ErrInvalidFormat"),
+    ("__canvas_hashItem", "toInteger", "ErrOverflow"),
     // Every `rgba` channel from `__canvas_pngPixel` is in 0 .. 255: an 8-bit
     // sample, the high byte of a 16-bit one, a sub-byte sample `MOD 2^depth`
     // scaled by `255 / (2^depth - 1)`, or a palette/tRNS byte — the depth is one
@@ -354,16 +354,16 @@ pub(super) const UNREACHABLE_GENERAL_CALL: &[(&str, &str, &str)] = &[
     ("__canvas_beBytes32", "toByte", "ErrOverflow"),
     // `token` is 1 .. 18 ASCII digits with no leading zero (checked above it):
     // a well-formed Integer below 10^18.
-    ("__json_arrayIndex", "toInt", "ErrInvalidFormat"),
-    ("__json_arrayIndex", "toInt", "ErrOverflow"),
+    ("__json_arrayIndex", "toInteger", "ErrInvalidFormat"),
+    ("__json_arrayIndex", "toInteger", "ErrOverflow"),
     // The exponent text is the digits after `json::sciParts`'s `e` for a finite,
     // non-zero magnitude (`__json_requireFiniteNumberText` runs first): an
     // optional sign and at most three digits.
-    ("__json_stringifyNumber", "toInt", "ErrInvalidFormat"),
-    ("__json_stringifyNumber", "toInt", "ErrOverflow"),
+    ("__json_stringifyNumber", "toInteger", "ErrInvalidFormat"),
+    ("__json_stringifyNumber", "toInteger", "ErrOverflow"),
     // `n > 0` (the `n <= 0` early return), so `math::sqrt(toFloat(n))` is below
     // 3.1e9 and fits an Integer.
-    ("__vector_isqrtFloor", "toInt", "ErrOverflow"),
+    ("__vector_isqrtFloor", "toInteger", "ErrOverflow"),
     // `value` is checked `>= 0` first and each branch bounds it, so every toByte
     // argument is in 0 .. 244 (a lead byte) or 128 .. 191 (a continuation).
     ("__encoding_fromCodepoint", "toByte", "ErrOverflow"),

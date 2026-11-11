@@ -29,7 +29,7 @@ FUNC waitOnce() AS Integer
   LET deadline AS Integer = datetime::monotonicNanos() + 200000000
   MUT code AS Integer = 0
   WHILE code = 0
-    MUT remainingMs AS Integer = toInt((deadline - datetime::monotonicNanos()) DIV 1000000)
+    MUT remainingMs AS Integer = toInteger((deadline - datetime::monotonicNanos()) DIV 1000000)
     IF remainingMs < 0 THEN
       remainingMs = 0
     END IF

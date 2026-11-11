@@ -13,7 +13,7 @@ FUNC __crypto_bytesToLimbs(b AS List OF Byte) AS List OF Integer
   MUT o AS List OF Integer = []
   MUT i AS Integer = 0
   WHILE i < len(b)
-    o = collections::append(o, toInt(collections::get(b, i)))
+    o = collections::append(o, toInteger(collections::get(b, i)))
     i = i + 1
   END WHILE
   RETURN o

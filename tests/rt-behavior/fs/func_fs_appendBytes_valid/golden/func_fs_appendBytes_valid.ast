@@ -30,8 +30,8 @@
         "else": [
         ]
       },
-      { "kind": "binding", "mutable": false, "name": "hello", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72" }, { "kind": "number", "value": "101" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "111" }] }, "line": 10 },
-      { "kind": "binding", "mutable": false, "name": "world", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "32" }, { "kind": "number", "value": "87" }, { "kind": "number", "value": "111" }, { "kind": "number", "value": "114" }, { "kind": "number", "value": "108" }, { "kind": "number", "value": "100" }] }, "line": 11 },
+      { "kind": "binding", "mutable": false, "name": "hello", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "72b" }, { "kind": "number", "value": "101b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "111b" }] }, "line": 10 },
+      { "kind": "binding", "mutable": false, "name": "world", "type": "List OF Byte", "value": { "kind": "list", "values": [{ "kind": "number", "value": "32b" }, { "kind": "number", "value": "87b" }, { "kind": "number", "value": "111b" }, { "kind": "number", "value": "114b" }, { "kind": "number", "value": "108b" }, { "kind": "number", "value": "100b" }] }, "line": 11 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.appendBytes", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "identifier", "value": "hello" }] }, "line": 12 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "fs.appendBytes", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "identifier", "value": "world" }] }, "line": 13 },
       { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "fs.readText", "arguments": [{ "kind": "identifier", "value": "path" }] }] }, "line": 14 },

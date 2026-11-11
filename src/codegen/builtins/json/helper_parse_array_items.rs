@@ -25,7 +25,7 @@ r#"FUNC __json_parseArrayItems(bytes AS List OF Byte, index AS Integer, items AS
     IF nextIndex >= len(bytes) THEN
       FAIL error(77050003, "invalid JSON format")
     END IF
-    LET code AS Integer = toInt(collections::get(bytes, nextIndex))
+    LET code AS Integer = toInteger(collections::get(bytes, nextIndex))
     IF code = 44 THEN
       idx = nextIndex + 1
     ELSEIF code = 93 THEN

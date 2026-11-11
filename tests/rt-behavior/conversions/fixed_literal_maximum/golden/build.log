@@ -1,8 +1,56 @@
 $ mfb build -ast -ir tests/rt-behavior/conversions/fixed_literal_maximum
+  27 |   LET scientific AS Fixed = 2.14748364799999999976716935634613037109375e9F
+  28 |   ' One digit short of the half-quantum tie above the maximum: rounds down.
+  29 |   LET belowTie AS Fixed = 2147483647.999999999883584678173065185546874F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:29 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `2147483647.999999999883584678173065185546874` is not exactly representable; it is stored as 2147483647.99999999976716935634613037109375.
+  29 |   LET belowTie AS Fixed = 2147483647.999999999883584678173065185546874F
+  30 |   LET minimum AS Fixed = -2147483648.0F
+  31 |   LET belowMinTie AS Fixed = -2147483648.000000000116415321826934814453124F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:31 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `-2147483648.000000000116415321826934814453124` is not exactly representable; it is stored as -2147483648.
+  32 |   LET negMax AS Fixed = -2147483647.99999999976716935634613037109375F
+  33 |   ' The half-quantum tie itself rounds away from zero to one quantum.
+  34 |   LET tie AS Fixed = 0.000000000116415321826934814453125F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:34 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.000000000116415321826934814453125` is not exactly representable; it is stored as 0.00000000023283064365386962890625.
+  33 |   ' The half-quantum tie itself rounds away from zero to one quantum.
+  34 |   LET tie AS Fixed = 0.000000000116415321826934814453125F
+  35 |   LET tiny AS Fixed = 1e-1000000000F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:35 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1e-1000000000` is not exactly representable; it is stored as 0.
 Wrote AST to tests/rt-behavior/conversions/fixed_literal_maximum/fixed_literal_maximum.ast
 Wrote IR to tests/rt-behavior/conversions/fixed_literal_maximum/fixed_literal_maximum.ir
 [exit 0]
 $ mfb build tests/rt-behavior/conversions/fixed_literal_maximum
+  27 |   LET scientific AS Fixed = 2.14748364799999999976716935634613037109375e9F
+  28 |   ' One digit short of the half-quantum tie above the maximum: rounds down.
+  29 |   LET belowTie AS Fixed = 2147483647.999999999883584678173065185546874F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:29 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `2147483647.999999999883584678173065185546874` is not exactly representable; it is stored as 2147483647.99999999976716935634613037109375.
+  29 |   LET belowTie AS Fixed = 2147483647.999999999883584678173065185546874F
+  30 |   LET minimum AS Fixed = -2147483648.0F
+  31 |   LET belowMinTie AS Fixed = -2147483648.000000000116415321826934814453124F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:31 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `-2147483648.000000000116415321826934814453124` is not exactly representable; it is stored as -2147483648.
+  32 |   LET negMax AS Fixed = -2147483647.99999999976716935634613037109375F
+  33 |   ' The half-quantum tie itself rounds away from zero to one quantum.
+  34 |   LET tie AS Fixed = 0.000000000116415321826934814453125F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:34 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `0.000000000116415321826934814453125` is not exactly representable; it is stored as 0.00000000023283064365386962890625.
+  33 |   ' The half-quantum tie itself rounds away from zero to one quantum.
+  34 |   LET tie AS Fixed = 0.000000000116415321826934814453125F
+  35 |   LET tiny AS Fixed = 1e-1000000000F
+     | ^
+tests/rt-behavior/conversions/fixed_literal_maximum/src/main.mfb:35 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
+               Fixed literal `1e-1000000000` is not exactly representable; it is stored as 0.
 Wrote executable to tests/rt-behavior/conversions/fixed_literal_maximum/build/fixed_literal_maximum.out
 [exit 0]
 $ tests/rt-behavior/conversions/fixed_literal_maximum/build/fixed_literal_maximum.out

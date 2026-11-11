@@ -1,0 +1,35 @@
+REM bug-1005: strings::repeat does work proportional to the bytes it produces, so
+REM repeating the empty string a trillion times returns at once. The copy (and
+REM the AttributedString span copy, and the in-place `s = strings::repeat(s, n)`)
+REM is bounded by the output, not by the count. Non-empty contrasts check the
+REM fill reproduces every copy.
+
+IMPORT astrings
+IMPORT io
+IMPORT strings
+
+FUNC rep(s AS String, n AS Integer) AS String
+  RETURN strings::repeat(s, n)
+END FUNC
+
+FUNC main() AS Integer
+  io::print("[" & rep("", 1000000000000) & "]")
+  MUT e AS String = ""
+  e = strings::repeat(e, 1000000000000)
+  io::print("in-place [" & e & "]")
+  LET ae AS AttributedString = astrings::fromString("")
+  io::print("attributed [" & toString(strings::repeat(ae, 1000000000000)) & "]")
+
+  io::print(rep("x", 3) & " " & rep("ab", 0) & "|" & rep("abc", 1) & "|" & rep("héllo", 5))
+  io::print(toString(strings::byteLen(rep("abcdefghij", 1000))))
+  MUT p AS String = "xyz"
+  p = strings::repeat(p, 7)
+  io::print("in-place " & p)
+  MUT z AS String = "abc"
+  z = strings::repeat(z, 0)
+  io::print("in-place zero [" & z & "]")
+  MUT a AS AttributedString = astrings::fromString("ab")
+  a = astrings::addAttribute(a, 0, 0, astrings::bold())
+  io::print(astrings::toMarkdown(strings::repeat(a, 3)))
+  RETURN 0
+END FUNC

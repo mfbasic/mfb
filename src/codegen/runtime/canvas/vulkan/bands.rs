@@ -101,22 +101,23 @@ pub(super) const CLIP_BANDS: BandSet = BandSet {
 /// * **Untransformed**, a fill clamps once `|d| ≥ 0.5` and a stroke once
 ///   `|d| − half ≥ 0.5`, so `r = half + 0.5`, with `half = max(strokeHalf, 0)`.
 /// * **Transformed**, the shader evaluates five shape-space points against the centre's
-///   band; with `F = ‖M‖_F` (M the inverse matrix) `r = half + 0.5 + 2F` covers every
-///   neighbour and every scale the shader can divide by — the argument is written out at
-///   Metal's `emit_band_index`.
-/// * **Under a group's matrix** (bug-1085) the argument needs the COMPOSED norm `N`,
-///   which no builder can know (a block is drawn under every group matrix that names
-///   it). The reach is built for `F_built = max(F, √2)` (the identity's norm at least, so
-///   no group, an identity, a rotation or a magnifying group keeps the band), the header
-///   records it (`ITEM_BAND_NORM`, `ITEM_CLIP_BAND_NORM`), and the shader takes the band
-///   only when `1.5·N <= 2·F_built`, walking every edge otherwise.
+///   band; with `N` the operator norm of the inverse matrix (bug-1103)
+///   `r = half + 1.75·N` covers every neighbour and every scale the shader can divide
+///   by — the argument is written out at Metal's `emit_band_index`, and both builders
+///   compute the reach with `emit_band_reach`.
+/// * **Under a group's matrix** (bug-1085) the argument needs the COMPOSED norm, which
+///   no builder can know (a block is drawn under every group matrix that names it). The
+///   reach is built for `N_built = max(N, 1)` (the identity's norm at least, so no group,
+///   an identity, a rotation or a magnifying group keeps the band), the header records
+///   it (`ITEM_BAND_NORM`, `ITEM_CLIP_BAND_NORM`), and the shader takes the band only
+///   when `1.71·N_pixel <= 1.75·N_built`, walking every edge otherwise.
 ///
 /// Plus a **1-unit guard** in shape space, for the float error of the shader's band
 /// lookup against these integer bands, and of the float32 header against them.
 ///
 /// ## Sizing
 ///
-/// Bands are `√2·F_built` tall (2 px untransformed), and taller when the span needs
+/// Bands are `2·N_built` tall (2 px untransformed), and taller when the span needs
 /// more than `min(edges, BAND_MAX)` bands. If the list would pass `BAND_LIST_PER_EDGE`
 /// entries per edge the height doubles until it fits; at one band the list is every edge
 /// once. So one polygon never needs more than `BAND_WORDS_PER_EDGE` words per edge, which
@@ -222,72 +223,17 @@ pub(super) fn emit_band_index(builder: &mut CodeBuilder, at: &BandSlots, set: Ba
     builder.emit(abi::load_double(f[2], s[0], HEADER_JOIN_REACH * 8));
     builder.emit(abi::float_max_d(f[1], f[1], f[2]));
     builder.emit(abi::label(&stroke_reach_done));
-    builder.emit(abi::move_immediate(s[4], "Integer", "3"));
-    builder.emit(abi::signed_convert_to_float_d(f[2], s[4]));
-    builder.emit(abi::move_immediate(s[4], "Integer", "2"));
-    builder.emit(abi::signed_convert_to_float_d(f[3], s[4]));
-    builder.emit(abi::float_divide_d(f[2], f[2], f[3]));
-    // r = half + 0.5 (the clamp) + 1 (the guard)
-    builder.emit(abi::float_add_d(f[1], f[1], f[2]));
-    builder.emit(abi::float_move_d_from_d(f[4], f[3]));
-    // F (f6) is 0 untransformed, before the floor below (bug-1085).
-    builder.emit(abi::move_immediate(s[4], "Integer", "0"));
-    builder.emit(abi::signed_convert_to_float_d(f[6], s[4]));
-    let untransformed = builder.label("vk_band_untransformed");
-    builder.emit(abi::load_double(f[5], s[0], HEADER_HAS_TRANSFORM * 8));
-    builder.emit(abi::float_convert_to_signed_x(s[4], f[5]));
-    builder.emit(abi::compare_immediate(s[4], "0"));
-    builder.emit(abi::branch_eq(&untransformed));
-    // F = ||M||_F from the four matrix terms, which the header carries as float32 BIT
-    // PATTERNS (`__canvas_float32Bits`). The assemblers have no single->double convert,
-    // so the bits are rebuilt as a double by hand: exponent rebiased by 1023 - 127 =
-    // 896, mantissa shifted up 52 - 23 = 29. The sign is dropped (the term is squared);
-    // a zero or subnormal term counts as 0, which the 1-unit guard dwarfs; an infinite
-    // or NaN one gives the polygon no bands.
-    for slot in [
-        HEADER_TRANSFORM_IA,
-        HEADER_TRANSFORM_IB,
-        HEADER_TRANSFORM_IC,
-        HEADER_TRANSFORM_ID,
-    ] {
-        let zero_term = builder.label("vk_band_zero_term");
-        builder.emit(abi::load_double(f[7], s[0], slot * 8));
-        builder.emit(abi::float_convert_to_signed_x(s[4], f[7]));
-        builder.emit(abi::shift_right_immediate(s[5], s[4], 23));
-        builder.emit(abi::move_immediate(s[6], "Integer", "255"));
-        builder.emit(abi::and_registers(s[5], s[5], s[6]));
-        builder.emit(abi::compare_registers(s[5], s[6]));
-        builder.emit(abi::branch_eq(&none));
-        builder.emit(abi::compare_immediate(s[5], "0"));
-        builder.emit(abi::branch_eq(&zero_term));
-        builder.emit(abi::add_immediate(s[5], s[5], 896));
-        builder.emit(abi::shift_left_immediate(s[5], s[5], 52));
-        builder.emit(abi::move_immediate(s[6], "Integer", "8388607"));
-        builder.emit(abi::and_registers(s[7], s[4], s[6]));
-        builder.emit(abi::shift_left_immediate(s[7], s[7], 29));
-        builder.emit(abi::or_registers(s[5], s[5], s[7]));
-        builder.emit(abi::float_move_d_from_x(f[7], s[5]));
-        builder.emit(abi::float_multiply_d(f[7], f[7], f[7]));
-        builder.emit(abi::float_add_d(f[6], f[6], f[7]));
-        builder.emit(abi::label(&zero_term));
+    // bug-1103: the reach, built for the operator norm of the item's own inverse
+    // floored at the identity's, and the minimum band height (`emit_band_reach`).
+    let prefix = builder.label("vk_band_norm");
+    for instruction in emit_band_reach(s[0], &none, &prefix) {
+        builder.emit(instruction);
     }
-    builder.emit(abi::float_sqrt_d(f[6], f[6]));
-    builder.emit(abi::label(&untransformed));
-    // bug-1085: the reach is built for F_built = max(F, sqrt 2), the identity's norm at
-    // least, so a pixel drawn under no group or under an identity, rotation or magnifying
-    // group keeps the band (`0.75 N <= F_built`) and only a shrinking group walks every
-    // edge. r += 2 F_built; the minimum height is sqrt(2) F_built, about two surface
-    // pixels (exactly 2 untransformed, the height it always had).
-    builder.emit(abi::float_sqrt_d(f[7], f[3]));
-    builder.emit(abi::float_max_d(f[6], f[6], f[7]));
-    builder.emit(abi::float_add_d(f[5], f[6], f[6]));
-    builder.emit(abi::float_add_d(f[1], f[1], f[5]));
-    builder.emit(abi::float_multiply_d(f[4], f[6], f[7]));
 
     // --- to 16.16, rounding UP: s4 = r, s5 = the minimum height ---------------------
     builder.emit(abi::move_immediate(s[4], "Integer", FIXED_POINT_SCALE));
     builder.emit(abi::signed_convert_to_float_d(f[7], s[4]));
-    // bug-1085: and F_built, as float32 bits, into the header's norm word -- what the
+    // bug-1085: and N_built, as float32 bits, into the header's norm word -- what the
     // shader holds a pixel's composed norm to before it takes the band. A reach past the
     // bound below sends the builder to `none`, which writes 0 over it.
     builder.emit(abi::float_move_d_from_d(f[0], f[6]));

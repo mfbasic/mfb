@@ -35,12 +35,30 @@
 //! bound once from `UnionExtract` of a view is its *alias*. A view is either:
 //!
 //! * **owning** — its bind is a move (the source is not read again) and none of its
-//!   aliases is excluded. A read through an alias is then a read of the view
-//!   (`c.nxt` is the view's `nxt`), so `stack = c.nxt` can move the rest of a
-//!   backtracking chain instead of copying it on every pop; or
+//!   aliases is excluded, or it may not borrow (below), when its bind copies. A read
+//!   through an alias is then a read of the view (`c.nxt` is the view's `nxt`), so
+//!   `stack = c.nxt` can move the rest of a backtracking chain instead of copying it on
+//!   every pop; or
 //! * **borrowed** — anything else. The bind needs no copy at all: the view is only
 //!   inspected, and a read through it is charged to the view's SOURCE, which keeps the
-//!   source live for as long as the case still reads it. Its aliases never move.
+//!   source live for as long as the case still reads it.
+//!
+//! A view may borrow only while its source still holds the value it borrowed (bug-1440,
+//! spec §14.1/§14.2): charging its reads to the source keeps the source's VALUE alive no
+//! longer than the source's name, so a rebinding of the source (`cur = c.rest`) drops
+//! the old value under the view. A view therefore may not borrow when any local on its
+//! source chain is rebound at a point where the view or one of its aliases is still read
+//! afterwards *as itself* — the same uncharged liveness bug-855 asks below. An alias
+//! excluded from sites takes an owning view with it.
+//!
+//! A read through an alias is a read of the graph its charged place owns, so a store of
+//! it may move that graph's child out when the CHARGED place is not live after the op
+//! (bug-855, spec §14.1 with §14.2): in `cur = c.rest` the assignment drops the old
+//! `cur`, so nothing can observe the subtree it held. For a borrowed view that is not
+//! yet enough, because the view's own reads are charged to the source and a rebinding of
+//! the source hides them: no borrowed view or alias of the same source may be live, as
+//! itself, after the op. [`MoveSites::charged`] names the local that owns what the move
+//! takes; the store gives up that edge (`release_moved_source`).
 //!
 //! Views start owning and are narrowed until nothing changes (narrowing only adds
 //! liveness and exclusions, so it terminates). [`MoveSites::is_borrow`] names the
@@ -50,8 +68,7 @@
 //! free double-frees. So a place whose root local is any of these is never a site: a
 //! parameter (the caller owns it), address-taken (`LocalRef`), captured by a closure, a
 //! `FOR EACH` element or a `FOR` variable, bound from a `Capture`, bound from a
-//! `UnionExtract` that is not an alias of a view, an alias of a borrowed view, a
-//! borrow-`get` local, read inside a `UnionExtract` of anything but a view or inside a
+//! `UnionExtract` that is not an alias of a view, a borrow-`get` local, read inside a `UnionExtract` of anything but a view or inside a
 //! borrow-`get` initializer (an alias of it may be live), a `TRAP` error name, a `STATE`
 //! resource, a local of a resource-bearing type, or a name this function never binds.
 //! The op matches below have no wildcard, so a new `NirOp` is a build error here.
@@ -86,15 +103,25 @@ pub(crate) type Places = HashSet<Place>;
 /// The `(op, place)` pairs whose read is the place's last, and the MATCH views that borrow.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct MoveSites {
-    sites: HashSet<(usize, Place)>,
+    /// Each site, keyed as written, with the place its read is charged to.
+    sites: HashMap<(usize, Place), Place>,
     borrows: HashSet<usize>,
 }
 
 impl MoveSites {
     /// Whether the op whose [`op_key`] is `op` reads `place` for the last time, so a store
-    /// of it may move.
+    /// of it may move. Only this analysis's tests ask the yes/no question; the lowering
+    /// asks [`Self::charged`], which also names the owner the move takes from (bug-855).
+    #[cfg(test)]
     pub(crate) fn is_last_use(&self, op: usize, place: &Place) -> bool {
-        self.sites.contains(&(op, place.clone()))
+        self.sites.contains_key(&(op, place.clone()))
+    }
+
+    /// For a site, the place its read is charged to: the place itself, or for a read
+    /// through a `MATCH` view, the place of the local that owns the graph it reads
+    /// (module doc, "MATCH views"). A move takes its graph from that local.
+    pub(crate) fn charged(&self, op: usize, place: &Place) -> Option<&Place> {
+        self.sites.get(&(op, place.clone()))
     }
 
     /// Whether the op whose [`op_key`] is `op` binds a borrowed MATCH view (module doc):
@@ -672,6 +699,36 @@ impl ViewShape {
             _ => Place::Local(name.to_string()),
         }
     }
+
+    /// bug-1440: whether `view` may borrow (module doc, "MATCH views"). A borrowed view
+    /// points into its source's graph, so it is sound only while the source still holds the
+    /// value it borrowed: no rebinding of any local on its source chain (the source, and
+    /// what that source is itself a view or alias of) may happen while the view or one of
+    /// its aliases is still read, as itself, afterwards.
+    fn may_borrow(&self, view: &str, raw: &RawLiveness) -> bool {
+        let holders: Vec<String> = std::iter::once(view.to_string())
+            .chain(
+                self.aliases
+                    .iter()
+                    .filter(|(_, of)| of.as_str() == view)
+                    .map(|(alias, _)| alias.clone()),
+            )
+            .collect();
+        let mut sources = HashSet::new();
+        let mut next = self.views.get(view).map(|bind| bind.source.root());
+        while let Some(name) = next {
+            if !sources.insert(name.to_string()) {
+                break;
+            }
+            next = match self.aliases.get(name) {
+                Some(of) => Some(of.as_str()),
+                None => self.views.get(name).map(|bind| bind.source.root()),
+            };
+        }
+        !raw.rebinds.iter().any(|(key, name)| {
+            sources.contains(name) && raw.any_live_after(*key, Some(name), &holders)
+        })
+    }
 }
 
 /// The roots no site may name (module doc, "Fail closed") — before the owning/borrowed
@@ -847,22 +904,13 @@ fn exhaustive_matches(
     scan.out
 }
 
-/// The sites of `function` for one `owning` set of views.
-fn analyze(
-    function: &NirFunction,
-    shape: &ViewShape,
-    base_excluded: &HashSet<String>,
+/// Each op's live-out (keyed by [`op_key`]) and what the `TRAP` handlers read, with
+/// reads named by `canon`.
+fn live_after<'f>(
+    function: &'f NirFunction,
+    canon: &Canon,
     exhaustive: &HashSet<usize>,
-    owning: &HashSet<String>,
-) -> HashSet<(usize, Place)> {
-    let canon = shape.canon(owning);
-    let mut excluded = base_excluded.clone();
-    for (alias, view) in &shape.aliases {
-        if !owning.contains(view) {
-            excluded.insert(alias.clone());
-        }
-    }
-
+) -> (HashMap<usize, (&'f NirOp, Places)>, Places) {
     // Every place read anywhere: the fail-closed live set for a jump with no target.
     struct AllReads<'c> {
         canon: &'c Canon,
@@ -874,7 +922,7 @@ fn analyze(
         }
     }
     let mut all = AllReads {
-        canon: &canon,
+        canon,
         places: Places::new(),
     };
     all.visit_ops(&function.body);
@@ -895,18 +943,119 @@ fn analyze(
     liveness.trap_live = handler_live;
     liveness.after.clear();
     liveness.ops_in(&function.body, Places::new());
+    (liveness.after, liveness.trap_live)
+}
 
-    let mut sites = HashSet::new();
-    for (key, (op, out)) in &liveness.after {
-        let (values, killed): (Vec<&NirValue>, Option<&str>) = match op {
-            NirOp::Bind { name, value, .. } => (value.iter().collect(), Some(name)),
-            NirOp::Assign { name, value } => (vec![value], Some(name)),
-            NirOp::StoreGlobal { value, .. } => (value.iter().collect(), None),
-            NirOp::StateAssign { value, .. } => (vec![value], None),
-            NirOp::Eval { value } => (vec![value], None),
-            NirOp::Return { value } => (value.iter().collect(), None),
-            NirOp::Fail { error } => (vec![error], None),
-            NirOp::ExitProgram { code } => (vec![code], None),
+/// The local a simple statement rebinds: what is live after it under that name is a NEW
+/// value.
+fn rebound(op: &NirOp) -> Option<&str> {
+    match op {
+        NirOp::Bind { name, .. } | NirOp::Assign { name, .. } => Some(name),
+        NirOp::StoreGlobal { .. }
+        | NirOp::StateAssign { .. }
+        | NirOp::Eval { .. }
+        | NirOp::Return { .. }
+        | NirOp::Fail { .. }
+        | NirOp::ExitProgram { .. }
+        | NirOp::ExitLoop { .. }
+        | NirOp::ContinueLoop { .. }
+        | NirOp::If { .. }
+        | NirOp::Match { .. }
+        | NirOp::While { .. }
+        | NirOp::For { .. }
+        | NirOp::DoUntil { .. }
+        | NirOp::ForEach { .. }
+        | NirOp::Trap { .. } => None,
+    }
+}
+
+/// What is live after each op with every local named as itself — a view or alias as its
+/// own name, not charged to its source — for the bug-855 check in [`analyze`].
+struct RawLiveness {
+    after: HashMap<usize, Places>,
+    trap_live: Places,
+    /// Every op that rebinds a local, with that local ([`rebound`]).
+    rebinds: Vec<(usize, String)>,
+}
+
+impl RawLiveness {
+    fn of(function: &NirFunction, exhaustive: &HashSet<usize>) -> Self {
+        let (after, trap_live) = live_after(function, &Canon::default(), exhaustive);
+        let rebinds = after
+            .iter()
+            .filter_map(|(key, (op, _))| rebound(op).map(|name| (*key, name.to_string())))
+            .collect();
+        RawLiveness {
+            after: after
+                .into_iter()
+                .map(|(key, (_, out))| (key, out))
+                .collect(),
+            trap_live,
+            rebinds,
+        }
+    }
+
+    /// Whether any of `names` is read after the op `key`, which rebinds `killed`.
+    fn any_live_after(&self, key: usize, killed: Option<&str>, names: &[String]) -> bool {
+        let mut after = self.after.get(&key).cloned().unwrap_or_default();
+        if let Some(name) = killed {
+            kill(&mut after, name);
+        }
+        after.extend(self.trap_live.iter().cloned());
+        names
+            .iter()
+            .any(|name| after.iter().any(|place| place.root() == name))
+    }
+}
+
+/// The sites of `function` for one `owning` set of views, each with its charged place.
+fn analyze(
+    function: &NirFunction,
+    shape: &ViewShape,
+    base_excluded: &HashSet<String>,
+    exhaustive: &HashSet<usize>,
+    raw: &RawLiveness,
+    owning: &HashSet<String>,
+) -> HashMap<(usize, Place), Place> {
+    let canon = shape.canon(owning);
+    // An owning view reads its aliases' reads as its own, so an alias no site may name
+    // takes the view with it (a view that may not borrow owns whatever its aliases are).
+    let mut excluded = base_excluded.clone();
+    excluded.extend(
+        shape
+            .aliases
+            .iter()
+            .filter(|(alias, view)| owning.contains(*view) && base_excluded.contains(*alias))
+            .map(|(_, view)| view.clone()),
+    );
+    // The borrowed views and their aliases, by the root their reads are charged to: each
+    // points into that root's graph without owning it (module doc, "MATCH views").
+    let mut borrowed_into: HashMap<String, Vec<String>> = HashMap::new();
+    for name in shape.views.keys().chain(shape.aliases.keys()) {
+        let view = shape.aliases.get(name).unwrap_or(name);
+        if owning.contains(view) {
+            continue;
+        }
+        let root = shape
+            .charged_to(name, owning, &mut HashSet::new())
+            .root()
+            .to_string();
+        borrowed_into.entry(root).or_default().push(name.clone());
+    }
+    let (after_ops, trap_live) = live_after(function, &canon, exhaustive);
+
+    let mut sites = HashMap::new();
+    for (key, (op, out)) in &after_ops {
+        let killed = rebound(op);
+        let values: Vec<&NirValue> = match op {
+            NirOp::Bind { value, .. }
+            | NirOp::StoreGlobal { value, .. }
+            | NirOp::Return { value } => value.iter().collect(),
+            NirOp::Assign { value, .. }
+            | NirOp::StateAssign { value, .. }
+            | NirOp::Eval { value } => vec![value],
+            NirOp::Fail { error } => vec![error],
+            NirOp::ExitProgram { code } => vec![code],
             NirOp::ExitLoop { .. }
             | NirOp::ContinueLoop { .. }
             | NirOp::If { .. }
@@ -930,7 +1079,7 @@ fn analyze(
         if let Some(name) = killed {
             kill(&mut after, name);
         }
-        after.extend(liveness.trap_live.iter().cloned());
+        after.extend(trap_live.iter().cloned());
         for (place, observed) in written.iter().zip(&charged) {
             if excluded.contains(place.root())
                 || excluded.contains(observed.root())
@@ -939,7 +1088,15 @@ fn analyze(
             {
                 continue;
             }
-            sites.insert((*key, place.clone()));
+            // bug-855: a move through a borrowed view takes a child out of its source's
+            // graph, which every borrowed view of that source still points into.
+            let borrowers = borrowed_into.get(observed.root());
+            if borrowers.is_some_and(|names| names.iter().any(|name| name == place.root()))
+                && raw.any_live_after(*key, killed, borrowers.map_or(&[][..], Vec::as_slice))
+            {
+                continue;
+            }
+            sites.insert((*key, place.clone()), observed.clone());
         }
     }
     sites
@@ -1014,20 +1171,28 @@ pub(crate) fn collect_last_use_moves(function: &NirFunction, model: &TypeModel) 
     let shape = ViewShape::of(function);
     let base_excluded = excluded_roots(function, model, &shape);
     let exhaustive = exhaustive_matches(function, model, &shape);
+    let raw = RawLiveness::of(function, &exhaustive);
     // Every view starts owning; one whose bind is not a move, or one of whose aliases is
-    // excluded, borrows instead. Narrowing only adds liveness and exclusions.
+    // excluded, borrows instead — unless it may not borrow (bug-1440), when its bind
+    // copies. Narrowing only adds liveness and exclusions.
+    let must_own: HashSet<&String> = shape
+        .views
+        .keys()
+        .filter(|view| !shape.may_borrow(view, &raw))
+        .collect();
     let mut owning: HashSet<String> = shape.views.keys().cloned().collect();
     loop {
-        let mut sites = analyze(function, &shape, &base_excluded, &exhaustive, &owning);
+        let mut sites = analyze(function, &shape, &base_excluded, &exhaustive, &raw, &owning);
         let still_owning: HashSet<String> = owning
             .iter()
             .filter(|view| {
                 let bind = &shape.views[*view];
-                sites.contains(&(bind.op, bind.source.clone()))
-                    && !shape
-                        .aliases
-                        .iter()
-                        .any(|(alias, of)| of == *view && base_excluded.contains(alias))
+                must_own.contains(view)
+                    || (sites.contains_key(&(bind.op, bind.source.clone()))
+                        && !shape
+                            .aliases
+                            .iter()
+                            .any(|(alias, of)| of == *view && base_excluded.contains(alias)))
             })
             .cloned()
             .collect();

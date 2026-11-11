@@ -105,7 +105,7 @@ FUNC main() AS Integer
 
   LET zb AS List OF Byte = [toByte(1), toByte(2), toByte(3)]
   FOR EACH pair IN collections::zip(zb, zi)
-    io::print("zip byte : " & toString(toInt(pair.first)) & "," & toString(pair.second))
+    io::print("zip byte : " & toString(toInteger(pair.first)) & "," & toString(pair.second))
   NEXT
 
   LET zf AS List OF Float = [1.5, 2.5, 3.5]

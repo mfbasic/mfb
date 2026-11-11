@@ -21,12 +21,12 @@
 //!
 //!   - `replace` is fallible on its `String` overload (an empty needle) and on
 //!     its `List` one (it allocates); an untyped site answers fallible.
-//!   - `toInt` runs the other way (bug-679). The name is fallible — a bad parse,
+//!   - `toInteger` runs the other way (bug-679). The name is fallible — a bad parse,
 //!     an overflow — and exactly one overload is total: over an enum it is the
 //!     ordinal the value already holds, a register move that declares no error
 //!     (plan-140-B). That one overload is granted.
 //!
-//!   Every question asked here therefore carries argument types, and the `toInt`
+//!   Every question asked here therefore carries argument types, and the `toInteger`
 //!   half additionally carries a `TypeKinds` oracle, since an enum is not its own
 //!   `ParameterType`. A site that cannot supply either falls back to the
 //!   name-keyed answer, which for both is the over-approximating side and merely
@@ -51,7 +51,7 @@
 //! Separate also means a rule about one overload has to be taught to BOTH, in
 //! each one's own terms. bug-679 is the worked example: fixing the census here
 //! silenced the dead-handler warning's half of it and left `mfb audit` reporting
-//! the same `toInt(<enum>)` chain as fallible, because that census reads its own
+//! the same `toInteger(<enum>)` chain as fallible, because that census reads its own
 //! hand-curated name list over the AST and had never been given the call's
 //! arguments at all. A change to one is a prompt to check the other.
 
@@ -92,7 +92,7 @@ impl Fallibility {
     /// `arg_types` carries the call site's argument types so the built-in census
     /// can answer for an overload rather than a name, for the names listed in
     /// `builtins::inline_builtin_fallibility_depends_on_args` (`replace`, bug-533;
-    /// `toInt`, bug-679). `toString` is no longer one of them: bug-486 made its
+    /// `toInteger`, bug-679). `toString` is no longer one of them: bug-486 made its
     /// `List OF Byte` overload fallible (`ErrEncoding`), and since bug-807 every
     /// overload is fallible by name — each builds a new `String` and can raise
     /// `ErrOutOfMemory` (owner decision 2026-10-04). A site that cannot type its
@@ -101,9 +101,9 @@ impl Fallibility {
     ///
     /// `kinds` is the declared-kind oracle (plan-140-A), needed because one
     /// overload's verdict turns on the argument being an `ENUM` rather than on its
-    /// `ParameterType`, which spells every declared type the same: `toInt(<enum>)`
+    /// `ParameterType`, which spells every declared type the same: `toInteger(<enum>)`
     /// is the ordinal the value already holds and cannot fail, while every other
-    /// `toInt` can (bug-679). `NoTypeKinds` answers the over-approximating side.
+    /// `toInteger` can (bug-679). `NoTypeKinds` answers the over-approximating side.
     pub(super) fn call_is_fallible(
         &self,
         target: &str,
@@ -131,7 +131,7 @@ impl Fallibility {
 ///
 /// `context` is the type oracle. It is needed because the built-in census answers
 /// per *overload* for a few names (`builtins::inline_builtin_fallibility_depends_on_args`):
-/// `toInt(<enum>)` is total where every other `toInt` can fail (bug-679), and a
+/// `toInteger(<enum>)` is total where every other `toInteger` can fail (bug-679), and a
 /// comparison raises only on the operand types `comparison_can_raise` names
 /// (bug-816), so this pass has to type what it walks. The
 /// context is positioned on each function's own file before its body is walked,
@@ -395,11 +395,11 @@ pub(super) fn operator_can_raise(op: BinaryOp, result_type: &ParameterType) -> b
 ///   representation to hold).
 /// * `Float` negation flips the sign bit and emits no check at all.
 /// * `Byte` is **excluded** rather than reasoned about: its negation raises
-///   `ErrUnderflow` for any non-zero operand. A negative literal types as
-///   `Integer` and is rejected against a `Byte` parameter
-///   (`TYPE_CALL_ARGUMENT_MISMATCH`), so the shape is unreachable from source —
-///   but "unreachable" is a weaker guarantee than "cannot raise", and this is
-///   the side of the line where being wrong is a miscompile.
+///   `ErrUnderflow` for any non-zero operand. A negated Byte literal (`-3b`)
+///   is rejected by the verifier (`TYPE_BYTE_LITERAL_UNDERFLOW`), so the shape
+///   never reaches codegen from source — but "rejected" is a weaker guarantee
+///   than "cannot raise", and this is the side of the line where being wrong is
+///   a miscompile.
 pub(super) fn is_total_literal_negation(op: UnaryOp, result_type: &ParameterType) -> bool {
     op == UnaryOp::Negate && !matches!(result_type, ParameterType::Byte)
 }

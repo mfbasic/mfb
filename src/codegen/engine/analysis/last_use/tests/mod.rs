@@ -216,7 +216,7 @@ END FUNC
 FUNC readInHandler() AS Integer
   LET a AS Node = Node[kids := [], tag := 7]
   LET b AS Node = a
-  RETURN b.tag + toInt(\"7\")
+  RETURN b.tag + toInteger(\"7\")
   TRAP(err)
     RETURN a.tag
   END TRAP
@@ -442,15 +442,22 @@ fn collect_last_use_moves_views_of_a_match_scrutinee() {
     let sites = collect_last_use_moves(f, &model);
     let views = ops(f, &binds_from_local("cur"));
     assert_eq!(views.len(), 1, "sumChainOpen binds one scrutinee view");
+    // bug-1440: `l.v` is read after `cur = l.rest` rebinds the source, so a borrowed
+    // view would read the dropped old `cur`; the view owns (its bind copies) instead.
     assert!(
-        sites.is_borrow(op_key(views[0])),
-        "a live source makes the view borrow"
+        !sites.is_borrow(op_key(views[0])),
+        "a view read after its source is rebound may not borrow"
+    );
+    assert!(
+        !sites.is_last_use(op_key(views[0]), &local("cur")),
+        "a live source is copied, not moved"
     );
     let steps = ops(f, &assigns_field("cur", "l", "rest"));
     assert_eq!(steps.len(), 1);
-    assert!(
-        !sites.is_last_use(op_key(steps[0]), &member("l", "rest")),
-        "a borrowed view's alias never moves"
+    assert_ne!(
+        sites.charged(op_key(steps[0]), &member("l", "rest")),
+        Some(&member("cur", "rest")),
+        "the step never takes the tail out of the old cur the alias still reads"
     );
 }
 
@@ -756,5 +763,106 @@ fn collect_last_use_moves_covers_the_chain_backtracker_views() {
     assert!(
         sites.is_borrow(op_key(views[0])),
         "a MATCH on a parameter borrows"
+    );
+}
+
+/// bug-855: the iterative walk the bug names. `cur` is live after the scrutinee bind (the
+/// `Nil` arm loops back and reads it), so the view borrows; `cur = c.rest` still reads the
+/// tail for the last time, because the assignment drops the old `cur`, and nothing that
+/// points into that graph is read afterwards. The step's read is charged to `cur`, the
+/// local whose graph the move takes the tail from. The control reads `c` again after the
+/// assignment (it still points into the old value), so its step must copy.
+const SELF_NARROWING_WALK: &str = "IMPORT io
+
+TYPE Cons
+  v AS Integer
+  rest AS Lst
+END TYPE
+
+TYPE Nil
+  z AS Integer
+END TYPE
+
+UNION Lst
+  Cons
+  Nil
+END UNION
+
+FUNC walk(l AS Lst) AS Integer
+  MUT cur AS Lst = l
+  MUT t AS Integer = 0
+  MUT going AS Boolean = TRUE
+  WHILE going
+    MATCH cur
+      CASE Cons(c)
+        t = t + c.v
+        cur = c.rest
+      CASE Nil(z)
+        going = FALSE
+    END MATCH
+  END WHILE
+  RETURN t
+END FUNC
+
+FUNC walkReadAfter(l AS Lst) AS Integer
+  MUT cur AS Lst = l
+  MUT t AS Integer = 0
+  MUT going AS Boolean = TRUE
+  WHILE going
+    MATCH cur
+      CASE Cons(c)
+        cur = c.rest
+        t = t + c.v
+      CASE Nil(z)
+        going = FALSE
+    END MATCH
+  END WHILE
+  RETURN t
+END FUNC
+
+FUNC main AS Integer
+  LET l AS Lst = Cons[1, Nil[0]]
+  io::print(toString(walk(l) + walkReadAfter(l)))
+  RETURN 0
+END FUNC
+";
+
+#[test]
+fn collect_last_use_moves_a_self_narrowing_step_through_a_borrowed_view() {
+    let module = lower(SELF_NARROWING_WALK);
+    let model = TypeModel::from_module(&module).expect("the probe's type model builds");
+
+    let f = function(&module, "walk");
+    let sites = collect_last_use_moves(f, &model);
+    let views = ops(f, &binds_from_local("cur"));
+    assert_eq!(views.len(), 1, "walk binds one scrutinee view");
+    assert!(
+        sites.is_borrow(op_key(views[0])),
+        "a live source makes the view borrow"
+    );
+    let steps = ops(f, &assigns_field("cur", "c", "rest"));
+    assert_eq!(steps.len(), 1);
+    assert_eq!(
+        sites.charged(op_key(steps[0]), &member("c", "rest")),
+        Some(&member("cur", "rest")),
+        "the step moves the tail out of the old cur"
+    );
+
+    // bug-1440: `c.v` is read after the step rebinds `cur`, so the view may not borrow
+    // the old value; it owns a copy, and the step takes the tail out of that copy.
+    let f = function(&module, "walkReadAfter");
+    let sites = collect_last_use_moves(f, &model);
+    let views = ops(f, &binds_from_local("cur"));
+    assert_eq!(views.len(), 1, "walkReadAfter binds one scrutinee view");
+    assert!(
+        !sites.is_borrow(op_key(views[0])),
+        "a variant binding read after the step may not borrow the old value"
+    );
+    let steps = ops(f, &assigns_field("cur", "c", "rest"));
+    assert_eq!(steps.len(), 1);
+    assert_ne!(
+        sites.charged(op_key(steps[0]), &member("c", "rest")),
+        Some(&member("cur", "rest")),
+        "the step never takes the tail out of the old cur the binding still reads"
     );
 }

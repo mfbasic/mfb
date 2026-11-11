@@ -19,7 +19,7 @@
       ],
       "returnType": "String",
       "body": [
-      { "kind": "return", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "x" }, { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "identifier", "value": "places" }] }] }, "line": 10 }
+      { "kind": "return", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "x" }, { "kind": "identifier", "value": "places" }] }, "line": 10 }
       ]
     },
     {

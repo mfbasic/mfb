@@ -103,8 +103,19 @@ Tests: <total>  Pass: <passed>  Fail: <failed>
 
 - A case is `[P]` iff it ran with no failed assertion and no runtime trap.
 - The failure `<detail>` reports the kind: an assertion mismatch
-  (`expected …, got …`), a missing/unexpected trap, a trap-code mismatch, or a
-  genuine `runtime error [<code>] <message>`. The `(<file>:<line>)` is the error's
+  (`expected …, got …`, or for the `expectN*` family `expected values to differ,
+  but both were …`), a missing/unexpected trap, a trap-code mismatch, or a
+  genuine `runtime error [<code>] <message>`.
+- A mismatch renders each operand so that two unequal values never print the
+  same, each by its own type (lowering's typing of that argument): a `Float` as
+  the shortest decimal that reads back to it (`json::stringify`'s number form:
+  `expected 0.3, got 0.30000000000000004`, `3e-30`); a `Fixed` as its exact value
+  (`toString(x, 32)`) with trailing zeros removed down to one decimal place
+  (`0.33333333325572311878204345703125`, `3.0`); a `Money` as its five stored
+  digits (`1.12301`); any other type through `toString`. The renderers are
+  generated `FUNC`s in the driver's file, which therefore also imports `json` and
+  `strings`. [[src/testing/desugar/expect.rs:expect_render_helpers]]
+  [[src/testing/desugar/expect.rs:render]] [[src/testing.rs:desugar_project]] The `(<file>:<line>)` is the error's
   stamped origin (`Error.source`).
 - A genuine runtime error inside a case is reported as a failure — not a crash —
   and the remaining cases still run.

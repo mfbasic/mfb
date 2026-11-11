@@ -7,9 +7,9 @@ use super::*;
 /// Three-operand ALU (`dst = lhs OP rhs`): `mov dst,lhs` (if needed) then the
 /// register-form ALU `dst OP= rhs`. `opcode` is the `MR` reg-form opcode.
 pub(super) fn alu3(instruction: &CodeInstruction, opcode: u8) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let lhs = reg(field(instruction, "lhs")?)?;
-    let rhs = reg(field(instruction, "rhs")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let lhs = gpr(instruction, "lhs")?;
+    let rhs = gpr(instruction, "rhs")?;
     if is_zero_token(lhs) {
         // `dst = 0 OP rhs`. AArch64 freely sources `xzr` — most importantly
         // `sub d, xzr, r` to negate — but x86 has no zero register, so the two-
@@ -89,8 +89,8 @@ pub(super) fn logical_immediate(
     digit: u8,
 ) -> Result<Encoded, String> {
     let mnemonic = instruction.op.mnemonic();
-    let dst = reg(field(instruction, "dst")?)?;
-    let src = reg(field(instruction, "src")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let src = gpr(instruction, "src")?;
     if is_zero_token(dst) || is_zero_token(src) {
         return Err(format!(
             "x86-64 {mnemonic} names the zero token; x86-64 has no zero register"
@@ -215,8 +215,8 @@ pub(super) enum MemWidth {
 }
 
 pub(super) fn mem_load(instruction: &CodeInstruction, width: MemWidth) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let base = reg(field(instruction, "base")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let base = gpr(instruction, "base")?;
     let disp = checked_disp32(immediate(field(instruction, "offset")?)?)?;
     let mut bytes = Vec::new();
     match width {
@@ -253,8 +253,8 @@ pub(super) fn mem_load(instruction: &CodeInstruction, width: MemWidth) -> Result
 }
 
 pub(super) fn mem_store(instruction: &CodeInstruction, width: MemWidth) -> Result<Encoded, String> {
-    let src = reg(field(instruction, "src")?)?;
-    let base = reg(field(instruction, "base")?)?;
+    let src = gpr(instruction, "src")?;
+    let base = gpr(instruction, "base")?;
     let disp = checked_disp32(immediate(field(instruction, "offset")?)?)?;
     // A zero-token store source (`abi::ZERO`, spelled `xzr`) — what AArch64 writes
     // as `str xzr, [..]` to zero arena/record fields — stores an IMMEDIATE zero
@@ -443,9 +443,9 @@ fn near_branch(kind: JccKind) -> (Vec<u8>, usize) {
 /// it; the two scratches must differ. The `disp8 0` forms keep every size fixed
 /// (an `rbp`/`r13` base would otherwise need one, others not).
 pub(super) fn br_table(instruction: &CodeInstruction) -> Result<Encoded, String> {
-    let src = reg(field(instruction, "src")?)?;
-    let dst = reg(field(instruction, "dst")?)?;
-    let dst2 = reg(field(instruction, "dst2")?)?;
+    let src = gpr(instruction, "src")?;
+    let dst = gpr(instruction, "dst")?;
+    let dst2 = gpr(instruction, "dst2")?;
     for (role, r) in [("src", src), ("dst", dst), ("dst2", dst2)] {
         if r == 4 || is_zero_token(r) {
             return Err(format!(
@@ -503,7 +503,7 @@ pub(super) fn br_table(instruction: &CodeInstruction) -> Result<Encoded, String>
 /// branch with `jae`/`jb` (CF clear / set). Both write EFLAGS, which the forming
 /// row (`optimizer::opt2::cbranch`) proves dead first.
 pub(super) fn bit_test_branch(instruction: &CodeInstruction) -> Result<Encoded, String> {
-    let r = reg(field(instruction, "register")?)?;
+    let r = gpr(instruction, "register")?;
     if is_zero_token(r) || r == 4 {
         return Err(format!(
             "x86-64 {} needs a general-purpose register",
@@ -564,9 +564,9 @@ pub(super) fn bit_test_branch(instruction: &CodeInstruction) -> Result<Encoded, 
 /// result carrier). When `value` itself was mapped onto rcx, `mov rcx,amount`
 /// overwrites it, so read the preserved copy back from the stack.
 pub(super) fn var_shift(instruction: &CodeInstruction, digit: u8) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let value = reg(field(instruction, "lhs")?)?;
-    let amount = reg(field(instruction, "rhs")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let value = gpr(instruction, "lhs")?;
+    let amount = gpr(instruction, "rhs")?;
     // rcx is the architectural shift count, so when `dst` is coloured onto rcx it
     // cannot also carry the result directly. plan-85: Win64's aligned MFB result
     // bank starts at rcx (`%retMFB0`=rcx), so a variable-shifted result legitimately
@@ -630,9 +630,9 @@ fn free_shift_scratch(value: u8, amount: u8) -> u8 {
 /// value across this expansion, and `value` may alias rcx and be overwritten by
 /// the shift-count staging.
 pub(super) fn var_shift_w(instruction: &CodeInstruction, digit: u8) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let value = reg(field(instruction, "lhs")?)?;
-    let amount = reg(field(instruction, "rhs")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let value = gpr(instruction, "lhs")?;
+    let amount = gpr(instruction, "rhs")?;
     // mov r32, r32 : 89 /r (rm = dst, reg = src), REX only for r8–r15.
     let mov32 = |d: u8, s: u8| -> Vec<u8> {
         let mut b = Vec::new();
@@ -687,8 +687,8 @@ pub(super) fn var_shift_w(instruction: &CodeInstruction, digit: u8) -> Result<En
 /// Immediate shift: `mov dst,src (if needed) ; shift dst, imm8`. Field convention
 /// (abi.rs): `dst`, `src`, `shift`.
 pub(super) fn shift_imm(instruction: &CodeInstruction, digit: u8) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let src = reg(field(instruction, "src")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let src = gpr(instruction, "src")?;
     let amount = shift(field(instruction, "shift")?)?;
     let mut bytes = if dst == src {
         Vec::new()
@@ -706,9 +706,9 @@ pub(super) fn shift_imm(instruction: &CodeInstruction, digit: u8) -> Result<Enco
 /// `udiv`/`sdiv`: `mov rax,lhs ; (xor rdx,rdx | cqo) ; div/idiv rhs ; mov dst,rax`.
 /// rax/rdx are non-allocatable, so clobbering them is safe.
 pub(super) fn div_seq(instruction: &CodeInstruction, signed: bool) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let lhs = reg(field(instruction, "lhs")?)?;
-    let rhs = reg(field(instruction, "rhs")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let lhs = gpr(instruction, "lhs")?;
+    let rhs = gpr(instruction, "rhs")?;
     let ext = if signed { 7 } else { 6 }; // idiv : F7 /7 ; div : F7 /6
                                           // The instruction reserves rax (quotient / low dividend) and rdx (remainder /
                                           // high dividend), so a divisor mapped onto either would be destroyed by the
@@ -852,11 +852,11 @@ pub(super) fn enc_conditional_set_select(instruction: &CodeInstruction) -> Resul
     let text = field(instruction, "cc")?;
     let cc = crate::arch::ops::CondCode::parse(&text)
         .ok_or_else(|| format!("x86-64 {mnemonic}: unknown condition '{text}'"))?;
-    let dst = reg(field(instruction, "dst")?)?;
+    let dst = gpr(instruction, "dst")?;
     let mut registers = vec![dst];
     if instruction.op == crate::arch::ops::CodeOp::Csel {
-        registers.push(reg(field(instruction, "lhs")?)?);
-        registers.push(reg(field(instruction, "rhs")?)?);
+        registers.push(gpr(instruction, "lhs")?);
+        registers.push(gpr(instruction, "rhs")?);
     }
     if registers.iter().any(|register| is_zero_token(*register)) {
         return Err(format!(
@@ -905,11 +905,11 @@ pub(super) fn enc_conditional_set_select(instruction: &CodeInstruction) -> Resul
 /// If carry_in aliases dst/lhs/rhs the CF read must happen before dst is
 /// overwritten — we read carry_in into CF first.
 pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let carry_out = reg(field(instruction, "carry_out")?)?;
-    let lhs = reg(field(instruction, "lhs")?)?;
-    let rhs = reg(field(instruction, "rhs")?)?;
-    let carry_in = reg(field(instruction, "carry_in")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let carry_out = gpr(instruction, "carry_out")?;
+    let lhs = gpr(instruction, "lhs")?;
+    let rhs = gpr(instruction, "rhs")?;
+    let carry_in = gpr(instruction, "carry_in")?;
     // bug-397: a zero-token `lhs` is symmetric to `rhs` here because add commutes.
     // Normalize the single zero into `rhs` so the guarded zero path below handles
     // it, rather than letting `enc_mov(dst, lhs)` encode sentinel 16 as r8. Both
@@ -987,11 +987,11 @@ pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, St
 /// for the {0,1} domain), then `mov dst,lhs ; sbb dst,rhs`. On x86 a subtract sets
 /// CF iff there was a borrow, so `setc borrow_out`.
 pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, String> {
-    let dst = reg(field(instruction, "dst")?)?;
-    let borrow_out = reg(field(instruction, "borrow_out")?)?;
-    let lhs = reg(field(instruction, "lhs")?)?;
-    let rhs = reg(field(instruction, "rhs")?)?;
-    let borrow_in = reg(field(instruction, "borrow_in")?)?;
+    let dst = gpr(instruction, "dst")?;
+    let borrow_out = gpr(instruction, "borrow_out")?;
+    let lhs = gpr(instruction, "lhs")?;
+    let rhs = gpr(instruction, "rhs")?;
+    let borrow_in = gpr(instruction, "borrow_in")?;
     // bug-397: a zero-token `lhs` ("dst = 0 - rhs - borrow") does NOT commute like
     // add_carry's, and has no scratch-free x86 form that preserves the borrow flag
     // (zeroing a scratch via `xor` would clobber CF). Sentinel 16 would otherwise

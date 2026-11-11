@@ -100,11 +100,9 @@ impl<'a> FileParser<'a> {
             } else {
                 None
             };
-            let state_type = if resource {
-                self.parse_optional_state()
-            } else {
-                None
-            };
+            // A `STATE` clause is parsed on every binding; one placed on a `LET`/`MUT`
+            // is refused by `TYPE_STATE_REQUIRES_RESOURCE` (bug-1032), not by the parser.
+            let state_type = self.parse_optional_state();
             let value = if self.match_kind(TokenKind::Equal) {
                 match self.parse_expression() {
                     Some(expr) => self.maybe_attach_postfix_trap(expr, allow_else_terminator),

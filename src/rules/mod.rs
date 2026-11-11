@@ -345,7 +345,11 @@ pub fn show_diagnostic(
     // `resolve_augmented`, `validate_entry_point`, …) without touching any of
     // them. A no-op when the table is empty or the text carries no `$`.
     let detailed_message = rewrite_mangled_tokens(detailed_message);
-    let detailed_message = detailed_message.as_ref();
+    // bug-1040: and a file-scoped PRIVATE name (`#<hash>$len`) is an internal
+    // spelling too; the message names the declaration the user wrote. After the
+    // generic rewrite, whose table keys may carry the file-scoped prefix.
+    let detailed_message = crate::internal_name::display_text(&detailed_message).into_owned();
+    let detailed_message = detailed_message.as_str();
 
     // A test inside `collecting_diagnostics` takes the diagnostic instead of the
     // terminal. Before the cap, deliberately: a collecting test wants all of

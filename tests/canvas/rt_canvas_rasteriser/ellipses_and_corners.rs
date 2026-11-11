@@ -856,7 +856,7 @@ fn corner_rule_the_surface_size_is_whole_pixels_held_as_floats() {
                   app::setMode(app::Mode.Canvas)\n  \
                   LET size AS canvas::Size = canvas::getSize()\n  \
                   LET half AS Float = size.width / 2.0\n  \
-                  io::print(\"size \" & toString(size.width) & \" x \" & toString(size.height) & \" half \" & toString(half) & \" ints \" & toString(toInt(size.width)) & \" \" & toString(toInt(size.height)))\n  \
+                  io::print(\"size \" & toString(size.width) & \" x \" & toString(size.height) & \" half \" & toString(half) & \" ints \" & toString(toInteger(size.width)) & \" \" & toString(toInteger(size.height)))\n  \
                   canvas::present([])\n  io::print(\"rendered\")\nEND FUNC\n";
     let project = common::temp_project("canvas_size_floats", source);
     let binary = common::build_app_debug(&project, "canvas_size_floats");

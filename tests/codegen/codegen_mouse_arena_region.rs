@@ -48,10 +48,10 @@ use serde_json::Value;
 const MOUSE_STATE_SLOTS: usize = 9;
 
 /// Slots in the input-buffer region -- mirrors `INPUT_STATE_SLOTS`
-/// (`src/codegen/io/input/mod.rs`): 24 bytes of decoder state, the 192-byte token
-/// record, a spare word and the 4096-byte buffer. A mouse poll reserves it too
-/// (bug-1099).
-const INPUT_STATE_SLOTS: usize = (24 + 192 + 8 + 4096) / 8;
+/// (`src/codegen/io/input/mod.rs`): 24 bytes of decoder state, the 200-byte token
+/// record, a spare word, the 16-word held-key set (bug-973) and the 4096-byte
+/// buffer. A mouse poll reserves it too (bug-1099).
+const INPUT_STATE_SLOTS: usize = (24 + 200 + 8 + 16 * 8 + 4096) / 8;
 
 /// Uses `term::` and `app::`, so BOTH the term-state region and the
 /// presentation-mode word are reserved — the arrangement a mouse region has to

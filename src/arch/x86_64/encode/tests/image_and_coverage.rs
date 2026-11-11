@@ -584,31 +584,55 @@ fn scalar_double_moves_and_arith() {
 
 #[test]
 fn scalar_double_min_max() {
-    // minsd/maxsd via the non-commutative sse_arith path (plan-02 §4).
-    // fminnm_d xmm0, xmm0, xmm1 (dst==lhs in place) : minsd = F2 0F 5D C1.
+    // bug-934: minsd/maxsd in both operand orders (xmm15 holds one), combined
+    // with orpd (min) / andpd (max) so a ±0 tie gives -0.0 / +0.0 whatever the
+    // argument order, as AArch64 fminnm/fmaxnm and RISC-V fmin.d/fmax.d do.
+    // fminnm_d xmm0, xmm0, xmm1 (dst==lhs):
+    //   movaps xmm15,xmm1 ; minsd xmm15,xmm0 ; minsd xmm0,xmm1 ; orpd xmm0,xmm15.
     assert_eq!(
-        bytes(
+        enc(
             "fminnm_d",
             &[("dst", "xmm0"), ("lhs", "xmm0"), ("rhs", "xmm1")]
         ),
-        [0xF2, 0x0F, 0x5D, 0xC1]
+        [
+            0x44, 0x0F, 0x28, 0xF9, 0xF2, 0x44, 0x0F, 0x5D, 0xF8, 0xF2, 0x0F, 0x5D, 0xC1, 0x66,
+            0x41, 0x0F, 0x56, 0xC7
+        ]
     );
-    // fmaxnm_d xmm0, xmm0, xmm1 : maxsd = F2 0F 5F C1.
+    // fmaxnm_d xmm0, xmm0, xmm1: the same with maxsd and andpd.
     assert_eq!(
-        bytes(
+        enc(
             "fmaxnm_d",
             &[("dst", "xmm0"), ("lhs", "xmm0"), ("rhs", "xmm1")]
         ),
-        [0xF2, 0x0F, 0x5F, 0xC1]
+        [
+            0x44, 0x0F, 0x28, 0xF9, 0xF2, 0x44, 0x0F, 0x5F, 0xF8, 0xF2, 0x0F, 0x5F, 0xC1, 0x66,
+            0x41, 0x0F, 0x54, 0xC7
+        ]
     );
-    // Disjoint destination copies lhs first, then the op:
-    // movsd xmm2,xmm1 ; minsd xmm2,xmm0.
+    // Disjoint destination: movaps xmm15,xmm1 ; minsd xmm15,xmm0 ;
+    // movaps xmm2,xmm0 ; minsd xmm2,xmm1 ; orpd xmm2,xmm15.
     assert_eq!(
         enc(
             "fminnm_d",
             &[("dst", "xmm2"), ("lhs", "xmm1"), ("rhs", "xmm0")]
         ),
-        [0xF2, 0x0F, 0x10, 0xD1, 0xF2, 0x0F, 0x5D, 0xD0]
+        [
+            0x44, 0x0F, 0x28, 0xF9, 0xF2, 0x44, 0x0F, 0x5D, 0xF8, 0x0F, 0x28, 0xD0, 0xF2, 0x0F,
+            0x5D, 0xD1, 0x66, 0x41, 0x0F, 0x56, 0xD7
+        ]
+    );
+    // dst==rhs: movaps xmm15,xmm0 ; minsd xmm15,xmm1 ; minsd xmm1,xmm0 ;
+    // orpd xmm1,xmm15 (rhs is read into xmm15 before dst overwrites it).
+    assert_eq!(
+        enc(
+            "fminnm_d",
+            &[("dst", "xmm1"), ("lhs", "xmm0"), ("rhs", "xmm1")]
+        ),
+        [
+            0x44, 0x0F, 0x28, 0xF8, 0xF2, 0x44, 0x0F, 0x5D, 0xF9, 0xF2, 0x0F, 0x5D, 0xC8, 0x66,
+            0x41, 0x0F, 0x56, 0xCF
+        ]
     );
 }
 
@@ -791,22 +815,6 @@ fn v128_load_store_and_arith() {
             &[0x66, 0x0F, 0x5E, 0xC1][..],
             &[
                 0x44, 0x0F, 0x28, 0xF9, 0x0F, 0x28, 0xC8, 0x66, 0x41, 0x0F, 0x5E, 0xCF,
-            ][..],
-        ),
-        (
-            "fmin_v",
-            &[0x0F, 0x28, 0xD0, 0x66, 0x0F, 0x5D, 0xD1][..],
-            &[0x66, 0x0F, 0x5D, 0xC1][..],
-            &[
-                0x44, 0x0F, 0x28, 0xF9, 0x0F, 0x28, 0xC8, 0x66, 0x41, 0x0F, 0x5D, 0xCF,
-            ][..],
-        ),
-        (
-            "fmax_v",
-            &[0x0F, 0x28, 0xD0, 0x66, 0x0F, 0x5F, 0xD1][..],
-            &[0x66, 0x0F, 0x5F, 0xC1][..],
-            &[
-                0x44, 0x0F, 0x28, 0xF9, 0x0F, 0x28, 0xC8, 0x66, 0x41, 0x0F, 0x5F, 0xCF,
             ][..],
         ),
         (

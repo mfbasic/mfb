@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/rt-behavior/math/bug934_float_min_max_signed_zero
+Wrote AST to tests/rt-behavior/math/bug934_float_min_max_signed_zero/bug934_float_min_max_signed_zero.ast
+Wrote IR to tests/rt-behavior/math/bug934_float_min_max_signed_zero/bug934_float_min_max_signed_zero.ir
+[exit 0]
+$ mfb build tests/rt-behavior/math/bug934_float_min_max_signed_zero
+Wrote executable to tests/rt-behavior/math/bug934_float_min_max_signed_zero/build/bug934_float_min_max_signed_zero.out
+[exit 0]
+$ tests/rt-behavior/math/bug934_float_min_max_signed_zero/build/bug934_float_min_max_signed_zero.out
+min(+0,-0)=-0.00 min(-0,+0)=-0.00
+max(+0,-0)=0.00 max(-0,+0)=0.00
+min(-0,-0)=-0.00 max(+0,+0)=0.00
+min(1,2)=1.00 max(1,2)=2.00
+min(-3,-0)=-3.00 max(3,+0)=3.00
+lmin -0.00
+lmin -0.00
+lmin 1.00
+lmax 0.00
+lmax 0.00
+lmax 2.00
+[exit 0]

@@ -1,0 +1,32 @@
+' bug-1002: TYPE_COLLECTION_OWNERSHIP_VIOLATION is reported once per offending
+' declaration, by the check that types the collection: a declared type by the
+' declaration (its walk reaches every nested collection, and reports a worker at
+' the collection that holds it), a literal no declaration types by the literal.
+' Every line marked BAD reports it exactly once.
+IMPORT io
+IMPORT fs
+IMPORT thread
+
+TYPE WB
+  w AS RES ThreadWorker OF String TO Integer
+END TYPE
+
+ISOLATED FUNC spin(t AS ThreadWorker OF String TO Integer, n AS Integer) AS Integer
+  LET a AS List OF RES ThreadWorker OF String TO Integer = []                    ' BAD: declared, literal initializer
+  LET b AS List OF List OF RES ThreadWorker OF String TO Integer = []            ' BAD: nested declared type
+  LET c AS List OF List OF RES ThreadWorker OF String TO Integer = [[]]          ' BAD: nested literal initializer
+  MUT d AS List OF RES ThreadWorker OF String TO Integer                         ' BAD: declared, no initializer
+  LET e = [t]                                                                    ' BAD: a literal no declaration types
+  LET f AS Map OF String TO List OF RES ThreadWorker OF String TO Integer = Map OF String TO List OF RES ThreadWorker OF String TO Integer {}  ' BAD: a map value
+  LET g AS List OF WB = []                                                       ' BAD: a record holding a worker
+  LET h AS Integer = len([t])                                                    ' BAD: a literal argument
+  LET k AS Map OF fs::File TO Integer = Map OF fs::File TO Integer {}            ' BAD: a resource key (plus TYPE_REQUIRES_COMPARABLE)
+  LET l = [[t]]                                                                  ' BAD: a nested literal no declaration types
+  RETURN n * 2
+END FUNC
+
+FUNC main AS Integer
+  RES t = thread::start(spin, 21)
+  io::print("thread=" & toString(thread::waitFor(t)))
+  RETURN 0
+END FUNC

@@ -147,6 +147,12 @@ fn desugar_project(ast: &mut AstProject, coverage: bool, project_dir: &Path) -> 
     ensure_import(sink, "io");
     sink.items
         .extend(driver_functions.into_iter().map(Item::Function));
+    // bug-879: the renderers an equality failure's detail calls for a numeric
+    // operand (`expand_expect`), public like the driver so every case file
+    // reaches them; they need `json` and `strings` in this file.
+    ensure_import(sink, "json");
+    ensure_import(sink, "strings");
+    sink.items.extend(desugar::expect_render_helpers());
 
     // Coverage instrumentation runs last: it walks the now-complete item list
     // (skipping the generated driver/helpers by name), injects hit counters, and

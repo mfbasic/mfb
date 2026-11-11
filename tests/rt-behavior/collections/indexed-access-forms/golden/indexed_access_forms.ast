@@ -84,7 +84,7 @@
         "step": null,
         "line": 39,
         "body": [
-        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "i" }] }] }, "right": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "3" } } } }, "line": 40 }
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "i" }] }] }, "right": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "3" } } } }, "line": 40 }
         ]
       },
       { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 42 }
@@ -134,7 +134,7 @@
         "iterable": { "kind": "identifier", "value": "ps" },
         "line": 55,
         "body": [
-        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "x" } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "3" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "y" } } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "5" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "z" } } }, "right": { "kind": "call", "callee": "toInt", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "w" }] } }, "line": 56 }
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "x" } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "3" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "y" } } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "5" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "z" } } }, "right": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "p" }, "member": "w" }] } }, "line": 56 }
         ]
       },
       { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 58 }

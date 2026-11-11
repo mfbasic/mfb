@@ -240,7 +240,7 @@ FUNC sheetLoaded(resp AS http::Response) AS Boolean
   IF resp.status <> 200 THEN RETURN FALSE
   LET cl AS String = strings::trim(collections::getOr(resp.headers, "content-length", ""))
   IF cl = "" THEN RETURN TRUE
-  LET declared AS Integer = toInt(cl, 10) TRAP(e)
+  LET declared AS Integer = toInteger(cl, 10) TRAP(e)
     RECOVER -1
   END TRAP
   IF declared < 0 THEN RETURN TRUE

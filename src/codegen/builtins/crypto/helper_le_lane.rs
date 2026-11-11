@@ -13,7 +13,7 @@ FUNC __crypto_leLane(data AS List OF Byte, o AS Integer) AS Integer
   MUT lane AS Integer = 0
   MUT i AS Integer = 0
   WHILE i < 8
-    LET b AS Integer = toInt(collections::get(data, o + i))
+    LET b AS Integer = toInteger(collections::get(data, o + i))
     lane = bits::bor(lane, bits::sl(b, i * 8))
     i = i + 1
   END WHILE

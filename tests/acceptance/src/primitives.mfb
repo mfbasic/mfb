@@ -2,7 +2,7 @@ IMPORT errorCode
 
 ' =====================================================================
 ' Full acceptance + safety suite for the primitive types and the eighteen
-' always-in-scope general built-ins (§18.1): len, typeName, toString, toInt,
+' always-in-scope general built-ins (§18.1): len, typeName, toString, toInteger,
 ' toFloat, toFixed, toByte, toMoney, toScalar, isNumeric, isEven/isOdd,
 ' isPositive/isNegative/isZero, isEmpty/isNotEmpty (error builds the Error
 ' record and is exercised across the suite via the trapped conversions).
@@ -52,7 +52,7 @@ TESTING
         MUT b AS Boolean
         MUT s AS String
         expectInteger(i, 0)
-        expectInteger(toInt(by), 0)
+        expectInteger(toInteger(by), 0)
         expectFloat(f, 0.00000000000000000)
         expectFixed(x, 0.0F)
         expectEqual(m, 0.00m)
@@ -91,9 +91,9 @@ TESTING
         expectString(toString(`A`), "A")
         expectString(toString(`😀`), "😀")
       END TCASE
-      TCASE "Float/Fixed/Money default to 2 places; a Byte precision widens"
-        LET p4 AS Byte = 4
-        LET p0 AS Byte = 0
+      TCASE "Float/Fixed/Money default to 2 places; a precision widens"
+        LET p4 AS Integer = 4
+        LET p0 AS Integer = 0
         expectString(toString(3.14159), "3.14")
         expectString(toString(0.0 - 3.14159), "-3.14")
         expectString(toString(3.14159, p4), "3.1416")
@@ -117,42 +117,42 @@ TESTING
     END TGROUP
 
     ' =================================================================
-    ' toInt — from every source, decimal and radix, with errors
+    ' toInteger — from every source, decimal and radix, with errors
     ' =================================================================
-    TGROUP "toInt"
+    TGROUP "toInteger"
       TCASE "from text, base 10"
-        expectInteger(toInt("100"), 100)
-        expectInteger(toInt("-42"), -42)
-        expectInteger(toInt("0"), 0)
+        expectInteger(toInteger("100"), 100)
+        expectInteger(toInteger("-42"), -42)
+        expectInteger(toInteger("0"), 0)
       END TCASE
       TCASE "from text with an explicit radix (2..36)"
-        expectInteger(toInt("ff", 16), 255)
-        expectInteger(toInt("1010", 2), 10)
-        expectInteger(toInt("z", 36), 35)
-        expectInteger(toInt("-10", 16), -16)
-        expectInteger(toInt("755", 8), 493)
+        expectInteger(toInteger("ff", 16), 255)
+        expectInteger(toInteger("1010", 2), 10)
+        expectInteger(toInteger("z", 36), 35)
+        expectInteger(toInteger("-10", 16), -16)
+        expectInteger(toInteger("755", 8), 493)
       END TCASE
       TCASE "from Byte, Float, Fixed, Money, Scalar (truncating toward zero)"
-        expectInteger(toInt(toByte(200)), 200)
-        expectInteger(toInt(2.99), 2)
-        expectInteger(toInt(0.0 - 2.99), -2)
-        expectInteger(toInt(2.75F), 2)
-        expectInteger(toInt(2.99m), 2)
-        expectInteger(toInt(`A`), 65)
+        expectInteger(toInteger(toByte(200)), 200)
+        expectInteger(toInteger(2.99), 2)
+        expectInteger(toInteger(0.0 - 2.99), -2)
+        expectInteger(toInteger(2.75F), 2)
+        expectInteger(toInteger(2.99m), 2)
+        expectInteger(toInteger(`A`), 65)
       END TCASE
       TCASE "malformed text and out-of-range values fail"
-        expectTrap(toInt("abc"), errorCode::ErrInvalidFormat)
-        expectTrap(toInt(""), errorCode::ErrInvalidFormat)
-        expectTrap(toInt("1.5"), errorCode::ErrInvalidFormat)
-        expectTrap(toInt("ff"), errorCode::ErrInvalidFormat)
-        expectTrap(toInt(toFloat("1e20")), errorCode::ErrOverflow)
-        expectNTrap(toInt("123"))
+        expectTrap(toInteger("abc"), errorCode::ErrInvalidFormat)
+        expectTrap(toInteger(""), errorCode::ErrInvalidFormat)
+        expectTrap(toInteger("1.5"), errorCode::ErrInvalidFormat)
+        expectTrap(toInteger("ff"), errorCode::ErrInvalidFormat)
+        expectTrap(toInteger(toFloat("1e20")), errorCode::ErrOverflow)
+        expectNTrap(toInteger("123"))
       END TCASE
       TCASE "a digit outside the radix, or a base outside 2..36, fails"
-        expectTrap(toInt("2", 2), errorCode::ErrInvalidFormat)
-        expectTrap(toInt("10", 1), errorCode::ErrInvalidFormat)
-        expectTrap(toInt("10", 37), errorCode::ErrInvalidFormat)
-        expectNTrap(toInt("zz", 36))
+        expectTrap(toInteger("2", 2), errorCode::ErrInvalidFormat)
+        expectTrap(toInteger("10", 1), errorCode::ErrInvalidFormat)
+        expectTrap(toInteger("10", 37), errorCode::ErrInvalidFormat)
+        expectNTrap(toInteger("zz", 36))
       END TCASE
     END TGROUP
 
@@ -197,11 +197,11 @@ TESTING
     ' =================================================================
     TGROUP "toByte"
       TCASE "from Integer, Money, Scalar"
-        expectInteger(toInt(toByte(200)), 200)
-        expectInteger(toInt(toByte(0)), 0)
-        expectInteger(toInt(toByte(255)), 255)
-        expectInteger(toInt(toByte(2.00m)), 2)
-        expectInteger(toInt(toByte(`A`)), 65)
+        expectInteger(toInteger(toByte(200)), 200)
+        expectInteger(toInteger(toByte(0)), 0)
+        expectInteger(toInteger(toByte(255)), 255)
+        expectInteger(toInteger(toByte(2.00m)), 2)
+        expectInteger(toInteger(toByte(`A`)), 65)
       END TCASE
       TCASE "out-of-range narrowing overflows"
         expectTrap(toByte(300), errorCode::ErrOverflow)
@@ -234,10 +234,10 @@ TESTING
     ' =================================================================
     TGROUP "toScalar"
       TCASE "from a code point, a one-scalar String, and a Byte"
-        expectInteger(toInt(toScalar(65)), 65)
-        expectInteger(toInt(toScalar(128512)), 128512)
-        expectInteger(toInt(toScalar("A")), 65)
-        expectInteger(toInt(toScalar(toByte(66))), 66)
+        expectInteger(toInteger(toScalar(65)), 65)
+        expectInteger(toInteger(toScalar(128512)), 128512)
+        expectInteger(toInteger(toScalar("A")), 65)
+        expectInteger(toInteger(toScalar(toByte(66))), 66)
         expectString(toString(toScalar(65)), "A")
       END TCASE
       TCASE "a surrogate, an out-of-range code point, or a non-single-scalar fails"
@@ -340,7 +340,7 @@ TESTING
     TGROUP "string concatenation"
       TCASE "arithmetic binds tighter than &, and each value renders"
         LET intValue AS Integer = 1
-        LET byteValue AS Byte = 2
+        LET byteValue AS Byte = 2b
         LET floatValue AS Float = 3.5
         LET fixedValue AS Fixed = 4.25
         LET text AS String = "i=" & toString(intValue) & ",b=" & toString(byteValue) & ",f=" & toString(floatValue) & ",x=" & toString(fixedValue) & ",ok=" & toString(TRUE)
@@ -354,7 +354,7 @@ TESTING
     ' =================================================================
     TGROUP "promotion matrix"
       TCASE "Byte left"
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET it AS Integer = 2
         LET fx AS Fixed = 2.0
         LET fl AS Float = 2.0
@@ -367,7 +367,7 @@ TESTING
       END TCASE
       TCASE "Integer left"
         LET it AS Integer = 2
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET fx AS Fixed = 2.0
         LET fl AS Float = 2.0
         expectString(typeName(it + by), "Integer")
@@ -378,7 +378,7 @@ TESTING
       END TCASE
       TCASE "Fixed left"
         LET fx AS Fixed = 2.0
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET it AS Integer = 2
         LET fl AS Float = 2.0
         expectString(typeName(fx + by), "Fixed")
@@ -389,7 +389,7 @@ TESTING
       END TCASE
       TCASE "Float left"
         LET fl AS Float = 2.0
-        LET by AS Byte = 2
+        LET by AS Byte = 2b
         LET it AS Integer = 2
         LET fx AS Fixed = 2.0
         expectString(typeName(fl + by), "Float")

@@ -76,7 +76,7 @@ TESTING
     END TCASE
     TGROUP "conversion"
       TCASE "bad text raises"
-        expectTrap(toInt("x"))
+        expectTrap(toInteger("x"))
       END TCASE
     END TGROUP
   END TGROUP

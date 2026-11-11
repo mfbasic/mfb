@@ -238,3 +238,27 @@ fn stable_leaves_compare_by_constant_or_by_name() {
     assert_eq!(names.len(), 2);
     assert!(names.contains("lo") && names.contains("step"));
 }
+
+/// bug-1281: the fresh spellings do not depend on hash order. The declared
+/// names came from a `HashSet` and took their salts in its iteration order, so
+/// the same loop cloned twice could name `piece$dup1` and `piece$dup2` the other
+/// way round — two `-O3` builds of `examples/money-demo` differed in the
+/// `stackSlots` of `pushLog`. Every clone of the same statements is the same.
+#[test]
+fn a_freshened_clone_is_the_same_every_time() {
+    let ops = every_kind();
+    let census = NameUses::census(&ops);
+    // Which name took which salt shows in the set of fresh spellings.
+    let clone = || {
+        let mut salt = 0;
+        let mut fresh: Vec<String> = declared_names(&freshened_clone(&ops, &census, &mut salt))
+            .into_iter()
+            .collect();
+        fresh.sort();
+        fresh
+    };
+    let first = clone();
+    for _ in 0..32 {
+        assert_eq!(clone(), first, "a clone's fresh names follow hash order");
+    }
+}
