@@ -1,0 +1,25 @@
+' bug-1058: STATE agreement is judged only for an argument that is a resource of the
+' parameter's base type. An Integer given to a `fs::File STATE Cur` parameter is one
+' argument mismatch — directly and through a FUNC value — never a second
+' "carries no STATE"; a bare File given to it is still a STATE mismatch.
+IMPORT io
+IMPORT fs
+
+TYPE Cur
+  n AS Integer
+END TYPE
+
+FUNC wantsCur(x AS fs::File STATE Cur) AS Integer
+  RETURN x.state.n
+END FUNC
+
+FUNC passBare(x AS fs::File) AS Integer
+  RETURN wantsCur(x)
+END FUNC
+
+FUNC main AS Integer
+  LET f = wantsCur
+  io::print(toString(wantsCur(1)))
+  io::print(toString(f(2)))
+  RETURN 0
+END FUNC
