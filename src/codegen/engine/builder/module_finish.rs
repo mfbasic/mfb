@@ -416,6 +416,29 @@ pub(crate) fn lower_relocation_gated_helpers(
         code_functions
             .push(crate::codegen::error::emission::fail_status::lower_fail_status_helper());
     }
+    // bug-838: the call-site location of an error that has none. Ahead of the
+    // re-stamp's and the park's gates: it calls both.
+    let uses_locate_error = code_functions.iter().any(|function| {
+        function
+            .relocations
+            .iter()
+            .any(|relocation| relocation.to == LOCATE_ERROR_SYMBOL)
+    });
+    if uses_locate_error {
+        code_functions.push(
+            crate::codegen::error::emission::fail_status::lower_locate_error_helper(
+                function_symbols,
+                functions,
+                package_return_types,
+                platform_imports,
+                platform,
+                tables.build_mode,
+                globals,
+                string_symbols,
+                type_model.clone(),
+            )?,
+        );
+    }
     // plan-158-A: the call-site re-stamp of a parked helper error. Same gate, and
     // also ahead of the park's: it calls the park.
     let uses_restamp_parked_error = code_functions.iter().any(|function| {

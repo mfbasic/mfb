@@ -1,0 +1,46 @@
+' bug-838: a `LINK` wrapper's failure has no source location of its own (the
+' thunk is native code), so it takes the location of the wrapper call that
+' propagated it. `nanosleep` rejects a negative `tv_nsec` with EINVAL, so
+' `SUCCESS_ON status = 0` fails the call.
+IMPORT io
+
+TYPE Instant
+  seconds     AS Integer
+  nanoseconds AS Integer
+END TYPE
+
+LINK "c" AS libc
+  CSTRUCT TimeSpec AS Instant
+    seconds     CInt64
+    nanoseconds CInt64
+  END CSTRUCT
+
+  FUNC sleepNanos(nanos AS Integer) AS Integer
+    SYMBOL "nanosleep"
+    ABI (req IN TimeSpec, rem CPtr) AS status CInt32
+    CONST rem = NOTHING
+    BIND IN req
+      nanoseconds = nanos
+    END BIND
+    RETURN status
+    SUCCESS_ON status = 0
+  END FUNC
+END LINK
+
+FUNC sleepTwice(nanos AS Integer) AS Integer
+  RETURN libc::sleepNanos(nanos) + libc::sleepNanos(nanos)
+END FUNC
+
+FUNC main AS Integer
+  ' Trapped at the wrapper call itself.
+  LET r = libc::sleepNanos(-1) TRAP(e)
+    io::print("direct " & toString(e.code) & "@" & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char))
+    RECOVER 0
+  END TRAP
+  ' Propagated out of another function: the wrapper call inside it, not this one.
+  LET s = sleepTwice(-1) TRAP(e)
+    io::print("propagated " & toString(e.code) & "@" & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char))
+    RECOVER 0
+  END TRAP
+  RETURN 0
+END FUNC

@@ -455,6 +455,13 @@ name, construct, or match.
   package helper) carries the source location of the failing expression. A
   propagated error keeps the original origin, not the propagation point. An error
   raised inside an imported package carries the package's own source location.
+  An error raised where no source position applies — `ErrStackOverflow`, raised
+  in the entry check before any statement of the callee runs, or a `LINK`
+  wrapper's failure — takes the location of the first call it propagates
+  through: the call that could not complete. Only an unset location (line `0`, or
+  no `ErrorLoc`) is filled in this way; a located error is never re-stamped.
+  [[src/codegen/error/emission/builder_error_emission/locate.rs:emit_locate_call_error]]
+  [[src/codegen/error/emission/builder_error_emission/locate.rs:emit_locate_error_body]]
 - There is no built-in `Option`/`Maybe`. Absence is represented by an
   `error(code, message)`; use semantic error-code constants such as
   `errorCode::ErrNotFound` for not found.

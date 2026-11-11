@@ -1,0 +1,140 @@
+{
+  "project": "native_link_error_source_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Instant",
+      "line": 7,
+      "fields": [
+      { "visibility": null, "name": "seconds", "type": "Integer", "line": 8 },
+      { "visibility": null, "name": "nanoseconds", "type": "Integer", "line": 9 }
+      ]
+    },
+    {
+      "kind": "link",
+      "library": "c",
+      "alias": "libc",
+      "line": 12,
+      "cstructs": [
+      {
+        "kind": "cstruct",
+        "name": "TimeSpec",
+        "mapsTo": "Instant",
+        "line": 13,
+        "fields": [
+        {
+          "name": "seconds",
+          "ctype": "CInt64",
+          "line": 14
+        },
+        {
+          "name": "nanoseconds",
+          "ctype": "CInt64",
+          "line": 15
+        }
+        ]
+      }
+      ],
+      "functions": [
+      {
+        "kind": "linkFunc",
+        "name": "sleepNanos",
+        "symbol": "nanosleep",
+        "returnResource": false,
+        "returnType": "Integer",
+        "returnState": null,
+        "line": 18,
+        "params": [
+        { "name": "nanos", "type": "Integer", "default": null, "line": 18 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "req", "ctype": "TimeSpec", "out": false, "line": 20 },
+          { "name": "rem", "ctype": "CPtr", "out": false, "line": 20 }
+          ],
+          "returnName": "status",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        { "slot": "rem", "value": { "kind": "identifier", "value": "NOTHING" }, "line": 21 }
+        ],
+        "bindIn": [
+        {
+          "kind": "bindIn",
+          "slot": "req",
+          "line": 22,
+          "fields": [
+          {
+            "kind": "bindInField",
+            "name": "nanoseconds",
+            "line": 23,
+            "value": { "kind": "identifier", "value": "nanos" }
+          }
+          ]
+        }
+        ],
+        "bindState": null,
+        "successOn": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "status" }, "right": { "kind": "number", "value": "0" } },
+        "result": { "kind": "identifier", "value": "status" },
+        "free": null
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sleepTwice",
+      "line": 30,
+      "params": [
+      { "name": "nanos", "type": "Integer", "default": null, "line": 30 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "libc.sleepNanos", "arguments": [{ "kind": "identifier", "value": "nanos" }] }, "right": { "kind": "call", "callee": "libc.sleepNanos", "arguments": [{ "kind": "identifier", "value": "nanos" }] } }, "line": 31 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 34,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "r", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 36,
+        "expression": { "kind": "call", "callee": "libc.sleepNanos", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "direct " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": "@" } }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 37 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 38 }
+        ]
+      }, "line": 36 },
+      { "kind": "binding", "mutable": false, "name": "s", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 41,
+        "expression": { "kind": "call", "callee": "sleepTwice", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "propagated " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": "@" } }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 42 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 43 }
+        ]
+      }, "line": 41 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 45 }
+      ]
+    }
+    ]
+  }
+  ]
+}

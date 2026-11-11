@@ -1,0 +1,166 @@
+{
+  "project": "stack_overflow_error_source_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 6 },
+    { "module": "thread", "line": 7 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "down",
+      "line": 9,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 9 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "down", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "1" } }] }, "right": { "kind": "number", "value": "1" } }, "line": 10 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "apply",
+      "line": 13,
+      "params": [
+      { "name": "f", "type": "FUNC(Integer) AS Integer", "default": null, "line": 13 },
+      { "name": "n", "type": "Integer", "default": null, "line": 13 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "f", "arguments": [{ "kind": "identifier", "value": "n" }] }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "viaValue",
+      "line": 17,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 17 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "apply", "arguments": [{ "kind": "identifier", "value": "viaValue" }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "1" } }] }, "right": { "kind": "number", "value": "1" } }, "line": 18 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "located",
+      "line": 21,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 21 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "fail", "error": { "kind": "call", "callee": "error", "arguments": [{ "kind": "number", "value": "77050002" }, { "kind": "string", "value": "located" }] }, "line": 22 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "where",
+      "line": 25,
+      "params": [
+      { "name": "e", "type": "Error", "default": null, "line": 25 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "right": { "kind": "string", "value": "@" } }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }, "line": 26 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "worker",
+      "line": 29,
+      "params": [
+      { "name": "t", "type": "ThreadWorker OF Nothing TO String", "default": null, "line": 29 },
+      { "name": "n", "type": "Integer", "default": null, "line": 29 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "r", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 30,
+        "expression": { "kind": "call", "callee": "down", "arguments": [{ "kind": "identifier", "value": "n" }] },
+        "handler": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "worker " }, "right": { "kind": "call", "callee": "where", "arguments": [{ "kind": "identifier", "value": "e" }] } }, "line": 31 }
+        ]
+      }, "line": 30 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "worker returned " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "r" }] } }, "line": 33 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 36,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 37,
+        "expression": { "kind": "call", "callee": "down", "arguments": [{ "kind": "number", "value": "0" }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "direct " }, "right": { "kind": "call", "callee": "where", "arguments": [{ "kind": "identifier", "value": "e" }] } }] }, "line": 38 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 39 }
+        ]
+      }, "line": 37 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 43,
+        "expression": { "kind": "call", "callee": "viaValue", "arguments": [{ "kind": "number", "value": "0" }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "function value " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": " at a cycle call site " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "OR", "left": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }, "right": { "kind": "number", "value": "14" } }, "right": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }, "right": { "kind": "number", "value": "18" } } }] } }] }, "line": 44 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 45 }
+        ]
+      }, "line": 43 },
+      { "kind": "binding", "mutable": false, "name": "g", "type": null, "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 47 }], "body": { "kind": "call", "callee": "down", "arguments": [{ "kind": "identifier", "value": "n" }] } }, "line": 47 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 48,
+        "expression": { "kind": "call", "callee": "g", "arguments": [{ "kind": "number", "value": "0" }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "lambda " }, "right": { "kind": "call", "callee": "where", "arguments": [{ "kind": "identifier", "value": "e" }] } }] }, "line": 49 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 50 }
+        ]
+      }, "line": 48 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 52,
+        "expression": { "kind": "call", "callee": "located", "arguments": [{ "kind": "number", "value": "0" }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "located " }, "right": { "kind": "call", "callee": "where", "arguments": [{ "kind": "identifier", "value": "e" }] } }] }, "line": 53 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 54 }
+        ]
+      }, "line": 52 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "t", "type": "Thread OF Nothing TO String", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "worker" }, { "kind": "number", "value": "0" }] }, "line": 56 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "t" }] }] }, "line": 57 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 58 }
+      ]
+    }
+    ]
+  }
+  ]
+}

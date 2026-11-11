@@ -541,6 +541,12 @@ impl CodeBuilder<'_> {
         };
         let arg_values =
             self.emit_raw_call_handing_over(&called, args, "call_arg", handover.as_mut())?;
+        // bug-838: a raw result (an inline `TRAP` materializes it) is located here,
+        // before the caller copies the registers; the checked paths below locate in
+        // their error branch.
+        if return_type.is_some() {
+            self.emit_locate_call_error_if_failed()?;
+        }
         let result_type = return_type
             .map(ParameterType::declared)
             .or_else(|| {
@@ -555,6 +561,7 @@ impl CodeBuilder<'_> {
                 let ok_label = self.label("call_ok");
                 self.emit(abi::compare_immediate(RESULT_TAG_REGISTER, RESULT_OK_TAG));
                 self.emit(abi::branch_eq(&ok_label));
+                self.emit_locate_call_error()?;
                 self.emit_call_error_exit()?;
                 self.emit(abi::label(&ok_label));
             }
@@ -570,6 +577,7 @@ impl CodeBuilder<'_> {
             let ok_label = self.label("call_ok");
             self.emit(abi::compare_immediate(RESULT_TAG_REGISTER, RESULT_OK_TAG));
             self.emit(abi::branch_eq(&ok_label));
+            self.emit_locate_call_error()?;
             self.emit_call_error_exit()?;
             self.emit(abi::label(&ok_label));
         }
@@ -639,6 +647,8 @@ impl CodeBuilder<'_> {
         args: &[NirValue],
     ) -> Result<(), String> {
         self.emit_function_value_invoke(callable, args)?;
+        // bug-838: located before the caller copies the raw registers.
+        self.emit_locate_call_error_if_failed()?;
         Ok(())
     }
 
@@ -677,6 +687,7 @@ impl CodeBuilder<'_> {
             let ok_label = builder.label("call_value_ok");
             builder.emit(abi::compare_immediate(RESULT_TAG_REGISTER, RESULT_OK_TAG));
             builder.emit(abi::branch_eq(&ok_label));
+            builder.emit_locate_call_error()?;
             builder.emit_call_error_exit()?;
             builder.emit(abi::label(&ok_label));
             Ok(())

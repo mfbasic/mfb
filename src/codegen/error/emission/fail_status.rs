@@ -205,8 +205,20 @@ pub(crate) fn lower_restamp_parked_error_helper<'a>(
     );
     builder.emit_restamp_parked_error_body()?;
     builder.emit(abi::return_());
+    finish_synthesized_error_helper(
+        builder,
+        "runtime.restampParkedError",
+        RESTAMP_PARKED_ERROR_SYMBOL,
+    )
+}
 
-    // The tail every synthesized error helper shares (`lower_park_error_helper`).
+/// The tail every synthesized error helper shares (`lower_park_error_helper`):
+/// allocate registers, run the helper peepholes, lay out the frame.
+fn finish_synthesized_error_helper(
+    mut builder: CodeBuilder<'_>,
+    name: &str,
+    symbol: &str,
+) -> Result<CodeFunction, String> {
     builder.run_register_allocation()?;
     let mut instructions = builder.instructions;
     let is_x86 = crate::codegen::engine::mir::active_backend()
@@ -226,8 +238,8 @@ pub(crate) fn lower_restamp_parked_error_helper<'a>(
         builder.used_callee_saved,
     );
     Ok(CodeFunction {
-        name: "runtime.restampParkedError".to_string(),
-        symbol: RESTAMP_PARKED_ERROR_SYMBOL.to_string(),
+        name: name.to_string(),
+        symbol: symbol.to_string(),
         params: Vec::new(),
         returns: "Nothing".to_string(),
         frame,
@@ -235,6 +247,39 @@ pub(crate) fn lower_restamp_parked_error_helper<'a>(
         relocations: builder.relocations,
         stack_slots,
     })
+}
+
+/// bug-838: synthesize `_mfb_rt_locate_error`
+/// ([`CodeBuilder::emit_locate_error_body`]): the call-site location of an error
+/// that has none. One function per module, like the re-stamp and the park it
+/// calls.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn lower_locate_error_helper<'a>(
+    function_symbols: &'a HashMap<String, String>,
+    functions: &'a HashMap<String, &'a NirFunction>,
+    package_return_types: &'a HashMap<String, ParameterType>,
+    platform_imports: &'a HashMap<String, String>,
+    platform: &'a dyn CodegenPlatform,
+    build_mode: crate::target::NativeBuildMode,
+    globals: &'a HashMap<String, GlobalValue>,
+    string_symbols: &'a HashMap<String, String>,
+    type_model: TypeModel,
+) -> Result<CodeFunction, String> {
+    let mut builder = CodeBuilder::for_synthetic_function(
+        LOCATE_ERROR_SYMBOL,
+        function_symbols,
+        functions,
+        package_return_types,
+        platform_imports,
+        platform,
+        build_mode,
+        globals,
+        string_symbols,
+        type_model,
+    );
+    builder.emit_locate_error_body()?;
+    builder.emit(abi::return_());
+    finish_synthesized_error_helper(builder, "runtime.locateError", LOCATE_ERROR_SYMBOL)
 }
 
 #[cfg(test)]

@@ -46,6 +46,9 @@ impl CodeBuilder<'_> {
         cleanups: &[(usize, ParameterType)],
         item: Option<(usize, &ParameterType)>,
     ) -> Result<(), String> {
+        // bug-838: the callback's error takes this member call's location if it
+        // has none of its own, before the cleanup spill below copies the registers.
+        self.emit_locate_call_error()?;
         let item = item.filter(|(_, element)| **element == ParameterType::String);
         if !cleanups.is_empty() || item.is_some() {
             let regs = [

@@ -1225,6 +1225,7 @@ impl CodeBuilder<'_> {
     }
 }
 
+mod locate;
 mod raise;
 #[cfg(test)]
 mod tests;

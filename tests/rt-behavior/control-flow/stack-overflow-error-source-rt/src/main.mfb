@@ -1,0 +1,59 @@
+' bug-838: an error raised with no source location of its own takes the location
+' of the call that propagated it. `ErrStackOverflow` is raised in the entry check
+' of the function that could not be entered, before any of its statements runs,
+' so its `source` is the call site that overflowed — never 0:0. An error that has
+' a location keeps it: the `FAIL` below reports its own line, not its caller's.
+IMPORT io
+IMPORT thread
+
+FUNC down(n AS Integer) AS Integer
+  RETURN down(n + 1) + 1
+END FUNC
+
+FUNC apply(f AS FUNC(Integer) AS Integer, n AS Integer) AS Integer
+  RETURN f(n)
+END FUNC
+
+FUNC viaValue(n AS Integer) AS Integer
+  RETURN apply(viaValue, n + 1) + 1
+END FUNC
+
+FUNC located(n AS Integer) AS Integer
+  FAIL error(77050002, "located")
+END FUNC
+
+FUNC where(e AS Error) AS String
+  RETURN toString(e.code) & "@" & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char)
+END FUNC
+
+ISOLATED FUNC worker(t AS ThreadWorker OF Nothing TO String, n AS Integer) AS String
+  LET r = down(n) TRAP(e)
+    RETURN "worker " & where(e)
+  END TRAP
+  RETURN "worker returned " & toString(r)
+END FUNC
+
+FUNC main() AS Integer
+  LET a = down(0) TRAP(e)
+    io::print("direct " & where(e))
+    RECOVER 0
+  END TRAP
+  ' The cycle runs through two call sites (`f(n)` and `apply(viaValue, …)`); which
+  ' entry trips depends on the stack depth, so either line is the right answer.
+  LET b = viaValue(0) TRAP(e)
+    io::print("function value " & toString(e.code) & " at a cycle call site " & toString(e.source.line = 14 OR e.source.line = 18))
+    RECOVER 0
+  END TRAP
+  LET g = LAMBDA(n AS Integer) -> down(n)
+  LET c = g(0) TRAP(e)
+    io::print("lambda " & where(e))
+    RECOVER 0
+  END TRAP
+  LET d = located(0) TRAP(e)
+    io::print("located " & where(e))
+    RECOVER 0
+  END TRAP
+  RES t AS Thread OF Nothing TO String = thread::start(worker, 0)
+  io::print(thread::waitFor(t))
+  RETURN 0
+END FUNC
