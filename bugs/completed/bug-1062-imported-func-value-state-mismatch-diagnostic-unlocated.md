@@ -12,13 +12,13 @@ Changing which imported signatures the source path sees is NOT in scope (the fro
 if the location is not present on the diagnostic at merge time, STOP and report.
 **Deletes:** the ad-hoc `format!` rendering.
 
-Last updated: 2026-10-11
+Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: LOW
 Class: Diagnostics
 
-Status: Open
-Regression Test: (proposed) a syntax fixture with a source dependency expecting the located diagnostic
+Status: Fixed (bug-staging-42, bs42-agent-b)
+Regression Test: tests/syntax/resources/imported-func-value-state-located-invalid (source dependency, `.run` marker so the native build runs the merged gate; golden build.log); unit test `ir::verify::tests::members_captures_unions_and_operators::the_merged_gate_names_the_file_and_line`
 
 `LET j = stpkg::bump`, where the imported `bump` takes `fs::File STATE Cur`, then `j(f)` with a bare `f`, is correctly refused, but the diagnostic carries no location. The same call through a reference to a FUNC of the project is located (`main.mfb:15`, bug-1054's fixture).
 
@@ -75,3 +75,29 @@ END FUNC
 Not traced.
 
 Found during batch 22 (reported by bs22-agent-b, reproduced by the coordinator).
+
+## Fix (bug-staging-42)
+
+The location is on the diagnostic at merge time (measured: the probe above now prints
+`error: src/main.mfb:7: TYPE_STATE_MISMATCH: Argument 1 for `j` …`). `verify::check`
+(`src/ir/verify/mod.rs`) renders the failing diagnostic through
+`Diagnostic::located_message` — `file:line: rule: detail`; `file: rule: detail` for line
+0; the old `rule: detail` only when the diagnostic carries no file — instead of the
+ad-hoc `format!("{}: {}", rule, detail)`, which is deleted. Which imported signatures the
+source path sees (`source_external_signatures`) is unchanged.
+
+Expected golden moves: none. Only three goldens carry a merged-gate line
+(`grep -rhE "^error: [A-Z][A-Z0-9_]+: " tests`): `tests/syntax/security/pkg-02-type-confusion`,
+`pkg-02b-computed-confusion` and `pkg-02c-operator-confusion`. Their crafted package IR
+carries no file, so rebuilding each with this compiler (`mfb build <fixture>` in a /tmp
+copy) prints the same `error: RULE: detail` line as the golden.
+
+One existing test line was corrected (proof per AGENTS.md "Never edit a test to pass"):
+`ir::verify::tests::module_init_thread_start::a_package_callee_is_named_as_its_author_spells_it`
+asserted `detail.starts_with(RULE)` on `check`'s error. (1) Written in cd8173a12e (bug-1155)
+to pin that the module-init thread rule names a package callee `spawner::spawn`; (2) the
+`starts_with` line only pins which rule fired; (3) no other test or spec reads it; (4) it
+pins the unlocated `rule: detail` rendering this bug's cause note names as the defect (the
+test binding carries file `src/main.mfb`, line 0). Only that line changed, to
+`starts_with("src/main.mfb: TYPE_MODULE_INIT_STARTS_THREAD: ")`; the callee-name assertion
+is untouched.
