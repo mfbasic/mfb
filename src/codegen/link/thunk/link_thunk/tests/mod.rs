@@ -677,3 +677,94 @@ fn windows_link_initializer_uses_win32_loader_not_dlopen() {
              GetModuleFileNameA, got calls: {calls:?}"
     );
 }
+
+/// bug-880: the wrapper's MFBASIC parameters arrive by the compiler's own
+/// convention, so a parameter past the eighth comes from the stack tail and is
+/// not limited by any register count. Only the external call's integer-slot count
+/// is (above). Ten parameters feeding ONE `CInt64` slot lower on every backend,
+/// and the ninth and tenth parameters are described as stack-tail parameters.
+#[test]
+fn a_wrapper_takes_parameters_past_the_eighth_from_the_stack_on_every_backend() {
+    let wrapper = IrLinkFunction {
+        alias: "lib".to_string(),
+        name: "ten".to_string(),
+        library: "demo".to_string(),
+        symbol: "demo_ten".to_string(),
+        params: (0..10)
+            .map(|i| (format!("a{i}"), crate::types::ParameterType::Integer))
+            .collect(),
+        return_type: crate::types::ParameterType::parse("Integer"),
+        return_resource: false,
+        return_state_type: None,
+        // One slot, sourced from the LAST parameter: the stack-tail read is what
+        // reaches the C call.
+        abi_slots: vec![IrAbiSlot {
+            name: "a9".to_string(),
+            ctype: crate::types::ParameterType::parse("CInt64"),
+            direction: crate::ir::AbiDirection::In,
+        }],
+        abi_return_name: "return".to_string(),
+        abi_return_ctype: crate::types::ParameterType::parse("CInt64"),
+        consts: vec![],
+        bind_in: vec![],
+        bind_state: None,
+        bind_state_resource: None,
+        success_on: None,
+        result: None,
+        free: None,
+        buffers: vec![],
+        result_length: None,
+    };
+    for backend in [
+        &crate::arch::aarch64::backend::AARCH64_BACKEND as &dyn mir::Backend,
+        &crate::arch::x86_64::backend::X86_64_BACKEND,
+        &crate::arch::x86_64::backend::WIN64_BACKEND,
+        &crate::arch::riscv64::backend::RISCV64_BACKEND,
+    ] {
+        mir::set_backend(backend);
+        let function = lower_link_thunk(
+            &wrapper,
+            &[],
+            &HashMap::new(),
+            TEST_THUNK_CONTEXT,
+            &HashSet::new(),
+            false,
+        )
+        .unwrap_or_else(|err| panic!("ten parameters, one slot must lower: {err}"));
+        let locations: Vec<String> = function
+            .params
+            .iter()
+            .map(|param| format!("{:?}", param.location))
+            .collect();
+        assert!(
+            locations[8].contains("stack0") && locations[9].contains("stack1"),
+            "parameters 9 and 10 are stack-tail parameters: {locations:?}"
+        );
+    }
+    // Ten parameters feeding ten integer slots is refused by the slot rule, by
+    // name — no longer pre-empted by an internal register error.
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let mut ten_slots = wrapper.clone();
+    ten_slots.abi_slots = (0..10)
+        .map(|i| IrAbiSlot {
+            name: format!("a{i}"),
+            ctype: crate::types::ParameterType::parse("CInt64"),
+            direction: crate::ir::AbiDirection::In,
+        })
+        .collect();
+    let err = match lower_link_thunk(
+        &ten_slots,
+        &[],
+        &HashMap::new(),
+        TEST_THUNK_CONTEXT,
+        &HashSet::new(),
+        false,
+    ) {
+        Ok(_) => panic!("ten integer slots exceed AAPCS64's eight argument registers"),
+        Err(err) => err,
+    };
+    assert!(
+        err.contains("integer ABI slots") && !err.contains("stack arguments are not implemented"),
+        "unexpected error: {err}"
+    );
+}

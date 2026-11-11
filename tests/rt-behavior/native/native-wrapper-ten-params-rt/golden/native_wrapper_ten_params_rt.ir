@@ -1,0 +1,109 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "native_wrapper_ten_params_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "public",
+    "name": "Digits",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "d0", "type": "Integer" },
+    { "visibility": null, "line": 14, "name": "d1", "type": "Integer" },
+    { "visibility": null, "line": 15, "name": "d2", "type": "Integer" },
+    { "visibility": null, "line": 16, "name": "d3", "type": "Integer" },
+    { "visibility": null, "line": 17, "name": "d4", "type": "Integer" },
+    { "visibility": null, "line": 18, "name": "d5", "type": "Integer" },
+    { "visibility": null, "line": 19, "name": "d6", "type": "Integer" },
+    { "visibility": null, "line": 20, "name": "d7", "type": "Integer" },
+    { "visibility": null, "line": 21, "name": "d8", "type": "Integer" },
+    { "visibility": null, "line": 22, "name": "d9", "type": "Integer" },
+    { "visibility": null, "line": 23, "name": "nul", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "main",
+    "line": 61,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "eval", "line": 63, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "libc.parseDigits", "args": [{ "kind": "const", "type": "Integer", "value": "49" }, { "kind": "const", "type": "Integer", "value": "50" }, { "kind": "const", "type": "Integer", "value": "51" }, { "kind": "const", "type": "Integer", "value": "52" }, { "kind": "const", "type": "Integer", "value": "53" }, { "kind": "const", "type": "Integer", "value": "54" }, { "kind": "const", "type": "Integer", "value": "55" }, { "kind": "const", "type": "Integer", "value": "56" }, { "kind": "const", "type": "Integer", "value": "57" }, { "kind": "const", "type": "Integer", "value": "48" }] }] }] } },
+    { "op": "eval", "line": 65, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "libc.parseDigits", "args": [{ "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "48" }, { "kind": "const", "type": "Integer", "value": "55" }, { "kind": "const", "type": "Integer", "value": "51" }] }] }] } },
+    { "op": "return", "line": 66, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

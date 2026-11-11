@@ -1,0 +1,67 @@
+' bug-880: a LINK wrapper receives its MFBASIC arguments by the compiler's own
+' calling convention, so a wrapper with more than eight parameters takes the
+' ninth and later ones from the stack. Only the C call's own integer-slot count
+' is limited, and here it is one: the ten parameters fill one struct passed by
+' pointer.
+'
+' The struct is eleven bytes: ten ASCII digits and a zero byte, a C string.
+' `atol` reads it back as a number, so each parameter must land in its own byte,
+' in order: a swapped or dropped argument changes the number.
+IMPORT io
+
+TYPE Digits
+  d0 AS Integer
+  d1 AS Integer
+  d2 AS Integer
+  d3 AS Integer
+  d4 AS Integer
+  d5 AS Integer
+  d6 AS Integer
+  d7 AS Integer
+  d8 AS Integer
+  d9 AS Integer
+  nul AS Integer
+END TYPE
+
+LINK "c" AS libc
+  CSTRUCT DigitString AS Digits
+    d0 CInt8
+    d1 CInt8
+    d2 CInt8
+    d3 CInt8
+    d4 CInt8
+    d5 CInt8
+    d6 CInt8
+    d7 CInt8
+    d8 CInt8
+    d9 CInt8
+    nul CInt8
+  END CSTRUCT
+
+  ' Ten parameters, one ABI slot. `nul` is never bound, so it stays 0.
+  FUNC parseDigits(a AS Integer, b AS Integer, c AS Integer, d AS Integer, e AS Integer, f AS Integer, g AS Integer, h AS Integer, i AS Integer, j AS Integer) AS Integer
+    SYMBOL "atol"
+    ABI (s IN DigitString) AS r CInt64
+    BIND IN s
+      d0 = a
+      d1 = b
+      d2 = c
+      d3 = d
+      d4 = e
+      d5 = f
+      d6 = g
+      d7 = h
+      d8 = i
+      d9 = j
+    END BIND
+    RETURN r
+  END FUNC
+END LINK
+
+FUNC main AS Integer
+  ' ASCII '1'..'9', '0'.
+  io::print(toString(libc::parseDigits(49, 50, 51, 52, 53, 54, 55, 56, 57, 48)))
+  ' The ninth and tenth arguments alone differ: '7', '3'.
+  io::print(toString(libc::parseDigits(48, 48, 48, 48, 48, 48, 48, 48, 55, 51)))
+  RETURN 0
+END FUNC

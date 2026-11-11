@@ -114,7 +114,9 @@ keyword and cannot name a slot.
 A native function may declare at most as many non-floating-point slots as the
 target passes in registers (six on x86-64, eight on AArch64 and riscv64),
 including `OUT` and `CONST` slots; more is a build error, so a binding that builds
-on one target can fail on another.
+on one target can fail on another. The limit counts slots, not the wrapper's own
+parameters: a wrapper may take any number of parameters, for example ten that fill
+one `IN` struct slot.
 
 Values crossing the boundary are checked where a C type is narrower than the
 MFBASIC one. An `Integer` passed to a `CInt32` slot is range-checked and raises

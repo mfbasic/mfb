@@ -262,13 +262,28 @@ pub(super) fn lower_link_thunk(
     } = &scratch;
     let mut instructions = vec![abi::label("entry")];
     let mut relocations = Vec::new();
-    // Save incoming wrapper arguments before any clobbering call.
+    // Save incoming wrapper arguments before any clobbering call. The wrapper is
+    // called by the compiler's own convention (bug-880): arguments 0..8 arrive in
+    // registers and the rest in the caller's stack tail, read through the
+    // incoming-argument base exactly as an ordinary function's prologue does.
     for index in 0..n_params {
-        instructions.push(abi::store_u64(
-            &abi::argument_register(index)?,
-            abi::stack_pointer(),
-            param_base + index * 8,
-        ));
+        if index < abi::REGISTER_ARGUMENT_COUNT {
+            instructions.push(abi::store_u64(
+                &abi::argument_register(index)?,
+                abi::stack_pointer(),
+                param_base + index * 8,
+            ));
+        } else {
+            instructions.push(abi::incoming_stack_arg_load(
+                t0,
+                index - abi::REGISTER_ARGUMENT_COUNT,
+            ));
+            instructions.push(abi::store_u64(
+                t0,
+                abi::stack_pointer(),
+                param_base + index * 8,
+            ));
+        }
     }
 
     // plan-59-B: the closed/moved guard, emitted HERE and nowhere else.
@@ -1316,10 +1331,15 @@ pub(super) fn lower_link_thunk(
                 Ok(CodeParam {
                     name: name.clone(),
                     type_: type_.name().into_owned(),
-                    // The wrapper's incoming MFB argument register, as a role
-                    // token — the thunk body saves from the same bank
-                    // (plan-34-D; ≤8 params, enforced by `argument_register`).
-                    location: abi::argument_register(idx)?.into(),
+                    // The wrapper's incoming MFB argument: a register role token
+                    // for the first eight (the thunk body saves from the same
+                    // bank, plan-34-D), the stack-tail marker beyond them, as for
+                    // an ordinary function's parameters (bug-880).
+                    location: if idx < abi::REGISTER_ARGUMENT_COUNT {
+                        abi::argument_register(idx)?.into()
+                    } else {
+                        Operand::from(format!("stack{}", idx - abi::REGISTER_ARGUMENT_COUNT))
+                    },
                 })
             })
             .collect::<Result<Vec<_>, String>>()?,
