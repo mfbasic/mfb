@@ -132,6 +132,13 @@ boundary (`rules::show_diagnostic`), so no pass's message can name the mangled
 spelling (bug-1040: an argument mismatch on a PRIVATE `len` named `#c2515768f1aa7dc6$len`).
 [[src/internal_name.rs:display_text]] [[src/rules/mod.rs:show_diagnostic]]
 
+A diagnostic names the callee the source wrote, not one a pass rewrote the call
+to. A call lowering rewrote to a builtin's source-companion body (`#http_pump`)
+is named by the builtin that owns that body (`http.pump`) in the verifier's
+STATE-agreement message, and a wrong-arity `collections::` call is never
+rewritten at all (`./mfb spec architecture monomorphization`) (bug-936).
+[[src/ir/verify/compat.rs:builtin_call_target]] [[src/ir/verify/calls.rs:check_argument_state_agreement]]
+
 ## See Also
 
 - `./mfb spec language lexical-structure` — `#` as a reserved, never-accepted character
