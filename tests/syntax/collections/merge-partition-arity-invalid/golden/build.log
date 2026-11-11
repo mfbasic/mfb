@@ -1,0 +1,86 @@
+$ mfb build -ast -ir tests/syntax/collections/merge-partition-arity-invalid
+   9 |   LET m AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1 }
+  10 |   LET xs AS List OF Integer = [1, 2]
+  11 |   LET merged = collections::merge(m, m)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:11 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.merge` has 2 argument(s), expected 3.
+   9 |   LET m AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1 }
+  10 |   LET xs AS List OF Integer = [1, 2]
+  11 |   LET merged = collections::merge(m, m)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:11 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `merged` does not have a known type.
+  10 |   LET xs AS List OF Integer = [1, 2]
+  11 |   LET merged = collections::merge(m, m)
+  12 |   LET parts = collections::partition(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:12 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.partition` has 1 argument(s), expected 2.
+  10 |   LET xs AS List OF Integer = [1, 2]
+  11 |   LET merged = collections::merge(m, m)
+  12 |   LET parts = collections::partition(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:12 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `parts` does not have a known type.
+  11 |   LET merged = collections::merge(m, m)
+  12 |   LET parts = collections::partition(xs)
+  13 |   LET sorted = collections::sortBy(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:13 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.sortBy` has 1 argument(s), expected 2.
+  11 |   LET merged = collections::merge(m, m)
+  12 |   LET parts = collections::partition(xs)
+  13 |   LET sorted = collections::sortBy(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:13 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `sorted` does not have a known type.
+  12 |   LET parts = collections::partition(xs)
+  13 |   LET sorted = collections::sortBy(xs)
+  14 |   LET grouped = collections::groupBy(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:14 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.groupBy` has 1 argument(s), expected 3.
+  12 |   LET parts = collections::partition(xs)
+  13 |   LET sorted = collections::sortBy(xs)
+  14 |   LET grouped = collections::groupBy(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:14 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `grouped` does not have a known type.
+  13 |   LET sorted = collections::sortBy(xs)
+  14 |   LET grouped = collections::groupBy(xs)
+  15 |   LET mapped = collections::mapValues(m)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:15 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.mapValues` has 1 argument(s), expected 2.
+  13 |   LET sorted = collections::sortBy(xs)
+  14 |   LET grouped = collections::groupBy(xs)
+  15 |   LET mapped = collections::mapValues(m)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:15 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `mapped` does not have a known type.
+  14 |   LET grouped = collections::groupBy(xs)
+  15 |   LET mapped = collections::mapValues(m)
+  16 |   LET zipped = collections::zip(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:16 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.zip` has 1 argument(s), expected 2.
+  14 |   LET grouped = collections::groupBy(xs)
+  15 |   LET mapped = collections::mapValues(m)
+  16 |   LET zipped = collections::zip(xs)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:16 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `zipped` does not have a known type.
+  15 |   LET mapped = collections::mapValues(m)
+  16 |   LET zipped = collections::zip(xs)
+  17 |   LET ordered = collections::sort(xs, 1, 2)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:17 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
+               Call to `collections.sort` has 3 argument(s), expected 1.
+  15 |   LET mapped = collections::mapValues(m)
+  16 |   LET zipped = collections::zip(xs)
+  17 |   LET ordered = collections::sort(xs, 1, 2)
+     | ^
+tests/syntax/collections/merge-partition-arity-invalid/src/main.mfb:17 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `ordered` does not have a known type.
+[exit 1]
