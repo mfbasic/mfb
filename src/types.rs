@@ -1019,6 +1019,46 @@ impl ParameterType {
         }
     }
 
+    /// Whether an [`Unknown`](Self::Unknown) appears ANYWHERE in this type — its
+    /// own variant, or a nested element, key, value, payload, argument, state or
+    /// thread plane (`List OF Unknown`, the type of an empty `[]` with no slot to
+    /// type it). Every variant is named: a new composite must decide here.
+    pub(crate) fn has_unknown_part(&self) -> bool {
+        match self {
+            ParameterType::Unknown => true,
+            ParameterType::ListOf(inner)
+            | ParameterType::SetOf(inner)
+            | ParameterType::ResultOf(inner)
+            | ParameterType::Res(inner) => inner.has_unknown_part(),
+            ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
+                key.has_unknown_part() || value.has_unknown_part()
+            }
+            ParameterType::Stateful { base, state } => {
+                base.has_unknown_part() || state.has_unknown_part()
+            }
+            ParameterType::UserOf(_, args) => args.iter().any(ParameterType::has_unknown_part),
+            ParameterType::Func(params, ret, _) => {
+                params.iter().any(ParameterType::has_unknown_part) || ret.has_unknown_part()
+            }
+            ParameterType::ThreadHandle { msg, res, out, .. } => {
+                msg.has_unknown_part() || res.has_unknown_part() || out.has_unknown_part()
+            }
+            ParameterType::AttributeString
+            | ParameterType::Boolean
+            | ParameterType::Byte
+            | ParameterType::Integer
+            | ParameterType::Fixed
+            | ParameterType::Float
+            | ParameterType::Money
+            | ParameterType::Nothing
+            | ParameterType::String
+            | ParameterType::C(_)
+            | ParameterType::Named(_)
+            | ParameterType::Var(_)
+            | ParameterType::Arg(_) => false,
+        }
+    }
+
     /// Whether this type is the nominal named `name`.
     ///
     /// A NOMINAL only: a scalar variant answers `false` even when its rendered
