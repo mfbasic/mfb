@@ -239,6 +239,8 @@ The rule behind the asymmetry is **what the compiler can prove about the STATE t
 
 The asymmetry is thus about **knowledge, not lifetime**. `STATE` agreement holds independently of whether a resource escapes: the check happens wherever a type is named, and the one place no type is named is the one place nothing can be misread. A `thread::transfer` across the thread boundary is checked the same way (the plane names the `STATE`; `TYPE_STATE_MISMATCH` on disagreement, §16). See `./mfb spec architecture escape-analysis`.
 
+At a call, agreement is judged only for an argument that **is** a resource whose base type the parameter's base accepts. An argument of another type (an `Integer` for a `fs::File STATE Cur` parameter) has no STATE to agree or disagree with: it is the argument-mismatch rule's alone (`TYPE_CALL_ARGUMENT_MISMATCH`), directly, through a FUNC value and at a builtin's source-companion body, and is never reported a second time as "carries no STATE" (bug-1058). [[src/ir/verify/calls.rs:state_agreement_applies]]
+
 Because a bare parameter is opaque rather than stateless, an opaque `STATE` may not be **narrowed** to a concrete one: a bare `f AS SfFile` parameter cannot be returned or bound as `RES … AS SfFile STATE FileInfo`, since the compiler knows only that `f` has *some* state and cannot discharge the claim that it is a `FileInfo` (`TYPE_STATE_OPAQUE_NARROWING`). Opacity propagates as opacity; only a producer that knows the type may name it.
 
 The parameter row is what lets a close op accept a resource whatever state its owner attached — `FUNC close(db AS Db)` names no `STATE` and works for every `Db`, precisely because that alias never escapes to re-read `.state` under a new type.
