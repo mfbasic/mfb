@@ -239,6 +239,7 @@ impl Encoder {
             "b.lo" => self.emit_label_branch("b.lo", field(instruction, "target")?.into_owned()),
             "b.hs" => self.emit_label_branch("b.hs", field(instruction, "target")?.into_owned()),
             "b.mi" => self.emit_label_branch("b.mi", field(instruction, "target")?.into_owned()),
+            "b.pl" => self.emit_label_branch("b.pl", field(instruction, "target")?.into_owned()),
             "b.ls" => self.emit_label_branch("b.ls", field(instruction, "target")?.into_owned()),
             "b" => self.emit_label_branch("b", field(instruction, "target")?.into_owned()),
             "cbz" | "cbnz" | "tbz" | "tbnz" => self.emit_zero_or_bit_branch(instruction),
@@ -502,6 +503,7 @@ impl Encoder {
                 "b.lo" => 0x5400_0003 | (branch_imm19(patch.offset, target)? << 5),
                 "b.hs" => 0x5400_0002 | (branch_imm19(patch.offset, target)? << 5),
                 "b.mi" => 0x5400_0004 | (branch_imm19(patch.offset, target)? << 5),
+                "b.pl" => 0x5400_0005 | (branch_imm19(patch.offset, target)? << 5),
                 "b.ls" => 0x5400_0009 | (branch_imm19(patch.offset, target)? << 5),
                 // plan-171-B: the register (and bit) were written at emission.
                 "cbz" | "cbnz" => {

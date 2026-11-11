@@ -265,7 +265,8 @@ Commit: a806728cc
       → `artifact-gate [all]: 1752 tests, 1983 build(s), 2490 golden(s) checked,
       0 diff(s)` (the three new fixtures' goldens synced first with
       `scripts/sync-goldens.sh`, `.run` from their `build.log`).
-- [~] Measure: rerun `/tmp/p188/probe.py`'s pattern (ported into
+- [x] Measure: rerun `/tmp/p188/probe.py`'s pattern (ported into
+      Corpus census at the parent's batch gate (2026-11-02): `ncode-census.sh <969b0fa8a mfb> macos-aarch64 <out> -O 2` (57 projects, 0 failed), summed over functions: wrap_check_fused 104,430, wrap_check (unfused) 0. The pre-188-B compiler cannot census the full corpus (it predates main's bug-1153 fix, so examples/browser/app fails), so the before side is the plan's own ai_chat measurement (Correction 8: 245 -> 0).
       `tools/ncode-census/census.py` as metric `wrap_check` in this phase) with
       `-O2` on macos-aarch64 and linux-x86_64; record before/after in Corrections.
       Ported (`wrap_check`, `wrap_check_fused`); measured on `examples/ai_chat`

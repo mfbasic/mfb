@@ -205,6 +205,14 @@ pub(super) static SHARED_EXITS: AtomicU64 = AtomicU64::new(0);
 /// wrap checks whose compare became the add's own carry, by
 /// `opt2::checkfuse::fuse`.
 pub(super) static CHECKED_OPS_FUSED: AtomicU64 = AtomicU64::new(0);
+/// "Hot/cold splitting" (MIR row, plan-188-C): cold exit blocks moved off a
+/// conditional branch's fall-through path to the function's cold tail, by
+/// `opt2::layout::place_cold_exits`.
+pub(super) static COLD_EXITS_PLACED: AtomicU64 = AtomicU64::new(0);
+/// "Machine block reordering + fall-through inversion" (MIR row,
+/// plan-188-C): `br L1; b L2; L1:` turned into `br' L2; L1:`, by
+/// `opt2::layout::invert_fallthroughs`.
+pub(super) static FALLTHROUGHS_INVERTED: AtomicU64 = AtomicU64::new(0);
 /// "Compare-with-zero branch (cbz/cbnz) formation" (final-stream machine row):
 /// compare-and-branch pairs folded into `cbz`/`cbnz`/`tbz`/`tbnz` and compares
 /// against a register known to hold zero rewritten, by `opt2::cbranch::form`.
@@ -427,6 +435,14 @@ pub(crate) fn count_shared_exits(fired: u64) {
 
 pub(crate) fn count_checked_ops_fused(fired: u64) {
     add(&CHECKED_OPS_FUSED, fired);
+}
+
+pub(crate) fn count_cold_exits_placed(fired: u64) {
+    add(&COLD_EXITS_PLACED, fired);
+}
+
+pub(crate) fn count_fallthroughs_inverted(fired: u64) {
+    add(&FALLTHROUGHS_INVERTED, fired);
 }
 
 pub(crate) fn count_compare_branches(fired: u64) {

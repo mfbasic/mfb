@@ -41,7 +41,10 @@ fn function<'a>(plan: &'a Value, symbol: &str) -> &'a Value {
 }
 
 /// How many deep copies of a flat block `symbol` performs.
-/// `copy_flat_block` allocates once and labels the allocation `flat_copy_alloc_ok`.
+/// `copy_flat_block` ends each copy's byte loop at a `flat_copy_done` label, which
+/// the loop branches to, so it survives every level. (Not `flat_copy_alloc_ok`: from
+/// -O1 on, plan-188-C's fall-through inversion folds the allocation check into one
+/// branch to the raise and drops that label, so counting it reads 0 for every program.)
 fn flat_copies(plan: &Value, symbol: &str) -> usize {
     function(plan, symbol)["instructions"]
         .as_array()
@@ -51,7 +54,7 @@ fn flat_copies(plan: &Value, symbol: &str) -> usize {
             instr["op"].as_str() == Some("label")
                 && instr["name"]
                     .as_str()
-                    .is_some_and(|name| name.starts_with("flat_copy_alloc_ok"))
+                    .is_some_and(|name| name.starts_with("flat_copy_done"))
         })
         .count()
 }

@@ -245,6 +245,13 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   [[src/arch/x86_64/encode/emitter/instruction.rs:encode_instruction]]
   [[src/arch/x86_64/encode/tests/checked_fusion.rs:adds_imm_takes_imm8_or_imm32_and_moves_first_when_dst_differs]]
   [[src/arch/x86_64/select.rs:x86_float_branch]]
+- **`b.pl`** (plan-188-C) is `jns` (short `79 cb`, near `0F 89 cd`), the
+  complement of `b.mi` (`js`); only the Level-1 layout rows produce it, by
+  inverting a `b.mi`. After a float compare it is `jp target; jae target`
+  (≥, = or unordered), like `b.hs`. Every conditional branch the selected
+  stream carries and its `CodeOp::inverse_branch` encode to `jcc` opcodes that
+  differ only in bit 0.
+  [[src/arch/x86_64/encode/tests/checked_fusion.rs:inverse_branches_differ_in_opcode_bit_zero]]
 - **A three-operand `add` is one `lea`** (plan-171-J), at every level: `add d, a,
   b` with `d` neither input encodes `lea d, [a + b]` (REX.W 8D, a SIB byte;
   `rsp` goes to the base, since SIB index 100 means "none"; an `rbp`/`r13` base

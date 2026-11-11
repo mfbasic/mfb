@@ -1,6 +1,6 @@
 # plan-188-C: Block layout — cold exits out of line, fall-through inversion
 
-Last updated: 2026-10-26
+Last updated: 2026-11-02
 Effort: large (3h–1d)
 Depends on: plan-188-B (the `b.hs` op; letter order)
 
@@ -45,8 +45,8 @@ The family's prerequisites are in plan-188-A. In addition:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-188-B complete (`b.hs` exists on every backend) | `ls planning/plan-188-B-* → no matches` (archived) | NOT MET (2026-10-26) |
-| plan-169 complete (Win64 unwind tables describe every epilogue, including the ones this plan moves to the cold tail) — already implied by plan-188-B's plan-171 prerequisite through plan-171-H | `ls planning/plan-169-* → no matches` (archived) | NOT MET (2026-10-26) |
+| plan-188-B complete (`b.hs` exists on every backend) | `ls planning/plan-188-B-* → no matches` (archived) | MET (2026-11-02): 188-B is done but not yet archived — every box ticked, Commit lines filled (`grep -c -- '- \[ \]' planning/plan-188-B-checked-operation-fusion.md` → 0), and `b.hs` is in all three encoders (`grep -n '"b.hs"' src/arch/*/encode/emitter/*.rs src/arch/aarch64/encode/emitter/mod.rs`); the owner's brief records the prerequisite met in this tree (e32b68619) |
+| plan-169 complete (Win64 unwind tables describe every epilogue, including the ones this plan moves to the cold tail) — already implied by plan-188-B's plan-171 prerequisite through plan-171-H | `ls planning/plan-169-* → no matches` (archived) | MET (2026-11-02): `ls planning/plan-169-*` → no matches; `ls planning/completed/plan-169-*` lists A, B, C |
 
 Everything below is written against the world where it holds.
 
@@ -248,26 +248,46 @@ to `L2`; the rewrite sends `¬cond` to `L2` and lets `cond` fall through. Counte
 
 ### Phase 1 — `b.pl`, `inverse_branch`, fall-through inversion
 
-- [ ] `tools/ncode-census/census.py`: metrics `fallthrough_over_jump` (§2.2's
+- [x] `tools/ncode-census/census.py`: metrics `fallthrough_over_jump` (§2.2's
       `br L1; b L2; label L1`, `rv.br` included) and `cold_exit_inline:<class>`
       (§2.2's candidate shape, classified (a)/(b)/(c)/`other` exactly as §4.2), and
-      their README rows. Re-run on the base compiler: the totals equal §2.2's
-      table (macos-aarch64 113,731 and 132,938).
-- [ ] `b.pl` through the tables of §4.1, both encoders, relaxation, the riscv64
+      their README rows. Re-run on the base compiler: ~~the totals equal §2.2's
+      table (macos-aarch64 113,731 and 132,938)~~ — corrected (Correction 4):
+      at the start compiler `e32b68619` (`KEEP=/tmp/188c/keep-base-mac
+      ncode-census.sh … macos-aarch64 /tmp/188c/base-mac.tsv`, 57 projects, 0
+      failed) `fallthrough_over_jump` 92,724, `cold_exit_inline:{a,b,c}` 0
+      (`other` 948), instructions 22,784,935.
+- [x] `b.pl` through the tables of §4.1, both encoders, relaxation, the riscv64
       float arm, `flagslive`, the emulator; `CodeOp::inverse_branch`.
-- [ ] `src/optimizer/opt2/layout.rs` with `invert_fallthroughs`; call it in
+      Also the x86-64 float arm (`jp; jae`, as `b.hs`), `branches::verdict`
+      (N clear) and `ops::invert_rv_cond`; `flagslive` reads through
+      `mir::is_flag_reading_branch`, which gained it. `cargo test --bin mfb --
+      opt2::layout opt2::shared_exit checked_fusion` → `49 passed`.
+- [x] `src/optimizer/opt2/layout.rs` with `invert_fallthroughs`; call it in
       `optimize_mir` after `UCE (MIR)`; catalog row "Machine block reordering +
-      fall-through inversion" (level 1, stage `MIR`); stats counter.
-- [ ] Unit tests (`src/optimizer/opt2/layout/tests/mod.rs`): every invertible op
+      fall-through inversion" (level 1, stage `MIR`); stats counter
+      (`FALLTHROUGHS_INVERTED`).
+- [x] Unit tests (`src/optimizer/opt2/layout/tests/mod.rs`): every invertible op
       and `rv.br` cond inverts; a label between `br` and `b`, or after `b`,
       declines; a non-invertible branch declines; `-O0` untouched. Encoder round
       trips for `b.pl` (AArch64 near/relaxed, x86 short/near); the involution and
-      bit-0 tests of §4.1.
-- [ ] Golden re-baseline, every target (procedure of plan-188-A Phase 1; classify
-      by `census.py --diff` on one fixture per target: the drop in `b` equals the
-      row's `-v` count for it).
-- [ ] `rt_regalloc_levels_agree`: add `tests/rt-behavior/control-flow/control-flow-if`
-      and `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`.
+      bit-0 tests of §4.1 (`aarch64::encode::tests::checked_fusion::
+      inverse_branches_differ_in_condition_bit_zero`, the x86 twin
+      `…_opcode_bit_zero`), plus every complement taking exactly the other
+      outcomes under `branches::verdict`. Same run → `49 passed`.
+- [x] Golden re-baseline, every target (procedure of plan-188-A Phase 1; classify
+      by `census.py --diff` on one fixture per target: ~~the drop in `b` equals the
+      row's `-v` count for it~~ — corrected, Correction 7: the drop in `b`
+      equals the per-flavor inversion count where no later row adds or removes
+      a `b` (riscv64 `byte-identity/strings`: `b` −29, `-v` 58 over the musl and
+      glibc lowerings = 29), and is within the shared-exits row's own branches
+      elsewhere (macos-aarch64 −25 vs 23). Classification is per function, of
+      all 215 flagged fixture/target pairs; done once for both phases.
+- [x] `rt_regalloc_levels_agree`: add `tests/rt-behavior/control-flow/control-flow-if`
+      and `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`
+      (`block_layout_agrees_at_every_level`, -O0..-O3 against each fixture's
+      `build.log` output). `cargo test --release --test rt_regalloc_levels_agree`
+      → `16 passed`.
 
 Acceptance: the shape is gone at `-O1` and outputs agree across levels.
   Check: `cargo test --bin mfb opt2::layout` → pass (est. 2 min);
@@ -279,25 +299,41 @@ Acceptance: the shape is gone at `-O1` and outputs agree across levels.
   helper code the MIR seam never sees — record its total in Corrections)
   (est. 25 min — the corpus build is the only check that sees every producer's
   branches).
-Commit: —
+Commit: 0295f77d1, 0ee1f8402, 46fedf163, 8f72516cb, d6175f1ba (goldens, both phases)
 
 ### Phase 2 — cold exit placement
 
-- [ ] `layout::place_cold_exits` (§4.2), called before `invert_fallthroughs`;
-      catalog row "Hot/cold splitting" (level 1, stage `MIR`); stats counter.
-- [ ] Unit tests: each cold class moves; an `if_else` early return stays; a block
+- [x] `layout::place_cold_exits` (§4.2), called before `invert_fallthroughs`;
+      catalog row "Hot/cold splitting" (level 1, stage `MIR`); stats counter
+      (`COLD_EXITS_PLACED`). `mfb build -O1 -v` of `control-flow-if` →
+      `Hot/cold splitting: 11`.
+- [x] Unit tests: each cold class moves; an `if_else` early return stays; a block
       ending in a branch to a label before `P` stays; a block with a label inside
       stays; two candidates keep their relative order in the tail; the inverted
       branch targets the moved block; `rv.br` flips; label uniqueness against an
-      existing `cold_exit_0`; `-O0` untouched.
-- [ ] `tests/runtime/rt_codegen_forms.rs::cold_exits`: in the `-O1` aarch64 dump
+      existing `cold_exit_0`; `-O0` untouched; also a conditional branch inside
+      the block into the body declines, no pads → the tail is the stream's end,
+      and a stream that falls into `P` is left alone. → in the `49 passed` run.
+- [x] (added) `opt2::shared_exit`: a moved cold exit (a run behind a
+      `cold_exit_N` label) is cold by construction — wholly shared and not
+      fallen into, its label and run go and its branches retarget to the shared
+      copy (`Shape::Relabeled`); partly shared, it branches (Correction 2).
+      Units `a_moved_cold_exit_is_relabeled_onto_the_shared_copy`,
+      `a_partly_shared_cold_exit_branches` → in the `49 passed` run.
+- [x] `tests/runtime/rt_codegen_forms.rs::cold_exits`: in the `-O1` aarch64 dump
       of `tests/rt-behavior/control-flow/control-flow-if`, no `bl
       _mfb_make_error_result` sits between a conditional branch and its target
-      label; at `-O0` the inline shape is present.
-- [ ] rt-error coverage: every `tests/rt-error/**` golden is unchanged
-      (`test-accept.sh` compares their output, which carries code and location).
-- [ ] Golden re-baseline, every target.
-- [ ] Runtime: `bash scripts/test-accept.sh target/release/mfb /tmp/188c-accept`;
+      label; at `-O0` the inline shape is present
+      (`rt_codegen_forms/cold_exits.rs`). `cargo test --release --test
+      rt_codegen_forms` → `28 passed`.
+- [x] rt-error coverage: every `tests/rt-error/**` golden is unchanged
+      (`test-accept.sh` compares their output, which carries code and location):
+      `git diff --stat e32b68619 -- tests/rt-error` → empty; `bash
+      scripts/test-accept.sh <new> /tmp/188c-accept` → `acceptance tests passed
+      (1788 test(s) ran)`; on x86-64 (2227) the `rt-error` group 164 passed.
+- [x] Golden re-baseline, every target — the one re-baseline above (Phase 1),
+      Correction 7.
+- [x] Runtime (Correction 7; the owner's box list replaces 2223): `bash scripts/test-accept.sh target/release/mfb /tmp/188c-accept`;
       `bash scripts/linux-runtime-proof.sh target/release/mfb 2223 linux-aarch64`;
       `… 2227 linux-x86_64`; `… 2229 linux-riscv64`; the rt-error fixtures and
       `control-flow-if` built `-target windows-x86_64` and run on
@@ -305,9 +341,22 @@ Commit: —
       attach-and-backtrace check (box 206, twenty gdb attaches to the `debug 3000
       20000` example; `planning/completed/plan-169-C-win64-encoder-scratch-slots.md`)
       run on an `-O1` build — every backtrace reaches `_main` with exits now in the
-      cold tail.
-- [ ] Benchmark (macOS host): `./benchmark/language/run.sh 10` before/after,
-      `rank.py`; binary sizes of four corpus programs; record in Corrections.
+      cold tail. Done: test-accept 1788 passed; 2226 (linux-aarch64 glibc, full)
+      930 passed + 4 environmental fails the start compiler shares + 1 TLS
+      loopback flake that passes on rerun; 2229 (riscv64 musl, full) 934 passed,
+      `datetime-tz-new-york-rt` failing (no zoneinfo, any compiler); 2232
+      (riscv64 glibc, full) 935 passed, 0 failed; 2227 (x86-64 musl) groups
+      control-flow 43, functions 41, rt-error 164, arithmetic 32 passed, 0
+      failed; Windows 206: all 905 runnable rt-behavior + rt-error fixtures
+      (control-flow-if included), start compiler vs new, 890 byte-identical, 15
+      differing only in thread addresses, the build directory in a path, and
+      two threads' print order; 20 of 20 gdb attaches to `debug 3000 20000`
+      (`--debug -O1`) reach `_main`; a breakpoint inside a moved block
+      (`_mfb_fn_outer+0x2b7`, `cold_exit_1`) unwinds to `_main` under gdb and
+      StackWalk64; `.pdata` exact (`xcheck.py`: 0 bad over 4 `.exe`s).
+- [x] Benchmark (macOS host): ~~`./benchmark/language/run.sh 10` before/after,
+      `rank.py`~~ interleaved A/B (owner's method, Correction 6); binary sizes
+      of four corpus programs; recorded in Correction 6.
 
 Acceptance: no cold exit on a fall-through path at `-O1`; every target prints the
 goldens; Win64 backtraces still unwind.
@@ -318,21 +367,27 @@ goldens; Win64 backtraces still unwind.
   Corrections (est. 25 min); the remote runs → 0 mismatches (est. 25 min aarch64, 60–120 min
   x86-64 emulated, 60 min riscv64, 10 min Windows — each the only execution of
   moved code on its target).
-Commit: —
+Commit: 0ee1f8402, a69798046, 990e6989f, 3e09be721, 9d5cc4506, 85fb47cf6
 
 ### Phase 3 — docs and catalog
 
-- [ ] `mfb spec architecture native` (MIR optimization: the two rows, and that
+- [x] `mfb spec architecture native` (MIR optimization: the two rows, and that
       cold exits follow the body at `-O1`+); `aarch64-instruction-set`,
       `x86_64-instruction-set`, `riscv64-instruction-set`, `mir-instruction-set`
-      (`b.pl`).
-- [ ] `.ai/codegen-invariants.md`: extend the bug-774 entry — the MIR row is the
+      (`b.pl`). New `native` section "MIR block layout". `cargo test --bin mfb
+      spec` → `73 passed`; `mfb spec architecture <topic> | grep -c '\[\['` → 0
+      for all five.
+- [x] `.ai/codegen-invariants.md`: extend the bug-774 entry — the MIR row is the
       general mover; a new cold-continuation label stem must be added to §4.2's
-      list or its exits stay inline.
-- [ ] `planning/optimizations.md`: the four rows' text (this plan's report).
+      list (`layout::COLD_CONTINUATIONS`) or its exits stay inline.
+- [x] `planning/optimizations.md`: the four rows' text (this plan's report) —
+      Hot/cold splitting, Machine block reordering + fall-through inversion and
+      Branch layout (layout half) Imp `Y`; Code layout / block placement `~`
+      (function ordering needs a profile).
 
 Acceptance: `target/release/mfb man optimizations | grep -c -e 'Hot/cold splitting' -e 'fall-through inversion'` → 2 (est. 1 min).
-Commit: —
+Measured: `COLUMNS=400 target/release/mfb man optimizations | grep -c -e 'Hot/cold splitting' -e 'fall-through inversion'` → 2.
+Commit: c5eb5fe33, 990e6989f
 
 ## Validation Plan
 
@@ -343,8 +398,10 @@ Commit: —
 - Runtime proof: Phase 2's five-target runs and the Win64 backtrace check.
 - Doc sync: Phase 3.
 - Final gate (once): `bash scripts/test-fast.sh`; artifact gate `0 diff(s)` after
-  classified regeneration; `test-accept.sh` full; `cargo test --workspace
-  --no-fail-fast` → `EXIT=0` (est. 60–90 min).
+  classified regeneration; `test-accept.sh` full; ~~`cargo test --workspace
+  --no-fail-fast` → `EXIT=0` (est. 60–90 min)~~ — replaced by the owner's gate
+  list (Correction 7: targeted suites, `cargo test --bin mfb`, pool check,
+  five-target runtime).
 
 ## Decisions
 
@@ -356,7 +413,131 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **(2026-11-02) The rows run after selection, so the "riscv64 float arm" of
+   `b.pl` is reached only by a hand-built stream.** `optimize_mir` runs on the
+   *selected* stream (`builder_registers.rs:run_register_allocation`: `select`,
+   then the Opt2 seam), so on riscv64 the rows see `rv.br` (inverted by `cond`)
+   and on x86-64 the float branches are already `x86.j*`. The `b.pl` float arms
+   (riscv64 `flt.d; beq`, x86-64 `jp; jae`) exist so the selectors stay total
+   over the neutral branch set; no lowering emits a neutral `b.pl` before
+   selection. Also: `inverse_branch` covers exactly §4.1's table; `cbz`/`cbnz`/
+   `tbz`/`tbnz` are formed only after allocation (`machine::finish_selected`), so
+   the MIR rows never see them.
+2. **(2026-11-02) Moving call-propagation exits out of line defeated plan-171-H's
+   zero-cost sharing; repaired in `shared_exit`.** First build, `control-flow-if`
+   `_mfb_fn_main` at `-O1`: base (`e32b68619`) `cbnz x0, shared_exit_0` at each of
+   eight call sites (plan-171-H's `SkippedBy` — the inline `ldp; ret` skipped by
+   the test); new, `cbnz x0, cold_exit_N` to eight separate `cold_exit_N: ldp;
+   ret` copies in the tail, because a run behind a label is neither skipped by a
+   test in front of it nor next to a call, so `exit_shape` kept every copy
+   (dump instructions 5,243 → 5,263, `census.py` over the two `-ncode` dumps).
+   Fix: `exit_shape` treats a run behind a `cold_exit_` label as cold — wholly
+   shared and entered only by branches (an unconditional terminator before the
+   label), the label and run are dropped and every branch to the label is
+   retargeted to the shared copy (`Shape::Relabeled`, the same zero-cost form as
+   the inverted test); partly shared, `Shape::Branch`. After: 5,239 (< base), all
+   eight sites `cbnz x0, shared_exit_2`.
+3. **(2026-11-02) §4.2 strengthened: no branch inside a moved block may land
+   before `P`, and the instruction before `P` must be an unconditional
+   terminator.** §4.2 checked only the block's last instruction; a conditional
+   branch inside the run to a body label would become a backward branch out of
+   line (bug-774's rule (2) applies to every exit, not just the last). And if
+   the stream before `P` could fall through, a block inserted at `P` would be
+   fallen into; the row then declines the whole function. Both pinned by units.
+4. **(2026-11-02) §2.2's final-stream census no longer sees cold exits; the
+   row's reach is its `-v` count.** §2.2 was measured at `d58b5397a`, before
+   plan-171-H. At the start compiler `e32b68619` the shared-exits row has already
+   rewritten every raise block into `b shared_exit_N` and every skipped
+   propagation exit into an inverted test, so the final dumps carry 0
+   `cold_exit_inline:{a,b,c}` shapes (`/tmp/188c/base-mac.tsv`; `other` 948 —
+   a function's stack-limit `b.lt stack_overflow` over a label-free body, and
+   early `RETURN`s), and `fallthrough_over_jump` is 92,724, not 113,731 (corpus
+   and compiler both moved). The MIR row still sees the shapes (it runs before
+   allocation and before shared exits): `mfb build -O1 -v examples/brogue` →
+   `Hot/cold splitting: 1094`, `Machine block reordering + fall-through
+   inversion: 1279`, `Shared function exits: 3444`. Phase 2's census check is
+   therefore trivially met (0 before, 0 after); the instruments that show the
+   row working are `-v`, `rt_codegen_forms::cold_exits` (which reads the `-O0`
+   inline shape the row removes) and the instruction totals below.
+5. **(2026-11-02) The fall-through inversion also runs post-frame.** The first
+   corpus census after the MIR row (`/tmp/188c/new-mac.tsv`) left
+   `fallthrough_over_jump` 5,209, 110 of them in each copy of
+   `_mfb_ifn_canvas_sceneOffsets` (a select diamond whose arm was a coalesced
+   `mov d1, d1` that allocation deleted: `b.mi a; b done; a:`), plus the hand-
+   built runtime helpers. `invert_fallthroughs` now also runs last in
+   `machine::finish` (compiled functions and vreg helpers; it declines a `b`
+   whose destination is not a label of the function, and a `b` carrying an
+   unwind annotation). Final census (`/tmp/188c/new2-mac.tsv`, 57 projects, 0
+   failed): `fallthrough_over_jump` 92,724 → 258, none in a `_mfb_fn_*`/
+   `_mfb_ifn_*` function (`census.py --top fallthrough_over_jump 100000 <dumps>
+   | grep -cE '_mfb_(fn|ifn)_'` → 0); the 258 are hand-written bodies the hooks
+   never see (`_mfb_macapp_*` 200, `_main` 58). Instructions 22,784,935 →
+   22,547,799 (−1.04 %), `op:b` 824,469 → 716,821, `op:b.hs` 0 → 67,642,
+   `op:b.pl` 0 → 805.
+6. **(2026-11-02) Benchmark and size.** Interleaved A/B on the shared M2
+   host (`/tmp/188c-bench/ab.sh 3`: base `e32b68619` and new, alternating, 3
+   rounds × `benchmark.out --run 10` of the `-O1` language benchmark built by
+   `/tmp/188c-bench/regr.sh`; row min-of-mins, `/tmp/188c-bench/cmp.py`; load
+   average 20–37 at round starts, `/tmp/188c-bench/ab/load.txt`). Final
+   compiler (`8f72516cb`): **geomean new/base 0.9957 over 470 rows**; the
+   first build (`a69798046`, no post-frame inversion) measured 0.9851 — the two
+   differ in which rows land on a slow alignment, not in what they compute.
+   Rows > 10 % slower, each explained:
+   - `list (State-Dynamic) contains` 0.330 → 0.463, `list (Dynamic) find`
+     0.665 → 0.895, `list (Record-Dynamic) find` 0.665 → 0.868: placement. The
+     hot loops (`list_find_item_loop`…`found`, 45 instructions; `contains_loop`,
+     32) are the same instruction text in both binaries (`-ncode`, label numbers
+     masked, `/tmp/188c/looptext.py`). Padding proof (`/tmp/188c/padf`: the
+     row's exact loop, K never-taken `IF`s in a function ahead of it, K = 0..7,
+     both compilers): 0.665 or 0.892 ms by K alone, the same K giving the same
+     time under both compilers (`/tmp/188c/padf/sweep.txt`) — plan-171-D
+     Correction 12's two modes.
+   - `bits bswap64` 0.191 → 0.238: placement. Loop text identical; padding
+     proof over the bits loops (`/tmp/188c/pad`: `sr`, `rr64`, `bswap16`
+     loops, K = 0..15, both compilers): each loop runs 0.199 or 0.245 ms by K
+     alone, identically under both compilers (`/tmp/188c/pad/sweep.txt`). In the
+     first A/B the slow bits rows were `bswap16`, `rr64` and `sr` instead —
+     the same two modes, moved by an unrelated code-size change.
+   - `list (Fixed|State-Fixed|Record-Fixed) findLastIndex` +11–14 %: placement
+     — the timed loop's instructions are identical but for a dropped label
+     (`call_ok`), and plan-171-H Correction 11 measured the same rows moving
+     ±20 % with placement alone.
+   Size (`size -m … | __text`, base → new, `-O1`): brogue 1,941,388 →
+   1,936,180 (−0.27 %), hangman 174,224 → 174,196, life 308,084 → 307,916,
+   the benchmark 11,894,920 → 11,831,408 (−0.53 %).
+7. **(2026-11-02) Goldens, gates and runtime — one batch at the end (owner
+   directive).** Start compiler `e32b68619` (`/tmp/opts-188c-base`):
+   `artifact-gate.sh <base> all` → `1753 tests, 1984 build(s), 2490 golden(s)
+   checked, 0 diff(s)`. New: 217 diffs (208 `.ncodesum`, 7 `.ncode`, 2
+   `.mir`, 215 fixture/target pairs). Each pair built by both compilers and
+   classified per function (`/tmp/188c-tools/pair.sh`, `fnclass.py`): 8,034
+   identical; 6,484 layout-only — the same instruction multiset once labels
+   are dropped, branch targets masked, each conditional branch named by its
+   complement pair, and `b` counted apart (16,780 `b` removed); 3,470 other,
+   whose op deltas are only epilogue copies and raise/cleanup tails the
+   shared-exits row now shares more or less of, combine forms the new order
+   exposes (`csinc` from an increment triangle, x86 `add_mem`), and fewer
+   reloads. The two `.mir` diffs are the post-frame inversion of hand-written
+   arena helpers' `br_cc …; b` pairs. `regen-native-goldens.sh <new> <the 50
+   fixtures>` → 236 rewritten, 0 failures; the gate again → `2490 golden(s)
+   checked, 0 diff(s)`. Unit tests that read a lowering route's label at `-O1`
+   (`transform_call_ok`, `default_union_alloc_ok`, fib's `call_ok`) lost it to
+   block merging once the success test is inverted to the moved exit; they now
+   read the `-O0` stream (testutil's documented tool) or locate by the failure
+   test — 4-point proofs in `3e09be721`, `9d5cc4506`. Gates: `bash
+   scripts/test-fast.sh` → ok (fmt, check, build, skips, tests 6,544 passed);
+   `cargo test --bin mfb` → 6,561 passed, 0 failed, 5 ignored; `cargo test
+   --release` of `rt_codegen_forms` (28), `rt_regalloc_levels_agree` (16),
+   `rt_entry_error_location` (8), `codegen_helper_scratch_release` (12),
+   `codegen_return_interior_temp_drop` (5), `cli_win_app_term_fidelity` (11),
+   `codegen_win64_*` (3+2+1+3+1), `cli_dbg` (21), `rt_debug_arena` (8),
+   `rt_debug_soak` (49), `rt_debug_report` (9), `rt_debug_report_exit_time`
+   (3), `rt_stack_exhaustion` (7), `rt_inline_trap_{nested_call,
+   raising_operator,union_bind}` (20/21/6), `file_size_budget` (35) — all ok;
+   `bash tools/x86-pool-check/run.sh` → `599052 runs, 0 wrong`; `bash
+   scripts/test-accept.sh <new> /tmp/188c-accept` → 1788 passed. Validation's
+   `cargo test --workspace` is replaced by this list (owner directive: never the
+   workspace run in this batch).
 
 ## Summary
 

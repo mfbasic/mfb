@@ -44,6 +44,8 @@
 //!
 //! plan-188-B — checked-operation fusion: `rt_codegen_forms/checked_op_fusion.rs`.
 //!
+//! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
+//!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
 //! prints the same as at `-O0`, where both symbols remain.
@@ -55,6 +57,8 @@ use serde_json::Value;
 
 #[path = "rt_codegen_forms/checked_op_fusion.rs"]
 mod checked_op_fusion;
+#[path = "rt_codegen_forms/cold_exits.rs"]
+mod cold_exits;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 
@@ -1138,14 +1142,17 @@ fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
         let base = &ops[test + 1..label_at("if_else_").expect("the else label")];
         assert_eq!(base.last(), Some(&"ret"), "{target}: base case {base:?}");
         assert!(!base.contains(&"b"), "{target}: base case {base:?}");
-        // The last return: from the second call's `call_ok` label to the next.
+        // The last return: from the second call's failure test to the next
+        // label. (Not from its `call_ok` label: since plan-188-C the success
+        // test is inverted to the moved error exit, the label has no
+        // reference, and block merging drops it.)
         let last = instructions
             .iter()
             .rposition(|i| {
-                field(i, "op") == Some("label")
-                    && field(i, "name").is_some_and(|name| name.starts_with("call_ok_"))
+                field(i, "op") != Some("b")
+                    && field(i, "target").is_some_and(|t| t.starts_with("shared_exit_"))
             })
-            .expect("the second call's label");
+            .expect("the second call's failure test");
         let next = (last + 1..ops.len())
             .find(|&k| ops[k] == "label")
             .expect("a later label");

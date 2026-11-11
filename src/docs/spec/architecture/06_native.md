@@ -210,6 +210,34 @@ The code generator also adds:
 
 `mfb build --ncode` writes `<project>.ncode`.
 
+### MIR block layout
+
+The last rows of the MIR seam (`optimize_mir`, between instruction selection
+and register allocation) place blocks; at `-O0` neither runs. At `-O1` and
+above, the row "Hot/cold splitting" moves every *cold exit* off a conditional
+branch's fall-through path. A cold exit is the label-free run between a
+conditional branch and the label it targets that ends in `ret` or in a branch
+to an error-return pad, and that calls an error constructor
+(`_mfb_make_error_result`, `_mfb_rt_park_error`, `_mfb_build_error_loc`), ends
+at a pad, or skips to a fallible call's success continuation (`call_ok_N`,
+`call_value_ok_N`, `transform_call_ok_N`, `reduce_call_ok_N`,
+`trap_route_error_N`). It moves, in stream order, behind a fresh
+`cold_exit_N` label to the function's cold tail — after the body and the
+builders' own out-of-line raise blocks, ahead of the error-return pads — and
+the branch becomes its exact complement aimed at it, so the passing path falls
+straight through. A block that branches anywhere before the tail stays where
+it is: moved, that branch would point backwards, which the live-range analyses
+would read as a loop. A user's early `RETURN` inside an `IF` is not cold and
+stays. Then the row "Machine block reordering + fall-through inversion"
+rewrites `br L1; b L2; L1:` into `br' L2; L1:`. Complements come from
+`CodeOp::inverse_branch` (AArch64 condition pairs differing in bit 0, x86-64
+`jcc` pairs likewise, `b.pl` the complement of `b.mi`) and, for riscv64's
+`rv.br`, from its `cond` (`eq`/`ne`, `lt`/`ge`, `ltu`/`geu`). Neither row
+changes what any instruction computes; output, error codes and error
+locations are the same at every level.
+[[src/optimizer/opt2/layout.rs:place_cold_exits]]
+[[src/optimizer/opt2/layout.rs:invert_fallthroughs]] [[src/arch/ops.rs:CodeOp]]
+
 ### Register Allocation
 
 Lowerings do not name physical temporary registers directly. `allocate_register`

@@ -6,10 +6,9 @@
 //! captures — is evaluated inside the `transform` loop, so a record update costs no
 //! per-element allocation. Anything else is CALLED, element by element.
 //!
-//! The two shapes differ in exactly one emitted thing: the call path ends in a
-//! `transform_call_ok` label (the success branch after the callback returns) and the
-//! inline path never emits one. Whether a callback is inlined is therefore a count of
-//! labels, and the table below states, case by case, which side of the line each
+//! The two shapes differ in exactly one emitted thing: the call path calls the
+//! callback through its code pointer (an indirect `blr`) and the inline path never
+//! does. Whether a callback is inlined is therefore a count of indirect calls, and the table below states, case by case, which side of the line each
 //! callback falls on — including every refusal of `inline_record_callback` and of
 //! the expression rewrite, because a refusal that accepted a callback it must not
 //! evaluate inline would skip a call that can fail, allocate, or read a `String`.
@@ -152,18 +151,26 @@ fn program(declarations: &str, callback: &str) -> String {
     )
 }
 
-/// `(transform loops, transform loops that call the callback)` in `main`.
+/// `(transform loops, indirect calls)` in `main`: the call path calls the
+/// callback through its code pointer (`blr`), and nothing else in `main` makes an
+/// indirect call. (Not the `transform_call_ok` label: at `-O1` the Hot/cold
+/// splitting row inverts the call's success test to the moved error exit and
+/// block merging drops the unreferenced label, plan-188-C. Not `-O0` either:
+/// whether a callback inlines depends on the default level's folding.)
 fn loops(source: &str, target: CodeTarget) -> (usize, usize) {
     let plan = code_for_src_cached(source, target, Console);
     let main = crate::testutil::code_function(plan, "main");
     let labels = Stream::of(main).labels();
-    let count = |prefix: &str| {
-        labels
-            .iter()
-            .filter(|(_, name)| name.starts_with(prefix))
-            .count()
-    };
-    (count("transform_call_loop"), count("transform_call_ok"))
+    let loops = labels
+        .iter()
+        .filter(|(_, name)| name.starts_with("transform_call_loop"))
+        .count();
+    let calls = main
+        .instructions
+        .iter()
+        .filter(|instruction| instruction.op == crate::arch::ops::CodeOp::BranchLinkRegister)
+        .count();
+    (loops, calls)
 }
 
 /// Each callback is evaluated inline exactly when the table says.
@@ -178,7 +185,7 @@ fn a_record_update_callback_is_inlined_only_when_it_is_safe_to() {
         assert_eq!(
             called == 0,
             *inline,
-            "{label}: `{callback}` must be {} (the call-path success label appeared \
+            "{label}: `{callback}` must be {} (the indirect callback call appeared \
              {called} time(s))",
             if *inline {
                 "evaluated inline, with no call"
@@ -209,7 +216,11 @@ FUNC main() AS Integer
   RETURN len(ys)
 END FUNC
 ";
-    let plan = code_for_src_cached(source, CodeTarget::LinuxX86_64, Console);
+    // The route's label, so the stream as lowered (`-O0`): at `-O1` the
+    // Hot/cold splitting row inverts the success test to the moved error exit
+    // and block merging drops the now-unreferenced `transform_call_ok_N`
+    // (plan-188-C); the call is still there.
+    let plan = crate::testutil::code_for_src_lowered(source, CodeTarget::LinuxX86_64, Console);
     let apply = crate::testutil::code_function(plan, "apply");
     let labels = Stream::of(apply).labels();
     assert!(

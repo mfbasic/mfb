@@ -160,7 +160,7 @@ mir_ops!(
         // spill code may sit between the two (`select_riscv64` refuses it).
         Cset, Csel,
         BranchEq, BranchNe, BranchGe, BranchLt, BranchGt, BranchLe, BranchVc, BranchVs, BranchHi,
-        BranchLo, BranchMi, BranchLs, Branch, BranchSelf, Ret,
+        BranchLo, BranchMi, BranchPl, BranchLs, Branch, BranchSelf, Ret,
         // plan-171-F: the multiway branch (a `MATCH` jump table), one op on
         // every backend; each encoder expands it with its table inline.
         BrTable,
@@ -520,6 +520,7 @@ pub(crate) fn is_flag_reading_branch(op: CodeOp) -> bool {
             | CodeOp::BranchLo
             | CodeOp::BranchHs
             | CodeOp::BranchMi
+            | CodeOp::BranchPl
             | CodeOp::BranchLs
     )
 }

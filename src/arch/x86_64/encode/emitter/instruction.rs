@@ -528,6 +528,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         "b.vs" => jmp_label(instruction, JccKind::Jo),
         "b.vc" => jmp_label(instruction, JccKind::Jno),
         "b.mi" => jmp_label(instruction, JccKind::Js),
+        "b.pl" => jmp_label(instruction, JccKind::Jns),
         "b.ls" => jmp_label(instruction, JccKind::Jbe),
         // x86-only float-compare branches (plan-00-H): `select_x86` rewrites the
         // branch after a float `ucomisd` into these (CF/ZF/PF semantics).

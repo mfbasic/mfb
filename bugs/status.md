@@ -221,7 +221,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1151   | LOW      | every `bits` benchmark row reads ~23 % slower after plans 171-E..G / 188-A/D in an interleaved A/B at host load 31–50; re-measure on a quiet host, fix or prove placement |
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
 | [ ]  | 1301   | LOW      | opt2 cannot fold a branch on a `Boolean` immediate (`constant_folding::fold_one` admits only Integer immediates); split from bug-1110, whose `FOR` no longer needs it |
 | [ ]  | 1302   | LOW      | 67 runtime fixtures write under the tree-relative `target/` and fail `test-accept` in a fresh worktree with no `target/` (7-703-0001) |

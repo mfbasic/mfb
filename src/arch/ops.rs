@@ -108,6 +108,10 @@ pub(crate) enum CodeOp {
     /// less-than sets N and every other ordered relation (and an unordered NaN)
     /// clears it, so this is the IEEE float `<` (unordered ⇒ false; plan-17).
     BranchMi,
+    /// plan-188-C: `b.pl` — branch if N is clear, the exact complement of
+    /// `b.mi` (AArch64 `PL`, x86-64 `jns`). Produced only by the Level-1
+    /// layout rows (`opt2::layout`), which invert a `b.mi`.
+    BranchPl,
     /// `b.ls` — branch if C clear or Z set. After `fcmp` an ordered less-than
     /// (C=0) or equal (Z=1) takes it while greater and unordered (C=1, Z=0) do
     /// not, so this is the IEEE float `<=` (unordered ⇒ false; plan-17).
@@ -384,6 +388,20 @@ pub(crate) enum CodeOp {
     RvVop,
 }
 
+/// plan-188-C: the `rv.br` condition taken exactly when `cond` is not
+/// (`eq`/`ne`, `lt`/`ge`, `ltu`/`geu`); `None` for any other spelling.
+pub(crate) fn invert_rv_cond(cond: &str) -> Option<&'static str> {
+    Some(match cond {
+        "eq" => "ne",
+        "ne" => "eq",
+        "lt" => "ge",
+        "ge" => "lt",
+        "ltu" => "geu",
+        "geu" => "ltu",
+        _ => return None,
+    })
+}
+
 impl CodeOp {
     pub(crate) fn mnemonic(self) -> &'static str {
         match self {
@@ -443,6 +461,7 @@ impl CodeOp {
             CodeOp::BranchLo => "b.lo",
             CodeOp::BranchHs => "b.hs",
             CodeOp::BranchMi => "b.mi",
+            CodeOp::BranchPl => "b.pl",
             CodeOp::BranchLs => "b.ls",
             CodeOp::X86Jae => "x86.jae",
             CodeOp::X86Jp => "x86.jp",
@@ -591,6 +610,41 @@ impl CodeOp {
         }
     }
 
+    /// plan-188-C: the conditional branch taken exactly when this one is not,
+    /// for every flag state (an unordered `fcmp` included): AArch64 condition
+    /// pairs differ only in bit 0 of their code, x86-64 `jcc` pairs only in bit 0
+    /// of their opcode. `None` for every other op — `rv.br` inverts by its
+    /// `cond` field ([`invert_rv_cond`]), and `cbz`/`tbz` and friends are formed
+    /// only after the layout rows run.
+    pub(crate) fn inverse_branch(self) -> Option<CodeOp> {
+        use CodeOp::*;
+        Some(match self {
+            BranchEq => BranchNe,
+            BranchNe => BranchEq,
+            BranchGe => BranchLt,
+            BranchLt => BranchGe,
+            BranchGt => BranchLe,
+            BranchLe => BranchGt,
+            BranchVc => BranchVs,
+            BranchVs => BranchVc,
+            BranchHi => BranchLs,
+            BranchLs => BranchHi,
+            BranchLo => BranchHs,
+            BranchHs => BranchLo,
+            BranchMi => BranchPl,
+            BranchPl => BranchMi,
+            X86Jae => X86Jb,
+            X86Jb => X86Jae,
+            X86Ja => X86Jbe,
+            X86Jbe => X86Ja,
+            X86Je => X86Jne,
+            X86Jne => X86Je,
+            X86Jp => X86Jnp,
+            X86Jnp => X86Jp,
+            _ => return None,
+        })
+    }
+
     pub(crate) fn from_mnemonic(op: &str) -> Result<Self, String> {
         match op {
             "label" => Ok(CodeOp::Label),
@@ -649,6 +703,7 @@ impl CodeOp {
             "b.lo" => Ok(CodeOp::BranchLo),
             "b.hs" => Ok(CodeOp::BranchHs),
             "b.mi" => Ok(CodeOp::BranchMi),
+            "b.pl" => Ok(CodeOp::BranchPl),
             "b.ls" => Ok(CodeOp::BranchLs),
             "x86.jae" => Ok(CodeOp::X86Jae),
             "x86.jp" => Ok(CodeOp::X86Jp),
@@ -989,6 +1044,7 @@ mod tests {
             CodeOp::BranchLo,
             CodeOp::BranchHs,
             CodeOp::BranchMi,
+            CodeOp::BranchPl,
             CodeOp::BranchLs,
             CodeOp::X86Jae,
             CodeOp::X86Jp,

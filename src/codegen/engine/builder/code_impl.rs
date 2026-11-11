@@ -183,6 +183,7 @@ impl CodeInstruction {
             | CodeOp::BranchLo
             | CodeOp::BranchHs
             | CodeOp::BranchMi
+            | CodeOp::BranchPl
             | CodeOp::BranchLs
             | CodeOp::X86Jae
             | CodeOp::X86Jp

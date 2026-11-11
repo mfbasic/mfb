@@ -148,6 +148,7 @@ single form — to a short deterministic sequence. The single-instruction cases:
 | `sxtw` | `addiw rd,rs,0` (`sext.w`) | sign-extend low 32 bits |
 | `msub` | `mul; sub` | `dst = minuend − lhs*rhs` |
 | `add_imm` `sub_imm` | `addi` (or `li; add`/`sub`) | wide immediates stage through `t0` |
+| `b.pl` | after `fcmp`: `flt.d t1, a, b; beq t1, zero` | the complement of `b.mi`; an integer `b.pl`, like an integer `b.mi`, has no producer. The layout rows invert an `rv.br` by its `cond` instead (plan-188-C) [[src/arch/riscv64/select.rs:float_branch]] |
 | `adds_imm` | — | refused: RV64GC has no flags, so the checked-operation fusion row that produces it does not run here (`Backend::carry_set_branch` is `None`; plan-188-B) [[src/arch/riscv64/encode/emitter.rs:emit_instruction]] |
 | `and_imm` `orr_imm` `eor_imm` | `andi` `ori` `xori` | 12-bit signed immediate, sign-extended; any other value is refused, never staged through `t0` — producers ask `Backend::logical_immediate_encodable` first (plan-171-C) [[src/arch/riscv64/encode/emitter.rs:emit_logical_immediate]] |
 | `add_sp` `sub_sp` | `addi sp,sp,±imm` | stack adjust |

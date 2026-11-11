@@ -330,6 +330,10 @@ impl<'a> Machine<'a> {
             "ls" => l <= r,
             "hi" => l > r,
             "hs" => l >= r,
+            // N of the last compare: the sign of the wrapped difference
+            // (`b.mi`), and its complement `b.pl` (plan-188-C).
+            "mi" => (l.wrapping_sub(r) as i64) < 0,
+            "pl" => (l.wrapping_sub(r) as i64) >= 0,
             other => panic!("{symbol}: unknown condition {other}"),
         }
     }

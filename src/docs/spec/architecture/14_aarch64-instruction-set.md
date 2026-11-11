@@ -120,6 +120,7 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `BranchLo` | `b.lo` | `target` | `0x54000003` | cond=`3` (unsigned <) |
 | `BranchHs` | `b.hs` | `target` | `0x54000002` | cond=`2` (C set: unsigned >= after a compare, carry after `adds`; plan-188-B) |
 | `BranchMi` | `b.mi` | `target` | `0x54000004` | cond=`4` (N set; IEEE float `<`) |
+| `BranchPl` | `b.pl` | `target` | `0x54000005` | cond=`5` (N clear; the complement of `b.mi`, produced only by the Level-1 layout rows; plan-188-C) |
 | `BranchLs` | `b.ls` | `target` | `0x54000009` | cond=`9` (C clear or Z set; IEEE float `<=`) |
 | `Cbz` | `cbz` | `register`,`target` | `0xB4000000` | branch if `Xt` is zero; `imm19<<5`; label-patched (plan-171-B) |
 | `Cbnz` | `cbnz` | `register`,`target` | `0xB5000000` | branch if `Xt` is not zero |

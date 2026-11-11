@@ -41,6 +41,10 @@
 //! `tests/rt-behavior/collections/append-growth-levels` and the rt-error twin
 //! `tests/rt-error/general/checked-size-add-wrap-rt`: from -O2 their size checks
 //! are the add's carry, and every level prints (or raises) the same.
+//!
+//! plan-188-C adds `tests/rt-behavior/control-flow/control-flow-if` and
+//! `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`: from -O1 their
+//! cold exits sit in the function's tail and their branches are inverted.
 
 #![cfg(unix)]
 
@@ -792,6 +796,51 @@ fn checked_size_adds_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-188-B: the wrap must raise 7-705-0002 at 15:22; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-188-C: block layout fires from -O1 — branches around a lone jump
+/// invert and cold exits move to the function's tail. These two programs
+/// (an `IF` ladder, and the loop shapes the optimizer rows rewrite) print
+/// their committed outputs (each fixture's `golden/build.log`) at every level.
+const CONTROL_FLOW_IF_OUTPUT: &str = "28";
+const LOOP_SHAPES_OUTPUT: &str = "trap=3
+dountil=20
+unswitch-true=10
+unswitch-false=4
+redundant=116
+chain=zero!one!two!many!
+masked=77";
+
+#[test]
+fn block_layout_agrees_at_every_level() {
+    let fixtures = [
+        (
+            "control_flow_if",
+            include_str!("../rt-behavior/control-flow/control-flow-if/src/main.mfb"),
+            CONTROL_FLOW_IF_OUTPUT,
+        ),
+        (
+            "optimizer_loop_shapes_rt",
+            include_str!("../rt-behavior/control-flow/optimizer-loop-shapes-rt/src/main.mfb"),
+            LOOP_SHAPES_OUTPUT,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (name, source, expected) in fixtures {
+        let project = common::temp_project(&format!("{name}_layout_levels"), source);
+        for level in ["0", "1", "2", "3"] {
+            let got = run_at(&project, level);
+            if got != expected {
+                wrong.push(format!("{name} -O{level}: {got:?}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&project);
+    }
+    assert!(
+        wrong.is_empty(),
+        "plan-188-C: the layout fixtures must print their goldens at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
