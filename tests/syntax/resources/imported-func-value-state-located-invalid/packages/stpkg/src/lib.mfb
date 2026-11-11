@@ -1,0 +1,8 @@
+IMPORT fs
+EXPORT TYPE Cur
+  n AS Integer
+END TYPE
+EXPORT FUNC bump(x AS fs::File STATE Cur) AS Integer
+  x.state.n = x.state.n + 1
+  RETURN x.state.n
+END FUNC
