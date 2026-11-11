@@ -169,10 +169,15 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
     }
     let previous_return_type = context.current_return_type.take();
     let previous_loop_targets = std::mem::take(&mut context.loop_targets);
+    // bug-877: which locals are `MUT` is a fact of THIS function; another
+    // function's `MUT total` must not make this one's `LET total` capturable by
+    // reference (or writable through a capture).
+    let previous_mutable_locals = std::mem::take(&mut context.mutable_locals);
     context.current_return_type = Some(returns.clone());
     let body = lower_function_body(function, &locals, context);
     context.current_return_type = previous_return_type;
     context.loop_targets = previous_loop_targets;
+    context.mutable_locals = previous_mutable_locals;
 
     IrFunction {
         package: String::new(),

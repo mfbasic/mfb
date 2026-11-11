@@ -116,6 +116,9 @@ when the callback has to be a function value.
   a `LET`, returning it, storing it in a record or collection, sending it to a
   thread, or passing it to an unknown function. Only the proven non-escaping
   callback position above is exempt.
+- Assigning a captured `LET`: `LAMBDA(a AS Integer) -> n = a` with `LET n` is
+  `TYPE_ASSIGN_REQUIRES_MUT`, in a `forEach` action too. A captured binding is as
+  immutable inside the lambda as outside it.
 - Observing a captured local value's later changes through the closure: the
   closure holds its own copy.
 - A recursive lambda: the `LET` being declared is not in scope inside its own
