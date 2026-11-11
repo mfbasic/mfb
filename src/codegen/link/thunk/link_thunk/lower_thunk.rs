@@ -269,7 +269,7 @@ pub(super) fn lower_link_thunk(
     for index in 0..n_params {
         if index < abi::REGISTER_ARGUMENT_COUNT {
             instructions.push(abi::store_u64(
-                &abi::argument_register(index)?,
+                abi::argument_register(index)?,
                 abi::stack_pointer(),
                 param_base + index * 8,
             ));
