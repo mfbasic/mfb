@@ -1,5 +1,17 @@
 # bug-882: `LET x = []` binds `List OF Unknown` silently, and the first `collections::append(x, v)` then fails the build with an internal error
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** an unannotated binding's inferred type must be fully known; a type with an `Unknown` part (e.g. from
+`[]`) is not one a binding may take, and is reported at the binding with a request for an annotation.
+**Where:** the `HirStatement::Let`/MUT arm in `src/ir/shape/statements.rs` (`declared_type.unwrap_or_else(expression_type...)`);
+`contains_unknown` exists in `src/codegen/registry/unify.rs`.
+**Fix changes:** when there is no declared type and the inferred type contains `Unknown` anywhere (nested: `[[]]`,
+`Ok([])`), emit the located diagnostic (reuse the existing rule code for an unknown/uninferable value unless the
+doc names one; a new code only if none fits, and say so). Not in `checker_types_unknown` (it also runs for
+`LET x AS List OF Integer = []`). A bare `[]` call argument with no expected type is outside this doc.
+**Deletes:** whatever downstream guard only existed to survive the `List OF Unknown` binding, if any.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

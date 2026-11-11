@@ -1,5 +1,17 @@
 # bug-1062: `TYPE_STATE_MISMATCH` for a bare file given to an imported FUNC value has no file and line
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** every diagnostic carries the location it has; the merged-package check's rendering keeps file and line.
+**Where:** `verify::check` (`src/ir/verify/mod.rs`), reached from `merge_packages` (`src/target/shared/nir/lower.rs`),
+returns `format!("{}: {}", rule, detail)` and drops the diagnostic's `file`/`line`. The source path can't judge
+`j(f)` because `source_external_signatures` (`src/cli/build/front_end.rs`) hands lowering only imported functions
+that return an imported resource; its comment forbids handing every signature (thread-return-union test).
+**Fix changes:** `check()` reports through the normal located diagnostic rendering (`file:line: rule: detail`).
+Changing which imported signatures the source path sees is NOT in scope (the front_end comment's contract);
+if the location is not present on the diagnostic at merge time, STOP and report.
+**Deletes:** the ad-hoc `format!` rendering.
+
 Last updated: 2026-10-11
 Effort: small (<1h)
 Severity: LOW

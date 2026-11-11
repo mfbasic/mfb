@@ -1,5 +1,14 @@
 # bug-903: a user `FUNC __mfb_init_globals_<project>` collides with the compiler's global initializer — unlocated internal error
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** a compiler-generated function's name is one user code cannot write (the internal sigil).
+**Where:** `global_initializer_name` (`src/target/shared/nir/symbols.rs`) returns `__mfb_init_globals_<frag>` with no
+sigil, so `function_symbol` puts it in the user `_mfb_fn_` namespace. Every caller goes through this one function.
+**Fix changes:** prefix with `crate::internal_name::INTERNAL_SIGIL`; `function_symbol` then gives `_mfb_ifn_...` on its own.
+Check `src/debugger/names.rs` and the specs (architecture/13_native-ir, linker/04) for the old spelling.
+**Deletes:** nothing. Expected goldens: the `.nplan`/`.ncode` files that name the initializer symbol.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

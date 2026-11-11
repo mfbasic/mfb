@@ -1,5 +1,19 @@
 # bug-877: a lambda assignment body targeting a captured `LET` reaches the NIR validator as an internal error
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** assigning to a binding a lambda captured by value is the same user error as assigning any immutable
+binding (`TYPE_ASSIGN_REQUIRES_MUT`, located at the assignment); the NIR validator never sees it first.
+**Where:** captures lower to `IrOp::Bind { value: Capture }` (`src/ir/lower/expression.rs`), which
+`src/ir/verify/ops.rs` deliberately leaves out of `muts`, so `check_assign_target` stays silent; the
+lambda-site check `check_closure_captures` (`src/ir/verify/compat.rs`) only rejects a by-value capture of a MUT.
+Only `src/target/shared/validate/body.rs` catches it.
+**Fix changes:** the assignment-target check knows a capture's mutability comes from its source binding, and
+reports `TYPE_ASSIGN_REQUIRES_MUT` for a captured LET, without double-reporting the escaping-MUT case that already gets
+`TYPE_LAMBDA_CAPTURE_UNSUPPORTED`. Also fix shape's "not a local binding" `TYPE_UNKNOWN_VALUE` for a top-level LET
+target in `src/ir/shape/expressions.rs` if it fires here. A top-level MUT global target is outside this doc: if the fix
+would decide it, STOP and report. **Deletes:** nothing; the validator check stays as an invariant.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

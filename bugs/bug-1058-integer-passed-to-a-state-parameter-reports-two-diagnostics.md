@@ -1,5 +1,16 @@
 # bug-1058: passing an Integer to a `fs::File STATE Cur` parameter reports two diagnostics for one mistake
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule (same as 937):** STATE agreement is judged only for an argument that is a resource of the parameter's base
+type; a wrong-type or `Unknown` argument belongs to the argument-mismatch rule alone.
+**Where:** `check_call_argument_types` (`src/ir/verify/calls.rs`) calls `check_argument_state_agreement` before and
+regardless of the base-type check (direct and function-value paths).
+**Fix changes:** gate the state check on the argument being a resource whose base type is assignable to the
+parameter's (and not `Unknown`), covering the rewritten-builtin path too. Expected golden:
+`tests/syntax/http/http_async_wrongarg_invalid/golden/build.log`. The mismatch text's missing STATE clause is out of scope.
+**Deletes:** nothing expected.
+
 Last updated: 2026-10-11
 Effort: small (<1h)
 Severity: LOW

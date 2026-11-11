@@ -93,7 +93,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   1470's inventory is planning/timeout.md (57 members).
   Full suite at 6545068b68 failed 2 syntax-corpus tests (a new fixture's leaf name collided; renamed at
   3151f99849). At 3151f99849 one rt_http_async_stream flake, filed as bug-1308 (15/15 alone).
-* Phase 23 (next): 1308 first (the only full-suite failure on main), then the rest of LOW in table order after 1040.
+* **Phase 23 (bug-staging-42, list fixed 2026-11-11):** 1308 first (the only full-suite failure on main), then LOW
+  in table order after 1040. A: 1308, 903, 838, 877, 880 (closed-before-answer is ErrConnectionClosed; internal
+  names; unlocated error takes the call site; captured LET; wrapper stack args). B: 882, 936, 937, 1058, 1062
+  (inferred type fully known; source callee names; one error one report; located merged-package diagnostics).
+  1041 waits for its owner decision. Nothing else joins it. Agent numbers: A 1480-1489, B 1490-1499.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

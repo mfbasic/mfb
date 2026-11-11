@@ -1,5 +1,18 @@
 # bug-937: one unknown record field produces cascading `TYPE_CALL_ARGUMENT_MISMATCH` (overloaded builtin) and a duplicated `TYPE_UNKNOWN_VALUE`
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** an expression typed `Unknown` because of an already-reported error suppresses every check that depends
+on it, and each diagnostic has exactly one owning pass (one error, one report).
+**Where:** `check_builtin_call` in `src/ir/shape/expressions.rs` (general and collections arms) checks an `Unknown`
+argument; the doubled `TYPE_UNKNOWN_VALUE` comes from shape's `checker_types_unknown` Binary arm (`src/ir/shape/calls.rs`)
+and verify's Bind arm via `value_type_poisoned` (`src/ir/verify/resources/mod.rs`, `POISONING_RULES` in `src/ir/verify/env.rs`).
+**Fix changes:** builtin argument checks skip a poisoned (`Unknown`-from-error) argument; one pass owns the Binary
+cascade. The comments that say the cascade is kept for "the former source checker" are superseded by this bug (a
+filed defect); expected goldens: `for-each-map-entry-unknown-field-invalid`, `types-map-entry-invalid`,
+`func_typesystem_error_invalid`, `canvas_paint_transform_removed_invalid` build.logs. If a clean `Unknown` (no error
+behind it) can reach a builtin on the source path, STOP and report. Same rule as 1058.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

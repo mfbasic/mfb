@@ -1,5 +1,17 @@
 # bug-936: wrong-arity `collections::merge`/`partition` diagnostics print the internal monomorph name `#collections_merge$String$Integer`
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** a diagnostic names the callee as the source wrote it, never a name a compiler pass rewrote it to.
+**Where:** `collections_internal_callee` (`src/monomorph/lower/resolve.rs`) rewrites a wrong-arity call through
+`rewrite_target_for_arity` (`src/codegen/registry/lookup.rs`), whose type-blind fallback still picks an instance, so the
+declared-function arity message in `src/ir/shape/calls.rs` prints `#collections_merge$String$Integer`.
+**Fix changes:** a call whose argument count is outside the public member's arity is not rewritten (it keeps its
+public name and `check_builtin_arity` reports it, as it does for `transform`); spelling as the other builtin arity
+diagnostics. Keep the fallback for defaulted trailing parameters. Same naming rule covers `#http_pump`/`#http_ready`
+in `check_argument_state_agreement` (bug-1058's golden): render through the public name there too.
+**Deletes:** nothing expected.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

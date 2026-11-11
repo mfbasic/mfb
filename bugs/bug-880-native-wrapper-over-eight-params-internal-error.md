@@ -1,5 +1,17 @@
 # bug-880: a native `LINK` wrapper with more than eight MFBASIC parameters fails the build with an internal aarch64 error, regardless of its ABI slot count
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule:** a LINK wrapper receives its MFBASIC arguments by the compiler's own calling convention (index >= 8 on
+the stack); only the external C call's integer-slot count is limited.
+**Where:** `lower_link_thunk` (`src/codegen/link/thunk/link_thunk/lower_thunk.rs`; the doc's path is stale) calls
+`abi::argument_register(index)?` for every parameter in the spill loop and in the `CodeParam.location` setup;
+`argument_register` (`src/target/shared/abi.rs`) refuses index >= 8, before the slot check runs.
+**Fix changes:** index >= 8 loads through `abi::incoming_stack_arg_load` (the pattern of
+`src/codegen/memory/marshal/construct_helpers.rs` and `function_lowering/mod.rs`) with the `stack{k}` location marker,
+on every target (one shared path). The C-side slot check is unchanged; making its message a located rule
+diagnostic is NOT in scope. **Deletes:** the "<= 8 params, enforced by argument_register" comment.
+
 Last updated: 2026-10-05
 Effort: medium (1h–2h)
 Severity: LOW

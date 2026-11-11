@@ -1,5 +1,19 @@
 # bug-838: `ErrStackOverflow` carries `source.line = 0`, `source.char = 0` — no usable origin location
 
+## Cause (coordinator, bug-staging-42)
+
+**Rule (owner decision 2026-10-05, which settles the Open Decision):** an error raised with no source location
+takes the location of the call that propagated it, so `ErrStackOverflow`'s `source` is the call site that
+overflowed (line 3 in the repro), never `0:0`. The raise point stays at the callee's entry and the caller's TRAP
+still catches it (Non-goal).
+**Where:** `emit_stack_overflow_block` (`src/codegen/runtime/stack_limit.rs`) raises via `raise_error_bare` with
+`current_loc` at its default 0:0. The caller's error-propagation path after a call is where the call's
+location is known.
+**Fix changes:** the caller's post-call error path stamps its call location on an error whose location is
+unset (line 0), for every error, not only ErrStackOverflow. Update the `stack_limit`/error spec sentence. The
+Goal line's "declaration line" is superseded by the owner decision; correct the doc.
+**Deletes:** nothing expected. A fix that special-cases the stack-overflow code at the call site is rejected.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW
