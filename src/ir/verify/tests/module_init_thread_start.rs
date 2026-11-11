@@ -146,6 +146,11 @@ fn a_package_callee_is_named_as_its_author_spells_it() {
         call("b786584193dd8888.spawner.spawn", vec![], THREAD),
     );
     let detail = check(&p).expect_err("the initializer starts a thread");
-    assert!(detail.starts_with(RULE), "{detail}");
+    // The merged gate keeps the diagnostic's location (bug-1062); this binding
+    // carries a file and no line.
+    assert!(
+        detail.starts_with(&format!("src/main.mfb: {RULE}: ")),
+        "{detail}"
+    );
     assert!(detail.contains("(through `spawner::spawn`)"), "{detail}");
 }
