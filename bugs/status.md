@@ -219,6 +219,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1062   | LOW      | `TYPE_STATE_MISMATCH` for a bare file given to an imported FUNC value (`LET j = pkg::bump`) has no file and line |
 | [ ]  | 1391   | LOW      | a mismatched `error(...)` call's `TYPE_CALL_ARGUMENT_MISMATCH` says `expected supported overload`: `error` is the one general builtin outside bug-837's accepted-signature table (needs the coordinator's call: the message change is outside bug-837's doc) |
 | [ ]  | 1400   | LOW      | `TYPE_MONEY_LITERAL_PRECISION` fires only where a Money literal has an expected type, not on an operand or a builtin argument |
+| [ ]  | 1490   | LOW      | builtin call diagnostics spell the same callee two ways (`collections.sort` from the shape pass, `collections::sort` from monomorph) |
 
 ## Codegen internals
 
