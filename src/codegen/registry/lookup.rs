@@ -366,8 +366,18 @@ pub(crate) fn rewrite_target(qualified: &str, arg_types: &[ParameterType]) -> Op
 /// Falls back to the type-blind `rewrite_target` when no implementation declares
 /// exactly `argc` parameters — the ordinary case of a call that omits a defaulted
 /// trailing parameter, where the sole implementation is still the right answer.
+///
+/// A count outside the member's own arity (`Function::arity`) rewrites to
+/// nothing (bug-936): no form takes that call, so it keeps its public name and
+/// the builtin arity rule reports it as the source wrote it, instead of an
+/// instance the fallback would pick naming `#collections_merge$String$Integer`
+/// in the diagnostic.
 pub(crate) fn rewrite_target_for_arity(qualified: &str, argc: usize) -> Option<&'static str> {
     let function = registry().resolve_func(qualified)?.function;
+    let (min, max) = function.arity()?;
+    if argc < min || argc > max {
+        return None;
+    }
     let exact = function
         .implementations
         .iter()

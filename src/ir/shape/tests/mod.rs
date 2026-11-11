@@ -3,6 +3,7 @@ use crate::ast::{parse_source, AstProject};
 use crate::ir::IrOp;
 
 mod builtin_callbacks;
+mod callee_display_names;
 mod comparability;
 mod constructor_fields;
 mod export_surface;

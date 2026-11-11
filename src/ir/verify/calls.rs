@@ -385,10 +385,13 @@ impl TypeEnv {
                 "carries no STATE; a parameter cannot attach one — declare `STATE {param_state}` on the owning binding"
             ),
         };
+        // A call lowering rewrote to a builtin's source-companion body
+        // (`#http_pump`) names the builtin the source wrote (bug-936).
+        let shown = builtin_call_target(target).unwrap_or_else(|| target.to_string());
         self.emit(
             "TYPE_STATE_MISMATCH",
             format!(
-                "Argument {} for `{target}` is declared `STATE {param_state}` but {detail}.",
+                "Argument {} for `{shown}` is declared `STATE {param_state}` but {detail}.",
                 index + 1
             ),
         );
