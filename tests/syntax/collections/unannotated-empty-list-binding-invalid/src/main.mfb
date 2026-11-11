@@ -1,0 +1,18 @@
+' bug-882: an unannotated binding takes its initializer's inferred type, which must be
+' fully known. An empty `[]` with no slot to type it has no element type, at any depth,
+' so each unannotated binding of one is refused at the binding. The annotated binding,
+' and a literal whose first element types it, are accepted.
+IMPORT io
+IMPORT collections
+
+LET top = []
+
+FUNC main() AS Nothing
+  LET x = []
+  MUT nested = [[]]
+  LET sorted = collections::sort([])
+  LET kept AS List OF Integer = []
+  LET typed = [[1], []]
+  LET y = collections::append(kept, 5)
+  io::print(toString(len(y) + len(typed)))
+END FUNC

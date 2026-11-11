@@ -1,0 +1,26 @@
+$ mfb build -ast -ir tests/syntax/collections/unannotated-empty-list-binding-invalid
+   6 | IMPORT collections
+   7 | 
+   8 | LET top = []
+     | ^
+tests/syntax/collections/unannotated-empty-list-binding-invalid/src/main.mfb:8 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `top` does not have a fully known type; declare the binding's type with `AS`.
+   9 | 
+  10 | FUNC main() AS Nothing
+  11 |   LET x = []
+     | ^
+tests/syntax/collections/unannotated-empty-list-binding-invalid/src/main.mfb:11 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `x` does not have a fully known type; declare the binding's type with `AS`.
+  10 | FUNC main() AS Nothing
+  11 |   LET x = []
+  12 |   MUT nested = [[]]
+     | ^
+tests/syntax/collections/unannotated-empty-list-binding-invalid/src/main.mfb:12 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `nested` does not have a fully known type; declare the binding's type with `AS`.
+  11 |   LET x = []
+  12 |   MUT nested = [[]]
+  13 |   LET sorted = collections::sort([])
+     | ^
+tests/syntax/collections/unannotated-empty-list-binding-invalid/src/main.mfb:13 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Initializer for binding `sorted` does not have a fully known type; declare the binding's type with `AS`.
+[exit 1]
