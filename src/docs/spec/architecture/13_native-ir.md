@@ -83,8 +83,10 @@ NirModule {
 ```
 
 If the project has any global bindings, `lower_functions` prepends a synthetic
-private `func` (returning `Nothing`) named `__mfb_init_globals_<project>` whose body is one `StoreGlobal`
-per binding; it runs before user code to materialize global initializers.
+private `func` (returning `Nothing`) named `#mfb_init_globals_<project>` whose body is one `StoreGlobal`
+per binding; it runs before user code to materialize global initializers. The name starts with the
+internal sigil `#`, which no user identifier can contain, so a user `FUNC __mfb_init_globals_<project>`
+is an ordinary, distinct function, and the initializer's symbol is in the internal `_mfb_ifn_` namespace.
 [[src/target/shared/nir/lower.rs:lower_functions]]
 [[src/target/shared/nir/lower.rs:lower_global_initializer]]
 [[src/target/shared/nir/symbols.rs:global_initializer_name]]
@@ -280,7 +282,7 @@ with `_`. [[src/target/shared/runtime/mod.rs:symbol_for_call]]
 | User function | `function_symbol` | `_mfb_fn_<fragment(name)>` |
 | Internal (sigil `#…`) function | `function_symbol` | `_mfb_ifn_<fragment(rest)>` |
 | Global | `global_symbol` | `_mfb_global_<fragment(project)>_<fragment(name)>` |
-| Global initializer | `global_initializer_name` | `__mfb_init_globals_<fragment(project)>` |
+| Global initializer | `global_initializer_name` | NIR name `#mfb_init_globals_<fragment(project)>`, symbol `_mfb_ifn_<fragment(mfb_init_globals_<fragment(project)>)>` |
 | Runtime helper call | (backend) | `_mfb_rt_<helper>_<sanitized(target)>` |
 | `LINK` thunk | `link_thunk_symbol` | `_mfb_linker_<escaped(alias)>_<escaped(name)>` (the same byte-escape rule) |
 | `LINK` init | `LINK_INIT_SYMBOL` | `_mfb_linker_init` |

@@ -78,7 +78,7 @@ pub(crate) fn simplify(module: &mut NirModule) {
         keep
     });
     // bug-552: removing the global is only half of it. Every module-level
-    // binding is stored once by the synthetic `__mfb_init_globals_*` function, so a
+    // binding is stored once by the synthetic `#mfb_init_globals_*` function, so a
     // removed global leaves that function storing to a name that no longer exists —
     // which `target/shared/validate/body.rs` refuses outright ("NIR global
     // store targets unknown global"). The deadness of this row was hiding that;

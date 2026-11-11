@@ -9,7 +9,8 @@ Internal symbols are generated during native lowering. The conventions:
 _mfb_fn_<name>               user (and merged package) functions
 _mfb_ifn_<name>              compiler-internal functions (sigil-stripped names)
 _mfb_global_<project>_<name> program globals
-__mfb_init_globals_<project> global initializer NIR name (encoded via function_symbol)
+#mfb_init_globals_<project>  global initializer NIR name (internal sigil; function_symbol
+                             encodes it as _mfb_ifn_mfb_5Finit_5Fglobals_5F<project>)
 _mfb_rt_<helper>_<call>      runtime helpers (e.g. _mfb_rt_io_io_print)
 _mfb_linker_init             the native LINK load-time initializer
 _mfb_linker_<alias>_<name>   native LINK marshaling thunks

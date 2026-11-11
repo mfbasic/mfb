@@ -9,7 +9,7 @@
 //! do is miss a caller, and the roots are therefore conservative:
 //!
 //! - the program entry ([`NirModule::entry`]);
-//! - the global initializer function (`__mfb_init_globals_*`, every package's
+//! - the global initializer function (`#mfb_init_globals_*`, every package's
 //!   bindings merged into it) — it runs at startup and is never removed — and
 //!   every function any global's initializer value mentions;
 //! - every natively-called builtin helper

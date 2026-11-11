@@ -434,7 +434,7 @@ mod tests {
             "_mfb_arena_alloc",
             "_mfb_debug_shutdown",
             "_main",
-            "__mfb_init_globals_demo",
+            "_mfb_ifn_mfb_5Finit_5Fglobals_5Fdemo",
             "_mfb_linker_thunk",
         ] {
             assert_eq!(

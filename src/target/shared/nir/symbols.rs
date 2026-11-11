@@ -16,8 +16,15 @@ pub(crate) fn global_symbol(project: &str, name: &str) -> String {
     )
 }
 
+/// The NIR name of a project's synthesized global initializer. bug-903: it starts
+/// with the untypeable internal sigil, so no user `FUNC` can share it, and
+/// `function_symbol` maps it into the reserved `_mfb_ifn_` namespace on its own.
 pub(crate) fn global_initializer_name(project: &str) -> String {
-    format!("__mfb_init_globals_{}", symbol_fragment(project))
+    format!(
+        "{}mfb_init_globals_{}",
+        crate::internal_name::INTERNAL_SIGIL,
+        symbol_fragment(project)
+    )
 }
 
 pub(crate) fn symbol_fragment(name: &str) -> String {
@@ -65,6 +72,20 @@ mod symbol_fragment_tests {
         let overload = function_symbol("f$List$OF$Integer");
         let underscored = function_symbol("f_List_OF_Integer");
         assert_ne!(overload, underscored);
+    }
+
+    #[test]
+    fn the_global_initializer_is_an_internal_name() {
+        // bug-903: a user may declare `FUNC __mfb_init_globals_gx`; the initializer
+        // must not share its NIR name or its symbol.
+        let initializer = super::global_initializer_name("gx");
+        assert!(crate::internal_name::strip_sigil(&initializer).is_some());
+        assert_ne!(initializer, "__mfb_init_globals_gx");
+        assert!(function_symbol(&initializer).starts_with("_mfb_ifn_"));
+        assert_ne!(
+            function_symbol(&initializer),
+            function_symbol("__mfb_init_globals_gx")
+        );
     }
 
     #[test]
