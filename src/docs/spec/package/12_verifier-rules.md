@@ -60,7 +60,7 @@ dependency contributes can relax the chain a compiled dependency is held to.
 
 ### Payload / sections
 
-* `MFPC` magic and `bcMajor == 2` (the structured-Binary-Representation clean break; `1` is rejected as predating the format).
+* `MFPC` magic and `bcMajor == 3` (every other major is rejected with the rebuild message: `1` is the flat bytecode layout, `2` the one whose `FUNCTION_TABLE` still carried a cleanup table).
 * The section table fits within the payload, and each section's `offset + length` stays within the payload. The declared section count is at most `256`; duplicate IDs are rejected. Minor version, flags, reserved fields, and range overlap are not checked. [[wire/src/mfpc.rs:read_section_table]]
 * The required sections are present: `MANIFEST`, `STRING_POOL`, `TYPE_TABLE`, `CONST_POOL`, `IMPORT_TABLE`, `EXPORT_TABLE`, `FUNCTION_TABLE`, `IR`, `ABI_INDEX`. (`GLOBAL_TABLE`, `RESOURCE_TABLE`, `DOC`, `NATIVE_LIBRARY_TABLE`, and `PACKAGE_META` are optional on read.) [[src/binary_repr/reader/mod.rs:read_binary_repr_package]]
 * Fixed sequential tables reject trailing bytes, including the string, constant, function, manifest, import, export, global, resource, ABI, DOC, and native-library tables. `TYPE_TABLE` uses offsets into a payload region rather than sequential consumption. `PACKAGE_META` does not reject bytes after its declared fields. [[src/binary_repr/reader/type_decode.rs:read_type_entries]] [[src/binary_repr/reader/mod.rs:read_package_meta]]
