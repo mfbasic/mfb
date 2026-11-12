@@ -115,7 +115,7 @@ pub(crate) fn branch_if_reaped(
 ) -> [CodeInstruction; 3] {
     let scratch: Reg = scratch.into();
     [
-        abi::load_u64(scratch.clone(), file, PROC_REAPED),
+        abi::load_u64(scratch, file, PROC_REAPED),
         abi::compare_immediate(scratch, "0"),
         abi::branch_ne(target),
     ]
