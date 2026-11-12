@@ -838,6 +838,19 @@ pub(crate) fn rows() -> &'static [Row] {
                       the debugger.",
             counter: &stats::IDENTICAL_FUNCTIONS_FOLDED,
         },
+        Row {
+            name: "Code layout / block placement",
+            level: 2,
+            stage: "codegen",
+            summary: "Orders the program's functions so each function sits \
+                      next to the function that calls it most (a call inside \
+                      a loop counts for more than one outside), and moves the \
+                      functions that only run when something fails to the end. \
+                      Code that runs together then sits together in the \
+                      program, which the processor fetches faster. Nothing is \
+                      added or removed, so the program is the same size. A `--debug` build keeps the source order.",
+            counter: &stats::FUNCTIONS_ORDERED,
+        },
     ];
     ROWS
 }

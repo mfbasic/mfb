@@ -381,6 +381,37 @@ nothing; `-v` reports the removed functions.
 [[src/optimizer/icf.rs:fold]] [[src/optimizer/icf.rs:fold_key]]
 [[src/codegen/engine/builder/lower_module.rs:lower_module_for_platform]]
 
+After folding, the Level-2 row "Code layout / block placement" orders the
+program's functions; the native code plan lists them, and the image lays its
+text out, in that order. Without it — at `-O0` and `-O1`, in a `--debug` build
+and for a module with no program entry — functions keep lowering order. The row
+reads a static call graph from the plan: every instruction field naming
+another function's symbol (a call, or a callback's or thread entry's address)
+is a site, and every relocation target no field names is one more. A site is
+cold when its block (from a label to the next) begins with a `cold_exit_` or
+error-return-pad label or calls an error constructor, or when it names one; a
+site's loop depth is the number of backward branches whose span holds it,
+counted to three. The entry `_main` has frequency 1; over the strongly
+connected components of the hot sites, callers before callees, each hot site
+from another component adds `freq(caller) × 8^depth` to its callee (capped at
+`1e30`), so recursion adds nothing. A function the entry does not reach through
+hot sites is cold. The hot functions are clustered by C3: visited by frequency
+per instruction, highest first, each function's cluster is appended to that of
+its heaviest caller unless that edge brings at most a tenth of its frequency,
+the merged cluster would exceed 4,096 instructions, or the merge would leave
+the caller's cluster with less than an eighth of its density. The clusters
+follow by density, then every cold function in lowering order; every tie
+breaks on lowering order, so the result depends only on the plan. Only whole
+functions move: no function ends in anything but an unconditional terminator,
+every reference between functions is a relocation resolved after layout, and
+branch relaxation works within one function, so no instruction changes and
+the text is the same size. The entry is found by symbol in every container
+writer, and the Win64 `.pdata` records are sorted by address when written.
+`-v` reports the functions placed at a new position.
+[[src/optimizer/order.rs:order]] [[src/optimizer/order.rs:sites_of]]
+[[src/optimizer/order.rs:frequencies]] [[src/optimizer/order.rs:cluster]]
+[[src/os/windows/link/unwind.rs]]
+
 Every virtual-register id comes from one source per compilation: `allocate_register`,
 the standalone helpers' `Vregs::next` and the optimizer's GVN all draw from
 `mint_vreg`, which `lower_module_for_platform` resets at the start of each module, so no

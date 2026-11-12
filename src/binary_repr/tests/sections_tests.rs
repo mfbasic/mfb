@@ -775,3 +775,44 @@ fn wire_type_ids_are_unchanged_by_the_typed_encoder() {
         table_start + 5
     );
 }
+
+/// The used-symbol names are interned in name order, not in the `HashSet`'s:
+/// interning in set order gave them string ids in a different order every run,
+/// and with them the package's bytes and content-hash id. With eight names the
+/// old code matched name order by chance once in 8! runs.
+#[test]
+fn record_used_imports_interns_symbol_names_in_name_order() {
+    let mut metadata = BinaryReprMetadata::new("pkg".to_string(), "1".to_string());
+    metadata.dependencies = vec![BinaryReprDependency {
+        name: "dep".to_string(),
+        ident: String::new(),
+        version: "1".to_string(),
+        pin: false,
+        flags: 0,
+    }];
+    let mut strings = StringPool::new();
+    let mut table = ImportTable::from_metadata(&mut strings, &metadata);
+    let names = [
+        "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+    ];
+    let mut used = std::collections::HashSet::new();
+    let mut hashes = std::collections::HashMap::new();
+    for name in names {
+        used.insert(format!("dep.{name}"));
+        hashes.insert(format!("dep.{name}"), hash_bytes(name.as_bytes()));
+    }
+    table.record_used_imports(&mut strings, &used, &hashes);
+    let ids: Vec<u32> = table.entries[0]
+        .used_symbols
+        .iter()
+        .map(|s| s.name)
+        .collect();
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    assert_eq!(ids, sorted, "string ids follow name order");
+    let interned: Vec<&str> = ids
+        .iter()
+        .map(|&id| string_at(&strings.values, id).unwrap())
+        .collect();
+    assert_eq!(interned, names);
+}

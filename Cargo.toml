@@ -874,6 +874,10 @@ name = "rt_uce_unreachable_final_return"
 path = "tests/runtime/rt_uce_unreachable_final_return.rs"
 
 [[test]]
+name = "rt_function_order"
+path = "tests/runtime/rt_function_order.rs"
+
+[[test]]
 name = "rt_lambda_capture_not_copied_per_call"
 path = "tests/runtime/rt_lambda_capture_not_copied_per_call.rs"
 

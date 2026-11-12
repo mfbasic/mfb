@@ -120,3 +120,145 @@ fn native_code_plan_is_byte_identical_across_repeated_builds() {
         }
     }
 }
+
+/// plan-189-E: at `-O2` the row "Code layout / block placement" reorders the
+/// program's functions; the order must depend on the plan alone, never on hash
+/// order or addresses.
+#[test]
+fn native_code_plan_is_byte_identical_across_repeated_builds_at_o2() {
+    let project = temp_project("build_determinism_o2", SOURCE);
+    let dump = project.join("build_determinism_o2.ncode");
+    let mut dumps = Vec::new();
+    for attempt in 0..3 {
+        let output = Command::new(common::mfb_exe())
+            .args(["build", "-q", "-O2", "-ncode"])
+            .arg(&project)
+            .output()
+            .expect("run mfb build -O2 -ncode");
+        assert!(
+            output.status.success(),
+            "build {attempt} failed:\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        dumps.push(std::fs::read(&dump).expect("read .ncode"));
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        dumps.iter().all(|dump| dump == &dumps[0]),
+        "-O2 native code plans differ across three builds"
+    );
+}
+
+const DEP_SOURCE: &str = r#"
+EXPORT TYPE Alpha
+  n AS Integer
+END TYPE
+
+EXPORT TYPE Beta
+  s AS String
+END TYPE
+
+EXPORT TYPE Gamma
+  f AS Float
+END TYPE
+
+EXPORT TYPE Delta
+  b AS Boolean
+END TYPE
+
+EXPORT FUNC makeAlpha(n AS Integer) AS Alpha
+  RETURN Alpha[n]
+END FUNC
+
+EXPORT FUNC makeBeta(s AS String) AS Beta
+  RETURN Beta[s]
+END FUNC
+
+EXPORT FUNC makeGamma(f AS Float) AS Gamma
+  RETURN Gamma[f]
+END FUNC
+
+EXPORT FUNC makeDelta(b AS Boolean) AS Delta
+  RETURN Delta[b]
+END FUNC
+"#;
+
+const MID_SOURCE: &str = r#"
+IMPORT dep
+
+EXPORT FUNC total(n AS Integer) AS Integer
+  LET a AS dep::Alpha = dep::makeAlpha(n)
+  LET b AS dep::Beta = dep::makeBeta("x")
+  LET g AS dep::Gamma = dep::makeGamma(1.5)
+  LET d AS dep::Delta = dep::makeDelta(TRUE)
+  IF d.b THEN
+    RETURN a.n + len(b.s) + toInteger(g.f)
+  END IF
+  RETURN a.n
+END FUNC
+"#;
+
+/// A package project at `dir` named `name`, depending on `packages/<dep>.mfp`
+/// when `dep` is given.
+fn package_project(dir: &std::path::Path, name: &str, source: &str, dep: Option<&str>) {
+    std::fs::create_dir_all(dir.join("src")).expect("create package");
+    let packages = dep.map_or(String::new(), |dep| {
+        format!(
+            ",\"packages\":[{{\"name\":\"{dep}\",\"version\":\"=0.1.0\",\
+             \"source\":\"file:packages/{dep}.mfp\",\"direct\":true,\"requiredBy\":[]}}]"
+        )
+    });
+    std::fs::write(
+        dir.join("project.json"),
+        format!(
+            "{{\"name\":\"{name}\",\"version\":\"0.1.0\",\"mfb\":\"1.0\",\"kind\":\"package\",\"description\":\"determinism fixture\",\
+             \"sources\":[{{\"root\":\"src\",\"role\":\"package\",\"include\":[\"**/*.mfb\"]}}]\
+             {packages}}}\n"
+        ),
+    )
+    .expect("write project.json");
+    std::fs::write(dir.join("src/main.mfb"), source).expect("write source");
+}
+
+fn build_package(dir: &std::path::Path) {
+    let output = Command::new(common::mfb_exe())
+        .args(["build", "-q"])
+        .arg(dir)
+        .output()
+        .expect("run mfb build");
+    assert!(
+        output.status.success(),
+        "package build failed:\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A package that calls several functions of a dependency, each returning a
+/// different record type, writes the same `.mfp` every build. Its package id
+/// is a content hash (`mfb spec package ir-section`), and every symbol a
+/// consumer mints for its functions carries that id, so a byte that moves from
+/// run to run renames every one of them in the consumer's native code. The
+/// writer used to intern the imported return types in `HashMap` order and the
+/// used symbols in `HashSet` order: three builds, three ids.
+#[test]
+fn a_package_importing_a_dependency_is_byte_identical_across_repeated_builds() {
+    let root = std::env::temp_dir().join(format!("mfb_mfp_determinism_{}", common::unique_nonce()));
+    let dep = root.join("dep");
+    let mid = root.join("mid");
+    package_project(&dep, "dep", DEP_SOURCE, None);
+    build_package(&dep);
+    package_project(&mid, "mid", MID_SOURCE, Some("dep"));
+    std::fs::create_dir_all(mid.join("packages")).expect("create packages");
+    std::fs::copy(dep.join("dep.mfp"), mid.join("packages/dep.mfp")).expect("copy dep.mfp");
+    let mut builds = Vec::new();
+    for _ in 0..3 {
+        build_package(&mid);
+        builds.push(std::fs::read(mid.join("mid.mfp")).expect("read mid.mfp"));
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        builds.iter().all(|bytes| bytes == &builds[0]),
+        "mid.mfp differs across three builds"
+    );
+}

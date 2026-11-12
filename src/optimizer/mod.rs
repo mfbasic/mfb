@@ -51,6 +51,7 @@ pub(crate) mod catalog;
 pub(crate) mod icf;
 pub(crate) mod opt1;
 pub(crate) mod opt2;
+pub(crate) mod order;
 pub(crate) mod stats;
 pub(crate) mod switch_lowering;
 
