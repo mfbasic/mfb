@@ -277,10 +277,10 @@ pub(crate) fn lower_process_spawn_helper_posix(
         // bug-1621: an environment name the host cannot represent is refused
         // here, before the fork (the walk shared with the Windows arm).
         let walk = v.next();
-        instructions.push(abi::move_register(&walk, &env_map));
+        instructions.push(abi::move_register(walk, env_map));
         emit_validate_env_names(
             symbol,
-            &walk,
+            walk,
             [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
             &invalid,
             &mut instructions,
