@@ -1,0 +1,189 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "distant_pairs",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 11,
+    "visibility": "public",
+    "name": "Quad",
+    "fields": [
+    { "visibility": null, "line": 12, "name": "a", "type": "Integer" },
+    { "visibility": null, "line": 13, "name": "b", "type": "Integer" },
+    { "visibility": null, "line": 14, "name": "c", "type": "Integer" },
+    { "visibility": null, "line": 15, "name": "d", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "build",
+    "line": 18,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "n", "line": 18, "type": "Integer", "default": null },
+    { "name": "seed", "line": 18, "type": "Integer", "default": null }
+    ],
+    "returns": "Quad",
+    "body": [
+    { "op": "return", "line": 19, "value": { "kind": "constructor", "type": "Quad", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "7" } }, "right": { "kind": "local", "name": "seed" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "seed" }, "right": { "kind": "const", "type": "Integer", "value": "13" } }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "const", "type": "Integer", "value": "3" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "n" }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "seed" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "const", "type": "Integer", "value": "97" } }] } }
+    ]
+  },
+  {
+    "name": "shuffle",
+    "line": 22,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "q", "line": 22, "type": "Quad", "default": null },
+    { "name": "k", "line": 22, "type": "Integer", "default": null }
+    ],
+    "returns": "Quad",
+    "body": [
+    { "op": "return", "line": 25, "value": { "kind": "with", "type": "Quad", "target": { "kind": "local", "name": "q" }, "updates": [{ "field": "a", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "b" }, "right": { "kind": "local", "name": "k" } } }, { "field": "b", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "a" }, "right": { "kind": "const", "type": "Integer", "value": "3" } }, "right": { "kind": "const", "type": "Integer", "value": "100003" } } }, { "field": "c", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "d" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "a" } } }, { "field": "d", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "c" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "b" } }, "right": { "kind": "const", "type": "Integer", "value": "100019" } } }] } }
+    ]
+  },
+  {
+    "name": "score",
+    "line": 28,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "q", "line": 28, "type": "Quad", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 29, "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "a" }, "right": { "kind": "const", "type": "Integer", "value": "31" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "b" }, "right": { "kind": "const", "type": "Integer", "value": "17" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "c" }, "right": { "kind": "const", "type": "Integer", "value": "13" } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "d" } }, "right": { "kind": "const", "type": "Integer", "value": "1000003" } } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 32,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 33, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 34, "mutable": true, "name": "quads", "type": "List OF Quad", "value": { "kind": "list", "type": "List OF Quad", "values": [] } },
+    { "op": "bind", "line": 35, "mutable": false, "name": "$for_end1", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "199" } },
+    { "op": "bind", "line": 35, "mutable": false, "name": "$for_step2", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+    {
+      "op": "for",
+      "line": 35,
+      "name": "$for_iter0",
+      "type": "Integer",
+      "start": { "kind": "const", "type": "Integer", "value": "0" },
+      "end": { "kind": "local", "name": "$for_end1" },
+      "step": { "kind": "local", "name": "$for_step2" },
+      "body": [
+      { "op": "bind", "line": 35, "mutable": false, "name": "i", "type": "Integer", "value": { "kind": "local", "name": "$for_iter0" } },
+      { "op": "bind", "line": 36, "mutable": true, "name": "q", "type": "Quad", "value": { "kind": "call", "type": "Quad", "target": "build", "args": [{ "kind": "local", "name": "i" }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "total" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }] } },
+      { "op": "bind", "line": 37, "mutable": false, "name": "$for_end4", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "5" } },
+      { "op": "bind", "line": 37, "mutable": false, "name": "$for_step5", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+      {
+        "op": "for",
+        "line": 37,
+        "name": "$for_iter3",
+        "type": "Integer",
+        "start": { "kind": "const", "type": "Integer", "value": "1" },
+        "end": { "kind": "local", "name": "$for_end4" },
+        "step": { "kind": "local", "name": "$for_step5" },
+        "body": [
+        { "op": "bind", "line": 37, "mutable": false, "name": "k", "type": "Integer", "value": { "kind": "local", "name": "$for_iter3" } },
+        { "op": "assign", "line": 38, "name": "q", "value": { "kind": "call", "type": "Quad", "target": "shuffle", "args": [{ "kind": "local", "name": "q" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "local", "name": "i" } }] } }
+        ]
+      },
+      { "op": "assign", "line": 40, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "call", "type": "Integer", "target": "score", "args": [{ "kind": "local", "name": "q" }] } }, "right": { "kind": "const", "type": "Integer", "value": "1000003" } } },
+      { "op": "assign", "line": 41, "name": "quads", "value": { "kind": "call", "type": "List OF Quad", "target": "collections.append", "args": [{ "kind": "local", "name": "quads" }, { "kind": "local", "name": "q" }] } }
+      ]
+    },
+    { "op": "eval", "line": 43, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "total" }] }] } },
+    { "op": "bind", "line": 44, "mutable": true, "name": "folded", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "forEach",
+      "line": 45,
+      "name": "q",
+      "type": "Quad",
+      "iterable": { "kind": "local", "name": "quads" },
+      "body": [
+      { "op": "assign", "line": 46, "name": "folded", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "folded" }, "right": { "kind": "const", "type": "Integer", "value": "7" } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "a" } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "b" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "c" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "q" }, "member": "d" } }, "right": { "kind": "const", "type": "Integer", "value": "1000003" } } }
+      ]
+    },
+    { "op": "eval", "line": 48, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "folded" }] }] } },
+    { "op": "eval", "line": 49, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "score", "args": [{ "kind": "call", "type": "Quad", "target": "build", "args": [{ "kind": "const", "type": "Integer", "value": "12" }, { "kind": "const", "type": "Integer", "value": "34" }] }] }] }] } },
+    { "op": "return", "line": 50, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

@@ -46,6 +46,8 @@
 //!
 //! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
 //!
+//! plan-189-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
+//!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
 //! prints the same as at `-O0`, where both symbols remain.
@@ -59,6 +61,8 @@ use serde_json::Value;
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]
 mod cold_exits;
+#[path = "rt_codegen_forms/distant_pairs.rs"]
+mod distant_pairs;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 
