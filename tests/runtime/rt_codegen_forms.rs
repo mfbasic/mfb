@@ -1125,8 +1125,10 @@ END FUNC
 /// `fib`'s base case runs on every other call: its `RETURN` keeps its own
 /// epilogue (a `b` to a shared copy cost `fib(35)` 21 %, plan-171-H
 /// Correction 11), as does the last `RETURN`; each recursive call's failure
-/// test branches straight to the shared exit, so the path that goes on falls
-/// through.
+/// test branches out of line, so the path that goes on falls through. Since
+/// bug-838 each call's error path stamps its own location first (a
+/// `cold_exit_` block per call, then the shared exit), so the test's target is
+/// that block, not the shared exit itself.
 #[test]
 fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
     let project = temp_project("fib_exits", FIB);
@@ -1149,27 +1151,38 @@ fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
         let base = &ops[test + 1..label_at("if_else_").expect("the else label")];
         assert_eq!(base.last(), Some(&"ret"), "{target}: base case {base:?}");
         assert!(!base.contains(&"b"), "{target}: base case {base:?}");
-        // The last return: from the second call's failure test to the next
-        // label. (Not from its `call_ok` label: since plan-188-C the success
-        // test is inverted to the moved error exit, the label has no
-        // reference, and block merging drops it.)
+        // The last return: from the second call's failure test to its `ret`.
+        // (Not from its `call_ok` label: since plan-188-C the success test is
+        // inverted to the moved error exit, the label has no reference, and
+        // block merging drops it.)
+        let out_of_line = |t: &str| t.starts_with("shared_exit_") || t.starts_with("cold_exit_");
+        let failure_test =
+            |i: &Value| field(i, "op") != Some("b") && field(i, "target").is_some_and(out_of_line);
         let last = instructions
             .iter()
-            .rposition(|i| {
-                field(i, "op") != Some("b")
-                    && field(i, "target").is_some_and(|t| t.starts_with("shared_exit_"))
-            })
+            .rposition(failure_test)
             .expect("the second call's failure test");
+        // To its `ret`: since bug-838 the error exits branch to this same
+        // epilogue, so a `shared_exit_` label may sit in front of it; the
+        // success path falls through it, never branches.
         let next = (last + 1..ops.len())
-            .find(|&k| ops[k] == "label")
-            .expect("a later label");
-        let tail = &ops[last + 1..next];
-        assert_eq!(tail.last(), Some(&"ret"), "{target}: last return {tail:?}");
+            .find(|&k| ops[k] == "ret")
+            .expect("a later ret");
+        let tail = &ops[last + 1..=next];
         assert!(!tail.contains(&"b"), "{target}: last return {tail:?}");
-        let (_, _, tests) = exits(fib);
+        let calls = instructions
+            .iter()
+            .filter(|i| field(i, "target") == Some("_mfb_fn_fib"))
+            .count();
+        let tests = instructions
+            .iter()
+            .filter(|i| failure_test(i))
+            .filter(|i| field(i, "target").is_some_and(|t| t.starts_with("cold_exit_")))
+            .count();
         assert_eq!(
-            tests, 2,
-            "{target}: both calls' failure tests branch to the shared exit"
+            (calls, tests),
+            (2, 2),
+            "{target}: each call's failure test branches to its own located exit"
         );
     }
     let _ = std::fs::remove_dir_all(&project);
