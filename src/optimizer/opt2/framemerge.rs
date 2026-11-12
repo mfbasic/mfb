@@ -55,9 +55,10 @@
 //!
 //! **Coloring.** In order of range start, each object takes a free slot of its
 //! own size — and, when the object is accessed 16 bytes at a time (`ldr_q`/
-//! `str_q`), of its own offset modulo 16 — whose previous occupant's range has
-//! ended, or a new one. Slots are placed from offset 0 in order of their first
-//! member's old offset, 8-aligned (or at that residue modulo 16). An object
+//! `str_q`), of its own offset modulo 16 — whose previous occupant's range
+//! ended at least [`REUSE_DISTANCE`] instructions before, or a new one. Slots
+//! are placed from offset 0 in order of their first member's old offset,
+//! 8-aligned (or at that residue modulo 16). An object
 //! nothing references any more holds no bytes. The function is rewritten only
 //! when the new frame is smaller; every reference keeps its offset within its
 //! object, so each object's internal layout is unchanged.
@@ -77,6 +78,15 @@ use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::regalloc::analysis::{build_cfg, Block};
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::abi;
+
+/// How many instructions must separate a slot's last occupant's range from the
+/// next occupant's first access. Handing a word to a new object right after the
+/// old one's last access costs on Apple M2: the `io format` benchmark row ran
+/// 14 % slower with reuse at any distance up to 16 and at the base compiler's
+/// speed from 32 up (`plan-189-G` Correction 4; its `main` frame 912 → 256
+/// bytes at 0, 288 at 32). The store into the reused word waits on the older
+/// accesses to it; a gap of this size lets them drain first.
+const REUSE_DISTANCE: usize = 32;
 
 /// What the builder knows about a function's frame and the stream does not.
 pub(crate) struct FrameFacts<'a> {
@@ -347,7 +357,7 @@ pub(crate) fn merge(
         let heap = busy.entry(class).or_default();
         let available = free.entry(class).or_default();
         while let Some(&Reverse((end, slot))) = heap.peek() {
-            if end >= first {
+            if end + REUSE_DISTANCE >= first {
                 break;
             }
             heap.pop();

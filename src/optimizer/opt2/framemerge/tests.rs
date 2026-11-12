@@ -37,6 +37,14 @@ fn drop_call() -> CodeInstruction {
     )
 }
 
+/// `n` instructions that touch no frame word: the distance a slot's next
+/// occupant must keep from its last one ([`REUSE_DISTANCE`]).
+fn gap(n: usize) -> Vec<CodeInstruction> {
+    (0..n)
+        .map(|_| ci("add_imm", &[("dst", "%v9"), ("src", "%v9"), ("imm", "1")]))
+        .collect()
+}
+
 struct Facts<'a> {
     starts: &'a [usize],
     size: usize,
@@ -82,20 +90,32 @@ fn offsets(stream: &[CodeInstruction]) -> Vec<Option<String>> {
 /// and the second one's accesses move onto it.
 #[test]
 fn sequential_temporaries_share_a_slot() {
-    let mut stream = vec![
-        store("%v1", "0"),
-        load("%v2", "0"),
-        store("%v3", "8"),
-        load("%v4", "8"),
-        ci("ret", &[]),
-    ];
+    let mut stream = vec![store("%v1", "0"), load("%v2", "0")];
+    stream.extend(gap(REUSE_DISTANCE));
+    stream.extend([store("%v3", "8"), load("%v4", "8"), ci("ret", &[])]);
     let compaction = run(&mut stream, &[0, 8], 16).expect("merges");
     assert_eq!(compaction.frame_size, 8);
     assert_eq!(compaction.merged, 1);
     assert_eq!(compaction.relocate(8), Some(0));
     assert_eq!(compaction.relocate(4), Some(4));
-    assert_eq!(stream[2].get("offset").as_deref(), Some("0"));
-    assert_eq!(stream[3].get("offset").as_deref(), Some("0"));
+    let second = 2 + REUSE_DISTANCE;
+    assert_eq!(stream[second].get("offset").as_deref(), Some("0"));
+    assert_eq!(stream[second + 1].get("offset").as_deref(), Some("0"));
+}
+
+/// A slot is not handed to a new object until its last occupant's range ended
+/// [`REUSE_DISTANCE`] instructions before (the M2 cost of reusing a word right
+/// after its last access, plan-189-G Correction 4).
+#[test]
+fn a_slot_is_reused_only_after_the_reuse_distance() {
+    let stream_with = |distance: usize| {
+        let mut stream = vec![store("%v1", "0"), load("%v2", "0")];
+        stream.extend(gap(distance));
+        stream.extend([store("%v3", "8"), load("%v4", "8"), ci("ret", &[])]);
+        stream
+    };
+    assert!(run(&mut stream_with(REUSE_DISTANCE - 1), &[0, 8], 16).is_none());
+    assert!(run(&mut stream_with(REUSE_DISTANCE), &[0, 8], 16).is_some());
 }
 
 /// Two objects both holding a value at one point keep apart: nothing shrinks
@@ -239,10 +259,9 @@ fn a_drop_helper_call_is_an_access_of_its_word() {
         store("%v1", "8"),
         ci("add_imm", &[("dst", "x0"), ("src", "sp"), ("imm", "8")]),
         drop_call(),
-        store("%v3", "0"),
-        load("%v4", "0"),
-        ci("ret", &[]),
     ];
+    stream.extend(gap(REUSE_DISTANCE));
+    stream.extend([store("%v3", "0"), load("%v4", "0"), ci("ret", &[])]);
     let compaction = run(&mut stream, &[0, 8], 16).expect("merges");
     assert_eq!(compaction.frame_size, 8);
     assert_eq!(stream[0].get("offset").as_deref(), Some("0"));
@@ -258,10 +277,10 @@ fn an_identity_object_keeps_its_own_word() {
         load("%v2", "8"),
         ci("add_imm", &[("dst", "%v5"), ("src", "sp"), ("imm", "16")]),
         ci("lsl_imm", &[("dst", "%v6"), ("src", "%v5"), ("imm", "12")]),
-        store("%v3", "24"),
-        load("%v4", "24"),
-        ci("ret", &[]),
     ];
+    stream.extend(gap(REUSE_DISTANCE));
+    stream.extend([store("%v3", "24"), load("%v4", "24"), ci("ret", &[])]);
+    let later = 4 + REUSE_DISTANCE;
     let compaction = run_at(
         &mut stream,
         Facts {
@@ -278,7 +297,7 @@ fn an_identity_object_keeps_its_own_word() {
     let token = stream[2].get("imm").unwrap();
     let temp = stream[0].get("offset").unwrap();
     assert_ne!(token, temp);
-    assert_eq!(stream[4].get("offset").unwrap(), temp);
+    assert_eq!(stream[later].get("offset").unwrap(), temp);
 }
 
 /// A slot the prologue zeroes holds a value from the entry.
@@ -373,13 +392,9 @@ fn the_row_is_off_below_level_two() {
 /// A listed zero-size object at the old end moves to the new end.
 #[test]
 fn a_listed_end_offset_moves_to_the_new_end() {
-    let mut stream = vec![
-        store("%v1", "0"),
-        load("%v2", "0"),
-        store("%v3", "8"),
-        load("%v4", "8"),
-        ci("ret", &[]),
-    ];
+    let mut stream = vec![store("%v1", "0"), load("%v2", "0")];
+    stream.extend(gap(REUSE_DISTANCE));
+    stream.extend([store("%v3", "8"), load("%v4", "8"), ci("ret", &[])]);
     let compaction = run(&mut stream, &[0, 8, 16], 16).expect("merges");
     assert_eq!(compaction.relocate_listed(16), Some(8));
 }
