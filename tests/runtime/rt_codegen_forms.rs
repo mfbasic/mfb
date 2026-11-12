@@ -46,6 +46,8 @@
 //!
 //! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
 //!
+//! plan-189-A — switch lowering strategies (sparse `MATCH`): `rt_codegen_forms/match_switch.rs`.
+//!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
 //! prints the same as at `-O0`, where both symbols remain.
@@ -59,6 +61,8 @@ use serde_json::Value;
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]
 mod cold_exits;
+#[path = "rt_codegen_forms/match_switch.rs"]
+mod match_switch;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 
@@ -732,7 +736,8 @@ const MATCH_TABLES: &str =
 /// plan-171-F — jump tables. Every dense `MATCH` (an enum, Integer keys with
 /// holes, a negative and a far-from-zero minimum, a union, a key in two arms)
 /// dispatches through exactly one `br_table` behind its bounds check on every
-/// target; the guarded and the sparse match keep the compare chain.
+/// target; the guarded and the sparse match take no table (the sparse one is
+/// plan-189-A's search at `-O1`, `rt_codegen_forms/match_switch.rs`).
 #[test]
 fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
     let dense = ["colorName", "small", "signed", "high", "area", "firstWins"];
@@ -755,7 +760,7 @@ fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
         for name in ["guarded", "sparse"] {
             assert!(
                 ops(function(&ncode, name, target)).all(|op| op != "br_table"),
-                "{target}: {name} keeps the compare chain"
+                "{target}: {name} takes no table"
             );
         }
     }
