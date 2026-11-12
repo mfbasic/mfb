@@ -240,6 +240,9 @@ pub(super) static IDENTICAL_FUNCTIONS_FOLDED: AtomicU64 = AtomicU64::new(0);
 /// AArch64 and x86-64 instructions formed from two or three by
 /// `opt2::combine::combine` (its `Combined` splits them per rule family).
 pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
+/// plan-189-D: "Bit-field insert (machine)" (final-stream machine row):
+/// AArch64 `bfi`/`bfxil` formed by `opt2::bitinsert::form`.
+pub(super) static BITFIELD_INSERTS: AtomicU64 = AtomicU64::new(0);
 
 /// plan-171-J: "Frame layout by use (x86)": functions whose stack objects
 /// `finalize_frame` re-laid out by use density.
@@ -475,6 +478,10 @@ pub(crate) fn count_identical_functions_folded(fired: u64) {
 
 pub(crate) fn count_combined_forms(fired: u64) {
     add(&COMBINED_FORMS, fired);
+}
+
+pub(crate) fn count_bitfield_inserts(fired: u64) {
+    add(&BITFIELD_INSERTS, fired);
 }
 
 pub(crate) fn count_frames_ordered(fired: u64) {
