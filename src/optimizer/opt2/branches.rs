@@ -30,19 +30,25 @@ use std::collections::HashMap;
 use crate::arch::encode_operand::immediate_bits;
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::types::CodeInstruction;
+use crate::target::shared::regmodel::RegisterModel;
 
 use super::constant_folding::{fold_one, Step};
 use super::plans::mark::{conditional_terminator, removable_op};
 
 /// Run the Opt2 branch-folding row over one function's selected stream, in
 /// place. Self-guarded on the row's catalog level (1).
-pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
+pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>, model: &dyn RegisterModel) {
     if !crate::optimizer::level_enabled(1) {
         return;
     }
     let mut known: HashMap<String, u64> = HashMap::new();
-    // The last compare's (lhs, rhs) values, when both were known.
+    // The last compare's (lhs, rhs) values, when both were known, and its index.
     let mut flags: Option<(u64, u64)> = None;
+    let mut setter = 0usize;
+    // bug-2011: the compares folded readers were decided by, and the registers
+    // a decided `csel` read, for `stranded::remove`.
+    let mut deciding: Vec<usize> = Vec::new();
+    let mut stranded = super::stranded::Stranded::new();
     // index -> Some(target) = rewrite to `b target`; None = delete.
     let mut folds: Vec<(usize, Option<CodeInstruction>)> = Vec::new();
     // plan-171-D: index -> the `mov_imm`/`mov` a decided `cset`/`csel` becomes.
@@ -51,6 +57,7 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
         if conditional_terminator(instruction.op) {
             if let Some((a, b)) = flags {
                 if let Some(taken) = verdict(instruction.op, a, b) {
+                    deciding.push(setter);
                     folds.push((
                         i,
                         taken.then(|| {
@@ -78,6 +85,8 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
                 let dst = instruction.get("dst");
                 match (decided, dst) {
                     (Some(holds), Some(dst)) => {
+                        deciding.push(setter);
+                        stranded.fold(instruction);
                         let replacement = if instruction.op == CodeOp::Cset {
                             known.insert(dst, u64::from(holds));
                             super::constant_into_dst(instruction, u64::from(holds))
@@ -117,6 +126,7 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
                     (Some(a), Some(b)) => Some((a, b)),
                     _ => None,
                 };
+                setter = i;
             }
             CodeOp::CmpImm => {
                 let lhs = instruction
@@ -129,6 +139,7 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
                     (Some(a), Some(b)) => Some((a, b)),
                     _ => None,
                 };
+                setter = i;
             }
             op => {
                 // The known map advances through the folder's own semantics;
@@ -167,21 +178,30 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
         instructions[index] = replacement;
         instructions[index].source = source;
     }
-    if !folds.is_empty() {
-        let mut keep = vec![true; instructions.len()];
-        for (index, replacement) in folds {
-            match replacement {
-                Some(branch) => instructions[index] = branch,
-                None => keep[index] = false,
-            }
+    let mut keep = vec![true; instructions.len()];
+    for (index, replacement) in folds {
+        match replacement {
+            Some(branch) => instructions[index] = branch,
+            None => keep[index] = false,
         }
-        let mut index = 0;
-        instructions.retain(|_| {
-            let keep = keep[index];
-            index += 1;
-            keep
-        });
     }
+    // A deciding compare's index in the stream the deletions leave.
+    let mut shifted = Vec::with_capacity(instructions.len());
+    let mut kept = 0usize;
+    for &k in &keep {
+        shifted.push(kept);
+        kept += usize::from(k);
+    }
+    deciding.sort_unstable();
+    deciding.dedup();
+    let deciding: Vec<usize> = deciding.into_iter().map(|index| shifted[index]).collect();
+    let mut index = 0;
+    instructions.retain(|_| {
+        let keep = keep[index];
+        index += 1;
+        keep
+    });
+    super::stranded::remove(instructions, model, &deciding, stranded);
     crate::optimizer::stats::count_branch_simplifications(folded);
 }
 

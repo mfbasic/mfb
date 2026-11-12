@@ -67,6 +67,7 @@ pub(crate) mod shared_exit;
 pub(crate) mod simplifycfg;
 pub(crate) mod sink;
 pub(crate) mod stldfwd;
+pub(crate) mod stranded;
 pub(crate) mod tailduped;
 pub(crate) mod threading;
 pub(crate) mod uce;
@@ -184,7 +185,7 @@ pub(crate) fn optimize_mir(
     // inside each pass, so wrapping changes nothing about what runs.
     use crate::trace::timed;
     timed("constant folding", || {
-        constant_folding::fold_constants(instructions)
+        constant_folding::fold_constants(instructions, model)
     });
     // Division by a constant (L1) right after folding, so the value-numbering
     // and LICM rows below see its pure multiply-high sequence.
@@ -226,7 +227,9 @@ pub(crate) fn optimize_mir(
     // Loop-nest code motion (L3) runs on the redundancy-free stream: what is
     // left in a loop body by now is what genuinely recomputes each iteration.
     timed("LICM (MIR)", || licm::hoist(instructions, model));
-    timed("branch folding", || branches::fold_branches(instructions));
+    timed("branch folding", || {
+        branches::fold_branches(instructions, model)
+    });
     // The range-driven check-elision rows (L3) run after the constant-based
     // branch folding above and before threading/UCE below: what they decide is
     // exactly the guards constants alone cannot, and the raise paths they
