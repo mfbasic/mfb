@@ -6,12 +6,14 @@
 //! every exported declaration must be the same shape.
 
 use super::*;
+use crate::types::ParameterType;
 
 /// Refuse a package whose `TYPE_TABLE` exports (`exports`, as
 /// `package_type_exports` decodes them) and IR declarations disagree:
 /// every exported type defined here (a re-exported foreign type's declaration
 /// lives in its owner) is declared in the IR with the same kind and the same
-/// shape — a record's fields, a union's concrete variants (included unions
+/// shape, every type spelled as the table spells it ([`table_spelling`]) — a
+/// record's fields, a union's concrete variants (included unions
 /// expanded, as the writer flattens them) and their fields, an enum's members in
 /// ordinal order. A native `LINK` resource exported as an opaque type has no IR
 /// declaration (the IR payload does not carry native resources): its other view
@@ -27,6 +29,7 @@ pub(in crate::binary_repr) fn validate_type_table_agrees_with_ir(
         .iter()
         .map(|type_| (type_.name.as_str(), type_))
         .collect();
+    let spelling = table_spelling(package);
     for export in exports {
         if export.foreign_owner.is_some() {
             continue;
@@ -47,7 +50,7 @@ pub(in crate::binary_repr) fn validate_type_table_agrees_with_ir(
             return disagree("the IR does not declare it".to_string());
         };
         let table_shape = table_shape(export);
-        let ir_shape = ir_shape(&declared, ir_type)?;
+        let ir_shape = ir_shape(&declared, ir_type, &spelling)?;
         if table_shape != ir_shape {
             return disagree(format!("type table {table_shape:?}, IR {ir_shape:?}"));
         }
@@ -87,11 +90,15 @@ fn table_shape(export: &BinaryReprTypeExport) -> Shape {
     }
 }
 
-fn ir_shape(declared: &HashMap<&str, &IrType>, ir_type: &IrType) -> Result<Shape, String> {
+fn ir_shape(
+    declared: &HashMap<&str, &IrType>,
+    ir_type: &IrType,
+    spelling: &impl Fn(&ParameterType) -> String,
+) -> Result<Shape, String> {
     let fields = |fields: &[crate::ir::IrField]| {
         fields
             .iter()
-            .map(|field| (field.name.clone(), field.type_.name().into_owned()))
+            .map(|field| (field.name.clone(), spelling(&field.type_)))
             .collect::<Vec<_>>()
     };
     Ok(match ir_type.kind.as_str() {
@@ -110,6 +117,37 @@ fn ir_shape(declared: &HashMap<&str, &IrType>, ir_type: &IrType) -> Result<Shape
         ),
         _ => Shape::Record(fields(&ir_type.fields)),
     })
+}
+
+/// An IR type as the package's `TYPE_TABLE` spells it, so the two views are compared
+/// in one form: each nominal the table has no entry for is mapped to the foreign
+/// (dependency-owned) entry the writer encoded it as ([`foreign_type_key`]) — the IR
+/// keeps the qualified `dom391.Node` the table keys bare, as `Node`. A table that does
+/// not decode names nothing here (its own reader refuses it).
+fn table_spelling(package: &PackageBinaryRepr) -> impl Fn(&ParameterType) -> String {
+    let strings = &package.project.strings.values;
+    let mut entries = HashSet::new();
+    let mut foreign = HashSet::new();
+    for entry in &package.project.types.entries {
+        let Ok(name) = string_at(strings, entry.name) else {
+            continue;
+        };
+        if entry.kind == FOREIGN_TYPE_KIND {
+            foreign.insert(name.to_string());
+        }
+        entries.insert(name.to_string());
+    }
+    move |type_: &ParameterType| {
+        type_
+            .map_nominals(&|name| {
+                if entries.contains(name) {
+                    return None;
+                }
+                foreign_type_key(name, |key| foreign.contains(key)).map(str::to_string)
+            })
+            .name()
+            .into_owned()
+    }
 }
 
 /// The type names of the package's native `LINK` resources: its `RESOURCE_TABLE`
