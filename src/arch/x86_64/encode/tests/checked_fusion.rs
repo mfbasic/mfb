@@ -124,3 +124,28 @@ fn inverse_branches_differ_in_opcode_bit_zero() {
         assert_eq!(opcode(op) ^ opcode(inverse), 1, "{mnemonic}");
     }
 }
+
+/// plan-189-B §2.3: `subs d, a, d` must leave the flags of `a - d`. The old
+/// `neg d; add d, a` left the add's: with `a = -1`, `d = i64::MIN` the
+/// difference `i64::MAX` does not overflow, but `MIN + (-1)` sets OF.
+/// `xchg rcx, rax; sub rcx, rax; lea rax, [rax + rcx]` subtracts with `sub`'s
+/// own flags and restores `rax` without writing any. Oracle: `clang -c
+/// -target x86_64-linux-gnu` + `objdump -d` (it spells the first `xchg` as the
+/// equivalent `48 91`; `48 87 c1` disassembles to the same `xchgq %rcx, %rax`).
+#[test]
+fn subs_into_its_rhs_subtracts_with_the_exact_flags() {
+    assert_eq!(
+        bytes("subs", &[("dst", "rcx"), ("lhs", "rax"), ("rhs", "rcx")]),
+        [0x48, 0x87, 0xC1, 0x48, 0x29, 0xC1, 0x48, 0x8D, 0x04, 0x08]
+    );
+    assert_eq!(
+        bytes("subs", &[("dst", "r9"), ("lhs", "r12"), ("rhs", "r9")]),
+        [0x4D, 0x87, 0xE1, 0x4D, 0x29, 0xE1, 0x4F, 0x8D, 0x24, 0x0C]
+    );
+    // The value-only `sub` keeps its shorter `neg; add` (it writes no flags
+    // anyone may read).
+    assert_eq!(
+        bytes("sub", &[("dst", "rcx"), ("lhs", "rax"), ("rhs", "rcx")]),
+        [0x48, 0xF7, 0xD9, 0x48, 0x01, 0xC1]
+    );
+}
