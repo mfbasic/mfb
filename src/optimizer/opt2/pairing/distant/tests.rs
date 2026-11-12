@@ -268,6 +268,57 @@ fn save_area_slots_stay_single() {
 }
 
 #[test]
+fn stack_slots_never_move() {
+    // A spill or local is reloaded on the next iteration of a loop: a round
+    // trip a straight-line scan cannot see (bug-1113).
+    let (formed, _) = run(vec![
+        store("x1", "sp", 0),
+        mov_imm("x2", "5"),
+        store("x2", "sp", 8),
+    ]);
+    assert_eq!(formed, 0);
+}
+
+#[test]
+fn a_pair_on_one_side_of_a_round_trip_stays_two_singles() {
+    // A load of either half soon after the stores: the pair would lose
+    // store-to-load forwarding.
+    let (formed, _) = run(vec![
+        store("x1", "x9", 0),
+        mov_imm("x2", "5"),
+        store("x2", "x9", 8),
+        add("x3", "x3", "x3"),
+        load("x4", "x9", 0),
+    ]);
+    assert_eq!(formed, 0);
+    // Stores of either half shortly before the loads.
+    let (formed, _) = run(vec![
+        narrow_store("x5", "x9", 12),
+        load("x1", "x9", 0),
+        add("x3", "x1", "x1"),
+        load("x2", "x9", 8),
+    ]);
+    assert_eq!(formed, 0);
+    // A barrier or a write of the base ends the scan: no round trip seen.
+    let (formed, _) = run(vec![
+        store("x1", "x9", 0),
+        mov_imm("x2", "5"),
+        store("x2", "x9", 8),
+        add("x9", "x9", "x3"),
+        load("x4", "x9", 0),
+    ]);
+    assert_eq!(formed, 1);
+    let (formed, _) = run(vec![
+        store("x1", "x9", 0),
+        mov_imm("x2", "5"),
+        store("x2", "x9", 8),
+        call(),
+        load("x4", "x9", 0),
+    ]);
+    assert_eq!(formed, 1);
+}
+
+#[test]
 fn the_row_is_off_below_level_2() {
     let stream = vec![
         store("x1", "x9", 0),

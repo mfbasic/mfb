@@ -37,6 +37,12 @@
 //! * the pair itself is one [`super::merge`] forms (offsets, reach, distinct
 //!   load destinations, first load not into the base), and neither access is a
 //!   save-area slot (bug-1113).
+//! * performance, not soundness: no access through `sp` moves (stack slots are
+//!   the spills and locals a loop reloads every iteration), and a pair with a
+//!   straight-line store-to-load round trip through its own 16 bytes is
+//!   declined ([`round_trip`]) — on Apple M2 a value stored or reloaded through
+//!   a pair on either side of a round trip loses store-to-load forwarding
+//!   (bug-1113), which the first build of this row hit in loops.
 //!
 //! A store moves *down* to its partner first (its data is ready earlier — the
 //! partner's is typically computed in the run), else the partner moves up; a
@@ -121,7 +127,9 @@ fn find_partner(
             && !run.is_empty()
         {
             if let Some((pair, at_first)) = legal_move(a, b, &run) {
-                return Some((index, pair, at_first));
+                if !round_trip(slots, first, index, &pair) {
+                    return Some((index, pair, at_first));
+                }
             }
         }
         if run.len() == WINDOW {
@@ -191,8 +199,65 @@ fn legal_move(
         .map(|(_, at_first)| (pair.clone(), at_first))
 }
 
+/// How far [`round_trip`] looks for the other side of a store-to-load round trip.
+const FORWARD_REACH: usize = 16;
+
+/// Whether `pair` would sit on one side of a store-to-load round trip through
+/// its own 16 bytes — a load of either half within [`FORWARD_REACH`]
+/// straight-line instructions after a `stp` (`last` is the later original
+/// access), or a store of either half within that reach before an `ldp`
+/// (`first` the earlier). bug-1113 measured the cost on Apple M2: a value stored
+/// or reloaded through a pair access on either side of a round trip loses
+/// store-to-load forwarding, and the pair is then slower than the two singles.
+fn round_trip(
+    slots: &[Option<CodeInstruction>],
+    first: usize,
+    last: usize,
+    pair: &CodeInstruction,
+) -> bool {
+    let (Some(base), Some(lo)) = (pair.get("base"), offset(pair)) else {
+        return true;
+    };
+    let store = pair.op == CodeOp::Stp;
+    let conflicts = |instruction: &CodeInstruction| -> Option<bool> {
+        match classify(instruction) {
+            Memory::Barrier => None,
+            Memory::None => Some(false),
+            Memory::Access {
+                base: other,
+                lo: other_lo,
+                hi: other_hi,
+                store: other_store,
+            } => Some(other == base && other_store != store && other_lo < lo + 16 && lo < other_hi),
+        }
+    };
+    let writes_base = |instruction: &CodeInstruction| {
+        let bit = register_bit(&base).unwrap_or(0);
+        reglive::field_masks(instruction).is_none_or(|(defs, _)| defs & bit != 0)
+    };
+    let scan: Box<dyn Iterator<Item = &CodeInstruction>> = if store {
+        Box::new(slots[last + 1..].iter().flatten())
+    } else {
+        Box::new(slots[..first].iter().rev().flatten())
+    };
+    for instruction in scan.take(FORWARD_REACH) {
+        match conflicts(instruction) {
+            None => return false,
+            Some(true) => return true,
+            Some(false) => {}
+        }
+        if writes_base(instruction) {
+            return false;
+        }
+    }
+    false
+}
+
 /// Whether `instruction` is a single 8-byte access this row may move: the
-/// shape [`merge`] pairs, no scratch register involved, not a save-area slot.
+/// shape [`merge`] pairs, no scratch register involved, not a stack slot, not
+/// a save-area slot. Stack slots are the spills and locals a loop reloads
+/// every iteration — a round trip [`round_trip`]'s straight-line scan cannot
+/// see — so they stay single (bug-1113).
 fn movable(instruction: &CodeInstruction, frame_slots: &[(&str, i64)]) -> bool {
     let data = match instruction.op {
         CodeOp::StrU64 => "src",
@@ -204,7 +269,12 @@ fn movable(instruction: &CodeInstruction, frame_slots: &[(&str, i64)]) -> bool {
             .get(field)
             .is_some_and(|name| !matches!(name.as_str(), "x15" | "x16" | "x17" | "x18"))
     };
-    clean(data) && clean("base") && !is_frame_slot(instruction, frame_slots)
+    clean(data)
+        && clean("base")
+        && !instruction
+            .get("base")
+            .is_some_and(|base| super::is_stack_pointer_name(&base))
+        && !is_frame_slot(instruction, frame_slots)
 }
 
 /// The integer register `name` names, as a mask bit (none for `sp`/`xzr`,

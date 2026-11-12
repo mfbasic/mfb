@@ -740,7 +740,9 @@ pub(crate) fn rows() -> &'static [Row] {
                       separate, by moving one access to the other: only across \
                       register-only instructions and accesses through the same \
                       base at other offsets, never across a call, branch or label, \
-                      and only when its register is not used in between.",
+                      and only when its register is not used in between. Stack \
+                      slots, and accesses reloaded or stored again right after, \
+                      stay single.",
             counter: &stats::DISTANT_PAIRS,
         },
         Row {
