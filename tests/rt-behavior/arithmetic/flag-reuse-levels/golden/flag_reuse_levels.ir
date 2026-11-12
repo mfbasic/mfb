@@ -1,0 +1,586 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "flag_reuse_levels",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "diffSigns",
+    "line": 13,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 13, "type": "Integer", "default": null },
+    { "name": "b", "line": 13, "type": "Integer", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 14, "mutable": false, "name": "d", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } } },
+    { "op": "bind", "line": 15, "mutable": true, "name": "s", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "if",
+      "line": 16,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 17, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "<" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 19,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 20, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": ">" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 22,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 23, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "(" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 25,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 26, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": ")" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 28,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 29, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "=" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 31,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 32, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "!" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 34,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } },
+      "then": [
+      { "op": "assign", "line": 35, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "a" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 37,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } },
+      "then": [
+      { "op": "assign", "line": 38, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "b" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 40,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } },
+      "then": [
+      { "op": "assign", "line": 41, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "c" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 43, "value": { "kind": "local", "name": "s" } }
+    ]
+  },
+  {
+    "name": "sumSigns",
+    "line": 46,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 46, "type": "Integer", "default": null },
+    { "name": "b", "line": 46, "type": "Integer", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 47, "mutable": false, "name": "d", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } } },
+    { "op": "bind", "line": 48, "mutable": true, "name": "s", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "if",
+      "line": 49,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 50, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "<" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 52,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 53, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": ">" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 55,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "d" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 56, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "=" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 58, "value": { "kind": "local", "name": "s" } }
+    ]
+  },
+  {
+    "name": "negDiff",
+    "line": 61,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 61, "type": "Integer", "default": null },
+    { "name": "b", "line": 61, "type": "Integer", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    { "op": "return", "line": 62, "value": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
+    ]
+  },
+  {
+    "name": "bigSum",
+    "line": 65,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 65, "type": "Integer", "default": null },
+    { "name": "b", "line": 65, "type": "Integer", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    { "op": "return", "line": 66, "value": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+    ]
+  },
+  {
+    "name": "zeroDiff",
+    "line": 69,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 69, "type": "Integer", "default": null },
+    { "name": "b", "line": 69, "type": "Integer", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    { "op": "return", "line": 70, "value": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
+    ]
+  },
+  {
+    "name": "orderAfter",
+    "line": 73,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 73, "type": "Integer", "default": null },
+    { "name": "b", "line": 73, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 74, "mutable": false, "name": "d", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } } },
+    {
+      "op": "if",
+      "line": 75,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "a" }, "right": { "kind": "local", "name": "b" } },
+      "then": [
+      { "op": "return", "line": 76, "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "const", "type": "Integer", "value": "0" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 78, "value": { "kind": "local", "name": "d" } }
+    ]
+  },
+  {
+    "name": "lastOf",
+    "line": 81,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 81, "type": "List OF Integer", "default": null },
+    { "name": "n", "line": 81, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 82, "value": { "kind": "call", "type": "Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "xs" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }] } }
+    ]
+  },
+  {
+    "name": "maskTests",
+    "line": 85,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 85, "type": "Integer", "default": null },
+    { "name": "m", "line": 85, "type": "Integer", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 86, "mutable": true, "name": "s", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "if",
+      "line": 87,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "Integer", "target": "bits.band", "args": [{ "kind": "local", "name": "x" }, { "kind": "local", "name": "m" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 88, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "&" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 90,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "call", "type": "Integer", "target": "bits.band", "args": [{ "kind": "local", "name": "x" }, { "kind": "local", "name": "m" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 91, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "-" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 93,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "bits.bor", "args": [{ "kind": "local", "name": "x" }, { "kind": "local", "name": "m" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 94, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "|" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 96,
+      "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "call", "type": "Integer", "target": "bits.bxor", "args": [{ "kind": "local", "name": "x" }, { "kind": "local", "name": "m" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 97, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "^" } } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 99,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "bits.band", "args": [{ "kind": "local", "name": "x" }, { "kind": "const", "type": "Integer", "value": "6" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "assign", "line": 100, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "6" } } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 102, "value": { "kind": "local", "name": "s" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 105,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 106, "mutable": false, "name": "vs", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "9223372036854775807" }, { "kind": "const", "type": "Integer", "value": "9223372036854775806" }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "9223372036854775807" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "9223372036854775807" } }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "bind", "line": 107, "mutable": true, "name": "line", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "forEach",
+      "line": 108,
+      "name": "a",
+      "type": "Integer",
+      "iterable": { "kind": "local", "name": "vs" },
+      "body": [
+      { "op": "assign", "line": 109, "name": "line", "value": { "kind": "const", "type": "String", "value": "" } },
+      {
+        "op": "forEach",
+        "line": 110,
+        "name": "b",
+        "type": "Integer",
+        "iterable": { "kind": "local", "name": "vs" },
+        "body": [
+        { "op": "bind", "line": 111, "mutable": false, "name": "$trap_res0", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "diffSigns", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } },
+        { "op": "bind", "line": 111, "mutable": true, "name": "$trap_val1", "type": "String", "value": null },
+        {
+          "op": "if",
+          "line": 111,
+          "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res0" } },
+          "then": [
+          { "op": "assign", "line": 111, "name": "$trap_val1", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res0" } } }
+          ],
+          "else": [
+          { "op": "bind", "line": 111, "mutable": false, "name": "e", "type": "Error", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res0" } } },
+          { "op": "assign", "line": 112, "name": "$trap_val1", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "o" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }] } } }
+          ]
+        },
+        { "op": "bind", "line": 111, "mutable": false, "name": "r", "type": "String", "value": { "kind": "local", "name": "$trap_val1" } },
+        { "op": "bind", "line": 114, "mutable": false, "name": "$trap_res2", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "sumSigns", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } },
+        { "op": "bind", "line": 114, "mutable": true, "name": "$trap_val3", "type": "String", "value": null },
+        {
+          "op": "if",
+          "line": 114,
+          "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res2" } },
+          "then": [
+          { "op": "assign", "line": 114, "name": "$trap_val3", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res2" } } }
+          ],
+          "else": [
+          { "op": "assign", "line": 115, "name": "$trap_val3", "value": { "kind": "const", "type": "String", "value": "O" } }
+          ]
+        },
+        { "op": "bind", "line": 114, "mutable": false, "name": "q", "type": "String", "value": { "kind": "local", "name": "$trap_val3" } },
+        { "op": "bind", "line": 117, "mutable": true, "name": "$trap_failed18", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+        { "op": "bind", "line": 117, "mutable": true, "name": "$trap_val17", "type": "String", "value": null },
+        { "op": "bind", "line": 117, "mutable": false, "name": "$trap_res5", "type": "#Result OF Boolean", "value": { "kind": "callResult", "type": "Boolean", "target": "negDiff", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } },
+        {
+          "op": "if",
+          "line": 117,
+          "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res5" } },
+          "then": [
+          { "op": "bind", "line": 117, "mutable": false, "name": "$trap_arg4", "type": "Boolean", "value": { "kind": "resultValue", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res5" } } },
+          { "op": "bind", "line": 117, "mutable": false, "name": "$trap_res7", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg4" }] } },
+          {
+            "op": "if",
+            "line": 117,
+            "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res7" } },
+            "then": [
+            { "op": "bind", "line": 117, "mutable": false, "name": "$trap_arg6", "type": "String", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res7" } } },
+            { "op": "bind", "line": 117, "mutable": false, "name": "$trap_res9", "type": "#Result OF Boolean", "value": { "kind": "callResult", "type": "Boolean", "target": "bigSum", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } },
+            {
+              "op": "if",
+              "line": 117,
+              "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res9" } },
+              "then": [
+              { "op": "bind", "line": 117, "mutable": false, "name": "$trap_arg8", "type": "Boolean", "value": { "kind": "resultValue", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res9" } } },
+              { "op": "bind", "line": 117, "mutable": false, "name": "$trap_res11", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg8" }] } },
+              {
+                "op": "if",
+                "line": 117,
+                "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res11" } },
+                "then": [
+                { "op": "bind", "line": 117, "mutable": false, "name": "$trap_arg10", "type": "String", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res11" } } },
+                { "op": "bind", "line": 117, "mutable": false, "name": "$trap_res13", "type": "#Result OF Boolean", "value": { "kind": "callResult", "type": "Boolean", "target": "zeroDiff", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } },
+                {
+                  "op": "if",
+                  "line": 117,
+                  "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res13" } },
+                  "then": [
+                  { "op": "bind", "line": 117, "mutable": false, "name": "$trap_arg12", "type": "Boolean", "value": { "kind": "resultValue", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res13" } } },
+                  { "op": "bind", "line": 117, "mutable": false, "name": "$trap_res15", "type": "#Result OF String", "value": { "kind": "callResult", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "$trap_arg12" }] } },
+                  {
+                    "op": "if",
+                    "line": 117,
+                    "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res15" } },
+                    "then": [
+                    { "op": "bind", "line": 117, "mutable": false, "name": "$trap_arg14", "type": "String", "value": { "kind": "resultValue", "type": "String", "value": { "kind": "local", "name": "$trap_res15" } } },
+                    { "op": "assign", "line": 117, "name": "$trap_val17", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "$trap_arg6" }, "right": { "kind": "local", "name": "$trap_arg10" } }, "right": { "kind": "local", "name": "$trap_arg14" } } }
+                    ],
+                    "else": [
+                    { "op": "assign", "line": 117, "name": "$trap_failed18", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                    ]
+                  }
+                  ],
+                  "else": [
+                  { "op": "assign", "line": 117, "name": "$trap_failed18", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                  ]
+                }
+                ],
+                "else": [
+                { "op": "assign", "line": 117, "name": "$trap_failed18", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                ]
+              }
+              ],
+              "else": [
+              { "op": "assign", "line": 117, "name": "$trap_failed18", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+              ]
+            }
+            ],
+            "else": [
+            { "op": "assign", "line": 117, "name": "$trap_failed18", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+            ]
+          }
+          ],
+          "else": [
+          { "op": "assign", "line": 117, "name": "$trap_failed18", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+          ]
+        },
+        {
+          "op": "if",
+          "line": 117,
+          "condition": { "kind": "local", "name": "$trap_failed18" },
+          "then": [
+          { "op": "assign", "line": 118, "name": "$trap_val17", "value": { "kind": "const", "type": "String", "value": "P" } }
+          ],
+          "else": [
+          ]
+        },
+        { "op": "bind", "line": 117, "mutable": false, "name": "p", "type": "String", "value": { "kind": "local", "name": "$trap_val17" } },
+        { "op": "bind", "line": 120, "mutable": false, "name": "$trap_res19", "type": "#Result OF Integer", "value": { "kind": "callResult", "type": "Integer", "target": "orderAfter", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] } },
+        { "op": "bind", "line": 120, "mutable": true, "name": "$trap_val20", "type": "Integer", "value": null },
+        {
+          "op": "if",
+          "line": 120,
+          "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res19" } },
+          "then": [
+          { "op": "assign", "line": 120, "name": "$trap_val20", "value": { "kind": "resultValue", "type": "Integer", "value": { "kind": "local", "name": "$trap_res19" } } }
+          ],
+          "else": [
+          { "op": "assign", "line": 121, "name": "$trap_val20", "value": { "kind": "const", "type": "Integer", "value": "7" } }
+          ]
+        },
+        { "op": "bind", "line": 120, "mutable": false, "name": "w", "type": "Integer", "value": { "kind": "local", "name": "$trap_val20" } },
+        { "op": "assign", "line": 123, "name": "line", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "line" }, "right": { "kind": "local", "name": "r" } }, "right": { "kind": "const", "type": "String", "value": "/" } }, "right": { "kind": "local", "name": "q" } }, "right": { "kind": "const", "type": "String", "value": "/" } }, "right": { "kind": "local", "name": "p" } }, "right": { "kind": "const", "type": "String", "value": "/" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "w" }] } }, "right": { "kind": "const", "type": "String", "value": " " } } }
+        ]
+      },
+      { "op": "eval", "line": 125, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "local", "name": "line" }] } }
+      ]
+    },
+    { "op": "bind", "line": 127, "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "10" }, { "kind": "const", "type": "Integer", "value": "20" }, { "kind": "const", "type": "Integer", "value": "30" }] } },
+    { "op": "bind", "line": 128, "mutable": true, "name": "n", "type": "Integer", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } },
+    {
+      "op": "while",
+      "line": 129,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+      "body": [
+      { "op": "bind", "line": 130, "mutable": false, "name": "$trap_res21", "type": "#Result OF Integer", "value": { "kind": "callResult", "type": "Integer", "target": "lastOf", "args": [{ "kind": "local", "name": "xs" }, { "kind": "local", "name": "n" }] } },
+      { "op": "bind", "line": 130, "mutable": true, "name": "$trap_val22", "type": "Integer", "value": null },
+      {
+        "op": "if",
+        "line": 130,
+        "condition": { "kind": "resultIsOk", "type": "Boolean", "value": { "kind": "local", "name": "$trap_res21" } },
+        "then": [
+        { "op": "assign", "line": 130, "name": "$trap_val22", "value": { "kind": "resultValue", "type": "Integer", "value": { "kind": "local", "name": "$trap_res21" } } }
+        ],
+        "else": [
+        { "op": "bind", "line": 130, "mutable": false, "name": "e", "type": "Error", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res21" } } },
+        { "op": "assign", "line": 131, "name": "$trap_val22", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" } } }
+        ]
+      },
+      { "op": "bind", "line": 130, "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "local", "name": "$trap_val22" } },
+      { "op": "eval", "line": 133, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "last " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "n" }] } }, "right": { "kind": "const", "type": "String", "value": " " } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "v" }] } }] } },
+      { "op": "assign", "line": 134, "name": "n", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "assign", "line": 136, "name": "line", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "forEach",
+      "line": 137,
+      "name": "x",
+      "type": "Integer",
+      "iterable": { "kind": "local", "name": "vs" },
+      "body": [
+      {
+        "op": "forEach",
+        "line": 138,
+        "name": "m",
+        "type": "Integer",
+        "iterable": { "kind": "local", "name": "vs" },
+        "body": [
+        { "op": "assign", "line": 139, "name": "line", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "line" }, "right": { "kind": "call", "type": "String", "target": "maskTests", "args": [{ "kind": "local", "name": "x" }, { "kind": "local", "name": "m" }] } }, "right": { "kind": "const", "type": "String", "value": "." } } }
+        ]
+      }
+      ]
+    },
+    { "op": "eval", "line": 142, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "local", "name": "line" }] } },
+    { "op": "return", "line": 143, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

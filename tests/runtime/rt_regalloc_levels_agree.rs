@@ -48,6 +48,10 @@
 //!
 //! plan-189-A adds `tests/rt-behavior/control-flow/match-sparse-switch`: from
 //! -O1 its sparse matches dispatch by a cluster search, at -O0 by the chain.
+//!
+//! plan-189-B adds `tests/rt-behavior/arithmetic/flag-reuse-levels`: from -O2
+//! its zero tests and compares read the flags a checked add/sub or a bitwise
+//! op already set.
 
 #![cfg(unix)]
 
@@ -881,6 +885,39 @@ fn block_layout_agrees_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-188-C: the layout fixtures must print their goldens at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-B: from -O2 on AArch64 and x86-64 a zero test of a checked sum or
+/// difference reads the operation's own flags past its overflow branch, a
+/// compare of a checked subtraction's operands reads the subtraction's flags,
+/// the x86-64 test after a bitwise op reads that op's flags, and a compare
+/// nothing reads is gone. The fixture's operands straddle the overflow
+/// boundary; -O0 is the oracle and must print what the golden (produced by the
+/// compiler before plan-189-B, `330d3ed748`) printed.
+const FLAG_REUSE: &str = include_str!("../rt-behavior/arithmetic/flag-reuse-levels/src/main.mfb");
+const FLAG_REUSE_LOG: &str =
+    include_str!("../rt-behavior/arithmetic/flag-reuse-levels/golden/build.log");
+
+#[test]
+fn arithmetic_flag_reuse_agrees_at_every_level() {
+    let project = common::temp_project("flag_reuse_levels", FLAG_REUSE);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(FLAG_REUSE_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-B: flag reuse must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

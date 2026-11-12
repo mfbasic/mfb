@@ -19,7 +19,7 @@
 //! function's registers final, hand-written bodies included, and x86-64's
 //! instruction combining (plan-171-J), which needs x86 register names.
 
-use super::{cbranch, checkfuse, combine, layout, logimm, pairing, shared_exit};
+use super::{cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -77,6 +77,11 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
     crate::optimizer::stats::count_compare_branches(
         formed.zero_branches + formed.bit_tests + formed.zero_compares,
     );
+    // plan-189-B (Level 2, x86-64): the `test` after an `and`/`or`/`xor`
+    // rewrites the flags it already wrote. After the bit tests above, which
+    // delete the `and` too, and before the two combine rows below, whose
+    // `and_imm`/`and_mem` forms write the same flags.
+    crate::optimizer::stats::count_compares_eliminated(flags::reuse_logical_flags(instructions));
     // plan-171-C: the masks the hand-written bodies apply (the builder
     // functions' were combined before allocation, `opt2::logimm::combine`).
     let combined =
@@ -93,4 +98,7 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
         let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
         crate::optimizer::stats::count_combined_forms(combined.total());
     }
+    // plan-189-B (Level 2): last, a compare whose flags nothing reads — once
+    // no row is left to form or read flags.
+    crate::optimizer::stats::count_compares_eliminated(flags::drop_dead_compares(instructions));
 }

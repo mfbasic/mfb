@@ -210,6 +210,38 @@ The code generator also adds:
 
 `mfb build --ncode` writes `<project>.ncode`.
 
+### MIR flag reuse
+
+Two Level-2 rows of the MIR seam delete a compare whose answer the condition
+flags already hold, by forward availability over the CFG on the SSA overlay
+(one reverse-postorder sweep; a join keeps a fact only when every predecessor
+carries the same one, so a loop header starts with none; only instructions
+that write no flags on any backend — moves of a real register, immediate
+loads, memory accesses, labels, branches — carry a fact forward). The fact is
+either a compare (`lhs`, `rhs`, in order) or, on AArch64 and x86-64, an
+`adds`/`subs` whose `dst` is a virtual register and whose operands are not the
+zero register. "Check fusion with existing comparisons" deletes a compare equal
+to the current compare fact. After `subs d, a, b` a `cmp a, b` of the same SSA
+values is deleted for any reader (the flags are the subtraction's). After an
+`adds`/`subs` of `d`, `cmp_imm d, 0` is deleted when every flag reader reachable
+from it before the next definite flag setter (a search that declines on any path
+leaving the function or any reader it cannot classify) reads only `eq`, `ne`,
+`mi`, `pl` — or also `lt`, `ge`, `gt`, `le`, `vs`, `vc` once the fact has passed
+the operation's own overflow branch on its not-overflowed edge (the fall-through
+of `b.vs`, the target of `b.vc`), where V/OF is 0 as after the compare. No
+unsigned condition qualifies: the compare's carry (AArch64 C = 1, x86-64 CF = 0)
+is not the operation's. A deletion past the overflow branch counts for
+"Checked-operation fusion", any other arithmetic one for "Compare elimination /
+flag reuse". riscv64 has selected its compares into `rv.br` before this seam and
+gets no arithmetic facts (`Backend::has_carry_flag`). What the allocator, the
+frame and the later rows insert between a setter and its reader is flag-free,
+and sinking does not move a flag-writing instruction into a block entered with
+live flags. The branch that read the deleted compare reaches the post-frame
+re-lowering either directly after the setter's own branch (a shared fused op,
+which selects to the branch alone) or as a bare flag branch.
+[[src/optimizer/opt2/flags.rs:fuse_with]] [[src/optimizer/opt2/flags.rs:readers_qualify]]
+[[src/optimizer/opt2/sink.rs:sink]] [[src/optimizer/opt2/plans/flagslive.rs:live_before]]
+
 ### MIR block layout
 
 The last rows of the MIR seam (`optimize_mir`, between instruction selection
@@ -358,6 +390,18 @@ proves nothing else reads `m` — the hand-written bodies' masks; the builder
 functions' and the vreg-built helpers' were combined before allocation, on the
 SSA overlay.
 [[src/optimizer/opt2/logimm.rs:combine_final]]
+At `-O2` and above two more rows of "Compare elimination / flag reuse" run
+there. On x86-64, before the logical-immediate and combine rows, a `cmp_imm d, 0`
+directly after an `and`/`orr`/`eor` (register, immediate or memory form, no zero
+register) that wrote `d` is deleted: the operation already set SF, ZF and PF from
+`d` and cleared CF and OF, exactly as the `test d, d` the compare encodes as
+(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). Last in the
+hook, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
+flags are dead after it on every path (`plans::flagslive`) is deleted — mostly a
+compare whose branch CFG simplification removed because it targeted the next
+label.
+[[src/optimizer/opt2/flags/final_stream.rs:reuse_logical_flags]]
+[[src/optimizer/opt2/flags/final_stream.rs:drop_dead_compares]]
 
 Once every function of a program module is assembled and its deferred
 relocation libraries are bound, the Level-1 row "Identical code folding" runs

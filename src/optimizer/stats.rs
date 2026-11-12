@@ -201,10 +201,16 @@ pub(super) static LOAD_STORE_PAIRS: AtomicU64 = AtomicU64::new(0);
 /// exit tails turned into a branch to one shared copy by
 /// `opt2::shared_exit::share_exits`.
 pub(super) static SHARED_EXITS: AtomicU64 = AtomicU64::new(0);
-/// "Checked-operation fusion" (post-frame machine row, plan-188-B): unsigned-
-/// wrap checks whose compare became the add's own carry, by
-/// `opt2::checkfuse::fuse`.
+/// "Checked-operation fusion" (plan-188-B, plan-189-B): unsigned-wrap checks
+/// whose compare became the add's own carry (post-frame, `opt2::checkfuse`),
+/// and compares a checked `adds`/`subs` already answered past its overflow
+/// branch (MIR, `opt2::flags::fuse`).
 pub(super) static CHECKED_OPS_FUSED: AtomicU64 = AtomicU64::new(0);
+/// "Compare elimination / flag reuse" (plan-189-B): compares deleted because
+/// an unchecked `adds`/`subs` (MIR, `opt2::flags::fuse`) or an x86-64 logical
+/// op (`opt2::flags::reuse_logical_flags`) already set their flags, or
+/// because nothing reads them (`opt2::flags::drop_dead_compares`).
+pub(super) static COMPARES_ELIMINATED: AtomicU64 = AtomicU64::new(0);
 /// "Hot/cold splitting" (MIR row, plan-188-C): cold exit blocks moved off a
 /// conditional branch's fall-through path to the function's cold tail, by
 /// `opt2::layout::place_cold_exits`.
@@ -441,6 +447,10 @@ pub(crate) fn count_shared_exits(fired: u64) {
 
 pub(crate) fn count_checked_ops_fused(fired: u64) {
     add(&CHECKED_OPS_FUSED, fired);
+}
+
+pub(crate) fn count_compares_eliminated(fired: u64) {
+    add(&COMPARES_ELIMINATED, fired);
 }
 
 pub(crate) fn count_cold_exits_placed(fired: u64) {

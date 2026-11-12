@@ -763,15 +763,35 @@ pub(crate) fn rows() -> &'static [Row] {
         Row {
             name: "Checked-operation fusion",
             level: 2,
-            stage: "machine",
-            summary: "The check that a size addition did not wrap (every list, \
-                      set, map and string growth makes one) adds, compares the \
-                      sum with an addend and branches if it is lower. The add \
-                      already reports the wrap, so on AArch64 and x86-64 the \
-                      add sets the flags itself and the compare goes, when \
-                      nothing reads those flags afterwards. An overflow still \
-                      raises the same error from the same place.",
+            stage: "MIR + machine",
+            summary: "A checked addition or subtraction already sets the \
+                      processor's condition flags to detect overflow, so a \
+                      comparison that only asks the same question again goes. \
+                      The check that a size addition did not wrap (every list, \
+                      set, map and string growth makes one) uses the add's own \
+                      carry instead of comparing the sum with an addend; and \
+                      past the overflow check, a test of the result against \
+                      zero (`n - 1 < 0`, an index guard) reads the operation's \
+                      own sign and zero flags, as does a comparison of the two \
+                      values a checked subtraction just subtracted. AArch64 and \
+                      x86-64. An overflow still raises the same error from the \
+                      same place.",
             counter: &stats::CHECKED_OPS_FUSED,
+        },
+        Row {
+            name: "Compare elimination / flag reuse",
+            level: 2,
+            stage: "MIR + machine",
+            summary: "Leaves out a comparison whose answer the condition flags \
+                      already hold, or that nothing reads. On x86-64 a bitwise \
+                      and, or or exclusive or already sets the flags a test of \
+                      its result against zero would, so the test goes; an \
+                      addition or subtraction that sets flags answers a later \
+                      equal-to-zero or sign test of its result; and a \
+                      comparison left behind when the branch it fed was \
+                      removed is deleted. AArch64 and x86-64; riscv64 has no \
+                      condition flags.",
+            counter: &stats::COMPARES_ELIMINATED,
         },
         Row {
             name: "Instruction combining (machine)",

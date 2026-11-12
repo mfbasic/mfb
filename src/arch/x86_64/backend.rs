@@ -84,6 +84,12 @@ impl Backend for X86_64Backend {
         Some(crate::arch::ops::CodeOp::BranchLo)
     }
 
+    /// `and`/`or`/`xor` write SF/ZF/PF of the result and clear CF/OF
+    /// (plan-189-B), the flags of `test dst, dst`.
+    fn logical_ops_set_flags(&self) -> bool {
+        true
+    }
+
     fn adds_imm_encodable(&self, imm: u64) -> bool {
         adds_imm_fits(imm)
     }
@@ -168,6 +174,12 @@ impl Backend for Win64Backend {
 
     fn carry_set_branch(&self) -> Option<crate::arch::ops::CodeOp> {
         Some(crate::arch::ops::CodeOp::BranchLo)
+    }
+
+    /// `and`/`or`/`xor` write SF/ZF/PF of the result and clear CF/OF
+    /// (plan-189-B), the flags of `test dst, dst`.
+    fn logical_ops_set_flags(&self) -> bool {
+        true
     }
 
     fn adds_imm_encodable(&self, imm: u64) -> bool {
