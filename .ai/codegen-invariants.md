@@ -143,6 +143,10 @@ Why it bites: the caller sizes/copies a record by walking the data region contig
 
 Note `8*i` means records can never be C structs — `SF_INFO.channels` lands at 12 in C, 16 in a record.
 
+## A sparse-switch cluster may assume only what the search and earlier clusters ruled out (plan-189-A)
+
+A key-literal `MATCH` the jump table does not take dispatches over ascending, disjoint clusters (`optimizer::switch_lowering::plan_clusters`, emitted by `builder_control/match_switch.rs`). Two shortcuts there are correct only because of that ordering: a bit-test cluster whose keys all lie in `0..=63` uses base 0, so its window starts *below* its smallest key, and after its mask tests it branches straight to the default. A value in that gap belongs to no other cluster only because every lower cluster was either tested earlier in the same leaf or excluded by the search's `key >= pivot` split (pivots are cluster lower bounds). Reordering a leaf, splitting at anything but a cluster's lower bound, or letting clusters overlap breaks it silently — the planner tests (`switch_lowering_tests.rs`) evaluate every plan against the key map, and `tests/rt-behavior/control-flow/match-sparse-switch` runs the windows' gaps. Keys go through a register outside `0..=2047` (riscv64's 12-bit immediates; `mov_imm` takes the `u64` bits).
+
 ## Registers are typed values, never text (bug-721)
 
 A register operand is an `abi::Reg`. It has a private representation and **no
