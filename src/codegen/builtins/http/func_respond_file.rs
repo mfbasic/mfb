@@ -36,7 +36,8 @@ a request path under a root directory, enforces containment, infers the content
 type from the extension, and then calls this function.
 
 `respondFile` raises whatever `fs::readAllBytes` raises on the handle it is
-given: `ErrReadFailed` on a failed read, `ErrResourceClosed` if `file` is
+given: `ErrReadFailed` on a failed read, `ErrWriteFailed` if output still
+buffered on `file` could not be written out first, `ErrResourceClosed` if `file` is
 already closed, `ErrResourceMoved` if `file` was moved out from under this
 call, and `ErrOutOfMemory` if the program ran out of memory."#;
 
@@ -139,6 +140,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 "ErrReadFailed",
                 "ErrResourceClosed",
                 "ErrResourceMoved",
+                "ErrWriteFailed",
             ],
             body: Body::mfb(BODY, "__http_respondFile"),
         }],

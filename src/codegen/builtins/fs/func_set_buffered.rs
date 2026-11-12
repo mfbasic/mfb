@@ -44,6 +44,14 @@ on an explicit `fs::flush(file)`, and when the handle is closed — whether by
 basis, and then clears the flag, so switching buffering off never strands data in
 the buffer.
 
+Buffering changes only *when* bytes reach the operating system, never where they
+land or what a read sees. Every call that reads from or moves the handle's
+position — `fs::readLine`, `fs::readAll`, `fs::readAllBytes`, `fs::readBytesAt`,
+`fs::eof`, and `fs::seek` — first writes out any pending bytes
+at the position they were written for, so on a `"rw"` handle a read after a
+buffered write returns exactly what it would have returned unbuffered. If that
+write fails the call raises `ErrWriteFailed` and the bytes stay pending.
+
 Only incremental `fs::writeAll` / `fs::writeAllBytes` writes are buffered. The
 whole-file operations (`fs::writeText`, `fs::writeBytes`, and the append and
 atomic variants) already issue their output in a single write and are unaffected

@@ -33,6 +33,15 @@ pub(crate) fn lower_fs_eof_helper(
         &closed,
         &closed_moved,
     ));
+    let mut relocations = Vec::new();
+    let settle_failed = format!("{symbol}_settle_failed");
+    emit_settle_pending_output(
+        symbol,
+        &file,
+        &settle_failed,
+        &mut instructions,
+        &mut relocations,
+    );
     instructions.extend([
         abi::load_u64(&fd, &file, FILE_OFFSET_FD),
         // Buffer-aware: unconsumed bytes in the read buffer
@@ -47,7 +56,6 @@ pub(crate) fn lower_fs_eof_helper(
         abi::move_immediate(abi::c_arg(1), "Integer", "0"),
         abi::move_immediate(abi::c_arg(2), "Integer", "1"),
     ]);
-    let mut relocations = Vec::new();
     platform.emit_seek_file(
         symbol,
         platform_imports,
@@ -113,6 +121,8 @@ pub(crate) fn lower_fs_eof_helper(
     );
     instructions.extend([abi::branch(&done), abi::label(&seek_error)]);
     raise_error_into(symbol, "ErrReadFailed", &mut instructions, &mut relocations);
+    instructions.push(abi::branch(&done));
+    emit_settle_failure(symbol, &settle_failed, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
     Ok((instructions, relocations, 0))
 }
@@ -270,15 +280,18 @@ pub(crate) fn lower_fs_seek_helper(
     instructions.extend([
         abi::compare_immediate(&position, "0"),
         abi::branch_lt(&invalid),
-        // Drain pending buffered output at the OLD position (a no-op when the
-        // handle is unbuffered or nothing is pending). 0 = ok, 1 = write failure.
-        abi::move_register(abi::return_register(), &file),
-        abi::branch_link(FILE_DRAIN_SYMBOL),
     ]);
-    let mut relocations = vec![internal_branch(symbol, FILE_DRAIN_SYMBOL)];
+    // Drain pending buffered output at the OLD position (bug-1625: the one
+    // settle emitter every OS-position reader uses too).
+    let mut relocations = Vec::new();
+    emit_settle_pending_output(
+        symbol,
+        &file,
+        &drain_error,
+        &mut instructions,
+        &mut relocations,
+    );
     instructions.extend([
-        abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_ne(&drain_error),
         abi::load_u64(&fd, &file, FILE_OFFSET_FD),
         abi::move_register(abi::return_register(), &fd),
         abi::move_register(abi::c_arg(1), &position),
@@ -322,13 +335,8 @@ pub(crate) fn lower_fs_seek_helper(
         &mut instructions,
         &mut relocations,
     );
-    instructions.extend([abi::branch(&done), abi::label(&drain_error)]);
-    raise_error_into(
-        symbol,
-        "ErrWriteFailed",
-        &mut instructions,
-        &mut relocations,
-    );
+    instructions.push(abi::branch(&done));
+    emit_settle_failure(symbol, &drain_error, &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&seek_error)]);
     raise_error_into(symbol, "ErrReadFailed", &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
@@ -411,13 +419,23 @@ pub(crate) fn lower_fs_read_bytes_at_helper(
         abi::branch_lt(&invalid),
         abi::compare_immediate(&count, "0"),
         abi::branch_lt(&invalid),
+    ]);
+    let mut relocations = Vec::new();
+    let settle_failed = format!("{symbol}_settle_failed");
+    emit_settle_pending_output(
+        symbol,
+        &file,
+        &settle_failed,
+        &mut instructions,
+        &mut relocations,
+    );
+    instructions.extend([
         abi::load_u64(&fd, &file, FILE_OFFSET_FD),
         // Save the current position so every exit can put it back.
         abi::move_register(abi::return_register(), &fd),
         abi::move_immediate(abi::c_arg(1), "Integer", "0"),
         abi::move_immediate(abi::c_arg(2), "Integer", "1"),
     ]);
-    let mut relocations = Vec::new();
     platform.emit_seek_file(
         symbol,
         platform_imports,
@@ -617,6 +635,8 @@ pub(crate) fn lower_fs_read_bytes_at_helper(
         &mut instructions,
         &mut relocations,
     );
+    instructions.push(abi::branch(&done));
+    emit_settle_failure(symbol, &settle_failed, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
     Ok((instructions, relocations, 0))
 }

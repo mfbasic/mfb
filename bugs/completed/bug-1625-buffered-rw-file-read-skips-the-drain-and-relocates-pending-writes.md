@@ -4,13 +4,13 @@
 > Place: the OS-position readers in `src/codegen/builtins/fs/gen_read_write/` (`line.rs:lower_fs_read_line_helper`, `mod.rs:lower_fs_read_all_helper`/`lower_fs_read_all_bytes_helper`, `position.rs:lower_fs_read_bytes_at_helper`/`lower_fs_eof_helper`) never consult the write buffer; only `lower_fs_seek_helper` drains.
 > Fix: one "settle pending output" emitter (lifted from `lower_fs_seek_helper`'s drain: no-op when unbuffered/empty, `ErrWriteFailed` on failure) called by seek and by every OS-position reader; seek's inline copy is replaced by it. `fs::size` keeps its documented behavior (doc non-goal).
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (silent file corruption)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/fs/fs-buffered-rw-read-drains-rt
+Status: Fixed (bug-staging-44, bs44-agent-b)
+Regression Test: tests/runtime/rt_fs_buffered_rw_read_drains.rs
 Found by: bug hunt 2026-11-11 (G)
 
 With `fs::setBuffered(f, TRUE)` on a `"readWrite"` handle (disk file or `fs::openData`),
@@ -132,3 +132,62 @@ stay queued for a later drain at whatever position the read left behind.
   `readAll`, `readAllBytes`, `readBytesAt`, `eof` and `openData` variants.
 - Doc sync: `mfb man fs setBuffered` — one sentence that reads on the handle drain pending
   output first, as `fs::seek` does.
+
+## Fix (bs44-agent-b, bug-staging-44)
+
+One settle emitter, `gen_read_write/mod.rs:emit_settle_pending_output` (lifted from
+`lower_fs_seek_helper`'s inline drain: `File*` to x0, `bl _mfb_rt_fs_file_drain`, non-zero →
+the caller's `settle_failed` arm, which `emit_settle_failure` fills with `ErrWriteFailed`; the
+drain itself is a no-op with no syscall when the handle is unbuffered or nothing is pending).
+Called at entry, after the closed/moved guard (and after `readBytesAt`'s argument checks, as
+`seek`'s), by every OS-position reader in `gen_read_write/`: `lower_fs_read_line_helper` (so
+`readLine` and the internal `readLineRaw`), `lower_fs_read_all_helper`,
+`lower_fs_read_all_bytes_helper`, `lower_fs_read_bytes_at_helper`, `lower_fs_eof_helper` — and
+by `lower_fs_seek_helper`, whose inline copy it replaces (seek's bytes are unchanged, measured:
+`_mfb_rt_fs_fs_seek` is not among the changed functions below). `fs::size` is untouched and keeps
+its documented "buffered bytes are not counted" (the doc's non-goal; the Open Decision is not
+taken).
+
+The drain helper used to be emitted by a list of member names in
+`module_helpers.rs:lower_core_runtime_helpers` (close, writeAll, writeAllBytes, flush,
+setBuffered, seek, plus a relocation scan of user code). The readers — and every member that
+reaches one as a companion (`fs::readBytes` → readAllBytes; tls/http/csv/json readers) — are not
+in it, so the first test-fast measured `native code internal relocation target
+'_mfb_rt_fs_file_drain' is not defined` in 20 lowering tests. The list is gone: the helper is
+emitted in `module_finish.rs:lower_relocation_gated_helpers` iff a lowered function calls it,
+the rule the other relocation-gated helpers follow. That moves its position in the function
+list of every program that has it (order only; see the golden list).
+
+Declared errors: `ErrWriteFailed` added to `readLine`, `readLineRaw`, `readAll`, `readAllBytes`,
+`readBytesAt`, `eof`, and to the source-backed members that read a caller's `File` through them
+(`csv::readRow`, `json::parse`'s two File overloads, `http::respondFile`), as the
+`fs_declared_errors` / `mfb_body_declared_errors` guards measured. `fs::readBytes` opens its own
+unbuffered record, so its drain cannot fail: one `UNREACHABLE_VIA_CALLEE` row with that proof.
+
+Docs: `mfb man fs setBuffered` (reads and seek write pending bytes out first), the error prose of
+`readLine`/`readAll`/`readAllBytes`/`readBytesAt`/`eof`/`csv::readRow`/`json::parse`/
+`http::respondFile`; `mfb spec stdlib fs-memory-files` gains "Settling buffered output".
+
+Regression test: `tests/runtime/rt_fs_buffered_rw_read_drains.rs` — readLine, readAll,
+readAllBytes, readBytesAt, eof and an `openData` handle, each run buffered and unbuffered; both
+halves must print the same reads and the same file contents.
+
+Measured under the signed debugger: `bp _mfb_rt_fs_file_drain` on the doc's probe stops first in
+`fs::readLine + 96` (the settle), then in `fs::close`; the program prints `[23456789]` and
+`AB23456789\nsecond\n`.
+
+### Expected golden moves (coordinator regenerates)
+
+Measured by diffing this tree's `-ncode` against `/tmp/main-dbg-target/release/mfb` (macos-aarch64):
+
+- `byte-identity/fs/fs_codegen_cover_rt` (.ncodesum, 5 targets): `_mfb_rt_fs_fs_readAllBytes`,
+  `readLine`, `readAll`, `eof` gain the settle; the drain helper's position moves.
+- `byte-identity/tls/tls_codegen_cover_rt` (5 targets): `_mfb_rt_fs_fs_readAllBytes` gains the
+  settle, and `_mfb_rt_fs_file_drain` is now emitted (it was missing before only because no
+  listed member was present).
+- `byte-identity/thread/thread_codegen_cover_rt` (5 targets): function ORDER only (the drain
+  helper moved to the relocation-gated position); no function body differs.
+- `byte-identity/http/http_codegen_cover_rt`: also moved by bug-1660; this bug adds the
+  readAllBytes settle (`respondFile`) and the drain position.
+- Any other native golden of a program that emits `_mfb_rt_fs_file_drain` moves by the same
+  reordering (not measured beyond the four `--artifact` selectors above).

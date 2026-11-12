@@ -71,7 +71,9 @@ interrupted. A worker that must stop promptly should check
 short.
 
 `ErrEndOfFile` means no bytes remain, `ErrEncoding` that the line is not valid
-UTF-8, `ErrReadFailed` that the host read failed, `ErrResourceClosed` that
+UTF-8, `ErrReadFailed` that the host read failed, `ErrWriteFailed` that output
+still buffered on `file` (see `fs::setBuffered`) could not be written out before
+the read, `ErrResourceClosed` that
 `file` has been closed, and `ErrResourceMoved` that it was handed to another
 thread with `thread::transfer`. `ErrOutOfMemory` means the program ran out of
 memory."#;
@@ -138,6 +140,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrReadFailed",
+                "ErrWriteFailed",
                 "ErrEndOfFile",
                 "ErrEncoding",
                 "ErrResourceClosed",

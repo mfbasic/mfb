@@ -364,36 +364,9 @@ pub(super) fn lower_core_runtime_helpers(
     // member's own vreg finalizer builds the frame. There is no standalone app-io
     // helper to emit here any more.
     // Per-File output buffering (plan-14-B): the shared `_mfb_rt_fs_file_drain`
-    // helper is referenced by fs.close (mandatory flush-on-close), the buffered
-    // writeAll/writeAllBytes overflow paths, fs.flush, fs.setBuffered(FALSE), and
-    // a `thread::transfer` of a File (bug-1121).
-    let uses_file_buffer = runtime_symbols.iter().any(|symbol| {
-        matches!(
-            symbol.as_str(),
-            "_mfb_rt_fs_fs_close"
-                | "_mfb_rt_fs_fs_writeAll"
-                | "_mfb_rt_fs_fs_writeAllBytes"
-                | "_mfb_rt_fs_fs_flush"
-                | "_mfb_rt_fs_fs_setBuffered"
-                // bug-809: a seek drains pending output at the old position first.
-                | "_mfb_rt_fs_fs_seek"
-        )
-    }) || code_functions.iter().any(|function| {
-        // bug-1121: a `thread::transfer` of an `fs::File` drains the handle at the
-        // call site, so a program that transfers a File calls it from user code.
-        function
-            .relocations
-            .iter()
-            .any(|relocation| relocation.to == FILE_DRAIN_SYMBOL)
-    });
-    if uses_file_buffer {
-        code_functions.push(
-            crate::codegen::builtins::fs::gen_handle::lower_fs_file_drain(
-                platform_imports,
-                platform,
-            )?,
-        );
-    }
+    // helper is emitted with the other relocation-gated helpers
+    // (`module_finish::lower_relocation_gated_helpers`), once every runtime
+    // helper that may call it has been lowered (bug-1625).
     // bug-701: the path classifier the `fs` host-error mapping calls, emitted
     // wherever a member that maps a host error is.
     if runtime_symbols.iter().any(|symbol| {
