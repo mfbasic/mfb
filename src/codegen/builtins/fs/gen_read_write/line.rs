@@ -259,7 +259,7 @@ pub(crate) fn lower_fs_read_line_helper(
     let settle_failed = format!("{symbol}_settle_failed");
     super::emit_settle_pending_output(
         symbol,
-        &file,
+        file,
         &settle_failed,
         &mut instructions,
         &mut relocations,

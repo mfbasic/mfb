@@ -240,7 +240,7 @@ pub(crate) fn lower_fs_read_all_helper(
     let settle_failed = format!("{symbol}_settle_failed");
     emit_settle_pending_output(
         symbol,
-        &file,
+        file,
         &settle_failed,
         &mut instructions,
         &mut relocations,
@@ -559,7 +559,7 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
     let settle_failed = format!("{symbol}_settle_failed");
     emit_settle_pending_output(
         symbol,
-        &file,
+        file,
         &settle_failed,
         &mut instructions,
         &mut relocations,
