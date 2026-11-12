@@ -149,11 +149,16 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
    allowed — trailing defaults — but when the name has several candidates a
    template whose unsupplied parameter has no default does not bind). **Bind**
    the declared parameter types against the actual argument types (each mapped
-   through `template_view_type`, which re-expands an already-mangled concrete type
-   back to its `name OF args` view) by the generic binding rule below, binding
+   through `template_view`, which re-expands an already-mangled concrete type
+   back to its `name OF args` view at any depth — inside a collection, a thread
+   handle, a user generic's arguments, a `RES` marker and a `FUNC` type's
+   parameters and result alike, so a function argument `FUNC(Box$Integer) AS
+   Boolean` and a value argument `List OF Box$Integer` reach the binder as one
+   spelling of one type (bug-1545)) by the generic binding rule below, binding
    template parameters in `substitutions`; the first argument that does not fit
    reports `TYPE_CALL_ARGUMENT_MISMATCH` (`cannot infer template arguments from
-   <its type>`) for a lone template. Every
+   <its type>`, the type in that same source spelling) for a lone template.
+   [[src/monomorph/lower/types.rs:template_view]] Every
    template parameter must be bound (a parameter not reachable from any argument
    cannot be inferred). Named arguments are reordered into each template's own
    parameter order first (bug-196).
@@ -180,7 +185,7 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
 
 `instantiate_type(name, args)` mangles the concrete name, records the
 `concrete -> (base, args)` mapping in `type_instantiations` (used by
-`template_view_type` to invert mangling), and on first use lowers the template
+`template_view` to invert mangling), and on first use lowers the template
 under the per-parameter substitution after the same total-instantiation budget
 and 256-frame depth cap used for functions. [[src/monomorph/lower/instantiate.rs:instantiate_type]] A constructor
 instantiates its type either from the expected (contextual) type, or by binding
