@@ -1799,5 +1799,9 @@ name = "rt_opaque_builtin_field_access"
 path = "tests/runtime/rt_opaque_builtin_field_access.rs"
 
 [[test]]
+name = "rt_fieldless_type_field_access"
+path = "tests/runtime/rt_fieldless_type_field_access.rs"
+
+[[test]]
 name = "rt_import_alias_per_file_overloads"
 path = "tests/runtime/rt_import_alias_per_file_overloads.rs"

@@ -90,7 +90,8 @@ impl TypeEnv {
     }
 
     /// Reject a `MemberAccess` whose target provably cannot carry the member: a
-    /// primitive-typed target, or a known record that does not declare it.
+    /// target whose type has no fields at all (`fieldless_reason`), or a known
+    /// record that does not declare it.
     pub(super) fn check_member_access(
         &self,
         target: &IrValue,
@@ -152,11 +153,17 @@ impl TypeEnv {
         // sub-expression and report the same line twice, alongside the assign
         // path's more precise "`s` has no STATE to assign". One error per
         // statement, from whichever rule knows the most.
+        //
+        // Inside the assignment the read is the assign path's (it returns here
+        // either way): a stateless resource has no field `state`, and the general
+        // field rule below would otherwise report it a second time (bug-1491).
         if member == "state"
-            && !self.checking_state_assign.get()
             && target_type.state().is_none()
             && self.is_resource_or_resource_union(&resource_base_type(&target_type))
         {
+            if self.checking_state_assign.get() {
+                return;
+            }
             let base = resource_base_type(&target_type).name();
             self.emit(
                 "TYPE_STATE_INVALID",
@@ -176,43 +183,18 @@ impl TypeEnv {
             );
             return;
         }
-        if PRIMITIVE_TYPES.contains(&type_name.as_ref()) {
+        // bug-1491: a field read is accepted only on a type that HAS fields. The
+        // check used to reject types from a list and let every other type fall
+        // through to "left unchecked" — a silent `Unknown` — so `t.output` on a
+        // thread handle (and a read off a `FUNC` value, a `#Result`, a C ABI type)
+        // reported nothing at the read and the error surfaced wherever the
+        // `Unknown` landed, or not until native lowering. `fieldless_reason` is
+        // the general rule; only a field-bearing type, or one this checker cannot
+        // resolve, passes it.
+        if let Some(reason) = self.fieldless_reason(&target_type, member) {
             self.emit(
                 "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
-                format!("field access requires a record value, got `{type_name}`."),
-            );
-            return;
-        }
-        // An opaque built-in is not a record either: it exposes no field, so a
-        // field read is the same rejection a primitive gets. Without this the
-        // record lookup below found no user-visible field set and left the
-        // access unchecked — `a.text` compiled, and `a.foo` reached native
-        // lowering as an internal error (bug-1115).
-        if is_opaque_builtin(&target_type) {
-            self.emit(
-                "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
-                format!(
-                    "field access requires a record value, got `{type_name}`, an opaque built-in type with no fields; read it through its package's functions."
-                ),
-            );
-            return;
-        }
-        // A UNION is not a record, and its payload is reached with `MATCH` (spec
-        // §4.3, §9) — there is no field to read on the union itself. This used to fall
-        // into the "left unchecked" case below, where it inferred `Unknown`: passed to
-        // a builtin that rejects `Unknown` it surfaced as a confusing argument
-        // mismatch, and in a comparison (`s.label <> "hi"`) it type-checked, compiled,
-        // and read a field off a value that has no such field — SIGSEGV at runtime.
-        //
-        // `TYPE_FIELD_ACCESS_REQUIRES_RECORD` rather than a new code because the
-        // existing message is already exactly right: a union is not a record. The
-        // hint names `MATCH`, since a reader who wrote this wanted the payload.
-        if self.unions.contains_key(&target_type) {
-            self.emit(
-                "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
-                format!(
-                    "field access requires a record value, got union `{type_name}`. A union's payload is reached with `MATCH`: `MATCH value` / `CASE {type_name}Variant(v)` / `v.{member}`."
-                ),
+                format!("field access requires a record value, got {reason}"),
             );
             return;
         }
@@ -227,17 +209,6 @@ impl TypeEnv {
                     format!("record `{type_name}` has no member `{member}`."),
                 );
             }
-            return;
-        }
-        // A `List`, `Set` or `Map` is not a record: it has no fields to read.
-        if matches!(
-            target_type,
-            ParameterType::ListOf(_) | ParameterType::SetOf(_) | ParameterType::MapOf(_, _)
-        ) {
-            self.emit(
-                "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
-                format!("field access requires a record value, got `{type_name}`."),
-            );
             return;
         }
         // Only a record can be member-accessed. When the target resolves to a
@@ -256,6 +227,83 @@ impl TypeEnv {
                     format!("Field `{type_name}::{member}` is not visible from this file."),
                 );
             }
+        }
+    }
+
+    /// Why a field read off a `type_` value is refused — the text after "got " —
+    /// or `None` when `type_` carries fields (a record, `Error`/`ErrorLoc`, a
+    /// resource, a `MapEntry`) or is one this checker cannot resolve (`Unknown`,
+    /// a type variable, an unresolved nominal), whose read is left to the rules
+    /// that can judge it.
+    ///
+    /// The variant dispatch is a `match` with no `_` arm (`.ai/codegen-invariants.md`,
+    /// "A classifier's fall-through default is a decision nobody made"): a new
+    /// `ParameterType` variant fails to compile here until someone decides whether
+    /// it has fields. The list this replaces let every unlisted type through
+    /// (bug-1491).
+    #[deny(clippy::wildcard_enum_match_arm)]
+    fn fieldless_reason(&self, type_: &ParameterType, member: &str) -> Option<String> {
+        // A top-level `STATE` clause IS a field: `.state` reads it, whatever the
+        // base (a resource, a resource union, a `ThreadWorker` view).
+        if member == "state" && type_.state().is_some() {
+            return None;
+        }
+        let type_name = type_.name();
+        // A UNION is not a record, and its payload is reached with `MATCH` (spec
+        // §4.3, §9) — there is no field to read on the union itself. Asked before
+        // the variant dispatch because a union is a nominal (`Named` or a generic
+        // `UserOf`). The hint names `MATCH`, since a reader who wrote this wanted
+        // the payload.
+        if self.unions.contains_key(type_) {
+            return Some(format!(
+                "union `{type_name}`. A union's payload is reached with `MATCH`: `MATCH value` / `CASE {type_name}Variant(v)` / `v.{member}`."
+            ));
+        }
+        // A thread handle — structurally, or by a truncated spelling a decoded
+        // package can carry (`is_thread_type`) — exposes no fields; its outcome and
+        // messages go through the `thread` package.
+        if is_thread_type(type_) {
+            return Some(format!(
+                "`{type_name}`, a thread handle with no fields; use the `thread` package's functions (`thread::waitFor(t)` retrieves the worker outcome)."
+            ));
+        }
+        let plain = || Some(format!("`{type_name}`."));
+        match type_ {
+            // An opaque built-in exposes no field (bug-1115); it is a nominal, so
+            // it is told apart from a record by name.
+            ParameterType::Named(_) if is_opaque_builtin(type_) => Some(format!(
+                "`{type_name}`, an opaque built-in type with no fields; read it through its package's functions."
+            )),
+            // A primitive spelled as a nominal (`Scalar`, or a decoded package's
+            // `Named("Integer")`) is still a primitive.
+            ParameterType::Named(_) if PRIMITIVE_TYPES.contains(&type_name.as_ref()) => plain(),
+            // A record, a resource, `Error`/`ErrorLoc`, or a nominal this checker
+            // has no table for: the record lookup after this judges the member.
+            ParameterType::Named(_) | ParameterType::UserOf(_, _) => None,
+            ParameterType::MapEntryOf(_, _) => None,
+            // The `RES` marker and a top-level `STATE` clause wrap a type; any
+            // member but the state (judged above) is the wrapped type's question.
+            ParameterType::Res(inner) => self.fieldless_reason(inner, member),
+            ParameterType::Stateful { base, .. } => self.fieldless_reason(base, member),
+            // Unresolved here: an `Unknown` already carries (or will get) its own
+            // report, and a type variable or argument echo is not a concrete type.
+            ParameterType::Unknown | ParameterType::Var(_) | ParameterType::Arg(_) => None,
+            ParameterType::AttributeString
+            | ParameterType::Boolean
+            | ParameterType::Byte
+            | ParameterType::Integer
+            | ParameterType::Fixed
+            | ParameterType::Float
+            | ParameterType::Money
+            | ParameterType::Nothing
+            | ParameterType::String
+            | ParameterType::ListOf(_)
+            | ParameterType::SetOf(_)
+            | ParameterType::MapOf(_, _)
+            | ParameterType::ResultOf(_)
+            | ParameterType::Func(_, _, _)
+            | ParameterType::C(_)
+            | ParameterType::ThreadHandle { .. } => plain(),
         }
     }
 
