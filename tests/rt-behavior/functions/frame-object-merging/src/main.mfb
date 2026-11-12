@@ -1,0 +1,79 @@
+IMPORT io
+IMPORT collections
+
+' plan-189-G: at -O2 frame objects whose live ranges are disjoint share one
+' stack slot and the frame is laid out again. Each function below keeps many
+' short-lived values in the frame one after another (they share), a value
+' carried around a loop next to the loop's own temporaries (it must not
+' share with them), owned Strings and Lists the cleanup reads on the error
+' exit of a TRAP (live on every path to it), and records (multi-word
+' objects). A slot two live values wrongly shared would print a different
+' line at -O2 than at -O0.
+
+TYPE Trio
+  a AS Integer
+  b AS Integer
+  c AS Integer
+END TYPE
+
+FUNC quotient(x AS Integer, y AS Integer) AS Integer
+  RETURN x / y
+END FUNC
+
+FUNC weigh(p AS Trio, k AS Integer) AS Integer
+  RETURN p.a * k + p.b - p.c
+END FUNC
+
+FUNC phases(n AS Integer) AS Integer
+  LET s1 AS String = "one" & toString(n)
+  LET p1 AS Trio = Trio[n, n + 1, len(s1)]
+  LET w1 AS Integer = weigh(p1, 3)
+  LET s2 AS String = "two" & toString(w1)
+  LET p2 AS Trio = Trio[w1, len(s2), n * 2]
+  LET w2 AS Integer = weigh(p2, 5)
+  LET s3 AS String = "three" & toString(w2) & s2
+  LET p3 AS Trio = Trio[w2, len(s3), w1]
+  LET w3 AS Integer = weigh(p3, 7)
+  RETURN w1 + w2 + w3 + len(s1) + len(s3)
+END FUNC
+
+FUNC carried(n AS Integer) AS Integer
+  MUT acc AS Integer = n
+  MUT text AS String = ""
+  MUT items AS List OF Integer = []
+  FOR i = 1 TO 40
+    LET t AS Integer = (acc * 31 + i) MOD 100003
+    LET u AS String = toString(t)
+    LET q AS Trio = Trio[t, len(u), i]
+    acc = (acc + weigh(q, i)) MOD 1000003
+    IF i MOD 8 = 0 THEN
+      text = text & u & ","
+      items = collections::append(items, t)
+    END IF
+  NEXT
+  RETURN acc + len(text) + len(items)
+END FUNC
+
+FUNC risky(n AS Integer, d AS Integer) AS Integer
+  LET owned AS String = "kept" & toString(n)
+  LET list AS List OF Integer = [n, n + 1, n + 2]
+  LET q AS Integer = quotient(n, d)
+  LET after AS String = owned & toString(q)
+  RETURN q + len(after) + len(list)
+END FUNC
+
+FUNC main AS Integer
+  MUT total AS Integer = 0
+  FOR n = 1 TO 4
+    LET a AS Integer = phases(n * 17)
+    LET b AS Integer = carried(n * 101)
+    LET c AS Integer = risky(n * 7, n - 2) TRAP(e)
+      io::print("risky " & toString(n) & " raised " & toString(e.code))
+      RECOVER -1
+    END TRAP
+    io::print(toString(n) & ": " & toString(a) & " " & toString(b) & " " & toString(c))
+    total = total + a + b + c
+  NEXT
+  io::print(toString(total))
+  RETURN 0
+END FUNC
