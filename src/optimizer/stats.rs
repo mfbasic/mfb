@@ -233,6 +233,9 @@ pub(super) static IF_CONVERSIONS: AtomicU64 = AtomicU64::new(0);
 pub(super) static DIVISIONS_BY_CONSTANT: AtomicU64 = AtomicU64::new(0);
 /// plan-171-F: `MATCH`es the code generators dispatched through a jump table.
 pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
+/// plan-189-A: "Switch lowering strategies" (codegen): sparse `MATCH`es
+/// dispatched by a binary search over key clusters instead of the compare chain.
+pub(super) static SWITCH_LOWERINGS: AtomicU64 = AtomicU64::new(0);
 /// "Identical code folding" (codegen, plan-188-D): functions removed by
 /// `icf::fold` because an earlier function has identical code.
 pub(super) static IDENTICAL_FUNCTIONS_FOLDED: AtomicU64 = AtomicU64::new(0);
@@ -467,6 +470,10 @@ pub(crate) fn count_divisions_by_constant(fired: u64) {
 
 pub(crate) fn count_jump_tables(fired: u64) {
     add(&JUMP_TABLES, fired);
+}
+
+pub(crate) fn count_switch_lowerings(fired: u64) {
+    add(&SWITCH_LOWERINGS, fired);
 }
 
 pub(crate) fn count_identical_functions_folded(fired: u64) {

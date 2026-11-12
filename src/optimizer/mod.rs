@@ -52,6 +52,7 @@ pub(crate) mod icf;
 pub(crate) mod opt1;
 pub(crate) mod opt2;
 pub(crate) mod stats;
+pub(crate) mod switch_lowering;
 
 /// The optimization scale level requested on the command line by `-O<N>`.
 ///
