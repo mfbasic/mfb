@@ -445,6 +445,14 @@ mkdir -p "$ACTUAL_ROOT"
 
 cd "$ROOT" || exit 2
 
+# `target/` is the scratch directory fixtures write into, addressed relative to
+# this working directory (`fs::writeText("target/csv_read_valid.csv", ...)`).
+# The harness owns the directory a fixture runs in, so it creates it: a tree
+# whose cargo builds go to a `CARGO_TARGET_DIR` elsewhere has no `target/`, and
+# every such fixture then failed on its first write with `7-703-0001` (bug-1302;
+# `linux-runtime-proof.sh` creates the same directory on the box).
+mkdir -p "$ROOT/target" || exit 2
+
 # Run every fixture below from a private copy of the compiler, so a rebuild of
 # `$1` part-way through cannot split this run across two binaries. Taken after
 # the `cd`, because that is where a relative `<mfb-exe>` has always resolved.
