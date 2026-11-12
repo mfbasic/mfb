@@ -168,7 +168,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1540   | HIGH     | `collections::replace` on a `List OF Float` with a Float variable `old`/`new` fails the build with an internal encoder error (`str_u64` given `d0`): the spill uses `store_u64` where it needs `store_value_at` |
 | [ ]  | 1545   | HIGH     | a template call rejects a function argument whose parameter type is a template instantiation, so `sortBy`/`any`/`groupBy`/… over `zip` results (`Pair OF (…)`) or `Box OF T` lists cannot be written; the message spells `Pair$Integer$String` (bug-697) |
 | [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |

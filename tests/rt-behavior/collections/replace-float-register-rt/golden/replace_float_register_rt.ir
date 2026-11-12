@@ -1,0 +1,141 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "replace_float_register_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "fv",
+    "line": 9,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 9, "type": "Float", "default": null }
+    ],
+    "returns": "Float",
+    "body": [
+    { "op": "return", "line": 10, "value": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "local", "name": "x" }, "right": { "kind": "const", "type": "Float", "value": "1.0" } } }
+    ]
+  },
+  {
+    "name": "show",
+    "line": 13,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 13, "type": "List OF Float", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 14, "mutable": true, "name": "s", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "forEach",
+      "line": 15,
+      "name": "x",
+      "type": "Float",
+      "iterable": { "kind": "local", "name": "xs" },
+      "body": [
+      { "op": "assign", "line": 16, "name": "s", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "s" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "x" }] } }, "right": { "kind": "const", "type": "String", "value": " " } } }
+      ]
+    },
+    { "op": "return", "line": 18, "value": { "kind": "local", "name": "s" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 21,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 22, "mutable": false, "name": "z", "type": "Float", "value": { "kind": "call", "type": "Float", "target": "fv", "args": [{ "kind": "const", "type": "Float", "value": "2.5" }] } },
+    { "op": "bind", "line": 23, "mutable": false, "name": "w", "type": "Float", "value": { "kind": "call", "type": "Float", "target": "fv", "args": [{ "kind": "const", "type": "Float", "value": "7.25" }] } },
+    { "op": "bind", "line": 24, "mutable": false, "name": "fs", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [{ "kind": "const", "type": "Float", "value": "1.0" }, { "kind": "const", "type": "Float", "value": "2.5" }, { "kind": "const", "type": "Float", "value": "3.0" }, { "kind": "const", "type": "Float", "value": "2.5" }] } },
+    { "op": "eval", "line": 25, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "old var:  " }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "fs" }, { "kind": "local", "name": "z" }, { "kind": "const", "type": "Float", "value": "9.0" }] }] } }] } },
+    { "op": "eval", "line": 26, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "new var:  " }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "fs" }, { "kind": "const", "type": "Float", "value": "1.0" }, { "kind": "local", "name": "w" }] }] } }] } },
+    { "op": "eval", "line": 27, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "both var: " }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "fs" }, { "kind": "local", "name": "z" }, { "kind": "local", "name": "w" }] }] } }] } },
+    { "op": "bind", "line": 28, "mutable": true, "name": "gs", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [{ "kind": "const", "type": "Float", "value": "2.5" }, { "kind": "const", "type": "Float", "value": "4.0" }, { "kind": "const", "type": "Float", "value": "2.5" }] } },
+    { "op": "assign", "line": 29, "name": "gs", "value": { "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "gs" }, { "kind": "local", "name": "z" }, { "kind": "local", "name": "w" }] } },
+    { "op": "eval", "line": 30, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "self:     " }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "local", "name": "gs" }] } }] } },
+    { "op": "assign", "line": 31, "name": "gs", "value": { "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "gs" }, { "kind": "call", "type": "Float", "target": "fv", "args": [{ "kind": "const", "type": "Float", "value": "4.0" }] }, { "kind": "local", "name": "z" }] } },
+    { "op": "eval", "line": 32, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "self call:" }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "local", "name": "gs" }] } }] } },
+    { "op": "bind", "line": 33, "mutable": false, "name": "nz", "type": "Float", "value": { "kind": "binary", "type": "Float", "op": "*", "left": { "kind": "call", "type": "Float", "target": "fv", "args": [{ "kind": "unary", "type": "Float", "op": "-", "operand": { "kind": "const", "type": "Float", "value": "1.0" } }] }, "right": { "kind": "const", "type": "Float", "value": "0.0" } } },
+    { "op": "bind", "line": 34, "mutable": false, "name": "zs", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [{ "kind": "const", "type": "Float", "value": "0.0" }, { "kind": "local", "name": "nz" }, { "kind": "const", "type": "Float", "value": "1.0" }] } },
+    { "op": "eval", "line": 35, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "neg zero: " }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "zs" }, { "kind": "local", "name": "nz" }, { "kind": "local", "name": "w" }] }] } }] } },
+    { "op": "bind", "line": 36, "mutable": true, "name": "ms", "type": "List OF Float", "value": { "kind": "list", "type": "List OF Float", "values": [{ "kind": "local", "name": "nz" }, { "kind": "const", "type": "Float", "value": "0.0" }] } },
+    { "op": "assign", "line": 37, "name": "ms", "value": { "kind": "call", "type": "List OF Float", "target": "collections.replace", "args": [{ "kind": "local", "name": "ms" }, { "kind": "call", "type": "Float", "target": "fv", "args": [{ "kind": "const", "type": "Float", "value": "0.0" }] }, { "kind": "local", "name": "z" }] } },
+    { "op": "eval", "line": 38, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "pos zero: " }, "right": { "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "local", "name": "ms" }] } }] } }
+    ]
+  }
+  ]
+}

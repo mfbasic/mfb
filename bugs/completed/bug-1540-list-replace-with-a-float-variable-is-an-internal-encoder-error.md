@@ -5,13 +5,13 @@
 > Fix: spill through `store_value_at`, as `func_contains.rs:lower_contains` does. Then sweep every `abi::store_u64(&<operand>.location, ...)` of an element-typed operand under `src/codegen/collection/**` and `builder_strings/**` (36 hits for `store_u64\(\s*&\w+\.location` under src/codegen) and route any that can hold a Float through the same helper; GP-only ones stay.
 > Deletes: nothing; the encoder check (bug-1106) stays as is.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (valid program rejected; internal error reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/collections/replace-float-register-rt — `replace` with a Float variable as `old`, as `new`, and in the `xs = collections::replace(xs, …)` self-update shape
+Status: Fixed (bug-staging-44, phase 25)
+Regression Test: tests/rt-behavior/collections/replace-float-register-rt — `replace` with a Float variable as `old`, as `new`, both, the `xs = collections::replace(xs, …)` self-update shape, and `-0.0`/`0.0` bitwise matching
 
 Found by: bug hunt 2026-11-11 (C)
 
@@ -119,3 +119,24 @@ Replace the two `abi::store_u64(&old.location …)` / `(&new.location …)` spil
 
 One emitter spills Float operands with an integer store; the fix is a two-line switch to
 the class-aware store helper. Risk is limited to confirming the self-update arm.
+
+## Fix
+
+The four `old`/`new` spills (`lower_replace_out`'s List branch and
+`try_inplace_replace_assign`) now go through `store_value_at`, which stores a
+d-native Float with `store_double` and everything else with `store_u64` as before.
+RED: the base compiler (`/tmp/bs44a/mfb-base build`) failed the fixture with
+`error: instruction 'str_u64' field 'src' names the floating-point register 'd0'`;
+the self-update shape alone failed the same way. GREEN: the fixture prints the
+replaced values, identical at -O0/-O1/-O3 (md5 of the output).
+
+Sweep (every `abi::store_u64(&<x>.location, …)` under `src/codegen/collection/**` and
+`src/codegen/string/repr/builder_strings/**`, plus the element spills of
+`src/codegen/builtins/collections/` the contrast table names): every element-typed
+operand is either run through `materialize_value` first (append/prepend/insert/set/
+repeat in-place and copying forms, map key/value, list-literal values) or is
+type-checked as a String, a collection, an Integer index or a Boolean before the
+spill (GP-only). Only the four `replace` spills could hold a d-native Float.
+
+Goldens expected to move: none. `store_value_at` emits the same `store_u64` for a
+non-d-native operand, so only programs that did not build before change.

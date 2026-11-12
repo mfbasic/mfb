@@ -236,11 +236,7 @@ impl CodeBuilder<'_> {
             ));
         }
         let old_slot = self.allocate_stack_object("inplace_replace_old", 8);
-        self.emit(abi::store_u64(
-            &old.location,
-            abi::stack_pointer(),
-            old_slot,
-        ));
+        self.store_value_at(&old, abi::stack_pointer(), old_slot);
         let new = self.lower_value(&resolved.args[2])?;
         if new.type_ != element_type {
             return Err(format!(
@@ -249,11 +245,7 @@ impl CodeBuilder<'_> {
             ));
         }
         let new_slot = self.allocate_stack_object("inplace_replace_new", 8);
-        self.emit(abi::store_u64(
-            &new.location,
-            abi::stack_pointer(),
-            new_slot,
-        ));
+        self.store_value_at(&new, abi::stack_pointer(), new_slot);
         let buffer_slot = self.inplace_collection_slot(&dest)?;
         let index_slot = self.allocate_stack_object("inplace_replace_index", 8);
 
