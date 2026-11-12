@@ -241,6 +241,15 @@ pub(crate) enum CodeOp {
     Sbfiz,
     Csinc,
     Csneg,
+    /// plan-189-D: AArch64-only bit-field inserts `bfi dst, src, #lsb, #width`
+    /// (`dst<lsb+width-1:lsb> = src<width-1:0>`) and `bfxil dst, src, #lsb,
+    /// #width` (`dst<width-1:0> = src<lsb+width-1:lsb>`), every other bit of
+    /// `dst` kept: both READ `dst` (`regalloc::analysis::reads_destination`).
+    /// Formed only on the final stream by the Level-1 bit-field insert row
+    /// (`optimizer::opt2::bitinsert`), only for the AArch64 combine rules; they
+    /// read and write no flags. x86-64 and riscv64 never receive them.
+    Bfi,
+    Bfxil,
     /// plan-171-J: x86-64-only memory-operand ALU forms `op_mem dst, lhs,
     /// [base, #offset]` (`dst = lhs OP mem64`), formed after `finalize_frame`
     /// by the combine row's R7 from `ldr_u64 t, [base, #offset] ; op dst, lhs,
@@ -517,6 +526,8 @@ impl CodeOp {
             CodeOp::Sbfx => "sbfx",
             CodeOp::Ubfiz => "ubfiz",
             CodeOp::Sbfiz => "sbfiz",
+            CodeOp::Bfi => "bfi",
+            CodeOp::Bfxil => "bfxil",
             CodeOp::Csinc => "csinc",
             CodeOp::Csneg => "csneg",
             CodeOp::AddMem => "add_mem",
@@ -759,6 +770,8 @@ impl CodeOp {
             "sbfx" => Ok(CodeOp::Sbfx),
             "ubfiz" => Ok(CodeOp::Ubfiz),
             "sbfiz" => Ok(CodeOp::Sbfiz),
+            "bfi" => Ok(CodeOp::Bfi),
+            "bfxil" => Ok(CodeOp::Bfxil),
             "csinc" => Ok(CodeOp::Csinc),
             "csneg" => Ok(CodeOp::Csneg),
             "add_mem" => Ok(CodeOp::AddMem),
@@ -1102,6 +1115,8 @@ mod tests {
             CodeOp::Sbfiz,
             CodeOp::Csinc,
             CodeOp::Csneg,
+            CodeOp::Bfi,
+            CodeOp::Bfxil,
             CodeOp::AddMem,
             CodeOp::SubMem,
             CodeOp::AndMem,

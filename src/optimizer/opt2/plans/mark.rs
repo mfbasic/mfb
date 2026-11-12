@@ -117,6 +117,8 @@ pub(crate) fn flag_preserving(instruction: &CodeInstruction) -> bool {
         | CodeOp::Sbfiz
         | CodeOp::Csinc
         | CodeOp::Csneg => true,
+        // plan-189-D: BFM writes no flags.
+        CodeOp::Bfi | CodeOp::Bfxil => true,
         // plan-171-B: read no flags, but x86-64 encodes `tbz`/`tbnz` as
         // `test`/`bt` + `jcc`, which write EFLAGS — not portable.
         CodeOp::Cbz | CodeOp::Cbnz | CodeOp::Tbz | CodeOp::Tbnz => false,

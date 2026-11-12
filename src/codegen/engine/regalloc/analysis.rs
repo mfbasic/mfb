@@ -606,7 +606,9 @@ pub(crate) fn is_use_field(name: &str) -> bool {
 pub(crate) fn reads_destination(op: CodeOp) -> bool {
     matches!(
         op,
-        CodeOp::FMlaV | CodeOp::FMlsV | CodeOp::BslV | CodeOp::BitV
+        // plan-189-D: a bit-field insert keeps every `dst` bit outside the
+        // field, so it reads `dst` like a vector multiply-accumulate.
+        CodeOp::FMlaV | CodeOp::FMlsV | CodeOp::BslV | CodeOp::BitV | CodeOp::Bfi | CodeOp::Bfxil
     )
 }
 

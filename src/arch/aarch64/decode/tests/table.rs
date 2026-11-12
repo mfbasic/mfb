@@ -199,6 +199,17 @@ pub(super) fn table() -> Vec<Case> {
             vec![("dst", "x0"), ("src", "x1"), ("lsb", "62"), ("width", "1")],
             vec!["sbfiz  x0, x1, #62, #1"],
         ),
+        // plan-189-D: the bit-field inserts.
+        (
+            "bfi",
+            vec![("dst", "x0"), ("src", "x1"), ("lsb", "2"), ("width", "62")],
+            vec!["bfi    x0, x1, #2, #62"],
+        ),
+        (
+            "bfxil",
+            vec![("dst", "x0"), ("src", "x1"), ("lsb", "20"), ("width", "8")],
+            vec!["bfxil  x0, x1, #20, #8"],
+        ),
         (
             "ldr_u64_idx",
             vec![

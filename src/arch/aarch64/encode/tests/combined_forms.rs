@@ -198,6 +198,47 @@ fn encodes_bitfield_extracts_up_to_lsb_plus_width_64() {
     }
 }
 
+/// plan-189-D: `bfi`/`bfxil` are BFM (`sf=1 opc=01 N=1`), the inserts keeping
+/// every `dst` bit outside the field. Oracle words: `clang -c -arch arm64` +
+/// `objdump -d` (Apple clang 17).
+#[test]
+fn encodes_bitfield_inserts_up_to_lsb_plus_width_64() {
+    let field = |op: &str, dst: &str, src: &str, lsb: &str, width: &str| {
+        word(
+            op,
+            &[("dst", dst), ("src", src), ("lsb", lsb), ("width", width)],
+        )
+    };
+    assert_eq!(field("bfi", "x0", "x1", "2", "62"), 0xb37e_f420);
+    assert_eq!(field("bfi", "x0", "x1", "32", "32"), 0xb360_7c20);
+    assert_eq!(field("bfi", "x0", "x1", "63", "1"), 0xb341_0020);
+    assert_eq!(field("bfi", "x0", "x1", "8", "8"), 0xb378_1c20);
+    assert_eq!(field("bfi", "x30", "x29", "1", "63"), 0xb37f_fbbe);
+    assert_eq!(field("bfxil", "x0", "x1", "0", "16"), 0xb340_3c20);
+    assert_eq!(field("bfxil", "x0", "x1", "20", "8"), 0xb354_6c20);
+    assert_eq!(field("bfxil", "x0", "x1", "63", "1"), 0xb37f_fc20);
+    assert_eq!(field("bfxil", "x0", "x1", "6", "58"), 0xb346_fc20);
+    for op in ["bfi", "bfxil"] {
+        for (lsb, width) in [("0", "0"), ("60", "5"), ("64", "1")] {
+            let mut encoder = fresh_encoder();
+            assert!(encoder
+                .emit_instruction(&form(
+                    op,
+                    &[("dst", "x0"), ("src", "x1"), ("lsb", lsb), ("width", width)]
+                ))
+                .is_err());
+        }
+        // Register 31 is `xzr` in a bitfield field, never `sp`.
+        let mut encoder = fresh_encoder();
+        assert!(encoder
+            .emit_instruction(&form(
+                op,
+                &[("dst", "sp"), ("src", "x1"), ("lsb", "8"), ("width", "8")]
+            ))
+            .is_err());
+    }
+}
+
 #[test]
 fn encodes_csinc_and_csneg() {
     let select = |op: &str, lhs: &str, rhs: &str, cc: &str| {
