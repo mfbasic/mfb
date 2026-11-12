@@ -137,5 +137,17 @@ pub(crate) fn dead_after(instructions: &[CodeInstruction]) -> Vec<bool> {
     dead
 }
 
+/// `live[i]`: the condition flags may be read on some path from the point
+/// just *before* instruction `i` — the question a row that inserts an
+/// instruction at `i` asks (plan-189-B: sinking must not put a flag writer in
+/// front of a branch that reads the flags it was entered with).
+pub(crate) fn live_before(instructions: &[CodeInstruction]) -> Vec<bool> {
+    dead_after(instructions)
+        .into_iter()
+        .zip(instructions)
+        .map(|(dead, instruction)| step(!dead, instruction.op))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;

@@ -47,7 +47,8 @@ use crate::codegen::engine::regalloc::{self};
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
 
-use super::plans::mark::{conditional_terminator, removable_op};
+use super::plans::flagslive;
+use super::plans::mark::{conditional_terminator, flag_preserving, removable_op};
 use super::plans::ranges::block_of;
 use super::plans::ssa::{self, Ssa};
 
@@ -74,6 +75,7 @@ pub(crate) fn sink(instructions: &mut Vec<CodeInstruction>, model: &dyn Register
     // (source index, destination block) in stream order.
     let mut moves: Vec<(usize, usize)> = Vec::new();
     let mut pure_sinks = 0u64;
+    let mut flags_live: Option<Vec<bool>> = None;
     let mut load_sinks = 0u64;
 
     for block in &blocks {
@@ -113,6 +115,16 @@ pub(crate) fn sink(instructions: &mut Vec<CodeInstruction>, model: &dyn Register
             else {
                 continue;
             };
+            // plan-189-B: the destination may begin with a branch that reads
+            // the flags `B` left (`opt2::flags` deleted its compare); an
+            // instruction that can write them (every x86-64 ALU op) must not
+            // land in front of it.
+            if !flag_preserving(&instructions[i]) {
+                let live = flags_live.get_or_insert_with(|| flagslive::live_before(instructions));
+                if live[entry_point(instructions, &blocks[target])] {
+                    continue;
+                }
+            }
             moves.push((i, target));
             if is_load {
                 load_sinks += 1;
@@ -297,14 +309,7 @@ fn sp_based(instruction: &CodeInstruction) -> bool {
 /// is preserved.
 fn apply(instructions: &mut Vec<CodeInstruction>, blocks: &[Block], moves: Vec<(usize, usize)>) {
     // Insertion point per destination block: just past a leading label.
-    let insert_at = |block: usize| -> usize {
-        let start = blocks[block].start;
-        if instructions[start].op == CodeOp::Label {
-            start + 1
-        } else {
-            start
-        }
-    };
+    let insert_at = |block: usize| entry_point(instructions, &blocks[block]);
     let mut pending: Vec<(usize, Vec<usize>)> = Vec::new();
     let mut removed = vec![false; instructions.len()];
     for (source, destination) in moves {
@@ -339,6 +344,15 @@ fn apply(instructions: &mut Vec<CodeInstruction>, blocks: &[Block], moves: Vec<(
     // dominates only itself and holds no use, so `sole_successor_covering`
     // never picks it. Every arrival is placed by the loop above.
     *instructions = rebuilt;
+}
+
+/// Where an instruction sunk into `block` lands: just past its leading label.
+fn entry_point(instructions: &[CodeInstruction], block: &Block) -> usize {
+    if instructions[block.start].op == CodeOp::Label {
+        block.start + 1
+    } else {
+        block.start
+    }
 }
 
 /// The hoisting half of load/store hoisting and sinking: an identical memory
