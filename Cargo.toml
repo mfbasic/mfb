@@ -1626,6 +1626,10 @@ name = "rt_process_waitfor_drains_child"
 path = "tests/runtime/rt_process_waitfor_drains_child.rs"
 
 [[test]]
+name = "rt_process_signal_after_reap_is_noop"
+path = "tests/runtime/rt_process_signal_after_reap_is_noop.rs"
+
+[[test]]
 name = "rt_recursive_get_alias"
 path = "tests/runtime/rt_recursive_get_alias.rs"
 

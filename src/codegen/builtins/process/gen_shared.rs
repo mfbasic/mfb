@@ -103,6 +103,24 @@ pub(crate) const PROC_EXITCODE: usize = RESOURCE_TAIL_START + 40;
 pub(crate) const PROC_STDOUT_BUF: usize = RESOURCE_TAIL_START + 48;
 pub(crate) const PROC_STDERR_BUF: usize = RESOURCE_TAIL_START + 56;
 
+/// Branch to `target` when the child of the `Process` record in `file` has been
+/// reaped (`PROC_REAPED`, set by `waitFor`/`isRunning`). A reaped child's pid is
+/// no longer the handle's — the kernel may hand it to an unrelated process — so
+/// nothing may `kill` it: the scope drop and `process::signal` (bug-1620) both
+/// skip their `kill` through this one test. `scratch` is clobbered.
+pub(crate) fn branch_if_reaped(
+    scratch: impl Into<Reg>,
+    file: impl Into<Reg>,
+    target: &str,
+) -> [CodeInstruction; 3] {
+    let scratch: Reg = scratch.into();
+    [
+        abi::load_u64(scratch.clone(), file, PROC_REAPED),
+        abi::compare_immediate(scratch, "0"),
+        abi::branch_ne(target),
+    ]
+}
+
 // The whole tail must fit inside the shared record envelope (plan-80, bug-755).
 const _: () = assert!(PROC_STDIN_W == RESOURCE_TAIL_START);
 const _: () = assert!(PROC_STDERR_BUF + 8 <= RESOURCE_RECORD_SIZE_BYTES);
