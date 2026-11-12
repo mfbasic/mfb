@@ -1,8 +1,10 @@
 use super::*;
 
 mod abi_index;
+mod type_agreement;
 mod type_decode;
 pub(in crate::binary_repr) use abi_index::*;
+pub(in crate::binary_repr) use type_agreement::*;
 pub(in crate::binary_repr) use type_decode::*;
 
 /// Maximum depth of the composite type-reference graph an untrusted `.mfp` may

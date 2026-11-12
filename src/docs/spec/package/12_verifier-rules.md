@@ -72,6 +72,7 @@ dependency contributes can relax the chain a compiled dependency is held to.
 
 ### IR payload
 
+* The `TYPE_TABLE` and the IR are two views of the same exported declarations, and the reader refuses a package whose views disagree, before any consumer reads either: the type-export reader the importer's front end uses (so the build fails with `IMPORT_PACKAGE_INVALID`) and the IR reader both decode the IR and require every exported type the table defines (a re-exported foreign type excepted: its declaration is its owner's) to be declared in the IR with the same kind and shape: a record's fields (name and type, in order), a union's concrete variants with included unions expanded (the writer flattens them) and their fields, an enum's members in ordinal order. A native `LINK` resource exported as an opaque type is the exception: the IR payload does not carry native resources, so its other view is its native `RESOURCE_TABLE` entry. A package whose IR does not decode is therefore refused at the same point. Within the table, each enum member's recorded ordinal must equal its position. [[src/binary_repr/reader/type_agreement.rs:validate_type_table_agrees_with_ir]] [[src/binary_repr/reader/type_decode.rs:decode_type_export]]
 * `decode_binary_repr` checks the `MFBR` magic and `version == 6` (the current `BINARY_REPR_VERSION`), then structurally decodes the whole `IrProject`; truncation or invalid UTF-8 anywhere in the payload is an error. [[src/ir/binary/mod.rs:decode_binary_repr]]
 
 ## Merge-time semantic verification (enforced before native lowering)

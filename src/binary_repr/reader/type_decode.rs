@@ -74,11 +74,18 @@ pub(in crate::binary_repr) fn decode_type_export(
                 entry.payload.len() - offset,
                 8,
             ));
-            for _ in 0..member_count {
-                members.push(
-                    string_at(strings, cursor_u32(&entry.payload, &mut offset)?)?.to_string(),
-                );
-                let _ordinal = cursor_u32(&entry.payload, &mut offset)?;
+            for position in 0..member_count {
+                let member =
+                    string_at(strings, cursor_u32(&entry.payload, &mut offset)?)?.to_string();
+                // bug-907: an entry's two views of a member's ordinal, its
+                // recorded value and its position, must agree.
+                let ordinal = cursor_u32(&entry.payload, &mut offset)?;
+                if ordinal as usize != position {
+                    return Err(format!(
+                        "exported enum `{name}` member `{member}` has ordinal {ordinal} at position {position}"
+                    ));
+                }
+                members.push(member);
             }
             (Vec::new(), Vec::new(), members)
         }

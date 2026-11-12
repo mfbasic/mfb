@@ -675,6 +675,12 @@ fn resolve_package_type_exports(
     const MAX_REEXPORT_DEPTH: usize = 64;
     let mut exports = package_type_exports(package)
         .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
+    // bug-907: the importer's front end reads these exports first, so the
+    // package is refused here (IMPORT_PACKAGE_INVALID) when its IR declares
+    // them differently, before any consumer reads either view.
+    crate::ir::decode_binary_repr(&package.project.binary_repr)
+        .and_then(|ir| validate_type_table_agrees_with_ir(package, &exports, &ir))
+        .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
     if !exports.iter().any(|export| export.foreign_owner.is_some()) {
         return Ok(exports);
     }
@@ -850,6 +856,9 @@ pub fn read_package_ir_with_identity(
         .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
     let id = package_identity_id(&container.identity, container.binary_repr);
     let ir = crate::ir::decode_binary_repr(&package.project.binary_repr)
+        .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
+    package_type_exports(&package)
+        .and_then(|exports| validate_type_table_agrees_with_ir(&package, &exports, &ir))
         .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
     Ok((id, ir))
 }
