@@ -361,6 +361,7 @@ pub(super) fn read_binary_repr_package(bytes: &[u8]) -> Result<PackageBinaryRepr
         &strings.values,
         &type_names,
     )?;
+    validate_param_default_flags(&functions, &strings.values)?;
     validate_default_functions(&functions, &strings.values)?;
     let binary_repr = RequiredSection::BinaryRepr.require(&sections)?.to_vec();
     let exports = read_export_table(RequiredSection::ExportTable.require(&sections)?)?;
@@ -519,6 +520,39 @@ pub(super) fn read_const_pool(bytes: &[u8]) -> Result<ConstPool, String> {
         return Err("invalid trailing bytes in const pool".to_string());
     }
     Ok(ConstPool { entries })
+}
+
+/// bug-908: refuse a parameter record whose two views of "has a default"
+/// disagree — `PARAM_FLAG_DEFAULT` and `defaultConst != 0xFFFFFFFF` (the ABI
+/// hash reads the second, the importer the first, so a disagreement hid a
+/// removed default from `check-abi`) — or that sets a reserved bit (1 or 2).
+pub(super) fn validate_param_default_flags(
+    functions: &[Function],
+    strings: &[String],
+) -> Result<(), String> {
+    for function in functions {
+        for param in &function.params {
+            let refuse = |why: &str| -> Result<(), String> {
+                Err(format!(
+                    "function `{}` parameter `{}` has an invalid default record: {why}",
+                    string_at(strings, function.name).unwrap_or("<invalid>"),
+                    string_at(strings, param.name).unwrap_or("<invalid>"),
+                ))
+            };
+            if param.flags & PARAM_FLAGS_RESERVED != 0 {
+                return refuse("a reserved parameter flag (bit 1 or 2) is set");
+            }
+            match (
+                param.flags & PARAM_FLAG_DEFAULT != 0,
+                param.default_const != u32::MAX,
+            ) {
+                (false, true) => return refuse("a default without the default flag"),
+                (true, false) => return refuse("the default flag without a default"),
+                _ => {}
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Validate every parameter record whose default is a hidden default function

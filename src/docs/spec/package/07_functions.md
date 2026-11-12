@@ -69,12 +69,14 @@ Parameter flags (`paramFlags` u32):
 
 ```text
 bit 0 = has default
-bit 1 = resource non-owning  (reserved; not currently emitted)
-bit 2 = resource consume     (reserved; not currently emitted)
+bit 1 = resource non-owning  (reserved; never written, refused on read)
+bit 2 = resource consume     (reserved; never written, refused on read)
 bit 3 = default function     (defaultConst is a FUNCTION_TABLE index)
 ```
 
 A default that names nothing (a string, number, scalar or boolean literal, `NOTHING`, or a built-in package constant) is stored as a `CONST_POOL` entry under bit 0 alone. Any other default is **computed**: the compiler lowers it into a private, parameterless hidden default function named `$default$<function>$<index>` that returns the parameter's type (`mfb spec language functions`), and the record sets bits 0 **and** 3 with `defaultConst` holding that function's index. The writer refuses any other default value shape. [[src/binary_repr/writer/functions.rs:lower_param_default]]
+
+Bit 0 and `defaultConst` are two views of one fact, read by different consumers: the ABI hash decides "has a default" from `defaultConst != 0xFFFFFFFF` (`function_sig_hash`), the importer from bit 0 (`export_default`). So the reader refuses a record where they disagree — bit 0 clear with a `defaultConst`, or bit 0 set with `0xFFFFFFFF` — and one that sets bit 1 or 2, with `function <f> parameter <p> has an invalid default record`. A removed default therefore always changes the ABI hash an importer sees. [[src/binary_repr/reader/mod.rs:validate_param_default_flags]]
 
 A package is untrusted input, and an importer calls the function a bit-3 record names on every call that omits the argument, so the reader refuses — never repairs — a record where bit 3 is set without bit 0, the index is outside the function table, or the target is not private, takes parameters, does not return the parameter's type, or is not named as a hidden default function. [[src/binary_repr/reader/mod.rs:validate_default_functions]] An importer decodes each exported parameter's default (a literal back to its value, or the hidden function's name) and passes it when a call omits the argument. [[src/binary_repr/builder.rs:export_default]]
 

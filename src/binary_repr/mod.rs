@@ -153,6 +153,9 @@ const PARAM_FLAG_DEFAULT: u32 = 1 << 0;
 /// default function rather than a `CONST_POOL` id. Always set together with
 /// [`PARAM_FLAG_DEFAULT`]. Bits 1 and 2 are reserved (`mfb spec package functions`).
 const PARAM_FLAG_DEFAULT_FUNCTION: u32 = 1 << 3;
+/// Parameter record flags 1 (resource non-owning) and 2 (resource consume):
+/// reserved, never written, refused on read (bug-908).
+const PARAM_FLAGS_RESERVED: u32 = (1 << 1) | (1 << 2);
 
 // ===== Public API: exported types =====
 // The decoded surfaces `read_package_*` return and the metadata the builders

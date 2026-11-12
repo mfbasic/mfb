@@ -402,6 +402,53 @@ fn validate_default_functions_refuses_each_invalid_record() {
     }
 }
 
+/// bug-908: a parameter record's two views of "has a default" — bit 0 of its
+/// flags and `defaultConst != 0xFFFFFFFF` — agree, and reserved bits 1 and 2 are
+/// clear. The writer's table (literal, computed and no default) is accepted.
+#[test]
+fn validate_param_default_flags_refuses_a_record_whose_views_disagree() {
+    let strings = vec![String::new(), "add".to_string(), "b".to_string()];
+    let table = |flags: u32, default_const: u32| {
+        let functions = vec![Function {
+            name: 1,
+            kind: FUNCTION_BINARY_REPR,
+            flags: 0,
+            return_type: TYPE_INTEGER,
+            params: vec![Param {
+                name: 2,
+                type_id: TYPE_INTEGER,
+                flags,
+                default_const,
+            }],
+            registers: vec![],
+        }];
+        validate_param_default_flags(&functions, &strings)
+    };
+    assert_eq!(table(0, u32::MAX), Ok(()));
+    assert_eq!(table(PARAM_FLAG_DEFAULT, 0), Ok(()));
+    assert_eq!(
+        table(PARAM_FLAG_DEFAULT | PARAM_FLAG_DEFAULT_FUNCTION, 0),
+        Ok(())
+    );
+    for (flags, default_const, expected) in [
+        (0, 0, "a default without the default flag"),
+        (
+            PARAM_FLAG_DEFAULT,
+            u32::MAX,
+            "the default flag without a default",
+        ),
+        (PARAM_FLAG_DEFAULT | 1 << 1, 0, "reserved"),
+        (1 << 2, u32::MAX, "reserved"),
+    ] {
+        let message =
+            table(flags, default_const).expect_err("a disagreeing record must be refused");
+        assert!(
+            message.contains(expected) && message.contains("function `add` parameter `b`"),
+            "flags {flags:#x}, defaultConst {default_const:#x}: {message}"
+        );
+    }
+}
+
 #[test]
 fn read_function_table_rejects_flat_code_and_trailing() {
     // Trailing garbage after a zero-function table.
