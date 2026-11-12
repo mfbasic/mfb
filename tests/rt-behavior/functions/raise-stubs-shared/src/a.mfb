@@ -1,0 +1,19 @@
+' Shared out-of-line trap stubs (plan-189-C): at -O1 every raise of one error
+' from one source file calls one module-level stub that loads the code, the
+' message and this file's name. `divA` and `addA` raise the same two errors
+' as `divB` and `addB` in b.mfb; each must still report its own file, line
+' and column.
+
+FUNC divA(n AS Integer, d AS Integer) AS Integer
+  RETURN n / d
+END FUNC
+
+FUNC addA(n AS Integer) AS Integer
+  LET big AS Integer = 9223372036854775807
+  RETURN big + n
+END FUNC
+
+FUNC divA2(n AS Integer, d AS Integer) AS Integer
+  LET twice = n * 2
+  RETURN twice / d
+END FUNC

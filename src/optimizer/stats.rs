@@ -249,6 +249,11 @@ pub(super) static SWITCH_LOWERINGS: AtomicU64 = AtomicU64::new(0);
 /// "Identical code folding" (codegen, plan-188-D): functions removed by
 /// `icf::fold` because an earlier function has identical code.
 pub(super) static IDENTICAL_FUNCTIONS_FOLDED: AtomicU64 = AtomicU64::new(0);
+/// "Shared out-of-line trap stubs" (codegen, plan-189-C): raise sites that
+/// call a module-level `_mfb_rt_raise_N` stub instead of loading the code,
+/// message and file and calling the error helpers inline, by
+/// `raise_stubs::intern`.
+pub(super) static RAISE_STUB_SITES: AtomicU64 = AtomicU64::new(0);
 /// plan-171-G: "Instruction combining (machine)" (post-frame machine row):
 /// AArch64 and x86-64 instructions formed from two or three by
 /// `opt2::combine::combine` (its `Combined` splits them per rule family).
@@ -502,6 +507,10 @@ pub(crate) fn count_switch_lowerings(fired: u64) {
 
 pub(crate) fn count_identical_functions_folded(fired: u64) {
     add(&IDENTICAL_FUNCTIONS_FOLDED, fired);
+}
+
+pub(crate) fn count_raise_stub_sites(fired: u64) {
+    add(&RAISE_STUB_SITES, fired);
 }
 
 pub(crate) fn count_combined_forms(fired: u64) {

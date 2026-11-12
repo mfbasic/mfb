@@ -1,0 +1,12 @@
+' The b.mfb half of raise-stubs-shared (see a.mfb): the same errors as a.mfb,
+' raised from another file, so their stubs differ only in the file name.
+
+FUNC divB(n AS Integer, d AS Integer) AS Integer
+  RETURN n / d
+END FUNC
+
+FUNC addB(n AS Integer) AS Integer
+  LET big AS Integer = 9223372036854775807
+  LET more = n + 1
+  RETURN big + more
+END FUNC

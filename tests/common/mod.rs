@@ -808,12 +808,18 @@ pub fn is_stack_register(name: &str) -> bool {
 /// skipped:
 ///
 /// * a raise site's exit: from the `_mfb_rt_park_error` call that directly follows
-///   `_mfb_make_error_result` up to and including the first `ret` or unconditional
-///   `b` (stopping at the FIRST one can only keep too much, so a count errs high
-///   and fails, never low and passes);
+///   `_mfb_make_error_result` — or, from `-O1` (plan-189-C), from a call to a
+///   shared trap stub of `plan` that parks (`_mfb_rt_raise_<n>`, which makes both
+///   calls itself) — up to and including the first `ret` or unconditional `b`
+///   (stopping at the FIRST one can only keep too much, so a count errs high and
+///   fails, never low and passes);
 /// * the landing pads, all placed after the function body: everything from the
 ///   first `error_return_pad*` label on.
-pub fn outside_inline_error_exits(instructions: &[serde_json::Value]) -> Vec<&serde_json::Value> {
+pub fn outside_inline_error_exits<'a>(
+    plan: &serde_json::Value,
+    instructions: &'a [serde_json::Value],
+) -> Vec<&'a serde_json::Value> {
+    let parking_stubs = parking_raise_stubs(plan);
     let mut kept = Vec::new();
     let mut in_exit = false;
     let mut previous_target: Option<&str> = None;
@@ -831,8 +837,9 @@ pub fn outside_inline_error_exits(instructions: &[serde_json::Value]) -> Vec<&se
             if matches!(op, Some("ret") | Some("b")) {
                 in_exit = false;
             }
-        } else if target == Some("_mfb_rt_park_error")
-            && previous_target == Some("_mfb_make_error_result")
+        } else if (target == Some("_mfb_rt_park_error")
+            && previous_target == Some("_mfb_make_error_result"))
+            || (op == Some("bl") && target.is_some_and(|t| parking_stubs.contains(t)))
         {
             in_exit = true;
         } else {
@@ -841,6 +848,28 @@ pub fn outside_inline_error_exits(instructions: &[serde_json::Value]) -> Vec<&se
         previous_target = if op == Some("bl") { target } else { None };
     }
     kept
+}
+
+/// The shared trap stubs of `plan` (`_mfb_rt_raise_<n>`, plan-189-C) that park
+/// the error they build: a call to one is a raise site's
+/// `bl _mfb_make_error_result; bl _mfb_rt_park_error`.
+fn parking_raise_stubs(plan: &serde_json::Value) -> std::collections::HashSet<&str> {
+    plan["functions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|function| {
+            let symbol = function["symbol"].as_str()?;
+            let parks = function["instructions"]
+                .as_array()?
+                .iter()
+                .any(|instruction| {
+                    instruction["op"].as_str() == Some("bl")
+                        && instruction["target"].as_str() == Some("_mfb_rt_park_error")
+                });
+            (symbol.starts_with("_mfb_rt_raise_") && parks).then_some(symbol)
+        })
+        .collect()
 }
 
 /// A minimal TrueType face, for tests that must construct a `canvas::Text`.

@@ -250,7 +250,8 @@ above, the row "Hot/cold splitting" moves every *cold exit* off a conditional
 branch's fall-through path. A cold exit is the label-free run between a
 conditional branch and the label it targets that ends in `ret` or in a branch
 to an error-return pad, and that calls an error constructor
-(`_mfb_make_error_result`, `_mfb_rt_park_error`, `_mfb_build_error_loc`), ends
+(`_mfb_make_error_result`, `_mfb_rt_park_error`, `_mfb_build_error_loc`, or a
+shared trap stub `_mfb_rt_raise_<n>`), ends
 at a pad, or skips to a fallible call's success continuation (`call_ok_N`,
 `call_value_ok_N`, `transform_call_ok_N`, `reduce_call_ok_N`,
 `trap_route_error_N`). It moves, in stream order, behind a fresh
@@ -357,7 +358,9 @@ instruction text (op and every field) read back from the end; a tail's share
 depth is the deepest node another tail passes, at least
 `Backend::shared_exit_min_length` instructions (AArch64 2; x86-64 3, since
 `jmp rel32` is as long as `add rsp, imm8; ret`). Each node's kept copy is the
-tail through it with the greatest share depth, then the latest end. Another
+tail through it with the greatest share depth, then one whose run is not a
+raise's (directly behind a call to an error helper or a shared trap stub), then
+the latest end. Another
 tail leaves for the kept copy only where the branch costs its path nothing that
 matters, since a rewritten run pays a taken branch each time it runs. A label
 `shared_exit_<n>` goes in front of the kept copy's instruction at the share
@@ -367,10 +370,13 @@ failed call's propagation, `cbz x0, call_ok; <epilogue>; call_ok:`), that
 branch is inverted to target `shared_exit_<n>` and the run goes, so the path
 that does not exit falls through. Otherwise, if they hold a call or directly
 follow one (a raise's `bl _mfb_make_error_result; bl _mfb_rt_park_error;
-<epilogue>`), they become `b shared_exit_<n>`. Every other run stays in place,
+<epilogue>`), with only `shared_exit_<n>` labels between, they become
+`b shared_exit_<n>`. Every other run stays in place,
 so a success exit (result moves and the epilogue, behind no call) keeps its
 own copy. Rounds repeat until one shares nothing, each new
-label cutting its copy's tail. Equal text does the
+label cutting its copy's tail. Then a branch to a `shared_exit_<n>` label
+directly followed by `b X` goes to `X` instead, and the label goes once
+nothing names it. Equal text does the
 same thing from the same state wherever it sits — every operand is a register,
 an immediate, a slot of the one frame, or a symbol or label resolved by name —
 so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
@@ -379,8 +385,36 @@ so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
 replaced. Where the row runs, an error raise with a constant code loads its
 arguments from the most site-specific to the least — line and column, then code
 and message, then file — so each site keeps only its two location loads and a
-branch, and one copy per function serves each error kind.
-[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/optimizer/opt2/shared_exit.rs:exit_shape]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+branch, and one copy per function serves each error kind. Where the
+shared-trap-stub row below runs, the code, message and file are the stub's, so
+that copy is `bl _mfb_rt_raise_<n>` and the shared part after it is the
+epilogue.
+[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/optimizer/opt2/shared_exit.rs:exit_shape]] [[src/optimizer/opt2/shared_exit.rs:thread_shared_labels]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+
+At `-O1` and above on every backend, except in a `--debug` build, the codegen
+row "Shared out-of-line trap stubs" moves the part of a raise that does not
+depend on the raising site into a module-level stub. A raise passes
+`_mfb_make_error_result` the file (C argument 0), line (1), column (2), code (3)
+and message (4) and then parks the result unless it is an out-of-memory
+re-entry. Its key is (the code if it is a constant, else none; the message's
+data symbol; the file's data symbol, `_mfb_str_empty` for no file; whether it
+parks). Each distinct key gets one stub, `_mfb_rt_raise_<n>`, numbered in the
+order raises first lower. A site loads a computed code into argument 3 first,
+then its line and column into arguments 1 and 2, then calls the stub. The stub
+is a synthesized error helper (allocated and framed like
+`_mfb_rt_locate_error`). It loads a constant code, the message and the file,
+calls `_mfb_make_error_result`, then `_mfb_rt_park_error` if the key parks, and
+returns with the error `Result` in the result registers. That is the site's
+former sequence in its former order, so every error keeps its own location.
+The site's location registers are never written before the stub's
+`_mfb_make_error_result` call reads them. The stubs are lowered with the
+relocation-gated helpers ahead of the park's gate, only those some function's
+relocation names; a raise lowered after that point stays inline. Final-stream
+liveness treats a call to a stub as reading every register outside the
+allocation pool, as it does a compiled function. Block layout treats one as an
+error constructor. Check elimination attributes a stub's raise by the stub's
+code. `-v` reports the sites that call a stub.
+[[src/optimizer/raise_stubs.rs:intern]] [[src/codegen/error/emission/raise_stub.rs:lower_raise_stub]] [[src/codegen/engine/builder/module_finish.rs:lower_relocation_gated_helpers]]
 
 Every function's stream — compiled and hand-written alike — is routed through
 the MIR once more at the end of module lowering (`route_function_through_mir`)

@@ -1,0 +1,15 @@
+$ mfb build -ast -ir tests/rt-behavior/functions/raise-stubs-shared
+Wrote AST to tests/rt-behavior/functions/raise-stubs-shared/raise_stubs_shared.ast
+Wrote IR to tests/rt-behavior/functions/raise-stubs-shared/raise_stubs_shared.ir
+[exit 0]
+$ mfb build tests/rt-behavior/functions/raise-stubs-shared
+Wrote executable to tests/rt-behavior/functions/raise-stubs-shared/build/raise_stubs_shared.out
+[exit 0]
+$ tests/rt-behavior/functions/raise-stubs-shared/build/raise_stubs_shared.out
+divA code 77050002 at src/a.mfb:8:12
+addA code 77050010 at src/a.mfb:13:14
+divA2 code 77050002 at src/a.mfb:18:16
+divB code 77050002 at src/b.mfb:5:12
+addB code 77050010 at src/b.mfb:11:14
+4 3
+[exit 0]

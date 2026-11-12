@@ -1664,6 +1664,14 @@ nothing, so every function keeps its own symbol and a frame is always named by
 the function its source called.
 [[src/optimizer/icf.rs:fold]]
 
+At `-O1` and above, a build without `--debug` routes each raise through a
+shared trap stub (`_mfb_rt_raise_<n>`, "Shared out-of-line trap stubs", `./mfb
+spec architecture native`), which calls the runtime's park itself. In such a
+build the park's return address is in the stub, not the raising function. A
+`--debug` build keeps every raise inline, so `breakerror`'s stop after the park
+returns is in the raising function.
+[[src/optimizer/raise_stubs.rs:enabled]]
+
 At `-O1` and above on AArch64 and x86-64, `--debug` builds included, a
 function keeps one copy of each run of instructions that ends it the same way
 in several places ("Shared function exits", `./mfb spec architecture native`):

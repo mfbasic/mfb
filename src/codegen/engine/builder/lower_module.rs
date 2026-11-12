@@ -32,6 +32,9 @@ pub(crate) fn lower_module_for_platform(
     crate::codegen::runtime::thread::value_functions::reset();
     // bug-806: likewise the module-owned resource kinds its stores list.
     crate::codegen::resource::module_owner::reset_requested_kinds();
+    // plan-189-C: the shared trap stubs this module's raises call are collected
+    // while its functions lower, and lowered with the relocation-gated helpers.
+    crate::optimizer::raise_stubs::begin_module(module.debug.enabled);
     // Imported packages are now decoded and merged into the project IR upstream
     // (see `lower::lower_project`) and lowered as ordinary functions through this
     // same codegen. The legacy flat binary_repr -> native package bridge is no

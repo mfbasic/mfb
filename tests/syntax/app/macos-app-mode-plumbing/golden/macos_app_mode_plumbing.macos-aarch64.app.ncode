@@ -5738,6 +5738,7 @@
     { "op": "bl", "target": "_mfb_rt_io_io_print" },
     { "op": "cbnz", "register": "x0", "target": "cold_exit_0" },
     { "op": "mov_imm", "dst": "x0", "type": "Integer", "value": "0" },
+    { "op": "label", "name": "shared_exit_0" },
     { "op": "ldr_u64", "dst": "lr", "base": "sp", "offset": "0" },
     { "op": "add_sp", "imm": "80" },
     { "op": "ret" },
@@ -5759,9 +5760,7 @@
     { "op": "ldr_u64", "dst": "x8", "base": "sp", "offset": "64" },
     { "op": "mov", "dst": "x2", "src": "x8" },
     { "op": "bl", "target": "_mfb_rt_park_error" },
-    { "op": "ldr_u64", "dst": "lr", "base": "sp", "offset": "0" },
-    { "op": "add_sp", "imm": "80" },
-    { "op": "ret" }
+    { "op": "b", "target": "shared_exit_0" }
     ],
     "relocations": [
     { "from": "_mfb_fn_main", "to": "_mfb_str_0", "kind": "page21", "binding": "data", "library": null },
@@ -11832,6 +11831,7 @@
     { "op": "mov", "dst": "x1", "src": "x21" },
     { "op": "mov", "dst": "x2", "src": "x22" },
     { "op": "mov_imm", "dst": "x0", "type": "Integer", "value": "3" },
+    { "op": "label", "name": "shared_exit_0" },
     { "op": "ldr_u64", "dst": "lr", "base": "sp", "offset": "48" },
     { "op": "ldr_u64", "dst": "x26", "base": "sp", "offset": "40" },
     { "op": "ldr_u64", "dst": "x25", "base": "sp", "offset": "32" },
@@ -11849,13 +11849,7 @@
     { "op": "add_pageoff", "dst": "x8", "src": "x8", "symbol": "_mfb_str_empty" },
     { "op": "mov", "dst": "x0", "src": "x8" },
     { "op": "bl", "target": "_mfb_make_error_result" },
-    { "op": "ldr_u64", "dst": "lr", "base": "sp", "offset": "48" },
-    { "op": "ldr_u64", "dst": "x26", "base": "sp", "offset": "40" },
-    { "op": "ldr_u64", "dst": "x25", "base": "sp", "offset": "32" },
-    { "op": "ldr_u64", "dst": "x24", "base": "sp", "offset": "24" },
-    { "op": "ldr_u64", "dst": "x23", "base": "sp", "offset": "16" },
-    { "op": "ldp", "dst": "x21", "dst2": "x22", "base": "sp", "offset": "192", "addressing": "post", "width": "8" },
-    { "op": "ret" }
+    { "op": "b", "target": "shared_exit_0" }
     ],
     "relocations": [
     { "from": "_mfb_rt_park_error", "to": "_mfb_arena_alloc", "kind": "branch26", "binding": "internal", "library": null },

@@ -214,7 +214,7 @@ pub(crate) fn lower_restamp_parked_error_helper<'a>(
 
 /// The tail every synthesized error helper shares (`lower_park_error_helper`):
 /// allocate registers, run the helper peepholes, lay out the frame.
-fn finish_synthesized_error_helper(
+pub(super) fn finish_synthesized_error_helper(
     mut builder: CodeBuilder<'_>,
     name: &str,
     symbol: &str,

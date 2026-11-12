@@ -223,6 +223,7 @@ fn masks(
             let target = instruction.get("target").unwrap_or_default();
             used |= if target.starts_with("_mfb_fn_")
                 || target.starts_with("_mfb_ifn_")
+                || crate::optimizer::raise_stubs::is_stub(&target)
                 || (POOL_CLEAN_HELPERS.contains(&target.as_str()) && raise_order_moved())
             {
                 !pool
