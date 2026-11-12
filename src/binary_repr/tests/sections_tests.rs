@@ -792,7 +792,9 @@ fn record_used_imports_interns_symbol_names_in_name_order() {
     }];
     let mut strings = StringPool::new();
     let mut table = ImportTable::from_metadata(&mut strings, &metadata);
-    let names = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"];
+    let names = [
+        "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+    ];
     let mut used = std::collections::HashSet::new();
     let mut hashes = std::collections::HashMap::new();
     for name in names {
@@ -800,7 +802,11 @@ fn record_used_imports_interns_symbol_names_in_name_order() {
         hashes.insert(format!("dep.{name}"), hash_bytes(name.as_bytes()));
     }
     table.record_used_imports(&mut strings, &used, &hashes);
-    let ids: Vec<u32> = table.entries[0].used_symbols.iter().map(|s| s.name).collect();
+    let ids: Vec<u32> = table.entries[0]
+        .used_symbols
+        .iter()
+        .map(|s| s.name)
+        .collect();
     let mut sorted = ids.clone();
     sorted.sort_unstable();
     assert_eq!(ids, sorted, "string ids follow name order");
