@@ -98,7 +98,7 @@ pub(crate) fn lower_process_drop_helper(
         abi::compare_immediate(&closed, "0"),
         abi::branch_ne(&done_ok),
     ];
-    instructions.extend(branch_if_reaped(&reaped, &file, &already_reaped));
+    instructions.extend(branch_if_reaped(reaped, file, &already_reaped));
     instructions.extend([
         abi::load_u64(abi::c_arg(0), &file, RESOURCE_OFFSET_HANDLE),
         abi::move_immediate(abi::c_arg(1), "Integer", SIGKILL),

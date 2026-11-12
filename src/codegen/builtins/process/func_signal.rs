@@ -142,7 +142,7 @@ pub(crate) fn lower_process_signal_helper_posix(
     ];
     // bug-1620: a child `waitFor`/`isRunning` already reaped is gone and its pid
     // is no longer ours — signalling it is a successful no-op, never a `kill`.
-    instructions.extend(branch_if_reaped(&num, &file, &done_ok));
+    instructions.extend(branch_if_reaped(num, file, &done_ok));
     instructions.extend([
         // None (0) -> no-op.
         abi::compare_immediate(&sig, "0"),
