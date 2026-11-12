@@ -5,13 +5,13 @@
 > Fix: the Discard Ok arm discards the success value through that same Eval close (one discard path for plain and trapped statements; `expectTrap`/`expectNTrap` follow for free, they desugar to this shape). Only a success type that can carry resources needs the op, so no other golden moves.
 > Deletes: nothing special-cased exists yet; do NOT add a trapped-statement close of its own.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (resource leak: OS handles)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_scope_drop_leaks.rs, a case looping `fs::open(p, "read") TRAP(e) ... END TRAP` 200 times under `ulimit -n 64`; plus a `mfb test` case `expectNTrap(<producer>)` whose LINK close prints
+Status: Fixed (bug-staging-44, phase 25)
+Regression Test: tests/runtime/rt_resource_temporary_close.rs (`trapped_bare_producer_statements_close_what_they_discard`, `expect_trap_assertions_over_a_producer_close_it`)
 Found by: bug hunt 2026-11-11 (E)
 
 A call statement that discards a resource-producing call's result closes the
@@ -118,3 +118,27 @@ is never reached for it).
 
 - Regression test: the fd-limit loop, and the LINK close-print program (exactly one line per producer).
 - Doc sync: none expected.
+
+## Fix
+
+Measured cause (confirms the Cause note): `lower_inline_trap`'s `Discard` target
+left the Ok arm of `If ResultIsOk($trap_resN)` empty, so the success value reached
+no discard. The IR now emits `Eval resultValue($trap_resN)` there, the one discard
+op, when the success type may reach a resource (`TypeIndex::may_reach_resource`,
+a conservative structural walk; codegen's `type_carries_resources` stays the precise
+answer). Codegen's `NirOp::Eval` close (`emit_close_discarded_value`) already ran
+for a discarded `Call`/`CallResult`; it now also runs for a discarded delivery of a
+trapped call's value (`adopts_from_trapped_call`, the bug-842 seam). The check chain
+gets the same Ok arm; a `RECOVER`ed value already went through `Eval`. No
+trapped-statement close of its own was added.
+
+RED (base binary `/tmp/bs44a/mfb-base`, `MFB_TEST_EXE=... cargo test --release --test
+rt_resource_temporary_close`): the loop stops with `chain Read operation failed.`;
+the `mfb test` case reports `[F] producer  X unexpected trap: Read operation failed.`
+GREEN after the fix (3/3). LINK close-print probe: every producer prints its close
+exactly once at -O0/-O1/-O3, `double_free_skips 0`.
+
+Goldens expected to move: none. Measured: the fresh `--ir` output of all 217
+fixtures whose IR golden holds a `$trap_res` local is byte-identical to the golden
+(none discards a resource-carrying trapped value), and codegen only changes at the
+new `Eval`.

@@ -119,12 +119,15 @@ impl CodeBuilder<'_> {
                         // bug-755: a discarded call result closes what nobody owns —
                         // a record the callee produced or released — and leaves a
                         // handle the callee was passed and handed back to its owner.
+                        // bug-1583: an inline `TRAP`'s bare statement discards its
+                        // call's success value, `resultValue($trap_resN)`, the same way.
                         if matches!(
                             value,
                             NirValue::Call { .. }
                                 | NirValue::CallResult { .. }
                                 | NirValue::RuntimeCall { .. }
-                        ) {
+                        ) || self.adopts_from_trapped_call(value)
+                        {
                             self.emit_close_discarded_value(&lowered.location, &lowered.type_)?;
                         }
                     }

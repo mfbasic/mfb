@@ -447,6 +447,13 @@ impl LowerContext<'_> {
         self.type_index.resources.contains(type_)
     }
 
+    /// bug-1583: whether a value of `type_` may reach a resource at any depth
+    /// (conservative; see `TypeIndex::may_reach_resource`).
+    pub(super) fn type_may_reach_resource(&self, type_: &ParameterType) -> bool {
+        self.type_index
+            .may_reach_resource(type_, &mut HashSet::new())
+    }
+
     /// The declared-kind oracle (plan-140-A) this context reads, for the built-in
     /// censuses that answer per overload. bug-679 needs it in `ir::fallible`, where
     /// `toInteger(<enum>)`'s infallibility cannot be seen from the `ParameterType`.
@@ -800,6 +807,72 @@ impl TypeIndex {
             variant_unions,
             variant_fields,
             resources,
+        }
+    }
+
+    /// bug-1583: whether a value of `type_` may reach a resource at any depth — a
+    /// resource, or a list, map, record or union one of whose parts may. Answered
+    /// structurally from the declared layouts, and conservative: a type this
+    /// index cannot see into (an undeclared nominal, a function value, which can
+    /// capture one) may. Only `false` is a promise; codegen's
+    /// `type_carries_resources` is the precise answer.
+    fn may_reach_resource(&self, type_: &ParameterType, seen: &mut HashSet<ParameterType>) -> bool {
+        match type_ {
+            ParameterType::AttributeString
+            | ParameterType::Boolean
+            | ParameterType::Byte
+            | ParameterType::Integer
+            | ParameterType::Fixed
+            | ParameterType::Float
+            | ParameterType::Money
+            | ParameterType::Nothing
+            | ParameterType::String
+            | ParameterType::C(_) => false,
+            ParameterType::ListOf(part)
+            | ParameterType::SetOf(part)
+            | ParameterType::ResultOf(part) => self.may_reach_resource(part, seen),
+            ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
+                self.may_reach_resource(key, seen) || self.may_reach_resource(value, seen)
+            }
+            ParameterType::Named(_) => {
+                if self.enums.contains_key(type_) {
+                    return false;
+                }
+                if self.resources.contains(type_)
+                    || crate::codegen::resource::is_builtin_resource(type_)
+                {
+                    return true;
+                }
+                // A nominal already on the path adds nothing: a cycle reaches a
+                // resource only through some other part of it.
+                if !seen.insert(type_.clone()) {
+                    return false;
+                }
+                let fields = self
+                    .records
+                    .get(type_)
+                    .or_else(|| self.variant_fields.get(type_))
+                    .filter(|fields| !fields.is_empty());
+                let reaches = match fields {
+                    Some(fields) => fields
+                        .iter()
+                        .any(|field| self.may_reach_resource(&field.type_, seen)),
+                    None => {
+                        let mut members = self
+                            .variant_unions
+                            .iter()
+                            .filter(|(_, unions)| unions.contains(type_))
+                            .map(|(variant, _)| variant)
+                            .peekable();
+                        // Not a union this index declares either: unseen.
+                        members.peek().is_none()
+                            || members.any(|variant| self.may_reach_resource(variant, seen))
+                    }
+                };
+                seen.remove(type_);
+                reaches
+            }
+            _ => true,
         }
     }
 

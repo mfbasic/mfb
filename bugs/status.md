@@ -125,7 +125,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1583   | HIGH     | a resource produced by a bare expression statement under an inline `TRAP` (`fs::open(p, "read") TRAP … END TRAP`) is never closed (fds run out at the 62nd pass under `ulimit -n 64`); `expectTrap`/`expectNTrap` on a producer leak the same way |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
 | [ ]  | 1580   | MED      | a `RES` binding inside an inline `TRAP` handler is rejected as `TYPE_RESOURCE_REQUIRES_RES` ("bind it with `RES`"): `resource_escape::walk_statement` never walks `Trapped` handlers |
 | [ ]  | 1581   | MED      | a function-level `TRAP` handler runs before the function's own `RES` are closed, while §8.6 rule 3 and the `TYPE_USE_AFTER_MOVE` check say they close first; the handler sees an unflushed buffered file (owner: pick which side is right) |

@@ -78,8 +78,13 @@ function that returns its parameter, a builtin answering with references to
 resources another scope owns) hands the statement nothing: its resources already
 have a cleanup scope further out, and nothing moves or closes them. An inline
 `TRAP` over a call that hands out resources (`LET xs = mkList() TRAP … END TRAP`)
-adopts them into the binding's scope exactly as the plain call does.
-[[src/codegen/engine/value/builder_values/pending_temps.rs:register_resource_temp]] [[src/codegen/engine/value/builder_values/pending_temps.rs:adopt_statement_temp]] [[src/codegen/resource/owner.rs:emit_resource_temp_close]] [[src/codegen/cleanup/owned/builder_owned_cleanup/mod.rs:value_may_carry_statement_resources]] [[src/codegen/cleanup/owned/builder_owned_cleanup/mod.rs:emit_assigned_container_float]] [[src/codegen/cleanup/owned/builder_owned_cleanup/mod.rs:trap_call_result_locals]]
+adopts them into the binding's scope exactly as the plain call does, and a bare
+trapped statement (`fs::open(p, "read") TRAP(e) … END TRAP`, and the `TESTING`
+assertions `expectTrap`/`expectNTrap`, which desugar to one) discards its success
+value exactly as the plain call statement discards its result: the statement closes
+what the call handed it at its end. A failure produced nothing to close; a value
+the handler `RECOVER`s is discarded the same way.
+[[src/ir/lower/inline_trap.rs:lower_inline_trap]] [[src/codegen/engine/value/builder_values/pending_temps.rs:register_resource_temp]] [[src/codegen/engine/value/builder_values/pending_temps.rs:adopt_statement_temp]] [[src/codegen/resource/owner.rs:emit_resource_temp_close]] [[src/codegen/cleanup/owned/builder_owned_cleanup/mod.rs:value_may_carry_statement_resources]] [[src/codegen/cleanup/owned/builder_owned_cleanup/mod.rs:emit_assigned_container_float]] [[src/codegen/cleanup/owned/builder_owned_cleanup/mod.rs:trap_call_result_locals]]
 
 A builtin that folds through a callback is such an owner for what the callback hands back and the fold then discards. `collections::reduce` and `reduceRight` call the reducer once per element, and each step's result supersedes the accumulator the reducer was given. Whatever shape the accumulator has (a resource, a resource union, a record with a `RES` field, a list of them), each resource it reaches that a reducer's `RETURN` released and that nobody took is closed and reclaimed when the next step replaces the accumulator, unless the new accumulator still reaches it (`RETURN WITH acc { n := 1 }` keeps `acc`'s resources), and when a later step fails; the final accumulator is the call's result, which the statement or binding takes like any call's. The caller's seed, a list element the reducer adopted, and an accumulator a step hands back again keep their owners. [[src/codegen/builtins/collections/gen_memory.rs:lower_collection_reduce_impl]] [[src/codegen/resource/owner.rs:emit_close_superseded_value]] [[src/codegen/resource/owner.rs:emit_close_unowned_at]]
 
