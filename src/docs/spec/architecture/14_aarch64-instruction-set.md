@@ -376,7 +376,8 @@ stp x21, x30, [sp, #-32]!   ; src=21 src2=30 base=sp offset=-32 pre width 8
 ```
 
 The pair forms are produced only after register allocation — by the frame's
-save area and the Level-1 pairing row — and only on a backend that answers
+save area, the Level-1 pairing row and the Level-2 non-adjacent pairing row
+(`./mfb spec architecture native`) — and only on a backend that answers
 `supports_pair_access` (AArch64); the x86-64 and riscv64 encoders refuse them by
 name. [[src/codegen/engine/mir/mir.rs:supports_pair_access]]
 Each form's exact word is pinned against Apple clang's assembler.

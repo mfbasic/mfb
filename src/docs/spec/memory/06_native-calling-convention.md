@@ -389,8 +389,9 @@ saved with one `stp` and restored with one `ldp`. A frame of at most 496 bytes
 allocates with that pair — `stp a, b, [sp, #-total]!` in place of
 `sub sp, sp, #total` — and every return releases it with the matching
 `ldp a, b, [sp], #total`; a larger frame keeps its `sub`/`add` and pairs at
-`[sp]`. No other save or restore is a pair access, and the Level-1 pairing row
-(`./mfb spec architecture native`) leaves them single: on Apple M2 a register
+`[sp]`. No other save or restore is a pair access, and the pairing rows
+(Level 1 adjacent, Level 2 non-adjacent; `./mfb spec architecture native`)
+leave them single: on Apple M2 a register
 saved and restored through a pair access loses store-to-load forwarding, and a
 callee's save/restore round trip is on its caller's critical path whenever the
 callee returns quickly (bug-1113). The slot offsets, the layout above and the
