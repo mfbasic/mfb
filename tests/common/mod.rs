@@ -660,10 +660,14 @@ pub fn mfb_exe() -> String {
 // belongs to `mfb`. Deriving the directory from `mfb`'s own bin path instead
 // stays correct under `--release` and a custom `CARGO_TARGET_DIR`.
 //
-// The fallback covers `cargo test --test repo_acceptance`, which selects only
-// `mfb` and so does not build another member's bin. Unlike the pre-bug-347
-// version, this build shares the workspace target dir and profile, so it cannot
-// disagree with the binary the rest of the suite uses.
+// The build always runs, as `mfb_exe`'s does: an existing `mfb-repo` is not
+// proof it matches the current source. `mfb_exe` returns the *release* `mfb`,
+// so this is `target/release/mfb-repo`, which a debug `cargo test --workspace`
+// never rebuilds. A shared target dir (the full-suite runner's) then served
+// a server from an earlier tree, which published an empty ABI index under the
+// current `mfb` and failed every ABI test in `cli_repo_governance` and
+// `cli_repo_install`. `cargo build` is a no-op when the binary is current, and
+// `call_once` keeps it to one invocation per test process.
 pub fn repo_exe() -> String {
     let mfb = std::path::PathBuf::from(mfb_exe());
     let bin_dir = mfb
@@ -673,9 +677,6 @@ pub fn repo_exe() -> String {
     let exe = bin_dir.join(format!("mfb-repo{}", std::env::consts::EXE_SUFFIX));
 
     BUILD_REPO.call_once(|| {
-        if exe.exists() {
-            return;
-        }
         let target_dir = bin_dir.parent().expect("target dir above the profile dir");
         let mut cmd = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
         cmd.args(["build", "-p", "mfb_repository", "--bin", "mfb-repo"])
