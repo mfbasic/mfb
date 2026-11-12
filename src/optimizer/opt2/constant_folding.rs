@@ -5,7 +5,7 @@
 //!
 //! Block-local and register-tracked, in the mold of the post-regalloc
 //! peepholes: a map from register name to the 64-bit value it provably holds,
-//! fed only by `mov_imm` (Integer) and `mov`, consumed by the arch-neutral
+//! fed only by `mov_imm` (any operand class, by its bits) and `mov`, consumed by the arch-neutral
 //! single-`dst` ALU ops whose machine semantics are bit-identical on every
 //! backend — wrapping 64-bit `add`/`sub`/`mul` (+`add_imm`/`sub_imm`), bitwise
 //! `and`/`orr`/`eor`, and the immediate shifts. An instruction with all inputs
@@ -26,6 +26,7 @@
 
 use std::collections::HashMap;
 
+use crate::arch::encode_operand::immediate_bits;
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -90,22 +91,22 @@ pub(super) fn fold_one(
 ) -> Step {
     // A register operand's known value, or a literal field's bits.
     let reg = |field: &str| -> Option<u64> { resolve_reg(field) };
-    let imm = |field: &str| -> Option<u64> { instruction.get(field).and_then(|text| bits(&text)) };
+    let imm = |field: &str| -> Option<u64> {
+        instruction
+            .get(field)
+            .and_then(|text| immediate_bits(&text))
+    };
     let dst = || instruction.get("dst");
 
     let folded = match instruction.op {
+        // Every immediate enters the domain by its bit pattern, whatever its
+        // operand class: `mov_imm` always writes a general-purpose register
+        // (bug-1301).
         CodeOp::MovImm => {
-            // Only Integer immediates enter the domain (an FP payload's bits
-            // don't feed GPR arithmetic).
-            if instruction.get("type").as_deref()
-                == Some(crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER)
-            {
-                match (dst(), imm("value")) {
-                    (Some(dst), Some(value)) => return Step::Record(dst, value),
-                    _ => return Step::KillDst,
-                }
-            }
-            return Step::KillDst;
+            return match (dst(), imm("value")) {
+                (Some(dst), Some(value)) => Step::Record(dst, value),
+                _ => Step::KillDst,
+            };
         }
         CodeOp::Mov => {
             return match (dst(), reg("src")) {
@@ -155,14 +156,6 @@ fn binary(a: Option<u64>, b: Option<u64>, apply: impl Fn(u64, u64) -> u64) -> Op
 fn shift(a: Option<u64>, amount: Option<u64>, apply: impl Fn(u64, u32) -> u64) -> Option<u64> {
     let (a, amount) = (a?, amount?);
     (amount < 64).then(|| apply(a, amount as u32))
-}
-
-/// A literal field's 64-bit pattern: unsigned decimal (the emitters' form —
-/// `u64::MAX` spells `-1`) or signed decimal, else not a constant.
-fn bits(text: &str) -> Option<u64> {
-    text.parse::<u64>()
-        .ok()
-        .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64))
 }
 
 #[cfg(test)]

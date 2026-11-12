@@ -28,6 +28,36 @@ pub(super) fn package_resource_exports(
     Ok(exports)
 }
 
+/// bug-856: the package functions whose drop of a resource can record a
+/// secondary close failure, derived from the package's own two views of its
+/// resources: the decoded IR (the function's body holds a value or binding of a
+/// resource type, `writer::resource_scan::ops_use_type`) and `RESOURCE_TABLE`
+/// (that type's entry has `RESOURCE_FLAG_CLOSE_MAY_FAIL`). The one source both
+/// `mfb pkg info`'s audit line and `AUDIT-RESOURCE-SECONDARY-CLOSE` read.
+pub(super) fn secondary_close_functions(
+    package: &PackageBinaryRepr,
+) -> Result<Vec<String>, String> {
+    // The table holds an entry for every resource type spelling the IR uses
+    // (the writer builds it from the same IR, `collect_resource_type_names`), so
+    // an IR spelling is looked up as it is.
+    let close_may_fail: HashSet<String> = package_resource_exports(package)?
+        .into_iter()
+        .filter(|resource| resource.close_may_fail)
+        .map(|resource| resource.type_name)
+        .collect();
+    if close_may_fail.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ir = crate::ir::decode_binary_repr(&package.project.binary_repr)?;
+    let is_close_may_fail = |type_name: &str| close_may_fail.contains(type_name);
+    Ok(ir
+        .functions
+        .iter()
+        .filter(|function| ops_use_type(&function.body, &is_close_may_fail))
+        .map(|function| function.name.clone())
+        .collect())
+}
+
 /// Resolve a `RESOURCE_TABLE` close-function id to a call name. The two legacy
 /// built-in sentinels map to the standard `fs.close`/`tcp.close` ops;
 /// [`BUILTIN_RESOURCE_CLOSE_BY_TYPE`] resolves from the registry by the entry's
@@ -289,31 +319,6 @@ pub(super) fn package_info(package: &PackageBinaryRepr) -> Result<BinaryReprPack
         })
         .collect::<Result<Vec<_>, String>>()?;
 
-    let cleanups = package
-        .project
-        .functions
-        .iter()
-        .flat_map(|function| {
-            function
-                .cleanups
-                .iter()
-                .map(move |cleanup| (function.name, cleanup))
-        })
-        .map(|(function_name, cleanup)| {
-            Ok(BinaryReprPackageInfoCleanup {
-                function: string_at(strings, function_name)?.to_string(),
-                cleanup_id: cleanup.id,
-                start_pc: cleanup.start_pc,
-                end_pc: cleanup.end_pc,
-                resource_register: cleanup.resource_register,
-                close_function_id: cleanup.close_function_id,
-                records_secondary_close_failure: cleanup.flags
-                    & CLEANUP_FLAG_RECORD_SECONDARY_CLOSE_FAILURE
-                    != 0,
-            })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-
     Ok(BinaryReprPackageInfo {
         manifest_name: string_at(strings, package.project.manifest.package_name)?.to_string(),
         manifest_ident: string_at(strings, package.project.manifest.package_ident)?.to_string(),
@@ -335,12 +340,10 @@ pub(super) fn package_info(package: &PackageBinaryRepr) -> Result<BinaryReprPack
         global_count: package.project.globals.len(),
         export_count: package.project.abi.exports.len(),
         import_count: package.project.imports.entries.len(),
-        cleanup_count: cleanups.len(),
         abi_format_version: ABI_FORMAT_VERSION,
         exports,
         globals,
         imports,
-        cleanups,
     })
 }
 

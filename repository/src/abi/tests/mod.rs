@@ -4,7 +4,7 @@ use super::*;
 // `mfb_wire::mfpc`. The tests stay: they assert the registry's
 // *best-effort posture* around the shared reader, which is this crate's
 // behaviour and not the reader's.
-use mfb_wire::mfpc::{MAX_MFPC_SECTIONS, MFPC_MAGIC};
+use mfb_wire::mfpc::{MAX_MFPC_SECTIONS, MFPC_MAGIC, MFPC_MAJOR_VERSION};
 
 fn put_u16(dst: &mut Vec<u8>, value: u16) {
     dst.extend_from_slice(&value.to_le_bytes());
@@ -45,7 +45,7 @@ fn abi_section(exports: &[(u32, [u8; 32])]) -> Vec<u8> {
 fn container(sections: &[(u16, Vec<u8>)]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(MFPC_MAGIC);
-    put_u16(&mut bytes, 2); // major
+    put_u16(&mut bytes, MFPC_MAJOR_VERSION);
     put_u16(&mut bytes, 0);
     put_u32(&mut bytes, 0);
     put_u32(&mut bytes, sections.len() as u32);
@@ -76,9 +76,9 @@ fn container_with_major(sections: &[(u16, Vec<u8>)], major: u16) -> Vec<u8> {
 /// **plan-126-C Phase 3 — the guard this crate was missing.**
 ///
 /// Before the shared reader, this crate's `read_section_table` never checked
-/// the MFPC major version: only the compiler's copy did. A v1 or v3
-/// container's payload layout differs throughout, so decoding one as v2
-/// mis-reads rather than failing.
+/// the MFPC major version: only the compiler's copy did. A container of any
+/// other major has a different payload layout, so decoding one as the current
+/// major mis-reads rather than failing.
 ///
 /// The failure mode is **silent**, which is why this asserts the error
 /// directly instead of watching a publish succeed: `abi_index_json` maps
@@ -93,14 +93,17 @@ fn a_wrong_mfpc_major_version_is_now_rejected_by_this_crate_too() {
         (SECTION_ABI_INDEX, abi_section(&[(0, [0x11; 32])])),
     ];
 
-    // v2 is what the compiler emits: parses, and yields the real index.
+    // The current major is what the compiler emits: parses, and yields the
+    // real index.
     let good = container(&sections);
-    let parsed = parse_abi_index(&good).expect("a v2 container parses");
+    let parsed = parse_abi_index(&good).expect("a current-major container parses");
     assert_eq!(parsed.len(), 1);
     assert!(abi_index_json(&good).get("greet").is_some());
 
-    // v3 and v1 are both refused, explicitly and by name.
-    for major in [1u16, 3] {
+    // Every other major is refused, explicitly and by name: the one before
+    // (v2, which still carried the cleanup table, bug-856), an older one and
+    // the next one.
+    for major in [1u16, MFPC_MAJOR_VERSION - 1, MFPC_MAJOR_VERSION + 1] {
         let bytes = container_with_major(&sections, major);
         let err = parse_abi_index(&bytes).unwrap_err();
         assert!(
@@ -127,9 +130,12 @@ fn a_non_container_payload_still_means_no_such_section_not_an_error() {
     for payload in [
         &b""[..],
         &b"not an MFPC container"[..],
-        // A v3 container: structurally a container, wrong version. The
-        // best-effort parsers must treat it as "nothing here" too.
-        &container_with_major(&[(SECTION_STRING_POOL, string_pool(&["x"]))], 3)[..],
+        // A container of the next major: structurally a container, wrong
+        // version. The best-effort parsers must treat it as "nothing here" too.
+        &container_with_major(
+            &[(SECTION_STRING_POOL, string_pool(&["x"]))],
+            MFPC_MAJOR_VERSION + 1,
+        )[..],
     ] {
         assert_eq!(
             parse_vendor_blobs(payload).expect("vendor blobs are best-effort"),
@@ -645,7 +651,7 @@ fn truncated_section_table_and_section_are_rejected() {
     // A header claiming more sections than the bytes can hold.
     let mut bytes = Vec::new();
     bytes.extend_from_slice(MFPC_MAGIC);
-    put_u16(&mut bytes, 2);
+    put_u16(&mut bytes, MFPC_MAJOR_VERSION);
     put_u16(&mut bytes, 0);
     put_u32(&mut bytes, 0);
     put_u32(&mut bytes, 100); // 100 sections, but no table follows
@@ -656,7 +662,7 @@ fn truncated_section_table_and_section_are_rejected() {
     // A section entry whose offset+length runs past the buffer.
     let mut bytes = Vec::new();
     bytes.extend_from_slice(MFPC_MAGIC);
-    put_u16(&mut bytes, 2);
+    put_u16(&mut bytes, MFPC_MAJOR_VERSION);
     put_u16(&mut bytes, 0);
     put_u32(&mut bytes, 0);
     put_u32(&mut bytes, 1); // one section
@@ -826,7 +832,7 @@ fn section_table_rejects_excessive_section_count() {
     let count = MAX_MFPC_SECTIONS + 1;
     let mut bytes = Vec::new();
     bytes.extend_from_slice(MFPC_MAGIC);
-    put_u16(&mut bytes, 2);
+    put_u16(&mut bytes, MFPC_MAJOR_VERSION);
     put_u16(&mut bytes, 0);
     put_u32(&mut bytes, 0);
     put_u32(&mut bytes, count as u32);
@@ -982,7 +988,7 @@ fn payloads_exactly_at_every_ceiling_are_still_accepted() {
     // Section table: exactly MAX_MFPC_SECTIONS distinct sections.
     let mut bytes = Vec::new();
     bytes.extend_from_slice(MFPC_MAGIC);
-    put_u16(&mut bytes, 2);
+    put_u16(&mut bytes, MFPC_MAJOR_VERSION);
     put_u16(&mut bytes, 0);
     put_u32(&mut bytes, 0);
     put_u32(&mut bytes, MAX_MFPC_SECTIONS as u32);

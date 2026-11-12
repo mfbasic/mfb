@@ -688,7 +688,7 @@ Manifest:
 Binary Representation:
   ABI format version: <n>
   types: <n>      constants: <n>   resources: <n>
-  functions: <n>  globals: <n>     cleanups: <n>
+  functions: <n>  globals: <n>
   imports: <n>    exports: <n>
 
 Exports:
@@ -701,12 +701,10 @@ Package State:
     visibility: <visibility>
     audit: exported mutable package state    ; only when MUT && export
 
-Resource Cleanups:
-  <function> cleanup <id>
-    pc: <start>..<end>
-    resource register: <n>
-    close function id: <n>
-    audit: records secondary close failure   ; conditional
+Resource Close Audit:
+  <function>
+    audit: records secondary close failure
+  (or "  <none>")
 
 Imports:
   <package>
@@ -716,6 +714,9 @@ Imports:
         sigHash: <hash>
 ```
 
+`Resource Close Audit` lists, in the IR's function order, every package function whose IR holds a
+resource whose `RESOURCE_TABLE` entry says its close may fail (`./mfb spec package
+resource-regions`); the package format stores no cleanup table.[[src/binary_repr/builder.rs:secondary_close_functions]]
 `signature type` is mapped by `signature_type_name`: `0`→`unsigned`,
 `1`→`Ed25519`, other→`unknown (n)`.[[src/cli/pkg/info.rs:signature_type_name]] Export
 kinds are mapped by `package_export_kind_name`: `FUNC`, `TYPE`, `UNION`,

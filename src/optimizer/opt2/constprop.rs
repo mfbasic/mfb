@@ -6,7 +6,7 @@
 //! within a block; this row is its global form. A constant lattice is
 //! computed per SSA *value* — an instruction value evaluates through the very
 //! same [`constant_folding::fold_one`] rules (wrapping 64-bit machine ALU,
-//! `mov_imm` Integer feeds, `mov` passthrough; nothing else, so the two rows
+//! `mov_imm` feeds of any operand class, `mov` passthrough; nothing else, so the two rows
 //! cannot drift), and a phi is constant when every argument is the same
 //! constant — which is exactly what lets a constant survive a join the
 //! block-local folder must forget at (`IF`/`ELSE` arms assigning the same

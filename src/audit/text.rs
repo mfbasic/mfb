@@ -113,14 +113,13 @@ pub fn render(report: &AuditReport) -> String {
             };
             let _ = writeln!(
                 out,
-                "  {} {} {} signature={} exports={} imports={} cleanups={}",
+                "  {} {} {} signature={} exports={} imports={}",
                 safe(&package.name),
                 safe(&package.version),
                 origin,
                 safe(&package.signature),
                 package.exports,
-                package.imports,
-                package.cleanups
+                package.imports
             );
         }
     }
@@ -325,9 +324,7 @@ mod tests {
         assert!(out.contains("  beta * missing\n"));
         // packages
         assert!(out.contains("Packages:\n"));
-        assert!(out.contains(
-            "  alpha 1.2.3 verifier=ok signature=signed exports=3 imports=2 cleanups=1\n"
-        ));
+        assert!(out.contains("  alpha 1.2.3 verifier=ok signature=signed exports=3 imports=2\n"));
         // permissions grouped by capability header
         assert!(out.contains("Permissions:\n"));
         assert!(out.contains("  filesystem\n"));

@@ -314,3 +314,42 @@ fn level_zero_disables_the_row() {
     run(&mut stream, 0);
     assert_eq!(stream[2].op, CodeOp::BranchEq);
 }
+
+/// bug-1301: an immediate enters the lattice by its bit pattern, whatever its
+/// encoder class — a `Boolean` `true`/`false` (the encoders' 1/0) decides a
+/// branch exactly as the `Integer` with the same bits does.
+#[test]
+fn an_immediate_of_any_class_decides_a_branch_by_its_bits() {
+    for (class, value, taken) in [
+        ("Boolean", "true", true),
+        ("Boolean", "false", false),
+        ("Byte", "1", true),
+        ("EnumOrdinal", "0", false),
+        ("Integer", "1", true),
+    ] {
+        let mut stream = vec![
+            ci(
+                "mov_imm",
+                &[("dst", "%v1"), ("type", class), ("value", value)],
+            ),
+            ci("cmp_imm", &[("lhs", "%v1"), ("rhs", "0")]),
+            ci("b.ne", &[("target", "yes")]),
+            ci("bl", &[("target", "_never")]),
+            ci("label", &[("name", "yes")]),
+            ci("ret", &[]),
+        ];
+        run(&mut stream, 2);
+        if taken {
+            assert_eq!(
+                stream[2].op,
+                CodeOp::Branch,
+                "{class} {value}: b.ne folds to b"
+            );
+        } else {
+            assert!(
+                !ops(&stream).contains(&CodeOp::BranchNe),
+                "{class} {value}: the b.ne goes"
+            );
+        }
+    }
+}

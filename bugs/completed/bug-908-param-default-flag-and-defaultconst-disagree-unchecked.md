@@ -13,9 +13,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
+Status: Fixed (bug-staging-43, agent B)
 Coordinator note: the consumer build was re-run by the coordinator; the arity/ABI-hash half was measured by the review agent only.
-Regression Test: src/binary_repr/reader.rs unit test (proposed: reject `flags & HAS_DEFAULT == 0 && defaultConst != 0xFFFFFFFF`)
+Regression Test: `binary_repr::tests::reader_tests::validate_param_default_flags_refuses_a_record_whose_views_disagree`
 
 The spec defines `defaultConst` as "a CONST_POOL index for a literal default, the
 FUNCTION_TABLE index of the parameter's hidden default function when bit 3 is set, or
@@ -90,3 +90,34 @@ rejected by `validate_default_functions`.
 
 - `function_sig_hash` vs `export_default` — fixed by this bug
 - reserved paramFlags bits 1–2 are also accepted silently (patched flags=6 builds) — same check site
+
+## Fix (bug-staging-43, agent B)
+
+**Rule restored (same as bug-907):** a package's redundant fields agree, and the reader refuses one
+that disagrees. `reader/mod.rs:validate_param_default_flags` (run in `read_binary_repr_package` just
+before `validate_default_functions`) refuses a parameter record whose bit 0 and `defaultConst` disagree
+(`a default without the default flag` / `the default flag without a default`) or that sets reserved bit
+1 or 2 (`PARAM_FLAGS_RESERVED`, new in `binary_repr/mod.rs`). Message prefix: `function <f> parameter
+<p> has an invalid default record`. Bits 4-31 are not defined by the spec and are not checked here (the
+doc names bits 1-2 only).
+
+Spec: `package/07_functions.md` (Parameters: bits 1-2 "refused on read", the two-views paragraph) and
+`package/12_verifier-rules.md` (FUNCTION_TABLE bullet).
+
+RED -> GREEN: the bug's reproduction (`/tmp/bs43b-908`, `/tmp/bs43b-tools/patch_section.py`): with the
+compiler before this fix, `flags=0, defaultConst=0` built to `error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]`
+(the package accepted); after, `error[2-201-0001 IMPORT_PACKAGE_INVALID] ... function \`add\` parameter
+\`b\` has an invalid default record: a default without the default flag`. `flags=7` -> `a reserved
+parameter flag (bit 1 or 2) is set`; `flags=1, defaultConst=0xFFFFFFFF` -> `the default flag without a
+default`; the unpatched package still builds and prints `11 3`. The unit test (new function, so a
+compile-time RED) covers the same four refusals and the writer's three accepted shapes.
+
+**Expected golden moves:** none. The package-fixture sweep (`test-accept` over the 176 fixture names
+with a `packages/` dir or `kind: package`) gives the same 9 mismatches as after bug-907 (bug-856's
+`.info` moves and bug-907's pkg-03/pkg-07), nothing new: every committed package comes from the writer,
+which never produces a disagreeing record.
+
+Tests run: `cargo test --bin mfb -- validate_param_default_flags binary_repr::` (187 passed); the
+sweep above; `bash scripts/test-fast.sh` -> red only on bug-907's three golden-replay tests
+(`build_replay::replay_shard_17`, `replay_shard_21`,
+`diagnostics::the_package_bearing_syntax_fixtures_reproduce_their_goldens`), nothing from this change.

@@ -204,7 +204,6 @@ pub(super) fn collect_packages(
                 verifier: (!source).then(|| "ok".to_string()),
                 exports: info.export_count,
                 imports: info.import_count,
-                cleanups: info.cleanup_count,
             }),
             _ => entries.push(PackageEntry {
                 name: dependency.name.clone(),
@@ -215,7 +214,6 @@ pub(super) fn collect_packages(
                 verifier: (!source).then(|| "failed".to_string()),
                 exports: 0,
                 imports: 0,
-                cleanups: 0,
             }),
         }
     }

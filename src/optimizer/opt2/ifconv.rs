@@ -501,9 +501,9 @@ fn int_vreg_ceiling(instructions: &[CodeInstruction], int: &ClassModel) -> u32 {
     ceiling
 }
 
-/// A `mov_imm`'s 64-bit value (the encoders' parse: `true`/`false` are 1/0).
+/// A `mov_imm`'s 64-bit value (`true`/`false` are 1/0).
 fn immediate_value(instruction: &CodeInstruction) -> Option<u64> {
-    crate::arch::encode_operand::immediate(instruction.get("value")?).ok()
+    crate::arch::encode_operand::immediate_bits(&instruction.get("value")?)
 }
 
 /// The integer condition a flag branch takes on; `None` for the overflow and

@@ -34,7 +34,6 @@ fn function_sig_hash_distinguishes_a_function_default() {
                 default_const,
             }],
             registers: vec![],
-            cleanups: vec![],
         };
         function_sig_hash(
             &function,

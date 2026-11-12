@@ -261,13 +261,10 @@ fn side(
     }
 }
 
-/// A literal operand's signed value, in the folder's spelling rules (an
-/// immediate is written either as a signed decimal or as its unsigned 64-bit
-/// pattern).
+/// A literal operand's signed value: its bits
+/// ([`crate::arch::encode_operand::immediate_bits`]) read as two's complement.
 pub(crate) fn literal(text: &str) -> Option<i64> {
-    text.parse::<i64>()
-        .ok()
-        .or_else(|| text.parse::<u64>().ok().map(|bits| bits as i64))
+    crate::arch::encode_operand::immediate_bits(text).map(|bits| bits as i64)
 }
 
 /// How many rounds a value may be re-evaluated before its interval is widened
@@ -487,17 +484,11 @@ fn transfer(
 /// per-block forward derivation over refined facts.
 fn apply(instruction: &CodeInstruction, operand: &dyn Fn(&str) -> Range) -> Range {
     match instruction.op {
-        CodeOp::MovImm => {
-            if instruction.get("type").as_deref()
-                != Some(crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER)
-            {
-                return Range::FULL;
-            }
-            match instruction.get("value").as_deref().and_then(literal) {
-                Some(value) => Range::exact(value),
-                None => Range::FULL,
-            }
-        }
+        // Any operand class: an immediate is its bits (bug-1301).
+        CodeOp::MovImm => match instruction.get("value").as_deref().and_then(literal) {
+            Some(value) => Range::exact(value),
+            None => Range::FULL,
+        },
         CodeOp::Mov => operand("src"),
         // `adds`/`subs` are MFB's *checked* add and subtract. Their interval
         // is the true one exactly when the true one is representable — which

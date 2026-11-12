@@ -88,7 +88,6 @@ pub(in crate::audit) fn full_report() -> AuditReport {
             verifier: Some("ok".to_string()),
             exports: 3,
             imports: 2,
-            cleanups: 1,
         }],
         source_flow: vec![
             FlowFunction {

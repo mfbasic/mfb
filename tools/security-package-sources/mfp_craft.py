@@ -326,7 +326,7 @@ class Mfpc:
         offset = 16 + table_size
         out = bytearray()
         out += MFPC_MAGIC
-        out += _u16(2)  # MFPC major
+        out += _u16(3)  # MFPC major (3 since bug-856 dropped the cleanup table)
         out += _u16(0)
         out += _u32(0)
         out += _u32(len(self.sections))
@@ -709,17 +709,15 @@ def mutate_default_function_target(data: bytes) -> bytes:
     off = 4
     entries = []  # (flags, param_count, params_offset) per function
     for _ in range(count):
-        # A 52-byte entry: name u32, kind u16, flags u16, paramCount u32, returnType
-        # u32, registerCount u32, codeOffset u64, codeLength u64, sourceMap u32,
-        # cleanupCount u32, cleanupOffset u64; then 16-byte params, 8-byte registers,
-        # 24-byte cleanups.
+        # A 40-byte entry: name u32, kind u16, flags u16, paramCount u32, returnType
+        # u32, registerCount u32, codeOffset u64, codeLength u64, sourceMap u32;
+        # then 16-byte params and 8-byte registers (MFPC 3: no cleanup table).
         flags = _read_u16(table, off + 6)
         param_count = _read_u32(table, off + 8)
         register_count = _read_u32(table, off + 16)
-        cleanup_count = _read_u32(table, off + 40)
-        params_offset = off + 52
+        params_offset = off + 40
         entries.append((flags, param_count, params_offset))
-        off = params_offset + param_count * 16 + register_count * 8 + cleanup_count * 24
+        off = params_offset + param_count * 16 + register_count * 8
     owner = None
     for index, (_, param_count, params_offset) in enumerate(entries):
         for p in range(param_count):

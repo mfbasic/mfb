@@ -337,7 +337,7 @@ impl Row<'_> {
             if !same_register(dst, tested) || self.live_after(at, tested) || !is_tracked(register) {
                 return None;
             }
-            let value = instruction.get("imm")?.parse::<u64>().ok()?;
+            let value = crate::arch::encode_operand::immediate_bits(&instruction.get("imm")?)?;
             return value
                 .is_power_of_two()
                 .then(|| (register.clone(), value.trailing_zeros(), None));
@@ -459,17 +459,7 @@ impl Row<'_> {
             {
                 return None;
             }
-            // The immediate grammar the encoders read: a decimal (either sign),
-            // or a Boolean `true`/`false` (1/0).
-            let value = instruction.get("value")?;
-            let value = match value.as_str() {
-                "false" => 0,
-                "true" => 1,
-                text => text
-                    .parse::<u64>()
-                    .ok()
-                    .or_else(|| text.parse::<i64>().ok().map(|v| v as u64))?,
-            };
+            let value = crate::arch::encode_operand::immediate_bits(&instruction.get("value")?)?;
             return Some((index, value));
         }
         None

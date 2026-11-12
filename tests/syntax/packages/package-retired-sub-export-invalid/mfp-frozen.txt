@@ -1,3 +1,7 @@
 packages/package_simple.mfp is the package_simple an older compiler built before
 plan-159-D removed SUB: it exports mark with the retired export kind 2. The
 fixture exists to prove the reader rejects it, so it must never be rebuilt.
+
+bug-856 (MFPC 2 -> 3) did not rebuild it: its FUNCTION_TABLE was rewritten in place to the
+MFPC 3 layout (each entry's empty cleanupCount/cleanupOffset dropped, major stamped 3, outer
+hash restamped), so it still exports kind 2. The one-off script is in the bug-856 doc.

@@ -14,8 +14,8 @@ Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/packages/enum-ir-type-table-mismatch-rt (proposed; needs a crafted .mfp fixture)
+Status: Fixed (bug-staging-43, agent B)
+Regression Test: `binary_repr::tests::type_agreement_tests::*` (six), `codegen::engine::validation::validation::tests::two_enum_members_sharing_an_ordinal_are_refused`
 
 A `.mfp` carries each exported enum twice: in `TYPE_TABLE` (ABI-hashed, used by the
 importer's front end) and as a declaration inside the `IR` (`MFBR`) payload (used for
@@ -101,3 +101,56 @@ against the TYPE_TABLE.
 - `compute_enum_names` / `lower_enum_to_string` — fixed by this bug
 - other `enum_members` consumers (`builder_collection_layout.rs`, `builder_value_semantics.rs`, `builder_values.rs`) read ordinals by name, so they are not shifted — not observed to fail
 - record field types — already reconciled by the merged verifier (contrast above)
+
+## Fix (bug-staging-43, agent B)
+
+**Rule restored:** an `.mfp`'s views of the same declarations must agree, and the reader refuses a
+package whose views disagree before any consumer reads either.
+
+- `binary_repr/reader/type_agreement.rs:validate_type_table_agrees_with_ir` (new file): every exported
+  type the `TYPE_TABLE` defines (re-exported foreign types excepted) is declared in the decoded IR with
+  the same shape (one `Shape` value per view, compared whole): a record's fields (name, type spelling,
+  in order), a union's concrete variants (included unions expanded by the writer's own
+  `concrete_union_variants`) and their fields, an enum's members in ordinal order. A native `LINK`
+  resource exported as an opaque type has no IR declaration (the IR payload does not carry native
+  resources); its other view is its native `RESOURCE_TABLE` entry.
+- Called from both readers that hold the two views: `read_package_ir_with_identity` (as the Cause
+  names) and `resolve_package_type_exports`, the type-export reader the resolver's
+  `install_package_type_names` calls first. Without the second, the bug's package was refused only in
+  NIR lowering as a bare `error: failed to read ...`; with it the build stops at the `IMPORT` with
+  `IMPORT_PACKAGE_INVALID`, which is what the Cause asks for. A consequence: a package whose IR does not
+  decode is now refused at that same point (see the expected moves).
+- `reader/type_decode.rs:decode_type_export`: a `TYPE_TABLE` enum entry's recorded ordinal must equal
+  its position (the entry's own two views; the decoder discarded the ordinal).
+- `TypeModel::compute_enum_names` returns `Result` and refuses two names at one ordinal instead of
+  sorting both into the name list; `finish` propagates it (`from_module`, `from_module_and_packages`).
+- Spec: `package/12_verifier-rules.md` "IR payload" bullet.
+
+RED -> GREEN: `cargo test --bin mfb -- type_agreement_tests` -> 5 of 6 failed before the fix (the
+agreeing-package control passed), all pass after; the ordinal test was rewritten once to decode the
+entry directly, because a whole package with only that edit is already refused by its ABI hash.
+`two_enum_members_sharing_an_ordinal_are_refused` needs the new `Result` signature (no runtime RED).
+
+Probe (the bug's reproduction, `/tmp/bs43b-907`, patched with `/tmp/bs43b-tools/patch_section.py`, a
+copy of the doc's `patch_mfp.py` built on `mfp_craft.py`): unpatched `blue=Blue ordinal=2`; IR
+`Green` -> `G`: `error[2-201-0001 IMPORT_PACKAGE_INVALID] ... exported type \`Color\` disagrees between
+the type table and the IR: type table Enum(["Red", "Green", "Blue"]), IR Enum(["Red", "G", "Blue"])`.
+
+**Expected golden moves:** `bash scripts/test-accept.sh target/release/mfb $(mktemp -d) <every fixture
+with a packages/ dir or kind package>` (176 names, 174 ran) -> 9 mismatches: the three bug-856 `.info`
+moves in that set, and `syntax/security/pkg-03-decode-depth` and `syntax/security/pkg-07-need-overflow`:
+their `build.log` now fails `-ast -ir` at the `IMPORT` with `IMPORT_PACKAGE_INVALID` and the same decode
+message (`PACKAGE_BINARY_REPRESENTATION_DECODE_FAILED: ... nesting exceeds the 256 level decode limit`;
+`Binary Representation truncated: needed 4294967295 bytes`) instead of writing `.ast`/`.ir` and failing
+later in `mfb build` with a bare `error:` line, so their `.ast`/`.ir` goldens are no longer produced.
+Every other package fixture (libsnd, sqlite3, the native-resource ones included) is unchanged.
+Their `.run` merge triggers and `.ast`/`.ir` goldens are obsolete (`tests/rt-behavior/security/README.md`
+updated to say all `pkg-0N` fixtures now fail at resolve time). Golden-reading unit tests that go red
+until the coordinator regenerates those two fixtures: `build_replay::replay_shard_17` (pkg-03) and
+`replay_shard_21` (pkg-07), and `diagnostics::the_package_bearing_syntax_fixtures_reproduce_their_goldens`
+(`the project does not resolve` for both) — measured in `bash scripts/test-fast.sh` (tests step: those
+three failed, nothing else).
+
+Tests run: `cargo test --bin mfb -- type_agreement_tests two_enum_members_sharing binary_repr::
+codegen::engine::validation` (187 passed); the test-accept sweep above; `bash scripts/test-fast.sh`
+-> red only on the three golden-replay tests named above (6636 passed, 3 failed).

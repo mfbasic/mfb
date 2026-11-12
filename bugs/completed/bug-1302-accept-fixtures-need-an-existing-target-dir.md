@@ -15,8 +15,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Test (environment precondition)
 
-Status: Open
-Regression Test: `scripts/test-accept.sh` run in a fresh `git worktree` with `CARGO_TARGET_DIR` elsewhere
+Status: Fixed (bug-staging-43, agent B)
+Regression Test: `scripts/test-accept.sh` run in a fresh `git worktree` with `CARGO_TARGET_DIR` elsewhere (by hand; below)
 
 Found by the coordinator in the bug-staging-34 gate. 67 fixtures under `tests/rt-behavior` and
 `tests/rt-error` write data files to a path such as `"target/csv_read_valid.csv"` (`grep -rln '"target/'
@@ -47,3 +47,27 @@ bash scripts/test-accept.sh <mfb> /tmp/fresh-out csv-behavior func_csv_parse_fil
 
 The fixtures assume `./target` exists. Their writes are relative to the repository root, which is
 `test-accept`'s working directory.
+
+## Fix (bug-staging-43, agent B)
+
+**Rule restored:** the harness owns the directory a fixture runs in, so it creates the scratch
+directory fixtures address. `scripts/test-accept.sh` runs `mkdir -p "$ROOT/target"` right after
+`cd "$ROOT"` (comment cites `linux-runtime-proof.sh`, the precedent). `.ai/testing-gates.md` gains one
+line: a fixture writes files only under `target/` or `fs::tempDirectory()`. No fixture is rewritten.
+
+Other harnesses that run fixtures: `test-fast.sh --accept`, `sync-goldens.sh` and
+`linux-runtime-proof.sh` all go through `test-accept.sh` or already create `target/` (the latter), so
+no second site.
+
+RED -> GREEN (`git worktree add --detach /tmp/bs43b-fresh HEAD`, no `target/` in it; compiler this
+tree's `target/release/mfb`; worktree removed afterwards):
+- unfixed script: `bash scripts/test-accept.sh <mfb> $(mktemp -d) csv-behavior` ->
+  `Error: 7-703-0001 ... Location: src/main.mfb:14:3`, `acceptance tests failed: 1 mismatch(es)`.
+- fixed script copied in: `... csv-behavior func_csv_parse_file_valid bug159_listdir_notdir_error
+  file-buffered-drain-integrity-rt` -> `acceptance tests passed (4 test(s) ran)`, and `target/` exists.
+
+Expected golden moves: none (the change creates a directory; no fixture's output changes where
+`target/` already existed).
+
+Tests run: `bash scripts/test-fast.sh --test script_selftests --accept csv-behavior` -> `test-fast: ok`
+(`script_selftests` covers the `test-accept.sh` machinery).

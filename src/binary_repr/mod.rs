@@ -153,6 +153,9 @@ const PARAM_FLAG_DEFAULT: u32 = 1 << 0;
 /// default function rather than a `CONST_POOL` id. Always set together with
 /// [`PARAM_FLAG_DEFAULT`]. Bits 1 and 2 are reserved (`mfb spec package functions`).
 const PARAM_FLAG_DEFAULT_FUNCTION: u32 = 1 << 3;
+/// Parameter record flags 1 (resource non-owning) and 2 (resource consume):
+/// reserved, never written, refused on read (bug-908).
+const PARAM_FLAGS_RESERVED: u32 = (1 << 1) | (1 << 2);
 
 // ===== Public API: exported types =====
 // The decoded surfaces `read_package_*` return and the metadata the builders
@@ -307,11 +310,10 @@ pub struct BinaryReprResourceExport {
     /// id cannot be resolved.
     pub close_function: Option<String>,
     pub sendable: bool,
-    /// Whether the close op can fail, as the table records it. Not read by the
-    /// compiler since plan-107-D: drop-time cleanup derives the same fact from
-    /// the close wrapper's `SUCCESS ON` (`lower_link::native_resources`). Kept so
-    /// the decoded row is not a lossy copy of the table.
-    #[allow(dead_code)]
+    /// Whether the close op can fail, as the table records it. Codegen does not
+    /// read it (drop-time cleanup derives the same fact from the close wrapper's
+    /// `SUCCESS ON`, `lower_link::native_resources`); the package info's derived
+    /// secondary-close audit does (bug-856, `builder::secondary_close_functions`).
     pub close_may_fail: bool,
     pub native: bool,
 }
@@ -332,22 +334,10 @@ pub struct BinaryReprPackageInfo {
     pub global_count: usize,
     pub export_count: usize,
     pub import_count: usize,
-    pub cleanup_count: usize,
     pub abi_format_version: u16,
     pub exports: Vec<BinaryReprPackageInfoExport>,
     pub globals: Vec<BinaryReprPackageInfoGlobal>,
     pub imports: Vec<BinaryReprPackageInfoImport>,
-    pub cleanups: Vec<BinaryReprPackageInfoCleanup>,
-}
-
-pub struct BinaryReprPackageInfoCleanup {
-    pub function: String,
-    pub cleanup_id: u32,
-    pub start_pc: u32,
-    pub end_pc: u32,
-    pub resource_register: u32,
-    pub close_function_id: u32,
-    pub records_secondary_close_failure: bool,
 }
 
 pub struct BinaryReprPackageInfoGlobal {
@@ -493,7 +483,6 @@ const RESOURCE_FLAG_NATIVE: u32 = 1 << 0;
 const RESOURCE_FLAG_STANDARD: u32 = 1 << 1;
 const RESOURCE_FLAG_SENDABLE: u32 = 1 << 2;
 const RESOURCE_FLAG_CLOSE_MAY_FAIL: u32 = 1 << 3;
-const CLEANUP_FLAG_RECORD_SECONDARY_CLOSE_FAILURE: u32 = 1 << 0;
 pub(crate) const BUILTIN_FS_CLOSE_FUNCTION_ID: u32 = 0xffff_ff00;
 // plan-110-E: the standard stream close op. The NUMERIC id is format state and
 // must not change -- existing `.mfp` files reference it -- but the resource it
@@ -576,6 +565,16 @@ impl<'a> BinaryReprPackageDecode<'a> {
 pub fn read_package_info(path: &Path) -> Result<BinaryReprPackageInfo, String> {
     let package = read_package_binary_repr(path)?;
     package_info(&package).map_err(|err| format!("failed to read '{}': {err}", path.display()))
+}
+
+/// bug-856: the package functions whose drop of a resource can record a
+/// secondary close failure, derived from the package's IR and `RESOURCE_TABLE`
+/// (`builder::secondary_close_functions`); the format has no cleanup table. Read
+/// on its own, not as part of [`read_package_info`], because it decodes the IR.
+pub fn read_package_secondary_close_functions(path: &Path) -> Result<Vec<String>, String> {
+    let package = read_package_binary_repr(path)?;
+    secondary_close_functions(&package)
+        .map_err(|err| format!("failed to read '{}': {err}", path.display()))
 }
 
 /// [`read_package_info`] for a `.mfp` already held in memory, so a caller with a
@@ -678,6 +677,12 @@ fn resolve_package_type_exports(
 ) -> Result<Vec<BinaryReprTypeExport>, String> {
     const MAX_REEXPORT_DEPTH: usize = 64;
     let mut exports = package_type_exports(package)
+        .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
+    // bug-907: the importer's front end reads these exports first, so the
+    // package is refused here (IMPORT_PACKAGE_INVALID) when its IR declares
+    // them differently, before any consumer reads either view.
+    crate::ir::decode_binary_repr(&package.project.binary_repr)
+        .and_then(|ir| validate_type_table_agrees_with_ir(package, &exports, &ir))
         .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
     if !exports.iter().any(|export| export.foreign_owner.is_some()) {
         return Ok(exports);
@@ -854,6 +859,9 @@ pub fn read_package_ir_with_identity(
         .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
     let id = package_identity_id(&container.identity, container.binary_repr);
     let ir = crate::ir::decode_binary_repr(&package.project.binary_repr)
+        .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
+    package_type_exports(&package)
+        .and_then(|exports| validate_type_table_agrees_with_ir(&package, &exports, &ir))
         .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
     Ok((id, ir))
 }
@@ -1078,7 +1086,6 @@ struct Function {
     return_type: u32,
     params: Vec<Param>,
     registers: Vec<Register>,
-    cleanups: Vec<Cleanup>,
 }
 
 struct Param {
@@ -1090,15 +1097,6 @@ struct Param {
 
 struct Register {
     type_id: u32,
-    flags: u32,
-}
-
-struct Cleanup {
-    id: u32,
-    start_pc: u32,
-    end_pc: u32,
-    resource_register: u32,
-    close_function_id: u32,
     flags: u32,
 }
 

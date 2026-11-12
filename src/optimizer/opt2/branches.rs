@@ -27,6 +27,7 @@
 
 use std::collections::HashMap;
 
+use crate::arch::encode_operand::immediate_bits;
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -121,7 +122,9 @@ pub(crate) fn fold_branches(instructions: &mut Vec<CodeInstruction>) {
                 let lhs = instruction
                     .get("lhs")
                     .and_then(|name| known.get(&name).copied());
-                let rhs = instruction.get("rhs").and_then(|text| bits(&text));
+                let rhs = instruction
+                    .get("rhs")
+                    .and_then(|text| immediate_bits(&text));
                 flags = match (lhs, rhs) {
                     (Some(a), Some(b)) => Some((a, b)),
                     _ => None,
@@ -206,13 +209,6 @@ pub(super) fn verdict(op: CodeOp, a: u64, b: u64) -> Option<bool> {
         CodeOp::BranchPl => (a.wrapping_sub(b) as i64) >= 0,
         _ => return None,
     })
-}
-
-/// A literal field's 64-bit pattern (the folder's spelling rules).
-pub(super) fn bits(text: &str) -> Option<u64> {
-    text.parse::<u64>()
-        .ok()
-        .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64))
 }
 
 #[cfg(test)]
