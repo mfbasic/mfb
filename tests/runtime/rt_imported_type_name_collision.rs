@@ -292,6 +292,26 @@ fn imported_union_variants_and_enum_members_keep_their_package() {
     assert_eq!(lines, ["mine", "r=2", "round"]);
 }
 
+/// bug-907 follow-up: a local enum and an imported one sharing its bare name are
+/// two enums, each naming its own ordinals. Codegen once aliased the imported
+/// `shapes.Kind` onto the bare `Kind` member by member, merging both name tables:
+/// before bug-907 `toString(Kind.Zed)` printed `Round` (the names sorted by
+/// ordinal, then name), after it the build failed with two members at ordinal 0.
+#[test]
+fn a_local_enum_beside_a_same_named_imported_enum_keeps_its_own_names() {
+    let shapes = "EXPORT ENUM Kind\n  Round\n  Boxy\nEND ENUM\n\
+                  EXPORT FUNC boxy() AS Kind\n  RETURN Kind.Boxy\nEND FUNC\n";
+    let app = "IMPORT shapes\nIMPORT io\n\
+               ENUM Kind\n  Zed\n  Yak\nEND ENUM\n\
+               FUNC main() AS Integer\n\
+               \x20 LET k AS Kind = Kind.Zed\n  LET y AS Kind = Kind.Yak\n\
+               \x20 io::print(toString(k) & \",\" & toString(y))\n\
+               \x20 io::print(toString(shapes::boxy()) & \",\" & toString(shapes::Kind.Round))\n\
+               \x20 RETURN 0\nEND FUNC\n";
+    let lines = run_app("local_enum", &[("shapes", &[], shapes)], &["shapes"], app);
+    assert_eq!(lines, ["Zed,Yak", "Boxy,Round"]);
+}
+
 /// Distinct identities must also be distinct TYPES to the checker: a value of
 /// `pa`'s `A` is not a `pb` `A`, even when the two records have the same fields.
 /// Guard: with both names qualified this is refused by the shape pass's
