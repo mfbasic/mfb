@@ -525,14 +525,16 @@ fn the_syntax_corpus_reproduces_its_goldens_in_process() {
 /// `check_fixture_project` runs the same two passes over the fixture's
 /// DIRECTORY, the way `cli/build` does, so they see the packages.
 ///
-/// Seven are excluded BY NAME rather than skipped at run time, for the same
+/// Nine are excluded BY NAME rather than skipped at run time, for the same
 /// reason the corpus above excludes its parse-error fixtures: they are rejected
 /// at RESOLVE, before either pass runs, so their goldens record resolver codes
-/// and these two passes have nothing to say about them. Four are package-format
-/// fixtures — `pkg-01-tampered-signature`, `pkg-04-type-cycle`,
-/// `pkg-05-alloc-count`, `pkg-06-duplicate-section`, whose `.mfp` is
-/// deliberately corrupt — and three name a member the package does not export
-/// (`thread::sleep` was removed).
+/// and these two passes have nothing to say about them. Six are package-format
+/// fixtures — `pkg-01-tampered-signature`, `pkg-03-decode-depth`,
+/// `pkg-04-type-cycle`, `pkg-05-alloc-count`, `pkg-06-duplicate-section`,
+/// `pkg-07-need-overflow`, whose `.mfp` is deliberately corrupt (pkg-03 and
+/// pkg-07 since bug-907 refuses an unreadable package at the `IMPORT`) — and
+/// three name a member the package does not export (`thread::sleep` was
+/// removed).
 const PACKAGE_DIAGNOSTIC_CORPUS: &[&str] = &[
     // Moved here from the single-source corpus above, where it had no business
     // being: its `project.json` declares a package and its source names
@@ -559,8 +561,6 @@ const PACKAGE_DIAGNOSTIC_CORPUS: &[&str] = &[
     "pkg-02-type-confusion",
     "pkg-02b-computed-confusion",
     "pkg-02c-operator-confusion",
-    "pkg-03-decode-depth",
-    "pkg-07-need-overflow",
     "thread-start-input-not-sendable",
     "thread-transfer-state-mismatch",
 ];

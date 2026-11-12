@@ -7,12 +7,3 @@ uses sec_needlen - [Unsigned]
 tests/syntax/security/pkg-07-need-overflow/src/main.mfb:5 error[2-201-0001 IMPORT_PACKAGE_INVALID]: imported package binary could not be read
                Package `sec_needlen` type exports could not be read: failed to read 'tests/syntax/security/pkg-07-need-overflow/packages/sec_needlen.mfp': Binary Representation truncated: needed 4294967295 bytes at offset 10, have 134
 [exit 1]
-$ mfb build tests/syntax/security/pkg-07-need-overflow
-uses sec_needlen - [Unsigned]
-   3 | ' decode/verification rather than producing an executable.
-   4 | IMPORT io
-   5 | IMPORT sec_needlen AS sec_needlen
-     | ^
-tests/syntax/security/pkg-07-need-overflow/src/main.mfb:5 error[2-201-0001 IMPORT_PACKAGE_INVALID]: imported package binary could not be read
-               Package `sec_needlen` type exports could not be read: failed to read 'tests/syntax/security/pkg-07-need-overflow/packages/sec_needlen.mfp': Binary Representation truncated: needed 4294967295 bytes at offset 10, have 134
-[exit 1]
