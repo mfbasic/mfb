@@ -653,6 +653,9 @@ read it: an immediate enters them by its bit pattern through the one decoder
 `arch::encode_operand::immediate_bits`, whatever its class, because every
 `mov_imm` writes a general-purpose register (bug-1301). A new row that reads an
 immediate's value uses that decoder, never its own parse or a class gate.)
+A fold row that runs where no DCE follows (Level 1: `constant_folding`, `branches`) hands what it
+folded to `opt2::stranded::remove`, which deletes the compare and feeders the fold made dead
+(bug-2011); a new Level-1 fold row does the same, or the fold can make the code larger.
 
 **3. At a boundary with a not-yet-converted cluster, render ONCE and say so.**
 The codegen `&str`-type plane is one connected graph, and plan-111's letters cut

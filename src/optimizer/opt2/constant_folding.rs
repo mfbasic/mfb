@@ -29,16 +29,19 @@ use std::collections::HashMap;
 use crate::arch::encode_operand::immediate_bits;
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::types::CodeInstruction;
+use crate::target::shared::regmodel::RegisterModel;
 
 /// Run the MIR constant folder over one function's selected stream, in place.
 /// Self-guarded on the row's catalog level (1); the fold count feeds the same
 /// "Constant folding" `mfb build -v` line as the Opt1 half.
-pub(crate) fn fold_constants(instructions: &mut [CodeInstruction]) {
+pub(crate) fn fold_constants(instructions: &mut Vec<CodeInstruction>, model: &dyn RegisterModel) {
     if !crate::optimizer::level_enabled(1) {
         return;
     }
     let mut known: HashMap<String, u64> = HashMap::new();
     let mut folded = 0;
+    // bug-2011: the registers folded instructions read, for `stranded::remove`.
+    let mut stranded = super::stranded::Stranded::new();
     for instruction in instructions.iter_mut() {
         let step = fold_one(instruction, &|field| {
             instruction
@@ -50,6 +53,7 @@ pub(crate) fn fold_constants(instructions: &mut [CodeInstruction]) {
                 known.insert(dst, value);
             }
             Step::Replace(dst, value) => {
+                stranded.fold(instruction);
                 *instruction = super::constant_into_dst(instruction, value);
                 known.insert(dst, value);
                 folded += 1;
@@ -64,6 +68,7 @@ pub(crate) fn fold_constants(instructions: &mut [CodeInstruction]) {
             Step::Barrier => known.clear(),
         }
     }
+    super::stranded::remove(instructions, model, &[], stranded);
     crate::optimizer::stats::count_constant_folds(folded);
 }
 
@@ -203,7 +208,12 @@ mod tests {
             ci("lsl_imm", &[("dst", "%6"), ("src", "%5"), ("shift", "2")]),
             ci("mul", &[("dst", "%7"), ("lhs", "%6"), ("rhs", "%2")]),
         ];
-        with_opt_level(OptLevel(1), || fold_constants(&mut stream));
+        with_opt_level(OptLevel(1), || {
+            fold_constants(
+                &mut stream,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         // 2+3=5; mov propagates; 5+10=15; 15<<2=60; 60*3=180.
         assert_eq!(render(&stream)[2], "MovImm dst=%3 type=Integer value=5");
         assert_eq!(render(&stream)[4], "MovImm dst=%5 type=Integer value=15");
@@ -229,7 +239,12 @@ mod tests {
             ),
             ci("and_imm", &[("dst", "%5"), ("src", "%9"), ("imm", "15")]),
         ];
-        with_opt_level(OptLevel(1), || fold_constants(&mut stream));
+        with_opt_level(OptLevel(1), || {
+            fold_constants(
+                &mut stream,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         assert_eq!(render(&stream)[1], "MovImm dst=%2 type=Integer value=12");
         assert_eq!(render(&stream)[2], "MovImm dst=%3 type=Integer value=63");
         assert_eq!(
@@ -248,7 +263,12 @@ mod tests {
             ci("label", &[("name", "join")]),
             ci("add", &[("dst", "%2"), ("lhs", "%1"), ("rhs", "%1")]),
         ];
-        with_opt_level(OptLevel(1), || fold_constants(&mut stream));
+        with_opt_level(OptLevel(1), || {
+            fold_constants(
+                &mut stream,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         assert_eq!(stream[2].op, CodeOp::Add, "fold must not cross a label");
     }
 
@@ -261,7 +281,12 @@ mod tests {
             ci("add", &[("dst", "%1"), ("lhs", "%1"), ("rhs", "%9")]),
             ci("add", &[("dst", "%2"), ("lhs", "%1"), ("rhs", "%1")]),
         ];
-        with_opt_level(OptLevel(1), || fold_constants(&mut stream));
+        with_opt_level(OptLevel(1), || {
+            fold_constants(
+                &mut stream,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         assert_eq!(stream[1].op, CodeOp::Add);
         assert_eq!(stream[2].op, CodeOp::Add, "stale constant must not fold");
     }
@@ -275,7 +300,12 @@ mod tests {
             mov_imm("%2", "1"),
             ci("add", &[("dst", "%3"), ("lhs", "%1"), ("rhs", "%2")]),
         ];
-        with_opt_level(OptLevel(1), || fold_constants(&mut stream));
+        with_opt_level(OptLevel(1), || {
+            fold_constants(
+                &mut stream,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         assert_eq!(render(&stream)[2], "MovImm dst=%3 type=Integer value=0");
     }
 
@@ -289,11 +319,21 @@ mod tests {
             ]
         };
         let mut off = stream();
-        with_opt_level(OptLevel(0), || fold_constants(&mut off));
+        with_opt_level(OptLevel(0), || {
+            fold_constants(
+                &mut off,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         assert_eq!(off[2].op, CodeOp::Add, "-O0 must not fold");
 
         let mut on = stream();
-        with_opt_level(OptLevel(1), || fold_constants(&mut on));
+        with_opt_level(OptLevel(1), || {
+            fold_constants(
+                &mut on,
+                &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+            )
+        });
         assert_ne!(on[2].op, CodeOp::Add, "-O1 must fold");
     }
 }
