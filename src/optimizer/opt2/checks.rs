@@ -367,12 +367,21 @@ fn dead_edge_raises(
         {
             saw_index_code = true;
         }
-        let calls_error_assembly = matches!(instruction.op, CodeOp::BranchLink)
-            && instruction
-                .get("target")
-                .is_some_and(|target| target.contains(ERROR_ASSEMBLY_SYMBOL));
-        if calls_error_assembly {
+        if instruction.op != CodeOp::BranchLink {
+            continue;
+        }
+        let Some(target) = instruction.get("target") else {
+            continue;
+        };
+        if target.contains(ERROR_ASSEMBLY_SYMBOL) {
             return Some(saw_index_code);
+        }
+        // plan-189-C: a raise through a shared stub loads its code in the stub.
+        // A stub taking the code in a register is the inline case.
+        match crate::optimizer::raise_stubs::raised_code(&target) {
+            Some(Some(code)) => return Some(index_code == Some(code.as_str())),
+            Some(None) => return Some(saw_index_code),
+            None => {}
         }
     }
     None

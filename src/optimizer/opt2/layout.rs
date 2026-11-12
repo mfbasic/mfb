@@ -279,9 +279,10 @@ fn candidate_block(
 fn is_cold(block: &[CodeInstruction], target: &str) -> bool {
     let builds_error = block.iter().any(|instruction| {
         instruction.op == CodeOp::BranchLink
-            && instruction
-                .get("target")
-                .is_some_and(|callee| ERROR_CONSTRUCTORS.contains(&callee.as_str()))
+            && instruction.get("target").is_some_and(|callee| {
+                ERROR_CONSTRUCTORS.contains(&callee.as_str())
+                    || crate::optimizer::raise_stubs::is_stub(&callee)
+            })
     });
     let to_pad = block.last().is_some_and(|last| {
         last.op == CodeOp::Branch

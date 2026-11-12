@@ -732,6 +732,19 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::LOAD_STORE_PAIRS,
         },
         Row {
+            name: "Shared out-of-line trap stubs",
+            level: 1,
+            stage: "codegen",
+            summary: "Every place that raises the same error from the same \
+                      source file calls one shared stub that fills in the \
+                      error's code, message and file name and builds the \
+                      error, instead of carrying those steps itself, making \
+                      the program smaller. Each raise still passes its own \
+                      line and column, so every error reports its own \
+                      location. A `--debug` build keeps every raise inline.",
+            counter: &stats::RAISE_STUB_SITES,
+        },
+        Row {
             name: "Shared function exits",
             level: 1,
             stage: "machine",
