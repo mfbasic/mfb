@@ -102,3 +102,17 @@ logical-immediate row). Measured 0 diffs: `scripts/artifact-gate.sh target/relea
 Tests run: the two RED->GREEN tests by name (above); `cargo test --bin mfb -- optimizer::opt2` (371
 passed); `CARGO_TARGET_DIR=/tmp/bs43-b-target bash scripts/test-fast.sh --test script_selftests
 --accept csv-behavior` -> `test-fast: ok` (the first run was red only on the corrected test above).
+
+## Coordinator review (bug-staging-43) and follow-up
+
+The coordinator rejected two shapes the wider fold produced at `-O1`: a folded `WHILE TRUE` test left
+`mov_imm x8 Boolean true; cmp_imm x8 0` (tls `_mfb_ifn_tls_5FkeyBlock`, regex `regex_run`,
+`regex_parseClass`), and a folded enum-ordinal mask left two dead `mov_imm`s (money `_mfb_fn_main`
+653 -> 655). Both are the fold rows leaving what they made dead, which they did for `Integer`
+immediates on main too: filed and fixed as bug-2011 (`opt2::stranded`). After it, against the tree
+before bug-1301 (`9afecef19a`): money main 653 -> 645 (`mov_imm x8 0; str_u64 x8 [x19+56]`), tls
+keyBlock 1801 -> 1630 (the `while_loop_5` test is gone: label, then the body), regex run
+12569 -> 12414, parseClass 5050 -> 5030, and no function of any byte-identity fixture grows on
+macos-aarch64, linux-x86_64 or linux-riscv64. `bash scripts/test-fast.sh --artifact money
+--artifact tls --artifact regex`: the three artifact gates report 5 `.ncodesum` diffs each (the
+expected moves), tests red only on bug-907's three golden-replay tests.
