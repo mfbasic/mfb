@@ -262,7 +262,6 @@ fn packages(report: &AuditReport) -> Json {
                     ("contentHash", Json::Str(package.content_hash.clone())),
                     ("exports", Json::Int(package.exports as i64)),
                     ("imports", Json::Int(package.imports as i64)),
-                    ("cleanups", Json::Int(package.cleanups as i64)),
                 ])
             })
             .collect(),

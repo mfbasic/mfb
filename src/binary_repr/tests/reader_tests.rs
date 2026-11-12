@@ -337,7 +337,6 @@ fn default_function_table(mutate: impl FnOnce(&mut Vec<Function>)) -> Result<(),
         return_type: TYPE_INTEGER,
         params,
         registers: vec![],
-        cleanups: vec![],
     };
     let param = |flags: u32, default_const: u32| Param {
         name: 2,

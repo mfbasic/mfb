@@ -21,8 +21,8 @@ cleanup edges for every exit path. [[src/audit/mod.rs:run]]
 ## Package and manifest analysis
 
 The collector reports dependency status, installed package header/info decoding,
-export/import/cleanup counts, exported mutable globals and secondary-close
-metadata. It does not reconstruct imported function bodies into the source-flow
+export/import counts, exported mutable globals and the secondary-close
+functions derived from each package's IR and `RESOURCE_TABLE`. It does not reconstruct imported function bodies into the source-flow
 table. A package's `verifier: "ok"` means its header and representation info
 were readable; it is not a cryptographic trust-chain verdict. Use the package
 verification commands for that contract.

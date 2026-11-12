@@ -70,7 +70,7 @@ fn lower_param_default(
 /// Lower an `IrFunction` to its container *metadata* (`Function`): name, kind,
 /// flags, return type, and parameter signatures. Function *bodies* are no longer
 /// flattened to opcodes here — they are carried verbatim in the structured
-/// Binary Representation payload (`SECTION_BINARY_REPR`). The flat `code`/`registers`/`cleanups`
+/// Binary Representation payload (`SECTION_BINARY_REPR`). The flat `code`/`registers`
 /// fields are therefore empty; only the signature-level tables (function table,
 /// export table, ABI index, import table) consume this metadata.
 pub(in crate::binary_repr) fn lower_function(
@@ -121,7 +121,6 @@ pub(in crate::binary_repr) fn lower_function(
         return_type: types.type_id(strings, &function.returns),
         params,
         registers: Vec::new(),
-        cleanups: Vec::new(),
     })
 }
 

@@ -374,8 +374,6 @@ slot initialization and source-level definite initialization are different facts
 
 This rule does not change the built-in `Error` shape: A secondary close failure is not directly inspectable by ordinary source code through the built-in `Error` value.
 
-Compiled cleanup metadata must preserve enough information for runtime and audit tooling to report a drop-close failure. Package audit output should identify cleanup regions that retain this failure metadata.
-
 ## 15.6 Resources in collections
 
 A resource is owned by a **scope** — never by a binding or a collection. A `RES` binding, a resource parameter, and a collection slot (a `List` element or `Map` value) all hold **a reference to the one resource**. Copying a reference never duplicates the resource, and a collection slot is a reference, not a resource binding. Creating a view does not itself close the resource; cleanup closes it on scope exit if it has not already been closed or transferred out.

@@ -936,7 +936,7 @@ async fn oversized_string_pool_is_rejected_at_the_request_boundary() {
         let sections: [(u16, Vec<u8>); 3] = [(2, pool), (10, table), (15, abi)];
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"MFPC");
-        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&mfb_wire::mfpc::MFPC_MAJOR_VERSION.to_le_bytes());
         bytes.extend_from_slice(&0u16.to_le_bytes());
         bytes.extend_from_slice(&0u32.to_le_bytes());
         bytes.extend_from_slice(&(sections.len() as u32).to_le_bytes());

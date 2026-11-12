@@ -9,7 +9,7 @@ FunctionEntry[functionCount]
 
 ## Function entry
 
-The function entry stores signature metadata and reserved body-location, register, source-map, and cleanup fields. All fields shown below are written and read: [[src/binary_repr/writer/mod.rs:encode_functions]]
+The function entry stores signature metadata and reserved body-location, register, and source-map fields. All fields shown below are written and read: [[src/binary_repr/writer/mod.rs:encode_functions]]
 
 ```text
 name            stringId
@@ -21,8 +21,6 @@ registerCount   u32      (always 0 for structured functions)
 codeOffset      u64      (always 0)
 codeLength      u64      (always 0)
 sourceMap       u32      (always 0xFFFFFFFF)
-cleanupCount    u32      (always 0)
-cleanupOffset   u64      (always 0)
 
 repeated paramCount times:        (parameter table)
   paramName     stringId
@@ -33,17 +31,14 @@ repeated paramCount times:        (parameter table)
 repeated registerCount times:     (register table — currently empty)
   registerType  typeId
   registerFlags u32
-
-repeated cleanupCount times:      (cleanup table — currently empty)
-  id                u32
-  startPc           u32
-  endPc             u32
-  resourceRegister  u32
-  closeFunctionId   u32
-  flags             u32
 ```
 
-Because function bodies are carried by the `IR` section as structured Binary Representation, the function table records **zero-length** code regions and the producer (`lower_function`) builds every function with an **empty register table and empty cleanup table** (`registers: Vec::new()`, `cleanups: Vec::new()`). The reader supplies an empty code slice and rejects any nonzero `codeOffset` or `codeLength` at the range check (`truncated function code`). [[src/binary_repr/reader/mod.rs:read_function_table]] So while the register/`sourceMap`/cleanup fields are present in the byte layout for compatibility, they are always `0`/`0xFFFFFFFF`/empty in current output: a function's `IF`/`WHILE`/`FOREACH`/`MATCH`/`TRAP` structure, its resource regions, and its single bottom trap are represented directly as nested Binary Representation nodes, not via these tables.
+There is no per-function cleanup table: MFPC 2 carried a `cleanupCount`/`cleanupOffset` pair and
+an always-empty table of PC-range records, which nothing read; MFPC 3 removed them (bug-856), and a
+v2 package is refused with the rebuild message (see `binary-representation`). Resource lifetimes are
+the IR's (see `resource-regions`).
+
+Because function bodies are carried by the `IR` section as structured Binary Representation, the function table records **zero-length** code regions and the producer (`lower_function`) builds every function with an **empty register table** (`registers: Vec::new()`). The reader supplies an empty code slice and rejects any nonzero `codeOffset` or `codeLength` at the range check (`truncated function code`). [[src/binary_repr/reader/mod.rs:read_function_table]] So while the register and `sourceMap` fields are present in the byte layout, they are always `0`/`0xFFFFFFFF` in current output (bug-2010 asks whether they go too): a function's `IF`/`WHILE`/`FOREACH`/`MATCH`/`TRAP` structure, its resource regions, and its single bottom trap are represented directly as nested Binary Representation nodes, not via these tables.
 
 Function kinds:
 

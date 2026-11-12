@@ -530,17 +530,6 @@ impl BinaryReprProject {
             put_u64(&mut bytes, code_offset);
             put_u64(&mut bytes, code_length);
             put_u32(&mut bytes, u32::MAX);
-            put_u32(&mut bytes, function.cleanups.len() as u32);
-            let cleanup_offset =
-                bytes.len() + 8 + function.params.len() * 16 + function.registers.len() * 8;
-            put_u64(
-                &mut bytes,
-                if function.cleanups.is_empty() {
-                    0
-                } else {
-                    cleanup_offset as u64
-                },
-            );
 
             for param in &function.params {
                 put_u32(&mut bytes, param.name);
@@ -552,15 +541,6 @@ impl BinaryReprProject {
             for register in &function.registers {
                 put_u32(&mut bytes, register.type_id);
                 put_u32(&mut bytes, register.flags);
-            }
-
-            for cleanup in &function.cleanups {
-                put_u32(&mut bytes, cleanup.id);
-                put_u32(&mut bytes, cleanup.start_pc);
-                put_u32(&mut bytes, cleanup.end_pc);
-                put_u32(&mut bytes, cleanup.resource_register);
-                put_u32(&mut bytes, cleanup.close_function_id);
-                put_u32(&mut bytes, cleanup.flags);
             }
         }
         bytes

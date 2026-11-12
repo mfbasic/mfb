@@ -102,8 +102,6 @@ fn a_function_entry_naming_a_flat_code_region_is_refused() {
         put_u64(&mut bytes, code_offset);
         put_u64(&mut bytes, code_length);
         put_u32(&mut bytes, u32::MAX); // source map
-        put_u32(&mut bytes, 0); // cleanup count
-        put_u64(&mut bytes, 0); // cleanup offset
         let strings = vec![String::new()];
         assert_eq!(
             read_function_table(&bytes, &strings, &std::collections::HashMap::new()).err(),
@@ -392,8 +390,6 @@ fn read_function_table_rejects_nonempty_code_region() {
     put_u64(&mut bytes, 0); // code offset
     put_u64(&mut bytes, 4); // code length (non-zero!)
     put_u32(&mut bytes, u32::MAX); // source map
-    put_u32(&mut bytes, 0); // cleanup count
-    put_u64(&mut bytes, 0); // cleanup offset
     let strings: Vec<String> = vec![String::new()];
     let empty = std::collections::HashMap::new();
     // a non-empty code region names the retired flat code stream -> refused.

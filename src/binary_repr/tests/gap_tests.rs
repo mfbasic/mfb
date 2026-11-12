@@ -167,9 +167,10 @@ fn union_with_includes_round_trips_variants_through_encode() {
 }
 
 #[test]
-fn encode_functions_emits_registers_and_cleanups() {
-    // The writer never emits cleanups from lowering, so build a project and
-    // splice a cleanup + register into a function before re-encoding.
+fn encode_functions_emits_registers() {
+    // The writer never emits registers from lowering, so build a project and
+    // splice a register into a function before re-encoding. (bug-856 removed
+    // the cleanup table this test also spliced.)
     let project = rich_project();
     let metadata = BinaryReprMetadata::new("richpkg".to_string(), "1.0.0".to_string());
     let mut lowered = lower_project(&project, &metadata).expect("lower");
@@ -177,21 +178,10 @@ fn encode_functions_emits_registers_and_cleanups() {
         type_id: TYPE_INTEGER,
         flags: 0,
     });
-    lowered.functions[0].cleanups.push(Cleanup {
-        id: 7,
-        start_pc: 1,
-        end_pc: 2,
-        resource_register: 0,
-        close_function_id: BUILTIN_FS_CLOSE_FUNCTION_ID,
-        flags: CLEANUP_FLAG_RECORD_SECONDARY_CLOSE_FAILURE,
-    });
     let bytes = lowered.encode();
     let package = read_binary_repr_package(&bytes).expect("decode");
-    let info = package_info(&package).expect("info");
-    assert_eq!(info.cleanup_count, 1);
-    let cleanup = &info.cleanups[0];
-    assert_eq!(cleanup.cleanup_id, 7);
-    assert!(cleanup.records_secondary_close_failure);
+    assert_eq!(package.project.functions[0].registers.len(), 1);
+    package_info(&package).expect("info");
 }
 
 #[test]
