@@ -154,3 +154,19 @@ three failed, nothing else).
 Tests run: `cargo test --bin mfb -- type_agreement_tests two_enum_members_sharing binary_repr::
 codegen::engine::validation` (187 passed); the test-accept sweep above; `bash scripts/test-fast.sh`
 -> red only on the three golden-replay tests named above (6636 passed, 3 failed).
+
+## Follow-up (bug-staging-43, agent C): two regressions in the full suite at f9945411b3
+
+- **The agreement check compared unnormalized spellings.** `rt_recursive_thread_transfer` failed: the table
+  spells a dependency's type by its bare foreign key (`Node`), the IR keeps `dom391.Node`. Fixed by comparing
+  in the table's spelling: the writer's two foreign arms in `TypeTable::type_id` became one shared
+  `sections::foreign_type_key`, and `type_agreement.rs:table_spelling` maps each IR nominal through it
+  (commit `bc014952d0`). Spec: `package/12_verifier-rules.md`.
+- **`compute_enum_names` saw a local and an imported `Kind` as one enum.** The cause was upstream:
+  `TypeModel::alias_bare_builtin_type_names` aliased `shapes.Kind`'s members onto the bare `Kind` because a
+  type declared under the bare leaf did not count as its owner. Now it does (commit `82a36fa0da`). This was
+  a pre-existing wrong value before this bug: `/tmp/main-dbg-target/release/mfb` (2026-11-08) printed
+  `local=Round,Zed` for a local `ENUM Kind Zed, Yak` beside an imported `Kind Round, Boxy`. New test
+  `rt_imported_type_name_collision::a_local_enum_beside_a_same_named_imported_enum_keeps_its_own_names`.
+- Expected golden moves: none known (guess; no fixture was run through `test-accept`). A fixture moves only if
+  it declares a bare type whose leaf an imported package's type also has, in a different table kind.
