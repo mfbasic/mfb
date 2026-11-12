@@ -210,18 +210,27 @@ with every recorded exit status and runtime value asserted; unsupported cases
 assert their diagnostic rather than pretending to succeed (guess: under
 5 minutes on the local macOS AArch64 host). The report must contain the script
 verbatim so this command is reproducible after temporary files are removed.
-Commit: —
+Acceptance met: all 8 §4 rows plus the added B2/B3/E2/G2 probes are measured (Probe
+Results, Kind column). H adds a source trace for *why* it works.
+Commit: e7d271028f
 
 ### Phase 2 — compare representations and declaration environments
 
-- [ ] Fill `Candidate Comparison` against every criterion in §5, using concrete
+- [x] Fill `Candidate Comparison` against every criterion in §5, using concrete
       source symbols and package-format fields rather than generic pros/cons.
-- [ ] In `Risks`, work through importer-defined `Item`, a private helper, an
+      Result: 7 criterion tables (K1–K7) × 5 candidates, plus a format/API impact table.
+      Check: `python3 /tmp/spike-audit.py` → `criteria: 7`, every table `missing=[]`, no
+      `EMPTY`, exit 0.
+- [x] In `Risks`, work through importer-defined `Item`, a private helper, an
       imported foreign type and repeated specialization across intermediaries
       for each viable candidate; explain how identity and visibility would hold.
-- [ ] Record why each rejected candidate fails a requirement, or what additional
+      Result: S1–S4 × {C1, C2, C5}, plus register R1–R8.
+- [x] Record why each rejected candidate fails a requirement, or what additional
       experiment is needed. Inventory candidate-specific affected consumers
       using scoped `rg` commands and retain the command output in the report.
+      Result: C3 rejected (K1/K2/K5) and C4 rejected (K4 parity, K2/R3). The inventory
+      output is retained in the report and its script is Appendix C (`rg` swapped
+      for a pure-Python search, see Corrections).
 
 Acceptance: every candidate and criterion has a disposition supported by the
 Phase 1 boundary trace; no unsupported candidate is labeled implemented.
@@ -302,3 +311,10 @@ Commit: —
   Phase 1 requires ("must create fresh temporary projects"). The prerequisite path
   `/tmp/mfb-template-spike.EUVtc5` hosted only the manual contrast probes, which were
   then folded into the script.
+- **`rg` inventories → a Python search.** On this host `rg` is a shell function (`type rg`),
+  not a binary, so `subprocess` cannot run it. The same scoped regexes run through the
+  pure-Python `/tmp/spike-inventory.py` (report Appendix C), which is reproducible
+  without the alias. The searches, scopes and output are unchanged in kind.
+- **Phase 2 audit made mechanical.** The "manual matrix audit" is backed by
+  `/tmp/spike-audit.py`, which checks that all 7 criterion tables cover C1–C5 and have
+  no empty cell. This strengthens the check and does not replace the manual reading.

@@ -108,11 +108,246 @@ Candidate Comparison, *Trust boundary*.
 
 ## Candidate Comparison
 
-(Phase 2.)
+All of this is **proposal-level**. No candidate exists in the compiler today.
+
+The candidates:
+
+- **C1 — Source in a signed package.** A new `.mfp` section carries the exported
+  template's source text, plus whatever more of its declaring file it needs.
+- **C2 — Serialized resolved generic HIR.** The producer runs rows 1–6 and serializes
+  the post-`scope_privates`, post-resolve, pre-monomorph HIR of each exported template.
+- **C3 — Generic IR.** The `IR` section gains type variables, and instantiation moves
+  below HIR.
+- **C4 — Source dependency compiled with its importer.** A directory dependency's
+  files join the importer's own compilation instead of being built to `.mfp` first
+  (row 10).
+- **C5 — Explicit concrete exports only.** Today's model: wrappers (D), plus the
+  closed instantiations an `EXPORT` template already publishes (B3, E2).
+
+### The constraint every open candidate must satisfy
+
+An importer-defined `Item` exists only in the importer's compilation. So the
+instantiation `identity$Item` can only be produced by the importer's monomorphizer
+(row 7), the stage that today sees only this compilation's generic HIR and the
+imports' *concrete* signatures (`collect_imported_functions`). Any open candidate must
+deliver three things to that stage:
+
+1. a generic body;
+2. the body's **declaration environment**: the declaring file's aliases, `PRIVATE`
+   helpers, globals and defaults, which F shows the body binds to;
+3. the template owner's **identity**, so the instance key and symbol carry it, as
+   `identity$otherpkg$Item` already carries the argument's owner (G).
+
+C5 delivers none of these. C4 delivers all three, but only for the source form.
+
+### K1 — Binding time and lookup (helpers, imports, overloads, defaults, private fields, diagnostics)
+
+| Cand. | Disposition |
+|---|---|
+| C1 | **Obligation.** The importer must re-resolve the shipped text as if inside the declaring file: its `IMPORT` aliases, its `PRIVATE` names, and the package's other files' `PUBLIC` declarations (none of which are exported). Shipping only the template is insufficient. F shows `tagged` reaches `decorate`, `PREFIX` and alias `s` of its file, and the default `= 3` belongs to the declaration too. Two sub-options. (a) Ship the declaring file's whole reachable closure as source, which duplicates code already compiled in the `.mfp` IR (F2: `decorate` and `PREFIX` are in it). (b) Bind non-template references to the package's compiled symbols, which needs a "template-reachable" internal symbol table (R2). Diagnostics: F4 shows type errors surface only at instantiation, so an ill-typed package body is reported in the importer's build. C1 keeps the text, so the renderer can show the package's lines. |
+| C2 | **Evidence + obligation.** Names are bound in the producer. Row 2 has already file-scoped privates to `#<hash>$decorate`, and row 4 has resolved aliases, so definition-site lookup holds by construction. Overload selection for calls whose argument types depend on `T` cannot happen until instantiation (`resolve_imported_overload` runs in row 7). The body therefore keeps unresolved overload *sets*, and their members must be serialized as candidates. Private fields: the bug-911 visibility checks key on the declaring file, so the importer must treat a decoded body as a *foreign-package file* with the producer's field visibility. HIR carries line numbers (40 `line: usize` fields in `src/hir/nodes.rs`, `grep -n -E '^\s+(pub(\(crate\))? )?line: usize' src/hir/nodes.rs \| wc -l`) but not source text. Unresolved: whether to ship text for diagnostics (experiment E1 measures how a decoded-body diagnostic renders). |
+| C3 | **Rejected for K1.** IR is produced after overload selection, name resolution and the concrete type checks. An IR body generic over `T` cannot defer a `T`-dependent overload choice or `toString(value)` dispatch without carrying HIR-level unresolved calls. That is a partial duplicate of HIR (inventory below). |
+| C4 | **Evidence.** Same semantics as one compilation: F holds within one compilation. Only the source form gets it, though; the installed `.mfp` (C) cannot. |
+| C5 | **Evidence.** Binding is trivially at the definition site: the package compiles the wrapper (D). It cannot cover the importer's `Item` (B3's `Item` call fails). |
+
+### K2 — Type identity and specialization ownership
+
+| Cand. | Disposition |
+|---|---|
+| C1 | **Obligation (high risk).** Re-running `scope_privates` on shipped text in the importer hashes the *relative path* only (`file_scope_hash`, row 2). Every package's `src/lib.mfb` privates become `#39e5507f10a7e790$…` (G2/F2), and the collision guard ignores equal paths. So two packages' injected privates would merge **silently** (R3). The hash input would need package identity. Today only the merge does that, for types (`src/ir/package.rs:package_private_type_name`), and with the identity prefix for functions (G2). |
+| C2 | **Obligation.** Private names arrive already hashed but still lack package identity, so the importer must rewrite them to the identity-scoped spelling the merge would give them (`<id>.<pkg>.#…$decorate`, G2). Instance key: template owner + canonical owner-qualified args, e.g. `genericlib.identity` × `[app Item]`. Collisions: `mangle_name` is lossy and today resolved first-come per compilation (`concrete_symbol_keys`, bug-226). Across separately compiled units, first-come is order-dependent, so a cross-package instance symbol needs a non-lossy key, such as a hash of the canonical key (R4). Budgets: instantiations triggered by a foreign body count against the importer's `MAX_TEMPLATE_INSTANTIATION_DEPTH`/`MAX_TOTAL_INSTANTIATIONS` (row 7), which bounds a hostile body (K7). Placement: today an instance is emitted into its declaring file (bug-911), and a decoded template needs a synthetic host file per package. |
+| C3 | **Rejected.** As for C2, plus `TYPE_TABLE` has no type-variable kind (kinds 1–13, `./mfb spec package type-table`). `IrProject` is consumed by 37 non-test files (inventory), and every one assumes concrete layouts. |
+| C4 | **Obligation.** R3 applies in full: two dependencies' identical relative paths collide. Package identity of globals and init order (`./mfb spec language modules-and-packages`: a package's bindings initialize before its importer's) would have to survive merging the files into one compilation. |
+| C5 | **Evidence.** Identity holds: instances live in the package and are merge-prefixed (G2). Repetition is not deduplicated across packages: two copies of `identity$Integer` (G2), and `LinkOnceIndex` covers built-ins only (`src/ir/link_once.rs`, bug-1094). |
+
+### K3 — Export graph (template → template, versions, missing bodies, cycles, closed vs open)
+
+| Cand. | Disposition |
+|---|---|
+| C1/C2 | **Obligation.** An exported template body may call another template of the same package, exported or private. Every template reachable from an exported body must ship, so the export surface becomes a closure computed at package-write time (rows 8–9). A missing body must fail the producer, as `EXPORT_NAMES_NON_EXPORTED_TYPE` does for types (E2 contrast), never surface as an importer `Unknown` (compare bug-1493). A body that names a dependency's template or type pins the producer's dependency version. The importer's closure rule already requires that dependency (`src/manifest/closure.rs:check`), and the lockfile's per-symbol diamond check (`./mfb spec tooling lockfile`) would need a template signature hash. Cycles: source-dependency cycles are already refused (`MAX_SOURCE_DEPENDENCY_DEPTH`, row 10), and template-to-template recursion is bounded by the instantiation caps. Closed vs open: closed instantiations already export (B3, E2), and their relation to an open export of the same name is undecided (R6). |
+| C3 | Same obligations as C1/C2. Rejected on K1/K2. |
+| C4 | No export graph. All source is local. Versions come from the dependency's own manifest, which the importer would have to honor per file. |
+| C5 | **Evidence.** Closed signatures only. An exported closed instantiation is usable but unspellable by the importer (E2, R7). |
+
+### K4 — Distribution (source vs compiled, signing, hashes, versions, lockfiles, reproducibility)
+
+| Cand. | Disposition |
+|---|---|
+| C1/C2/C3 | **Evidence.** A new section is covered by `packageBinaryHash` and the signature with no header change, the same precedent as `ABI_INDEX` (`./mfb spec package metadata-encoding`). **Obligation:** an old reader retains but ignores unknown section IDs (`./mfb spec package binary-representation`, `read_section_table`). It would therefore report "does not export `identity`" (B/C), a clean failure. But the container's required-flag bits 16–31 are reserved and **not enforced** ("The current reader does not act on the flags field", `./mfb spec package container-format`), and `languageMajor`/`languageMinor` are fixed constants nobody validates (`encode_manifest`). So no current mechanism makes an old compiler *refuse* a package that needs template support. The reader rule must change before any such package ships (R5). C1 additionally needs a language-version gate on the parser: the source is re-parsed by the importer's compiler. C2 needs an HIR wire version: 26 type declarations in `src/hir/nodes.rs`, including `HirItem` 8, `HirStatement` 16 and `HirExpression` 16 variants (inventory). These are internal and have changed across plan-102/106, so the wire version would bump far more often than `MFBR` v6. ABI: `function_sig_hash`/`type_sig_hash` serialize `TYPE_TABLE` entries by kind (1–13, plus an `"opaque"` fallback; `src/binary_repr/sections/abi_serializer.rs:serialize_type_inner`). There is no type-variable kind to hash, so `mfb repo check-abi` needs a template signature hash definition. Reproducibility: everything is deterministic data, and nothing runs at install. |
+| C4 | **Rejected.** Source and installed dependencies would behave differently by design. The installed `.mfp` (C) would still refuse what the source form accepts, against the Open Decisions parity default. Registry publishing requires a signed package (`./mfb spec package container-format`, Signature types), so a registry dependency always arrives as an `.mfp` and never as a source directory. C4 therefore never reaches published dependencies. |
+| C5 | **Evidence.** No change. Concrete `.mfp`, existing hashes and locks. |
+
+### K5 — Resource and ownership rules
+
+| Cand. | Disposition |
+|---|---|
+| C1/C2 | **Evidence + obligation.** The resource, ownership, defaultability and isolation checks run on concrete HIR/IR after substitution. `derive_resource_params` is recomputed on the concrete HIR with the imported resource types, and the `ir::verify` passes then run (`src/cli/build/front_end.rs`, the bug-976 block). An instance built in the importer is therefore checked against the importer's concrete `T`, including a `RES` record, and per-instantiation diagnostics follow (bug-1460 shows the current per-instance wording). Imported record layouts reach the importer through `collect_imported_records`. A template body constructing the *producer's* types needs their full layouts and field visibility, which the export surface would have to carry even for non-exported types (R2). Callbacks/`ISOLATED`: a body taking `FUNC(T) AS U` is checked per instance; H shows the built-in precedent working for a lambda over the importer's `Item`. |
+| C3 | **Rejected.** `ir::verify` and `resource_escape` assume concrete types. `ParameterType::Var/Arg` appear in only 5 lines across `src/ir`, `src/target` and `src/binary_repr` (inventory), as pass-through arms. Generic IR would need every resource pass made generic or re-run after IR substitution. |
+| C4 | **Evidence.** Same as one compilation. |
+| C5 | **Evidence.** All checks run in the producer on its own instantiations. |
+
+### K6 — Caching and costs
+
+| Cand. | Disposition |
+|---|---|
+| all | **UNMEASURED.** No candidate exists, so there is no size or time to measure. Today every build re-monomorphizes and nothing is cached across builds. Package rebuilds already force importer rebuilds, because linking is static. **Invalidation obligation (C1/C2):** an instance in the importer embeds the producer's body *and* the producer's private helpers it calls. Under K1 option (b), a change to a private helper changes behavior without changing any exported signature hash. That is the same as today for concrete exports (a body edit keeps `sigHash`), so this is not a new hazard. But a future instance cache must key on the template payload hash plus the hashes of every helper it binds, not on `sigHash`. **Measurement design** for a prototype: (i) package size, from `mfb pkg info` "binary representation length", with and without the template section, for 1, 10 and 100 exported templates; (ii) importer build time, from `mfb build -v` per-phase timing (the `monomorphize` and `resolve` rows) and `-vv`'s `HIR functions (generic)`/`(concrete)` counters, cold vs warm, for N templates × M importer types; (iii) code size, from the `.nir` function count and executable size versus the C5 wrapper equivalent. |
+
+### K7 — Trust boundary
+
+| Cand. | Disposition |
+|---|---|
+| C1 | **Obligation.** The importer parses untrusted text, but with the same parser and limits as local source (`TYPE_EXPRESSION_TOO_DEEP`, lexer bracket checks). The `#` sigil is untypeable from source (`mangle_private`), so shipped text cannot forge compiler-only names. The injected file must be **non-internal**: an `internal` file gets privileges ordinary package code must not inherit (list below). |
+| C2 | **Obligation (largest new attack surface).** The decoder must reject malformed or deep bodies before any pass sees them: depth caps on decoded expressions, count limits, valid UTF-8, string-pool bounds, as `decode_binary_repr` and `verify_package` do for IR (`./mfb spec package verifier-rules`). It must also reject any `#`-sigil or `__`-prefixed name that is not the package's own scoped private. A serialized HIR could otherwise spell `#collections_*` or an internal-only builtin member that source cannot. |
+| C3 | As C2. Rejected earlier. |
+| C4 | As local source. No new parser surface. |
+| C5 | No new surface. |
+
+What an `internal` (toolchain) file is allowed today, none of which an ordinary package
+may inherit (17 files consult the flag, per the inventory):
+
+- `scope_privates` skips it (`src/ast/scope_privates.rs:82`).
+- It may call internal-only built-in members (`is_internal_only_call(..) && !file.internal`,
+  `src/resolver/resolution/types.rs:228`).
+- It is exempt from the export-surface checks (`src/ir/shape/mod.rs:230`, "legitimately
+  carry EXPORT declarations").
+- It skips the same-file duplicate-overload check (`src/resolver/mod.rs`, `if !file.internal`
+  around `:722`).
+- Its instantiations are hosted in the first file with widened imports and call-site
+  attribution (`into_project`, `internal_origin`).
+- Collections calls are rewritten to `__collections_*` (`Monomorphizer::collections_bindings`).
+
+"Works like collections" therefore does not answer K1, K2 or K7.
+
+### Prospective format / API impact
+
+| Cand. | Format | Language/API | Existing concrete packages |
+|---|---|---|---|
+| C1 | New section (an unused ID, outside the reserved `12`–`14`) + an enforced required-flag bit + language-version validation | `EXPORT FUNC f OF T` gains meaning; a "template-reachable" internal visibility | Unchanged bytes; readable by new readers |
+| C2 | New section + HIR wire version + required-flag enforcement + template `sigHash` | Same as C1 | Unchanged |
+| C3 | `MFBR` version bump; type-table kind for type variables | Same | Need re-encoding if the `IR` layout changes |
+| C4 | None | Source deps behave unlike installed ones | Unchanged |
+| C5 | None | Decide R6/R7; fix bug-1493 | Unchanged |
+
+No format tag is reserved by this report.
+
+### Consumer inventory (scoped searches; output retained)
+
+Produced by `/tmp/spike-inventory.py` (verbatim in Appendix C), a pure-Python search that skips files under `tests/`
+and `*tests.rs` and counts inline test modules. Run it from the repo root:
+
+```
+$ HIR type declarations in src/hir/nodes.rs: 26
+$ HirItem variants: 8
+$ HirStatement variants: 16
+$ HirExpression variants: 16
+
+$ /file\.internal|internal_files|\binternal: (true|false)/ in src -> 17 files
+  src/ast/manifest.rs  src/ast/scope_privates.rs  src/audit/collect/project.rs
+  src/audit/collect/source.rs  src/doc/mod.rs  src/hir/mod.rs
+  src/ir/shape/declarations.rs  src/ir/shape/mod.rs  src/monomorph/lower/instantiate.rs
+  src/monomorph/lower/mod.rs  src/monomorph/lower/resolve.rs  src/monomorph/mod.rs
+  src/resolver/mod.rs  src/resolver/resolution/body.rs  src/resolver/resolution/types.rs
+  src/testing.rs  src/testing/desugar/coverage.rs
+
+$ /\bIrProject\b/ in src -> 37 files   (binary_repr 3, cli/build 2, ir 15, manifest 2,
+  os 1, target 13, testutil 1; full list in the script output)
+
+$ /ParameterType::(Var|Arg)\b/ in src/ir src/target src/binary_repr -> 5 lines
+  src/ir/package.rs:960  src/ir/package.rs:961  src/ir/resource_escape.rs:817
+  src/ir/resource_escape.rs:833  src/ir/verify/resources/defaultability.rs:132
+
+$ /resolved_package_file\(/ in src -> 13 lines   (the shared .mfp resolver, C4's divergence point)
+  src/audit/collect/dependencies.rs:33  src/cli/build/native_libs.rs:132
+  src/cli/build/packages.rs:101  src/ir/shape/declarations.rs:286,356
+  src/manifest/closure.rs:300,596  src/manifest/package.rs:212,310
+  src/monomorph/helpers.rs:259,295,341  src/resolver/packages.rs:89
+
+$ /read_package_exports\(|read_package_type_exports\(/ in src -> 8 lines   (C1/C2 import seams)
+  src/binary_repr/mod.rs:518,590  src/codegen/engine/validation/validation.rs:738
+  src/ir/shape/declarations.rs:297,367  src/monomorph/helpers.rs:345
+  src/resolver/packages.rs:101,148
+
+$ /file_scope_hash\(/ in src -> 10 lines   (R3)
+  src/ast/scope_privates.rs:46  src/internal_name.rs:140 (+5 in its inline tests)
+  src/ir/package.rs:905  src/resolver/mod.rs:728
+```
+
+The full `IrProject` list is
+`src/binary_repr/{mod,writer/mod,writer/resource_scan}.rs`,
+`src/cli/build/{mod,native_libs}.rs`,
+`src/ir/{binary/mod,json,link_once,lower/mod,mod,package,shape/mod,test_support,types}.rs`,
+`src/ir/verify/{env,link,mod,resources/sendability,types}.rs`,
+`src/manifest/{config,package}.rs`, `src/os/mod.rs`, `src/target.rs`,
+`src/target/{linux_aarch64,linux_common,linux_riscv64,linux_x86_64,macos_aarch64,package_mfp,win_x86_64}/mod.rs`,
+`src/target/shared/{config_fold,lower,nir/lower,nir/mod,runtime/usage,validate/mod}.rs`
+and `src/testutil.rs`.
+
+### Dispositions
+
+- **C3 rejected.** IR is post-selection and post-check (K1). It is consumed concretely
+  by 37 files, the type table has no type-variable kind, and the resource passes are
+  concrete-only (K2, K5). It would partly duplicate HIR. No further experiment is
+  recommended.
+- **C4 rejected as the general mechanism.** It fails parity with installed and registry
+  packages (K4), and it inherits the R3 private-hash collision plus per-package
+  init-order and manifest scoping (K2). It is not worth a development-only mode either,
+  since parity is the default in Open Decisions.
+- **C5 retained as the compatibility baseline**, not as a solution. It cannot specialize
+  over importer types (B3's `Item` call). It needs bug-1493 fixed and R6/R7 decided
+  either way.
+- **C1 and C2 viable.** They are compared in Risks and decided in Recommendation.
 
 ## Risks
 
-(Phase 2.)
+### Scenario walk-through for the viable candidates
+
+| Scenario | C1 (source) | C2 (resolved generic HIR) | C5 (baseline) |
+|---|---|---|---|
+| S1: importer-defined `Item` | The importer parses the template and instantiates `identity` with `Item`. The instance symbol must be keyed by template owner + `[app Item]`; today's local key would be `identity$Item`, which collides with an importer-local `identity OF T` (A) unless it carries the owner. | Same instantiation. The template name arrives already package-qualified from the producer, so the owner is in the key. | Impossible (B3 Item → `TYPE_UNKNOWN_VALUE`, bug-1492). |
+| S2: private helper (`decorate`, `PREFIX`) | Re-resolution must find the declaring file's privates. Re-hashing the path collides across packages (R3), and shipping the helper's source duplicates the `.mfp` copy (F2). | References arrive as `#39e5507f10a7e790$decorate`. The importer rewrites them to the producer's identity-prefixed compiled symbol `<id>.genericlib.#…$decorate`, which the merge keeps alive (F2 shows it is in the `.mfp`). This needs R2's "template-reachable" marking, so `merge_packages` neither drops nor renames it differently. | Wrapper calls it inside the package (D). |
+| S3: imported foreign type (the body names `origin::Thing`, or `T` = `origin.Thing` from a third package) | The importer must have `origin` in its closure (already required, `closure::check`). The body's `origin::` alias is the producer file's binding, which re-resolution must reproduce (`./mfb spec language modules-and-packages` ¶ on template bindings). | Types arrive as canonical `origin.Thing` with the owner kept (`qualify_package_type` precedent). Argument `T = origin.Thing` gives a key `[origin.Thing]`, as `identity$otherpkg$Item` already shows (G). | Producer must export a wrapper over `origin.Thing` (the foreign-type rules). |
+| S4: repeated specialization across intermediaries (P and Q both instantiate `genericlib.identity` for `origin.Item`; app imports P and Q) | Each intermediary compiles its own instance into its `.mfp`, so P and Q each carry one, and the merge prefixes keep two copies (G2 precedent). One copy needs a link-once rule keyed by (template owner identity + payload hash, canonical args), extending `LinkOnceIndex`'s structural equality (bug-1094). | Same. | Two copies today (G2). |
+
+### Risk register
+
+- **R1 — Binding to the importer instead of the declaring package.** This is the plan's
+  highest correctness risk. Local behavior binds to the declaring file (F: `TAG`, never the
+  importer's `WRONG` `decorate`). C1 re-resolution is where this can go wrong. C2 fixes
+  binding in the producer. Prototype invariant: E2.
+- **R2 — "Template-reachable" internals.** An exported body reaches non-exported helpers,
+  globals and types (F2 keeps them as private code). They need a visibility tier that
+  is linkable from instances but not nameable by importer source. Without it, C1/C2
+  must either make internals public or duplicate them. Unresolved; needs a design decision.
+- **R3 — File-scope private hash has no package identity.** `file_scope_hash` hashes only
+  the relative path (G2/F2: one hash in three packages), and the collision guard skips
+  equal paths. This is harmless today, because privates meet only after the merge's
+  identity prefix. It is fatal for C1/C4, and for C2 if names are not re-scoped on decode.
+- **R4 — Lossy mangling across units.** `mangle_name` relies on per-compilation first-come
+  suffixing (bug-226). Instances made in different compilations need a canonical, non-lossy
+  key.
+- **R5 — Old readers cannot be forced to refuse.** Unknown sections are ignored, and flags
+  and language version are unvalidated (K4). Before any template-carrying package exists,
+  a required-flag or version check must ship. Otherwise an old compiler builds against the
+  package's concrete surface alone, which is safe today (clean "does not export" error) but
+  not guaranteed for future mixed packages.
+- **R6 — Incidental closed instantiations are exported.** An `EXPORT` template exports
+  whatever instantiations the package's own call sites made (B2, B3). Adding or removing an
+  internal call changes the export table and `ABI_INDEX`, against the principle bug-653
+  set for overload naming ("adding or removing that helper leaves the package's exports
+  byte-for-byte unchanged"). One instantiation alone is uncallable (bug-1493). Owner
+  decision needed: export none, export all reached, or require explicit closed exports.
+  Any open-template design must decide how an open export coexists with closed ones of
+  the same name.
+- **R7 — Exported closed instantiations are unspellable.** `closedlib::Box OF Integer` is
+  `SYMBOL_UNKNOWN_TYPE` (E2) although `TYPE Box$Integer` is exported. The annotation rule
+  in `./mfb spec language modules-and-packages` covers named foreign types, not
+  instantiations. Owner decision: either allow `pkg::Template OF Args` to name an exported
+  instantiation, or document that it is inference-only.
+- **R8 — Definition-site type errors arrive at the importer.** F4: uninstantiated bodies
+  are type-checked only per instantiation, so a published template can be ill-typed for
+  every `T` and fail in its users' builds. Candidate mitigation (proposal): the producer
+  type-checks each exported template once, at a probe instantiation over an opaque
+  parameter type. Unresolved; a design question for the language owner.
 
 ## Recommendation
 
@@ -1067,3 +1302,55 @@ if FAILURES:
     print("\n".join(FAILURES), file=sys.stderr)
     sys.exit(1)
 shutil.rmtree(ROOT)
+
+## Appendix C — consumer inventory script
+
+Save it as `/tmp/spike-inventory.py` and run `python3 /tmp/spike-inventory.py` from the repo root.
+
+```python
+"""plan-170 phase 2 consumer inventory: every count the report's Candidate
+Comparison cites. Pure Python (no rg dependency); run from the repo root.
+Excludes test-only files (`*/tests/*`, `*tests.rs`)."""
+import os, re
+
+def rust_files(*roots):
+    for root in roots:
+        for d, _, files in os.walk(root):
+            if "/tests" in d.replace(os.sep, "/") + "/" and "/tests/" in d.replace(os.sep, "/") + "/":
+                continue
+            for f in files:
+                if f.endswith(".rs") and not f.endswith("tests.rs"):
+                    yield os.path.join(d, f)
+
+def search(pattern, *roots):
+    rx = re.compile(pattern)
+    hits = []
+    for path in sorted(rust_files(*roots)):
+        for n, line in enumerate(open(path, encoding="utf-8"), 1):
+            if rx.search(line):
+                hits.append(f"{path}:{n}")
+    return hits
+
+nodes = open("src/hir/nodes.rs").read()
+print("$ HIR type declarations in src/hir/nodes.rs:",
+      len(re.findall(r"^pub(\(crate\))? (enum|struct) ", nodes, re.M)))
+for e in ["HirItem", "HirStatement", "HirExpression"]:
+    body = re.search(r"^pub(\(crate\))? enum %s\b[^{]*\{(.*?)^\}" % e, nodes, re.S | re.M).group(2)
+    print(f"$ {e} variants:", len(re.findall(r"^    [A-Z][A-Za-z0-9]*\s*[({,]", body, re.M)))
+
+QUERIES = [
+    ("internal-file consumers", r"file\.internal|internal_files|\binternal: (true|false)", ["src"], True),
+    ("IrProject consumers", r"\bIrProject\b", ["src"], True),
+    ("ParameterType::Var/Arg in ir/, target/, binary_repr/", r"ParameterType::(Var|Arg)\b", ["src/ir", "src/target", "src/binary_repr"], False),
+    ("resolved_package_file( callers", r"resolved_package_file\(", ["src"], False),
+    ("package export readers", r"read_package_exports\(|read_package_type_exports\(", ["src"], False),
+    ("file_scope_hash( callers", r"file_scope_hash\(", ["src"], False),
+]
+for label, pattern, roots, by_file in QUERIES:
+    hits = search(pattern, *roots)
+    shown = sorted({h.rsplit(":", 1)[0] for h in hits}) if by_file else hits
+    unit = "files" if by_file else "lines"
+    print(f"\n$ /{pattern}/ in {' '.join(roots)} -> {len(shown)} {unit}")
+    for h in shown:
+        print("  " + h)
+```
