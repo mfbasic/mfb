@@ -258,6 +258,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1564   | MED      | a user TYPE/UNION/ENUM named `Integer`/`String`/`Boolean`/`Float`/`List`/`Map`/`Error` is accepted silently and unusable; a `TYPE Pair` collision is located at `<builtin prelude>:1` |
 | [ ]  | 1703   | MED      | through `IMPORT pkg AS alias`, a bare payload-less arm `CASE alias::Point` does not count as covering `pkg::Point` (`TYPE_MATCH_NOT_EXHAUSTIVE`); `CASE pkg::Point` and `CASE alias::Point(p)` are accepted |
 | [ ]  | 1940   | MED      | over a UNION scrutinee, a record-value arm (`CASE Sq[1.0]`, `CASE lit`, template `CASE Some[1]`) is accepted, ignored by exhaustiveness, and never matches at run time (`lower_match_compare` compares block pointers), so control silently falls to the next arm |
+| [ ]  | 2030   | MED      | a `PRIVATE TYPE` listed as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`: `scope_privates` rewrites a declaration's includes and fields but not its union member lines (the same gap refuses a bare bug-1568 included member there) |
 
 ## Templates and overloads
 
