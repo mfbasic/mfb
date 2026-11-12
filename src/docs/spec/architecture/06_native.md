@@ -279,7 +279,12 @@ sentinel `%vN`; `allocate_fp_register` mints a floating-point virtual register
 `%fN`. After a function is fully lowered, a coloring pass rewrites every virtual
 register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
-names).[[src/codegen/engine/regalloc/mod.rs:allocate]] On x86-64 at `-O1` and
+names).[[src/codegen/engine/regalloc/mod.rs:allocate]] Before selection, after
+stack slot promotion, `-O2` merges frame objects with disjoint live ranges onto
+shared slots and compacts the locals (row "Stack allocation merging / frame
+compaction"; the contract is in `./mfb spec memory native-calling-convention`),
+so the spill area and everything `finalize_frame` places start from the
+compacted size.[[src/optimizer/opt2/framemerge.rs:merge]] On x86-64 at `-O1` and
 above, `finalize_frame` first lays the function's stack objects out by use
 density (row "Frame layout by use (x86)", plan-171-J): each allocator spill
 slot, and each run of consecutive builder objects as one rigid block (a
@@ -312,8 +317,12 @@ Then load/store pair formation merges two directly adjacent 8-byte loads or stor
 through one base, 8 bytes apart and within the pair's −512…504 reach, into one
 `ldp`/`stp` (never across a label, never a load into its own base or twice into
 one register, never a save or restore of the frame's own save area — those stay
-single, `./mfb spec memory native-calling-convention`; nothing is reordered).
+single, `./mfb spec memory native-calling-convention`; never two loads one of
+whose words a single `str_u64` through the same base wrote within the 16
+instructions before them, back to a label or an unconditional branch — a load
+pair cannot take a value forwarded from a single store; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
+[[src/optimizer/opt2/pairing.rs:reads_a_fresh_single_store]]
 At `-O2` and above the row "Aggregate load/store combining" then pairs two such
 accesses that up to eight instructions separate, by moving one of them to the
 other: a store moves down to its partner (else the partner up), a load's partner

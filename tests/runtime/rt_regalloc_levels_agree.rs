@@ -56,6 +56,9 @@
 //! plan-189-F adds `tests/rt-behavior/memory/distant-pairs`: from -O2 on
 //! AArch64 its field accesses pair across the instructions between them, and
 //! every level prints what Python computes for the same program.
+//!
+//! plan-189-G adds `tests/rt-behavior/functions/frame-object-merging`: from -O2
+//! its frame objects share slots, and every level prints the same.
 
 #![cfg(unix)]
 
@@ -989,6 +992,38 @@ fn raise_stubs_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-189-C: every raise must keep its own location at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+const FRAME_MERGING_OUTPUT: &str = "1: 2359 793663 3
+risky 2 raised 77050002
+2: 4817 140490 -1
+3: 7265 647621 32
+4: 9715 429188 25
+2035177";
+
+/// plan-189-G: from -O2 frame objects with disjoint live ranges share slots (the
+/// fixture's frames shrink 3–5×); a loop-carried value, the owned values an
+/// error exit's cleanup reads, and records must keep their bytes while live, so
+/// every level prints the same.
+#[test]
+fn frame_object_merging_agrees_at_every_level() {
+    let project = common::temp_project(
+        "frame_object_merging_levels",
+        include_str!("../rt-behavior/functions/frame-object-merging/src/main.mfb"),
+    );
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != FRAME_MERGING_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-G: frame-object-merging must print its output at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

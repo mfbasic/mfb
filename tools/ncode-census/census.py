@@ -874,13 +874,30 @@ def write_tsv(rows, out):
         out.write(f"{project}\t{function}\t{metric}\t{value}\n")
 
 
+def frame_counts(function):
+    """plan-189-G: the frame a function's dump records — its `frame.stackSize`
+    (locals, spills, save area and outgoing area, before the call-alignment
+    padding), split out for the compiled MFBASIC functions, whose locals the
+    frame object merging row compacts."""
+    counts = Counter()
+    size = (function.get("frame") or {}).get("stackSize") or 0
+    symbol = function.get("symbol") or function.get("name") or ""
+    counts["frame_bytes"] = size
+    if symbol.startswith("_mfb_fn_") or symbol.startswith("_mfb_ifn_"):
+        counts["frame_bytes_compiled"] = size
+    return counts
+
+
 def census(paths, labels):
     rows, total = [], Counter()
     for path, label in zip(paths, labels):
         project = Counter()
-        arch, functions = load_with_arch(path)
-        for _, instructions in functions:
-            project += census_function(instructions, arch)
+        with open(path, encoding="utf-8") as handle:
+            plan = json.load(handle)
+        arch = plan.get("arch")
+        for function in plan.get("functions", []):
+            project += census_function(function.get("instructions", []), arch)
+            project += frame_counts(function)
             project["functions"] += 1
         total += project
         rows.extend((label, "*", metric, project[metric]) for metric in sorted(project))

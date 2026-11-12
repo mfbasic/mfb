@@ -175,3 +175,43 @@ fn a_save_area_access_is_never_merged() {
         assert_eq!(formed, 1, "{stream:?}");
     });
 }
+
+/// plan-189-G: a load pair never reads a word a single store wrote just before
+/// on the same straight line (M2 cannot forward a single store into a pair) —
+/// also past a conditional branch's fall-through — while a label, an
+/// unconditional branch, a store through another base, or a store further back
+/// than the window lets the pair form.
+#[test]
+fn a_load_pair_never_reads_a_fresh_single_store() {
+    let branch = |op: &str| CodeInstruction::new(op).field("target", "elsewhere");
+    let filler = || {
+        CodeInstruction::new("add_imm")
+            .physical_field("dst", "x5")
+            .physical_field("src", "x5")
+            .field("imm", "1")
+    };
+    for before in [
+        vec![store("x1", "sp", 40)],
+        vec![store("x1", "sp", 32), filler()],
+        vec![store("x1", "sp", 40), branch("b.eq")],
+    ] {
+        let mut stream = before;
+        stream.extend([load("x3", "sp", 32), load("x4", "sp", 40)]);
+        let (formed, _) = paired(stream);
+        assert_eq!(formed, 0);
+    }
+    for before in [
+        vec![store("x1", "sp", 40), label()],
+        vec![store("x1", "sp", 40), branch("b")],
+        vec![store("x1", "x9", 40)],
+        vec![store("x1", "sp", 48)],
+        std::iter::once(store("x1", "sp", 40))
+            .chain(std::iter::repeat_with(filler).take(STORE_FORWARD_WINDOW))
+            .collect(),
+    ] {
+        let mut stream = before;
+        stream.extend([load("x3", "sp", 32), load("x4", "sp", 40)]);
+        let (formed, _) = paired(stream);
+        assert_eq!(formed, 1);
+    }
+}

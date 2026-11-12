@@ -107,6 +107,10 @@ pub(super) static GLOBALS_LOCALIZED: AtomicU64 = AtomicU64::new(0);
 /// "Stack slot promotion" (codegen): one-word frame slots reachable only by
 /// whole-word loads and stores turned into virtual registers.
 pub(super) static SLOTS_PROMOTED: AtomicU64 = AtomicU64::new(0);
+/// "Stack allocation merging / frame compaction" (regalloc): frame objects
+/// left without bytes of their own — sharing a slot with an object whose live
+/// range has ended, or referenced by nothing.
+pub(super) static FRAME_OBJECTS_MERGED: AtomicU64 = AtomicU64::new(0);
 /// "Leaf function inlining" (Opt1): calls to one-expression scalar helpers
 /// replaced by the helper's expression.
 pub(super) static LEAF_CALLS_INLINED: AtomicU64 = AtomicU64::new(0);
@@ -407,6 +411,10 @@ pub(crate) fn count_globals_localized(fired: u64) {
 
 pub(crate) fn count_slots_promoted(fired: u64) {
     add(&SLOTS_PROMOTED, fired);
+}
+
+pub(crate) fn count_frame_objects_merged(fired: u64) {
+    add(&FRAME_OBJECTS_MERGED, fired);
 }
 
 pub(crate) fn count_leaf_calls_inlined(fired: u64) {

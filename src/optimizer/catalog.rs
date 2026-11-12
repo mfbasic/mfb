@@ -720,6 +720,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::SLOTS_PROMOTED,
         },
         Row {
+            name: "Stack allocation merging / frame compaction",
+            level: 2,
+            stage: "regalloc",
+            summary: "Lets the stack slots of locals and temporaries that are \
+                      never needed at the same time share one place in the \
+                      stack frame, and gives no room to a slot nothing uses \
+                      any more, shrinking the frame. A function that hands \
+                      out the address of one of its slots, other than to the \
+                      runtime's own cleanup helpers, keeps its layout.",
+            counter: &stats::FRAME_OBJECTS_MERGED,
+        },
+        Row {
             name: "Peephole optimization (store-to-load forwarding)",
             level: 1,
             stage: "machine",
@@ -743,8 +755,11 @@ pub(crate) fn rows() -> &'static [Row] {
             summary: "On AArch64, merges two adjacent 8-byte loads or stores through \
                       one base register, 8 bytes apart, into one `ldp`/`stp`. Only \
                       instructions already next to each other are merged; nothing \
-                      is reordered. (Function prologues and epilogues save and \
-                      restore callee-saved registers in pairs at every level.)",
+                      is reordered, and two loads stay single when one of them \
+                      reads a value stored just before (the processor passes a \
+                      stored value on to a single load faster). (Function \
+                      prologues and epilogues save and restore callee-saved \
+                      registers in pairs at every level.)",
             counter: &stats::LOAD_STORE_PAIRS,
         },
         Row {

@@ -72,6 +72,7 @@ pub(crate) fn pair_adjacent_accesses(
         if let Some(pair) = stream
             .peek()
             .filter(|second| !save_area(&first) && !save_area(second))
+            .filter(|second| !reads_a_fresh_single_store(&out, &first, second))
             .and_then(|second| merge(&first, second))
         {
             stream.next();
@@ -83,6 +84,51 @@ pub(crate) fn pair_adjacent_accesses(
     }
     *instructions = out;
     formed
+}
+
+/// How far back, in instructions, a single store counts as still in flight for
+/// [`reads_a_fresh_single_store`]: further than any straight-line run between
+/// a frame word's store and its reload the lowering emits in a hot loop.
+const STORE_FORWARD_WINDOW: usize = 16;
+
+/// Whether `a`, `b` are two loads one of whose words a single `str_u64` through
+/// the same base wrote within the last [`STORE_FORWARD_WINDOW`] instructions of
+/// `emitted` (stopping at a label or an unconditional branch). On Apple M2 a load pair cannot
+/// take its value from an in-flight single store — the same loss bug-1113
+/// measured for the save area — so the pair waits for the store to drain:
+/// plan-189-G measured `list (State-Fixed) get` 1.4–2.2× slower with such a
+/// pair in its loop. Two single loads forward; the pair is not formed.
+fn reads_a_fresh_single_store(
+    emitted: &[CodeInstruction],
+    a: &CodeInstruction,
+    b: &CodeInstruction,
+) -> bool {
+    if a.op != CodeOp::LdrU64 || b.op != CodeOp::LdrU64 {
+        return false;
+    }
+    let (Some(base), Some(offset_a), Some(offset_b)) = (a.operand("base"), offset(a), offset(b))
+    else {
+        return false;
+    };
+    let base = base.rendered();
+    for earlier in emitted.iter().rev().take(STORE_FORWARD_WINDOW) {
+        // A conditional branch's fall-through is the same straight line, so the
+        // store is still in flight past it; a label joins other paths.
+        if earlier.op == CodeOp::Label
+            || crate::codegen::engine::regalloc::analysis::is_unconditional_terminator(earlier.op)
+        {
+            return false;
+        }
+        if earlier.op == CodeOp::StrU64
+            && earlier
+                .operand("base")
+                .is_some_and(|stored| stored.rendered() == base)
+            && offset(earlier).is_some_and(|stored| stored == offset_a || stored == offset_b)
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// The single pair `a` then `b` performs, if they may be merged.
