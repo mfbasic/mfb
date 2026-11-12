@@ -291,8 +291,13 @@ not read it either), and holds no access that could overlap the moved one: for
 a moved store none at all except through the same base at a disjoint constant
 byte range, for a moved load no store except that way (loads commute with
 loads). No access whose data register or base is `x15`–`x18` moves (the
-encoder's implicit scratch and the platform register); the save-area rule, the
-reach and the load rules are the adjacent row's. The pair then performs the
+encoder's implicit scratch and the platform register), and no access through
+`sp`: stack slots are the spills and locals a loop reloads every iteration,
+and a value stored or reloaded through a pair on either side of such a round
+trip loses store-to-load forwarding on Apple M2 (bug-1113). For the same reason
+a pair is declined when, within 16 straight-line instructions, a load of either
+half follows a `stp` or a store of either half precedes an `ldp`. The save-area
+rule, the reach and the load rules are the adjacent row's. The pair then performs the
 same two accesses at the same addresses with the same registers, and nothing
 the run reads or writes can tell the access moved.
 [[src/optimizer/opt2/pairing/distant.rs:pair_distant_accesses]]
