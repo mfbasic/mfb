@@ -77,15 +77,15 @@ impl CodeBuilder<'_> {
         // musl's prologue, `if (isnan(y) || ex == 0x7ff) return (x*y)/(x*y);`:
         // a dividend that is ±inf or NaN (all-ones exponent), or a NaN divisor
         // (sign-stripped pattern above the infinity's), has a NaN remainder.
-        self.emit(abi::compare_registers(&ex, &expmask));
+        self.emit(abi::compare_registers(ex, expmask));
         self.emit(abi::branch_eq(&ret_nan));
-        self.emit(abi::shift_left_immediate(&i, &uy, 1));
+        self.emit(abi::shift_left_immediate(i, uy, 1));
         self.emit(abi::move_immediate(
-            &shift,
+            shift,
             "Integer",
             "18437736874454810624",
         )); // 0x7ff0_0000_0000_0000 << 1, the sign-stripped infinity
-        self.emit(abi::compare_registers(&i, &shift));
+        self.emit(abi::compare_registers(i, shift));
         self.emit(abi::branch_hi(&ret_nan));
 
         // |x| <= |y|: compare magnitudes via the sign-stripped (<<1) bit patterns.
@@ -211,7 +211,7 @@ impl CodeBuilder<'_> {
 
         self.emit(abi::label(&ret_nan));
         self.emit(abi::move_immediate(
-            &result,
+            result,
             "Integer",
             "9221120237041090560",
         )); // 0x7ff8_0000_0000_0000, the quiet NaN
