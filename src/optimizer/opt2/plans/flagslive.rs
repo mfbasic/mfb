@@ -66,7 +66,7 @@ pub(crate) fn reads_flags(op: CodeOp) -> bool {
 }
 
 /// Whether `op` writes every condition flag a reader reads, on every backend.
-fn sets_flags(op: CodeOp) -> bool {
+pub(crate) fn sets_flags(op: CodeOp) -> bool {
     matches!(
         op,
         CodeOp::Cmp
