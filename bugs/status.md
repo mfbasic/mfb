@@ -109,6 +109,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   makes its scratch dir; the format carries only what is read; a package's views agree). 1490 waits for an owner
   ruling (`pkg::member` vs the dotted form in ~1016 golden lines). 930/946/1151 skipped (946 after the behaviour
   fixes, 1151 needs a quiet host). Nothing else joins it. Agent numbers: A 2000-2009, B 2010-2019.
+  Gate green (artifact-gate all 0 diffs, test-accept 1840 passed, man 1146 passed; 196 proven goldens, 6 obsolete
+  removed). Fixed: 1491, 1391, 1400, 1301 (+2011 from its review: a fold leaves nothing it made dead), 1302, 856,
+  907, 908. Stopped: 937 (two more clean Unknowns, bug-2000 and bug-2001; the full fix moves 331 build.logs; owner
+  ruling), 1080 (the default is ~10 KB of ~17 KB a statement; the literal form alone is 6-8 KB; owner ruling).
+  Filed: 2000, 2001, 2002, 2010, 2011.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
