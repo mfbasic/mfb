@@ -184,7 +184,7 @@ project): the row fires **39** times — exactly §2's 39; `op:br_table` 419 →
 --diff --all-scopes … | grep op:br_table`); instructions 21,173,086 → 21,172,874 (−212; `census.py --diff
 /tmp/189a-probe.tsv /tmp/189a-after.tsv`). No bit test forms in the corpus (§2).
 
-Commit: 3746593031, (this commit)
+Commit: 3746593031, 608bf6e9da, a368cf2dae, 16103f8a7c
 
 ## Open Decisions
 
