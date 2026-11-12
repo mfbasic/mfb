@@ -108,12 +108,24 @@ separator) uses it.
 
 ## Response Parsing
 
-The raw byte stream is split at the first `CRLF CRLF` into a head section and a
-body section. If no blank-line separator is present, the whole stream is treated
-as the head and the body is empty. A stream that holds no byte at all — the peer
-closed (FIN) or reset (RST) the connection before answering — is a closed
-connection, not a malformed head: the parse fails with `ErrConnectionClosed`
-(`77070004`), so `finish`, `read`, and `write` all raise it.
+A response is parsed only once it is complete (RFC 9112 §8). The client has one
+completion predicate, `frameComplete(raw, method, closed)`: the head must be
+terminated by `CRLF CRLF`, and then the response is complete when it is
+bodyless, when a `chunked` body has reached its last chunk, when a
+`Content-Length: N` body has `N` bytes, or — for a close-delimited body, which
+has no frame of its own — when the peer has closed the stream. `done` asks it to
+end the drive early; `finish` asks it again when the stream has ended. A stream
+the peer ended (FIN, or a reset (RST), which the drive records as a close) while
+the predicate still says incomplete — a body short of its `Content-Length`, a
+`chunked` body before its last chunk, a head with no blank line, or no byte at
+all — fails with `ErrConnectionClosed` (`77070004`), so `finish`, `read`, and
+`write` all raise it; a truncated response is never returned as a short
+success.
+
+[[src/codegen/builtins/http/helper_frame_complete.rs:__http_frameComplete]] [[src/codegen/builtins/http/func_finish.rs:__http_finish]]
+
+The complete byte stream is split at the first `CRLF CRLF` into a head section
+and a body section.
 
 ```text
 raw            = head-section  CRLF CRLF  body-section
@@ -161,10 +173,11 @@ A response with neither `Transfer-Encoding: chunked` nor `Content-Length` is
 **close-delimited** (RFC 9112 §6.3 rule 8): there is no frame to detect, so the
 read loop (`done`/`frameComplete`) keeps going until the peer closes the
 connection, and the whole accumulated `body-section` is the body. A
-`Content-Length: N` response is truncated to exactly the first `N` bytes of
-`body-section`: bytes beyond it — for instance if a pipelined reply or trailing
-junk shares the same read as the head — are discarded, never appended to
-`body`.
+`Content-Length: N` response reaches the decode only with at least `N` body
+bytes (a shorter one failed the completion check above) and is truncated to
+exactly the first `N` bytes of `body-section`: bytes beyond it — for instance if
+a pipelined reply or trailing junk shares the same read as the head — are
+discarded, never appended to `body`.
 
 [[src/codegen/builtins/http/helper_decode_body.rs:__http_decodeBody]]
 
@@ -175,7 +188,9 @@ line, optionally with a `;`-delimited chunk extension that is ignored, followed
 by `CRLF`, that many data bytes, and a trailing `CRLF`. A zero-size chunk
 terminates the body; trailers after it are discarded. Malformed framing
 (missing terminator, bad hex, or data running past the buffer) fails with
-`77050003`.
+`77050003`. A `chunked` body whose stream ended before its last chunk is an
+incomplete response, not a malformed one: `finish` raises `ErrConnectionClosed`
+before the de-chunker sees it (Response Parsing above).
 
 ```text
 chunked-body = *chunk  last-chunk
@@ -235,8 +250,9 @@ startRead(url, headers, method) -> RES Stream STATE PendingState
   STATE = {sentAll:TRUE, closed:FALSE, raw:[], err:0, method:normalize(method)}
 ready(stream)  -> Boolean   ' non-blocking poll(0): would a read return bytes/EOF now?
 pump(stream)               ' one readiness-gated 64 KiB read; grows STATE.raw; sets closed/err
-done(stream)   -> Boolean   ' STATE.err<>0  OR  STATE.closed  OR  frameComplete(STATE.raw, STATE.method)
-finish(stream) -> Response   ' FAIL on STATE.err; else parseResponse(STATE.raw, STATE.method)
+done(stream)   -> Boolean   ' STATE.err<>0  OR  STATE.closed  OR  frameComplete(STATE.raw, STATE.method, FALSE)
+finish(stream) -> Response   ' FAIL on STATE.err; FAIL ErrConnectionClosed if STATE.closed AND NOT
+                             ' frameComplete(STATE.raw, STATE.method, TRUE); else parseResponse(STATE.raw, STATE.method)
 ```
 
 `finish` re-raises `STATE.err` only when it is a code a drive records — `tcp::read`/

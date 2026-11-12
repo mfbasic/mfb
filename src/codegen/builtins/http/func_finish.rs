@@ -27,9 +27,12 @@ for exceeding the 64 MiB response cap, `ErrResourceClosed`/`ErrResourceMoved` fo
 a moved or already-closed resource, `ErrTimeout` for an expired deadline, or
 `ErrTlsFailed` for an HTTPS record failure. A `state.err` holding any other
 non-zero value — one the program wrote itself — is not a recorded failure, and
-`finish` raises `ErrInvalidArgument` for it. A stream that ended before any
-response byte arrived — the peer closed or reset the connection without
-answering — raises `ErrConnectionClosed`. Parsing a malformed response raises
+`finish` raises `ErrInvalidArgument` for it. A stream the peer closed or reset
+before the response was complete — before any response byte arrived, inside the
+header block, or with a body shorter than its `Content-Length` or a `chunked`
+body without its last chunk — raises `ErrConnectionClosed`; a response without
+`Content-Length` or `chunked` framing ends at the peer's close and is complete
+then. Parsing a malformed response raises
 `ErrInvalidFormat`, and reading its status line or headers can also raise
 `ErrIndexOutOfRange`/`ErrNotFound`. `ErrOutOfMemory` means the program ran out
 of memory."#;
@@ -81,9 +84,20 @@ r#"' Parse the accumulated bytes into a `Response`, or FAIL if a transport error
 ' `ErrOverflow` past the response cap. Any other non-zero value is not a transport
 ' failure and raises `ErrInvalidArgument`. Each code is a literal so the
 ' declared-errors guard sees exactly what `finish` can raise.
+'
+' bug-1660: a stream the peer ended (FIN, or a reset `__http_readNet`/
+' `__http_readTls` turn into `closed`) before `__http_frameComplete` says the
+' frame is complete -- a body short of its Content-Length, a chunked body
+' before its last chunk, a head with no blank line -- is an incomplete
+' response (RFC 9112 §8), never a short success: `ErrConnectionClosed`.
 FUNC __http_finish(s AS Stream STATE PendingState) AS Response
   LET code AS Integer = s.state.err
   IF code = 0 THEN
+    IF s.state.closed THEN
+      IF __http_frameComplete(s.state.raw, s.state.method, TRUE) = FALSE THEN
+        FAIL error(77070004, "connection closed before the response was complete")
+      END IF
+    END IF
     RETURN __http_parseResponse(s.state.raw, s.state.method)
   END IF
   IF code = 77050002 THEN

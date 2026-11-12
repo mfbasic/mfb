@@ -60,7 +60,10 @@ streams without end.
 
 `read` raises whatever the underlying connect/write/read calls raise: an
 unresolvable host raises `ErrAddressNotFound`; a peer that resets or closes the
-connection raises `ErrConnectionClosed`; a bad argument (such as a header or URL
+connection before the response is complete — a body shorter than its
+`Content-Length`, a `chunked` body without its last chunk, a header block with
+no blank line after it — raises `ErrConnectionClosed`, so a cut-off download is
+never returned as a short body; a bad argument (such as a header or URL
 with a control byte) raises `ErrInvalidArgument`; a malformed response raises
 `ErrInvalidFormat`; a socket-level failure raises `ErrNetworkFailed`; exceeding
 the 64 MiB response cap raises `ErrOverflow`; a moved or already-closed resource

@@ -71,7 +71,7 @@ FUNC __http_done(s AS Stream STATE PendingState) AS Boolean
   IF s.state.closed THEN
     RETURN TRUE
   END IF
-  RETURN __http_frameComplete(s.state.raw, s.state.method)
+  RETURN __http_frameComplete(s.state.raw, s.state.method, FALSE)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
