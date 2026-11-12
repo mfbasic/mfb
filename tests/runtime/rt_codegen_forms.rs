@@ -1123,8 +1123,10 @@ END FUNC
 /// `fib`'s base case runs on every other call: its `RETURN` keeps its own
 /// epilogue (a `b` to a shared copy cost `fib(35)` 21 %, plan-171-H
 /// Correction 11), as does the last `RETURN`; each recursive call's failure
-/// test branches straight to the shared exit, so the path that goes on falls
-/// through.
+/// test branches out of line to the shared exit, so the path that goes on falls
+/// through. Since bug-838 each call's failure first sets its own location (the
+/// call site's line and column), so it branches to a per-call `cold_exit_`
+/// stub that ends in, or falls into, the shared `shared_exit_` tail.
 #[test]
 fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
     let project = temp_project("fib_exits", FIB);
@@ -1147,28 +1149,55 @@ fn fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure() {
         let base = &ops[test + 1..label_at("if_else_").expect("the else label")];
         assert_eq!(base.last(), Some(&"ret"), "{target}: base case {base:?}");
         assert!(!base.contains(&"b"), "{target}: base case {base:?}");
-        // The last return: from the second call's failure test to the next
-        // label. (Not from its `call_ok` label: since plan-188-C the success
-        // test is inverted to the moved error exit, the label has no
-        // reference, and block merging drops it.)
+        // The last return: from the second call's failure test to the first
+        // `ret` after it. (Not from its `call_ok` label: since plan-188-C the
+        // success test is inverted to the moved error exit, the label has no
+        // reference, and block merging drops it.) Since bug-838 the error
+        // exits branch to this epilogue's `shared_exit_` label, so the success
+        // path falls into it — a label on the way, never a `b`.
+        let failure = |i: &Value| {
+            field(i, "op") != Some("b")
+                && field(i, "target")
+                    .is_some_and(|t| t.starts_with("shared_exit_") || t.starts_with("cold_exit_"))
+        };
         let last = instructions
             .iter()
-            .rposition(|i| {
-                field(i, "op") != Some("b")
-                    && field(i, "target").is_some_and(|t| t.starts_with("shared_exit_"))
-            })
+            .rposition(failure)
             .expect("the second call's failure test");
-        let next = (last + 1..ops.len())
-            .find(|&k| ops[k] == "label")
-            .expect("a later label");
-        let tail = &ops[last + 1..next];
+        let ret = (last + 1..ops.len())
+            .find(|&k| ops[k] == "ret")
+            .expect("a later ret");
+        let tail: Vec<&str> = ops[last + 1..=ret]
+            .iter()
+            .copied()
+            .filter(|op| *op != "label")
+            .collect();
         assert_eq!(tail.last(), Some(&"ret"), "{target}: last return {tail:?}");
         assert!(!tail.contains(&"b"), "{target}: last return {tail:?}");
-        let (_, _, tests) = exits(fib);
+        let tests: Vec<&str> = instructions
+            .iter()
+            .filter(|i| failure(i))
+            .filter_map(|i| field(i, "target"))
+            .collect();
         assert_eq!(
-            tests, 2,
-            "{target}: both calls' failure tests branch to the shared exit"
+            tests.len(),
+            2,
+            "{target}: both calls' failure tests branch out of line"
         );
+        for target_label in tests {
+            // A `shared_exit_` target is the shared tail itself; a
+            // `cold_exit_` stub reaches it by a `b` or by falling into its label.
+            let start = label_at(target_label).expect("the failure test's label");
+            let reaches_shared = instructions[start + 1..]
+                .iter()
+                .find(|i| matches!(field(i, "op"), Some("b") | Some("label")))
+                .and_then(|i| field(i, "target").or_else(|| field(i, "name")))
+                .is_some_and(|t| t.starts_with("shared_exit_"));
+            assert!(
+                target_label.starts_with("shared_exit_") || reaches_shared,
+                "{target}: {target_label} reaches the shared exit"
+            );
+        }
     }
     let _ = std::fs::remove_dir_all(&project);
 }
