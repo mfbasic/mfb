@@ -266,7 +266,11 @@ reconstructing the compiler boundary or mistaking the report for shipped support
 Check: `cat planning/research/plan-170-open-template-packages.md` → recommendation
 names a direction, evidence, risks and next experiments; no implementation is
 claimed complete (guess: 5 minutes, local documentation review).
-Commit: —
+Acceptance met: Recommendation names C2, the evidence (rows 2/4/7, R1/R3), the risks
+R1–R8 and experiments E1–E6. The header and Status say nothing is implemented. Final
+gate: `git diff --check main` is clean, and `git diff --name-only main` lists only the
+report, this plan and the bug-1492/1493 docs plus their `bugs/status.md` rows.
+Commit: a70c203672
 
 ## Validation Plan
 
