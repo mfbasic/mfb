@@ -1,5 +1,10 @@
 # bug-1660: the http client returns a truncated response as complete — a body shorter than its Content-Length, a reset mid-body, or a head with no blank line all come back `ok = TRUE`
 
+> **Cause (coordinator, phase 25).** Rule: RFC 9112 §8 (an incomplete response is not complete), applied by the client's ONE completion predicate `__http_frameComplete`; spec `stdlib http` "Response Parsing"/"Body Decoding" (bug-858 close-delimited, bug-986 bodyless, bug-1308 closed-before-answer is `ErrConnectionClosed`).
+> Place: `src/codegen/builtins/http/func_done.rs:__http_done` / `__http_finish`: a closed stream counts as done whatever `__http_frameComplete` says, and `__http_parseResponse`/`__http_decodeBody` then accept the short frame.
+> Fix: when the stream is closed and the frame is not complete and the response is not close-delimited (`__http_framingLength = -2` with a terminated head), `__http_finish` raises `ErrConnectionClosed` (doc's recommendation; one code for body and head). A reset (`__http_readNet`) reaches the same check.
+> Deletes: no second copy of the framing rule; the decode path's silent acceptance of `cl > len(bodyRaw)` goes.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

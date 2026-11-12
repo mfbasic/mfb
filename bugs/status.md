@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-39)
+## Phases (bug-staging-44)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -114,7 +114,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   907, 908. Stopped: 937 (two more clean Unknowns, bug-2000 and bug-2001; the full fix moves 331 build.logs; owner
   ruling), 1080 (the default is ~10 KB of ~17 KB a statement; the literal form alone is 6-8 KB; owner ruling).
   Filed: 2000, 2001, 2002, 2010, 2011.
-* Later phases: the rest of MED, then LOW, in table order.
+* **Phase 25 (bug-staging-44, list fixed 2026-11-12):** HIGH in table order. A: 1583, 1960, 1540, 1545, 1720
+  (a trapped discard closes like a plain one; ownership per declaration; stores by register class; one type identity
+  for the template binder; fmod propagates non-finite). B: 1660, 1620, 1621, 1625, 1568 (an incomplete frame raises;
+  no signal to a reaped pid; spawn setup failures raise; reads drain pending writes; INCLUDES of an imported union).
+  Nothing else joins it. Agent numbers: A 2020-2029, B 2030-2039.
+* Later phases: the rest of HIGH (1560, 1584, ...), then MED, then LOW, in table order.
 
 ## Resources and STATE
 

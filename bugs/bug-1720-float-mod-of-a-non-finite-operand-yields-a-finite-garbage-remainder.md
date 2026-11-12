@@ -1,5 +1,10 @@
 # bug-1720: `Float MOD` with a non-finite dividend or divisor yields a finite garbage remainder instead of the NaN the observation boundary must trap
 
+> **Cause (coordinator, phase 25).** Rule: `mfb man types numeric` "Float rules" (plan-17): a non-finite intermediate travels to the next observation boundary, so an operator must PROPAGATE inf/NaN (IEEE), never launder it; `fmod(±inf|NaN, y)` and `fmod(x, NaN)` are NaN.
+> Place: `src/codegen/builtins/math/gen_fmod.rs:emit_float_fmod`, the musl port with its non-finite prologue (`uy<<1 == 0 || isnan(y) || ex == 0x7ff -> (x*y)/(x*y)`) deleted on the false premise "MFBASIC has no inf/NaN Float values".
+> Fix: restore the prologue's `isnan(y)` and `ex == 0x7ff` arms (the `y == 0` arm stays where `binary_emit.rs:emit_float_binary`'s `Mod` pre-check already raises), and correct both stale comments (the kernel's and the call site's "result is always finite" claim, which now holds only for finite inputs). `x MOD inf = x` stays.
+> Deletes: the false comments; no per-call-site special case.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

@@ -1,5 +1,10 @@
 # bug-1960: a `RES` binding that shares its name with a sibling-scope `RES` that floats into a collection is not closed at its own scope (or the build fails with "floats to 'x', which has no owned-list")
 
+> **Cause (coordinator, phase 25).** Rule: `mfb spec language bindings-and-scope` (sibling blocks may reuse a name; each block's bindings are its own) with §15.6 (a binding's resource floats to a collection's scope only if THAT binding is put in it): ownership is a property of a declaration, not of a name.
+> Place: `src/ir/resource_escape.rs` (`Analyzer.res_names`/`decl_depth`/`decl_order`, `FunctionEscape.owners`, all keyed by name; the routing pass `owners.insert(resource.clone(), ResOwner::Float(..))`), consumed by name at each `RES` bind in lowering/verify/optimizer (`resource_owners` on `ir/types.rs`).
+> Fix: decide and look up the owner per declaration (a declaration identity both the analysis and every consumer share), so a sibling `RES f` that is never put in a collection is `Local`. Name-keyed `or_insert` "first declaration wins" lookups go.
+> Not this bug: bug-1781 (`ir/verify/ops.rs` decides "declared RES" by name in `current_owners`) is the same class in a different place; it stays in its own row.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

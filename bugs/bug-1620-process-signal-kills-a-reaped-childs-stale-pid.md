@@ -1,5 +1,9 @@
 # bug-1620: `process::signal` on a child that `waitFor` already reaped still calls `kill(pid)` — a recycled pid gets the signal
 
+> **Cause (coordinator, phase 25).** Rule: a reaped child's pid is no longer the handle's (`PROC_REAPED`, set by `waitFor`/`isRunning`); nothing may signal it. `process.__drop` already obeys it.
+> Place: `src/codegen/builtins/process/func_signal.rs:lower_process_signal_helper_posix` (reads only `RESOURCE_OFFSET_CLOSED`, then `kill(RESOURCE_OFFSET_HANDLE, signo)`).
+> Fix: branch past the `kill` when `PROC_REAPED != 0`, the same test `gen_unix/mod.rs:lower_process_drop_helper` makes (share the test if it is a few instructions both emit); signal on a reaped child is a successful no-op. Windows unchanged.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

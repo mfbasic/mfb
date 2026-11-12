@@ -1,5 +1,10 @@
 # bug-1583: a resource produced by a bare expression statement under an inline `TRAP` is never closed (also every `expectTrap`/`expectNTrap` on a producer)
 
+> **Cause (coordinator, phase 25).** Rule: spec §15 "The owner of a resource": a statement that discards a producer's result owns it and closes it at its end, and "an inline `TRAP` over a call ... adopts them exactly as the plain call does".
+> Place: `src/ir/lower/inline_trap.rs:lower_inline_trap`, `InlineTrapTarget::Discard`: its Ok arm delivers the success value to nothing (`slot = None`, `root_then` empty), so it never reaches the discarding statement's close, `statement_dispatch.rs` `NirOp::Eval` -> `emit_close_discarded_value` (bug-755/805).
+> Fix: the Discard Ok arm discards the success value through that same Eval close (one discard path for plain and trapped statements; `expectTrap`/`expectNTrap` follow for free, they desugar to this shape). Only a success type that can carry resources needs the op, so no other golden moves.
+> Deletes: nothing special-cased exists yet; do NOT add a trapped-statement close of its own.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

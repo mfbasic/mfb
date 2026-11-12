@@ -1,5 +1,9 @@
 # bug-1625: a read on a buffered `"rw"` File does not drain pending output first — the read returns stale bytes and the held write later lands at the wrong offset
 
+> **Cause (coordinator, phase 25).** Rule: a buffered handle's pending output belongs at the position it was written for; any operation that uses the OS position first drains it (the rule `fs::seek` already states and follows via `_mfb_rt_fs_file_drain`).
+> Place: the OS-position readers in `src/codegen/builtins/fs/gen_read_write/` (`line.rs:lower_fs_read_line_helper`, `mod.rs:lower_fs_read_all_helper`/`lower_fs_read_all_bytes_helper`, `position.rs:lower_fs_read_bytes_at_helper`/`lower_fs_eof_helper`) never consult the write buffer; only `lower_fs_seek_helper` drains.
+> Fix: one "settle pending output" emitter (lifted from `lower_fs_seek_helper`'s drain: no-op when unbuffered/empty, `ErrWriteFailed` on failure) called by seek and by every OS-position reader; seek's inline copy is replaced by it. `fs::size` keeps its documented behavior (doc non-goal).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

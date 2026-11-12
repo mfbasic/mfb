@@ -1,5 +1,10 @@
 # bug-1540: `collections::replace` on a `List OF Float` with a non-constant `old` or `new` fails the build with an internal encoder error
 
+> **Cause (coordinator, phase 25).** Rule: a value is stored by its register class: `store_value_at` (`builder_numeric/binary_emit.rs`) stores a d-native Float with `store_double` and everything else with `store_u64` (plan-01 float-dnative; bug-1106 made the encoder enforce it).
+> Place: `src/codegen/string/repr/builder_strings/replace.rs:lower_replace_out` (List branch, the `old`/`new` spills) and `src/codegen/collection/assign/builder_inplace_rewrite.rs:try_inplace_replace_assign` (same spills): they store an operand's location with `abi::store_u64` directly.
+> Fix: spill through `store_value_at`, as `func_contains.rs:lower_contains` does. Then sweep every `abi::store_u64(&<operand>.location, ...)` of an element-typed operand under `src/codegen/collection/**` and `builder_strings/**` (36 hits for `store_u64\(\s*&\w+\.location` under src/codegen) and route any that can hold a Float through the same helper; GP-only ones stay.
+> Deletes: nothing; the encoder check (bug-1106) stays as is.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

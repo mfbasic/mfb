@@ -1,5 +1,10 @@
 # bug-1621: `process::spawn` with a `cwd` it cannot enter runs the child anyway, in the parent's directory; env names `setenv` refuses are dropped silently
 
+> **Cause (coordinator, phase 25).** Rule: `process::spawn` reports a child it could not set up as `ErrSpawnFailed` through the self-pipe (the existing exec-failure path), and refuses invalid arguments with `ErrInvalidArgument` before acting.
+> Place: `src/codegen/builtins/process/gen_unix/spawn.rs:emit_spawn_tail` (child: `chdir` result ignored, "best-effort" comment) and `emit_child_apply_env` (each `setenv` result ignored); no parent-side key validation.
+> Fix: a failing `chdir` takes the exec-failure path (errno to the self-pipe, `_exit`); env keys that are empty or contain `=` raise `ErrInvalidArgument` in the parent before fork (one validation shared by Unix and Windows). An empty `cwd` still inherits.
+> Deletes: the "best-effort" comment and the discarded results.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

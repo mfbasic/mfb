@@ -1,5 +1,9 @@
 # bug-1568: `UNION Extra INCLUDES pkg::Shape` is unusable for the included members — bare `Circle` is `SYMBOL_UNKNOWN_TYPE`, a qualified `CASE pkg::Circle(c)` arm binds `c` as `Unknown`, and matching such a value at run time segfaults / raises "Allocation failed"
 
+> **Cause (coordinator, phase 25, measured).** Rule: `mfb spec language types` §4.3: "Included members are reintroduced as members of the new union for construction and matching" (bare in the including file, qualified too; the spec example settles the Open Decision: bare stays).
+> Place: `src/ir/lower/mod.rs` (type index `new`): `expanded_union_variants` resolves each `INCLUDES` through `union_decls`, built from the project's OWN HIR only; imported unions are folded into `variant_unions` afterwards, so `shapes.Shape`'s members never become `Extra`'s. Measured (`mfb build --ir`, main 57f6705b0e): `Extra.variants = [Tri]`; `LET ec AS Extra = shapes::Rect[..]` lowers to a bare `constructor` with no `unionWrap` (the `Tri` bind gets one), so the match reads an untagged record as a union: the crash.
+> Fix: one include expansion over local AND imported unions, used by lowering's variant table, the verifier's `verify/types.rs:expanded_union_variant_names` and the resolver's member names (so the bare `Circle` resolves in the including file and `CASE shapes::Circle(c)` binds `c`). Each consumer stops expanding includes on its own.
+
 Last updated: 2026-11-11
 Effort: large (3h–1d)
 Severity: HIGH

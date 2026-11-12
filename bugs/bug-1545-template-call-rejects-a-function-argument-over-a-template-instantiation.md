@@ -1,5 +1,10 @@
 # bug-1545: a template call rejects a function argument whose parameter type is a template instantiation (`Pair OF (…)`, `Box OF T`): `sortBy`/`any`/`groupBy` over `zip` results cannot be written
 
+> **Cause (coordinator, phase 25).** Rule: one type has one identity for the template binder (bug-1022's single binding rule, `monomorph/helpers.rs:bind_template_arguments`): `Box OF Integer` and its instance must compare equal, and diagnostics spell source types (bug-697).
+> Place: `src/monomorph/lower/body.rs`, the call arm: `arg_types` are typed from `lowered_args`, i.e. AFTER `lower_expression`, so a lowered argument (a lambda's or FUNC's parameter type, run through `lower_type` -> `instantiate_type`) reports the concrete instance `Named("Box$Integer")` while a binding read from `context` reports the structural `UserOf(Box,[Integer])`; whichever binds `T` second mismatches. CONFIRM FIRST by dumping `arg_types` for `myAny(bs, big)` and `app(Box[5], big)`.
+> Fix: give the binder ONE representation (type the arguments in source form, or map an instance symbol back to its `UserOf` application before binding), in that one place; `instantiate.rs:report_binding_failure` renders with the bug-697 source-form renderer instead of `actual.name()`.
+> Rejected: special-casing `Pair`/`zip`/collections members or FUNC arguments.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH
