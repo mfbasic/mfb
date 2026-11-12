@@ -187,5 +187,8 @@ fn is_stack_pointer_name(name: &str) -> bool {
     matches!(name, "sp" | "raw_sp")
 }
 
+mod distant;
+pub(crate) use distant::pair_distant_accesses;
+
 #[cfg(test)]
 mod tests;

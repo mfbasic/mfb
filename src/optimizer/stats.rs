@@ -197,6 +197,10 @@ pub(super) static FP_SHUTTLES_FOLDED: AtomicU64 = AtomicU64::new(0);
 /// "Load/store pair formation (ldp/stp)" (post-frame machine row): adjacent
 /// 64-bit accesses merged into one pair by `pair_adjacent_accesses`.
 pub(super) static LOAD_STORE_PAIRS: AtomicU64 = AtomicU64::new(0);
+/// "Aggregate load/store combining" (post-frame machine row, plan-189-F):
+/// 64-bit accesses a short non-aliasing run separates, merged into one pair by
+/// `opt2::pairing::pair_distant_accesses`.
+pub(super) static DISTANT_PAIRS: AtomicU64 = AtomicU64::new(0);
 /// "Shared function exits" (post-frame machine row, plan-171-H): repeated
 /// exit tails turned into a branch to one shared copy by
 /// `opt2::shared_exit::share_exits`.
@@ -427,6 +431,10 @@ pub(crate) fn count_fp_shuttles_folded(fired: u64) {
 
 pub(crate) fn count_load_store_pairs(fired: u64) {
     add(&LOAD_STORE_PAIRS, fired);
+}
+
+pub(crate) fn count_distant_pairs(fired: u64) {
+    add(&DISTANT_PAIRS, fired);
 }
 
 pub(crate) fn count_shared_exits(fired: u64) {
