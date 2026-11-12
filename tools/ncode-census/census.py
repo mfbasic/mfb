@@ -460,6 +460,84 @@ def combine_candidates(instructions, counts):
                     break
 
 
+def low_field(value):
+    """(k, w) when `value` is one run of w ones starting at bit k (w 1-63)."""
+    v = bits64(value)
+    if v is None or v == 0 or v == (1 << 64) - 1:
+        return None
+    k = (v & -v).bit_length() - 1
+    run = v >> k
+    return None if run & (run + 1) else (k, run.bit_length())
+
+
+def bitfield_insert_shapes(instructions, counts):
+    """`bitfield_insert_shape` (plan-189-D): an `orr`/`add`/`eor` (or an
+    `add_shift ..., lsl`) of `and_imm h, D, #~F` and a value with no bit
+    outside the field `F` (`lsl_imm`, `and_imm`+`lsl_imm`, `ubfiz`, `lsr_imm`,
+    `lsr_imm`+`and_imm`, `and_imm` of a low mask, `ubfx`), each operand's
+    definition the last write in the block within 16 instructions. Shape only:
+    no deadness, so it bounds what `opt2::bitinsert` may form."""
+    def last_def(register, before):
+        for q in range(before - 1, max(-1, before - 17), -1):
+            ins = instructions[q]
+            if ins["op"] == "label" or ins["op"] in TERMINATORS or ins["op"] in ("bl", "blr"):
+                return None
+            if ins.get("dst") == register:
+                return q
+        return None
+
+    def field_of(register, before):
+        q = last_def(register, before)
+        if q is None:
+            return None
+        ins = instructions[q]
+        op = ins["op"]
+        if op == "lsl_imm":
+            k = numeric(ins.get("shift")) or 0
+            m = last_def(ins.get("src"), q)
+            if m is not None and instructions[m]["op"] == "and_imm":
+                low = low_field(instructions[m].get("imm"))
+                if low and low[0] == 0:
+                    return k, min(low[1], 64 - k)
+            return (k, 64 - k) if 0 < k < 64 else None
+        if op in ("ubfiz", "ubfx"):
+            lsb, width = numeric(ins.get("lsb")), numeric(ins.get("width"))
+            return (lsb, width) if op == "ubfiz" else (0, width)
+        if op == "lsr_imm":
+            s = numeric(ins.get("shift")) or 0
+            return (0, 64 - s) if 0 < s < 64 else None
+        if op == "and_imm":
+            low = low_field(ins.get("imm"))
+            if not low or low[0]:
+                return None
+            m = last_def(ins.get("src"), q)
+            if m is not None and instructions[m]["op"] == "lsr_imm":
+                return 0, min(low[1], 64 - (numeric(instructions[m].get("shift")) or 0))
+            return low
+        return None
+
+    for j, ins in enumerate(instructions):
+        op = ins["op"]
+        if op in ("orr", "add", "eor"):
+            sides = ((ins.get("lhs"), ins.get("rhs")), (ins.get("rhs"), ins.get("lhs")))
+        elif op == "add_shift" and ins.get("kind") == "lsl":
+            k = numeric(ins.get("shift")) or 0
+            sides = ((ins.get("lhs"), None),)
+        else:
+            continue
+        for hole, value in sides:
+            q = last_def(hole, j)
+            if q is None or instructions[q]["op"] != "and_imm":
+                continue
+            mask = bits64(instructions[q].get("imm"))
+            field = (k, 64 - k) if value is None else field_of(value, j)
+            if mask is None or not field or field[1] <= 0 or sum(field) > 64:
+                continue
+            if (~mask) & ((1 << 64) - 1) == ((1 << field[1]) - 1) << field[0]:
+                counts["bitfield_insert_shape"] += 1
+                break
+
+
 X86_ALU = ("add", "sub", "and", "orr", "eor", "mul")
 I32_MAX = (1 << 31) - 1
 
@@ -769,6 +847,7 @@ def census_function(instructions, arch=None):
     select_shapes(instructions, counts)
     if arch == "aarch64":
         combine_candidates(instructions, counts)
+        bitfield_insert_shapes(instructions, counts)
     if arch == "x86_64":
         x86_candidates(instructions, counts)
     exit_tails(instructions, counts, 3 if arch == "x86_64" else 2)
