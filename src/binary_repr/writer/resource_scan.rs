@@ -95,7 +95,7 @@ pub(in crate::binary_repr) fn value_uses_type(value: &IrValue, is: &dyn Fn(&str)
         IrValue::Call { target, args, .. } | IrValue::CallResult { target, args, .. } => {
             builtins::call_return_type_name(target)
                 .as_deref()
-                .is_some_and(|name| is(name))
+                .is_some_and(is)
                 || args.iter().any(|arg| value_uses_type(arg, is))
         }
         IrValue::UnionWrap { value, .. }
