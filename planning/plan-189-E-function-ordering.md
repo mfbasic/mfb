@@ -220,8 +220,13 @@ Commit: c0703672b2, a8e8e55a3b, 5107a23749 (Correction 1)
 - [x] Interleaved A/B on the `-O2` language benchmark, min of mins; every row
       > 10 % slower explained by placement (padding methodology,
       plan-188-C Correction 6) or fixed.
-- [ ] Runtime: Linux boxes 2226 (aarch64), 2232 (riscv64), 2227 (x86-64) with
-      `scripts/linux-runtime-proof.sh` at `-O2`; Windows 206 at `-O2`.
+- [x] Runtime: Linux boxes 2226 (aarch64), 2232 (riscv64), 2227 (x86-64) with
+      `scripts/linux-runtime-proof.sh` at `-O2` (a wrapper adding `-O2` to
+      every `build`, `/tmp/p189e/mfb-new2-O2`; failures re-run with the base
+      compiler's, `/tmp/p189e/mfb-base-O2`). Correction 4.
+- [ ] Runtime: Windows 206 at `-O2`. **BLOCKED (2026-11-11):** 192.168.1.206
+      does not answer (`ssh` port 22 times out, `ping` 100 % loss, five tries
+      over the session). Offline Win64 check done instead (Correction 4).
 
 Acceptance: every program's output equal at `-O2` base vs new; size equal.
 Measured: census at `-O2` (`KEEP=… tools/ncode-census/ncode-census.sh <mfb>
@@ -233,23 +238,35 @@ normalized, Correction 1), 16,295 functions at a new index, 0 dumps in
 unchanged order; locality (`python3 -I /tmp/p189e/loc.py keep-base-O2
 keep-new-O2`, §4.2's weights) within 4 KiB 0.670 → 0.796, 16 KiB 0.812 → 0.863,
 64 KiB 0.847 → 0.895. Language benchmark at `-O2`: `size -m` `__text`
-9,281,220 → 9,281,220, file 10,206,892 → 10,206,892, all 516 checksums equal;
-brogue 1,623,072 → 1,623,072, life 236,304 → 236,304, hangman 125,716 → 125,716
-(`size -m build/*.out`, scratch copies, `-O2`)
-(`cmp` of `--run 1` stderr); A/B in Correction 2.
-Commit:
+9,281,220 → 9,281,220, file 10,206,892 → 10,206,892, all 516 checksums equal
+(`cmp` of `--run 1` stderr); brogue 1,623,072 → 1,623,072, life 236,304 →
+236,304, hangman 125,716 → 125,716 (`size -m build/*.out`, scratch copies,
+`-O2`); A/B in Correction 2; runtime in Correction 4.
+Commit: (measurement only; recorded in 02b20919e5 and this plan's last commit)
 
 ### Phase 3 — docs and gates
 
-- [ ] `planning/optimizations.md` row → `Y` with measured numbers; the top count
+- [x] `planning/optimizations.md` row → `Y` with measured numbers; the top count
       sentence and its awk command.
-- [ ] `mfb spec architecture native`: the function-order paragraph after ICF.
-- [ ] `.ai/codegen-invariants.md`: a function must end in an unconditional
+- [x] `mfb spec architecture native`: the function-order paragraph after ICF.
+- [x] `.ai/codegen-invariants.md`: a function must end in an unconditional
       terminator; no function may fall into the next.
-- [ ] Gates: `scripts/test-fast.sh`, `cargo test --release --bin mfb`, targeted
+- [x] Gates: `scripts/test-fast.sh`, `cargo test --release --bin mfb`, targeted
       tests, `artifact-gate.sh … all` 0 diffs, `test-accept.sh`.
 
-Commit:
+Measured (release `mfb` of HEAD): `bash scripts/test-fast.sh` → `test-fast: ok`
+(fmt, check, build, skips, tests; a first run failed `fmt` on one test file,
+fixed in 84d87e8a21); `cargo test --release --bin mfb` → 6,654 passed, 0
+failed, 5 ignored; `cargo test --release --test rt_function_order` → 2 passed;
+`--test cli_build_determinism` → 3 passed; `bash scripts/artifact-gate.sh
+target/release/mfb all` → `1804 tests, 2035 build(s), 2544 golden(s) checked,
+0 diff(s)` with no golden regenerated (§4.5: no golden is built at `-O2`; the
+package fix moved none); `bash scripts/test-accept.sh target/release/mfb
+/tmp/p189e/accept` → `acceptance tests passed (1840 test(s) ran)`, the 18
+byte-compared golden `.mfp` files among them; `mfb spec architecture native |
+grep -c '[['` → 0; `COLUMNS=400 mfb man optimizations | grep -c 'Code layout /
+block placement'` → 1.
+Commit: 85799ec59f, 02b20919e5, 84d87e8a21
 
 ## Open Decisions
 
@@ -313,3 +330,23 @@ Commit:
    share: `-O2 --debug` keeps the `-O1` (lowering) order, `-O2` does not, and the
    cold error constructor follows `main`. Code-size equality is shown by the
    census instead (both compilers at `-O2`, Phase 2).
+4. **(2026-11-11) Runtime, all at `-O2`.** linux-aarch64 glibc (2226, full):
+   954 passed, 5 failed, 1 not run — `tls-poll-list-rt`, `libsnd-read-samples-rt`,
+   `libsnd-load-sound-rt`, `func_net_ping_valid`, `func_net_ping_range_invalid`
+   fail and `libsnd-open-file-info-rt` does not build with the base compiler
+   at `-O2` too (`FILTER=` re-runs): verdicts identical. linux-riscv64 glibc
+   (2232, full): 956 passed, 3 failed, 1 not run — `tls-poll-list-rt` and
+   `tls-poll-rt` fail and the libsnd fixture does not build with the base
+   compiler too; `thread-receive-print` failed once with `7-705-0008`
+   ("Operation did not complete before its deadline", a `thread::receive`
+   under the 4-way concurrent run) and passes 3 of 3 runs alone with the new
+   compiler. linux-x86_64 musl (2227, QEMU-emulated, filtered):
+   `rt-behavior/functions` 38 passed, `control-flow` 44 passed,
+   `rt-error/arithmetic` 15 passed, 0 failed. Windows: box 206 unreachable
+   (Phase 2). Offline instead, `-O2` `windows-x86_64` builds of the
+   `rt_function_order` program and brogue by both compilers
+   (`python3 -I /tmp/p189e/pdata.py`): `.pdata` 33 and 154 records, sorted,
+   disjoint, inside `.text`, every UNWIND_INFO version 1, under both; the
+   (function length, unwind codes) multiset identical and its order changed —
+   every function took its unwind record with it. Win64 execution remains
+   unproven on hardware.
