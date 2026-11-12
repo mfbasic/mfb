@@ -52,10 +52,10 @@ use crate::codegen::engine::regalloc::analysis::{
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
 
-use super::branches::bits;
 use super::gvn::canonical;
 use super::lvn::KeyPart;
 use super::plans::ssa::{self, ValueDef, ValueId, Var};
+use crate::arch::encode_operand::immediate_bits as bits;
 
 /// One basic induction variable of a loop header.
 struct Induction {

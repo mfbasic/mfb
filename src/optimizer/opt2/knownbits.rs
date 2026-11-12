@@ -69,7 +69,7 @@ pub(crate) fn simplify(instructions: &mut [CodeInstruction], model: &dyn Registe
                 .map(|v| known[v])
                 .unwrap_or(Known::UNKNOWN),
             Some(RegRef::Phys(_)) => Known::UNKNOWN,
-            None => match super::branches::bits(&operand.rendered()) {
+            None => match crate::arch::encode_operand::immediate_bits(&operand.rendered()) {
                 Some(value) => Known::exact(value),
                 None => Known::UNKNOWN,
             },

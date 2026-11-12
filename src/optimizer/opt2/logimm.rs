@@ -70,19 +70,12 @@ fn immediate_form(op: CodeOp) -> Option<CodeOp> {
 }
 
 /// The 64-bit value a `mov_imm` carrying exactly `dst`/`type`/`value` sets,
-/// in the encoders' immediate grammar (a decimal of either sign, `true`/`false`).
+/// its bits ([`crate::arch::encode_operand::immediate_bits`]).
 fn constant_of(instruction: &CodeInstruction) -> Option<u64> {
     if instruction.op != CodeOp::MovImm || !has_only(instruction, &["dst", "type", "value"]) {
         return None;
     }
-    match instruction.get("value")?.as_str() {
-        "false" => Some(0),
-        "true" => Some(1),
-        text => text
-            .parse::<u64>()
-            .ok()
-            .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64)),
-    }
+    crate::arch::encode_operand::immediate_bits(&instruction.get("value")?)
 }
 
 /// Whether `instruction` carries only fields in `allowed`, so a rewrite drops
