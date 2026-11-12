@@ -228,3 +228,11 @@ major 2, the `no_type_strings` ratchet (a `ParameterType::declared` site, remove
 resource-table-unreadable test (fixed by the separate reader above). Not run: integration test binaries
 that load committed `.mfp` files directly (for example `tests/net/rt_tls_listener_thread_transfer.rs`);
 the full tier is the coordinator's.
+
+## Follow-up (bug-staging-43, agent C): the three `cli_repo_*` reds at f9945411b3
+
+Not a reader of the old layout: every registry reader already shares `mfb_wire::mfpc` (`read_section_table`,
+`MFPC_MAJOR_VERSION` 3), and none reads `FUNCTION_TABLE`. The full suite's reused target dir held a
+`release/mfb-repo` from 2026-10-17, built before MFPC 3, and `tests/common/mod.rs:repo_exe()` skipped the
+build because the file existed; that server refused every v3 container, so each published ABI index read as
+empty. `repo_exe()` now always asks Cargo, like `mfb_exe()` (commit `13c69aa352`). No golden moves.
