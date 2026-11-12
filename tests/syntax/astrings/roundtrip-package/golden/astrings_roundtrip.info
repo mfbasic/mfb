@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: c84448b77acd0ae939feecbf8eaf10bc0d10ed0d9ea165d92c8cb865ed9d2452
-  content hash: 1381fca6a68aa066a86e5e9c0eff595385282fcca37863d0fb5d6a9991fae1b6
-  binary representation length: 910
+  package binary hash: 9680f4ff3816d44fa9f9d1c9800baced194fc0bb38c22cf1939203dad522c81d
+  content hash: b4596ce77846eea7ed64a27ce7dc65894b887f28fcbe2cd5179c044a95b712a4
+  binary representation length: 898
 
 Manifest:
   name: astrings_roundtrip
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 0
   functions: 1
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 1
 
@@ -48,7 +47,7 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:

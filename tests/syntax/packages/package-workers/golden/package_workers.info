@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: e775a330de910f3106491897fee918fc8f50ac5cd44ba30bd7c487cb73fa013a
-  content hash: 0c76844e54ab93295a94cf13d5c04d7a4c2bb15f6fe0b5f8aabd5db39e5cd876
-  binary representation length: 2354
+  package binary hash: 8b4923eee0a836269acc3d7fbdf2e631cbff9013db64ccff23d71ccff1cafd3d
+  content hash: 13e700317f85f97744db143f56fa129cca3bbfb90d5254186d814f1f3d10da1d
+  binary representation length: 2330
 
 Manifest:
   name: package_workers
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 0
   functions: 2
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 7
 
@@ -60,7 +59,7 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:

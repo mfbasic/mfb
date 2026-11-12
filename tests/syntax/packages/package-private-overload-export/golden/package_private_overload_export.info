@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: c34359a5b3d38318b84c6df992172fdabcccab3bdaa63eb6ce27db44159486f9
-  content hash: 7cd5e009684aa245eefeb186b2017b0bacaf88520f4026db9cff36909d185bbf
-  binary representation length: 2951
+  package binary hash: 0d970b26faab0f53cbef970e5ae31cb688a01700c8b5295b046d61e03dc5cdc3
+  content hash: fe856a65ac49110978fb83269af1accc29a4066b9b3707219bc49043346e5fb9
+  binary representation length: 2879
 
 Manifest:
   name: package_private_overload_export
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 0
   functions: 6
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 4
 
@@ -54,7 +53,7 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:

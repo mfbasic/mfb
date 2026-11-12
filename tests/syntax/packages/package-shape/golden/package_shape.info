@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: d395c8fbfb095599c827ea0657f41cb53079264dbad985c642a8660b4a895074
-  content hash: 59c40baeb50da7de2310e3d63b8afce6ae8738f948921af0c6b86b08e02ec43e
-  binary representation length: 3230
+  package binary hash: 23baf37e4315252c6c9f40fd6b731512e3257991b0491d50bb54fe9929cfddb9
+  content hash: 5dc18c7b63cd71c6ba029fa43e22cf75628f8b2f57a6807c5017ec1f170e6595
+  binary representation length: 3206
 
 Manifest:
   name: package_shape
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 0
   functions: 2
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 8
 
@@ -62,7 +61,7 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:

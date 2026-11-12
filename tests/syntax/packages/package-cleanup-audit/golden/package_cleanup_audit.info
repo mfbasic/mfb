@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: bf4f381e0cdb25ab2422202b23aa28709f7593810a13e68f63728f1a03f35f70
-  content hash: a9901e8d10a7ced83677b2c8f9604816654f7edbdeafa66178d7590c108056f5
-  binary representation length: 991
+  package binary hash: 4ca0d1e55c6fa3b10439f1323ec005d07cae16ca3ba4907b9cb2ec12867acdb0
+  content hash: 8c063589c14a5c4f14704f15e2d0f4ffc14b143301d48a8fbd9f10b1741bc5e2
+  binary representation length: 979
 
 Manifest:
   name: package_cleanup_audit
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 1
   functions: 1
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 1
 
@@ -48,8 +47,9 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
-  <none>
+Resource Close Audit:
+  firstLine
+    audit: records secondary close failure
 
 Imports:
   <none>
