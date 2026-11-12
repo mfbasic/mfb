@@ -235,7 +235,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1621   | HIGH     | `process::spawn` with a `cwd` it cannot enter (missing, a file, mode 000) runs the child in the parent's directory with no error; env names `setenv` rejects (`""`, `A=B`) are silently dropped |
 | [ ]  | 1625   | HIGH     | on a buffered `"rw"` File (disk or `openData`), `readLine`/`readAll`/`readAllBytes`/`eof` do not flush pending writes first: the read returns stale bytes and the held write later lands at the wrong offset |
 | [ ]  | 1622   | MED      | `process::spawn`/`shell` cut an argv entry, the shell command, `cwd` or an env value at an embedded NUL (`"echo kept\0; echo dropped"` runs only `echo kept`) instead of raising ErrInvalidArgument |
 | [ ]  | 1624   | MED      | a worker reading stdin hangs forever after `stdinLogCap` (4 MiB) when `main` never reads, because `main`'s automatic stdin subscription never advances |

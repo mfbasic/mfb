@@ -112,6 +112,9 @@ pub(crate) fn emit_child_apply_env(
     map: impl Into<Reg>,
     envreplace: impl Into<Reg>,
     alloc_fail: &str,
+    // bug-1621: where a failing `setenv` goes — the child's setup-failure report
+    // (errno down the self-pipe, ErrSpawnFailed in the parent).
+    setup_fail: &str,
     platform: &dyn CodegenPlatform,
     platform_imports: &HashMap<String, String>,
     instructions: &mut Vec<CodeInstruction>,
@@ -322,6 +325,8 @@ pub(crate) fn emit_child_apply_env(
         relocations,
     )?;
     instructions.extend([
+        abi::compare_immediate(abi::c_return(0), "0"),
+        abi::branch_ne(setup_fail),
         abi::label(&ent_skip),
         abi::add_immediate(&i, &i, 1),
         abi::branch(&ent_loop),
@@ -732,9 +737,14 @@ pub(crate) fn emit_spawn_tail(
         ]);
     }
     // Child-side working directory + environment, applied before execvp (safe in
-    // the single-threaded fork child). A chdir/env failure is best-effort: the
-    // subsequent execvp still runs and any real failure surfaces via the
-    // self-pipe as ErrSpawnFailed.
+    // the single-threaded fork child). A child that cannot be set up is a spawn
+    // that failed (bug-1621): a `chdir` or `setenv` failure takes the exec-failure
+    // report below — its errno down the self-pipe, then `_exit` — so the parent
+    // raises ErrSpawnFailed and no program runs in the wrong directory or with
+    // part of its environment.
+    let child_report = format!("{symbol}_child_report");
+    let setup_fail = format!("{symbol}_child_setup_fail");
+    let has_setup = cwd.is_some() || env.is_some();
     if let Some(cwd) = cwd {
         let skip_chdir = format!("{symbol}_skip_chdir");
         let byte = v.next();
@@ -751,7 +761,11 @@ pub(crate) fn emit_spawn_tail(
             instructions,
             relocations,
         )?;
-        instructions.push(abi::label(&skip_chdir));
+        instructions.extend([
+            abi::compare_immediate(abi::c_return(0), "0"),
+            abi::branch_ne(&setup_fail),
+            abi::label(&skip_chdir),
+        ]);
     }
     if let Some((map, envreplace)) = env {
         emit_child_apply_env(
@@ -760,6 +774,7 @@ pub(crate) fn emit_spawn_tail(
             map,
             envreplace,
             alloc_fail,
+            &setup_fail,
             platform,
             platform_imports,
             instructions,
@@ -838,6 +853,22 @@ pub(crate) fn emit_spawn_tail(
             relocations,
         )?;
         instructions.push(abi::sign_extend_word(&errno, abi::c_return(0)));
+    }
+    if has_setup {
+        instructions.extend([
+            abi::branch(&child_report),
+            // A failed child-side setup step (`chdir`/`setenv`) reports its errno
+            // exactly as a failed exec does.
+            abi::label(&setup_fail),
+        ]);
+        platform.emit_errno(
+            symbol,
+            errno.into(),
+            platform_imports,
+            instructions,
+            relocations,
+        )?;
+        instructions.push(abi::label(&child_report));
     }
     instructions.extend([
         abi::store_u32(&errno, abi::stack_pointer(), ERRBUF),
