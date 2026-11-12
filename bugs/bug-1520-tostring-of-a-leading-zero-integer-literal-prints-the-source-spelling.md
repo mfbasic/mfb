@@ -1,0 +1,168 @@
+# bug-1520: `toString` of an Integer or Byte literal written with leading zeros prints the source spelling (`toString(007)` is `007`)
+
+Last updated: 2026-11-11
+Effort: small (<1h)
+Severity: MED
+Class: Correctness (silent wrong output)
+
+Status: Open
+Regression Test: (proposed) tests/rt-behavior/conversions/tostring-leading-zero-literal-rt — `toString` of `007`, `00012`, `0_7`, `0099 & 00b`, and of a `LET k = 0012` binding, next to `toString(k + 1)` and `toString(0x00FF)` as contrast
+Found by: bug hunt 2026-11-11 (B)
+
+`toString` of an Integer or Byte value that the compiler folds from a decimal literal
+spelled with leading zeros renders the spelling, not the value: `toString(007)` prints
+`007`, `toString(00012)` prints `00012`, `toString(0_7)` prints `07`, `toString(007b)`
+prints `007`, and `len(toString(007))` is `3`. The value itself is right — `toString(v + 1)`
+is `13` for `v = 00012`, `v = 12` is `TRUE` — only the folded text is wrong. It is silent: no
+diagnostic, no error, the program prints a number no reader would parse back as the same
+spelling. A hex, octal or binary literal is immune (`toString(0x00FF)` is `255`), and so is
+any run-time value (`toString(k + 0)` is `12`).
+
+**The single correct behavior a fix produces:** `toString` of an Integer or Byte constant
+renders its canonical decimal value, exactly as the run-time formatter does — `toString(007)`
+is `7`, `toString(00012)` is `12`, `toString(0_7b)` is `7`.
+
+References:
+
+- `mfb man general toString` — "An Integer renders exactly."
+- `mfb spec language lexical-structure` §2.1 — a radix literal "is canonicalized to decimal";
+  nothing grants a decimal literal's leading zeros any meaning.
+- bugs/completed/bug-358-const-folded-tostring-float-ignores-default-precision.md — the
+  sibling fold bug for `Float`, which routed the fold through the runtime formatter.
+
+## Failing Reproduction
+
+mfb at HEAD 1c9ad0cfab (`/tmp/bughunt-target/release/mfb build -q .`, macOS aarch64):
+
+```
+IMPORT io
+
+FUNC main() AS Nothing
+  LET v AS Integer = 00012
+  io::print(toString(v))
+  io::print(toString(v + 1))
+  io::print(toString(007))
+  io::print(toString(0_7))
+  io::print(toString(007b))
+  io::print(toString(len(toString(007))))
+  io::print(toString(0099) & toString(00b))
+  io::print(toString(0x00FF) & " " & toString(0o007) & " " & toString(0b0001))
+END FUNC
+```
+
+- Observed:
+  ```
+  00012
+  13
+  007
+  07
+  007
+  3
+  009900
+  255 7 1
+  ```
+- Expected: `12`, `13`, `7`, `7`, `7`, `1`, `990`, `255 7 1`.
+
+Contrast cases that work: `toString(v + 1)`, `toString(v = 12)` (`TRUE`), `toFloat(0012)`
+(`12.00`), `toFixed(007)` / `toMoney(007)` (`7.00`), every radix literal, and
+`LET x AS Float = 0012.50` (`12.50` — the Float fold goes through
+`numeric::default_to_string_text`, bug-358).
+
+## Root Cause
+
+Two layers agree to pass the spelling through:
+
+1. `src/lexer/literals.rs:lex_number` / `scan_base_digits` push every decimal digit of the
+   literal verbatim into the token text (stripping only `_`), so the token for `00012` is
+   `"00012"`. Only `lex_radix_number` decodes to canonical decimal.
+2. The two `toString` constant folds —
+   `src/target/shared/nir/constfold.rs:native_primitive_text` and
+   `src/codegen/memory/value/builder_value_semantics/static_eval.rs:static_primitive_text` —
+   return `Some(value.clone())` for a `NirValue::Const` of type `Integer` or `Byte`. The
+   `Float`/`Fixed` arm next to them was already fixed by bug-358 to render through
+   `numeric::default_to_string_text`; the Integer/Byte arm trusts the text.
+
+The run-time formatter never sees the text (it formats the i64), so every non-constant path
+is right.
+
+## Goal
+
+- `toString(<Integer or Byte constant>)` folds to the canonical decimal rendering of the
+  constant's value (`i64::to_string` of the parsed value), never to the literal's spelling.
+
+### Non-goals (must NOT change)
+
+- Literal typing and range checks; `0_7` and `007` stay valid literals.
+- Radix-literal canonicalization (already correct).
+- Do not "fix" by making leading zeros a lex error — the spec allows them.
+
+## Blast Radius
+
+Found by `grep -rn 'ParameterType::Integer | ParameterType::Byte | ParameterType::String' src`:
+
+- `src/target/shared/nir/constfold.rs:native_primitive_text` — fixed by this bug.
+- `src/codegen/memory/value/builder_value_semantics/static_eval.rs:static_primitive_text` —
+  fixed by this bug (same arm).
+- `IrValue::Const` text consumers that *parse* the value (`parse::<i64>()`, the immediate
+  encoders, `check_const_literal`) — unaffected, `"007".parse::<i64>()` is `7` (measured:
+  `v + 1` is `13`).
+- Possible latent sibling: any other fold that copies an Integer `Const`'s text into a string
+  (`json::stringify` of a folded Integer, `.mfp` constant pool rendering) — not observed to
+  fail; audit in Phase 1 by grepping for `value.clone()` on `Const` values of numeric type.
+
+## Fix Design
+
+Canonicalize once at the source so no consumer can see the spelling: in
+`lex_number`'s decimal path, strip leading zeros from the integer part (keep a single `0`),
+mirroring what `lex_radix_number` already does. Alternatively (or additionally, belt and
+braces) have the two `*_primitive_text` folds parse the Integer/Byte text and re-render it.
+The lexer fix is preferred because it also protects every unknown consumer; the fold fix
+alone leaves the `.mfp`/JSON question open.
+
+Rejected: leaving the text and documenting it — the man page says an Integer renders exactly.
+
+## Phases
+
+### Phase 1 — failing test + audit (no behavior change)
+
+- [ ] Add the rt-behavior fixture above; confirm it prints `007`.
+- [ ] Audit every consumer of an Integer/Byte `Const`'s text that emits text rather than
+      parsing it; record verdicts here.
+
+Acceptance: the fixture fails on `007`; the audit list is complete.
+Commit: —
+
+### Phase 2 — the fix
+
+- [ ] Canonicalize the decimal integer part in `lex_number` (and/or render through a parsed
+      value in both `*_primitive_text` folds).
+
+Acceptance: the fixture prints `12 / 13 / 7 / 7 / 7 / 1 / 990 / 255 7 1`; `cargo test lexer`
+and the literal goldens are unchanged except where a golden recorded a leading-zero spelling.
+Commit: —
+
+### Phase 3 — regenerate expected outputs + full validation
+
+- [ ] Run `scripts/artifact-gate.sh <mfb> all` and `scripts/test-accept.sh`; any `.ast`/`.ir`
+      golden that changes must change only in a literal's recorded text.
+
+Acceptance: gates green; deltas are exactly the canonicalized literal text.
+Commit: —
+
+## Validation Plan
+
+- Regression test(s): the rt-behavior fixture above.
+- Runtime proof: the reproduction prints canonical values.
+- Doc sync: none expected — the man page already states the contract.
+- Landing gate: `cargo test --test rt_behavior`, the lexer unit tests, artifact gate for
+  `tests/syntax/types`.
+- Full tier: the scheduled background run.
+
+## Open Decisions
+
+- Lexer canonicalization vs fold-side re-rendering — recommended both, lexer first. (§Fix Design)
+
+## Summary
+
+Risk is in the golden regeneration if `.ast` goldens record literal spellings; the fix itself
+is a one-line canonicalization. Run-time arithmetic is untouched.

@@ -1,0 +1,136 @@
+# bug-1803: in a spawned thread `app::getMode()` reports `Console` whatever the program's mode is, so every `canvas::` call there raises `ErrWrongMode`
+
+Last updated: 2026-11-11
+Effort: medium (1h–2h)
+Severity: MED
+Class: Correctness
+
+Status: Open
+Regression Test: (proposed) tests/canvas/rt_canvas_graphics_thread.rs case `a_worker_thread_sees_the_programs_mode` (headless `--app`, prints the worker's `getMode`)
+Found by: bug hunt 2026-11-11 (P)
+
+The presentation mode is one word in the per-arena state region (`mfb spec app
+presentation-mode`, "Per-arena mode state"). The program entry seeds it to `None` when the
+program references `app::setMode`; a thread started with `thread::start` gets a fresh,
+**zeroed** child block (`lower_thread_start_helper`), and zero is `Console`. So inside any
+worker thread `app::getMode()` answers `Console` — even when the program never was in
+`Console` (it starts in `None` and moved to `Canvas`), and even though the window is
+showing a canvas. Consequences a program can see:
+
+- every Canvas-gated call from the worker (`canvas::present`, `createImage`, `loadImage`,
+  `setGroup`, `waitFrame`, `pollMouse`, …) raises `ErrWrongMode` although the program is
+  in `app::Mode.Canvas`;
+- conversely the worker passes the `term::` mode gate (`Console`) while the window is a
+  canvas (guess for what follows: headless `term::on()` from the worker raised
+  `ErrUnsupported`, not `ErrWrongMode`, so the `Console` gate was indeed passed; the windowed
+  outcome was not run).
+
+`mfb man app getMode`: "app::getMode returns the program's current presentation mode … The
+mode reported is the value most recently written by app::setMode, or — if the program has
+never called app::setMode — the statically decided initial mode … app::Mode.None for a
+program that references it anywhere." The worker's answer is neither. The spec says the
+word is "per-execution-context", but defines no rule that makes a fresh thread `Console`
+in a program whose static initial mode is `None`.
+
+**Correct behavior (recommended):** a thread observes the program's mode — what the
+window actually is — so `getMode` in a worker of a Canvas program answers `Canvas`, and
+the gated calls behave as they do on the program's thread. If per-thread modes are
+intended, the minimum is that a new thread starts at the mode its parent had at
+`thread::start` (or the static initial mode) and that `mfb man app`/`mfb man thread` say so.
+
+References:
+
+- `mfb man app getMode`; `mfb man app` (Description: "A running program reads its mode with app::getMode")
+- `mfb spec app presentation-mode` ("Per-arena mode state", "The static initial mode")
+- `.ai/canvas-threading.md` §2 (the presentation-mode word is `x19`-relative, thread-local)
+
+## Failing Reproduction
+
+mfb at HEAD 41f8ed5e24, macOS aarch64, `mfb build -app .`, run with `MFB_HEADLESS=1`
+(project `/tmp/bughunt/gfx/repro/1803`):
+
+```
+IMPORT app
+IMPORT canvas
+IMPORT errorCode
+IMPORT io
+IMPORT thread
+
+ISOLATED FUNC worker(w AS ThreadWorker OF Integer TO Integer, x AS Integer) AS Integer
+  io::print("worker mode=" & toString(app::getMode()))
+  canvas::present([])
+  io::print("worker present ok")
+  RETURN 1
+  TRAP(e)
+    io::print("worker present wrongMode=" & toString(e.code = errorCode::ErrWrongMode))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC main() AS Nothing
+  app::setMode(app::Mode.Canvas)
+  io::print("main mode=" & toString(app::getMode()))
+  RES t = thread::start(worker, 0)
+  io::print("result " & toString(thread::waitFor(t)))
+END FUNC
+```
+
+- Observed:
+  ```
+  main mode=Canvas
+  worker mode=Console
+  worker present wrongMode=TRUE
+  result 0
+  ```
+- Expected: `worker mode=Canvas`, `worker present ok`, `result 1`.
+
+With `app::setMode(app::Mode.None)` in `main` instead: `main mode=None`, `worker mode=Console`
+— the worker does not even get the static initial mode (`None`) the man page promises.
+
+## Root Cause
+
+- `src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper` allocates and
+  zeroes the child arena-state block; the presentation-mode slot is inside it, so it reads
+  `0` = `Console`.
+- `src/codegen/engine/function/entry/mod.rs:lower_program_entry` (`seed_presentation_mode_offset`,
+  "plan-62-B §3.3: seed the per-arena presentation-mode word to `None`") seeds only the
+  program entry's own block.
+- `app::getMode`/`setMode` and every `ModeRequirement` gate
+  (`src/codegen/app/hook/app.rs:ModeRequirement`) read the calling thread's word.
+
+## Goal
+
+- The reproduction prints `worker mode=Canvas` and `worker present ok`.
+- A worker started while the program is in `None` reads `None`.
+
+### Non-goals (must NOT change)
+
+- The cost of `getMode` on the program thread (a single load).
+- Byte identity of a program that never references `app::` (no slot reserved).
+
+## Blast Radius
+
+- Every Canvas-gated canvas call and every Console-gated `term::`/`io::` reader, when
+  called from a spawned thread.
+- `app::setMode` from a worker reconciles the shared window but updates only the worker's
+  word, so the program thread's gate then disagrees with the window (guess from the
+  per-thread storage; not run).
+
+## Fix Design
+
+Option A (recommended): move the mode word to process-global storage (as the canvas scene
+moved, `.ai/canvas-threading.md` §2), with the existing reconcile seam as its only writer.
+Option B: copy the parent's word into the child block in `lower_thread_start_helper`
+(cheap, but a later `setMode` on either side diverges again). Decide which semantics the
+man page states, then pin them with the regression test.
+
+## Validation Plan
+
+- Regression test: the proposed headless case (prints the worker's mode and the present outcome).
+- Doc sync: `mfb man app` / `mfb spec app presentation-mode` "Per-arena mode state" to
+  state the cross-thread rule.
+
+## Summary
+
+A design gap rather than a typo: the mode word inherited the per-thread storage of
+`term::` state, and a spawned thread's zero happens to mean `Console`.
