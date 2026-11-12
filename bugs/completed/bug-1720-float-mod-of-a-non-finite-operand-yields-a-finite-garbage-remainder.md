@@ -5,13 +5,13 @@
 > Fix: restore the prologue's `isnan(y)` and `ex == 0x7ff` arms (the `y == 0` arm stays where `binary_emit.rs:emit_float_binary`'s `Mod` pre-check already raises), and correct both stale comments (the kernel's and the call site's "result is always finite" claim, which now holds only for finite inputs). `x MOD inf = x` stays.
 > Deletes: the false comments; no per-call-site special case.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (silent wrong result; the "no observable Float is non-finite" guarantee is bypassed)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/arithmetic/float-mod-non-finite-operand-rt — `(67.0 / z) MOD 10.0`, `(0.0 / z) MOD 10.0`, `67.0 MOD (0.0 / z)` and `(1.0e308 * 10.0) MOD 7.0` with `z = 0.0` from a call, each under an inline `TRAP` printing `e.code`, plus one untrapped binding
+Status: Fixed (bug-staging-44, phase 25)
+Regression Test: tests/rt-behavior/arithmetic/float-mod-non-finite-operand-rt — `(67.0 / z) MOD 10.0`, `(0.0 / z) MOD 10.0`, `67.0 MOD (0.0 / z)` and `(1.0e308 * 10.0) MOD 7.0` with `z = 0.0` from a call, each under an inline `TRAP` printing `e.code`, plus one untrapped binding
 
 Found by: bug hunt 2026-11-11 (L)
 
@@ -226,3 +226,27 @@ Commit: —
 
 The risk is entirely in the kernel edit (two extra compares at the top of a bit-exact
 port); the finite path and the boundary model stay untouched.
+
+## Fix
+
+`emit_float_fmod` runs musl's prologue arms again, right after `ex`/`ey` are
+extracted: `ex == 0x7ff` (dividend ±inf or NaN) or `(uy << 1) > 0xffe0…0` (NaN
+divisor) branches to `fmod_ret_nan`, which returns the quiet NaN
+`0x7ff8000000000000`; the boundary then raises `ErrFloatNaN`. The `y == 0` arm stays
+the caller's `ErrFloatDomain` pre-check (a NaN divisor passes it on both encodings:
+`fcmp` unordered sets NE on aarch64, and x86-64 lowers `b.ne` after `ucomisd` as
+`jp target; jne target`, `src/arch/x86_64/select.rs`). `x MOD ±inf` still returns
+`x` through the unchanged magnitude compare. The kernel's doc comment and the call
+site's "result is always finite" comment now state the real invariant.
+`mfb spec language operators` §11 states the propagation.
+
+RED: the base compiler prints `a 6.00 / n -6.00 / b 4.00 / c 67.00 / … / f 2.00`,
+exit 0. GREEN at -O0/-O1/-O2/-O3: `a/n/b/c/h E77050013` then `-1.00`, `d 67.00`,
+`g -67.50`, finite cases unchanged (`7.00 -1.50`), and the untrapped `f` fails with
+`7-705-0013` at `src/main.mfb:50:28`, exit 255.
+
+Goldens expected to move: none measured. The only native-golden fixtures whose
+source contains `MOD` (`integer-div-by-constant`, `indexed-access-forms`,
+`multiply-add-forms`) and every `tests/byte-identity/*` program build `--ncode`
+byte-identical (shasum) with the base and the fixed compiler on macos-aarch64; the
+kernel is arch-neutral GPR code, so the other four targets follow (guess).

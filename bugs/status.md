@@ -188,7 +188,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1720   | HIGH     | `Float MOD` with an inf/NaN dividend or a NaN divisor returns a finite garbage remainder (`(67.0 / 0.0) MOD 10.0` = 6.00) instead of NaN, so ErrFloatNaN is never raised: `gen_fmod.rs:emit_float_fmod` dropped musl's non-finite prologue |
 | [ ]  | 1520   | MED      | `toString` of an Integer/Byte literal with leading zeros prints the source spelling (`toString(007)` is `007`, `toString(0_7b)` is `07`): the `toString` constant folds copy the lexer's un-canonicalized text |
 | [ ]  | 1524   | MED      | `Fixed` multiply rounds toward negative infinity while divide truncates toward zero: `(-0.1F)*0.1F <> -(0.1F*0.1F)` (`emit_fixed_multiply_or_branch` arithmetic-shifts the 128-bit product) |
 
