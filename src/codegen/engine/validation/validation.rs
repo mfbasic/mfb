@@ -604,25 +604,28 @@ impl TypeModel {
         }
 
         // Count owners per bare leaf first, so an ambiguous one can be skipped
-        // rather than resolved arbitrarily by iteration order.
+        // rather than resolved arbitrarily by iteration order. A type declared
+        // under the bare leaf itself (the importer's own `ENUM Kind` beside an
+        // imported `shapes.Kind`) owns it too, as the empty package: the bare
+        // spelling is that type's identity, so no other type is aliased onto it.
+        // Records got away without this (`or_insert` keeps the local entry), but
+        // an enum's table is keyed by `(type, member)`: aliasing added the
+        // imported members to the local enum, two names per ordinal (bug-907
+        // follow-up; before bug-907 `toString` printed the imported name).
         let mut owners: HashMap<ParameterType, HashSet<String>> = HashMap::new();
-        let qualified_keys: Vec<ParameterType> = self
+        let keys: Vec<ParameterType> = self
             .record_fields
             .keys()
             .chain(self.union_names.iter())
             .chain(self.union_variant_fields.keys())
+            .chain(self.enum_members.keys().map(|(type_, _)| type_))
             .cloned()
             .collect();
-        for key in &qualified_keys {
-            if let Some((bare, package)) = bare_of(key) {
-                owners.entry(bare).or_default().insert(package);
-            }
-        }
-        for (type_, member) in self.enum_members.keys().cloned().collect::<Vec<_>>() {
-            let _ = member;
-            if let Some((bare, package)) = bare_of(&type_) {
-                owners.entry(bare).or_default().insert(package);
-            }
+        for key in &keys {
+            match bare_of(key) {
+                Some((bare, package)) => owners.entry(bare).or_default().insert(package),
+                None => owners.entry(key.clone()).or_default().insert(String::new()),
+            };
         }
         let unambiguous =
             |bare: &ParameterType| owners.get(bare).is_some_and(|packages| packages.len() == 1);

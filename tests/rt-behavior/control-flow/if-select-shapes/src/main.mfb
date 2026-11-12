@@ -94,9 +94,9 @@ FUNC byteMax(a AS Byte, b AS Byte) AS Byte
   RETURN m
 END FUNC
 
-' A Boolean arm: `found = TRUE` reaches the row as two instructions
-' (`mov_imm t, TRUE; mov found, t`, constant folding knows only Integer
-' immediates), so it keeps its branch.
+' A Boolean arm: `found = TRUE` lowers to two instructions (`mov_imm t,
+' TRUE; mov found, t`); constant folding reads a Boolean immediate by its
+' bits (bug-1301), so the arm reaches the row as one move and selects.
 FUNC isBelow(x AS Integer, limit AS Integer) AS Boolean
   MUT found AS Boolean = FALSE
   IF x < limit THEN

@@ -375,7 +375,7 @@ Whether a full `scripts/test-accept.sh <exe> <dir>` pass now reaches 0 mismatche
 
 **Known-stale (macOS host):** `{audio,http,json,net,regex,strings}_codegen_cover_rt.macos-aarch64.ncodesum` byte-identity goldens differ from a locally-rebuilt macOS mfb (regen'd on another host/profile). Pre-existing on main; not something a feature branch introduced.
 
-## `mfb_exe()` reuses a stale release binary — FIXED; `repo_exe()` still can
+## `mfb_exe()`/`repo_exe()` reuse a stale release binary — FIXED for both
 
 **This hazard is closed for `mfb_exe()`.** It now runs `cargo build --release --bin mfb`
 unconditionally inside `BUILD_RELEASE_MFB.call_once` and never skips on mere existence —
@@ -384,9 +384,12 @@ produces both false failures and, worse, false passes). Cargo's own up-to-date c
 it a fast no-op when current. Keep the history below: it is why the code looks the way it
 does, and the failure signature recurs elsewhere.
 
-`repo_exe()` in the same file **does** still early-return on existence
-(`if exe.exists() { return; }`), so a stale `mfb-repo` binary remains possible for the
-repository integration tests.
+`repo_exe()` used to early-return on existence (`if exe.exists() { return; }`). It is
+always `release/mfb-repo` (it sits beside `mfb_exe()`), which a debug `cargo test
+--workspace` never rebuilds, so the full suite's reused target dir kept an October
+`mfb-repo` that refused MFPC 3 containers: every published ABI index read as empty and
+three `cli_repo_*` tests failed on a correct tree (bug-856 follow-up). It now asks Cargo
+unconditionally too.
 
 The original hazard, for reference: `mfb_exe()` resolved the **release** binary but built it
 only when absent, so once it existed it was never rebuilt for the life of the target dir —
