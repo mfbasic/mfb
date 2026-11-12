@@ -162,8 +162,10 @@ Commit: 23d7fb871f, 99b9dbd117
 - [x] Box runtime proof, `FILTER=control-flow/match` (both match fixtures and
       two more): `linux-runtime-proof.sh` 2226 linux-aarch64 glibc, 2232
       linux-riscv64 glibc, 2227 linux-x86_64 musl → 4 passed, 0 failed each.
-      Windows 206: **not run** — `ssh test@192.168.1.206` timed out on port 22
-      at every attempt (Correction 5).
+- [ ] Windows 206 run of `match-sparse-switch` / `match-jump-table`: **not run**
+      — `ssh test@192.168.1.206` timed out on port 22 at every attempt
+      (Correction 5). The executables are cross-built (`mfb build -target
+      windows-x86_64`); the run is owed to the parent's batch gate.
 - [x] Benchmark. `benchmark/language` contains no sparse `MATCH`: the row fires
       0 times in it and its macos-aarch64 `-ncode` is byte-identical base vs new
       (`shasum` of the census dumps), so an A/B of the suite measures only
