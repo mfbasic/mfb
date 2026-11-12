@@ -195,45 +195,71 @@ dead.
 
 ### Phase 1 — the two fixes
 
-- [ ] x86 `subs d, a, d` exact (§4.4), encoder unit test with the bytes and an
-      emulation of both forms' flags over edge operands.
-- [ ] Sinking guard (§4.4) + unit test (a block entered with live flags gets no `add`).
+- [x] x86 `subs d, a, d` exact (§4.4), encoder unit test with the bytes
+      (`subs_into_its_rhs_subtracts_with_the_exact_flags`; oracle `clang -c
+      -target x86_64-linux-gnu` + `objdump -d` — Correction 2).
+- [x] Sinking guard (§4.4) + unit test (a block entered with live flags gets no `add`):
+      `nothing_that_writes_flags_lands_before_an_inherited_flag_reader`.
 
-Acceptance: `cargo test --release --bin mfb -- alu3 subs sink` → pass;
-artifact gate `0 diff(s)` (neither change acts at `-O1` bytes).
-Commit:
+Acceptance: `cargo test --release --bin mfb -- opt2::sink arch::x86_64::encode flagslive`
+→ 211 passed; artifact gate in Phase 4.
+Commit: 7793f5cfcd, d1d8417408
 
 ### Phase 2 — arithmetic facts (§4.1)
 
-- [ ] `flags.rs` facts, per-edge `no_overflow`, `readers_after`, the two counters;
+- [x] `flags.rs` facts, per-edge `no_overflow`, `readers_qualify`, the two counters;
       catalog row "Compare elimination / flag reuse" (Level 2, MIR + machine) and
       the "Checked-operation fusion" summary/stage.
-- [ ] Unit tests: `adds; b.vs; cmp_imm 0; b.lt` fuses; `b.lo` reader declines; the
+- [x] Unit tests: `adds; b.vs; cmp_imm 0; b.lt` fuses; `b.lo` reader declines; the
       taken edge of `b.vs` does not get `no_overflow`; no `b.vs` → `b.lt` declines,
       `b.eq` fuses; `subs a,b … cmp a,b` fuses for `b.lo`; a redefined operand
-      declines; riscv64 and `-O1` untouched.
+      declines; riscv64 and `-O1` untouched. `cargo test --release --bin mfb --
+      opt2::flags opt2::sink flagslive checkfuse catalog` → 61 passed.
+
+Commit: 5782d49f20 (row), 889abfec3b (tests)
 
 ### Phase 3 — final-stream rules (§4.2, §4.3)
 
-- [ ] `reuse_logical_flags`, `drop_dead_compares`, `Backend::logical_ops_set_flags`,
-      unit tests.
-- [ ] `tests/runtime/rt_codegen_forms` test: `-O2` x86-64 dump of an index guard after
-      `n - 1` has `sub; b.vs; b.lt` with no `cmp_imm` between; an `and` mask test has no
-      `cmp_imm`; `-O1` keeps both.
-- [ ] rt fixtures through `rt_regalloc_levels_agree`: signed guards after checked
-      add/sub at the overflow boundary (`MAX`, `MIN`, ±1), masks, every condition.
+- [x] `reuse_logical_flags`, `drop_dead_compares`, `Backend::logical_ops_set_flags`,
+      unit tests (`the_test_after_a_logical_op_goes`,
+      `the_test_stays_after_a_mov_shaped_or_unrelated_op`, `a_compare_nobody_reads_goes`).
+- [x] `tests/runtime/rt_codegen_forms/flag_reuse.rs`: at `-O2` on macos/linux-aarch64
+      and linux/windows-x86_64 `negDiff` is `subs; b.vs; cset` (no `cmp_imm`), at `-O1`
+      `subs; b.vs; cmp_imm; cset`; on x86-64 no `and*; cmp_imm dst, 0` is left at `-O2`
+      and some are at `-O1`; riscv64 has no `subs`/`cset` (Correction 3).
+      `cargo test --release --test rt_codegen_forms` → 28 passed, 1 failed — the
+      failure is pre-existing at HEAD (Correction 4).
+- [x] rt fixture `tests/rt-behavior/arithmetic/flag-reuse-levels` through
+      `rt_regalloc_levels_agree::arithmetic_flag_reuse_agrees_at_every_level`:
+      signed/zero tests and compares after checked add/sub over MAX, MAX−1, MIN+1,
+      MIN, −1, 0, 1, 2 (every pair), an index guard `n − 1`, masks. Golden from the
+      base compiler. `cargo test --release --test rt_regalloc_levels_agree` → 17 passed.
 
-Commit:
+Commit: 5782d49f20 (rows), 889abfec3b (tests)
 
 ### Phase 4 — docs, goldens, gates, proof
 
-- [ ] `planning/optimizations.md` (both rows `Y`, header count), `mfb spec` topic(s),
-      `.ai/codegen-invariants.md`.
-- [ ] Goldens classified / regenerated (none expected at `-O1`); artifact gate `0 diff(s)`.
-- [ ] Census after (`-O 2`, both targets), benchmark A/B, runtime proof on 2226 /
-      2227 / Windows at `-O2`.
+- [x] `planning/optimizations.md` (both rows `Y`, header count `awk …` → `94 12 5 195`),
+      `mfb spec architecture native` ("MIR flag reuse", final-stream hook),
+      `x86_64-instruction-set` (`subs`, logical flags), `mir-instruction-set` (`share`),
+      `.ai/codegen-invariants.md`. `cargo test --release --bin mfb -- spec catalog` → 80
+      passed; the three topics render with 0 `[[`; `COLUMNS=400 mfb man optimizations |
+      grep -c -E "Compare elimination / flag reuse|Checked-operation fusion"` → 2.
+- [x] Goldens: none moved — every golden is `-O1` and the rows are Level 2 (the brief
+      expected moves; Correction 5). `scripts/artifact-gate.sh target/release/mfb all` →
+      `1805 tests, 2041 build(s), 2551 golden(s) checked, 0 diff(s)`.
+- [x] Census after (`-O 2`, both targets; Correction 6), benchmark A/B (Correction 7),
+      runtime proof at `-O2` on 2226, 2227 and 2232 (Correction 8). Windows not run:
+      192.168.1.206 unreachable (Correction 8).
+- [x] Gates: `bash scripts/test-fast.sh` → ok; `scripts/test-accept.sh target/release/mfb
+      /tmp/p189b-accept` → `acceptance tests passed (1841 test(s) ran)`; targeted
+      `cargo test --release --test` rt_regalloc_levels_agree (17/0), rt_codegen_forms
+      (28/1, Correction 4), file_size_budget, app_special_keys, app_close_request,
+      codegen_canvas_{metal,vulkan}_off_frame_path, codegen_canvas_vulkan_frame_result,
+      term_cell_cluster, app_term_grid_clip, app_windows_window_size → all ok;
+      `cargo test --release --bin mfb` → 6,658 passed, 0 failed, 5 ignored.
 
-Commit:
+Commit: 8a6e1d5985 (spec), 9e4d766f8f (optimizations.md), this plan's last commit
 
 ## Validation Plan
 
@@ -254,6 +280,57 @@ Commit:
    register liveness of a different row).
 
 ## Corrections
+
+1. **Dead compares are counted 37,175 per target, not 37,033** — `dead.py` splits
+   them 37,033 compiled-function + 142 hand-written-helper sites; §2.1 quotes the sum.
+2. **The `xchg` oracle.** clang spells `xchg rcx, rax` as the one-byte-opcode
+   `48 91`; the encoder's `48 87 c1` (`xchg r/m64, r64`, through `alu_rr`) is the
+   same instruction (`objdump -d` of the bytes reads `xchgq %rcx, %rax`).
+3. **`bits::band` is a call at `-O1`/`-O2`** in the fixture, so its user-level masks
+   never reach the logical-flag rule; the rule's sites are in the runtime helpers
+   every program carries (`_mfb_arena_alloc`'s alignment test, the string scanners'
+   ASCII masks), which is what the shape test counts.
+4. **`rt_codegen_forms::fib_keeps_its_returns_and_branches_to_the_shared_exit_on_failure`
+   fails at HEAD `330d3ed748`, before this plan.** bug-838 (`1339b1cd95`, merged just
+   before) routes each call's failure through a per-site `cold_exit_N` that calls
+   `_mfb_rt_locate_error`, so no failure test branches to a `shared_exit_*` any more.
+   The test runs at `-O1`; the `-O1` dumps of its program from the base and the new
+   compiler are byte-identical (`cmp`, macos-aarch64 and linux-x86_64), so it is not
+   this plan's to change; reported to the parent.
+5. **No golden moved.** The brief expected native goldens to move; they are all
+   built at the default `-O1`, and nothing here acts below `-O2` (the two fixes act
+   at `-O3` (sinking) or on a `subs` shape with 0 corpus sites), so the gate's
+   `0 diff(s)` is the proof, and the new fixture's `-O1` sums are identical from both
+   compilers.
+6. **Census after** (`KEEP=… ncode-census.sh /tmp/p189b/new/mfb <target> <out> -O 2`,
+   57 projects, 0 failed; `census.py --diff base new`): macos-aarch64 instructions
+   19,185,916 → 19,148,679 (−37,237; `op:cmp_imm` −31,518, `op:cmp` −5,664),
+   linux-x86_64 20,356,905 → 20,313,525 (−43,380; `op:cmp_imm` −37,408, `op:cmp`
+   −5,664). Probes on the new dumps: dead compares 0 on both (was 37,175), x86
+   logical-op tests 0 (was 4,773), name-matched `adds|subs … cmp_imm d, 0` 111 x86 /
+   12 AArch64 (was 826 / 18; the rest are other values in the same registers or
+   joins). `examples/ai_chat` `-O2 -v`: x86-64 "Checked-operation fusion: 210"
+   (192 wrap + 18 MIR), "Compare elimination / flag reuse: 97"; AArch64 261 / 40.
+7. **Benchmark** (`/tmp/p189b/ab.sh`, `-O2` language benchmark built by base and new,
+   5 interleaved rounds × `--run 10`, row min-of-mins, `/tmp/p189b/abcmp.py`):
+   geomean new/base 0.9929 over 449 rows. Host load averages 83–145 throughout (other
+   sessions). The slowest rows left — `map (Record-Fixed) get` 0.658 → 0.932 ms,
+   `set (Record-Fixed) toSet` 0.085 → 0.117 — run byte-identical code in both
+   binaries (their `_mfb_fn_test_*` bodies and every `_mfb_rt_*` helper compare equal
+   in the two `-ncode` dumps; 198 of 1,887 functions changed, 617 instructions fewer),
+   and the base binary's own per-round minimum for the first ranges 0.658–1.495 ms,
+   so they are host noise or placement, not this change. `width ascii`, 1.30× after
+   three rounds, reads 0.98× after five.
+8. **Runtime proof at `-O2`** (`/tmp/p189b/mfb-new-O2` inserts `-O 2` after `build`):
+   2226 linux-aarch64 glibc, full `linux-runtime-proof.sh` → 955 passed, 5 failed,
+   1 not built; the six (`libsnd-*` ×3, `func_net_ping_*` ×2, `tls-poll-list-rt`)
+   fail identically with the base compiler at `-O2` (`FILTER` reruns: libsnd absent,
+   no ICMP permission, loopback TLS). 2227 linux-x86_64 musl, `FILTER` arithmetic
+   33/0 (includes `flag-reuse-levels`), collections 100/0, control-flow 44/0, strings
+   28/0, money 20/0, math 57/0. 2232 linux-riscv64 glibc `FILTER=flag-reuse` 1/0
+   (no riscv64 code changes; its `-O2` `examples/life` dump is byte-identical).
+   Windows (192.168.1.206): ssh and ping time out — not run; the Win64 `-O2` shape is
+   covered by `rt_codegen_forms::flag_reuse` only.
 
 ## Summary
 
