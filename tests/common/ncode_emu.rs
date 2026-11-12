@@ -613,6 +613,25 @@ impl<'a> Machine<'a> {
                     };
                     self.set_reg(field(instruction, "dst"), value);
                 }
+                // plan-189-D: BFM — the field of `src` replaces the same-width
+                // field of `dst`; every other `dst` bit stays.
+                "bfi" | "bfxil" => {
+                    let src = self.reg(field(instruction, "src"));
+                    let old = self.reg(field(instruction, "dst"));
+                    let lsb = parse_int(field(instruction, "lsb")) as u32;
+                    let width = parse_int(field(instruction, "width")) as u32;
+                    let low = if width == 64 {
+                        u64::MAX
+                    } else {
+                        (1u64 << width) - 1
+                    };
+                    let value = if op == "bfi" {
+                        (old & !(low << lsb)) | ((src & low) << lsb)
+                    } else {
+                        (old & !low) | ((src >> lsb) & low)
+                    };
+                    self.set_reg(field(instruction, "dst"), value);
+                }
                 "csinc" | "csneg" => {
                     let value = if self.holds(field(instruction, "cc"), symbol) {
                         self.reg(field(instruction, "lhs"))

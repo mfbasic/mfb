@@ -1207,12 +1207,12 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // plan-171-G: the rest of the AArch64 combined forms, which the x86
         // rule set (`CombineRules::X86`) never produces.
-        "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz" | "csinc" | "csneg" => {
-            Err(format!(
-                "{} is AArch64-only; the combine row never produces it here",
-                instruction.op.mnemonic()
-            ))
-        }
+        // plan-189-D: and the AArch64 bit-field inserts (`opt2::bitinsert`).
+        "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz" | "csinc" | "csneg" | "bfi"
+        | "bfxil" => Err(format!(
+            "{} is AArch64-only; the combine row never produces it here",
+            instruction.op.mnemonic()
+        )),
         "tbz" | "tbnz" => bit_test_branch(instruction),
         "br_table" => br_table(instruction),
         // Still unsupported: fcvtas_v (nearest ties-away), sshl_v, ushl_v.

@@ -232,3 +232,45 @@ fn r5b_turns_a_shift_pair_into_an_extract_or_insert_in_zero() {
     )
     .is_none());
 }
+
+/// plan-189-D: the mask before the shift.
+#[test]
+fn r5c_r5d_turn_a_mask_then_a_shift_into_an_insert_in_zero_or_an_extract() {
+    let pair = |mask: i64, second: &str, k: i64| {
+        one(
+            vec![
+                imm("and_imm", "x9", "x1", mask),
+                shift(second, "x0", "x9", k),
+            ],
+            &["x9"],
+        )
+    };
+    // UTF-8's `(b & 31) << 6`.
+    assert_eq!(
+        pair(31, "lsl_imm", 6).as_deref(),
+        Some("ubfiz dst=x0 src=x1 lsb=6 width=5")
+    );
+    // A mask wider than what the shift keeps.
+    assert_eq!(
+        pair(4294967295, "lsl_imm", 40).as_deref(),
+        Some("ubfiz dst=x0 src=x1 lsb=40 width=24")
+    );
+    assert_eq!(
+        pair(0xff00, "lsr_imm", 8).as_deref(),
+        Some("ubfx dst=x0 src=x1 lsb=8 width=8")
+    );
+    // Not a low mask before `lsl`; a mask not starting at the `lsr` amount.
+    assert!(pair(0xff00, "lsl_imm", 8).is_none());
+    assert!(pair(0xff00, "lsr_imm", 4).is_none());
+    // `asr` would copy the mask's top bit, not the field's.
+    assert!(pair(255, "asr_imm", 4).is_none());
+    // The masked value is read again.
+    assert!(one(
+        vec![
+            imm("and_imm", "x9", "x1", 31),
+            shift("lsl_imm", "x0", "x9", 6)
+        ],
+        &[]
+    )
+    .is_none());
+}

@@ -17,9 +17,11 @@
 //! register allocator never meets what they form; so does the final-stream
 //! half of logical-immediate combining (plan-171-C), which needs every
 //! function's registers final, hand-written bodies included, and x86-64's
-//! instruction combining (plan-171-J), which needs x86 register names.
+//! instruction combining (plan-171-J), which needs x86 register names, and
+//! AArch64's bit-field inserts (plan-189-D), which need every function's
+//! final masks.
 
-use super::{cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit};
+use super::{bitinsert, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -93,11 +95,18 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
+    // plan-189-D: AArch64's bit-field inserts, after the logical-immediate row
+    // (a hand-written body's hole is its `and_imm`) and on every function's
+    // final stream (the combine row's `add_shift` is one of its joins).
+    let rules = backend.combine_rules();
+    if rules == CombineRules::Aarch64 {
+        let formed = bitinsert::form(instructions, backend.register_model(), compiled);
+        crate::optimizer::stats::count_bitfield_inserts(formed);
+    }
     // plan-171-J: the x86 combine rules, where every register is an x86 one —
     // last, so a reload is folded only into an `and`/`orr`/`eor` the
     // logical-immediate row left (an `and_imm` beats a 10-byte `mov_imm` and an
     // `and_mem`), and only into an `and` the bit-test row did not take.
-    let rules = backend.combine_rules();
     if rules == CombineRules::X86 {
         let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
         crate::optimizer::stats::count_combined_forms(combined.total());

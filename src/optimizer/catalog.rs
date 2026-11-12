@@ -817,9 +817,9 @@ pub(crate) fn rows() -> &'static [Row] {
                       dereferenced becomes the load or store's own offset or \
                       register index; a shift feeding an add or subtract \
                       becomes a shifted operand; a multiply feeding an add or \
-                      subtract becomes `madd`/`msub`; a shift and a mask \
-                      become a bitfield extract (`ubfx`, `sbfx`, `ubfiz`, \
-                      `sbfiz`); and a branch around one increment or negation, \
+                      subtract becomes `madd`/`msub`; a shift and a mask, in \
+                      either order, become a bitfield extract (`ubfx`, `sbfx`, \
+                      `ubfiz`, `sbfiz`); and a branch around one increment or negation, \
                       or a select of one, becomes `csinc`/`csneg`. On x86-64 \
                       the address forms are the same (any 32-bit offset, and an \
                       index scaled by the access size), a shift by 1 to 3 \
@@ -829,6 +829,22 @@ pub(crate) fn rows() -> &'static [Row] {
                       Only instructions already next to each other are \
                       combined. AArch64 and x86-64.",
             counter: &stats::COMBINED_FORMS,
+        },
+        Row {
+            name: "Bit-field insert (machine)",
+            level: 1,
+            stage: "machine",
+            summary: "On AArch64, turns a field written into a value with \
+                      separate steps (clear the field's bits, shift and mask the \
+                      new bits into place, combine the two with an or, add or \
+                      exclusive or) into one bit-field insert, `bfi` for a field \
+                      anywhere in the value or `bfxil` for one taken from \
+                      another value's bits into the bottom, when the cleared \
+                      bits are exactly the field and the steps' results are not \
+                      used again. When the result goes to a third register a \
+                      `mov` copies the value first. AArch64 only: x86-64 and \
+                      riscv64 have no such instruction.",
+            counter: &stats::BITFIELD_INSERTS,
         },
         Row {
             name: "Frame layout by use (x86)",

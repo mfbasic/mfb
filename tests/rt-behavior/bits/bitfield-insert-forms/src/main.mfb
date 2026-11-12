@@ -1,0 +1,64 @@
+IMPORT io
+IMPORT bits
+
+' plan-189-D: on AArch64 a field written into a value in separate steps
+' (clear the field, shift or mask the new bits into place, combine with an
+' or, add or exclusive or) is one bit-field insert (`bfi`/`bfxil`). Each
+' insert below writes a field of width 8, 16, 32 or 62 at the bottom, the
+' middle or the top of values with the sign bit clear and set, so a wrong
+' lsb, width or kept bit prints a different number. `utf8Pair` is UTF-8's
+' two-byte decode, whose mask clears more than the field it inserts.
+
+FUNC byteAt8(d AS Integer, v AS Integer) AS Integer
+  RETURN bits::bor(bits::band(d, -65281), bits::sl(bits::band(v, 255), 8))
+END FUNC
+
+FUNC lowHalf(d AS Integer, v AS Integer) AS Integer
+  RETURN bits::bor(bits::band(d, -65536), bits::band(v, 65535))
+END FUNC
+
+FUNC topFrom12(d AS Integer, v AS Integer) AS Integer
+  RETURN bits::bor(bits::band(d, 4095), bits::sl(v, 12))
+END FUNC
+
+FUNC sizeClass(d AS Integer, e AS Integer) AS Integer
+  RETURN bits::band(d, 3) + bits::sl(e, 2)
+END FUNC
+
+FUNC highWord(d AS Integer, v AS Integer) AS Integer
+  RETURN bits::bxor(bits::band(d, 4294967295), bits::sl(bits::band(v, 4294967295), 32))
+END FUNC
+
+FUNC lowFromMiddle(d AS Integer, v AS Integer) AS Integer
+  RETURN bits::bor(bits::band(d, -256), bits::band(bits::sr(v, 20), 255))
+END FUNC
+
+FUNC lowFromTop(d AS Integer, v AS Integer) AS Integer
+  RETURN bits::bor(bits::band(d, -288230376151711744), bits::sr(v, 6))
+END FUNC
+
+FUNC utf8Pair(b0 AS Integer, b1 AS Integer) AS Integer
+  RETURN bits::bor(bits::band(b1, 63), bits::sl(bits::band(b0, 31), 6))
+END FUNC
+
+FUNC row(d AS Integer, v AS Integer) AS String
+  MUT out AS String = toString(byteAt8(d, v))
+  out = out & " " & toString(lowHalf(d, v))
+  out = out & " " & toString(topFrom12(d, v))
+  out = out & " " & toString(sizeClass(d, v))
+  out = out & " " & toString(highWord(d, v))
+  out = out & " " & toString(lowFromMiddle(d, v))
+  out = out & " " & toString(lowFromTop(d, v))
+  out = out & " " & toString(utf8Pair(d, v))
+  RETURN out
+END FUNC
+
+FUNC main AS Integer
+  LET values AS List OF Integer = [0, 1, -1, 255, -256, 1234567890123, -987654321987, 9223372036854775807, -9223372036854775807 - 1, 6148914691236517205]
+  FOR EACH d IN values
+    FOR EACH v IN values
+      io::print(row(d, v))
+    NEXT
+  NEXT
+  RETURN 0
+END FUNC

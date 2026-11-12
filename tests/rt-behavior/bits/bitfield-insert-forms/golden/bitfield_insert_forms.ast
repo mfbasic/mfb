@@ -1,0 +1,188 @@
+{
+  "project": "bitfield_insert_forms",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "bits", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "byteAt8",
+      "line": 12,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 12 },
+      { "name": "v", "type": "Integer", "default": null, "line": 12 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "65281" } }] }, { "kind": "call", "callee": "bits.sl", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "v" }, { "kind": "number", "value": "255" }] }, { "kind": "number", "value": "8" }] }] }, "line": 13 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lowHalf",
+      "line": 16,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 16 },
+      { "name": "v", "type": "Integer", "default": null, "line": 16 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "65536" } }] }, { "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "v" }, { "kind": "number", "value": "65535" }] }] }, "line": 17 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "topFrom12",
+      "line": 20,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 20 },
+      { "name": "v", "type": "Integer", "default": null, "line": 20 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "number", "value": "4095" }] }, { "kind": "call", "callee": "bits.sl", "arguments": [{ "kind": "identifier", "value": "v" }, { "kind": "number", "value": "12" }] }] }, "line": 21 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sizeClass",
+      "line": 24,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 24 },
+      { "name": "e", "type": "Integer", "default": null, "line": 24 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "number", "value": "3" }] }, "right": { "kind": "call", "callee": "bits.sl", "arguments": [{ "kind": "identifier", "value": "e" }, { "kind": "number", "value": "2" }] } }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "highWord",
+      "line": 28,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 28 },
+      { "name": "v", "type": "Integer", "default": null, "line": 28 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bxor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "number", "value": "4294967295" }] }, { "kind": "call", "callee": "bits.sl", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "v" }, { "kind": "number", "value": "4294967295" }] }, { "kind": "number", "value": "32" }] }] }, "line": 29 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lowFromMiddle",
+      "line": 32,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 32 },
+      { "name": "v", "type": "Integer", "default": null, "line": 32 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "256" } }] }, { "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "call", "callee": "bits.sr", "arguments": [{ "kind": "identifier", "value": "v" }, { "kind": "number", "value": "20" }] }, { "kind": "number", "value": "255" }] }] }, "line": 33 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lowFromTop",
+      "line": 36,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 36 },
+      { "name": "v", "type": "Integer", "default": null, "line": 36 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "288230376151711744" } }] }, { "kind": "call", "callee": "bits.sr", "arguments": [{ "kind": "identifier", "value": "v" }, { "kind": "number", "value": "6" }] }] }, "line": 37 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "utf8Pair",
+      "line": 40,
+      "params": [
+      { "name": "b0", "type": "Integer", "default": null, "line": 40 },
+      { "name": "b1", "type": "Integer", "default": null, "line": 40 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "bits.bor", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "b1" }, { "kind": "number", "value": "63" }] }, { "kind": "call", "callee": "bits.sl", "arguments": [{ "kind": "call", "callee": "bits.band", "arguments": [{ "kind": "identifier", "value": "b0" }, { "kind": "number", "value": "31" }] }, { "kind": "number", "value": "6" }] }] }, "line": 41 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "row",
+      "line": 44,
+      "params": [
+      { "name": "d", "type": "Integer", "default": null, "line": 44 },
+      { "name": "v", "type": "Integer", "default": null, "line": 44 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "byteAt8", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] }, "line": 45 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "lowHalf", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 46 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "topFrom12", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 47 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "sizeClass", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 48 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "highWord", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 49 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "lowFromMiddle", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 50 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "lowFromTop", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 51 },
+      { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "utf8Pair", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] } }, "line": 52 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 53 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 56,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "values", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "1" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "255" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "256" } }, { "kind": "number", "value": "1234567890123" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "987654321987" } }, { "kind": "number", "value": "9223372036854775807" }, { "kind": "binary", "operator": "-", "left": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775807" } }, "right": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "6148914691236517205" }] }, "line": 57 },
+      {
+        "kind": "forEach",
+        "name": "d",
+        "iterable": { "kind": "identifier", "value": "values" },
+        "line": 58,
+        "body": [
+        {
+          "kind": "forEach",
+          "name": "v",
+          "iterable": { "kind": "identifier", "value": "values" },
+          "line": 59,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "row", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "v" }] }] }, "line": 60 }
+          ]
+        }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 63 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -198,6 +198,9 @@ mir_ops!(
         // stream's `route_function_through_mir` round trip is the identity.
         LdrU64Idx, LdrU32Idx, LdrU16Idx, LdrU8Idx, LdrDIdx, StrU64Idx, StrU32Idx, StrU16Idx,
         StrU8Idx, StrDIdx, AddShift, SubShift, Madd, Ubfx, Sbfx, Ubfiz, Sbfiz, Csinc, Csneg,
+        // plan-189-D: the AArch64 bit-field inserts, formed on the final
+        // stream by `opt2::bitinsert` and mirrored for the same reason.
+        Bfi, Bfxil,
         // plan-171-J: the x86-64 memory-operand ALU forms, formed by the same
         // row (R7) and mirrored for the same reason.
         AddMem, SubMem, AndMem, OrrMem, EorMem, MulMem,

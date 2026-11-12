@@ -59,6 +59,8 @@ mod common;
 use common::{build_ncode, build_ncode_opt, build_project_opt, temp_project};
 use serde_json::Value;
 
+#[path = "rt_codegen_forms/bitfield_inserts.rs"]
+mod bitfield_inserts;
 #[path = "rt_codegen_forms/checked_op_fusion.rs"]
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]
@@ -800,6 +802,9 @@ const COMBINED_OPS: &[&str] = &[
     "sbfiz",
     "csinc",
     "csneg",
+    // plan-189-D: the bit-field insert row (`opt2::bitinsert`).
+    "bfi",
+    "bfxil",
 ];
 
 /// plan-171-J: the combined forms the x86-64 rule set (`CombineRules::X86`)
@@ -813,6 +818,8 @@ const AARCH64_ONLY_OPS: &[&str] = &[
     "sbfiz",
     "csinc",
     "csneg",
+    "bfi",
+    "bfxil",
 ];
 
 /// The combined forms `target` may never carry: all of them on riscv64, the
