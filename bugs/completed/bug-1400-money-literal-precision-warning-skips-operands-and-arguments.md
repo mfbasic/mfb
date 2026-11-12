@@ -17,8 +17,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Diagnostics
 
-Status: Open
-Regression Test: tests/syntax/money/money-literal-precision-every-position (proposed)
+Status: Fixed (bug-staging-43, bs43-agent-a)
+Regression Test: tests/runtime/rt_money_literal_precision_positions.rs (`cargo test --release --test rt_money_literal_precision_positions`): binding, operand, builtin argument and negated operand each warn once; a 5-digit literal is silent
 
 Found while adding bug-878's `TYPE_FIXED_LITERAL_INEXACT` (its sibling).
 
@@ -54,3 +54,23 @@ twin on the value walk's `Const` arm (`check_value_depth` ->
 ## Goal
 
 - Every Money literal with excess precision warns once, wherever it is written.
+
+## Fix (bs43-agent-a, bug-staging-43)
+
+The value walk's `Const` arms (`check_value_depth`, `src/ir/verify/values.rs`) gained a `Money` arm beside
+`Fixed`'s: `check_money_literal_precision` (`src/ir/verify/fixed_literal.rs`) emits `TYPE_MONEY_LITERAL_PRECISION`
+by the literal's own type, with the Fixed advisory's source-path and `builtins/` exemption. The `lost_precision`
+arms of `check_const_literal` and `check_negated_const_literal` are deleted (range only there now). A negated
+literal warns with its operand's text (`Money literal \`3.123456\``, bug-878's convention).
+
+Measured: RED on the HEAD compiler (`MFB_TEST_EXE=<HEAD mfb> cargo test --release --test
+rt_money_literal_precision_positions`: warned lines `[3]`, wanted `[3, 4, 5, 6]`); GREEN after.
+Two unit tests (`rejects_money_literal_precision`, `rejects_negated_money_precision`, plan-68-D4 coverage) ran on
+the package path, which the cause note exempts (the advisory is for the author, as `TYPE_FIXED_LITERAL_INEXACT`);
+they now assert the same rule through `collect_source_diagnostics`.
+
+### Expected golden moves
+
+None: no fixture writes a Money literal with more than 5 fractional digits
+(`grep -rln "[0-9]\.[0-9]\{6,\}m\b" tests --include='*.mfb'` is empty, and no golden carries
+`TYPE_MONEY_LITERAL_PRECISION`).
