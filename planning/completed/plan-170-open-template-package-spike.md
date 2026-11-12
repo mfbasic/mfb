@@ -1,8 +1,10 @@
 # plan-170: Spike — open user templates across package boundaries
 
-Last updated: 2026-10-04
+Last updated: 2026-11-11
 Effort: medium (1h–2h, guess for focused research; implementation is excluded)
-Status: Planned — authoring this plan does not execute the spike
+Status: Complete. The research deliverable is `planning/research/plan-170-open-template-packages.md`.
+It recommends investigating resolved generic HIR (C2), and no implementation is
+authorized. Bugs filed: bug-1492 and bug-1493.
 
 Produce an evidence-backed decision record for allowing an ordinary package to
 publish a template that specializes over an importer-defined type. The output
@@ -237,17 +239,27 @@ Phase 1 boundary trace; no unsupported candidate is labeled implemented.
 Check: `cat planning/research/plan-170-open-template-packages.md` → manual
 matrix audit finds no empty candidate/criterion cells and each factual claim
 has its inspection/probe command (guess: 10 minutes, local documentation review).
-Commit: —
+Acceptance met: `python3 /tmp/spike-audit.py` exits 0, and the manual reading found no
+candidate labeled implemented. Two claims were corrected during that reading:
+`serialize_type` → type-table kinds, and the registry-signing citation.
+Commit: c61cd467df
 
 ### Phase 3 — decision record and bounded next step
 
-- [ ] Write `Recommendation`: preferred direction, rejected alternatives,
+- [x] Write `Recommendation`: preferred direction, rejected alternatives,
       confidence, unresolved decisions and specific experiments needed next.
-- [ ] Write `Follow-up`: separate prerequisite fixes from future feature work,
+      Result: C2 (resolved generic HIR), with C5 as the baseline. C3 and C4 rejected,
+      confidence medium-low, owner decisions D1–D6, experiments E1–E6.
+- [x] Write `Follow-up`: separate prerequisite fixes from future feature work,
       list runtime/diagnostic/package compatibility tests an implementation must
       satisfy, and state what remains UNMEASURED. Do not write or start the fix.
-- [ ] Reconcile all plan checkboxes and Corrections against evidence, then
+      Result: prerequisites (bug-1493, bug-1492, the templates-spec documentation
+      correction tied to D1), the future C2 prototype, three test lists and four
+      UNMEASURED items. No fix was started (`git diff --name-only main` lists no code file).
+- [x] Reconcile all plan checkboxes and Corrections against evidence, then
       archive this plan only when the full research deliverable is verified.
+      Check: `grep -c -- '- \[ \]'` on this plan → `0`. Phase 1's replay was re-run on the
+      final tree (exit 0). Archived to `planning/completed/`.
 
 Acceptance: a reader can accept/reject the recommended direction without
 reconstructing the compiler boundary or mistaking the report for shipped support.

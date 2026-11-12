@@ -1,7 +1,7 @@
 # plan-170 research: open user templates across package boundaries
 
 Last updated: 2026-11-11
-Plan: `planning/plan-170-open-template-package-spike.md` (archived to `planning/completed/` on landing)
+Plan: `planning/completed/plan-170-open-template-package-spike.md`
 Status: research record. **Nothing here is implemented.** Every "proposal", "candidate" or
 "would" below is a design option, not current behavior. The current contract is
 `./mfb spec language templates` §"Current package limitation".
@@ -351,11 +351,132 @@ and `src/testutil.rs`.
 
 ## Recommendation
 
-(Phase 3.)
+**Direction (proposal):** investigate **C2, resolved generic HIR carried in a new `.mfp`
+section**, as the representation for exporting open templates. Instantiate it in the
+importer's monomorphizer, as a non-internal foreign-package file. Bind its non-template
+references to the producer's compiled, identity-prefixed symbols through a new
+"template-reachable" visibility tier (R2). Keep **C5** (concrete exports) as the
+compatibility baseline. Every existing package keeps working unchanged, and nothing
+here changes current behavior.
+
+Why C2 over C1:
+
+- The plan's highest correctness risk is binding to the importer instead of the declaring
+  package (R1). C2 binds names in the producer, inside the producer's full environment:
+  its files, its dependencies at the producer's resolved versions, and `scope_privates`
+  and alias resolution already applied (Information Flow rows 2 and 4). C1 must rebuild
+  that environment in the importer from shipped text. That means shipping or describing
+  the declaring file's imports, `PRIVATE` names and the package's other files' `PUBLIC`
+  names (K1), and re-running a path-only private hash that collides across packages (R3).
+- Both need the same new pieces: the template-reachable symbol table (R2), an
+  owner-qualified non-lossy instance key (R4), a link-once rule for repeated instances
+  (S4), and an enforced reader gate (R5). C2 avoids C1's re-resolution step, and C1's
+  remaining advantage (diagnostic snippets from text) can be added to C2 as optional text.
+- C2's costs are explicit and bounded. It needs a versioned wire form for 26 HIR types
+  (K4) and a hardened decoder that rejects compiler-only names (K7).
+
+Rejected:
+
+- **C3 generic IR**: IR is post-selection and concretely consumed (K1, K2, K5).
+- **C4 source dependency compiled with its importer**: fails source/installed parity
+  and never reaches registry packages (K4), and inherits R3.
+- **C5 alone as the long-term policy**: it cannot specialize over importer-defined types
+  (B3's `Item` call). It is adequate only as the baseline.
+
+**Confidence: medium-low.** The boundary trace and the current-behavior findings are
+measured. The C2 preference rests on source tracing, not a prototype. The deciding
+unknowns are whether resolved generic HIR is self-contained enough to serialize (E1),
+and whether the R2 visibility tier can be made linkable without becoming nameable (E2).
+
+**Owner decisions needed before any implementation plan:**
+
+- D1 (R6): export policy for closed instantiations an `EXPORT` template's own call
+  sites make. Choose between none, all reached (today) and explicitly listed ones,
+  and decide how they coexist with an open export of the same name.
+- D2 (R7): whether `pkg::Template OF Args` may name an exported instantiation.
+- D3 (R2): the template-reachable visibility tier. What it exposes (link symbol, record
+  layout, field visibility), and whether a `PRIVATE` helper may be reached at all, or only
+  `PUBLIC` ones.
+- D4 (S4/R4): instance ownership. Should each importer own its instances with
+  link-once dedupe, or should the template's package own them?
+- D5 (R8): whether a producer must type-check an exported template body before publishing.
+- D6 (R5): the reader gate (a required-flag enforcement or a binary-repr version bump),
+  which must land *before* any template-carrying package is produced.
+
+**Next experiments.** Each is a throwaway prototype on its own branch, under its own
+future plan. None is authorized by this report.
+
+- **E1. Self-containedness.** Dump the post-resolve generic HIR of `EXPORT FUNC identity
+  OF T` and of the F `tagged` template. List every reference it holds: names, types,
+  overload sets, defaults, line spans. Count those not reachable through the `.mfp`'s
+  current exports. Pass: the list is finite and each entry maps to an R2 symbol or a
+  shipped template.
+- **E2. Cross-package definition-site binding (R1).** Run the F project split across a
+  package boundary, with `tagged` exported from a package and the importer declaring its
+  own `PRIVATE decorate` that returns `"WRONG"`. Required output: `TAG:3:42` / `TAG:9:x`.
+- **E3. Identity and dedupe (S4).** Two intermediaries instantiate one exported template
+  over `origin.Item`. Count copies in `-O0 --nir` (G2 method). Test R4 with two argument
+  tuples whose `mangle_name` output collides.
+- **E4. Old reader (R5).** Feed a prototype package to the current compiler. Expected
+  today: unknown section ignored, then "does not export `identity`" (B). Confirm, and that
+  the proposed gate makes it refuse instead.
+- **E5. Hostile payload (K7).** Fuzz the decoder with deep nesting, oversized counts,
+  `#collections_*` and `__`-prefixed names, and a body that fans out to the instantiation
+  cap. Every case must be a bounded, located refusal.
+- **E6. Costs (K6).** Use the K6 measurement design: package size, cold/warm
+  `mfb build -v` phase timing and code size versus C5 wrappers.
 
 ## Follow-up
 
-(Phase 3.)
+### Prerequisite fixes (independent of any feature decision)
+
+- **bug-1493**: a lone exported template instantiation is not callable. Restores parity
+  with B3 under today's contract.
+- **bug-1492**: an imported overload set's no-match reports only `TYPE_UNKNOWN_VALUE`, not
+  the spec's call-rule diagnostic. Needed so that a future importer-side instantiation
+  failure is located.
+- **Documentation corrections.** The behavior is unchanged; the documentation lacks it.
+  The current "Current package limitation" paragraph of `./mfb spec language templates`
+  does not say that `EXPORT` on a template publishes the package's own closed
+  instantiations (B2/B3/E2), nor that `EXPORT` on a type template is required for such an
+  instantiation to appear in an exported signature (E2 contrast). Per the plan's
+  Validation Plan, this report records the claim and does not edit the spec. The
+  correction belongs with D1, because the wording depends on the policy chosen.
+
+### Future feature work (needs D1–D6 and its own plan)
+
+- A C2 prototype (E1–E6), then an implementation plan with the compiler's runtime,
+  function-fixture and full acceptance gates. This spike waives none of them.
+
+### Tests an implementation must satisfy
+
+These are the replay script's cases, with the open-template expectations flipped
+(proposal):
+
+- **Runtime:** B/C importer `genericlib::identity(item)` prints `42` in both the source
+  and installed forms (parity). E: `typelib::Box OF Item` and `typelib::Opt OF Item`
+  construct and `MATCH` (`5`, `some 6`). F as a package (E2 above) prints `TAG:…`. G
+  (owner-qualified keys) and G2/E3 (one copy, or a documented two). H is unchanged.
+- **Diagnostics:** an importer argument that violates a body constraint (a non-comparable
+  `Map` key, a `Nothing` callback result) is reported once, naming the package file and
+  line and the instantiation site, as bug-642 does for built-ins. A malformed template
+  section is a located `IMPORT_PACKAGE_INVALID`-class refusal. A missing reachable body
+  fails the producer (K3).
+- **Package compatibility:** every existing concrete `.mfp` reads unchanged. An old
+  compiler refuses a template-carrying package rather than silently using its concrete
+  part (D6). `mfb repo check-abi` reports a changed template signature. The lockfile
+  diamond check covers template exports.
+
+### UNMEASURED
+
+- Package-size growth, importer build-time cost (cold/warm) and code-size growth of any
+  candidate: nothing is implemented, and the measurement design is in K6.
+- Implementation blast radius beyond the scoped inventories: no effort estimate is
+  derived (plan §2).
+- Whether resolved generic HIR is serializable without dragging in compilation-global
+  state (E1).
+- Behavior of every probe on hosts other than macOS AArch64. The probes are
+  target-independent front-end behavior; that is a guess, not measured.
 
 ## Appendix A — replay script
 
