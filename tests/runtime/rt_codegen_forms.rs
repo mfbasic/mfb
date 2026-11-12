@@ -696,12 +696,16 @@ fn one_move_ifs_become_selects_at_o3() {
         // `append`'s inline capacity `max` (`b.hi; b.eq` for `hs`) selects too.
         let grown = function(&ncode, "grown", target);
         assert!(selects(grown) >= 1, "{target}: grown");
-        // An arm that calls or loads (and may raise) keeps the branch, and so
-        // does a Boolean constant arm (two instructions when the row runs).
-        for name in ["withCall", "withLoad", "isBelow"] {
+        // An arm that calls or loads (and may raise) keeps the branch.
+        for name in ["withCall", "withLoad"] {
             let f = function(&ncode, name, target);
             assert_eq!(selects(f), 0, "{target}: {name}");
         }
+        // A Boolean constant arm is one move since bug-1301 (constant folding
+        // reads `mov_imm t, TRUE; mov found, t` by its bits, leaving
+        // `mov_imm found, TRUE`), so it selects like the Integer arms.
+        let below = function(&ncode, "isBelow", target);
+        assert_eq!(selects(below), 1, "{target}: isBelow");
     }
 }
 
