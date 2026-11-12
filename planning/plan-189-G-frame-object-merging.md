@@ -234,7 +234,7 @@ Commit: 150717bce1, 377cf05a6c, 517d648d40, pairing rule + goldens: (see Phase 2
 
 ### Phase 2 — goldens, runtime proof, benchmark
 
-- [ ] Classify every golden diff (`-O2`/`-O3` fixtures only; `-O0`/`-O1`
+- [x] Classify every golden diff (`-O2`/`-O3` fixtures only; `-O0`/`-O1`
       unchanged) with `-ncode` on one fixture per target; regenerate with
       `scripts/regen-native-goldens.sh`; `artifact-gate.sh all` → 0 diffs.
 - [ ] `scripts/test-fast.sh`, `cargo test --release --bin mfb`, targeted
@@ -242,13 +242,22 @@ Commit: 150717bce1, 377cf05a6c, 517d648d40, pairing rule + goldens: (see Phase 2
 - [ ] Runtime on hardware: `scripts/linux-runtime-proof.sh` on 2226
       (aarch64 glibc), 2232 (riscv64 glibc), 2227 (x86-64 musl, `FILTER=`);
       Windows box 206.
-- [ ] Corpus census after (`frame_bytes`, `frame_bytes_compiled`) at `-O2`,
+- [x] Corpus census after (`frame_bytes`, `frame_bytes_compiled`) at `-O2`,
       macos-aarch64 (and one x86-64 target).
-- [ ] Benchmark: interleaved A/B against the base compiler, `-O2`,
+- [x] Benchmark: interleaved A/B against the base compiler, `-O2`,
       `benchmark/language`, min of mins.
 
 Acceptance: every gate above green; measured numbers recorded below.
-Commit:
+Measured: goldens: Correction 2 (50, 0027b1d97e) and Correction 5 (50, e7a6469fcb),
+each with a gate-off byte-identity proof; `artifact-gate.sh all` → 0 diffs of 2571;
+`test-accept.sh` → 1846 passed, and `MFB_OPT=2` → 1846 passed (74 level-variant
+goldens skipped); Linux boxes at `-O2` before Correction 5: 2227 29 + 165 + 39
+passed, and 2226 / 2232 failed only the network, TLS and libsnd fixtures that
+also failed on the earlier run (2232's `thread-return-byte` deadline passed 3/3
+alone); census and benchmark in the Stack row and Corrections 4–5.
+Still open: the batch full suite (with test-fast's `--bin` units), a Linux re-run
+after Correction 5, and Windows box 206.
+Commit: 0027b1d97e, 517d648d40, 641dc004f7, e7a6469fcb
 
 ### Phase 3 — docs
 
@@ -334,3 +343,34 @@ Commit: (this docs commit)
    corpus frames 2,457,216 → 2,493,440 bytes; the extra instruction drop of the
    unrestricted version (19,185,916 → 18,883,579) mostly goes with it
    (→ 19,147,510).
+5. **(2026-11-12) The pairing rule gains its store side.** The final interleaved
+   A/B (base `330d3ed748` vs `641dc004f7`, `-O2`, 3 rounds, `--run 10`, min of
+   mins, `/tmp/189g/bench/ab5.sh` + `cmp5.py`): geomean 0.9955 over 511 rows,
+   with two rows slower in every round. `list (State-Fixed) replace` 0.455 →
+   0.516 is placement: a standalone probe of its loop (`/tmp/189g/probe-rep`)
+   runs 0.452–0.454 ms with both compilers at 8 stack offsets (`PADDING`
+   0–3584), and in the full binary the new build's row moves 0.516 ↔ 0.84 with
+   the stack offset. `list (State-Dynamic) set` is real: its probe
+   (`/tmp/189g/probe-set`) runs 96 → 98–99 µs at every offset, and with this row
+   gated off (`SCRATCH_NO_G`) 96. Its `-ncode` shows merging made two loop slots
+   adjacent, so the adjacent row formed `stp x9, x11, [sp, #240]`, and the next
+   instructions reload each word with a single `ldr`: the store side of
+   Correction 2's loss. The adjacent row now leaves two stores single when a
+   single `ldr_u64` through the same base reads either word within 16
+   instructions after them, up to an unconditional branch. A label the store
+   falls into does not end the scan, since the store's path runs on through it
+   (`pairing.rs:single_load_reads_the_pair`, unit test
+   `a_store_pair_is_never_reloaded_by_a_single_load`). It applies at Level 1
+   like Correction 2 and moves 50 AArch64 goldens. The probe then runs 97–98 µs.
+   The remaining 1–2 µs is the slot-reuse hazard of Correction 4: a
+   `REUSE_DISTANCE` of 512 gives 96 at every offset, while 64 and 128 are
+   within the 1 µs clock tick of 32. 32 stays, because Correction 4's frame cost
+   decided it.
+   Final A/B on the plan-189 staging tree (`e7a6469fcb`) against the same tree
+   with the row gated off (`SCRATCH_NO_G`), `-O2`, 3 rounds, min of mins
+   (`/tmp/189g/bench/ab6.sh` + `cmp6.py`): geomean 0.9903 over 511 rows. The
+   rows slower in every round were probed standalone with no-G, G, and G plus
+   this rule at 4 stack offsets: `list (Fixed) take` 114–120 µs for all three;
+   `list (State-Dynamic) flatten` 3.46–3.51 ms for all three; `vector fixed`
+   6.65–6.75 ms with the rule against 6.75–6.81 without the row (G alone was
+   6.90–7.03, which the rule also cures). Their full-binary gaps are placement.
