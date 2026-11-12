@@ -320,7 +320,12 @@ fields are the branch's (`target`). [[src/codegen/engine/mir/mir.rs:lower_to_mir
 
 An optional `share` field (value `"true"`) marks a branch that reuses the
 immediately preceding fused op's comparison rather than recomputing it — used for
-multi-way branches on one compare. [[src/codegen/engine/mir/mir.rs:FUSED_SHARE_FIELD]]
+multi-way branches on one compare, and, from `-O2` on AArch64 and x86-64, for a
+branch directly after an `add_ovf`/`sub_ovf` whose zero test the flag-reuse
+rows deleted (`./mfb spec architecture native`, "MIR flag reuse"): it reads the
+arithmetic's flags, which the riscv64 selector, re-emitting the setter for a
+shared branch, refuses for an arithmetic setter (it never receives one — the
+rows do not run there). [[src/codegen/engine/mir/mir.rs:FUSED_SHARE_FIELD]]
 
 ### Condition codes
 
