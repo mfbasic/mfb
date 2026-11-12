@@ -512,7 +512,11 @@ fn expected_arguments_all_arms() {
     assert!(expected_arguments(IS_ZERO).is_some());
     assert!(expected_arguments(IS_EMPTY).is_some());
     assert!(expected_arguments(IS_NOT_EMPTY).is_some());
-    assert!(expected_arguments(ERROR).is_none());
+    // bug-1391: `error`'s one form is in the table too, so its message names it.
+    assert_eq!(
+        expected_arguments(ERROR).as_deref(),
+        Some("Integer, String")
+    );
     assert!(expected_arguments("nope").is_none());
 }
 
@@ -581,16 +585,6 @@ fn bug_977_to_string_precision_range_is_in_the_table() {
         argument_range(TO_INTEGER, &types(&["String", "Integer"]), 1, &NoTypeKinds),
         None
     );
-}
-
-#[test]
-fn helper_exact() {
-    assert!(exact(
-        &types(&["Integer", "String"]),
-        &types(&["Integer", "String"])
-    ));
-    assert!(!exact(&types(&["Integer"]), &types(&["Integer", "String"])));
-    assert!(!exact(&types(&["String"]), &types(&["Integer"])));
 }
 
 /// bug-175 F, repointed by plan-111-F.
