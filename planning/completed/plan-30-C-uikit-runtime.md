@@ -1,5 +1,7 @@
 # plan-30-C: UIKit app runtime backend
 
+**Status: OUTDATED (2026-11-11) — never implemented; superseded by plan-189 (A–J).** A 2026-11-11 review found this plan did not deliver its stated goal (an iOS target at feature parity with macOS): it was simulator-only and transcript-only, excluded touch/canvas/presentation/device signing, and spent its risk on an in-app-purchase surface (30-D Swift async ABI, 30-E StoreKit 2) that parity does not need and the owner dropped. Its target name `ios-sim-aarch64` is unparseable by `BuildTarget::parse`, and it missed `platform_family`'s `unreachable!`, the CLI `_ => MacApp` fallthrough, the flat-bundle resource/vendor/seal paths, and the macOS-only APIs (CoreAudio HAL, `SecItemImport`, `CTFontManagerCopyAvailableFontURLs`). Kept for history only — do not execute.
+
 Last updated: 2026-09-20 (validity review: design still holds; anchors refreshed —
 the app seam is now trait methods with a `uses_mouse` parameter, `AppEntrySpec` is
 gone, and the macOS backend has since grown mouse/canvas/presentation surfaces that
