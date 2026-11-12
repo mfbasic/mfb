@@ -1,0 +1,86 @@
+# bug-1974: a map loop's `MapEntry` value cannot be stored in a `List` or as a `Map` value — `[kv]`, `collections::append([kv], kv)`, `Map OF … TO (MapEntry OF …) {…}` die unlocated in native lowering
+
+Last updated: 2026-11-11
+Effort: small (<1h)
+Severity: MED
+Class: Correctness (valid program rejected; unlocated internal error)
+
+Status: Open
+Regression Test: (proposed) tests/rt-behavior/collections/list-and-map-of-mapentry-rt (the loop bodies below; golden: the expected column)
+
+Found by: bug hunt 2026-11-11 (g4)
+
+`mfb spec language types` §4 lists `MapEntry OF K TO V` among the built-in templates whose
+"concrete use … has a fully known type", and `mfb spec language collections` describes it as a
+"compiler-owned record" (fields `key`, `value`) like `Pair`/`Partition`, which "are constructed
+and field-accessed like ordinary records". The checker accepts a `MapEntry` as a list element or
+map value (the inferred type `List OF MapEntry OF String TO Integer` is printed in the error),
+a user record field (`Box[kv]`), a lambda parameter, and a plain `LET`. But the native
+collection layout has no payload case for it: every list/map holding one fails the build with
+`error: native collection packed payload does not support type 'MapEntry OF String TO Integer'`
+and no file or line.
+
+**The single correct behavior a fix produces:** a `MapEntry` is stored in a collection like
+any other record value (copied), so each program below builds and prints its result.
+
+References:
+
+- `./mfb spec language types` §4 (built-in templates; `MapEntry OF K TO V` "is the
+  compiler-owned record shape used when iterating a map").
+- `./mfb spec language collections` (`Pair`/`Partition`/`MapEntry` are compiler-owned records).
+- Related: bug-1567 (a lambda capturing a `MapEntry` loop variable dangles) — the same value
+  kind, a different seam (closure capture, not collection payload).
+
+## Failing Reproduction
+
+mfb at HEAD f9945411b3 (`/tmp/bughunt-target/release/mfb build -q .`, macOS aarch64). Each is
+
+```
+IMPORT io
+IMPORT collections
+FUNC main() AS Nothing
+  FOR EACH kv IN Map OF String TO Integer {"a" := 1}
+    <body>
+  NEXT
+END FUNC
+```
+
+| `<body>` | observed (exit 1, unlocated) | expected |
+| --- | --- | --- |
+| `LET l = [kv]` / `io::print(toString(len(l)) & typeName(l))` | `error: native collection packed payload does not support type 'MapEntry OF String TO Integer' while lowering bind l AS List OF MapEntry OF String TO Integer while lowering for each kv` | `1List OF MapEntry OF String TO Integer` |
+| `LET l = collections::append([kv], kv)` / `io::print(toString(len(l)))` | same | `2` |
+| `LET m2 = Map OF String TO (MapEntry OF String TO Integer) {"x" := kv}` / `io::print(toString(len(m2)))` | same, `while lowering bind m2 AS Map OF String TO MapEntry OF String TO Integer` | `1` |
+| `io::print(toString(len(collections::take([kv], 1))))` | same, `while lowering eval call io.print` | `1` |
+
+Contrast (build and run, same HEAD): `LET e2 = kv` / `io::print(e2.key)` prints `a`;
+`LET b = Box[kv]` (user `TYPE Box OF T` / `v AS T`) / `io::print(b.v.key)` prints `a`;
+`LAMBDA(z AS MapEntry OF String TO Integer) -> z.key` called with `kv` prints `a`.
+
+Programs: `/tmp/bughunt/gfuzz/n/tm.mfb` variants, `/tmp/bughunt/gfuzz/n/tq.mfb` (map-loop
+variant); found while probing which list-literal element kinds reach a source-generic
+`collections` member for the grammar fuzzer.
+
+## Root Cause
+
+`src/codegen/collection/layout/builder_collection_layout/access.rs` (the payload read match)
+handles scalars, enums, `Func`, `String`, pointer payloads, `inline_collection_payload_size`
+(inlined record/union slot blocks) and nested collections, and errors for anything else. A
+`ParameterType::MapEntryOf(_, _)` is none of these — hypothesis: `inline_collection_payload_size`
+(and the matching writer in `payload_copy.rs` and comparer in
+`compare/builder_collection_compare/payload_match.rs`, which carry the same error text) know
+user records and `Pair`/`Partition` through the record table but not the compiler-owned
+`MapEntryOf` shape.
+
+## Goal
+
+- The table's programs print the expected column; a list/set/map of `MapEntry` compares and
+  copies like a list of records.
+
+### Non-goals (must NOT change)
+
+- `MapEntry` stays read-only (no `WITH` on it, no user constructor).
+
+## Blast Radius
+
+- `access.rs`, `payload_copy.rs`, `payload_match.rs` payload matches — fixed by this bug.
+- `Set OF MapEntry …` — not measured (guess: same error, or rejected as non-comparable first).

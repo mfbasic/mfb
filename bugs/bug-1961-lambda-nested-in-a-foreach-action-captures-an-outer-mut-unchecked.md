@@ -107,3 +107,10 @@ inner `Closure`'s capture list for the repro.
   environment-slot capture; fixed by this bug.
 - Front-end capture lowering for a lambda nested in a closure body (`captured_locals`
   / `LocalRef` decision) — fixed by this bug.
+
+## Additional symptom (bug hunt 2026-11-12, agent f4)
+
+The nested-forEach capture also double frees:
+`collections::forEach(acc, LAMBDA(v) -> collections::forEach(acc, LAMBDA(w) -> acc = collections::append(acc, …)))`
+reports `arena.0.double_free_skips 2` and `live_bytes 160` under `--debug` (one double free per outer
+iteration; same at -O0). Repro probes: `/tmp/bughunt/alias2/`.

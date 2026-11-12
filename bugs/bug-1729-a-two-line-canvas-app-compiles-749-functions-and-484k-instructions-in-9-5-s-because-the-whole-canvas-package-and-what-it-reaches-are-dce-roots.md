@@ -1,0 +1,181 @@
+# bug-1729: a two-line canvas app (`app::setMode(Canvas)`, `canvas::present([])`) compiles 749 functions / 483,836 instructions in 9.5 s and 465 MB — the whole `canvas` package and everything it reaches (PNG decoder, DEFLATE inflater, colour tables, glyph cache) is a DCE root
+
+Last updated: 2026-11-11
+Effort: large (3h–1d)
+Severity: MED
+Class: Other (compile-time performance and executable size)
+
+Status: Open
+Regression Test: (proposed) tests/codegen/minimal_canvas_app_budget.rs — build the two-line app below in app mode and assert `machine instructions` ≤ ~100,000 and `NIR functions` lowered ≤ ~150 (today 483,836 / 483), i.e. no `#canvas_pngDecode`, `#compress_inflateCore`, `#color_nameTable` in the plan
+
+Found by: bug hunt 2026-11-11 (d6)
+
+`optimizer::opt1::callgraph` keeps "every function of the `canvas` package … the program
+carries" as a root, by design: the graphics thread enters `#canvas_renderLoop` by symbol
+and the hand-written app backends consume other `#canvas_*` functions by symbol and gate
+their own emission on which `canvas` calls the module makes, and "a canvas program left
+with part of it … fails to build on every app backend". The consequence is that the
+smallest possible canvas program — set the mode, present an empty scene — lowers 483
+user-level functions (749 NIR functions before DCE; DCE removes 267 from the *other*
+packages) and 483,836 machine instructions: `#canvas_sceneOffsets` 25,908,
+`#canvas_drawGeometry` 19,786 + 19,726 (two variants), `#color_nameTable` 12,029,
+`#compress_inflateCore` 9,100, `#canvas_paintHeader` ×3 ≈ 25,000, `#canvas_glyphEvict`
+6,442, `#canvas_pngDecode`, … The build takes 9.45 s of CPU and 465 MB; every canvas
+program, however small, pays it on every build, and bug-1907's canvas-demo numbers
+(84 s) sit on top of this floor. A hello world that imports nothing builds in 0.03 s.
+
+**The single correct behavior a fix produces:** the canvas root set is the functions the
+*selected* backends enter by symbol (`render_loop_symbol`, the window-callback entries,
+`signalRedraw`, …) — an explicit list the backends own — plus what those reach; a program
+that never loads an image does not compile the PNG decoder or the inflater, and one that
+never draws text does not compile the glyph cache, so the two-line app lowers a fraction
+of the package and builds in ≈ 1 s.
+
+References:
+
+- `src/optimizer/opt1/callgraph.rs` module doc (the `canvas` root paragraph: "So the
+  package stays whole; what it reaches is kept") and `roots`.
+- `runtime::canvas::render_loop_symbol` (the one by-symbol entry the doc names).
+- bugs/bug-1907-….md — canvas-demo 84 s / 2.7 GB, of which this bug is the fixed cost.
+- bugs/bug-1728-….md — the sibling root problem for `crypto` / `color` (different root
+  rule: `natively_called_helpers` and global initialisers).
+
+## Failing Reproduction
+
+mfb at HEAD f9945411b3 (`/tmp/bughunt-target/release/mfb`), macOS aarch64, loaded host
+(`user` is the comparable number). `project.json` with `"mode": "app"`:
+
+```
+IMPORT app
+IMPORT canvas
+
+FUNC main() AS Nothing
+  app::setMode(app::Mode.Canvas)
+  canvas::present([])
+END FUNC
+```
+
+`/usr/bin/time -l mfb build -vv .`:
+
+```
+HIR functions (concrete)   749
+NIR functions              750
+NIR statements            4478
+machine instructions    483836
+Interprocedural / global DCE (call-graph): 267
+        9.45 user         0.22 sys
+    464781312  maximum resident set size
+```
+
+Span tree (wall, loaded host): `codegen+link` 26,972 ms — `emitting native code`
+22,670 ms, of which `lower_function` 14,869 ms over 483 items (`register allocation`
+6,878 ms, `emit ops` 3,431 ms, `finalize frame` 2,355 ms), `merge packages` 1,481 ms,
+`linking executable` 1,409 ms, `encoding image` 1,212 ms; `verify rules` 1,639 ms;
+`resolve` 1,248 ms. Slowest functions: `#canvas_drawGeometry` 1,690 ms,
+`#canvas_sceneOffsets` 811 ms, `#compress_inflateCore` 496 ms, `#canvas_geometryOf`
+374 ms, `#canvas_glyphEvict` 267 ms, `#canvas_pngDecode` 209 ms.
+
+- Observed: 9.45 s `user`, 465 MB, 483,836 instructions for a program whose own code is
+  two statements; the PNG decoder, the DEFLATE inflater (`compress` is not even imported
+  by the program) and the colour name table are compiled and linked.
+- Expected: build time and size proportional to what the program and the selected
+  backend can reach — the retained-scene publish path and the renderer for an empty
+  scene; no image decoding, no glyph cache.
+
+Contrast: `funcs_uncalled` (2,000 unused USER functions) → 49 instructions, 0.11 s: user
+code and non-canvas packages are pruned correctly. `IMPORT compress` alone → 34
+instructions (free), yet here `#compress_inflateCore` is kept through `canvas`.
+
+## Root Cause
+
+`callgraph.rs:roots` adds every `#canvas_*` function of the module as a root (and the
+merged-package copies). The rationale is that the backends reference some canvas
+functions by symbol and gate their emission on the presence of canvas calls, and that a
+partial package was never tested. From the full set, `reachable_from` keeps everything
+the package can reach: `canvas::loadImage` → `pngDecode` → `compress::inflateCore`;
+text items → the glyph cache; colour names → `#color_nameTable`.
+
+This is a documented conservative choice, not an oversight — the bug is that the
+conservatism costs 9 s and half a megabyte on every canvas build, and the package has
+grown (749 functions) past the point where "whole" is acceptable as a floor.
+
+## Goal
+
+- The two-line app lowers ≤ ~150 functions / ≤ ~100k instructions and builds in ≤ ~2 s
+  `user` on an idle host.
+- Every app-backend fixture (`tests/syntax/app/*`, `.app.ncodesum` goldens) still builds
+  on every target; a canvas program that calls `getSize` but never `present` still builds
+  (the failure mode the doc describes).
+
+### Non-goals (must NOT change)
+
+- The by-symbol entries themselves and their ABI.
+- Non-app builds (no `canvas` → nothing changes).
+
+## Blast Radius
+
+- `callgraph.rs:roots` — fixed: replace "all `#canvas_*`" by an explicit per-backend
+  list of by-symbol entries (owned next to the code that references them:
+  `runtime::canvas::render_loop_symbol`, the macOS/GTK/Win32 callback entries, the Metal /
+  Vulkan presenters, the `--debug` render profile), gathered through one registry
+  function like `natively_called_helpers`.
+- The backends' emission gates ("on which `canvas` calls the module makes") — audit each
+  so a partially-retained package does not leave a dangling by-symbol reference; the
+  existing `NativeCodePlan::validate` relocation check turns any miss into a build
+  failure, not a miscompile.
+- `#color_nameTable` via canvas — also covered by bug-1728's pure-global pruning.
+
+## Fix Design
+
+Enumerate the by-symbol canvas entries explicitly (each backend declares the symbols it
+emits references to), make them the canvas roots, and let reachability prune the rest.
+Build every app fixture on every backend (the remote matrix, `.ai/remote_systems.md`) to
+prove no dangling symbol. Rejected: keeping the whole package (status quo); lazy
+per-item-kind renderer compilation (bigger change — `drawGeometry` handles every
+`DrawItem` variant in one function, so pruning by item kind would need the renderer
+split first; note as follow-up).
+
+## Phases
+
+### Phase 1 — failing test + audit
+
+- [ ] `tests/codegen/minimal_canvas_app_budget.rs` (fails today).
+- [ ] Grep every backend for `#canvas_` / `canvas_` symbol references and list them with
+      their gating condition.
+
+Commit: —
+
+### Phase 2 — the fix
+
+- [ ] Explicit canvas by-symbol root list; `roots` uses it.
+- [ ] Any backend gate that assumed the whole package is present is rewritten to check
+      the symbol's presence.
+
+Commit: —
+
+### Phase 3 — validation
+
+- [ ] All `tests/syntax/app` fixtures + `.app.ncodesum` goldens on every target;
+      `examples/canvas-demo` builds and runs; `scripts/artifact-gate.sh <mfb> all`.
+
+Commit: —
+
+## Validation Plan
+
+- Regression test: the budget test.
+- Runtime proof: the two-line app opens a window and presents an empty scene; canvas-demo
+  runs unchanged.
+- Doc sync: `callgraph.rs` module doc; `planning/optimizations.md` DCE row.
+- Landing gate: landing tier + app fixtures on all backends.
+- Full tier: required before landing (cross-backend link risk).
+
+## Open Decisions
+
+- Whether `drawGeometry`'s per-item-kind renderer should be split so unused item kinds
+  prune too — recommended as a follow-up plan, not this bug.
+
+## Summary
+
+The risk is entirely in the by-symbol audit across backends that cannot be tested on
+CI; the relocation validator makes a miss loud. The payoff is ~9 s and ~0.5 MB off every
+canvas build.
