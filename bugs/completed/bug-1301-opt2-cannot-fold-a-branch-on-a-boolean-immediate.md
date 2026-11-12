@@ -116,3 +116,12 @@ keyBlock 1801 -> 1630 (the `while_loop_5` test is gone: label, then the body), r
 macos-aarch64, linux-x86_64 or linux-riscv64. `bash scripts/test-fast.sh --artifact money
 --artifact tls --artifact regex`: the three artifact gates report 5 `.ncodesum` diffs each (the
 expected moves), tests red only on bug-907's three golden-replay tests.
+
+## Follow-up (bug-staging-43, agent C): `one_move_ifs_become_selects_at_o3`
+
+The full suite at f9945411b3 failed `rt_codegen_forms::one_move_ifs_become_selects_at_o3` because `isBelow`
+(`tests/rt-behavior/control-flow/if-select-shapes`) GAINED a select: its `found = TRUE` arm folds to one
+`mov_imm` under this bug's rule, so the if-conversion row converts it (`cmp; cset lt`). Measured on a build of
+`2e5a6bd572` (this fix alone, before bug-2011). The test's `isBelow` line rested on "constant folding knows
+only Integer immediates" and was corrected under the four answers (commit `51d70636cb`). No golden moves
+(the fixture comment edit is line-neutral; `.ast`/`.ir` compare equal).
