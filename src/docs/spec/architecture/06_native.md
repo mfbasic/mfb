@@ -264,7 +264,9 @@ at `-O1` and above, instruction combining rewrites two adjacent instructions
 them — an address computed and then dereferenced into the access's own offset
 or register index (`ldr_*_idx`), a shift feeding an add or subtract into a
 shifted operand, a multiply feeding one into `madd`/`msub`, a shift and a low
-mask (or two shifts) into `ubfx`/`sbfx`/`ubfiz`/`sbfiz`, and a branch around one
+mask (or two shifts) into `ubfx`/`sbfx`/`ubfiz`/`sbfiz` — the mask may come
+first: `and_imm #(2^w−1)` then `lsl_imm #k` is `ubfiz #k`, and `and_imm
+#((2^w−1) << k)` then `lsr_imm #k` is `ubfx #k` — and a branch around one
 increment or negation, a `cset` feeding an add, or a `csel` of `x+1`/`−x`
 against `x` into `csinc`/`csneg` — only where the intermediate register is dead
 by the final-stream liveness (a compiled function's `ret` reads no allocatable
@@ -358,6 +360,20 @@ proves nothing else reads `m` — the hand-written bodies' masks; the builder
 functions' and the vreg-built helpers' were combined before allocation, on the
 SSA overlay.
 [[src/optimizer/opt2/logimm.rs:combine_final]]
+Then, on AArch64 at `-O1` and above, a field written into a value in base
+instructions becomes one bit-field insert: `and_imm h, D, #~F`, a value with
+no bit outside the field `F` (`lsl_imm`, `and_imm`+`lsl_imm`, `ubfiz`,
+`add_shift … lsl` for a field that runs to bit 63; `lsr_imm`, `lsr_imm`+
+`and_imm`, `ubfx`, a low-mask `and_imm` for a field at bit 0) and the
+`orr`/`add`/`eor` joining them (the two share no bit, so all three are the same
+value) become `bfi`/`bfxil`, with one `mov` when the result register is neither
+`D`'s nor free to take it. The hole and the value's instructions (and a dead
+`mov_imm` between them) are dropped only when nothing else touches their
+registers before the join and the same final-stream liveness proves them dead
+after it; `D` and the inserted source must reach the join unwritten. It runs
+after the logical-immediate row because a hand-written body's hole is the
+`and_imm` that row makes. x86-64 and riscv64 have no such instruction.
+[[src/optimizer/opt2/bitinsert.rs:form]]
 
 Once every function of a program module is assembled and its deferred
 relocation libraries are bound, the Level-1 row "Identical code folding" runs
