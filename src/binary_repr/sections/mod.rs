@@ -258,18 +258,26 @@ impl ImportTable {
 
         for (package_name_id, package_name) in import_names {
             let prefix = format!("{package_name}.");
-            let mut symbols = used_imported_functions
+            // Sorted BEFORE interning: `used_imported_functions` is a `HashSet`,
+            // and interning in its order gave the names string ids in a
+            // different order on every run, so the package's bytes and its
+            // content-hash id varied run to run.
+            let mut used = used_imported_functions
                 .iter()
                 .filter_map(|target| {
                     let symbol_name = target.strip_prefix(&prefix)?;
                     let sig_hash = *external_function_abi_hashes.get(target)?;
-                    Some(AbiUsedSymbol {
-                        name: strings.intern(symbol_name),
-                        sig_hash,
-                    })
+                    Some((symbol_name, sig_hash))
                 })
                 .collect::<Vec<_>>();
-            symbols.sort_by_key(|symbol| strings.values[symbol.name as usize].clone());
+            used.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
+            let symbols = used
+                .into_iter()
+                .map(|(symbol_name, sig_hash)| AbiUsedSymbol {
+                    name: strings.intern(symbol_name),
+                    sig_hash,
+                })
+                .collect::<Vec<_>>();
             if let Some(entry) = self
                 .entries
                 .iter_mut()
