@@ -244,6 +244,9 @@ pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
 /// plan-171-J: "Frame layout by use (x86)": functions whose stack objects
 /// `finalize_frame` re-laid out by use density.
 pub(super) static FRAMES_ORDERED: AtomicU64 = AtomicU64::new(0);
+/// plan-189-E: "Code layout / block placement" (codegen): functions
+/// `order::order` placed at a new position in the program's function list.
+pub(super) static FUNCTIONS_ORDERED: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -479,6 +482,10 @@ pub(crate) fn count_combined_forms(fired: u64) {
 
 pub(crate) fn count_frames_ordered(fired: u64) {
     add(&FRAMES_ORDERED, fired);
+}
+
+pub(crate) fn count_functions_ordered(fired: u64) {
+    add(&FUNCTIONS_ORDERED, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

@@ -288,6 +288,17 @@ pub(crate) fn lower_module_for_platform(
             module.debug.enabled,
         )
     });
+    // plan-189-E: order the folded functions by the static call graph — hot
+    // callees behind their heaviest caller, cold functions last. After ICF, so
+    // its survivor (the earliest in lowering order) is unchanged. `-O0`/`-O1`
+    // and `--debug` keep lowering order.
+    crate::trace::timed("function ordering", || {
+        crate::optimizer::order::order(
+            &mut code_functions,
+            module.entry.as_ref().map(|_| "_main"),
+            module.debug.enabled,
+        )
+    });
 
     let plan = NativeCodePlan {
         target: module.target.clone(),

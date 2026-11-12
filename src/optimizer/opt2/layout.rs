@@ -40,7 +40,7 @@ use crate::target::shared::abi;
 
 /// The error-construction entry points: a block that calls one is building the
 /// error a check or a failed call raises (cold class (a)).
-const ERROR_CONSTRUCTORS: [&str; 3] = [
+pub(crate) const ERROR_CONSTRUCTORS: [&str; 3] = [
     MAKE_ERROR_RESULT_SYMBOL,
     PARK_ERROR_SYMBOL,
     BUILD_ERROR_LOC_SYMBOL,
@@ -61,7 +61,7 @@ const COLD_CONTINUATIONS: [&str; 5] = [
 
 /// The stem of the labels the error-return pads carry
 /// (`builder_exits.rs:error_return_pad_label`).
-const ERROR_RETURN_PAD: &str = "error_return_pad";
+pub(crate) const ERROR_RETURN_PAD: &str = "error_return_pad";
 
 /// The prefix of the labels [`place_cold_exits`] mints (`cold_exit_N`). The
 /// post-frame shared-exits row reads it: a run behind such a label is cold.
