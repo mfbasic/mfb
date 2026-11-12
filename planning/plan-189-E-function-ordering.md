@@ -266,7 +266,11 @@ package fix moved none); `bash scripts/test-accept.sh target/release/mfb
 byte-compared golden `.mfp` files among them; `mfb spec architecture native |
 grep -c '[['` → 0; `COLUMNS=400 mfb man optimizations | grep -c 'Code layout /
 block placement'` → 1.
-Commit: 85799ec59f, 02b20919e5, 84d87e8a21
+Re-run on HEAD after the clippy fixes and the `last_use` split (87bd411c28,
+bb4abb510b; Correction 5): artifact gate `1804 tests, 2035 build(s), 2544
+golden(s) checked, 0 diff(s)`; `test-fast: ok`; `cargo test --release --bin
+mfb -- optimizer::order last_use binary_repr` → 220 passed.
+Commit: 85799ec59f, 02b20919e5, 84d87e8a21, 87bd411c28, bb4abb510b
 
 ## Open Decisions
 
@@ -350,3 +354,9 @@ Commit: 85799ec59f, 02b20919e5, 84d87e8a21
    (function length, unwind codes) multiset identical and its order changed —
    every function took its unwind record with it. Win64 execution remains
    unproven on hardware.
+5. **(2026-11-11) A pre-existing file-size violation, fixed (bb4abb510b).**
+   `cargo test --test file_size_budget` printed `NEW code 1007 > 1000
+   src/codegen/engine/analysis/last_use.rs` — over on the base commit, from
+   bug-1440's `0556269c0c`, a file this plan does not touch otherwise. The
+   MATCH-view shape analysis moved unchanged to `last_use/view_shape.rs`; the
+   banner is gone and the artifact gate stayed at 0 diffs.
