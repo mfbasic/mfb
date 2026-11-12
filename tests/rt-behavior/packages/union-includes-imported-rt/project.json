@@ -1,0 +1,19 @@
+{
+  "name": "union_includes_imported_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1568: a UNION that INCLUDES an imported package's union (spec language types 4.3). The included members join the including union for construction and matching, bare (the spec's form) and qualified, and an included member dispatches to its own arm with its own fields.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "shapes",
+      "version": "=0.1.0",
+      "source": "file:packages/shapes",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

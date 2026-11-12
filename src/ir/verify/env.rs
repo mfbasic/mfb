@@ -415,36 +415,35 @@ impl TypeEnv {
     /// The complete variant-name set of a union, expanding included unions.
     /// `None` when the union or one of its includes is unknown.
     pub(super) fn union_variants(&self, union_type: &ParameterType) -> Option<HashSet<String>> {
-        let mut out = HashSet::new();
-        let mut seen = HashSet::new();
-        if self.collect_union_variants(union_type, &mut out, &mut seen) {
-            Some(out)
-        } else {
-            None
-        }
+        let expansion = self.expand_union(union_type);
+        expansion
+            .complete
+            .then(|| expansion.members.into_iter().collect())
     }
 
-    pub(super) fn collect_union_variants(
+    /// `union_type`'s member names through the one `INCLUDES` expansion
+    /// (`ir::union_includes`, bug-1568), over this table's local and imported
+    /// unions alike (an imported union's row is already expanded).
+    pub(super) fn expand_union(
         &self,
         union_type: &ParameterType,
-        out: &mut HashSet<String>,
-        seen: &mut HashSet<ParameterType>,
-    ) -> bool {
-        if !seen.insert(union_type.clone()) {
-            return true;
-        }
-        let Some(info) = self.unions.get(union_type) else {
-            return false;
-        };
-        for variant in &info.variants {
-            out.insert(variant.name().into_owned());
-        }
-        for include in &info.includes {
-            if !self.collect_union_variants(&ParameterType::declared(include), out, seen) {
-                return false;
-            }
-        }
-        true
+    ) -> crate::ir::union_includes::UnionExpansion<String> {
+        crate::ir::union_includes::expand_union(union_type, &mut |union: &ParameterType| {
+            self.unions
+                .get(union)
+                .map(|info| crate::ir::union_includes::UnionRow {
+                    includes: info
+                        .includes
+                        .iter()
+                        .map(|include| ParameterType::declared(include))
+                        .collect(),
+                    members: info
+                        .variants
+                        .iter()
+                        .map(|variant| variant.name().into_owned())
+                        .collect(),
+                })
+        })
     }
 
     /// Best-effort static type of a value. Returns `None` whenever the type

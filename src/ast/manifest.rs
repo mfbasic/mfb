@@ -92,6 +92,15 @@ pub fn parse_project(
         )?);
     }
 
+    // bug-1568: a member a project union INCLUDES from an imported union is
+    // addressable bare in the project (spec language types 4.3); rewrite those
+    // bare names to the member's package-qualified identity, as the parser does
+    // for `pkg::Leaf`, before anything resolves them.
+    crate::ast::included_members::alias_included_members(
+        &mut files,
+        &crate::manifest::package::imported_type_defs(project_dir, manifest),
+    );
+
     // Append the compiler-owned prelude last so the user's first source file
     // stays `files[0]` — the monomorphizer emits the instantiations of
     // toolchain-declared templates (the prelude's, a built-in package's) into

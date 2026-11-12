@@ -128,7 +128,9 @@ Rules:
 
   A bare imported type is refused with `SYMBOL_UNKNOWN_TYPE`; two packages may
   therefore export the same leaf name without colliding (`http::Stream` and
-  `process::Stream` are different types).
+  `process::Stream` are different types). The one exception is a member that a
+  union of the importing package `INCLUDES` from the imported package's union:
+  it is reintroduced bare (`./mfb spec language types`, §4.3).
 - A package-qualified name has exactly two parts: `package::identifier`.
 - Nested package qualifiers are illegal: `a::b::c` is a compile error.
 - Record fields use `value.field`. Methods and object-style access do not exist.

@@ -4,13 +4,13 @@
 > Place: `src/ir/lower/mod.rs` (type index `new`): `expanded_union_variants` resolves each `INCLUDES` through `union_decls`, built from the project's OWN HIR only; imported unions are folded into `variant_unions` afterwards, so `shapes.Shape`'s members never become `Extra`'s. Measured (`mfb build --ir`, main 57f6705b0e): `Extra.variants = [Tri]`; `LET ec AS Extra = shapes::Rect[..]` lowers to a bare `constructor` with no `unionWrap` (the `Tri` bind gets one), so the match reads an untagged record as a union: the crash.
 > Fix: one include expansion over local AND imported unions, used by lowering's variant table, the verifier's `verify/types.rs:expanded_union_variant_names` and the resolver's member names (so the bare `Circle` resolves in the including file and `CASE shapes::Circle(c)` binds `c`). Each consumer stops expanding includes on its own.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: large (3h–1d)
 Severity: HIGH
 Class: Correctness (valid program rejected; unreported `Unknown`; memory-unsafe dispatch at run time)
 
-Status: Open
-Regression Test: tests/rt-behavior/packages/union-includes-imported-rt (a `file:` source package exporting `Shape`; the consumer's `Extra INCLUDES shapes::Shape` constructed from each member, matched with the spec's bare arms, field values printed)
+Status: Fixed (bug-staging-44, bs44-agent-b)
+Regression Test: tests/rt-behavior/packages/union-includes-imported-rt and its `.mfp` twin union-includes-imported-mfp-rt; tests/syntax/packages/union-includes-imported-invalid
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -247,3 +247,72 @@ Commit: —
 Three symptoms, one mechanism: the included members of an imported union have no single
 identity across resolver, verifier and codegen. The runtime fault is the dangerous part and
 is why this is HIGH.
+
+## Fix (bs44-agent-b, bug-staging-44)
+
+Cause note confirmed by measurement (hypothesis 1/2 of this doc are superseded): lowering's
+`TypeIndex::new` expanded `INCLUDES` over the project's own unions only, so `Extra`'s variant
+table lacked `shapes.Circle`/`shapes.Rect`; with no `unionWrap` the MATCH read an untagged
+record as a union. After the fix the repro (`/tmp/bs44-1568`, copied) prints
+`a b tri c rect d circle`.
+
+- **One expansion.** `src/ir/union_includes.rs:expand_union` — a union's members are each
+  include's members (depth-first, declaration order, cycle-guarded on the DFS path as bug-194's
+  walk was), then its own; an unknown include contributes nothing and clears `complete`. An
+  imported union is a leaf (its `.mfp` row is already expanded). Every consumer walks through it
+  over its own table of local AND imported unions, and each own walk is deleted:
+  - lowering: `ir/lower/mod.rs:TypeIndex::new` (its `expanded_union_variants` is gone; local
+    unions are now expanded after the imported types are folded in, so an included member's
+    first owner — the union `shapes::Rect[..]` constructs into — stays `shapes.Shape`);
+  - the verifier: `ir/verify/env.rs:TypeEnv::union_variants` (its `collect_union_variants` walk
+    is gone) and `ir/verify/types.rs:expanded_union_variant_names`, both via
+    `TypeEnv::expand_union`;
+  - the shape pass's union table (`ir/shape/declarations.rs:Walker::new`, the same local-only
+    walk — a fourth copy);
+  - native codegen's tag order (`function_lowering/local_analysis.rs:expanded_nir_union_variants`);
+  - the bare-name aliases below.
+- **Bare members (the spec's form; the Open Decision is settled by §4.3's example).**
+  `src/ast/included_members.rs:alias_included_members`, run by `ast::parse_project` right after
+  the project's files are parsed: every member a project union includes from an imported union
+  gets its bare leaf rewritten to the member's identity `<package>.<Name>` — the canonicalization
+  the parser already does for `pkg::Leaf` — so the resolver, monomorphizer, lowering and verifier
+  see one type and `CASE Circle(c)` / `CASE shapes::Circle(c)` bind `c` as `shapes.Circle`. It
+  applies in each file that imports the member's package (where the qualified name resolves).
+  A project type of the same name keeps the bare name, and two included members sharing a leaf
+  are not aliased (ambiguous); in both cases the qualified spelling reaches the member, so no
+  currently valid program changes meaning. The rewrite reuses `scope_privates`' type-position
+  walker (`rewrite_file_type_names`); its tokenizer now keeps a package-qualified name
+  (`pkg.Foo`) as one token, which it must (otherwise `shapes.Circle` would become
+  `shapes.shapes.Circle`) — and which also stops a file's `PRIVATE TYPE Foo` from mangling the
+  leaf of an imported `pkg::Foo` there.
+- Not done here: a bare included member used as a member of ANOTHER local union's declaration
+  is not aliased, because that walker never rewrites union member lines — bug-2030 (the same gap
+  rejects a `PRIVATE TYPE` as a union member).
+- Unchanged: same-file INCLUDES, matching an imported union directly, "INCLUDES creates no
+  subtyping", PUBLIC field visibility (the original repro with `PUBLIC note` still builds and
+  runs).
+
+Docs: `mfb spec language types` §4.3 (the identity, where the bare name applies, its two
+exclusions, the one expansion); `mfb spec language modules-and-packages` §13 (the one exception
+to "a bare imported type is refused").
+
+Regression tests (new fixtures; their own goldens seeded with `sync-goldens.sh target/release/mfb
+'union-includes-imported*'`):
+- `tests/rt-behavior/packages/union-includes-imported-rt` (source `file:` package) and its `.mfp`
+  twin `union-includes-imported-mfp-rt`: bare and qualified construction (positional, named,
+  function-returned), bare and qualified arms with field reads, a union that includes the
+  including union (`More INCLUDES Extra`), and a direct match over `shapes::Shape`.
+- `tests/syntax/packages/union-includes-imported-invalid`: a CASE naming a non-member is still
+  `TYPE_MATCH_PATTERN_MISMATCH`; a `shapes::Shape` value is still not an `Extra`
+  (`TYPE_BINDING_MISMATCH`).
+- Unit: `ast::included_members::tests::an_included_imported_member_is_aliased_bare_unless_the_project_owns_the_name`.
+
+Measured under the signed debugger: `bp kind` on the repro's `--debug -O0` build stops four
+times and the run prints `tri`, `rect`, `circle` (no fault).
+
+### Expected golden moves (coordinator regenerates)
+
+None among existing goldens: the expansion yields the same members in the same order for every
+union that includes only local unions, and the alias pass and lowering change only programs that
+include an imported union (measured by `scripts/test-fast.sh --accept 'union-includes-imported*'`,
+see the report).

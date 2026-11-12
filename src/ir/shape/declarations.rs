@@ -37,41 +37,48 @@ impl<'a> Walker<'a> {
                 _ => None,
             })
             .collect();
-        fn expanded_variants(
-            name: &str,
-            union_decls: &HashMap<&str, (&crate::hir::HirTypeDecl, &str)>,
-            visiting: &mut HashSet<String>,
-        ) -> Vec<String> {
-            let Some((type_decl, _)) = union_decls.get(name) else {
-                return Vec::new();
-            };
-            if !visiting.insert(name.to_string()) {
-                return Vec::new();
-            }
-            let mut variants = Vec::new();
-            for include in &type_decl.includes {
-                variants.extend(expanded_variants(
-                    include.name().as_ref(),
-                    union_decls,
-                    visiting,
-                ));
-            }
-            variants.extend(
-                type_decl
-                    .variants
+        // bug-1568: the one INCLUDES expansion, over the project's unions and
+        // the imported ones (an imported union's row is already expanded).
+        let expanded_variants = |name: &str| -> Vec<String> {
+            crate::ir::union_includes::expand_union(&name.to_string(), &mut |union: &String| {
+                if let Some((type_decl, _)) = union_decls.get(union.as_str()) {
+                    return Some(crate::ir::union_includes::UnionRow {
+                        includes: type_decl
+                            .includes
+                            .iter()
+                            .map(|include| include.name().into_owned())
+                            .collect(),
+                        members: type_decl
+                            .variants
+                            .iter()
+                            .map(|variant| variant.type_.name().into_owned())
+                            .collect(),
+                    });
+                }
+                imported_types
                     .iter()
-                    .map(|variant| variant.type_.name().into_owned()),
-            );
-            visiting.remove(name);
-            variants
-        }
+                    .find(|imported| {
+                        imported.kind == super::super::ImportedTypeKind::Union
+                            && imported.name == *union
+                    })
+                    .map(|imported| crate::ir::union_includes::UnionRow {
+                        includes: Vec::new(),
+                        members: imported
+                            .variants
+                            .iter()
+                            .map(|variant| variant.name.clone())
+                            .collect(),
+                    })
+            })
+            .members
+        };
         let mut types = HashMap::new();
         for file in &hir.files {
             for item in &file.items {
                 if let HirItem::Type(type_decl) = item {
                     let id = types.len();
                     let variants = if type_decl.kind == crate::ast::TypeDeclKind::Union {
-                        expanded_variants(&type_decl.name, &union_decls, &mut HashSet::new())
+                        expanded_variants(&type_decl.name)
                     } else {
                         Vec::new()
                     };

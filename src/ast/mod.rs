@@ -9,6 +9,7 @@ use tinyjson::JsonValue;
 pub(crate) mod build;
 mod doc_items;
 mod expr;
+pub(crate) mod included_members;
 mod items;
 mod lexical;
 mod link_items;
