@@ -101,7 +101,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   On main (gate: artifact-gate all 0 diffs, test-accept 1840 passed, man 1146 passed; 170 proven goldens: 107 bug-838
   only, 47 838+903, 12 1308, 4 build.logs). 937 stopped: a clean Unknown reaches a builtin (bug-1491 first). 877's
   top-level target is a located error under `mfb man lambda`'s contract (coordinator ruling). Filed: 1480, 1481,
-  1490, 1491.
+  1490, 1491. Full suite at 330d3ed748: one stale pin (rt_codegen_forms fib, a shared_exit_ proxy bug-838's cold exits
+  moved; fixed with proof at 1c9ad0cfab). Full suite green at 1c9ad0cfab (4661 s).
 * **Phase 24 (bug-staging-43, list fixed 2026-11-11):** LOW in table order after 1062. A: 1491, 937, 1391, 1400, 1080
   (fields only on field-bearing types; one error one report; one table for accepted forms and messages; a literal's
   own precision; one default constructor per type). B: 1301, 1302, 856, 907, 908 (immediates by bits; the harness
