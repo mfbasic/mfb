@@ -270,7 +270,7 @@ impl ImportTable {
                     Some((symbol_name, sig_hash))
                 })
                 .collect::<Vec<_>>();
-            used.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
+            used.sort_unstable_by_key(|(a, _)| *a);
             let symbols = used
                 .into_iter()
                 .map(|(symbol_name, sig_hash)| AbiUsedSymbol {

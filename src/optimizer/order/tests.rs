@@ -254,7 +254,7 @@ fn a_label_spelled_like_a_symbol_is_not_a_site() {
     caller
         .instructions
         .push(CodeInstruction::new("b").field("target", "helper"));
-    let functions = vec![caller, function("helper", vec![nop()])];
+    let functions = [caller, function("helper", vec![nop()])];
     let index: HashMap<&str, usize> = functions
         .iter()
         .enumerate()

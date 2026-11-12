@@ -329,7 +329,7 @@ pub(super) fn lower_project_with_external_functions(
     // order on every run, and with them the package's content-hash id
     // (`mfb spec package ir-section`) and every symbol a consumer mints from it.
     let mut external_returns = external_function_returns.iter().collect::<Vec<_>>();
-    external_returns.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
+    external_returns.sort_unstable_by_key(|(a, _)| *a);
     for (_, return_type_name) in external_returns {
         let _ = types.type_id(
             &mut strings,
