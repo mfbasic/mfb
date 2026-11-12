@@ -1,5 +1,14 @@
 # bug-907: a package whose IR enum members disagree with its TYPE_TABLE is accepted, and `toString(<enum>)` then returns another member's name
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule:** an `.mfp`'s views of the same declarations (`TYPE_TABLE`, `FUNCTION_TABLE`, the MFBR IR) must agree; the
+reader refuses a package whose views disagree (`IMPORT_PACKAGE_INVALID`) before any consumer reads either.
+**Where:** `read_package_ir_with_identity` (`src/binary_repr/mod.rs`) is the one place holding both the decoded tables
+and the IR. **Fix changes:** one agreement check there (enum member names and ordinals, record/union shapes); and
+`compute_enum_names` (`src/codegen/engine/validation/validation.rs`) errors on two names sharing an ordinal instead of
+picking one. **Deletes:** nothing. Same rule as 908 (same agent).
+
 Last updated: 2026-10-05
 Effort: medium (1h–2h)
 Severity: LOW

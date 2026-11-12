@@ -1,5 +1,17 @@
 # bug-1080: a defaulted record updated with `WITH` costs about 27 KB of machine code a statement
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule (to be confirmed by measurement first):** a type's default value is built once, out of line, per type, not
+expanded inline at every site. `MUT r AS T` with no initializer goes through `lower_default_value_inner`
+(`src/codegen/memory/value/builder_value_semantics/default_value.rs`, from the no-value branch of
+`src/codegen/engine/control/builder_control/bind_op.rs`), which recurses inline through every field. bug-1126/1021's
+`omitted_field_default` (one cached function per record and field) is the precedent.
+**First:** do the doc's "First steps" and measure where the bytes come from. If they don't come from the inline
+default expansion, STOP and report before fixing. **Fix changes:** a record default becomes a call to one
+per-type default constructor. **Deletes:** the inline record recursion. The man text recommending `MUT` + `WITH`
+(`src/codegen/builtins/canvas/types_items.rs`, `func_present.rs`) may point at `T[field := ...]`.
+
 Last updated: 2026-10-11
 Effort: unknown — not root-caused
 Severity: LOW — the program is right; its executable is large and slower to build

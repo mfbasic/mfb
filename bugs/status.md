@@ -102,7 +102,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   only, 47 838+903, 12 1308, 4 build.logs). 937 stopped: a clean Unknown reaches a builtin (bug-1491 first). 877's
   top-level target is a located error under `mfb man lambda`'s contract (coordinator ruling). Filed: 1480, 1481,
   1490, 1491.
-* Phase 24 (next): LOW in table order after 1062 (1391, 1400, then the next sections), 1491 before 937.
+* **Phase 24 (bug-staging-43, list fixed 2026-11-11):** LOW in table order after 1062. A: 1491, 937, 1391, 1400, 1080
+  (fields only on field-bearing types; one error one report; one table for accepted forms and messages; a literal's
+  own precision; one default constructor per type). B: 1301, 1302, 856, 907, 908 (immediates by bits; the harness
+  makes its scratch dir; the format carries only what is read; a package's views agree). 1490 waits for an owner
+  ruling (`pkg::member` vs the dotted form in ~1016 golden lines). 930/946/1151 skipped (946 after the behaviour
+  fixes, 1151 needs a quiet host). Nothing else joins it. Agent numbers: A 1500-1509, B 1510-1519.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE

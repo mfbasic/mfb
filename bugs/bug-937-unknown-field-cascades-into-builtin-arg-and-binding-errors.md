@@ -1,5 +1,16 @@
 # bug-937: one unknown record field produces cascading `TYPE_CALL_ARGUMENT_MISMATCH` (overloaded builtin) and a duplicated `TYPE_UNKNOWN_VALUE`
 
+## Cause (coordinator, bug-staging-43)
+
+**Coordinator update (bug-staging-43), superseding the stop:** 1491 lands first in the same agent, which removes the
+clean `Unknown` that stopped this bug. The doc's Goal wins: `LET q = p.nope + 1` reports the unknown field once and
+no `TYPE_UNKNOWN_VALUE`. "One pass owns" means: verify's Bind/Return arms that fire only on a poisoned value
+(`value_type_poisoned`, `src/ir/verify/ops.rs`) exist only to cascade and are deleted; shape's `TYPE_UNKNOWN_VALUE`
+fallback stays as the reporter of a *clean* `Unknown` (the doc's non-goal) and is gated so an `Unknown` backed by a
+reported error does not fire it. Builtin argument checks skip such an argument. The same rule covers the cascades in
+`http_async_wrongarg_invalid` and `func_thread_result_invalid`: they move in this change. If any clean `Unknown`
+still reaches a builtin after 1491, STOP and report it.
+
 ## Cause (coordinator, bug-staging-42)
 
 **Rule:** an expression typed `Unknown` because of an already-reported error suppresses every check that depends

@@ -1,5 +1,17 @@
 # bug-1491: a field read on a `Thread` handle other than `result` is left unchecked: no diagnostic, `Unknown`, and an internal error in native lowering
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule:** a field read is accepted only on a type that has fields (a record, `Error`/`ErrorLoc`, `MapEntry`);
+every other known type is rejected at the read. Today `TypeEnv::check_member_access` (`src/ir/verify/members.rs`)
+rejects types from a list and lets everything else fall through to a silent `Unknown` (`ThreadHandle` for
+`Thread`/`ThreadWorker`, and by reading also `Func`, `ResultOf`, `C(..)`).
+**Fix changes:** invert the check: only a field-bearing type (or an unresolved `Named`) passes; every other type gets
+`TYPE_FIELD_ACCESS_REQUIRES_RECORD` (a thread keeps `TYPE_THREAD_RESULT_REMOVED` for `result`, and may hint
+`thread::waitFor`). **Deletes:** the per-type rejection list the general rule replaces. The native-lowering internal
+error (`field_access.rs`) becomes unreachable for these; it stays as an invariant. Expected golden:
+`func_thread_result_invalid` gains the root error.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: LOW

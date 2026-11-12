@@ -1,5 +1,15 @@
 # bug-1301: opt2 cannot fold a branch on a `Boolean` immediate
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule:** an immediate enters the constant lattice by its bit pattern in a general-purpose register, whatever its
+encoder class (`Boolean`, `Byte`, ...); the class is an encoding token, not a value kind.
+**Where:** `fold_one`'s `CodeOp::MovImm` arm (`src/optimizer/opt2/constant_folding.rs`) admits only `Integer`, and its
+`bits` parser can't read `true`/`false` (`src/arch/encode_operand.rs:immediate` maps them to 1/0).
+**Fix changes:** one shared immediate-bits decoder used by `constant_folding`, `branches` and `gvn` (and `lvn`, which
+also keys on bits). **Deletes:** the three copies of the parser (`constant_folding::bits`, `branches::bits`,
+`gvn::bits_of`). `checks.rs` (an index code) is not this rule; leave it.
+
 Last updated: 2026-11-07
 Effort: medium
 Severity: LOW

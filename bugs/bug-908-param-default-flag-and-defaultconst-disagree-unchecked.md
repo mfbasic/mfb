@@ -1,5 +1,13 @@
 # bug-908: FUNCTION_TABLE parameter whose `paramFlags` and `defaultConst` disagree is accepted — ABI hash says "has default", importer says "no default"
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule (same as 907):** a package's redundant fields must agree, and the reader refuses one that disagrees.
+`FUNCTION_TABLE` param bit 0 is set exactly when `defaultConst != 0xFFFFFFFF`, and reserved bits 1-2 are clear.
+**Where:** `reader/mod.rs:validate_default_functions` (the two consumers that disagree: `sections/mod.rs` decides by
+`default_const`, `builder.rs` by `flags`). **Fix changes:** the agreement check there (name it for what it checks);
+**Deletes:** nothing.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

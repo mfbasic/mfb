@@ -1,5 +1,20 @@
 # bug-856: §15 requires compiled cleanup metadata for drop-close failures, but the `.mfp` cleanup table is always empty, so `pkg info`'s secondary-close audit line can never fire
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule (owner decision):** the package format carries only what something reads. The per-function cleanup table is
+always empty and nothing reads it: remove it and its `FUNCTION_TABLE` fields (format bump); the secondary-close audit
+is derived instead.
+**Deletes:** writer (`src/binary_repr/writer/functions.rs`, `writer/mod.rs` cleanup count/offset/records), reader
+(`reader/mod.rs`), `struct Cleanup`, `Function.cleanups`, `CLEANUP_FLAG_RECORD_SECONDARY_CLOSE_FAILURE`, the info
+builder's cleanup part, their tests and fixtures.
+**Fix changes:** `MFPC_MAJOR_VERSION` 2 -> 3 (`wire/src/mfpc.rs`), with `read_section_table`'s rebuild message made
+version-neutral; rebuild the committed `.mfp` files; the audit is derived: a package function triggers it when its IR
+binds a resource type whose `RESOURCE_TABLE` entry has `RESOURCE_FLAG_CLOSE_MAY_FAIL` (reuse
+`writer/resource_scan.rs`'s walkers on the decoded IR, through one helper). `pkg info`'s audit line and the audit report
+keep their meaning (derived); spec/tooling docs updated. The other bytecode-era FUNCTION_TABLE leftovers
+(`registers`, `code_offset`/`code_length`, `source_map`) are NOT in the owner's ruling: file a bug, don't remove them.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: LOW

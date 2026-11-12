@@ -1,5 +1,15 @@
 # bug-1302: 67 runtime fixtures write under the tree-relative `target/` and fail `test-accept` in a tree that has no `target/` directory
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule:** the harness owns the directory a fixture runs in, so it creates every scratch directory fixtures address;
+fixtures use `./target` as that scratch directory.
+**Where:** `scripts/test-accept.sh` after `cd "$ROOT"`; precedent `scripts/linux-runtime-proof.sh`, which already does
+`mkdir -p .../target` with the reason written down.
+**Fix changes:** `mkdir -p "$ROOT/target"` in test-accept (and any harness that runs fixtures without forwarding to it,
+if one exists); one line in `.ai/testing-gates.md`: a fixture writes only under `target/` or `fs::tempDirectory()`.
+**Deletes:** nothing. The fixtures are not rewritten (139 goldens carry `target/` paths).
+
 Last updated: 2026-11-07
 Effort: small (<1h)
 Severity: LOW

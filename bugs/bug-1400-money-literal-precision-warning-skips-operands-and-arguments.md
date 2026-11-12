@@ -1,5 +1,17 @@
 # bug-1400: `TYPE_MONEY_LITERAL_PRECISION` fires only where a Money literal has an expected type, not on an operand or a builtin argument
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule:** a property a literal has on its own (excess Money precision) is judged once, by the literal's own type, in
+the value walk, wherever it is written; range against the slot stays where it is. Byte and bug-878's Fixed check
+already work this way.
+**Where:** `check_value_depth`'s `Const` arms in `src/ir/verify/values.rs`, beside `check_fixed_literal_exact`
+(`fixed_literal.rs`); the precision check lives today only in `check_const_literal`/`check_negated_const_literal`,
+which run only with an expected type.
+**Fix changes:** a walk arm for a Money `Const` emits `TYPE_MONEY_LITERAL_PRECISION` (same source-path and `builtins/`
+exemption as Fixed). **Deletes:** the `lost_precision` arms in `check_const_literal` and `check_negated_const_literal`
+(else a binding warns twice). A negated literal warns with its operand's text (bug-878's convention).
+
 Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW

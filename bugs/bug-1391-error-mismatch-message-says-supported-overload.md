@@ -1,5 +1,15 @@
 # bug-1391: a mismatched `error(...)` call says "expected supported overload" instead of naming `(Integer, String)`
 
+## Cause (coordinator, bug-staging-43)
+
+**Rule:** a builtin's mismatch message lists exactly what its call checker accepts, from the one table both read.
+**Where:** `error` is the one general builtin decided in `resolve_call` (`src/codegen/builtins/general/mod.rs`) instead
+of `signature`, so `expected_arguments(ERROR)` is `None` and the message falls back to "supported overload".
+**Fix changes:** add `ERROR`'s accepted forms to `signature` (Integer, String -> Error) and delete its `resolve_call`
+arm; delete `exact()` if it then has no caller; flip the `expected_arguments(ERROR).is_none()` test.
+Expected golden: `error_invalid/golden/build.log`. Registry builtins with the same placeholder (`money.toRate`,
+`os.getConfigOr`, `process.poll`) are another table: file them, do not fix them here.
+
 Last updated: 2026-11-08
 Effort: small (<1h)
 Severity: LOW
