@@ -98,6 +98,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   names; unlocated error takes the call site; captured LET; wrapper stack args). B: 882, 936, 937, 1058, 1062
   (inferred type fully known; source callee names; one error one report; located merged-package diagnostics).
   1041 waits for its owner decision. Nothing else joins it. Agent numbers: A 1480-1489, B 1490-1499.
+  On main (gate: artifact-gate all 0 diffs, test-accept 1840 passed, man 1146 passed; 170 proven goldens: 107 bug-838
+  only, 47 838+903, 12 1308, 4 build.logs). 937 stopped: a clean Unknown reaches a builtin (bug-1491 first). 877's
+  top-level target is a located error under `mfb man lambda`'s contract (coordinator ruling). Filed: 1480, 1481,
+  1490, 1491.
+* Phase 24 (next): LOW in table order after 1062 (1391, 1400, then the next sections), 1491 before 937.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
