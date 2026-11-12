@@ -34,9 +34,9 @@ References to read:
 
 | Must be true | Command | Status at authoring |
 |---|---|---|
-| Native compiler can be built locally | `cargo build --bin mfb` | MET: dev build succeeded during the spec review; rerun for the spike. |
-| A scratch directory is writable | `mktemp -d /tmp/mfb-template-spike.XXXXXX` | Recheck at execution; use the returned path for every probe. |
-| Current worktree changes are identified | `git status --short` | Recheck at execution; do not stage another session's files. |
+| Native compiler can be built locally | `cargo build --bin mfb` | MET 2026-11-11: `Finished dev profile … in 5m 32s` in the P-170 worktree at `1c9ad0cfab`. |
+| A scratch directory is writable | `mktemp -d /tmp/mfb-template-spike.XXXXXX` | MET 2026-11-11: `/tmp/mfb-template-spike.EUVtc5` (MFB_HOME and contrast probes). The replay script makes its own fresh `mkdtemp` root on each run; see Corrections. |
+| Current worktree changes are identified | `git status --short` | MET 2026-11-11: empty output in the fresh `worktree-P-170` worktree. The main checkout's four untracked files (`debugger-report.md`, `examples/weather/*`) belong to another session and were not touched. |
 
 No other plan or bug fix is a prerequisite. In particular, the overload-value
 bug is avoided by using single-declaration functions or direct calls in probes.
@@ -174,21 +174,34 @@ migration strategy, or silently turn a proposal into the current specification.
 
 ### Phase 1 — reproduce the boundary and map the information flow
 
-- [ ] Create `planning/research/plan-170-open-template-packages.md` with `Scope`,
+- [x] Create `planning/research/plan-170-open-template-packages.md` with `Scope`,
       `Baseline`, `Probe Results`, `Information Flow`, `Candidate Comparison`,
       `Risks`, `Recommendation` and `Follow-up` headings.
-- [ ] Recreate the probe matrix in `/tmp`; embed a complete Python replay script
+      Check: `grep -c '^## \(Scope\|Baseline\|Probe Results\|Information Flow\|Candidate Comparison\|Risks\|Recommendation\|Follow-up\)$'` on the report → `8`.
+- [x] Recreate the probe matrix in `/tmp`; embed a complete Python replay script
       and its build/run commands and sources in the report. Extract the script
       to `/tmp/mfb-template-spike-replay.py` for execution; it must create fresh
       temporary projects and assert outcomes. Populate manifest `direct` and
       `requiredBy` fields correctly so dependency-closure errors do not mask
       template behavior. Capture runtime controls and negative diagnostics
       separately.
-- [ ] Trace declarations from parsing through monomorphization, package writing,
+      Check: `python3 /tmp/mfb-template-spike-replay.py target/debug/mfb` → exit 0,
+      `115/115 checks passed` (69.1 s). The embedded copy extracted with the report's
+      own command is `cmp`-identical to the script that ran.
+- [x] Trace declarations from parsing through monomorphization, package writing,
       import resolution and native merge. In `Information Flow`, list the
       symbol, information entering/leaving it, and the earliest loss point.
-- [ ] Record separately any confirmed compiler defects with reproducible bug
+      Result: 11 stages. The earliest loss point is `src/monomorph/lower/mod.rs:into_project`,
+      where template items fall to the `_ => {}` arm.
+- [x] Record separately any confirmed compiler defects with reproducible bug
       documents; do not edit compiler code or acceptance goldens.
+      Filed bug-1492 (imported overload no-match → only `TYPE_UNKNOWN_VALUE`, against the
+      monomorphization spec's "No survivor" rule) and bug-1493 (a lone exported template
+      instantiation is not callable, while two are, probe B3), each with a status row.
+      Tracker check prints `83 []`.
+- [x] (added) Probe the closed instantiations an `EXPORT` template already publishes
+      (B2, B3, and the E2 contrast). The matrix as written missed this existing
+      cross-package path. Check: replay labels `B-one`/`B-two`/`B2`/`B3`/`E2 contrast` all PASS.
 
 Acceptance: each matrix row has a measured result or a justified source-only
 answer, and another reader can rerun the primary control/negative pair.
@@ -267,5 +280,25 @@ Commit: —
 
 ## Corrections
 
-None yet; this plan has not been executed. Record changed premises and the
-commands that disproved them here during the spike.
+- **Stale paths in §2 Evidence Seeds.** `src/monomorph/lower.rs` no longer exists. The
+  module is split into `src/monomorph/lower/{mod,instantiate,resolve,body,types}.rs`
+  (`ls src/monomorph/lower`). `Monomorphizer::new` and `into_project` are in `lower/mod.rs`;
+  `instantiate_function` (`:243`) and `instantiate_type` (`:558`) are in `lower/instantiate.rs`
+  (`rg -n 'fn instantiate_function|fn instantiate_type' src/monomorph/lower/instantiate.rs`). The
+  spec's own citations (`[[src/monomorph/lower/mod.rs:into_project]]`) were already
+  correct. The design does not rest on the line ranges.
+- **Premise gap: "concrete declarations only" is not the whole interface.** §2 and §4 assumed
+  the importer receives either nothing (an open template) or explicitly written wrappers.
+  Measured: `EXPORT FUNC f OF T` / `EXPORT TYPE Box OF T` export the **closed instantiations
+  the package's own code made** (`identity$Integer`, `Box$Integer`; probes B2/B3/E2,
+  `mfb pkg info`). An importer calls two of them as an overload set (B3 prints `3`/`text`).
+  For a type template, `EXPORT` is required for its instantiation to appear in an exported
+  signature (`EXPORT_NAMES_NON_EXPORTED_TYPE` otherwise, E2 contrast). The design does not
+  rest on the old premise: the conclusion "no importer-defined specialization crosses" still
+  holds (B3's importer `Item` call fails). But the Candidate Comparison must account for
+  this existing closed-instantiation surface, and two defects in it were filed (bug-1492, bug-1493).
+- **Scratch directory.** The prerequisite says "use the returned path for every probe".
+  The replay script instead creates its own fresh `tempfile.mkdtemp` root per run, as
+  Phase 1 requires ("must create fresh temporary projects"). The prerequisite path
+  `/tmp/mfb-template-spike.EUVtc5` hosted only the manual contrast probes, which were
+  then folded into the script.

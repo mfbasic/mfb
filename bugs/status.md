@@ -188,6 +188,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
 | [ ]  | 1461   | LOW      | a call no member of a template-plus-plain overload set accepts reports `TYPE_CALL_ARGUMENT_MISMATCH` against the plain member only, never the set |
+| [ ]  | 1492   | LOW      | a call no member of an IMPORTED overload set accepts reports only `TYPE_UNKNOWN_VALUE` (or an `Unknown` argument mismatch), never the spec'd call-rule `TYPE_CALL_ARGUMENT_MISMATCH` naming the members (found by plan-170) |
+| [ ]  | 1493   | LOW      | a package's lone exported template instantiation (`identity$Integer`) is not callable: `pkg::identity(3)` types `Unknown` with no root diagnostic, while two instantiations form a working set (found by plan-170) |
 
 ## Modules, visibility and entry point
 
