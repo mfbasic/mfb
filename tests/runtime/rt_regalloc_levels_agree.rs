@@ -52,6 +52,10 @@
 //! plan-189-B adds `tests/rt-behavior/arithmetic/flag-reuse-levels`: from -O2
 //! its zero tests and compares read the flags a checked add/sub or a bitwise
 //! op already set.
+//!
+//! plan-189-F adds `tests/rt-behavior/memory/distant-pairs`: from -O2 on
+//! AArch64 its field accesses pair across the instructions between them, and
+//! every level prints what Python computes for the same program.
 
 #![cfg(unix)]
 
@@ -918,6 +922,33 @@ fn arithmetic_flag_reuse_agrees_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-189-B: flag reuse must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-F: records built from values computed between their field stores
+/// and rewritten from their own fields — from -O2 the AArch64 non-adjacent
+/// pairing row moves those accesses — print the same at every level.
+const DISTANT_PAIRS: &str = include_str!("../rt-behavior/memory/distant-pairs/src/main.mfb");
+/// The program's output: Python's, for the same arithmetic (truncating `MOD`).
+const DISTANT_PAIRS_OUTPUT: &str = "421703\n-903784\n3368";
+
+#[test]
+fn distant_pairs_agree_at_every_level() {
+    let project = common::temp_project("distant_pairs_levels", DISTANT_PAIRS);
+    let mut results = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        results.push((level, run_at(&project, level)));
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    let wrong: Vec<String> = results
+        .iter()
+        .filter(|(_, got)| got != DISTANT_PAIRS_OUTPUT)
+        .map(|(level, got)| format!("-O{level}: {got:?}"))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "plan-189-F: distant-pairs must print {DISTANT_PAIRS_OUTPUT:?} at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

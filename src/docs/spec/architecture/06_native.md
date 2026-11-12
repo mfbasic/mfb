@@ -311,6 +311,28 @@ through one base, 8 bytes apart and within the pair's −512…504 reach, into o
 one register, never a save or restore of the frame's own save area — those stay
 single, `./mfb spec memory native-calling-convention`; nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
+At `-O2` and above the row "Aggregate load/store combining" then pairs two such
+accesses that up to eight instructions separate, by moving one of them to the
+other: a store moves down to its partner (else the partner up), a load's partner
+moves up (else the load down). The run between them must be straight-line code
+of register-only instructions and plain `[base, #offset]` accesses — a label,
+branch, call, `svc`, `ret`, `sp` adjustment, acquire/release or any other
+operation ends the search — that names only identifiable registers, writes
+neither the base nor the moved access's register (and, for a moved load, does
+not read it either), and holds no access that could overlap the moved one: for
+a moved store none at all except through the same base at a disjoint constant
+byte range, for a moved load no store except that way (loads commute with
+loads). No access whose data register or base is `x15`–`x18` moves (the
+encoder's implicit scratch and the platform register), and no access through
+`sp`: stack slots are the spills and locals a loop reloads every iteration,
+and a value stored or reloaded through a pair on either side of such a round
+trip loses store-to-load forwarding on Apple M2 (bug-1113). For the same reason
+a pair is declined when, within 16 straight-line instructions, a load of either
+half follows a `stp` or a store of either half precedes an `ldp`. The save-area
+rule, the reach and the load rules are the adjacent row's. The pair then performs the
+same two accesses at the same addresses with the same registers, and nothing
+the run reads or writes can tell the access moved.
+[[src/optimizer/opt2/pairing/distant.rs:pair_distant_accesses]]
 
 At `-O2` and above on AArch64 and x86-64 (riscv64 has no flags), the row
 "Checked-operation fusion" rewrites the unsigned-wrap check of a size addition

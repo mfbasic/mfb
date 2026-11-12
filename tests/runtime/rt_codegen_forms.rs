@@ -48,6 +48,7 @@
 //! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
 //!
 //! plan-189-A — switch lowering strategies (sparse `MATCH`): `rt_codegen_forms/match_switch.rs`.
+//! plan-189-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
 //!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
@@ -62,10 +63,12 @@ use serde_json::Value;
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]
 mod cold_exits;
-#[path = "rt_codegen_forms/match_switch.rs"]
-mod match_switch;
+#[path = "rt_codegen_forms/distant_pairs.rs"]
+mod distant_pairs;
 #[path = "rt_codegen_forms/flag_reuse.rs"]
 mod flag_reuse;
+#[path = "rt_codegen_forms/match_switch.rs"]
+mod match_switch;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 

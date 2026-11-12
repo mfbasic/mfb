@@ -213,17 +213,7 @@ fn masks(
     };
     let mut def = effect.defs.iter().fold(0, |mask, r| mask | bit(r));
     let mut used = effect.uses.iter().fold(0, |mask, r| mask | bit(r));
-    let unknown = instruction.fields.iter().any(|(name, value)| {
-        // `cmp_imm`'s `rhs` is the one register-named field that holds an
-        // immediate (`CodeInstruction::field`'s `is_register_role`).
-        if !is_register_field(name) || (instruction.op == CodeOp::CmpImm && *name == "rhs") {
-            return false;
-        }
-        let spelling = value.rendered();
-        index_of(&spelling).is_none()
-            && fp_physical_index(&spelling).is_none()
-            && !is_untracked_spelling(&spelling)
-    });
+    let unknown = names_unknown_register(instruction);
     if unknown {
         used = ALL;
     }
@@ -250,6 +240,50 @@ fn masks(
         _ => {}
     }
     (def, used, unknown)
+}
+
+/// Whether a register-role field of `instruction` holds something that is
+/// neither a concrete integer register, an FP register, the stack pointer nor
+/// the zero register — an unrealized token, a typo — so what the instruction
+/// reads and writes is unknown.
+pub(crate) fn names_unknown_register(instruction: &CodeInstruction) -> bool {
+    instruction.fields.iter().any(|(name, value)| {
+        // `cmp_imm`'s `rhs` is the one register-named field that holds an
+        // immediate (`CodeInstruction::field`'s `is_register_role`).
+        if !is_register_field(name) || (instruction.op == CodeOp::CmpImm && *name == "rhs") {
+            return false;
+        }
+        let spelling = value.rendered();
+        index_of(&spelling).is_none()
+            && fp_physical_index(&spelling).is_none()
+            && !is_untracked_spelling(&spelling)
+    })
+}
+
+/// The integer registers `instruction` writes and reads by its fields' roles
+/// alone, or `None` when it names a register this analysis cannot identify.
+/// Calls, `svc` and `ret` read and destroy more than their fields say: a
+/// caller that uses this must treat those as barriers itself.
+pub(crate) fn field_masks(instruction: &CodeInstruction) -> Option<(PhysMask, PhysMask)> {
+    if names_unknown_register(instruction) {
+        return None;
+    }
+    let class = ClassModel {
+        class: RegClass::Int,
+        parse_vreg: |_| None,
+        physical_index: index_of,
+        is_fp: false,
+        caller_saved: 0,
+    };
+    let effect = effect(instruction, &class);
+    let bit = |reference: &RegRef| match *reference {
+        RegRef::Phys(index) => 1 << index,
+        RegRef::VReg(_) => ALL,
+    };
+    Some((
+        effect.defs.iter().fold(0, |mask, r| mask | bit(r)),
+        effect.uses.iter().fold(0, |mask, r| mask | bit(r)),
+    ))
 }
 
 /// Whether the active backend loads a raise's code after its location

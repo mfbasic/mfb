@@ -1,0 +1,122 @@
+{
+  "project": "distant_pairs",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Quad",
+      "line": 11,
+      "fields": [
+      { "visibility": null, "name": "a", "type": "Integer", "line": 12 },
+      { "visibility": null, "name": "b", "type": "Integer", "line": 13 },
+      { "visibility": null, "name": "c", "type": "Integer", "line": 14 },
+      { "visibility": null, "name": "d", "type": "Integer", "line": 15 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "build",
+      "line": 18,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 18 },
+      { "name": "seed", "type": "Integer", "default": null, "line": 18 }
+      ],
+      "returnType": "Quad",
+      "body": [
+      { "kind": "return", "value": { "kind": "constructor", "type": "Quad", "arguments": [{ "kind": "named", "name": "a", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "7" } }, "right": { "kind": "identifier", "value": "seed" } } }, { "kind": "named", "name": "b", "value": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "seed" }, "right": { "kind": "number", "value": "13" } }, "right": { "kind": "identifier", "value": "n" } }, "right": { "kind": "number", "value": "3" } } }, { "kind": "named", "name": "c", "value": { "kind": "binary", "operator": "-", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "seed" }, "right": { "kind": "number", "value": "2" } } } }, { "kind": "named", "name": "d", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "identifier", "value": "n" } }, "right": { "kind": "number", "value": "97" } } }] }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "shuffle",
+      "line": 22,
+      "params": [
+      { "name": "q", "type": "Quad", "default": null, "line": 22 },
+      { "name": "k", "type": "Integer", "default": null, "line": 22 }
+      ],
+      "returnType": "Quad",
+      "body": [
+      { "kind": "return", "value": { "kind": "with", "target": { "kind": "identifier", "value": "q" }, "updates": [{ "field": "a", "value": { "kind": "binary", "operator": "+", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "b" }, "right": { "kind": "identifier", "value": "k" } } }, { "field": "b", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "a" }, "right": { "kind": "number", "value": "3" } }, "right": { "kind": "number", "value": "100003" } } }, { "field": "c", "value": { "kind": "binary", "operator": "-", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "d" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "a" } } }, { "field": "d", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "c" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "b" } }, "right": { "kind": "number", "value": "100019" } } }] }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "score",
+      "line": 28,
+      "params": [
+      { "name": "q", "type": "Quad", "default": null, "line": 28 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "a" }, "right": { "kind": "number", "value": "31" } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "b" }, "right": { "kind": "number", "value": "17" } } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "c" }, "right": { "kind": "number", "value": "13" } } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "d" } }, "right": { "kind": "number", "value": "1000003" } }, "line": 29 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 32,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 33 },
+      { "kind": "binding", "mutable": true, "name": "quads", "type": "List OF Quad", "value": { "kind": "list", "values": [] }, "line": 34 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "number", "value": "199" },
+        "step": null,
+        "line": 35,
+        "body": [
+        { "kind": "binding", "mutable": true, "name": "q", "type": "Quad", "value": { "kind": "call", "callee": "build", "arguments": [{ "kind": "identifier", "value": "i" }, { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "number", "value": "1000" } }] }, "line": 36 },
+        {
+          "kind": "for",
+          "name": "k",
+          "start": { "kind": "number", "value": "1" },
+          "end": { "kind": "number", "value": "5" },
+          "step": null,
+          "line": 37,
+          "body": [
+          { "kind": "assignment", "name": "q", "value": { "kind": "call", "callee": "shuffle", "arguments": [{ "kind": "identifier", "value": "q" }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "identifier", "value": "i" } }] }, "line": 38 }
+          ]
+        },
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "call", "callee": "score", "arguments": [{ "kind": "identifier", "value": "q" }] } }, "right": { "kind": "number", "value": "1000003" } }, "line": 40 },
+        { "kind": "assignment", "name": "quads", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "quads" }, { "kind": "identifier", "value": "q" }] }, "line": 41 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "total" }] }] }, "line": 43 },
+      { "kind": "binding", "mutable": true, "name": "folded", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 44 },
+      {
+        "kind": "forEach",
+        "name": "q",
+        "iterable": { "kind": "identifier", "value": "quads" },
+        "line": 45,
+        "body": [
+        { "kind": "assignment", "name": "folded", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "-", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "-", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "folded" }, "right": { "kind": "number", "value": "7" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "a" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "b" } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "c" }, "right": { "kind": "number", "value": "2" } } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "d" } }, "right": { "kind": "number", "value": "1000003" } }, "line": 46 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "folded" }] }] }, "line": 48 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "score", "arguments": [{ "kind": "call", "callee": "build", "arguments": [{ "kind": "number", "value": "12" }, { "kind": "number", "value": "34" }] }] }] }] }, "line": 49 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 50 }
+      ]
+    }
+    ]
+  }
+  ]
+}

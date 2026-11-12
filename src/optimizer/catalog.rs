@@ -748,6 +748,20 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::LOAD_STORE_PAIRS,
         },
         Row {
+            name: "Aggregate load/store combining",
+            level: 2,
+            stage: "machine",
+            summary: "On AArch64, also merges two 8-byte loads or stores through one \
+                      base register, 8 bytes apart, that up to eight instructions \
+                      separate, by moving one access to the other: only across \
+                      register-only instructions and accesses through the same \
+                      base at other offsets, never across a call, branch or label, \
+                      and only when its register is not used in between. Stack \
+                      slots, and accesses reloaded or stored again right after, \
+                      stay single.",
+            counter: &stats::DISTANT_PAIRS,
+        },
+        Row {
             name: "Shared function exits",
             level: 1,
             stage: "machine",

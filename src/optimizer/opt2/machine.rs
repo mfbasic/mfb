@@ -45,6 +45,10 @@ pub(crate) fn finish(
     if backend.supports_pair_access() {
         let formed = pairing::pair_adjacent_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_load_store_pairs(formed);
+        // plan-189-F: Level 2, the pairs a short non-aliasing run separates,
+        // on what the adjacent row left single.
+        let distant = pairing::pair_distant_accesses(instructions, frame_slots);
+        crate::optimizer::stats::count_distant_pairs(distant);
     }
     // plan-188-B: Level 2, after combining and pairing (their forms never
     // match the check) and before shared exits, which compare final text.
