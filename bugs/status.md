@@ -119,6 +119,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   for the template binder; fmod propagates non-finite). B: 1660, 1620, 1621, 1625, 1568 (an incomplete frame raises;
   no signal to a reaped pid; spawn setup failures raise; reads drain pending writes; INCLUDES of an imported union).
   Nothing else joins it. Agent numbers: A 2020-2029, B 2030-2039.
+  Round 1 done 2026-11-12; not yet reviewed, merged or gated (the run stopped there at the owner's request).
+  Fixed on agent branches: A `bs44-agent-a` 1583, 1540, 1545, 1720; B `bs44-agent-b` 1660, 1620, 1621, 1625, 1568
+  (1621's Windows half read, not measured: box 206 unreachable). Stopped: 1960 (no declaration identity exists in
+  IR/NIR or the `.mfp` owner table; the fix changes the package format: owner ruling; finding in its doc on
+  `bs44-agent-a`). Filed: 2030 (on `bs44-agent-b`). Golden moves predicted by B (http, process, fs, tls, thread
+  byte-identity; six http build_replay `.ir`) wait for step E. Full suite on main 57f6705b0e: no record (two runs
+  stopped before finishing).
 * Later phases: the rest of HIGH (1560, 1584, ...), then MED, then LOW, in table order.
 
 ## Resources and STATE
