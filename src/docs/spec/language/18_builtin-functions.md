@@ -123,7 +123,8 @@ argument lists per member, and the `TYPE_CALL_ARGUMENT_MISMATCH` message renders
 same table — each list, an optional argument in brackets, joined with "or" (`toString`:
 "expected Integer, Float[, Byte], Fixed[, Byte], Money[, Byte], Boolean, String, Byte,
 Scalar, AttributedString, List OF Byte, or an enum") — so it names exactly what the call
-accepts. `error` is matched by its own exact `(Integer, String)` arm.
+accepts. `error`'s one list is in the same table, so a mismatched `error(...)` says
+"expected Integer, String".
 [[src/codegen/builtins/general/mod.rs:signature]] [[src/codegen/builtins/general/mod.rs:expected_arguments]] [[src/codegen/builtins/general/mod.rs:resolve_call]]
 
 Terminal and standard-stream I/O (`IMPORT io`): `io::print`, `io::write`, `io::printError`, `io::writeError`, `io::flush`, `io::isBuffered`, `io::setBuffered`, `io::input`, `io::readLine`, `io::readRaw`, `io::readScalar`, `io::readGrapheme`, `io::readKey`, `io::isInputTerminal`, `io::isOutputTerminal`, `io::isErrorTerminal`. [[src/codegen/builtins/io/mod.rs:register]]

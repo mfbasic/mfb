@@ -399,10 +399,15 @@ const SIGNED_NUMBER: &[Form] = &[
     all(&[Accepts::Fixed]),
 ];
 
-/// The accepted signatures of the seventeen overridable general builtins (`error`,
-/// the reserved primitive, keeps its own exact `(Integer, String)` arm).
+/// The accepted signatures of every bare general builtin: the seventeen
+/// overridable ones and `error`, the reserved primitive (bug-1391: its one
+/// `(Integer, String)` form lives here too, so its mismatch message names it).
 fn signature(name: &str) -> Option<Signature> {
     let (forms, returns): (&'static [Form], fn() -> ParameterType) = match name {
+        ERROR => (
+            const { &[all(&[Accepts::Integer, Accepts::String])] },
+            || ParameterType::named("Error"),
+        ),
         LEN => (COLLECTION_OR_STRING, || ParameterType::Integer),
         TYPE_NAME => (const { &[all(&[Accepts::Any])] }, || ParameterType::String),
         TO_STRING => (
@@ -575,39 +580,25 @@ pub(crate) fn arity(name: &str) -> Option<(usize, usize)> {
     crate::codegen::registry::registry().arity(&format!("general.{name}"))
 }
 
-/// Resolve a general call against its [`signature`] (`error` keeps its exact
-/// `(Integer, String)` arm). `kinds` (plan-140-A) tells an enum from any other
-/// declared type: `toInteger` (plan-140-B) and `toString` (plan-140-C) accept any enum.
+/// Resolve a general call against its [`signature`]. `kinds` (plan-140-A) tells
+/// an enum from any other declared type: `toInteger` (plan-140-B) and `toString`
+/// (plan-140-C) accept any enum.
 pub(crate) fn resolve_call(
     name: &str,
     arg_types: &[ParameterType],
     kinds: &dyn TypeKinds,
 ) -> Option<ResolvedCall> {
-    let resolved = match name {
-        ERROR => {
-            if exact(arg_types, &[ParameterType::Integer, ParameterType::String]) {
-                ResolvedCall {
-                    return_type: ParameterType::named("Error"),
-                }
-            } else {
-                return None;
-            }
-        }
-        _ => {
-            let signature = signature(name)?;
-            if !signature
-                .forms
-                .iter()
-                .any(|form| form.admits(arg_types, kinds))
-            {
-                return None;
-            }
-            ResolvedCall {
-                return_type: (signature.returns)(),
-            }
-        }
-    };
-    Some(resolved)
+    let signature = signature(name)?;
+    if !signature
+        .forms
+        .iter()
+        .any(|form| form.admits(arg_types, kinds))
+    {
+        return None;
+    }
+    Some(ResolvedCall {
+        return_type: (signature.returns)(),
+    })
 }
 
 /// The inclusive `(min, max)` range argument `index` of a call to `name` must lie
@@ -629,11 +620,6 @@ pub(crate) fn argument_range(
         Accepts::IntegerIn(min, max) => Some((*min, *max)),
         _ => None,
     }
-}
-
-/// Exactly the `expected` argument types, in order.
-fn exact(arg_types: &[ParameterType], expected: &[ParameterType]) -> bool {
-    arg_types.len() == expected.len() && arg_types.iter().zip(expected).all(|(a, e)| a == e)
 }
 
 // ---------------------------------------------------------------------------

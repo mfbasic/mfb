@@ -17,8 +17,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (diagnostic missing; internal error reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/threads/thread-handle-unknown-field-invalid, one bad read per position (binding, comparison, builtin argument)
+Status: Fixed (bug-staging-43, bs43-agent-a)
+Regression Test: tests/runtime/rt_fieldless_type_field_access.rs (`cargo test --release --test rt_fieldless_type_field_access`): one bad read per position (binding, comparison, builtin argument) on a `Thread`, a `ThreadWorker` and a `FUNC` value; `t.result` keeps its rule; record / `Error` / `MapEntry` reads still build
 
 `ir::verify`'s member-access check (`src/ir/verify/members.rs`) reports
 `TYPE_THREAD_RESULT_REMOVED` for `t.result` on a thread handle and
@@ -61,3 +61,34 @@ END FUNC
 A located root diagnostic at the field read — `TYPE_FIELD_ACCESS_REQUIRES_RECORD` (a thread
 handle exposes no fields; read the outcome with `thread::waitFor`), as an opaque built-in
 gets — so the `Unknown` it leaves is an `Unknown` from a reported error (bug-937).
+
+## Fix (bs43-agent-a, bug-staging-43)
+
+`TypeEnv::check_member_access` (`src/ir/verify/members.rs`) now asks one classifier,
+`fieldless_reason`, an exhaustive `match` over `ParameterType` with no `_` arm: only a
+field-bearing type (a nominal record/resource/`Error`/`ErrorLoc`, a `UserOf`, a `MapEntry`)
+or an unresolved one (`Unknown`, `Var`, `Arg`) passes; scalars, collections, `#Result`,
+`FUNC`, C ABI types and thread handles get `TYPE_FIELD_ACCESS_REQUIRES_RECORD` (a thread names
+`thread::waitFor`). The union / opaque / primitive / collection arms it replaces are gone. Two
+points the inversion surfaced, both measured by `scripts/test-fast.sh` (build_replay over every
+build golden):
+
+- A top-level `STATE` clause is a field: `.state` on a `Stateful` type (a resource union with
+  `STATE`, a `ThreadWorker … STATE W`) is accepted before the union/thread arms. Without it 20+
+  valid fixtures (`resource_union_state_valid`, `bug693_worker_state`, the injected
+  `builtins/http.mfb:591`) were rejected.
+- `.state` on a stateless resource inside a state ASSIGNMENT returns without a report (the
+  assign path's `TYPE_STATE_INVALID` owns it); before, it fell through to the unchecked case,
+  and the general rule would have reported it twice (`threadworker-resource-rules-invalid`
+  line 36, golden unchanged).
+
+Measured: the probe from this doc now reports `TYPE_FIELD_ACCESS_REQUIRES_RECORD` at the read
+for each position (`target/release/mfb build -q .` in `/tmp/bs43a/p1491`); the comparison no
+longer reaches native lowering.
+
+### Expected golden moves (coordinator regenerates)
+
+- `tests/syntax/threads/func_thread_result_invalid/golden/build.log`: gains
+  `main.mfb:11 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]` for `t.output` (the root
+  error; the line-11 `TYPE_UNKNOWN_VALUE` cascade stays until bug-937). The only build.log
+  move in `build_replay` (`scripts/test-fast.sh --test rt_fieldless_type_field_access`).
