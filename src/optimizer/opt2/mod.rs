@@ -46,6 +46,7 @@ pub(crate) mod dce;
 pub(crate) mod divconst;
 pub(crate) mod dse;
 pub(crate) mod flags;
+pub(crate) mod framemerge;
 pub(crate) mod gvn;
 pub(crate) mod ifconv;
 pub(crate) mod indvars;

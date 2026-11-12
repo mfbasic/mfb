@@ -109,6 +109,61 @@ impl CodeBuilder<'_> {
             );
             crate::optimizer::stats::count_slots_promoted(promoted);
         }
+        // Stack allocation merging / frame compaction (Level 2,
+        // `optimizer::opt2::framemerge`): after promotion has emptied the
+        // slots it turned into registers, frame objects with disjoint live
+        // ranges share bytes and the frame shrinks. Before the spill area is
+        // placed (it starts at the new end of the objects) and before x86's
+        // frame-by-use ordering in `finalize_frame`, which orders the merged
+        // objects. The builder's own frame offsets that are read after
+        // allocation — the prologue-zeroed slots and the stack-slot listing —
+        // move with their objects.
+        {
+            let _span = crate::trace::span("frame object merging");
+            let object_starts: Vec<usize> = self
+                .stack_slots
+                .iter()
+                .filter_map(|slot| usize::try_from(slot.offset).ok())
+                .collect();
+            let mut zeroed: Vec<usize> = self.owned_value_slots.clone();
+            zeroed.extend(self.string_capacity_slots.values().copied());
+            let identity: Vec<usize> = self.scope_token_slot.into_iter().collect();
+            if let Some(compaction) = crate::optimizer::opt2::framemerge::merge(
+                &mut self.instructions,
+                &crate::optimizer::opt2::framemerge::FrameFacts {
+                    object_starts: &object_starts,
+                    frame_size: self.stack_size,
+                    zeroed_after_allocation: &zeroed,
+                    identity_objects: &identity,
+                },
+            ) {
+                let relocate = |offset: usize| {
+                    compaction
+                        .relocate(offset)
+                        .expect("a builder frame offset lies inside an object")
+                };
+                for slot in &mut self.stack_slots {
+                    if let Ok(offset) = usize::try_from(slot.offset) {
+                        slot.offset = compaction
+                            .relocate_listed(offset)
+                            .expect("a listed stack slot lies inside the frame")
+                            as i32;
+                    }
+                }
+                for slot in &mut self.owned_value_slots {
+                    *slot = relocate(*slot);
+                }
+                for slot in self.string_capacity_slots.values_mut() {
+                    *slot = relocate(*slot);
+                }
+                crate::trace::count(
+                    "frame bytes merged",
+                    (self.stack_size - compaction.frame_size) as u64,
+                );
+                self.stack_size = compaction.frame_size;
+                crate::optimizer::stats::count_frame_objects_merged(compaction.merged);
+            }
+        }
         let backend = mir::active_backend();
         // Move the (dropped-after) pre-selection stream through the MIR boundary
         // so each `fields` Vec is carried, not re-cloned (plan-84 Phase 2). The

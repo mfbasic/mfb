@@ -432,7 +432,10 @@ fn is_integer_register(operand: &Operand) -> bool {
 /// instruction, a `cmp` — the stack check every recursing function opens with
 /// (`CodeBuilder::emit_stack_check`). It reads the stack pointer's value; no frame
 /// object's address leaves it, so it neither pins a slot nor blocks promotion.
-fn sp_value_feeds_only_the_next_compare(instructions: &[CodeInstruction], index: usize) -> bool {
+pub(super) fn sp_value_feeds_only_the_next_compare(
+    instructions: &[CodeInstruction],
+    index: usize,
+) -> bool {
     let Some(dst) = instructions[index].operand("dst") else {
         return false;
     };
@@ -457,7 +460,10 @@ fn sp_value_feeds_only_the_next_compare(instructions: &[CodeInstruction], index:
 /// writes `dst` (so the address is in `dst` at the call and is used by nothing
 /// else; the call itself clobbers the caller-saved argument register it sits
 /// in).
-fn address_feeds_only_a_single_slot_helper(instructions: &[CodeInstruction], index: usize) -> bool {
+pub(super) fn address_feeds_only_a_single_slot_helper(
+    instructions: &[CodeInstruction],
+    index: usize,
+) -> bool {
     let Some(dst) = instructions[index].operand("dst") else {
         return false;
     };
