@@ -844,3 +844,43 @@ fn block_layout_agrees_at_every_level() {
         wrong.join("\n  ")
     );
 }
+
+/// plan-189-C: `tests/rt-behavior/functions/raise-stubs-shared` raises the
+/// same two errors from two source files; through the shared trap stubs each
+/// must still report its own file, line and column, at every level.
+const RAISE_STUBS_OUTPUT: &str = "divA code 77050002 at src/a.mfb:8:12
+addA code 77050010 at src/a.mfb:13:14
+divA2 code 77050002 at src/a.mfb:18:16
+divB code 77050002 at src/b.mfb:5:12
+addB code 77050010 at src/b.mfb:11:14
+4 3";
+
+#[test]
+fn raise_stubs_agree_at_every_level() {
+    let project = common::temp_project(
+        "raise_stubs_shared_levels",
+        include_str!("../rt-behavior/functions/raise-stubs-shared/src/main.mfb"),
+    );
+    std::fs::write(
+        project.join("src/a.mfb"),
+        include_str!("../rt-behavior/functions/raise-stubs-shared/src/a.mfb"),
+    )
+    .expect("write a.mfb");
+    std::fs::write(
+        project.join("src/b.mfb"),
+        include_str!("../rt-behavior/functions/raise-stubs-shared/src/b.mfb"),
+    )
+    .expect("write b.mfb");
+    let wrong: Vec<String> = ["0", "1", "2", "3"]
+        .into_iter()
+        .map(|level| (level, run_at(&project, level)))
+        .filter(|(_, got)| got != RAISE_STUBS_OUTPUT)
+        .map(|(level, got)| format!("-O{level}: {got:?}"))
+        .collect();
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-C: every raise must keep its own location at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
