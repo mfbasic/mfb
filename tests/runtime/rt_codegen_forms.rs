@@ -43,6 +43,7 @@
 //! exit keeps its own epilogue.
 //!
 //! plan-188-B — checked-operation fusion: `rt_codegen_forms/checked_op_fusion.rs`.
+//! plan-189-B — flag reuse from arithmetic: `rt_codegen_forms/flag_reuse.rs`.
 //!
 //! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
 //!
@@ -59,6 +60,8 @@ use serde_json::Value;
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]
 mod cold_exits;
+#[path = "rt_codegen_forms/flag_reuse.rs"]
+mod flag_reuse;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 

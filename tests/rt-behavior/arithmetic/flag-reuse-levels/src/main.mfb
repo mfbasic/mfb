@@ -1,0 +1,144 @@
+' plan-189-B: from -O2 on AArch64 and x86-64 a test of a checked sum or
+' difference against zero reads the operation's own flags past its overflow
+' check, a comparison of the two values a checked subtraction subtracted reads
+' the subtraction's flags, and (x86-64) the test after a bitwise and/or/xor
+' reads that operation's flags. Every answer below must be the same at every
+' level (tests/runtime/rt_regalloc_levels_agree.rs: -O0 is the oracle). The
+' operands sit in lists so nothing folds, and they straddle the overflow
+' boundary: MAX, MIN, their neighbours, -1, 0 and 1.
+IMPORT io
+IMPORT bits
+IMPORT collections
+
+FUNC diffSigns(a AS Integer, b AS Integer) AS String
+  LET d AS Integer = a - b
+  MUT s AS String = ""
+  IF d < 0 THEN
+    s = s & "<"
+  END IF
+  IF d > 0 THEN
+    s = s & ">"
+  END IF
+  IF d <= 0 THEN
+    s = s & "("
+  END IF
+  IF d >= 0 THEN
+    s = s & ")"
+  END IF
+  IF d = 0 THEN
+    s = s & "="
+  END IF
+  IF d <> 0 THEN
+    s = s & "!"
+  END IF
+  IF a < b THEN
+    s = s & "a"
+  END IF
+  IF a >= b THEN
+    s = s & "b"
+  END IF
+  IF a = b THEN
+    s = s & "c"
+  END IF
+  RETURN s
+END FUNC
+
+FUNC sumSigns(a AS Integer, b AS Integer) AS String
+  LET d AS Integer = a + b
+  MUT s AS String = ""
+  IF d < 0 THEN
+    s = s & "<"
+  END IF
+  IF d > 0 THEN
+    s = s & ">"
+  END IF
+  IF d = 0 THEN
+    s = s & "="
+  END IF
+  RETURN s
+END FUNC
+
+FUNC negDiff(a AS Integer, b AS Integer) AS Boolean
+  RETURN a - b < 0
+END FUNC
+
+FUNC bigSum(a AS Integer, b AS Integer) AS Boolean
+  RETURN a + b > 1
+END FUNC
+
+FUNC zeroDiff(a AS Integer, b AS Integer) AS Boolean
+  RETURN a - b = 0
+END FUNC
+
+FUNC orderAfter(a AS Integer, b AS Integer) AS Integer
+  LET d AS Integer = a - b
+  IF a < b THEN
+    RETURN 0 - 1
+  END IF
+  RETURN d
+END FUNC
+
+FUNC lastOf(xs AS List OF Integer, n AS Integer) AS Integer
+  RETURN collections::get(xs, n - 1)
+END FUNC
+
+FUNC maskTests(x AS Integer, m AS Integer) AS String
+  MUT s AS String = ""
+  IF bits::band(x, m) <> 0 THEN
+    s = s & "&"
+  END IF
+  IF bits::band(x, m) < 0 THEN
+    s = s & "-"
+  END IF
+  IF bits::bor(x, m) = 0 THEN
+    s = s & "|"
+  END IF
+  IF bits::bxor(x, m) > 0 THEN
+    s = s & "^"
+  END IF
+  IF bits::band(x, 6) = 0 THEN
+    s = s & "6"
+  END IF
+  RETURN s
+END FUNC
+
+FUNC main AS Integer
+  LET vs AS List OF Integer = [9223372036854775807, 9223372036854775806, -9223372036854775807, -9223372036854775807 - 1, -1, 0, 1, 2]
+  MUT line AS String = ""
+  FOR EACH a IN vs
+    line = ""
+    FOR EACH b IN vs
+      LET r AS String = diffSigns(a, b) TRAP(e)
+        RECOVER "o" & toString(e.code)
+      END TRAP
+      LET q AS String = sumSigns(a, b) TRAP(e)
+        RECOVER "O"
+      END TRAP
+      LET p AS String = toString(negDiff(a, b)) & toString(bigSum(a, b)) & toString(zeroDiff(a, b)) TRAP(e)
+        RECOVER "P"
+      END TRAP
+      LET w AS Integer = orderAfter(a, b) TRAP(e)
+        RECOVER 7
+      END TRAP
+      line = line & r & "/" & q & "/" & p & "/" & toString(w) & " "
+    NEXT
+    io::print(line)
+  NEXT
+  LET xs AS List OF Integer = [10, 20, 30]
+  MUT n AS Integer = -1
+  WHILE n <= 4
+    LET v AS Integer = lastOf(xs, n) TRAP(e)
+      RECOVER -e.code
+    END TRAP
+    io::print("last " & toString(n) & " " & toString(v))
+    n = n + 1
+  END WHILE
+  line = ""
+  FOR EACH x IN vs
+    FOR EACH m IN vs
+      line = line & maskTests(x, m) & "."
+    NEXT
+  NEXT
+  io::print(line)
+  RETURN 0
+END FUNC
