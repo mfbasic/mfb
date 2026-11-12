@@ -45,6 +45,9 @@
 //! plan-188-C adds `tests/rt-behavior/control-flow/control-flow-if` and
 //! `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`: from -O1 their
 //! cold exits sit in the function's tail and their branches are inverted.
+//!
+//! plan-189-A adds `tests/rt-behavior/control-flow/match-sparse-switch`: from
+//! -O1 its sparse matches dispatch by a cluster search, at -O0 by the chain.
 
 #![cfg(unix)]
 
@@ -426,6 +429,43 @@ fn match_jump_tables_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-171-F: the match tables must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-A: the sparse-switch fixture — binary searches over single keys,
+/// sub-range tables and bit tests from -O1, the compare chain at -O0. Its
+/// committed `golden/build.log` run output is the base compiler's
+/// (`330d3ed748`, chains everywhere) byte for byte.
+const MATCH_SPARSE_SWITCH: &str =
+    include_str!("../rt-behavior/control-flow/match-sparse-switch/src/main.mfb");
+const MATCH_SPARSE_SWITCH_LOG: &str =
+    include_str!("../rt-behavior/control-flow/match-sparse-switch/golden/build.log");
+
+#[test]
+fn sparse_switches_agree_at_every_level() {
+    // The program's output: the lines after the `$ …/match_sparse_switch.out`
+    // command, up to its `[exit 0]`.
+    let expected: Vec<&str> = MATCH_SPARSE_SWITCH_LOG
+        .lines()
+        .skip_while(|line| !line.ends_with("/match_sparse_switch.out") || !line.starts_with("$ "))
+        .skip(1)
+        .take_while(|line| *line != "[exit 0]")
+        .collect();
+    assert!(expected.len() > 90, "the golden carries the run output");
+    let expected = expected.join("\n");
+    let project = common::temp_project("match_sparse_switch_levels", MATCH_SPARSE_SWITCH);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != expected {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-A: the sparse switches must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

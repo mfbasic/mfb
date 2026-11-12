@@ -612,6 +612,22 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::JUMP_TABLES,
         },
         Row {
+            name: "Switch lowering strategies",
+            level: 1,
+            stage: "codegen",
+            summary: "Dispatches a `MATCH` the jump table does not take — the \
+                      same unguarded literal, enum-member or union-member arms, \
+                      but keys too sparse for one table — by a binary search \
+                      over the sorted keys instead of testing each `CASE` in \
+                      turn. Inside the search, a dense run of keys gets its own \
+                      jump table, and several keys that share one or a few arms \
+                      within a 64-value window are tested at once against a bit \
+                      mask. Applies to a match with at least 4 keys, or one \
+                      whose keys form a bit test. Keys no `CASE` names go to \
+                      `CASE ELSE`.",
+            counter: &stats::SWITCH_LOWERINGS,
+        },
+        Row {
             name: "If-conversion (predication)",
             level: 3,
             stage: "MIR",

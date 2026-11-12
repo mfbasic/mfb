@@ -79,7 +79,7 @@ use crate::codegen::engine::analysis::borrow_get::collect_borrow_gets;
 use crate::codegen::engine::builder::TypeModel;
 use crate::codegen::engine::function::function_lowering::collect_address_taken_locals;
 use crate::target::shared::nir::visit::{walk_op, walk_value, NirVisitor};
-use crate::target::shared::nir::{NirFunction, NirMatchCase, NirMatchPattern, NirOp, NirValue};
+use crate::target::shared::nir::{NirFunction, NirMatchPattern, NirOp, NirValue};
 use crate::types::ParameterType;
 use std::collections::{HashMap, HashSet};
 
@@ -839,71 +839,6 @@ fn excluded_roots(function: &NirFunction, model: &TypeModel, shape: &ViewShape) 
     excluded
 }
 
-/// The `MATCH` ops with no fall-through edge: an unguarded `CASE ELSE`, or unguarded cases
-/// naming every variant of the scrutinee's declared union.
-fn exhaustive_matches(
-    function: &NirFunction,
-    model: &TypeModel,
-    shape: &ViewShape,
-) -> HashSet<usize> {
-    struct Scan<'a> {
-        model: &'a TypeModel,
-        types: &'a HashMap<String, ParameterType>,
-        out: HashSet<usize>,
-    }
-    impl Scan<'_> {
-        fn covers(&self, value: &NirValue, cases: &[NirMatchCase]) -> bool {
-            let mut named = HashSet::new();
-            for case in cases.iter().filter(|case| case.guard.is_none()) {
-                match &case.pattern {
-                    NirMatchPattern::Else => return true,
-                    NirMatchPattern::Value(pattern) => {
-                        if let NirValue::Local(name) = pattern {
-                            named.insert(name.clone());
-                        }
-                    }
-                    NirMatchPattern::OneOf(patterns) => {
-                        for pattern in patterns {
-                            if let NirValue::Local(name) = pattern {
-                                named.insert(name.clone());
-                            }
-                        }
-                    }
-                }
-            }
-            let NirValue::Local(scrutinee) = value else {
-                return false;
-            };
-            let Some(type_) = self.types.get(scrutinee) else {
-                return false;
-            };
-            let variants: Vec<String> = self
-                .model
-                .variants_for_union(type_)
-                .map(|variant| variant.name().into_owned())
-                .collect();
-            !variants.is_empty() && variants.iter().all(|variant| named.contains(variant))
-        }
-    }
-    impl NirVisitor for Scan<'_> {
-        fn visit_op(&mut self, op: &NirOp) {
-            if let NirOp::Match { value, cases } = op {
-                if self.covers(value, cases) {
-                    self.out.insert(op_key(op));
-                }
-            }
-            walk_op(self, op);
-        }
-    }
-    let mut scan = Scan {
-        model,
-        types: &shape.bind_types,
-        out: HashSet::new(),
-    };
-    scan.visit_ops(&function.body);
-    scan.out
-}
-
 /// Each op's live-out (keyed by [`op_key`]) and what the `TRAP` handlers read, with
 /// reads named by `canon`.
 fn live_after<'f>(
@@ -1248,6 +1183,9 @@ fn collect_trap_handlers<'f>(ops: &'f [NirOp], visit: &mut impl FnMut(&'f [NirOp
         }
     }
 }
+
+mod exhaustive;
+use exhaustive::exhaustive_matches;
 
 #[cfg(test)]
 mod tests;
