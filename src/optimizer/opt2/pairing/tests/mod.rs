@@ -215,3 +215,41 @@ fn a_load_pair_never_reads_a_fresh_single_store() {
         assert_eq!(formed, 1);
     }
 }
+
+#[test]
+fn a_store_pair_is_never_reloaded_by_a_single_load() {
+    let branch = |op: &str| CodeInstruction::new(op).field("target", "elsewhere");
+    let filler = || {
+        CodeInstruction::new("add_imm")
+            .physical_field("dst", "x5")
+            .physical_field("src", "x5")
+            .field("imm", "1")
+    };
+    // A single load of either word on the pair's own path (past a label it
+    // falls into and a conditional branch's fall-through) keeps the stores single.
+    for after in [
+        vec![load("x3", "sp", 40)],
+        vec![filler(), load("x3", "sp", 32)],
+        vec![label(), load("x3", "sp", 40)],
+        vec![branch("b.eq"), load("x3", "sp", 32)],
+    ] {
+        let mut stream = vec![store("x1", "sp", 32), store("x2", "sp", 40)];
+        stream.extend(after);
+        let (formed, _) = paired(stream);
+        assert_eq!(formed, 0);
+    }
+    for after in [
+        vec![branch("b"), load("x3", "sp", 40)],
+        vec![load("x3", "x9", 40)],
+        vec![load("x3", "sp", 48)],
+        std::iter::repeat_with(filler)
+            .take(STORE_FORWARD_WINDOW)
+            .chain(std::iter::once(load("x3", "sp", 40)))
+            .collect(),
+    ] {
+        let mut stream = vec![store("x1", "sp", 32), store("x2", "sp", 40)];
+        stream.extend(after);
+        let (formed, _) = paired(stream);
+        assert_eq!(formed, 1);
+    }
+}

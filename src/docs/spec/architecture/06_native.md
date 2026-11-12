@@ -320,9 +320,14 @@ one register, never a save or restore of the frame's own save area — those sta
 single, `./mfb spec memory native-calling-convention`; never two loads one of
 whose words a single `str_u64` through the same base wrote within the 16
 instructions before them, back to a label or an unconditional branch — a load
-pair cannot take a value forwarded from a single store; nothing is reordered).
+pair cannot take a value forwarded from a single store; never two stores either
+of whose words a single `ldr_u64` through the same base reads within the 16
+instructions after them, up to an unconditional branch (past a label the store
+falls into) — a single load cannot take a value forwarded from a store pair;
+nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
 [[src/optimizer/opt2/pairing.rs:reads_a_fresh_single_store]]
+[[src/optimizer/opt2/pairing.rs:single_load_reads_the_pair]]
 At `-O2` and above the row "Aggregate load/store combining" then pairs two such
 accesses that up to eight instructions separate, by moving one of them to the
 other: a store moves down to its partner (else the partner up), a load's partner
