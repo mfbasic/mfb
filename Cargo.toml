@@ -1799,6 +1799,10 @@ name = "rt_opaque_builtin_field_access"
 path = "tests/runtime/rt_opaque_builtin_field_access.rs"
 
 [[test]]
+name = "rt_money_literal_precision_positions"
+path = "tests/runtime/rt_money_literal_precision_positions.rs"
+
+[[test]]
 name = "rt_fieldless_type_field_access"
 path = "tests/runtime/rt_fieldless_type_field_access.rs"
 

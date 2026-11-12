@@ -402,6 +402,10 @@ impl TypeEnv {
                 type_: ParameterType::Fixed,
                 value,
             } => self.check_fixed_literal_exact(value),
+            IrValue::Const {
+                type_: ParameterType::Money,
+                value,
+            } => self.check_money_literal_precision(value),
             IrValue::Const { .. }
             | IrValue::Local(_)
             | IrValue::Global(_)
@@ -662,15 +666,11 @@ impl TypeEnv {
                     );
                 }
             }
-            // Money is exact base-10: range and excess-precision are decided by the
-            // exact converter, not an `f64` bound (plan-29-A §4.4, plan-29-B).
+            // Money is exact base-10: range is decided by the exact converter, not
+            // an `f64` bound (plan-29-A §4.4, plan-29-B). Excess precision is a
+            // property of the literal alone, judged once in the value walk
+            // (`check_money_literal_precision`, bug-1400), not against the slot.
             ParameterType::Money => match crate::numeric::money_conversion_from_decimal(value) {
-                Ok(converted) if converted.lost_precision => self.emit(
-                    "TYPE_MONEY_LITERAL_PRECISION",
-                    format!(
-                        "Money literal `{value}` has more than 5 fractional digits; the value beyond the 5th is rounded away."
-                    ),
-                ),
                 Ok(_) => {}
                 Err(_) => self.emit(
                     "TYPE_MONEY_LITERAL_OVERFLOW",
@@ -733,20 +733,17 @@ impl TypeEnv {
             }
             // The most-negative Money (`-92233720368547.75808`) has no
             // positive-magnitude literal, so the negated path checks the exact
-            // converter on the signed text (plan-29-B §4.2).
-            ParameterType::Money => match crate::numeric::money_conversion_from_decimal(&format!("-{value}")) {
-                Ok(converted) if converted.lost_precision => self.emit(
-                    "TYPE_MONEY_LITERAL_PRECISION",
-                    format!(
-                        "Money literal `-{value}` has more than 5 fractional digits; the value beyond the 5th is rounded away."
+            // converter on the signed text (plan-29-B §4.2). Excess precision is
+            // the value walk's, on the operand as written (bug-1400).
+            ParameterType::Money => {
+                match crate::numeric::money_conversion_from_decimal(&format!("-{value}")) {
+                    Ok(_) => {}
+                    Err(_) => self.emit(
+                        "TYPE_MONEY_LITERAL_UNDERFLOW",
+                        format!("Numeric literal `-{value}` is outside the Money range."),
                     ),
-                ),
-                Ok(_) => {}
-                Err(_) => self.emit(
-                    "TYPE_MONEY_LITERAL_UNDERFLOW",
-                    format!("Numeric literal `-{value}` is outside the Money range."),
-                ),
-            },
+                }
+            }
             ParameterType::Float => {
                 if let Ok(f) = value.parse::<f64>() {
                     if !(-f).is_finite() {
