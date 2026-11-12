@@ -107,7 +107,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   own precision; one default constructor per type). B: 1301, 1302, 856, 907, 908 (immediates by bits; the harness
   makes its scratch dir; the format carries only what is read; a package's views agree). 1490 waits for an owner
   ruling (`pkg::member` vs the dotted form in ~1016 golden lines). 930/946/1151 skipped (946 after the behaviour
-  fixes, 1151 needs a quiet host). Nothing else joins it. Agent numbers: A 1500-1509, B 1510-1519.
+  fixes, 1151 needs a quiet host). Nothing else joins it. Agent numbers: A 2000-2009, B 2010-2019.
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
