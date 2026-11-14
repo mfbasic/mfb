@@ -252,7 +252,11 @@ Commit: `e92bbf6b5a`
       `FILTER=tls-poll-list` with `/tmp/189d/base-mfb` → 0 passed each): the
       box's libsnd and network, not this change. Windows (206) unreachable
       (`ssh test@192.168.1.206` → `Operation timed out`); its bytes are unchanged
-      (gate: 0 `windows-x86_64` diffs), as are x86-64's and riscv64's.
+      (gate: 0 `windows-x86_64` diffs), as are x86-64's and riscv64's. Run
+      later in the batch gate (2026-11-14, merge f1dd943eb0): every runnable
+      fixture on 206 at `-O1` and `-O2`, main's compiler against the merged
+      one, output and exit code identical; `bitfield-insert-forms` matches
+      its golden.
 
 Acceptance: `cargo test --release --bin mfb -- bitinsert opt2::combine` → pass;
 `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` after regen.

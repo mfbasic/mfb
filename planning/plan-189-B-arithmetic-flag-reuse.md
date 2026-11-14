@@ -249,8 +249,11 @@ Commit: 5782d49f20 (rows), 889abfec3b (tests)
       expected moves; Correction 5). `scripts/artifact-gate.sh target/release/mfb all` →
       `1805 tests, 2041 build(s), 2551 golden(s) checked, 0 diff(s)`.
 - [x] Census after (`-O 2`, both targets; Correction 6), benchmark A/B (Correction 7),
-      runtime proof at `-O2` on 2226, 2227 and 2232 (Correction 8). Windows not run:
-      192.168.1.206 unreachable (Correction 8).
+      runtime proof at `-O2` on 2226, 2227 and 2232 (Correction 8). Windows: run in
+      the batch gate (2026-11-14, merge f1dd943eb0). 937 fixtures built
+      `--target windows-x86_64 -O2` (and `-O1`) by main's compiler (4b207f29e1)
+      and the merged one, all run on 192.168.1.206: output and exit code
+      identical in every case; `flag-reuse-levels` matches its golden.
 - [x] Gates: `bash scripts/test-fast.sh` → ok; `scripts/test-accept.sh target/release/mfb
       /tmp/p189b-accept` → `acceptance tests passed (1841 test(s) ran)`; targeted
       `cargo test --release --test` rt_regalloc_levels_agree (17/0), rt_codegen_forms
@@ -330,7 +333,8 @@ Commit: 8a6e1d5985 (spec), 9e4d766f8f (optimizations.md), this plan's last commi
    28/0, money 20/0, math 57/0. 2232 linux-riscv64 glibc `FILTER=flag-reuse` 1/0
    (no riscv64 code changes; its `-O2` `examples/life` dump is byte-identical).
    Windows (192.168.1.206): ssh and ping time out — not run; the Win64 `-O2` shape is
-   covered by `rt_codegen_forms::flag_reuse` only.
+   covered by `rt_codegen_forms::flag_reuse` only. (Run later in the batch gate,
+   2026-11-14: see the Phase checklist.)
 
 ## Summary
 

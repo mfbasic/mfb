@@ -224,9 +224,13 @@ Commit: c0703672b2, a8e8e55a3b, 5107a23749 (Correction 1)
       `scripts/linux-runtime-proof.sh` at `-O2` (a wrapper adding `-O2` to
       every `build`, `/tmp/p189e/mfb-new2-O2`; failures re-run with the base
       compiler's, `/tmp/p189e/mfb-base-O2`). Correction 4.
-- [ ] Runtime: Windows 206 at `-O2`. **BLOCKED (2026-11-11):** 192.168.1.206
-      does not answer (`ssh` port 22 times out, `ping` 100 % loss, five tries
-      over the session). Offline Win64 check done instead (Correction 4).
+- [x] Runtime: Windows 206 at `-O2`. Unreachable during the session (Offline
+      Win64 check, Correction 4); run in the batch gate 2026-11-14 (merge
+      f1dd943eb0): 937 runnable fixtures built `--target windows-x86_64` at
+      `-O2` and `-O1` by main's compiler (4b207f29e1) and the merged one, all
+      3748 executables run on 192.168.1.206, output and exit code identical
+      main vs merged in every case. gdb: 20 attaches to `examples/debug`
+      (`--debug -O2`, merged) all walk to `_main`, kernel32, ntdll.
 
 Acceptance: every program's output equal at `-O2` base vs new; size equal.
 Measured: census at `-O2` (`KEEP=… tools/ncode-census/ncode-census.sh <mfb>
@@ -353,7 +357,8 @@ Commit: 85799ec59f, 02b20919e5, 84d87e8a21, 87bd411c28, bb4abb510b
    disjoint, inside `.text`, every UNWIND_INFO version 1, under both; the
    (function length, unwind codes) multiset identical and its order changed —
    every function took its unwind record with it. Win64 execution remains
-   unproven on hardware.
+   unproven on hardware. (Proven later in the batch gate, 2026-11-14: see
+   Phase 2.)
 5. **(2026-11-11) A pre-existing file-size violation, fixed (bb4abb510b).**
    `cargo test --test file_size_budget` printed `NEW code 1007 > 1000
    src/codegen/engine/analysis/last_use.rs` — over on the base commit, from

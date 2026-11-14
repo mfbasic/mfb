@@ -162,10 +162,14 @@ Commit: 23d7fb871f, 99b9dbd117
 - [x] Box runtime proof, `FILTER=control-flow/match` (both match fixtures and
       two more): `linux-runtime-proof.sh` 2226 linux-aarch64 glibc, 2232
       linux-riscv64 glibc, 2227 linux-x86_64 musl → 4 passed, 0 failed each.
-- [ ] Windows 206 run of `match-sparse-switch` / `match-jump-table`: **not run**
-      — `ssh test@192.168.1.206` timed out on port 22 at every attempt
-      (Correction 5). The executables are cross-built (`mfb build -target
-      windows-x86_64`); the run is owed to the parent's batch gate.
+- [x] Windows 206 run of `match-sparse-switch` / `match-jump-table`: run in the
+      parent's batch gate (2026-11-14, merge f1dd943eb0) with every runnable
+      fixture. 937 fixtures were built `--target windows-x86_64` with main's
+      compiler (4b207f29e1) and the merged one, at `-O1` and `-O2`, and all 3748
+      executables were run on 192.168.1.206: output and exit code identical
+      main vs merged in every case, and 894 of 937 match their golden with
+      either compiler (both match fixtures among them). The session-time
+      attempts had timed out (Correction 5).
 - [x] Benchmark. `benchmark/language` contains no sparse `MATCH`: the row fires
       0 times in it and its macos-aarch64 `-ncode` is byte-identical base vs new
       (`shasum` of the census dumps), so an A/B of the suite measures only
@@ -224,3 +228,6 @@ Commit: 3746593031, 608bf6e9da, a368cf2dae, 16103f8a7c
 5. **Windows box unreachable.** 206 never answered ssh during the session; the
    windows-x86_64 code is covered by the `rt_codegen_forms` form test and its
    golden, not by an executed run. Owed to the parent's batch gate.
+   Done there 2026-11-14 (merge f1dd943eb0): every runnable fixture run on 206
+   at `-O1` and `-O2`, main's compiler against the merged one, identical
+   (Phase 2 checklist).

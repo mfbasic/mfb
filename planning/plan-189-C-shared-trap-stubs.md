@@ -208,8 +208,8 @@ Commit: 326402c935, 8bb41a4986, dc18b2180a, b13556221a, bd89e8398f
       `ping`, `tls-poll-list`, `libsnd-open-file-info`: base fails or cannot
       build the same fixtures). 2227 linux-x86_64 musl, `FILTER=rt-error`
       `165 passed, 0 failed`, `FILTER=rt-behavior/functions` `39 passed, 0
-      failed`. ~~Windows (192.168.1.206)~~: unreachable all session (`ssh`
-      timed out, `ping` 100 % loss), so not run; see Summary.
+      failed`. Windows (192.168.1.206): unreachable during the session; run
+      in the batch gate 2026-11-14 (merge f1dd943eb0), see Summary.
 - [x] Benchmark A/B (Correction 5).
 - [x] x86-64 and riscv64 corpus censuses (optimizations.md row).
 
@@ -356,3 +356,30 @@ the stub's `.pdata`/unwind and its raises are unproven on Windows. To do when
 the box is back: the rt-error fixtures and `raise-stubs-shared` built
 `--target windows-x86_64` and run on 192.168.1.206 against their goldens, plus
 plan-169-C's attach-and-backtrace check on an `-O1` build.
+
+Done 2026-11-14 in the batch gate (merge f1dd943eb0, box 206):
+
+- Every runnable fixture (937, the rt-error set and `raise-stubs-shared`
+  among them) built by main's compiler (4b207f29e1) and the merged one at
+  `-O1` and `-O2` and run: output and exit code identical main vs merged
+  for all 3748 executables; 894 of 937 match their golden with either
+  compiler. The 43 misses miss the same way with main's compiler and are the
+  box, not the code: 22 spawn a Unix program ("Child process could not be
+  spawned"), 9 write an absolute `/tmp/...` path the box lacks ("Filesystem
+  path does not exist"), 12 differ in output only (TLS, time zone, `argv[0]`
+  and similar); `raise-stubs-shared` and every rt-error fixture
+  but `rt-error/threads/thread-fs-nofollow-symlink-rt` (a symlink the box's
+  non-admin account cannot create) match.
+- plan-169-C's check: 20 gdb attaches to `examples/debug` built `--debug` at
+  `-O1` and `-O2` by both compilers, 80 of 80 reach `_main`, then
+  `KERNEL32!BaseThreadInitThunk`, `ntdll!RtlUserThreadStart` and the
+  terminating `0x0`. That does not cross a stub: `--debug` turns the row off
+  (`raise_stubs::enabled`). So, inside the stubs: a non-debug `-O1`
+  `raise-stubs-shared`, its two code-77050002 stubs found by their
+  `mov r9d, 77050002` (RVAs `0xcb7b`, `0xcc97`, each inside its own `.pdata`
+  record, 0x31 bytes), dynamic-base bit cleared in a copy so it loads at
+  `0x140000000`, gdb breakpoints on both. Three stops, each `bt` unwinds out
+  of the stub to the raising function and on through `_main`, kernel32,
+  ntdll and `0x0`, and every raise still prints its own file, line and
+  column (`divA … src/a.mfb:8:12`, `divA2 … src/a.mfb:18:16`,
+  `divB … src/b.mfb:5:12`).
