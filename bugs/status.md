@@ -142,7 +142,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1515   | HIGH     | a resource produced straight into a container inside an inline TRAP handler is never closed, so buffered writes are lost on a clean exit (`ir/resource_hoist.rs:hoist_block` skips handler bodies; the handler gap of bug-695, pairs with bug-1580) |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
 | [ ]  | 1968   | HIGH     | `x.state = v` on a non-resource binding (Integer, record, String, List, parameter) has no diagnostic and builds; an Integer target segfaults at run time and heap targets are written silently |
 | [ ]  | 1511   | MED      | reading a closed resource in a WHEN guard, a CASE value or a LOOP UNTIL condition is not `TYPE_USE_AFTER_MOVE`; it builds and fails at run time with 7-703-0004 (`ir/verify/mod.rs:collect_local_reads_op`) |

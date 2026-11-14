@@ -6,6 +6,14 @@ Severity: MED
 Class: Correctness (valid program rejected; self-contradicting diagnostic)
 
 Status: Open
+
+> **bug-1515 note (bs45 agent A, 2026-11-14).** bug-1515 gave `resource_escape::walk_statement`
+> the handler descent through the shared `src/hir/blocks.rs:nested_blocks` walk. With that
+> compiler the repro below builds, prints `0`, and `t2.txt` holds `hello`; with
+> `fs::setBuffered(h, TRUE)` added in the handler the bytes are on disk when the statement
+> after `END TRAP` reads the file (closed at the handler's exit). Not closed here: the
+> Validation Plan's LINK close-count variant, the nested-handler and `RETURN`/`FAIL`/
+> `PROPAGATE`/`EXIT` exits, and the `LET`/`MUT` non-goal are not yet proven.
 Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-handler-res-binding-rt (handler opens a resource, uses it, RECOVERs; the resource is closed once at the handler's end)
 Found by: bug hunt 2026-11-11 (E)
 

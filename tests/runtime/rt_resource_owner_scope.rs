@@ -220,6 +220,45 @@ END FUNC
     assert_eq!(lines, ["a: open"]);
 }
 
+/// bug-1515: an inline `TRAP` handler is an ordinary statement block of its scope
+/// (§15.6), so a producer written straight into a container element there is owned
+/// by the container's scope exactly as it is in an `IF` arm. The handler's handle,
+/// and the one a handler nested inside it produces, each hold buffered bytes that
+/// reach the file only when `fill`'s scope closes them. The paths are bound first:
+/// the producer's own arguments are plain names, the shape that had no owner.
+#[test]
+fn an_inline_handler_producer_into_a_container_closes_at_the_container_scope() {
+    let lines = run(
+        "b1515_handler",
+        r#"FUNC fill() AS Integer
+  LET outerPath = dir() & "/handler.txt"
+  LET innerPath = dir() & "/nested.txt"
+  MUT pool AS List OF RES fs::File = []
+  LET v = toInteger("x") TRAP(e)
+    pool = collections::append(pool, fs::open(outerPath, "write"))
+    LET w = toInteger("y") TRAP(inner)
+      pool = collections::append(pool, fs::open(innerPath, "write"))
+      RECOVER 0
+    END TRAP
+    RECOVER w
+  END TRAP
+  FOR EACH h IN pool
+    fs::setBuffered(h, TRUE)
+    fs::writeAll(h, "flushed")
+  NEXT
+  RETURN len(pool) + v
+END FUNC
+
+FUNC main() AS Nothing
+  io::print("pool: " & toString(fill()))
+  io::print("handler: " & flushed("handler.txt"))
+  io::print("nested: " & flushed("nested.txt"))
+END FUNC
+"#,
+    );
+    assert_eq!(lines, ["pool: 2", "handler: flushed", "nested: flushed"]);
+}
+
 /// Case 8: a transferred handle is claimed by the scope that accepts it. The
 /// worker accepts inside an inner block, writes through the buffer, and reads the
 /// file back after the block: the bytes are there only if that block's exit
