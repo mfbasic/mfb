@@ -1,0 +1,30 @@
+IMPORT io
+IMPORT collections
+
+' bug-1560: top-level bindings initialize in source-file order, then declaration
+' order, and an initializer may read only the bindings initialized before it.
+' Each BAD line is one located SYMBOL_TOP_LEVEL_FORWARD_REFERENCE naming both
+' bindings; the inferred one (`n`) reports nothing further where it is used.
+
+LET a = b + 1                                         ' BAD: a later binding
+LET b = 5
+LET s = t & "!"                                       ' BAD: a later String
+LET t = "hello"
+LET viaFn = readLater()                               ' BAD: through a function it calls
+LET handed = collections::transform([1], LAMBDA (x AS Integer) -> x + later)   ' BAD: through a LAMBDA it hands on
+LET later = 99
+LET n = len(xs)                                       ' BAD: a later inferred binding
+LET xs = [1, 2, 3]
+LET derived = b * 2 + other                           ' BAD: a binding in a later file
+LET stored = LAMBDA (x AS Integer) -> x + later       ' ok: stored, not run
+LET early = b + 1                                     ' ok: `b` is earlier
+
+FUNC readLater() AS Integer
+  RETURN later
+END FUNC
+
+FUNC main AS Integer
+  LET k AS Integer = n
+  io::print(toString(a + k + viaFn + derived + early + stored(1) + len(handed)) & s)
+  RETURN 0
+END FUNC

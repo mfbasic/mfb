@@ -361,7 +361,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1560   | HIGH     | a top-level initializer reading a later-declared binding (same or later file) compiles clean and reads the zeroed slot: segfault for String/List, silent 0 for scalars; an inferred forward read types `Unknown` with no root diagnostic |
 | [ ]  | 1588   | MED      | a failing top-level initializer reports the first global binding's file (`src/main.mfb:1:9` for `src/other.mfb`; `builtins/json.mfb` under `mfb test`): `lower_global_initializer` uses one file for all bindings |
 | [ ]  | 1764   | MED      | `TYPE_MODULE_INIT_STARTS_THREAD` misses a start reached through a lambda bound to a local (or a FUNC in a list); the initializer runs a 10-deep worker chain into ErrThreadLimit and `main` never runs |
 

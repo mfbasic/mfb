@@ -5,13 +5,13 @@
 > Fix: one located error at the reading binding, naming both bindings (`SYMBOL_TOP_LEVEL_FORWARD_REFERENCE`, the doc's recommendation; use it, the owner may rename), for a direct read and for a read through any function the initializer calls (reachability over callee bodies, as the `TRAP`-reads-a-local rule does). An inferred forward read must never type `Unknown`: the diagnostic is the root report. Put the check in the ONE pass that already knows global initialization order.
 > Deletes: nothing; no initializer reordering (the order is the spec's).
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (memory-safety visible as a segfault; silent wrong results; unreported `Unknown`)
 
-Status: Open
-Regression Test: tests/syntax/scope/top-level-forward-reference-invalid (one diagnostic per forward read: same file, later file, through a function value call); tests/rt-behavior/scope/top-level-initializer-order-rt (contrast: a backward read sees the initialized value)
+Status: Fixed (bug-staging-45, phase 26)
+Regression Test: tests/syntax/scope/top-level-forward-reference-invalid (one `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE` per forward read: same file, String, through a called function, through a handed LAMBDA, an inferred binding, a later file); tests/rt-behavior/scope/top-level-initializer-order-rt (contrast: backward reads, an earlier file, `json::parse`, a stored LAMBDA naming a later binding)
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -259,3 +259,50 @@ The risk is in the transitive-call walk (false positives on a function that read
 later global but is never called from an initializer are impossible if the walk starts
 only from initializers; false negatives through function values need the conservative
 rule). Untouched: the documented initialization order and bug-613's package ordering.
+
+## Fix
+
+The check lives in the one pass that walks the bindings in the order the global
+initializer stores them: `ir::verify`'s top-level binding loop
+(`src/ir/verify/mod.rs:collect_diagnostics_with`), which runs on the source project and on
+the merged one. `src/ir/verify/init_order.rs:InitOrder` gives every binding its store
+position: the merged project is already in store order; a source project has not had
+bug-673's builtin-first reorder yet, so `InitOrder` asks
+`ir::package::initializes_with_the_builtins`, the predicate `order_builtin_bindings_first`
+itself now uses (one answer for both). bug-613's package order never moves a source
+project's own bindings and has already run on the merged one.
+
+The reads come from bug-1155's reach model, generalized rather than copied:
+`src/ir/verify/module_init.rs:InitializerReach` (was `ThreadStarters`) notes each
+function's direct global reads beside its calls and handed functions, and solves both facts
+over the same call-graph fixpoint; `initializer_reads` returns each global an initializer
+names, or reaches through the project function it runs (named in the message; a
+synthesized `$lambdaN` reads "through a LAMBDA"). A read at or after the reader's own
+position is one located `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE` (new, `2-201-0024`, the
+doc's recommended name) at the reading binding, naming both and where the later one is
+declared. A LAMBDA that is only stored is not run, so it is no read; a function body is no
+initializer.
+
+Symptom C: `src/ir/lower/typing.rs:infer_binding_types` repeats its declaration-order pass
+until a pass changes no binding's type (at most one pass per binding), so a binding's type
+no longer depends on declaration order; the forward-read error is the only report
+(measured: repro C prints one error, at line 2, and no `TYPE_UNKNOWN_VALUE`).
+
+No reordering was added; the documented order is unchanged. Spec: `mfb spec language
+modules-and-packages` (the "early read sees zeroed storage" paragraph is replaced by the
+rule, as this doc's Goal settles), `bindings-and-scope`, `diagnostics rule-codes`; man:
+`mfb man variable`.
+
+RED: `scripts/test-accept.sh /tmp/bs45a/mfb-base4 …` mismatches
+`top-level-forward-reference-invalid` (base: one `TYPE_UNKNOWN_VALUE` at `main`'s `k`, the
+rest silent); the contrast fixture passes on both. GREEN with the fixed compiler. Repros
+A/B/C: A and B no longer build (base: A exit 139, B prints `20 7`), C reports its root.
+
+Audit (Phase 1): `-ir` output and diagnostics of the 102 project fixtures under `tests/`
+and `examples/` with a top-level binding (plus every `byte-identity` package fixture) are
+byte-identical between the base and fixed compilers, and so is `-nir` (merged path,
+`verify_semantics`) for those plus the 30 `rt-behavior/project` fixtures
+(`/tmp/bs45a/irdiff.sh`, `/tmp/bs45a/nirdiff.sh`): no fixture held a forward read, and the
+inference fixpoint moves no type.
+
+Goldens expected to move: none existing (measured above). New: the two fixtures'.

@@ -457,16 +457,23 @@ pub fn order_bindings_dependencies_first(
 /// zero. The leaf after the last `.` is the binding's own name; an internalized
 /// name carries no `.`.
 pub fn order_builtin_bindings_first(bindings: &mut Vec<IrBinding>) {
-    let (builtin, rest): (Vec<IrBinding>, Vec<IrBinding>) =
-        std::mem::take(bindings).into_iter().partition(|binding| {
-            let leaf = binding
-                .name
-                .rsplit_once('.')
-                .map_or(binding.name.as_str(), |(_, leaf)| leaf);
-            crate::internal_name::is_builtin_internal(leaf)
-        });
+    let (builtin, rest): (Vec<IrBinding>, Vec<IrBinding>) = std::mem::take(bindings)
+        .into_iter()
+        .partition(initializes_with_the_builtins);
     bindings.extend(builtin);
     bindings.extend(rest);
+}
+
+/// Whether [`order_builtin_bindings_first`] moves `binding` to the front: a builtin
+/// package's own binding, bare or identity-prefixed. bug-1560's order check
+/// (`ir::verify::init_order`) asks the same question of a source project, whose
+/// bindings this reorder has not reached yet, so both read one answer.
+pub(crate) fn initializes_with_the_builtins(binding: &IrBinding) -> bool {
+    let leaf = binding
+        .name
+        .rsplit_once('.')
+        .map_or(binding.name.as_str(), |(_, leaf)| leaf);
+    crate::internal_name::is_builtin_internal(leaf)
 }
 
 /// Merge a namespaced package `IrProject` into `project`. Functions and globals

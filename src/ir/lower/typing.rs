@@ -263,23 +263,48 @@ fn native_type(declared: Option<&ParameterType>) -> ParameterType {
     declared.cloned().unwrap_or(ParameterType::Nothing)
 }
 
+/// Type every unannotated top-level binding from its initializer.
+///
+/// bug-1560: a binding's TYPE does not depend on the order bindings initialize in,
+/// so this does not either. One pass in declaration order left an initializer that
+/// names a later inferred binding (`LET n = len(xs)` above `LET xs = [1, 2, 3]`)
+/// typed `Unknown`, reported nowhere at its origin. The declaration-order pass is
+/// repeated until a pass changes no binding's type: a program whose initializers
+/// read only earlier bindings is settled by the first pass, exactly as before,
+/// and the next confirms it. Each pass can only settle more, so at most one pass
+/// per binding is needed; a cycle stays untyped. Reading a later binding at
+/// initialization is its own error (`SYMBOL_TOP_LEVEL_FORWARD_REFERENCE`,
+/// `ir::verify::init_order`); the type found here keeps that report the root one.
 pub(super) fn infer_binding_types(hir: &HirProject, context: &mut LowerContext<'_>) {
-    for file in &hir.files {
-        context.current_imports = file.import_bindings();
-        for item in &file.items {
-            if let HirItem::Binding(binding) = item {
-                if binding.explicit_type {
-                    continue;
-                }
-                if let Some(value) = &binding.value {
-                    let locals = HashMap::new();
-                    if let Some(type_) = expression_type(value, &locals, context) {
-                        context
-                            .binding_types
-                            .insert(binding.name.clone(), top_level_binding_type(binding, type_));
+    let bindings = hir
+        .files
+        .iter()
+        .flat_map(|file| &file.items)
+        .filter(|item| matches!(item, HirItem::Binding(_)))
+        .count();
+    for _ in 0..=bindings {
+        let before = context.binding_types.clone();
+        for file in &hir.files {
+            context.current_imports = file.import_bindings();
+            for item in &file.items {
+                if let HirItem::Binding(binding) = item {
+                    if binding.explicit_type {
+                        continue;
+                    }
+                    if let Some(value) = &binding.value {
+                        let locals = HashMap::new();
+                        if let Some(type_) = expression_type(value, &locals, context) {
+                            context.binding_types.insert(
+                                binding.name.clone(),
+                                top_level_binding_type(binding, type_),
+                            );
+                        }
                     }
                 }
             }
+        }
+        if context.binding_types == before {
+            break;
         }
     }
 }
