@@ -286,8 +286,8 @@ pub(super) fn emit_import_pem_item(
         load_fail,
     )?;
     ctx.instructions.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), fnptr_off),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), fnptr_off),
+        abi::branch_link_register(v9),
         abi::store_u64(
             abi::return_register(),
             abi::stack_pointer(),
@@ -313,10 +313,10 @@ pub(super) fn emit_import_pem_item(
             abi::stack_pointer(),
             item.candidate_off,
         ),
-        abi::load_u64(&v9, abi::stack_pointer(), fnptr_off),
-        abi::branch_link_register(&v9),
-        abi::load_u64(&v9, abi::stack_pointer(), item.expected_off),
-        abi::compare_registers(abi::return_register(), &v9),
+        abi::load_u64(v9, abi::stack_pointer(), fnptr_off),
+        abi::branch_link_register(v9),
+        abi::load_u64(v9, abi::stack_pointer(), item.expected_off),
+        abi::compare_registers(abi::return_register(), v9),
         abi::branch_ne(fail),
         abi::load_u64(
             abi::return_register(),
