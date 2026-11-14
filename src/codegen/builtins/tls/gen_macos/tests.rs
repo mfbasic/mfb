@@ -84,6 +84,13 @@ impl CodegenPlatform for TlsReadTestPlatform {
     _instructions: &mut Vec<CodeInstruction>,
     _relocations: &mut Vec<CodeRelocation>,
 ) -> Result<(), String> { unimplemented!("TlsReadTestPlatform::emit_environ_pointer") }
+    fn emit_environ_slot(
+    &self,
+    _from: &str,
+    _platform_imports: &HashMap<String, String>,
+    _instructions: &mut Vec<CodeInstruction>,
+    _relocations: &mut Vec<CodeRelocation>,
+) -> Result<(), String> { unimplemented!("TlsReadTestPlatform::emit_environ_slot") }
     fn emit_fs_path_operation(
     &self,
     _from: &str,

@@ -654,6 +654,22 @@ fn rejects_state_assign_no_state() {
 }
 
 #[test]
+fn rejects_state_assign_on_a_data_local() {
+    // bug-1968: `d.state = 2` on an Integer local has no STATE payload to replace.
+    let body = vec![
+        bind("d", "Integer", Some(int_const("1")), false, true),
+        IrOp::StateAssign {
+            resource: "d".to_string(),
+            value: int_const("2"),
+            loc: IrSourceLoc::default(),
+        },
+    ];
+    let f = func_returns("run", "Nothing", vec![], body);
+    let got = rules(&project(vec![f], vec![]));
+    assert_eq!(got, ["TYPE_STATE_REQUIRES_RESOURCE"], "{got:?}");
+}
+
+#[test]
 fn rejects_state_assign_mismatch() {
     let body = vec![
         bind("h", "fs.File STATE Integer", None, true, false),

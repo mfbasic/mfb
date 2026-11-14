@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-44)
+## Phases (bug-staging-45)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -126,6 +126,18 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   Gate green (artifact-gate all 0 diffs, test-accept 1848 passed, man 1146 passed, check-generated ok, clippy: no warning
   on an added line; 41 proven goldens: 30 byte-identity ncodesum for csv/fs/http/process/thread/tls on 5 targets,
   4 app-mouse-surface, 7 http-source `.ir`; main's compiler reproduces every old golden).
+* **Phase 26 (bug-staging-45, list fixed 2026-11-14):** HIGH in table order after phase 25 (1960 waits for its owner
+  ruling; SECURITY, 688 and 765 are not scheduled): 1515, 1968, 1650, 1606, 1747, 1748, 1608, 1609, 1611, 1560.
+  A: 1515, 1968, 1650, 1560, 1747 (handler walk shared with the hoist; STATE target check; strict nominal identity;
+  top-level initializer order; the macOS cert slot accepts only a certificate). B: 1748, 1606 (macOS ring-full closes
+  the connection; Linux poll waits for application data), 1608 + 1609 + 1611 (the one env-lock rule).
+  Nothing else joins it.
+  Agent numbers: A 2040-2049, B 2050-2059.
+  All ten fixed and on main (gate: artifact-gate all 0 diffs, test-accept 1857 passed, man 1146 passed, check-generated
+  ok, clippy: no warning on an added line; 19 proven goldens: tls/http macOS and Linux, process, datetime, fs Linux;
+  main's compiler reproduces every old golden). bug-1580's repro now passes (its doc says so; still open). Linux halves
+  proven by the agents on Docker and one box each (2224/2226), not re-run by the coordinator. Windows halves unmeasured.
+  Filed: 2040, 2050, 2051. bug-1650 corrected one test line (the bare `Json` assertion), with proof in its doc.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
@@ -137,9 +149,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1515   | HIGH     | a resource produced straight into a container inside an inline TRAP handler is never closed, so buffered writes are lost on a clean exit (`ir/resource_hoist.rs:hoist_block` skips handler bodies; the handler gap of bug-695, pairs with bug-1580) |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
-| [ ]  | 1968   | HIGH     | `x.state = v` on a non-resource binding (Integer, record, String, List, parameter) has no diagnostic and builds; an Integer target segfaults at run time and heap targets are written silently |
 | [ ]  | 1511   | MED      | reading a closed resource in a WHEN guard, a CASE value or a LOOP UNTIL condition is not `TYPE_USE_AFTER_MOVE`; it builds and fails at run time with 7-703-0004 (`ir/verify/mod.rs:collect_local_reads_op`) |
 | [ ]  | 1529   | MED      | `thread::transfer` of a resource-union binding (`RES s AS Stream`) or a `List OF RES` element leaks the sender's 112-byte tombstone record per transfer (`live_bytes 22400` after 200): `emit_resource_block_reclaim` skips a `moved` record and only the bare-binding path compensates |
 | [ ]  | 1580   | MED      | a `RES` binding inside an inline `TRAP` handler is rejected as `TYPE_RESOURCE_REQUIRES_RES` ("bind it with `RES`"): `resource_escape::walk_statement` never walks `Trapped` handlers |
@@ -188,6 +198,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1787   | LOW      | the 25 ms `INPUT_DELAY_MS` escape timer also finalises a half-arrived UTF-8 key: `\xe6` then `\x97\xa5` 20–60 ms later is skipped as ill-formed by `readKey`/`readGrapheme`/`readScalar`; the same bytes from a pipe decode `日` |
 | [ ]  | 1788   | LOW      | `term::measureText`/`drawText` give an emoji presentation sequence (`U+2764 U+FE0F`) and a keycap (`1 U+FE0F U+20E3`) one cell (`lower_cell_cluster_helper` takes the first non-zero `charwidth`) where terminals give two, so the next cluster lands in the emoji's second cell |
 | [ ]  | 1801   | LOW      | `term::sync` re-emits every multi-scalar grapheme cell (é, flags, ZWJ emoji) every frame even when nothing changed (`present.rs` force-emits pooled cells), against "only the cells that changed" |
+| [ ]  | 2050   | LOW      | the POSIX mouse-inject affordance in `term::enableMouse`/`canvas::enableMouse` reads its variable with a bare `getenv` and walks the value outside the runtime env lock (bug-1611's rule; not measured) |
 
 ## Collections
 
@@ -202,7 +213,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1650   | HIGH     | `io::print`/`io::write` and every `astrings::` member accept a `Scalar`, record, union, enum, `List` or `Error` for their `AttributedString` parameter with no diagnostic; the program segfaults or prints raw arena memory (`registry/unify.rs:leaf_matches` stays coarse for the two nominals bug-638 left) |
 | [ ]  | 1502   | MED      | `strings::lineBreaks` is quadratic (80,000 scalars about 30 s; 600,000 did not finish): `__strings_lbPush` appends to a list parameter and copies the table per unit |
 | [ ]  | 1503   | MED      | `encoding::htmlEscape`/`htmlUnescape` (and `net::percentDecode`) are quadratic: one `strings::mid(text, i, 1)` per scalar rescans from the start (256,000 characters about 70 s) |
 | [ ]  | 1504   | MED      | `regex::replace`/`split`/`findAllMatches` cost match count times text length: each match re-slices the subject with `strings::mid` (240,000 scalars: `replace` 7.3 s, `count` 0.07 s) |
@@ -239,9 +249,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1606   | HIGH     | on Linux (OpenSSL) `tls::poll` reports an idle TLS 1.3 socket readable once the server's NewSessionTicket arrives, and the read that follows blocks; the committed fixture `tls-poll-list-rt` hangs on all 5 Linux flavors |
-| [ ]  | 1747   | HIGH     | on macOS `tls::listen`/`http::serverSSL` segfault (SIGSEGV in `CFRetain`, exit 139) when `certPath` is a PEM holding a private key (swapped cert/key arguments); Linux raises ErrTlsFailed as documented |
-| [ ]  | 1748   | HIGH     | on macOS a TLS listener strands every connection past 16 pending: the `LCTX_RING_CAP` ring-full path drops the `nw_connection` without cancelling it, so 17 of N concurrent clients are served and the rest hang in their handshake; HTTPS `handleRequest` stalls under 30 parallel GETs |
 | [ ]  | 1749   | MED      | on Linux `tls::poll` never reports readiness after the peer's `close_notify` while TCP stays open (`poll(sock, 1000)` waits and returns FALSE) although the next `tls::read` raises ErrConnectionClosed at once |
 | [ ]  | 1760   | MED      | macOS `crypto::sign` accepts a NIST private key of another curve's length (P384/P521 given a P256 key, …) and signs with the requested curve's digest, so the signature verifies under no key; d = 0 or d ≥ n raises ErrUnknown, not ErrInvalidArgument |
 | [ ]  | 1820   | MED      | macOS `tls::poll(sock, 0)` returns FALSE for bytes the peer sent hundreds of ms earlier and for a peer close (`poll(1)` TRUE, `tcp::poll(0)` TRUE); `http::ready` inherits it over HTTPS |
@@ -276,9 +283,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1603   | SECURITY | on linux-x86_64 and linux-riscv64, `fs::openFileNoFollow`/`openWithin` fall back to a plain open when `openat2` is ENOSYS and then follow every symlink: the fallback's `O_NOFOLLOW` is the AArch64 bit `0x8000` (`O_LARGEFILE` there) (`gen_open.rs:open_flag_set`); fixture `fs-nofollow-symlink-rt` fails under Rosetta |
-| [ ]  | 1608   | HIGH     | four-argument `process::spawn` calls `setenv`/`unsetenv` in the fork child: if another thread is in `os::setEnv` then, glibc hangs forever on the inherited env lock and on musl the child dies of a fault signal |
-| [ ]  | 1609   | HIGH     | on musl `datetime::localOffset` segfaults while another thread calls `os::setEnv`/`unsetEnv`: libc's internal `getenv("TZ")` is not covered by the runtime env lock |
-| [ ]  | 1611   | HIGH     | linux `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the env lock; while another thread runs `os::setEnv` it segfaults (musl: 3/3 aarch64, 2/2 x86_64) or returns freed, ill-formed UTF-8 paths |
 | [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
 | [ ]  | 1612   | MED      | a SIGINT/SIGTERM landing right after a buffered-stdout drain's `write` makes the handler drain the same 4 KiB again, so the output ends with a duplicated block (macOS 3/12, musl 5/12, glibc 8/12) |
@@ -304,6 +308,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1615   | LOW      | `io::print`/`printError` write the text and its newline as two `write` calls, so output from several threads tears lines (2427 of 12000 torn on a pipe) |
 | [ ]  | 1630   | LOW      | on macOS, thread waits (`receive`/`poll`, `os::sleep` in a worker) with timeouts beyond about 584 years return at once; the thread side never got bug-1450's clamp |
 | [ ]  | 1632   | LOW      | `io::readLine`/`io::input` strip a trailing CR from an unterminated final line (`printf 'abc\r'` → `abc`): `finish` tests "last byte is CR" instead of "ended at LF"; `fs::readLine` keeps the CR |
+| [ ]  | 2051   | LOW      | the plain `process::spawn(args)` and `process::shell` fork without the env lock, and the fork child's `execvp`/`posix_spawnp` PATH search reads `environ` (bug-1608 left these forms as a Non-goal; not measured) |
 
 ## Types, records and unions
 
@@ -359,7 +364,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1560   | HIGH     | a top-level initializer reading a later-declared binding (same or later file) compiles clean and reads the zeroed slot: segfault for String/List, silent 0 for scalars; an inferred forward read types `Unknown` with no root diagnostic |
 | [ ]  | 1588   | MED      | a failing top-level initializer reports the first global binding's file (`src/main.mfb:1:9` for `src/other.mfb`; `builtins/json.mfb` under `mfb test`): `lower_global_initializer` uses one file for all bindings |
 | [ ]  | 1764   | MED      | `TYPE_MODULE_INIT_STARTS_THREAD` misses a start reached through a lambda bound to a local (or a FUNC in a list); the initializer runs a 10-deep worker chain into ErrThreadLimit and `main` never runs |
 
@@ -459,6 +463,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2000   | LOW      | a field read off an imported `.mfp` record is never checked: no `TYPE_UNKNOWN_FIELD`, only a cascade (blocks 937) |
 | [ ]  | 2001   | LOW      | `WITH` on a value that is not a record has no rule of its own; as a builtin argument it reaches native lowering (blocks 937) |
 | [ ]  | 2002   | LOW      | `money::toRate`, `os::getConfigOr` and `process::poll` mismatches say "expected supported overload" (registry table; bug-1391 fixed `error`) |
+| [ ]  | 2040   | LOW      | a package call rejected with `TYPE_CALL_ARGUMENT_MISMATCH` also reports `TYPE_UNKNOWN_VALUE` at the `LET`/`RETURN` receiving it (even an explicitly typed `LET`): one mistake, two errors per line |
 
 ## Codegen internals
 

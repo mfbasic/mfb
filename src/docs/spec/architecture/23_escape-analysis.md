@@ -68,6 +68,12 @@ visited in evaluation order, and hoisting stops at the first earlier expression
 that may have an effect and was not itself hoisted. A call it cannot type, or
 whose type is not known to be a resource, is left in place.
 
+Every block nested in a statement is rewritten as a block of its own, its
+temporaries placed inside it: an `IF` arm, a `MATCH` case, a loop body, and the
+handler of every inline `TRAP` the statement carries. The rewrite and the
+analysis below reach those blocks through one shared walk, so an inline handler
+is never a block one of them sees and the other misses. [[src/hir/blocks.rs:nested_blocks]]
+
 There is a single implementation of the analyzer; it is invoked,
 not copy-pasted. Lowering stores the decisions in IR; verification and native cleanup
 lowering consume that metadata. [[src/ir/lower/decls.rs:lower_function]] [[src/ir/resource_escape.rs:analyze_function]]
@@ -122,7 +128,10 @@ walks the body collecting *routing facts*. [[src/ir/resource_escape.rs:Analyzer]
   entered as resources owned at function-entry depth.
   [[src/hir/resource_params.rs:derive_resource_params]]
 - The body is walked at depth 0; each nested block (`IF` then/else, `MATCH`
-  case, `FOR`/`FOR EACH`/`WHILE`/`DO UNTIL` body) increments depth by 1.
+  case, `FOR`/`FOR EACH`/`WHILE`/`DO UNTIL` body, and the handler of each inline
+  `TRAP` a statement's value carries) increments depth by 1, so a `RES` binding
+  in an inline handler is declared and owned there, and a resource it puts into
+  an outer container floats to that container. [[src/hir/blocks.rs:nested_blocks]]
 - **The trap body is walked at depth 1.** [[src/ir/resource_escape.rs:analyze_function]]
 
 **A module-level binding is at depth `-1`** (`MODULE_DEPTH`): an assignment to a

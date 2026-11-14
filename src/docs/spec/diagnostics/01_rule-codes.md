@@ -361,6 +361,7 @@ itself; it is not a dataflow analysis, and the ambiguous cases warn.
 | `2-201-0021` | `SYMBOL_LAMBDA_PARAMETER_DEFAULT` | error | lambda parameter declares a default value |
 | `2-201-0022` | `SYMBOL_SHADOWS_TOP_LEVEL_BINDING` | error | local binding reuses the name of a visible top-level binding |
 | `2-201-0023` | `SYMBOL_SHADOWS_ENUM` | error | local binding reuses the name of a visible enum |
+| `2-201-0024` | `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE` | error | top-level initializer reads a binding that is initialized after it |
 
 ### `2-203` — Type checking, ownership, and native ABI
 

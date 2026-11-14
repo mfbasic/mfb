@@ -22,8 +22,10 @@ reports — the race-free way to bind.
 The optional `backlog` hints the size of the kernel's pending-connection queue
 and defaults to `128`, the same as `tcp::listen`, so a plaintext and a TLS
 listener written the same way queue the same depth. On macOS `backlog` is
-accepted for signature parity but ignored: Network.framework manages its own
-accept queue.
+accepted for signature parity but ignored: the listener holds up to 16
+connections that `tls::accept` has not yet taken, and closes any connection
+that arrives while 16 are waiting, so that client sees the connection closed at
+once and can retry.
 
 `certPath` and `keyPath` are filesystem paths to PEM files: the certificate
 chain (leaf certificate first, followed by any intermediates) and the matching
@@ -147,7 +149,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "backlog",
-                    desc: "Optional. A hint for the kernel pending-connection queue length. Defaults to `128`, matching `tcp::listen`. Ignored on macOS, where Network.framework manages its own accept queue.",
+                    desc: "Optional. A hint for the kernel pending-connection queue length. Defaults to `128`, matching `tcp::listen`. Ignored on macOS, where the listener holds up to 16 waiting connections and closes any more at once.",
                     aliases: &[],
                     ty: ParameterType::Integer,
                     // bug-525: the same constant `tcp::listen`'s code-layer

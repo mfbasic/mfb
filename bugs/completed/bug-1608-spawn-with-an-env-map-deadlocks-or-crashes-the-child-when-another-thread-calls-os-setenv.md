@@ -1,12 +1,17 @@
 # bug-1608: on Linux, `process::spawn(args, cwd, env, envReplace)` hangs forever (glibc) or crashes the child (musl) when another thread is in `os::setEnv`/`os::unsetEnv` at the moment of the fork
 
-Last updated: 2026-11-11
+> **Cause (coordinator, phase 26; one fix with bug-1609 and bug-1611).** Rule: every runtime path that reads or mutates the process environment (`getenv`/`setenv`/`unsetenv`/`environ`, and libc calls that read it internally) holds the one runtime env lock (`src/codegen/builtins/os/gen_env.rs:emit_env_lock`/unlock), as `os::setEnv`/`getEnv`/`environ` and the `os::*Path` lookups already do.
+> Place: `src/codegen/builtins/process/gen_unix/spawn.rs:emit_spawn_tail`/`emit_child_apply_env`: the fork child calls `setenv`/`unsetenv`, which is neither lock-covered nor async-signal-safe after `fork` in a multithreaded program.
+> Fix: build the child's environment block in the PARENT under the env lock before `fork` and let the child only `execve` with it (no libc env call in the child); this deletes `emit_child_apply_env`'s `setenv`/`unsetenv` loop. Merge vs replace semantics and macOS's `POSIX_SPAWN_SETEXEC` path unchanged.
+> Deletes: the child-side env mutation.
+
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (deadlock / child crash; fork-safety)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/process/spawn-env-while-setenv-churns-rt (two workers spawn with an env map 300× each while two workers churn `os::setEnv`/`os::unsetEnv`; must finish with every child exit 0)
+Status: Fixed (bug-staging-45, phase 26)
+Regression Test: tests/rt-behavior/process/spawn-env-while-setenv-churns-rt (two workers spawn with an env map 300× each while two churn `os::setEnv`/`os::unsetEnv`; every child exits 0. It also pins the merge contract the parent-side build must keep: in-place replacement, the map's PATH searched, the default path on replace)
 Found by: bug hunt 2026-11-11 (e5)
 
 The four-argument `process::spawn` applies the environment map in the fork child, before
@@ -139,3 +144,61 @@ snapshot glibc's `envlock` held, or musl's `environ` mid-update.
   allocates in the child — from the arena, not malloc; not observed to fail) — audit in the fix.
 - bug-1621 (open) touches the same child path (ignored `chdir`/`setenv` results); a fix that
   moves env construction to the parent can resolve both.
+
+## Fix
+
+Measured cause (confirms the Cause note), fixed under the one env-lock rule shared
+with bug-1609 and bug-1611 (`os/gen_shared.rs:env_lock_calls`, the per-target list
+of lock holders that gates the mutex global and its imports):
+
+- `gen_unix/spawn.rs:emit_parent_build_envp` builds the child's environment in the
+  PARENT, before the pipes and the fork, as one arena block (NULL-terminated
+  `char *[]`, the strings, one mark byte per map slot). The `environ` walk and the
+  copies run under `emit_env_lock`/`emit_env_unlock` (the new plain unlock;
+  `emit_env_unlock_return` now uses it). Merge semantics are the old ones: an
+  inherited `NAME=` a key names is replaced in place (as `setenv` did), a later
+  duplicate is dropped, new names follow in map order; replace is the map alone. A
+  key/value is its bytes up to the first NUL (what `setenv` saw); a key empty as a
+  C string still fails the spawn with `ErrSpawnFailed`.
+- The fork child makes no environment call: it stores the block into `environ`
+  through the new `CodegenPlatform::emit_environ_slot` (macOS `_NSGetEnviron()`,
+  Linux the `environ` GOT slot) and execs, so `execvp`/`posix_spawnp`'s PATH search
+  reads the map's PATH exactly as before. `emit_child_apply_env` (the child-side
+  `unsetenv`/`setenv` loops) is deleted. The parent frees the block right after the
+  fork; every pre-fork failure exit frees it too.
+- Gate: the `process.spawnEnv` helper is emitted beside every `process.spawn` (the
+  only name the NIR carries), so `process.spawn` joins the POSIX lock holders.
+
+One deliberate edge change toward the documented contract: with `envReplace`
+TRUE, an inherited entry `unsetenv` could not remove (no `=`, or a leading `=`,
+bug-500) used to survive into the child; the child now gets only the map, as
+`mfb man process spawn` says.
+
+RED (HEAD build, Docker, `timeout -s KILL 60`): linux-aarch64 glibc
+(`debian:bookworm-slim`) hung 2/2 after the three contract lines (exit 137); musl
+(`alpine:3.21`) passed 1/1 (the doc's musl failure is 1 child in 600, 4 runs in 5).
+GREEN: glibc 3/3 and musl 5/5 `a=300 b=300 c=200000 d=200000`; x86_64 musl (amd64
+container) 1/1; macOS 1/1; the existing `tests/rt-behavior/process/spawnenv` prints
+`0 0` on glibc, musl, x86_64 musl and macOS. riscv64 builds (not run). Box:
+`FILTER=spawn-env-while-setenv-churns-rt JOBS=1 scripts/linux-runtime-proof.sh
+target/release/mfb 2226 linux-aarch64 glibc` -> `1 passed, 0 failed`.
+
+Docs: `mfb man process spawn`, `mfb man os setEnv`/`unsetEnv`, `mfb spec stdlib
+os` (the lock is the runtime's one environment rule), `mfb spec memory arenas`
+(the fork child no longer allocates).
+
+Goldens expected to move (coordinator to prove and regenerate): every POSIX
+native dump of a fixture that calls `process::spawn` (either overload — the
+`spawnEnv` helper is emitted with every spawn): the `spawnEnv` body is rewritten
+(parent build, child store, frees), and the module gains the env mutex global
+(`_mfb_rt_os_env_lock`) and the `pthread_mutex_lock`/`unlock` imports when it did
+not already use an `os` environment call — `tests/byte-identity/process`
+(linux-aarch64/x86_64/riscv64 and macos-aarch64), plus any other byte-identity
+fixture that spawns. Windows dumps do not move (`env_lock_calls` adds nothing on
+Windows; its `emit_environ_slot` is never asked). The `os` goldens must NOT move:
+`emit_env_unlock_return` emits the same instructions through `emit_env_unlock`.
+Measured by `bash scripts/test-fast.sh --test file_size_budget --accept
+spawn-env-while-setenv-churns-rt --artifact process --artifact os`: every step ok
+but `artifact-process`, which reports 4 of 7 goldens (`linux-aarch64`,
+`linux-riscv64`, `linux-x86_64`, `macos-aarch64` `.ncode`; Windows unchanged);
+`artifact-os` 0 diffs, as predicted.

@@ -1,0 +1,79 @@
+' bug-1606: `tls::poll` is TRUE only when the next `tls::read` returns bytes (or
+' a terminal state). Under TLS 1.3 a server sends records that carry no
+' application data after the handshake (OpenSSL servers send two
+' NewSessionTickets), which make the socket's descriptor readable. On Linux the
+' idle polls below said TRUE once the tickets landed, and the read they promised
+' blocked until its timeout.
+'
+' The peer never writes. A bounded poll begun right after the handshake (the
+' tickets land during it) waits out its whole timeout and is FALSE, a later
+' scan is FALSE, and a bounded read then times out: the readiness the polls
+' reported matches what the read finds.
+'
+' The peer and its identity are those of `tls-poll-list-rt` (minted at run time;
+' test-gate.sh needs the `openssl` CLI).
+IMPORT io
+IMPORT tls
+IMPORT errorCode
+IMPORT fs
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT thread
+IMPORT datetime
+
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlspollidle_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+FUNC acceptClient(server AS tls::Listener) AS RES tls::Socket
+  RES conn = tls::accept(server, 10000)
+  RETURN conn
+  TRAP(e)
+    RETURN acceptClient(server)
+  END TRAP
+END FUNC
+
+' The peer: report the port, accept the client, write nothing, and hold the
+' connection until the client closes it.
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  RES conn = acceptClient(server)
+  LET rest AS List OF Byte = tls::read(conn, 4096)
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+FUNC readTimesOut(conn AS tls::Socket) AS Boolean
+  LET bytes AS List OF Byte = tls::read(conn, 4096)
+  RETURN FALSE
+  TRAP(e)
+    RETURN e.code = errorCode::ErrTimeout
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  RES peer AS Thread OF Integer TO Boolean = thread::start(servePeer, identity())
+  LET port AS Integer = thread::receive(peer)
+  RES conn = tls::connect("127.0.0.1", port, 30000, "localhost", TRUE)
+  ' The tickets arrive during this wait: it must go on to its whole timeout.
+  LET before AS Integer = datetime::monotonicNanos()
+  LET waited AS Boolean = tls::poll(conn, 300)
+  LET elapsedMs AS Integer = (datetime::monotonicNanos() - before) / 1000000
+  io::print("idleWait=" & toString(waited))
+  io::print("waitedOut=" & toString(elapsedMs >= 250))
+  os::sleep(200)
+  io::print("idleScan=" & toString(tls::poll(conn, 0)))
+  tls::setReadTimeout(conn, 300)
+  io::print("readTimesOut=" & toString(readTimesOut(conn)))
+  RETURN 0
+END FUNC

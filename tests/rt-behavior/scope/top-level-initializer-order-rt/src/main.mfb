@@ -1,0 +1,33 @@
+IMPORT io
+IMPORT json
+IMPORT collections
+
+' bug-1560 contrast: every initializer reads only bindings initialized before it —
+' an earlier declaration, an earlier file, a function whose body reads an earlier
+' binding, and a builtin package's own tables (`json::parse`). A LAMBDA that names
+' a later binding is stored, not run, so it reads that binding only when called
+' from `main`, after every initializer.
+
+LET b = 5
+LET a = b + 1
+LET s = greeting & "!"
+LET derived = base * 2 + b
+LET items = ["x", "y"]
+LET first = collections::get(items, 0)
+LET viaFn = readEarly()
+LET doc AS json::Json = json::parse("[1, [2, 3]]")
+LET later = 99
+LET stored = LAMBDA (x AS Integer) -> x + later
+
+FUNC readEarly() AS Integer
+  RETURN a * 10
+END FUNC
+
+FUNC main AS Integer
+  io::print(toString(a) & " " & toString(b))
+  io::print(s & " " & greeting)
+  io::print(toString(derived) & " " & first)
+  io::print(toString(viaFn) & " " & json::stringify(doc))
+  io::print(toString(stored(1)))
+  RETURN 0
+END FUNC

@@ -1,0 +1,54 @@
+IMPORT io
+IMPORT astrings
+IMPORT strings
+
+' bug-1650: `io::print`, `io::write` and every `astrings::` member take a String or
+' an AttributedString, and nothing else. Each BAD line is one located
+' TYPE_CALL_ARGUMENT_MISMATCH; the last lines are the accepted forms.
+
+TYPE Pt
+  x AS Integer
+  y AS Integer
+END TYPE
+
+UNION Shape
+  Pt
+END UNION
+
+ENUM Color
+  Red
+  Green
+END ENUM
+
+FUNC sc(s AS Scalar) AS Scalar
+  RETURN s
+END FUNC
+
+FUNC md() AS String
+  RETURN astrings::toMarkdown(`a`)                  ' BAD: astrings
+END FUNC
+
+FUNC added() AS AttributedString
+  RETURN astrings::addAttribute(`a`, 0, 0, astrings::bold())   ' BAD: astrings
+END FUNC
+
+FUNC up() AS String
+  RETURN strings::upper(`a`)                        ' BAD: a String parameter
+END FUNC
+
+FUNC main AS Integer
+  LET l AS List OF Integer = [1]
+  LET u AS Shape = Pt[3, 4]
+  io::print(`a`)                                    ' BAD: a Scalar literal
+  io::print(sc(`b`))                                ' BAD: a Scalar value
+  io::write(`c`)                                    ' BAD: io::write
+  io::print(Pt[1, 2])                               ' BAD: a record
+  io::print(u)                                      ' BAD: a union
+  io::print(Color.Red)                              ' BAD: an enum
+  io::print(l)                                      ' BAD: a List OF Integer
+  io::print(error(5, "x"))                          ' BAD: an Error
+  io::print("x")
+  io::print(astrings::fromString("y"))
+  io::print(strings::upper(astrings::fromString("z")))
+  RETURN 0
+END FUNC

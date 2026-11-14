@@ -2210,6 +2210,18 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         Ok(())
     }
 
+    fn emit_environ_slot(
+        &self,
+        _from: &str,
+        _platform_imports: &HashMap<String, String>,
+        _instructions: &mut Vec<CodeInstruction>,
+        _relocations: &mut Vec<CodeRelocation>,
+    ) -> Result<(), String> {
+        // Only the POSIX spawn child repoints `environ`; Windows builds its child's
+        // environment block for `CreateProcess`, and has no `environ` variable.
+        Err("windows has no environ variable to repoint; only the POSIX spawn child asks for its slot".to_string())
+    }
+
     fn emit_environ_pointer(
         &self,
         from: &str,

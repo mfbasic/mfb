@@ -1,12 +1,17 @@
 # bug-1747: on macOS `tls::listen`/`http::serverSSL` segfault (SIGSEGV in `CFRetain`) when `certPath` names a PEM that holds a private key instead of a certificate
 
-Last updated: 2026-11-11
+> **Cause (coordinator, phase 26; mechanism NOT yet measured).** Rule: `tls::listen` raises `ErrTlsFailed` for an unusable `certPath`/`keyPath` on every target (Linux already does: `SSL_CTX_use_certificate_chain_file` fails on a key PEM).
+> Place: `src/codegen/builtins/tls/gen_macos/server/identity.rs:emit_import_pem_item` for the cert slot: a `SecItemImport` result is used as a `SecCertificateRef` without checking what was imported.
+> Fix: first confirm the mechanism under the signed debugger (print `SecItemImport`'s OSStatus, `itemType`, `CFArrayGetCount`); then make the cert slot accept ONLY a certificate item (check the returned item type / `CFGetTypeID == SecCertificateGetTypeID()`) and any other outcome (error status, empty array, a key, NULL) takes the existing `ErrTlsFailed` exit before any `CFRetain`. Do not special-case "a PEM that contains a key".
+> Deletes: nothing.
+
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Memory-safety
 
-Status: Open
-Regression Test: tests/rt_tls_listen_rejects_bad_cert_file.rs (suggested: `tls::listen("127.0.0.1", 0, key.pem, key.pem)` must raise ErrTlsFailed on every target; today macOS dies with signal 11)
+Status: Fixed (bug-staging-45, phase 26)
+Regression Test: tests/net/rt_tls_listen_key_formats.rs:a_cert_file_that_holds_a_private_key_raises_tls_failed (RSA PKCS#1/PKCS#8 and EC SEC1/PKCS#8 keys as `certPath`, five runs each, must raise ErrTlsFailed)
 Found by: bug hunt 2026-11-11 (e6)
 
 `mfb man tls listen` promises that a certificate file that "cannot be read or does not parse
@@ -130,3 +135,43 @@ or `CFGetTypeID(items[0]) != SecCertificateGetTypeID()` as the existing `cert_fa
   Mac; Linux already passes).
 - Runtime proof: the repro above on macOS; `scripts/gen-test-tls-identity.sh` for the files.
 - Doc sync: none expected — the man page already states the intended behavior.
+
+## Fix
+
+**Mechanism, measured under the signed debugger** (`/tmp/main-dbg-target/release/mfb dbg`,
+probe `/tmp/bs45a/tls1`, built with the base compiler `--debug -O0`): breakpoints after
+the cert-slot calls in `tls::listenKey` read `SecItemImport` → `x0 = 0` (errSecSuccess),
+`CFArrayGetCount` → `1`, and the item's CoreFoundation header matched the KEY slot's item
+(`_cfinfo` type byte `0x57`/`0x58`), not a certificate's (`0x49`, probe `/tmp/bs45a/tls2`
+with `server.pem`). So the Cause note's hypothesis 1 holds in its first form: the import
+succeeds and returns a `SecKeyRef`, and nothing checked its kind. The fault is NOT in the
+emitted `CFRetain`: every faulting backtrace was inside `SecIdentityCreate`, which read
+the key as a certificate, and the site varied run to run (`CFRetain+48` from
+`SecIdentityCreate+108`, `Certificate::required+52` from `SecIdentityCreate+160`,
+`_platform_memmove` from `SecCertificateCreateItemImplInstance`); one direct run out of
+three even printed `ErrTlsFailed` (exit 1) and the other two died (139).
+
+The rule: each PEM import accepts only the item type its slot names.
+`gen_macos/server/identity.rs:emit_import_pem_item` takes a `PemItemKind` (the
+`Sec…GetTypeID` to compare against, plus two new scratch slots `ITEMCAND`/`ITEMTYPE` in
+the listen frame, 544 → 560 bytes): after `CFArrayGetValueAtIndex` the candidate is held
+in a slot no exit releases, `CFGetTypeID(candidate)` is compared with the slot's
+`SecCertificateGetTypeID()` / `SecKeyGetTypeID()`, and any other type takes the existing
+`cert_fail` exit (ErrTlsFailed) before the item is retained or stored in `CERTREF`/`KEYREF`,
+so the exit releases only ITEMS (which owns the item) and DATA. Both slots use the same
+check; the key slot already received only classified key bytes, so it changes nothing
+there (all ten `rt_tls_listen_key_formats` tests pass). The three symbol names joined
+`SERVER_SYMBOLS`. After the fix the compare reads `x0 = 0x57` (item) vs `0x58`
+(`SecCertificateGetTypeID`) for the key-as-cert probe and `0x49`/`0x49` for a real cert.
+
+RED (base compiler): `cargo test --release --test rt_tls_listen_key_formats --
+a_cert_file_that_holds_a_private_key` failed (`unexpected first line from the TLS server:
+""`, the server died). GREEN after, and the whole binary passes (10/10). macOS only, as
+the brief says; Linux already raised ErrTlsFailed (not re-run).
+
+Spec: `mfb spec stdlib transports` (the macOS import paragraph). Man: unchanged (it
+already promises ErrTlsFailed).
+
+Goldens expected to move: `tests/byte-identity/tls/golden/tls_codegen_cover_rt.macos-aarch64.ncodesum`
+only (`lower_tls_listen_macos` gains the type check and a 16-byte larger frame; the
+other four targets do not use this emitter).

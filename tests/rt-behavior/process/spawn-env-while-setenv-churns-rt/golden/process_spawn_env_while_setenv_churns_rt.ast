@@ -1,0 +1,129 @@
+{
+  "project": "process_spawn_env_while_setenv_churns_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "process", "line": 13 },
+    { "module": "io", "line": 14 },
+    { "module": "os", "line": 15 },
+    { "module": "thread", "line": 16 },
+    { "module": "errorCode", "line": 17 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "spawnFails",
+      "line": 19,
+      "params": [
+      { "name": "args", "type": "List OF String", "default": null, "line": 19 },
+      { "name": "env", "type": "Map OF String TO String", "default": null, "line": 19 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "p", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "identifier", "value": "args" }, { "kind": "string", "value": "" }, { "kind": "identifier", "value": "env" }, { "kind": "boolean", "value": false }] }, "line": 20 },
+      { "kind": "binding", "mutable": false, "name": "rc", "type": "Integer", "value": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 21 },
+      { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 22 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 23,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrSpawnFailed" } }, "line": 24 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "spawner",
+      "line": 28,
+      "params": [
+      { "name": "t", "type": "ThreadWorker OF Nothing TO Integer", "default": null, "line": 28 },
+      { "name": "n", "type": "Integer", "default": null, "line": 28 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 29 },
+      { "kind": "binding", "mutable": true, "name": "ok", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 30 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "identifier", "value": "n" } },
+        "line": 31,
+        "body": [
+        { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "p", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "true" }] }, { "kind": "string", "value": "" }, { "kind": "map", "keyType": "String", "valueType": "String", "entries": [{ "key": { "kind": "string", "value": "A" }, "value": { "kind": "string", "value": "1" } }, { "key": { "kind": "string", "value": "B" }, "value": { "kind": "string", "value": "2" } }] }, { "kind": "boolean", "value": false }] }, "line": 32 },
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "p" }] }, "right": { "kind": "number", "value": "0" } },
+          "line": 33,
+          "then": [
+          { "kind": "assignment", "name": "ok", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "ok" }, "right": { "kind": "number", "value": "1" } }, "line": 34 }
+          ],
+          "else": [
+          ]
+        },
+        { "kind": "assignment", "name": "i", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }, "line": 36 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "ok" }, "line": 38 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "churn",
+      "line": 41,
+      "params": [
+      { "name": "t", "type": "ThreadWorker OF Nothing TO Integer", "default": null, "line": 41 },
+      { "name": "n", "type": "Integer", "default": null, "line": 41 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 42 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "identifier", "value": "n" } },
+        "line": 43,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "CHURN_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "50" } }] } }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "value-" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "i" }] } }] }, "line": 44 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "os.unsetEnv", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "CHURN_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "25" } }, "right": { "kind": "number", "value": "50" } }] } }] }, "line": 45 },
+        { "kind": "assignment", "name": "i", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }, "line": 46 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "i" }, "line": 48 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 51,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "MFB_SPAWN_INHERITED" }, { "kind": "string", "value": "inherited" }] }, "line": 52 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "merged", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "/bin/sh" }, { "kind": "string", "value": "-c" }, { "kind": "string", "value": "[ $(env | grep -c ^MFB_SPAWN_INHERITED=) = 1 ] && [ $MFB_SPAWN_INHERITED = mapped ]" }] }, { "kind": "string", "value": "" }, { "kind": "map", "keyType": "String", "valueType": "String", "entries": [{ "key": { "kind": "string", "value": "MFB_SPAWN_INHERITED" }, "value": { "kind": "string", "value": "mapped" } }] }, { "kind": "boolean", "value": false }] }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "replacedInPlace=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "merged" }] }, "right": { "kind": "number", "value": "0" } }] } }] }, "line": 54 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "mapPathSearched=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "spawnFails", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "sh" }, { "kind": "string", "value": "-c" }, { "kind": "string", "value": "exit 0" }] }, { "kind": "map", "keyType": "String", "valueType": "String", "entries": [{ "key": { "kind": "string", "value": "PATH" }, "value": { "kind": "string", "value": "/nonexistent" } }] }] }] } }] }, "line": 55 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "bare", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "sh" }, { "kind": "string", "value": "-c" }, { "kind": "string", "value": "[ -z $MFB_SPAWN_INHERITED ]" }] }, { "kind": "string", "value": "" }, { "kind": "map", "keyType": "String", "valueType": "String", "entries": [{ "key": { "kind": "string", "value": "ONLY" }, "value": { "kind": "string", "value": "1" } }] }, { "kind": "boolean", "value": true }] }, "line": 56 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "replaceDefaultPath=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "bare" }] }, "right": { "kind": "number", "value": "0" } }] } }] }, "line": 57 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "a", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "spawner" }, { "kind": "number", "value": "300" }] }, "line": 59 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "b", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "spawner" }, { "kind": "number", "value": "300" }] }, "line": 60 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "c", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "churn" }, { "kind": "number", "value": "200000" }] }, "line": 61 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "d", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "churn" }, { "kind": "number", "value": "200000" }] }, "line": 62 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "a" }] }] } }, "right": { "kind": "string", "value": " b=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "b" }] }] } }, "right": { "kind": "string", "value": " c=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "c" }] }] } }, "right": { "kind": "string", "value": " d=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "d" }] }] } }] }, "line": 63 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 64 }
+      ]
+    }
+    ]
+  }
+  ]
+}

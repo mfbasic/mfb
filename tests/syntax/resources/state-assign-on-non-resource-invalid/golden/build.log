@@ -1,0 +1,56 @@
+$ mfb build -ast -ir tests/syntax/resources/state-assign-on-non-resource-invalid
+  16 | 
+  17 | FUNC setParam(p AS Integer) AS Nothing
+  18 |   p.state = 9                             ' BAD: an Integer parameter
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:18 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `p` holds `Integer`, which is not a resource; only a `RES` binding has a STATE to assign.
+  21 | FUNC main AS Integer
+  22 |   LET n = 4
+  23 |   n.state = 7                             ' BAD: an Integer
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:23 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `n` holds `Integer`, which is not a resource; only a `RES` binding has a STATE to assign.
+  22 |   LET n = 4
+  23 |   n.state = 7                             ' BAD: an Integer
+  24 |   n.state = R[2]                          ' BAD: an Integer, record value
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:24 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `n` holds `Integer`, which is not a resource; only a `RES` binding has a STATE to assign.
+  23 |   n.state = 7                             ' BAD: an Integer
+  24 |   n.state = R[2]                          ' BAD: an Integer, record value
+  25 |   n.state.pos = 1                         ' BAD: the field form
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:25 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `n` holds `Integer`, which is not a resource; only a `RES` binding has a STATE to assign.
+  25 |   n.state.pos = 1                         ' BAD: the field form
+  26 |   LET r = R[1]
+  27 |   r.state = "anything"                    ' BAD: a record
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:27 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `r` holds `R`, which is not a resource; only a `RES` binding has a STATE to assign.
+  27 |   r.state = "anything"                    ' BAD: a record
+  28 |   MUT m = "s"
+  29 |   m.state = 1.5                           ' BAD: a String
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:29 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `m` holds `String`, which is not a resource; only a `RES` binding has a STATE to assign.
+  29 |   m.state = 1.5                           ' BAD: a String
+  30 |   MUT xs = [1, 2, 3]
+  31 |   xs.state = 77                           ' BAD: a List
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:31 error[2-203-0145 TYPE_STATE_REQUIRES_RESOURCE]: STATE can only be attached to a resource
+               `xs` holds `List OF Integer`, which is not a resource; only a `RES` binding has a STATE to assign.
+  31 |   xs.state = 77                           ' BAD: a List
+  32 |   RES f = fs::createTempFile()
+  33 |   f.state = 5                             ' BAD: a resource with no STATE (TYPE_STATE_INVALID)
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:33 error[2-203-0085 TYPE_STATE_INVALID]: a STATE type must be a record TYPE that is copyable and defaultable
+               `f` has no STATE to assign; declare the resource with `STATE T`.
+  35 |   g.state = Cur[3]                        ' ok
+  36 |   g.state.pos = 4                         ' ok
+  37 |   g.state.pos = r.state                   ' BAD: `r` has no field `state` (TYPE_UNKNOWN_FIELD)
+     | ^
+tests/syntax/resources/state-assign-on-non-resource-invalid/src/main.mfb:37 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
+               record `R` has no member `state`.
+[exit 1]

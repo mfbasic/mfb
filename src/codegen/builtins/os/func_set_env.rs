@@ -129,8 +129,9 @@ process environment, overwriting any existing value. It returns
 processes spawned afterward. It maps to the host `setenv(name, value, 1)`.
 
 `os::setEnv` changes process-global state. It takes turns with the other `os`
-environment calls, so a read in another `thread::` worker sees the variable
-either before or after the change. A `name` that is empty or contains `=` is
+environment calls, with a `process::spawn` that is given an environment, with
+the `datetime` local-time conversions, and with `fs::tempDirectory`, so a read in
+another `thread::` worker sees the variable either before or after the change. A `name` that is empty or contains `=` is
 rejected with `ErrInvalidArgument`, since the host uses `=` to separate a name
 from its value. `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Set a variable and read it back:

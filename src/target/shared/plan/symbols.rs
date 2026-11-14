@@ -410,18 +410,17 @@ pub(super) fn platform_imports(
     imports
 }
 
-/// The frontend `os::` calls whose lowering takes the process-global env/pwd lock
-/// (bug-64). The code layer's list, reused so the two cannot drift (plan-157-B
+/// The calls whose lowering takes the process-global env/pwd lock (bug-64,
+/// bug-1608). The code layer's list, reused so the two cannot drift (plan-157-B
 /// replaced a hand-synced copy here).
-use crate::codegen::builtins::os::OS_ENV_LOCK_CALLS;
+use crate::codegen::builtins::os::env_lock_calls;
 
 /// The runtime helper symbols for the env/pwd helpers `module` actually emits, so
 /// the pthread mutex imports can be attributed to each real caller (the object-plan
 /// model records an import against the runtime code unit named by `required_by`).
 fn os_env_lock_helper_symbols(module: &NirModule) -> Vec<String> {
     let symbols = runtime_symbols(module);
-    OS_ENV_LOCK_CALLS
-        .iter()
+    env_lock_calls(&module.target)
         .filter_map(|call| {
             runtime::spec_for_call(call)
                 .map(|spec| runtime::symbol_for_call(spec.helper, spec.call))

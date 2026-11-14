@@ -54,6 +54,42 @@ pub(crate) const OS_ENV_LOCK_SYMBOL: &str = "_mfb_rt_os_env_lock";
 /// on all targets.
 pub(crate) const OS_ENV_LOCK_SIZE: usize = 64;
 
+/// bug-1608: the runtime helpers outside `os` that hold the env/pwd lock on a
+/// POSIX target, because they read the process environment themselves or through
+/// a libc call that does. The lock is the runtime's one rule for the environment:
+/// every path that reads or mutates it holds it.
+///
+/// - `process.spawn`: its four-argument form (the `process.spawnEnv` helper, which
+///   the code layer emits beside every `process.spawn`, the only name the NIR
+///   carries) builds the child's environment block from `environ` in the parent,
+///   before the fork; the fork child makes no environment call.
+/// - `datetime.localOffset` calls `localtime_r`, which reads `TZ` (bug-1609);
+///   every local-zone conversion reaches it.
+pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &["process.spawn", "datetime.localOffset"];
+
+/// bug-1611: the Linux-only lock holders. `fs.tempDirectory` reads `TMPDIR` with
+/// `getenv` there (macOS asks `confstr`; Windows' `GetTempPathW` goes through the
+/// system's own environment calls).
+pub(crate) const LINUX_ENV_LOCK_CALLS: &[&str] = &["fs.tempDirectory"];
+
+/// Every call whose helper takes the env/pwd lock on `target` (a module target
+/// string): the `os` calls everywhere, plus [`POSIX_ENV_LOCK_CALLS`] off Windows,
+/// whose environment readers are the system's own (`GetEnvironmentStringsW`),
+/// plus [`LINUX_ENV_LOCK_CALLS`] on Linux.
+pub(crate) fn env_lock_calls(target: &str) -> impl Iterator<Item = &'static str> {
+    let posix: &'static [&'static str] = if target.starts_with("windows") {
+        &[]
+    } else {
+        POSIX_ENV_LOCK_CALLS
+    };
+    let linux: &'static [&'static str] = if target.starts_with("linux") {
+        LINUX_ENV_LOCK_CALLS
+    } else {
+        &[]
+    };
+    OS_ENV_LOCK_CALLS.iter().chain(posix).chain(linux).copied()
+}
+
 /// The frontend `os::` calls whose lowering takes the env/pwd lock. Kept in sync
 /// with the plan-layer import gate (`module_uses_os_env_lock` in
 /// `target::shared::plan::symbols`).

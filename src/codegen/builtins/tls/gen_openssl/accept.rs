@@ -12,7 +12,7 @@ use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 /// reading in whole milliseconds (`tv_sec * 1000 + tv_nsec / 1_000_000`) in the
 /// first word of the same scratch, where the caller reloads it. Every value
 /// is re-read from the stack, so nothing is held in a register across the call.
-fn emit_monotonic_ms(
+pub(super) fn emit_monotonic_ms(
     platform: &dyn CodegenPlatform,
     symbol: &str,
     platform_imports: &HashMap<String, String>,

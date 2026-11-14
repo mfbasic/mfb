@@ -115,7 +115,12 @@ transitively (`json::stringify(json::JsonStr["hi"])`). A resource parameter
 accepts its own base resource, `STATE` ignored. The same rule holds for the
 nominal leaves of a callback parameter's `FUNC` type, which the registry
 package-qualifies like any other signature type. A nominal the registry does not
-declare (`Scalar`, `AttributedString`) is not held to identity.
+declare (`Scalar`, `AttributedString`, the only two a parameter names) is an
+identity too: `io::print`'s and `io::write`'s `AttributedString` overload and every
+`astrings::` member accept only an `AttributedString`, so a `Scalar`, a record, a
+union, an enum, a `List` or an `Error` argument is `TYPE_CALL_ARGUMENT_MISMATCH`.
+Overload dispatch and return inference stay coarse; only argument validation is
+strict.
 [[src/codegen/registry/unify.rs:leaf_matches]] [[src/codegen/registry/unify.rs:value_type_accepts]]
 [[src/codegen/registry/qualify.rs:qualify_type_leaves_inner]] [[src/codegen/builtins/mod.rs:checks_call_arguments]]
 The general (unqualified) built-ins are matched against one table of accepted

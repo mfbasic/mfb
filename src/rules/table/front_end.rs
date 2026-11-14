@@ -331,4 +331,12 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Error,
         message: "local binding reuses the name of a visible enum",
     },
+    // bug-1560: a top-level initializer reads, directly or through a function it
+    // runs, a top-level binding that initializes after it.
+    Rule {
+        code: "2-201-0024",
+        name: "SYMBOL_TOP_LEVEL_FORWARD_REFERENCE",
+        severity: Severity::Error,
+        message: "top-level initializer reads a binding that is initialized after it",
+    },
 ];

@@ -1,12 +1,17 @@
 # bug-1611: on Linux, `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the runtime env lock — under a concurrent `os::setEnv` it segfaults (musl) or returns a freed, ill-formed-UTF-8 path
 
-Last updated: 2026-11-11
+> **Cause (coordinator, phase 26; same rule as bug-1608).** Rule: a `getenv` result is only valid under the runtime env lock, so the read AND the copy of the value happen inside one hold (`os/gen_host_paths.rs:emit_posix_home_base` states the hazard, bug-64).
+> Place: `src/target/linux_common/code.rs:emit_temp_directory` (used by `fs/gen_directory/mod.rs:lower_fs_temp_directory_helper`): `getenv("TMPDIR")` plus the measure/copy loop with no lock.
+> Fix: wrap exactly that getenv-and-copy in `emit_env_lock`/unlock (the same helpers `emit_posix_home_base` uses); no cache (the documented "queried every call" stays). The x86_64 register clobber of bug-1616 is a separate bug and stays out of this phase.
+> Deletes: nothing.
+
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Memory-safety (use-after-free of a libc environment string; ill-formed `String`)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/fs/fs-temp-directory-with-setenv-churn-rt (two workers loop `fs::tempDirectory`, two loop `os::setEnv("TMPDIR", …)` between two fixed values; every result must equal one of the two values, exit 0)
+Status: Fixed (bug-staging-45, phase 26)
+Regression Test: tests/rt-behavior/fs/fs-temp-directory-with-setenv-churn-rt (two readers loop `fs::tempDirectory` 300000x while two churners flip `TMPDIR` between two 205-byte values and churn 500 other names; every result is one of the two values or the pre-churn answer: `r1bad=0 r2bad=0`)
 Found by: bug hunt 2026-11-11 (c6)
 
 The runtime serializes the `os` environment calls with its own env lock so that
@@ -177,3 +182,59 @@ Search: `grep -rn '"getenv"' src/codegen src/target`.
   OpenSSL init (`tls::connect`) were stressed the same way (`/tmp/bughunt/races/src/gai.mfb`,
   `tlsenv.mfb`; 3 runs each on musl and glibc, 20000/6000 calls under `setEnv` churn) and did not
   fail.
+
+## Fix
+
+Measured cause (confirms the Cause note), fixed under the one env-lock rule of
+bug-1608: `linux_common/code.rs:emit_temp_directory` now takes `emit_env_lock`
+before `getenv("TMPDIR")` and `emit_env_unlock` after the measure/copy loop,
+exactly around the getenv-and-copy; there is no cache (still queried every call).
+The lock call clobbers the caller-saved set, so the buffer pointer is reloaded
+from its slot after it, and the result length (or the `/tmp` fallback's 4) is
+parked in `CAPACITY_SLOT` across the unlock (the scratch window is unchanged, 16
+bytes). `fs.tempDirectory` joins `LINUX_ENV_LOCK_CALLS`
+(`os/gen_shared.rs:env_lock_calls`), which gates the mutex global and its imports
+on Linux only (macOS asks `confstr`, Windows `GetTempPathW`). The unit test
+`temp_directory_scratch_stays_inside_the_reserved_window` hands the hook the
+imports the plan layer now supplies (`pthread_mutex_lock`/`unlock` beside
+`getenv`); its assertion is unchanged. Proof per AGENTS.md: (1) written for
+bug-360 (`git log -S`, dbdbf0eeda); (2) it protects that the hook's sp offsets
+stay inside the reserved window; (3) nothing else uses its import map; (4) with
+the old map the hook refuses to emit (`"runtime helper requires
+pthread_mutex_lock import"`, measured), because the helper's import contract now
+includes the lock pair — the map, not the assertion, was stale; the run after:
+`ok`.
+
+RED (HEAD build, Docker `alpine:3.21`, linux-aarch64 musl): SIGSEGV (exit 139)
+3/3; linux-x86_64 musl (amd64 container) SIGSEGV 1/1. GREEN: musl 5/5, glibc
+(`debian:bookworm-slim`) 1/1, x86_64 musl 1/1, macOS 1/1, all `r1bad=0 r2bad=0`,
+`c=200000 d=200000`. Box: `FILTER=fs-temp-directory-with-setenv-churn-rt JOBS=1
+scripts/linux-runtime-proof.sh target/release/mfb 2224 linux-aarch64 musl` -> `1
+passed, 0 failed`.
+
+bug-1616 (x86-64 register clobber) is untouched and still visible: a
+single-threaded `os::setEnv("TMPDIR", "/tmp/xyz")` then `fs::tempDirectory()`
+built for linux-x86_64 prints `TMPDIR` (amd64 container, fixed compiler). The
+fixture does not see it there because its pre-churn answer (`base`) is that same
+wrong value; the fixture proves the lock, not bug-1616.
+
+Docs: `mfb spec stdlib os` (Concurrency: the `fs::tempDirectory` holder), `mfb
+man os setEnv`/`unsetEnv` (they take turns with `fs::tempDirectory`).
+
+Not done here (filed): the mouse-inject affordance's unlocked `getenv` in
+`term::enableMouse`/`canvas::enableMouse` that this doc's Blast Radius lists is
+bug-2050; the Cause note scopes this fix to `emit_temp_directory`.
+
+Goldens expected to move (coordinator to prove and regenerate): the Linux native
+dumps (linux-aarch64/x86_64/riscv64) of every byte-identity fixture that emits the
+`fs.tempDirectory` helper (directly, or through a 0-argument `fs::createTempFile`,
+which the NIR rewrites to call it): the helper gains the lock/unlock calls and the
+slot traffic, and a module that used no other env-lock call gains the
+`_mfb_rt_os_env_lock` global and the `pthread_mutex_lock`/`unlock` imports —
+`tests/byte-identity/fs`, and any other fixture that creates a temp file. macOS and
+Windows dumps do not move.
+Measured by `bash scripts/test-fast.sh --accept
+fs-temp-directory-with-setenv-churn-rt --artifact fs --artifact os`: every step ok
+(the unit tests include the scratch-window test above) but `artifact-fs`, 3 of 7
+goldens (`linux-aarch64`, `linux-riscv64`, `linux-x86_64` `.ncode`; macOS and
+Windows unchanged); `artifact-os` 0 diffs.

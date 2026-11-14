@@ -161,7 +161,7 @@ impl TypeEnv {
             && target_type.state().is_none()
             && self.is_resource_or_resource_union(&resource_base_type(&target_type))
         {
-            if self.checking_state_assign.get() {
+            if self.checking_state_assign.borrow().is_some() {
                 return;
             }
             let base = resource_base_type(&target_type).name();
@@ -171,6 +171,18 @@ impl TypeEnv {
                     "`{base}` here has no STATE to read; declare the resource with `STATE T`. Bare means \"no state\" on an owner, and \"opaque\" on a resource parameter — a bare parameter cannot read the state its caller attached."
                 ),
             );
+            return;
+        }
+        // bug-1968: the same for the assignment's own target when it holds data.
+        // `x.state.f = v` reads `x.state` in its update, and the assign path
+        // already reports `x` as no resource (`TYPE_STATE_REQUIRES_RESOURCE`); the
+        // field rule below would report the same line a second time. Any other
+        // `.state` read in the value is still held to the field rule.
+        if member == "state"
+            && matches!(target, IrValue::Local(name)
+                if self.checking_state_assign.borrow().as_deref() == Some(name.as_str()))
+            && self.state_host_is_data(&target_type)
+        {
             return;
         }
         // The `t.result` field is removed; worker outcomes come only through

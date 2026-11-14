@@ -1,12 +1,17 @@
 # bug-1748: on macOS a TLS listener silently strands every inbound connection beyond 16 pending — the client hangs in its handshake forever, `tls::accept` reports ErrTimeout with the connections ESTABLISHED, and an HTTPS `handleRequest` loop stalls under 20+ concurrent clients
 
-Last updated: 2026-11-11
+> **Cause (coordinator, phase 26, measured by the doc).** Rule: a connection the listener will not serve is closed, never left open and silent; Linux gets the kernel's 128-entry backlog for free.
+> Place: `src/target/macos_aarch64/tls.rs:lconn_invoke_function`, the `_full` branch when `head - tail >= LCTX_RING_CAP`: it returns without retaining, enqueuing or cancelling the `nw_connection_t`, which Network.framework has already accepted.
+> Fix: the ring-full path cancels the connection (`nw_connection_cancel`) so the peer sees it closed at once; the ring then never holds a connection `tls::accept` cannot reach. Update the "backpressure" comment (a wrong prediction) and the spec/man note on the macOS accept queue to say excess connections are closed.
+> Deletes: the wrong "refusing the connection" comment.
+
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (availability)
 
-Status: Open
-Regression Test: tests/rt-behavior/tls/tls-accept-many-concurrent-rt (suggested: a `tls::listen` server on one thread, 40 clients connecting at once, every one served; today macOS serves 17 and the rest hang)
+Status: Fixed (bug-staging-45, phase 26)
+Regression Test: tests/rt-behavior/tls/tls-accept-many-concurrent-rt (40 raw TCP connections reach a listener that is not accepting; every one is either reached by `tls::accept` or closed by the listener: `accounted=40`)
 Found by: bug hunt 2026-11-11 (e6)
 
 A macOS `tls::Listener` keeps the connections Network.framework has already accepted in a
@@ -167,3 +172,46 @@ state-changed handler.
 - Runtime proof: `cli.py 8453 many 40` against the repro on the Mac: `ok 40 bad []`.
 - Doc sync: `mfb man tls listen`/`http serverSSL` `backlog` text if the ring depth becomes the
   effective queue depth on macOS.
+
+## Fix
+
+Measured cause (confirms the Cause note): the `_full` branch of
+`src/target/macos_aarch64/tls.rs:lconn_invoke_function` returned without touching
+the connection. It now gives the connection the listener's queue and cancels it
+(`nw_connection_set_queue` + `nw_connection_cancel`, the same pair
+`tls::closeListener` uses to reject the connections still queued at close), so the
+peer sees the connection closed at once. The listener ctx grew three slots for
+that (`LCTX_QUEUE` 208, `LCTX_SETQ` 216, `LCTX_CANCEL` 224; `LCTX_SIZE` 208 -> 232),
+filled by `tls::listen` (`server/listen/start.rs:emit_listen_start`). The wrong
+"refusing the connection (backpressure)" comment is replaced by the measured
+behaviour. The ring depth stays 16 (the Cause note's fix; the doc's "grow the ring
+to 128" alternative was not taken).
+
+Regression test `tests/rt-behavior/tls/tls-accept-many-concurrent-rt`: the main
+thread opens 40 raw TCP connections (each held by its own recursion frame) while
+the listener thread waits, sleeps 1 s, and counts the connections it sees closed
+(`tcp::poll(sock, 0)` then a read that raises); the listener then counts every
+connection `tls::accept` reaches (each client has closed, so each handshake fails
+at once; an empty queue ends with `ErrTimeout`). The fixture prints
+`accounted=<closed + reached>`, which is 40 on every backend (macOS 24 + 16; Linux
+0 + 40, by the kernel backlog — a guess, not run here).
+
+- RED (HEAD compiler, macOS aarch64): `accounted=16` — 16 reached, the other 24
+  stranded open.
+- GREEN (fixed compiler): `accounted=40`, 3 of 3 runs, plus the fixture's
+  test-accept run. Per-accept probe: 16 accepts raise `ErrTlsFailed` (77070008)
+  within 4 ms, then one `ErrTimeout` after 3 s.
+
+Docs: `mfb man tls listen` (`backlog` and the description), `mfb man http
+serverSSL`, `mfb spec stdlib transports` (new bullet), `.ai/net-tls.md`.
+
+Goldens expected to move (coordinator to prove and regenerate): the macOS
+byte-identity goldens of every fixture that emits the TLS server code, because
+`tls::listen` gains two `dlsym` + three ctx stores and `_mfb_tls_nw_lconn_invoke`
+gains its cancel path: `tests/byte-identity/tls` and `tests/byte-identity/http`
+(macOS native dumps only; Linux/Windows emit none of this code). Measured by
+`bash scripts/test-fast.sh --accept tls-accept-many-concurrent-rt --artifact tls
+--artifact http`: every step ok except the two artifact gates, each with exactly
+one diff, `tls_codegen_cover_rt.macos-aarch64.ncode` and
+`http_codegen_cover_rt.macos-aarch64.ncode` (1 of 7 goldens each) — the predicted
+moves.

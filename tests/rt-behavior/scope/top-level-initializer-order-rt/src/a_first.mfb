@@ -1,0 +1,4 @@
+' bug-1560 contrast: `a_first.mfb` initializes before `main.mfb` (source-file order),
+' so `main.mfb`'s initializers may read these.
+LET base = 10
+LET greeting = "hello"

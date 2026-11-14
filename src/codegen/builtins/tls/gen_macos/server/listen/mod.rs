@@ -6,7 +6,9 @@
 
 use super::*;
 
-use super::identity::{emit_cf_release_slot, emit_import_pem_item, emit_read_whole_file};
+use super::identity::{
+    emit_cf_release_slot, emit_import_pem_item, emit_read_whole_file, PemItemKind,
+};
 use crate::codegen::engine::operand::VirtualRegister;
 
 mod endpoint;
@@ -15,7 +17,7 @@ mod start;
 use endpoint::emit_listen_endpoint;
 use start::emit_listen_start;
 
-const FRAME_SIZE: usize = 544;
+const FRAME_SIZE: usize = 560;
 const HOST: usize = 8;
 const PORT: usize = 16;
 const CERT: usize = 24;
@@ -83,12 +85,17 @@ const BINDHOSTCSTR: usize = 520; // the host string actually handed to nw_endpoi
                                  // entirely for the common numeric-host case.
 const PTON_BUF: usize = 528;
 const LEGACY: usize = 536; // the `legacy` key `List OF Byte`
+                           // bug-1747: a PEM import's item-kind check (`PemItemKind`): the imported item
+                           // before it is accepted, and the type id it must have.
+const ITEMCAND: usize = 544;
+const ITEMTYPE: usize = 552;
 
 // bug-477: the shared configure block must not run into the next literal.
 const _: () = assert!(CFGBLOCK + CFG_BLOCK_SIZE <= SBLOCK);
 const _: () = assert!(WAITFN + 8 <= FRAME_SIZE);
 const _: () = assert!(PTON_BUF + 8 <= FRAME_SIZE);
 const _: () = assert!(LEGACY + 8 <= FRAME_SIZE);
+const _: () = assert!(ITEMTYPE + 8 <= FRAME_SIZE);
 
 /// `lower_tls_listen_macos`'s fixed inputs shared by its phases: the helper's symbol and
 /// platform, the two body-wide scratch vregs, and every exit label.
@@ -448,6 +455,11 @@ fn emit_listen_identity(
         DATA,
         ITEMS,
         CERTREF,
+        PemItemKind {
+            type_id: "SecCertificateGetTypeID",
+            candidate_off: ITEMCAND,
+            expected_off: ITEMTYPE,
+        },
         SECH,
         CFH,
         FNPTR,
@@ -493,6 +505,11 @@ fn emit_listen_identity(
         DATA,
         ITEMS,
         KEYREF,
+        PemItemKind {
+            type_id: "SecKeyGetTypeID",
+            candidate_off: ITEMCAND,
+            expected_off: ITEMTYPE,
+        },
         SECH,
         CFH,
         FNPTR,

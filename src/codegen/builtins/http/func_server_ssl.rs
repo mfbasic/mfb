@@ -41,7 +41,9 @@ cross-checked with `SSL_CTX_check_private_key`; the minimum protocol version is
 pinned to TLS 1.2, and a failure to pin it is itself an error rather than a
 silent downgrade. On macOS the PEM pair is imported through Security.framework
 into a `sec_identity` installed on a Network.framework listener, and `backlog` is
-accepted but ignored because Network.framework manages its own accept queue. A
+accepted but ignored: the listener holds up to 16 connections the server has not
+yet taken and closes any more at once, so that client sees the connection closed
+and can retry. A
 certificate or key that cannot be read, does not parse, or does not match its
 partner raises `ErrTlsFailed`, and the listening socket is closed before the
 error is returned.
@@ -124,7 +126,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 super::req("certPath", "Filesystem path to a PEM file holding the server certificate chain, leaf certificate first.", &[], ParameterType::String),
                 super::req("keyPath", "Filesystem path to a PEM file holding the private key matching the leaf certificate.", &[], ParameterType::String),
                 super::fill("host", "Optional local IPv4 interface to bind, as a textual address or a resolvable name. `\"0.0.0.0\"` or `\"\"` bind every IPv4 interface. Defaults to `\"0.0.0.0\"`.", ParameterType::String, "0.0.0.0"),
-                super::fill("backlog", "Optional pending-connection queue hint passed to `listen()`. Defaults to `128`. Ignored on macOS, where Network.framework manages its own queue.", ParameterType::Integer, "128"),
+                super::fill("backlog", "Optional pending-connection queue hint passed to `listen()`. Defaults to `128`. Ignored on macOS, where the listener holds up to 16 waiting connections and closes any more at once.", ParameterType::Integer, "128"),
             ],
             return_type: ParameterType::named(super::TLS_LISTENER_TYPE),
             errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed", "ErrUnsupported"],

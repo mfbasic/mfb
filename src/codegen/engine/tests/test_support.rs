@@ -44,6 +44,7 @@ impl CodegenPlatform for TestPlatform {
     fn emit_stat_is_kind(&self, _so: usize, _ek: &str, _m: abi::Reg, _mk: abi::Reg, _e: abi::Reg, _f: &str, _mi: &str, _i: &mut Vec<CodeInstruction>) { unimplemented!("TestPlatform::emit_stat_is_kind") }
     fn emit_current_directory(&self, _from: &str, _pi: &HashMap<String, String>, _i: &mut Vec<CodeInstruction>, _r: &mut Vec<CodeRelocation>) -> Result<(), String> { unimplemented!("TestPlatform::emit_current_directory") }
     fn emit_environ_pointer(&self, _from: &str, _pi: &HashMap<String, String>, _i: &mut Vec<CodeInstruction>, _r: &mut Vec<CodeRelocation>) -> Result<(), String> { unimplemented!("TestPlatform::emit_environ_pointer") }
+    fn emit_environ_slot(&self, _from: &str, _pi: &HashMap<String, String>, _i: &mut Vec<CodeInstruction>, _r: &mut Vec<CodeRelocation>) -> Result<(), String> { unimplemented!("TestPlatform::emit_environ_slot") }
     fn emit_fs_path_operation(&self, _from: &str, _op: FsPathOperation, _pi: &HashMap<String, String>, _i: &mut Vec<CodeInstruction>, _r: &mut Vec<CodeRelocation>) -> Result<(), String> { unimplemented!("TestPlatform::emit_fs_path_operation") }
     fn emit_errno(&self, _from: &str, dst: abi::Reg, _pi: &HashMap<String, String>, instructions: &mut Vec<CodeInstruction>, _r: &mut Vec<CodeRelocation>) -> Result<(), String> {
         // Leave a plausible errno value in `dst`; a plain move is enough for

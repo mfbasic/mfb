@@ -130,10 +130,19 @@ pub(super) fn emit_read_whole_file(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 /// Import one PEM item (a certificate or a private key) from the bytes at
 /// `sp + buf_off`/`len_off` via `CFDataCreate` + `SecItemImport`, leaving the
-/// first imported item (`SecCertificateRef`/`SecKeyRef`) at `sp + ref_off`.
+/// first imported item at `sp + ref_off`.
+///
+/// bug-1747: the slot accepts only the kind of item it names, the one whose
+/// CoreFoundation type id `item.type_id` (a Security.framework
+/// `Sec…GetTypeID`) answers. `SecItemImport` reads whatever the bytes hold — a
+/// key PEM given as the certificate imports, succeeds, and hands back a
+/// `SecKeyRef` — so the status and the count say nothing about the kind. An item
+/// of any other type takes `fail` before it is retained or stored, so the exit
+/// releases only what this import created (ITEMS, which owns the item, and DATA).
+/// Measured before the fix: the key reached `SecIdentityCreate` as the
+/// certificate and the process died inside Security.framework.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_import_pem_item(
     ctx: &mut EmitCtx,
@@ -142,6 +151,7 @@ pub(super) fn emit_import_pem_item(
     data_off: usize,
     items_off: usize,
     ref_off: usize,
+    item: PemItemKind,
     sec_handle_off: usize,
     cf_handle_off: usize,
     fnptr_off: usize,
@@ -252,6 +262,67 @@ pub(super) fn emit_import_pem_item(
         abi::branch_link_register(&v9),
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_eq(fail),
+        abi::store_u64(
+            abi::return_register(),
+            abi::stack_pointer(),
+            item.candidate_off,
+        ),
+    ]);
+    // bug-1747: CFGetTypeID(candidate) == <the slot's Sec…GetTypeID>(), or `fail`.
+    // The candidate and the expected id ride in their own scratch slots: the
+    // exits never release them, and each `blr` clobbers every caller-saved
+    // register.
+    dlsym(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: ctx.instructions,
+            relocations: ctx.relocations,
+        },
+        sec_handle_off,
+        item.type_id,
+        fnptr_off,
+        load_fail,
+    )?;
+    ctx.instructions.extend([
+        abi::load_u64(v9, abi::stack_pointer(), fnptr_off),
+        abi::branch_link_register(v9),
+        abi::store_u64(
+            abi::return_register(),
+            abi::stack_pointer(),
+            item.expected_off,
+        ),
+    ]);
+    dlsym(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: ctx.instructions,
+            relocations: ctx.relocations,
+        },
+        cf_handle_off,
+        "CFGetTypeID",
+        fnptr_off,
+        load_fail,
+    )?;
+    ctx.instructions.extend([
+        abi::load_u64(
+            abi::return_register(),
+            abi::stack_pointer(),
+            item.candidate_off,
+        ),
+        abi::load_u64(v9, abi::stack_pointer(), fnptr_off),
+        abi::branch_link_register(v9),
+        abi::load_u64(v9, abi::stack_pointer(), item.expected_off),
+        abi::compare_registers(abi::return_register(), v9),
+        abi::branch_ne(fail),
+        abi::load_u64(
+            abi::return_register(),
+            abi::stack_pointer(),
+            item.candidate_off,
+        ),
         abi::store_u64(abi::return_register(), abi::stack_pointer(), ref_off),
     ]);
     // Take ownership of the extracted ref, then drop the two +1 objects this
@@ -317,6 +388,17 @@ pub(super) fn emit_import_pem_item(
         vregs,
     )?;
     Ok(())
+}
+
+/// Which item one PEM import accepts (bug-1747), and the two scratch slots its
+/// kind check uses.
+pub(super) struct PemItemKind {
+    /// The Security.framework `Sec…GetTypeID` naming the accepted item type.
+    pub(super) type_id: &'static str,
+    /// The imported item before it is accepted. Never released by an exit.
+    pub(super) candidate_off: usize,
+    /// `type_id`'s answer, held across the `CFGetTypeID` call.
+    pub(super) expected_off: usize,
 }
 
 /// `CFRelease(*(sp + slot_off))` when the slot is non-NULL, then NULL the slot so

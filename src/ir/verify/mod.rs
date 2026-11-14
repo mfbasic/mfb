@@ -557,7 +557,8 @@ fn collect_diagnostics_with(
     // Global initializers are lowered into a synthetic function later; verify
     // their initializer expressions here with an empty local scope.
     env.current_sites.replace(Vec::new());
-    let thread_starters = module_init::ThreadStarters::solve(&project.functions);
+    let reach = module_init::InitializerReach::solve(&project.functions);
+    let init_order = init_order::InitOrder::of(&project.bindings);
     for binding in &project.bindings {
         env.current_file.replace(binding.file.clone());
         env.current_package.replace(binding.package.clone());
@@ -626,7 +627,26 @@ fn collect_diagnostics_with(
         if let Some(value) = &binding.value {
             // bug-1155: every worker re-runs the module-level initializers, so an
             // initializer that can start a thread would start one per worker.
-            if let Some(via) = thread_starters.initializer_starts(value) {
+            // bug-1560: an initializer may read only the bindings stored before it.
+            for (later, via) in init_order.forward_reads(binding, reach.initializer_reads(value)) {
+                let reader = crate::internal_name::display_name(&binding.name);
+                let read = crate::internal_name::display_name(&later.name);
+                // A synthesized function (`$lambda0`) is a LAMBDA the initializer
+                // hands to a call; it has no name the author wrote.
+                let via = match via {
+                    Some(callee) if callee.starts_with('$') => " (through a LAMBDA)".to_string(),
+                    Some(callee) => format!(" (through `{callee}`)"),
+                    None => String::new(),
+                };
+                env.emit(
+                    "SYMBOL_TOP_LEVEL_FORWARD_REFERENCE",
+                    format!(
+                        "Top-level binding `{reader}` reads `{read}`{via} before `{read}` is initialized: `{read}` is declared at {}:{}, and top-level bindings initialize in source-file order, then declaration order. Declare `{read}` before `{reader}`.",
+                        later.file, later.loc.line
+                    ),
+                );
+            }
+            if let Some(via) = reach.initializer_starts(value) {
                 let via = via
                     .map(|callee| format!(" (through `{callee}`)"))
                     .unwrap_or_default();
@@ -913,11 +933,12 @@ struct TypeEnv {
     /// a type name absent from every table is treated as an unresolvable *import*
     /// rather than as a positively-known-bad type — see `is_defaultable` (bug-258).
     imported_types_unknown: bool,
-    /// Whether the value currently being checked is a state assignment's
-    /// right-hand side (`s.state = WITH s.state { … }`), whose `WITH` target reads
-    /// `s.state`. Suppresses the `.state`-read rule there so the assign path's more
-    /// precise diagnostic is the only one reported for the statement (plan-52-C).
-    checking_state_assign: Cell<bool>,
+    /// The target of the state assignment whose right-hand side is being checked
+    /// (`s.state = WITH s.state { … }`, whose `WITH` target reads `s.state`), or
+    /// `None` outside one. Suppresses the `.state`-read rules there so the assign
+    /// path's more precise diagnostic is the only one reported for the statement
+    /// (plan-52-C; bug-1968 for a target that is no resource).
+    checking_state_assign: RefCell<Option<String>>,
     /// The enclosing loops, innermost last: each kind with the loop's IR name
     /// (`Some` for `FOR`/`FOR EACH`, `None` for `DO`/`WHILE`). A bare EXIT/CONTINUE
     /// must name a kind present here; a named one must name a present loop.
@@ -1500,6 +1521,7 @@ mod calls;
 mod compat;
 mod env;
 mod fixed_literal;
+mod init_order;
 mod link;
 mod matching;
 mod members;

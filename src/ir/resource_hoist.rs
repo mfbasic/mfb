@@ -72,27 +72,13 @@ fn hoist_block(
                 let mut ordered = true;
                 hoist_container(value, &mut hoisted, &mut ordered, locals, context, line);
             }
-            HirStatement::If {
-                then_body,
-                else_body,
-                ..
-            } => {
-                *then_body = hoist_block(std::mem::take(then_body), &mut locals.clone(), context);
-                *else_body = hoist_block(std::mem::take(else_body), &mut locals.clone(), context);
-            }
-            HirStatement::Match { cases, .. } => {
-                for case in cases {
-                    case.body =
-                        hoist_block(std::mem::take(&mut case.body), &mut locals.clone(), context);
-                }
-            }
-            HirStatement::For { body, .. }
-            | HirStatement::ForEach { body, .. }
-            | HirStatement::While { body, .. }
-            | HirStatement::DoUntil { body, .. } => {
-                *body = hoist_block(std::mem::take(body), &mut locals.clone(), context);
-            }
             _ => {}
+        }
+        // bug-1515: every nested block — an `IF` arm, a `MATCH` case, a loop body,
+        // and the handler of each inline `TRAP` the statement carries — is hoisted
+        // in its own block, under the bindings visible where it starts.
+        for block in crate::hir::blocks::nested_blocks_mut(&mut statement) {
+            *block = hoist_block(std::mem::take(block), &mut locals.clone(), context);
         }
         for binding in &hoisted {
             if let HirStatement::Let { name, type_, .. } = binding {

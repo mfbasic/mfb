@@ -39,6 +39,10 @@ Rules:
 
 - **No implicit declaration.** Using an undeclared name is a compile error
   (`SYMBOL_UNKNOWN_IDENTIFIER`).
+- **Top-level initialization order.** A top-level initializer may read only the
+  top-level bindings initialized before it; a read of a later one, directly or
+  through a function it runs, is `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE`
+  (`./mfb spec language modules-and-packages`).
 - **Initialization.** A binding must have a type annotation or an initializer;
   neither is `TYPE_BINDING_REQUIRES_TYPE_OR_VALUE`. An immutable `LET` **must**
   have an initializer — `LET x AS T` with no value is `TYPE_LET_REQUIRES_VALUE`.
