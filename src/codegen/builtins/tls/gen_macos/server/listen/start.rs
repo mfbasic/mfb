@@ -123,8 +123,8 @@ pub(super) fn emit_listen_start(
         abi::store_u64(abi::ZERO, &v9, CTX_EDOM),
         // bug-1748: the new-connection handler closes a connection the ring
         // cannot hold, so it needs the queue and the two calls that reject one.
-        abi::load_u64(&v10, abi::stack_pointer(), QUEUE),
-        abi::store_u64(&v10, &v9, LCTX_QUEUE),
+        abi::load_u64(v10, abi::stack_pointer(), QUEUE),
+        abi::store_u64(v10, v9, LCTX_QUEUE),
     ]);
     for (name, slot) in [
         ("nw_connection_set_queue", LCTX_SETQ),
@@ -144,9 +144,9 @@ pub(super) fn emit_listen_start(
             &env.load_fail,
         )?;
         ins.extend([
-            abi::load_u64(&v10, abi::stack_pointer(), FNPTR),
-            abi::load_u64(&v9, abi::stack_pointer(), LCTX),
-            abi::store_u64(&v10, &v9, slot),
+            abi::load_u64(v10, abi::stack_pointer(), FNPTR),
+            abi::load_u64(v9, abi::stack_pointer(), LCTX),
+            abi::store_u64(v10, v9, slot),
         ]);
     }
     // nw_listener_set_queue(listener, queue)
