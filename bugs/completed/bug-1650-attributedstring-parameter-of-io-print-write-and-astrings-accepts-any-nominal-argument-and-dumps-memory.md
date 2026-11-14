@@ -5,13 +5,13 @@
 > Fix: in strict mode a Named pattern with no registry declaration accepts only itself (and the identity the unwrapped `Res`/STATE forms already give), so the fall-through stops answering `true` for it. Measure first: make that tail `false` in strict mode and run the registry/shape tests; the one thing that relied on the coarse `true` is a descriptor spelling a container as a Named blob (`Named("List OF String")`, fs::pathJoin): retype such a descriptor structurally, never allow-list names in `leaf_matches`.
 > Deletes: the "stays coarse" comment and fall-through for strict mode; lenient dispatch is unchanged.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Memory-safety (type-checker soundness — invalid program accepted; out-of-bounds read; information disclosure)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/io/print-non-text-argument-invalid — `io::print(`a`)`, `io::print(sc(`b`))`, `io::write(`c`)`, `io::print(Pt[1, 2])`, `io::print(u)` (a union), `io::print(Color.Red)`, `io::print(l)` (a `List OF Integer`), `io::print(error(5, "x"))`, `astrings::toMarkdown(`a`)`, `astrings::addAttribute(`a`, 0, 0, astrings::bold())`; each expects `TYPE_CALL_ARGUMENT_MISMATCH` at its line naming `String` and `AttributedString`; plus a `codegen::registry` unit test that strict `leaf_matches` holds a `Named("AttributedString")` parameter to `AttributedString`
+Status: Fixed (bug-staging-45, phase 26)
+Regression Test: tests/syntax/io/print-non-text-argument-invalid; `codegen::registry::tests::strict_matching_holds_undeclared_nominals_to_their_identity`
 Found by: bug hunt 2026-11-11 (g8)
 
 `io::print(`a`)` compiles. So do `io::write(`a`)`, `io::print(sc(`b`))` with a run-time
@@ -205,3 +205,37 @@ Commit: —
 - [ ] `scripts/artifact-gate.sh <mfb> all` and `scripts/test-accept.sh`; the only expected delta is
       the new fixture.
 - [ ] Re-run the reproduction: every line is a located `TYPE_CALL_ARGUMENT_MISMATCH`.
+
+## Fix
+
+Measured first, as the Cause note asks: with the strict tail of
+`src/codegen/registry/unify.rs:leaf_matches` made `false`, `cargo test --release --bin mfb
+-- codegen::registry ir::shape ir::verify` ran 718 passed, 1 failed. The one failure was
+not a blob-spelled descriptor (`fs::pathJoin` is already `list_of(String)`, guarded by
+`descriptor_named_types_are_bare_nominals`) but an assertion in
+`strict_matching_separates_resource_params_from_value_union_params`: a bare, unregistered
+`Json` pattern accepting `JsonNull` in strict mode. A temporary census test over every
+registry parameter (removed again) found exactly two unregistered `Named` leaves after
+qualification, `AttributedString` and `Scalar`, so no descriptor names a bare `Json`; the
+widening that line meant to protect lives in `value_type_accepts`'s union arm and is
+pinned with the real spellings by `strict_matching_holds_builtin_value_types_to_their_identity`
+(`json.Json` takes `json.JsonBool`/`json.JsonObj`, `http.Stream` takes `tcp.Socket`). The
+line was written by plan-111-C (`423d5bf3b7`, 2026-08-30), before bug-638 moved widening
+into the union arm, and it states the coarse leftover this bug's Cause note removes. Only
+that assertion (now: the bare nominal accepts only itself) and its doc bullet changed.
+
+The rule: in strict mode, after the registry arm, a `Named` pattern the registry does not
+declare returns `false` (identity was already answered by the `pattern == concrete` test,
+after the `Res` unwrap). Non-nominal leaves and lenient dispatch keep the coarse `true`. No
+name is allow-listed.
+
+RED: `scripts/test-accept.sh /tmp/bs45a/mfb-base3 … print-non-text-argument-invalid`
+mismatches (base reports only the `strings::upper` line). GREEN with the fixed compiler.
+
+Goldens expected to move: none. Measured: `-ir` output and diagnostics of the 776
+project fixtures under `tests/` and `examples/` whose source mentions `astrings`,
+`AttributedString`, `Scalar` or a backtick Scalar literal are byte-identical between the
+base and fixed compilers except the new fixture (`/tmp/bs45a/irdiff.sh`).
+
+Filed: bug-2040 (the rejected call's `LET`/`RETURN` also reports `TYPE_UNKNOWN_VALUE`,
+pre-existing; the fixture keeps its astrings calls in `RETURN`s and pins that pair).

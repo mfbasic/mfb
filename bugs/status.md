@@ -205,7 +205,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1650   | HIGH     | `io::print`/`io::write` and every `astrings::` member accept a `Scalar`, record, union, enum, `List` or `Error` for their `AttributedString` parameter with no diagnostic; the program segfaults or prints raw arena memory (`registry/unify.rs:leaf_matches` stays coarse for the two nominals bug-638 left) |
 | [ ]  | 1502   | MED      | `strings::lineBreaks` is quadratic (80,000 scalars about 30 s; 600,000 did not finish): `__strings_lbPush` appends to a list parameter and copies the table per unit |
 | [ ]  | 1503   | MED      | `encoding::htmlEscape`/`htmlUnescape` (and `net::percentDecode`) are quadratic: one `strings::mid(text, i, 1)` per scalar rescans from the start (256,000 characters about 70 s) |
 | [ ]  | 1504   | MED      | `regex::replace`/`split`/`findAllMatches` cost match count times text length: each match re-slices the subject with `strings::mid` (240,000 scalars: `replace` 7.3 s, `count` 0.07 s) |
