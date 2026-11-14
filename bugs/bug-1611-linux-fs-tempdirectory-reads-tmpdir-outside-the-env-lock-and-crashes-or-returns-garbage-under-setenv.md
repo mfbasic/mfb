@@ -1,5 +1,10 @@
 # bug-1611: on Linux, `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the runtime env lock — under a concurrent `os::setEnv` it segfaults (musl) or returns a freed, ill-formed-UTF-8 path
 
+> **Cause (coordinator, phase 26; same rule as bug-1608).** Rule: a `getenv` result is only valid under the runtime env lock, so the read AND the copy of the value happen inside one hold (`os/gen_host_paths.rs:emit_posix_home_base` states the hazard, bug-64).
+> Place: `src/target/linux_common/code.rs:emit_temp_directory` (used by `fs/gen_directory/mod.rs:lower_fs_temp_directory_helper`): `getenv("TMPDIR")` plus the measure/copy loop with no lock.
+> Fix: wrap exactly that getenv-and-copy in `emit_env_lock`/unlock (the same helpers `emit_posix_home_base` uses); no cache (the documented "queried every call" stays). The x86_64 register clobber of bug-1616 is a separate bug and stays out of this phase.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

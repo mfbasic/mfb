@@ -1,5 +1,10 @@
 # bug-1609: on linux musl builds, `datetime::localOffset` (any local-zone conversion) segfaults the process while another thread calls `os::setEnv`/`os::unsetEnv` — libc's internal `getenv("TZ")` is outside the runtime env lock
 
+> **Cause (coordinator, phase 26; same rule as bug-1608).** Rule: any libc call that reads `environ` internally runs under the runtime env lock (`os/gen_env.rs:emit_env_lock`).
+> Place: `src/codegen/builtins/datetime/func_local_offset.rs:lower_local_offset` calls `localtime_r` (musl: `do_tzset` -> `getenv("TZ")`) with no lock.
+> Fix: take and release the env lock around the `localtime_r` call (and bug-1607's `tzset`, if it lands first, under the same hold), on every non-Windows target with no per-target branch.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

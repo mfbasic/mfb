@@ -1,5 +1,10 @@
 # bug-1606: on Linux (OpenSSL), `tls::poll` reports an idle TLS 1.3 connection readable once the server's NewSessionTicket arrives — the read it promises then blocks, and `tls-poll-list-rt` hangs
 
+> **Cause (coordinator, phase 26).** Rule: `tls::poll` reports readable only when `tls::read` will not block: under TLS 1.3 a readable fd is necessary but not sufficient (NewSessionTicket and KeyUpdate records make it readable with no application data).
+> Place: `src/codegen/builtins/tls/gen_openssl/io.rs:lower_tls_poll_openssl` (the `SSL_pending` fast path, then a bare `poll(POLLIN)` returned as ready); the list form `tls/gen_shared.rs:lower_tls_poll_list_helper` scans with that scalar helper at timeout 0, so it inherits the fix.
+> Fix: after the fd is readable, let OpenSSL consume the record (non-blocking peek/read path) and report ready only if application data (or a terminal state: close/error) results; otherwise keep waiting for the REMAINING timeout. Keep the `SSL_pending` fast path; do not disable session tickets. Proof needs Linux (`scripts/linux-runtime-proof.sh`, one box run: tls-poll-list-rt).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

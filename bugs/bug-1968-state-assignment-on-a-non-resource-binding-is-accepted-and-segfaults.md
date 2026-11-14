@@ -1,5 +1,10 @@
 # bug-1968: `x.state = v` on a non-resource binding (Integer, record, String, List, parameter) has no diagnostic, builds, and the program writes through the value as if it were a resource handle — SIGSEGV at run time
 
+> **Cause (coordinator, phase 26).** Rule: spec §15 and the grammar's `assignStmt`: `x.state = v` replaces a RES binding's STATE payload, and a STATE on a non-resource host is `TYPE_STATE_REQUIRES_RESOURCE`.
+> Place: `src/ir/verify/ops.rs`, the `IrOp::StateAssign` arm: it only reports `TYPE_STATE_INVALID` when the target IS a resource without STATE, and checks the value only when a STATE is declared; a target that is not a resource at all passes both branches untouched. (`src/ir/shape/statements.rs` `HirStatement::StateAssign` already checks the target is a local and has the declared types, if a located shape diagnostic is cleaner.)
+> Fix: the first question of that arm is "is the target a resource (or resource union)?"; if not, one located `TYPE_STATE_REQUIRES_RESOURCE` (the doc's own proposal; spec §15 names it) and no executable. Valid `RES` assignments and the existing stateless-resource `TYPE_STATE_INVALID` are unchanged.
+> Deletes: nothing; the new check replaces the implicit "not a resource, so nothing to say" fall-through.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

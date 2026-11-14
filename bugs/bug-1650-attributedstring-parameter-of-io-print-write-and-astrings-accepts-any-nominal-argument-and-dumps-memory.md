@@ -1,5 +1,10 @@
 # bug-1650: the `AttributedString` parameter of `io::print`, `io::write` and every `astrings::` member accepts a `Scalar`, a user record, a union, an enum, a `List` or an `Error` without a diagnostic, and the program then segfaults or prints raw arena memory
 
+> **Cause (coordinator, phase 26).** Rule: bug-638's rule in `src/codegen/registry/unify.rs:leaf_matches` strict mode: a nominal parameter demands identity; `mfb man io print` says only `String` or `AttributedString` are accepted.
+> Place: the tail of `leaf_matches`: after the scalar and registry-value-type arms, `value_type_accepts` returns `None` for a nominal the registry does not declare (`AttributedString`, `Scalar`) and the function falls through to `true`, so such a parameter accepts any argument (`io::print`, `io::write`, every `astrings::` member, 28 `named("AttributedString")` descriptors).
+> Fix: in strict mode a Named pattern with no registry declaration accepts only itself (and the identity the unwrapped `Res`/STATE forms already give), so the fall-through stops answering `true` for it. Measure first: make that tail `false` in strict mode and run the registry/shape tests; the one thing that relied on the coarse `true` is a descriptor spelling a container as a Named blob (`Named("List OF String")`, fs::pathJoin): retype such a descriptor structurally, never allow-list names in `leaf_matches`.
+> Deletes: the "stays coarse" comment and fall-through for strict mode; lenient dispatch is unchanged.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

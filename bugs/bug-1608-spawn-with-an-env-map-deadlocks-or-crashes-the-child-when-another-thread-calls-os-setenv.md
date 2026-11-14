@@ -1,5 +1,10 @@
 # bug-1608: on Linux, `process::spawn(args, cwd, env, envReplace)` hangs forever (glibc) or crashes the child (musl) when another thread is in `os::setEnv`/`os::unsetEnv` at the moment of the fork
 
+> **Cause (coordinator, phase 26; one fix with bug-1609 and bug-1611).** Rule: every runtime path that reads or mutates the process environment (`getenv`/`setenv`/`unsetenv`/`environ`, and libc calls that read it internally) holds the one runtime env lock (`src/codegen/builtins/os/gen_env.rs:emit_env_lock`/unlock), as `os::setEnv`/`getEnv`/`environ` and the `os::*Path` lookups already do.
+> Place: `src/codegen/builtins/process/gen_unix/spawn.rs:emit_spawn_tail`/`emit_child_apply_env`: the fork child calls `setenv`/`unsetenv`, which is neither lock-covered nor async-signal-safe after `fork` in a multithreaded program.
+> Fix: build the child's environment block in the PARENT under the env lock before `fork` and let the child only `execve` with it (no libc env call in the child); this deletes `emit_child_apply_env`'s `setenv`/`unsetenv` loop. Merge vs replace semantics and macOS's `POSIX_SPAWN_SETEXEC` path unchanged.
+> Deletes: the child-side env mutation.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

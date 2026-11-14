@@ -1,5 +1,10 @@
 # bug-1747: on macOS `tls::listen`/`http::serverSSL` segfault (SIGSEGV in `CFRetain`) when `certPath` names a PEM that holds a private key instead of a certificate
 
+> **Cause (coordinator, phase 26; mechanism NOT yet measured).** Rule: `tls::listen` raises `ErrTlsFailed` for an unusable `certPath`/`keyPath` on every target (Linux already does: `SSL_CTX_use_certificate_chain_file` fails on a key PEM).
+> Place: `src/codegen/builtins/tls/gen_macos/server/identity.rs:emit_import_pem_item` for the cert slot: a `SecItemImport` result is used as a `SecCertificateRef` without checking what was imported.
+> Fix: first confirm the mechanism under the signed debugger (print `SecItemImport`'s OSStatus, `itemType`, `CFArrayGetCount`); then make the cert slot accept ONLY a certificate item (check the returned item type / `CFGetTypeID == SecCertificateGetTypeID()`) and any other outcome (error status, empty array, a key, NULL) takes the existing `ErrTlsFailed` exit before any `CFRetain`. Do not special-case "a PEM that contains a key".
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

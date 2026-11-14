@@ -1,5 +1,10 @@
 # bug-1560: a top-level initializer that reads a top-level binding declared later compiles clean and reads a zeroed slot — segfault for heap types, silent zero for scalars; an inferred one types `Unknown` with no root diagnostic
 
+> **Cause (coordinator, phase 26).** Rule: `mfb spec language modules-and-packages` "Top-level bindings initialize before `main`": in source-file order, then declaration order; an initializer may read only bindings initialized before it.
+> Place: the check does not exist anywhere; the information does: `src/resolver/resolution/mod.rs:resolve_binding` resolves an initializer against the whole global table, `src/ir/lower/typing.rs:infer_binding_types` is one ordered pass, `src/target/shared/nir/lower.rs:lower_global_initializer` stores in `ir.bindings` order.
+> Fix: one located error at the reading binding, naming both bindings (`SYMBOL_TOP_LEVEL_FORWARD_REFERENCE`, the doc's recommendation; use it, the owner may rename), for a direct read and for a read through any function the initializer calls (reachability over callee bodies, as the `TRAP`-reads-a-local rule does). An inferred forward read must never type `Unknown`: the diagnostic is the root report. Put the check in the ONE pass that already knows global initialization order.
+> Deletes: nothing; no initializer reordering (the order is the spec's).
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

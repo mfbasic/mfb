@@ -1,5 +1,10 @@
 # bug-1748: on macOS a TLS listener silently strands every inbound connection beyond 16 pending — the client hangs in its handshake forever, `tls::accept` reports ErrTimeout with the connections ESTABLISHED, and an HTTPS `handleRequest` loop stalls under 20+ concurrent clients
 
+> **Cause (coordinator, phase 26, measured by the doc).** Rule: a connection the listener will not serve is closed, never left open and silent; Linux gets the kernel's 128-entry backlog for free.
+> Place: `src/target/macos_aarch64/tls.rs:lconn_invoke_function`, the `_full` branch when `head - tail >= LCTX_RING_CAP`: it returns without retaining, enqueuing or cancelling the `nw_connection_t`, which Network.framework has already accepted.
+> Fix: the ring-full path cancels the connection (`nw_connection_cancel`) so the peer sees it closed at once; the ring then never holds a connection `tls::accept` cannot reach. Update the "backpressure" comment (a wrong prediction) and the spec/man note on the macOS accept queue to say excess connections are closed.
+> Deletes: the wrong "refusing the connection" comment.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH
