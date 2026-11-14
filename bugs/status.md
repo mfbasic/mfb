@@ -279,7 +279,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1603   | SECURITY | on linux-x86_64 and linux-riscv64, `fs::openFileNoFollow`/`openWithin` fall back to a plain open when `openat2` is ENOSYS and then follow every symlink: the fallback's `O_NOFOLLOW` is the AArch64 bit `0x8000` (`O_LARGEFILE` there) (`gen_open.rs:open_flag_set`); fixture `fs-nofollow-symlink-rt` fails under Rosetta |
-| [ ]  | 1609   | HIGH     | on musl `datetime::localOffset` segfaults while another thread calls `os::setEnv`/`unsetEnv`: libc's internal `getenv("TZ")` is not covered by the runtime env lock |
 | [ ]  | 1611   | HIGH     | linux `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the env lock; while another thread runs `os::setEnv` it segfaults (musl: 3/3 aarch64, 2/2 x86_64) or returns freed, ill-formed UTF-8 paths |
 | [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |

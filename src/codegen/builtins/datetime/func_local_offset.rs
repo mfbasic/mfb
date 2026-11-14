@@ -144,8 +144,27 @@ pub(crate) fn lower_local_offset(
     } else {
         // x0 holds epochSeconds. Stash it as the `time_t` input, then call
         // `localtime_r(&time_t, &tm)` and read `tm.tm_gmtoff`.
+        //
+        // bug-1609: `localtime_r` reads `TZ` from the process environment
+        // itself (musl: `do_tzset` -> `getenv("TZ")`), so it runs under the
+        // runtime env lock `os::setEnv`/`os::unsetEnv` hold; otherwise a
+        // concurrent `setenv` frees the `environ` array it is walking. The `tm`
+        // it fills is this frame's, so only the call needs the hold. The epoch
+        // is stashed first: the lock call clobbers x0.
+        let converted = vregs.next();
+        instructions.push(abi::store_u64(
+            abi::c_arg(0),
+            abi::stack_pointer(),
+            TIME_T_OFFSET,
+        ));
+        crate::codegen::builtins::os::emit_env_lock(&mut EmitCtx {
+            symbol: &symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        })?;
         instructions.extend([
-            abi::store_u64(abi::c_arg(0), abi::stack_pointer(), TIME_T_OFFSET),
             abi::add_immediate(abi::c_arg(0), abi::stack_pointer(), TIME_T_OFFSET),
             abi::add_immediate(abi::c_arg(1), abi::stack_pointer(), TM_OFFSET),
         ]);
@@ -163,7 +182,16 @@ pub(crate) fn lower_local_offset(
         // buffer (bug-42). plan-85: `localtime_r`'s pointer return is a C
         // result (`rax`, `%retC`), not the aligned MFB result register — read
         // it from the C-return register (byte-identical `x0` on ARM/RISC-V).
-        instructions.push(abi::compare_immediate(abi::c_return(0), "0"));
+        // It is kept in a vreg across the unlock, which clobbers the C return.
+        instructions.push(abi::move_register(&converted, abi::c_return(0)));
+        crate::codegen::builtins::os::emit_env_unlock(&mut EmitCtx {
+            symbol: &symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        })?;
+        instructions.push(abi::compare_immediate(&converted, "0"));
         instructions.push(abi::branch_eq(&range_fail));
         instructions.push(abi::load_u64(
             RESULT_VALUE_REGISTER,

@@ -63,7 +63,9 @@ pub(crate) const OS_ENV_LOCK_SIZE: usize = 64;
 ///   the code layer emits beside every `process.spawn`, the only name the NIR
 ///   carries) builds the child's environment block from `environ` in the parent,
 ///   before the fork; the fork child makes no environment call.
-pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &["process.spawn"];
+/// - `datetime.localOffset` calls `localtime_r`, which reads `TZ` (bug-1609);
+///   every local-zone conversion reaches it.
+pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &["process.spawn", "datetime.localOffset"];
 
 /// Every call whose helper takes the env/pwd lock on `target` (a module target
 /// string): the `os` calls everywhere, plus [`POSIX_ENV_LOCK_CALLS`] off Windows,
