@@ -1,0 +1,11 @@
+sortBy pair: ac
+any pair: TRUE
+findIndex pair: 1
+groupBy pair: 2
+sortBy box: 1
+partition box: 2 1
+any named: TRUE
+any binding: FALSE
+myAny: TRUE
+app: TRUE
+app scalar: TRUE

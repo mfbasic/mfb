@@ -190,6 +190,24 @@ impl<'a> Monomorphizer<'a> {
                     self.template_view(out),
                 )
             }
+            // bug-1545: a function type's parameters and result are types like any
+            // other. Without this arm `FUNC(Box$Integer) AS Boolean` kept the
+            // mangled nominal while a sibling argument's `Box$Integer` came back
+            // as `Box OF Integer`, so the binder saw two spellings of one type and
+            // failed to bind `T` (and the diagnostic leaked the mangled name).
+            ParameterType::Func(params, result, flag) => ParameterType::Func(
+                params
+                    .iter()
+                    .map(|param| self.template_view(param))
+                    .collect(),
+                Box::new(self.template_view(result)),
+                *flag,
+            ),
+            ParameterType::UserOf(template, args) => ParameterType::UserOf(
+                *template,
+                args.iter().map(|arg| self.template_view(arg)).collect(),
+            ),
+            ParameterType::Res(inner) => ParameterType::Res(Box::new(self.template_view(inner))),
             other => {
                 if let Some((template, args)) = self.type_instantiations.get(other) {
                     // plan-111-B: the recorded instantiation arguments are types,

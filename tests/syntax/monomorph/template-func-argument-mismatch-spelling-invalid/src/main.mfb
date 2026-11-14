@@ -1,0 +1,22 @@
+IMPORT io
+
+' bug-1545: a template call whose function argument genuinely disagrees with the
+' value argument's instantiation is rejected, and the message spells the function
+' type in source form (`FUNC(Box OF String) AS Boolean`), never the mangled
+' `FUNC(Box$String) AS Boolean`.
+
+TYPE Box OF T
+  v AS T
+END TYPE
+
+FUNC myAny OF T(xs AS List OF T, p AS FUNC(T) AS Boolean) AS Boolean
+  FOR EACH x IN xs
+    IF p(x) THEN RETURN TRUE
+  NEXT
+  RETURN FALSE
+END FUNC
+
+FUNC main() AS Nothing
+  LET bs = [Box[1], Box[2]]
+  io::print(toString(myAny(bs, LAMBDA(x AS Box OF String) -> TRUE)))
+END FUNC

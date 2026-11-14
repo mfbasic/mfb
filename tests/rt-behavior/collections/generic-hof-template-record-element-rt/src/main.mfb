@@ -1,0 +1,48 @@
+IMPORT io
+IMPORT collections
+
+' bug-1545: a template call binds `T` to a template instantiation whether the
+' instantiation arrives as a value (`List OF Box OF Integer`, `zip`'s
+' `Pair OF (A, B)`) or as a function argument's parameter type (a LAMBDA, a named
+' FUNC, a FUNC-typed binding). The binder sees one spelling of one type.
+
+TYPE Box OF T
+  v AS T
+END TYPE
+
+FUNC big(x AS Box OF Integer) AS Boolean
+  RETURN x.v > 1
+END FUNC
+
+FUNC myAny OF T(xs AS List OF T, p AS FUNC(T) AS Boolean) AS Boolean
+  FOR EACH x IN xs
+    IF p(x) THEN RETURN TRUE
+  NEXT
+  RETURN FALSE
+END FUNC
+
+FUNC app OF T(x AS T, p AS FUNC(T) AS Boolean) AS Boolean
+  RETURN p(x)
+END FUNC
+
+FUNC main() AS Nothing
+  LET z = collections::zip([2, 1, 3], ["b", "a", "c"])
+  LET s = collections::sortBy(z, LAMBDA(x AS Pair OF (Integer, String)) -> x.second)
+  io::print("sortBy pair: " & collections::get(s, 0).second & collections::get(s, 2).second)
+  io::print("any pair: " & toString(collections::any(z, LAMBDA(x AS Pair OF (Integer, String)) -> x.first > 2)))
+  io::print("findIndex pair: " & toString(collections::findIndex(z, LAMBDA(x AS Pair OF (Integer, String)) -> x.first = 1)))
+  LET g = collections::groupBy(z, LAMBDA(x AS Pair OF (Integer, String)) -> x.first > 1, LAMBDA(x AS Pair OF (Integer, String)) -> x.second)
+  io::print("groupBy pair: " & toString(len(collections::get(g, TRUE))))
+  LET bs = [Box[3], Box[1], Box[2]]
+  LET sb = collections::sortBy(bs, LAMBDA(x AS Box OF Integer) -> x.v)
+  io::print("sortBy box: " & toString(collections::get(sb, 0).v))
+  LET pr = collections::partition(bs, LAMBDA(x AS Box OF Integer) -> x.v > 1)
+  io::print("partition box: " & toString(len(pr.matched)) & " " & toString(len(pr.unmatched)))
+  io::print("any named: " & toString(collections::any(bs, big)))
+  LET bl AS List OF Box OF Integer = [Box[0]]
+  LET f AS FUNC(Box OF Integer) AS Boolean = big
+  io::print("any binding: " & toString(collections::any(bl, f)))
+  io::print("myAny: " & toString(myAny(bs, big)))
+  io::print("app: " & toString(app(Box[5], big)))
+  io::print("app scalar: " & toString(app(5, LAMBDA(x AS Integer) -> x > 1)))
+END FUNC

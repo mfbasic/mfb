@@ -308,9 +308,9 @@ impl CodeBuilder<'_> {
                 self.load_numeric_as_double(abi::FP_SCRATCH[1], right)?;
                 // Domain pre-check: b == 0 raises ErrFloatDomain. This stays a
                 // genuine pre-check (not a boundary finiteness check) because the
-                // in-tree exact `fmod` kernel below requires a non-zero, finite
-                // divisor — it does not itself produce the NaN that `a MOD 0`
-                // would otherwise yield (plan-17 keeps ErrFloatDomain here).
+                // in-tree exact `fmod` kernel below requires a non-zero divisor —
+                // it does not itself produce the NaN that `a MOD 0` would
+                // otherwise yield (plan-17 keeps ErrFloatDomain here).
                 self.emit(abi::float_compare_zero_d(abi::FP_SCRATCH[1]));
                 let nonzero = self.label("float_mod_divisor_nonzero");
                 self.emit(abi::branch_ne(&nonzero));
@@ -318,8 +318,10 @@ impl CodeBuilder<'_> {
                 self.emit(abi::label(&nonzero));
                 // Move the f64 bit patterns into GPRs and run the in-tree exact
                 // fmod kernel (no libm). d0/d1 still hold a/b from above. The
-                // result of a finite, non-zero-divisor fmod is always finite, so
-                // no per-op finiteness check is needed (plan-17).
+                // result is finite for finite operands; a non-finite intermediate
+                // operand (plan-17) yields NaN or, for `x MOD ±inf`, `x` (IEEE
+                // `fmod`, bug-1720), so the result travels to the next observation
+                // boundary like any other operator's and no per-op check is needed.
                 let a_bits = self.allocate_register();
                 let b_bits = self.allocate_register();
                 self.emit(abi::float_move_x_from_d(&a_bits, abi::FP_SCRATCH[0]));

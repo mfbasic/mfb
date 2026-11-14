@@ -5,13 +5,13 @@
 > Fix: give the binder ONE representation (type the arguments in source form, or map an instance symbol back to its `UserOf` application before binding), in that one place; `instantiate.rs:report_binding_failure` renders with the bug-697 source-form renderer instead of `actual.name()`.
 > Rejected: special-casing `Pair`/`zip`/collections members or FUNC arguments.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (valid program rejected; mangled name in the diagnostic)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/collections/generic-hof-template-record-element-rt — `sortBy`/`any`/`findIndex`/`groupBy`/`partition` over a `List OF Pair OF (Integer, String)` from `zip` and over a `List OF Box OF Integer`, with a LAMBDA and with a named FUNC; plus a user template `app OF T(x AS T, p AS FUNC(T) AS Boolean)`
+Status: Fixed (bug-staging-44, phase 25)
+Regression Test: tests/rt-behavior/collections/generic-hof-template-record-element-rt (every ✗ row of the table) and tests/syntax/monomorph/template-func-argument-mismatch-spelling-invalid (a genuine mismatch spelled in source form)
 
 Found by: bug hunt 2026-11-11 (C)
 
@@ -120,3 +120,38 @@ which is where the mangled spelling escapes.
   a genuine mismatch's spelling.
 - Landing gate: per `.ai/testing-gates.md` (monomorph goldens may shift only for these
   programs).
+
+## Fix
+
+**The Cause note's measurement does not hold; the real split is one step later.**
+Dumping `arg_types` in `src/monomorph/lower/body.rs` (temporary `eprintln!` behind an
+env var, removed) for the repro gave one representation for both arguments:
+
+```
+myAny [ListOf(Named("Box$Integer")), Func([Named("Box$Integer")], Boolean, false)]
+app   [Named("Box$Integer"), Func([Named("Box$Integer")], Boolean, false)]
+```
+
+The two spellings are made inside the binder: `instantiate.rs:bind_template` maps
+each actual through `types.rs:template_view` (the bug-697 inverse of mangling)
+before `bind_template_arguments`, and `template_view` recursed into collections and
+thread handles but not into `FUNC` types (nor a user generic's arguments or a `RES`
+marker). So `List OF Box$Integer` came back as `List OF Box OF Integer` while
+`FUNC(Box$Integer) AS Boolean` stayed mangled, and whichever bound `T` second
+mismatched. Same rule (one type, one identity for the binder), fixed where the
+split happens: `template_view` is now structural over `Func`, `UserOf` arguments
+and `Res`. `report_binding_failure` already renders that view, so a genuine
+mismatch now reads `FUNC(Box OF String) AS Boolean` (was `FUNC(Box$String) AS
+Boolean`). No `Pair`/`zip`/collections/FUNC special case.
+
+RED: the base compiler rejects the rt fixture with ten `cannot infer template
+arguments` errors (each ✗ row). GREEN: it prints every expected value, identical at
+-O0/-O1/-O3 (md5 of the output).
+
+Goldens expected to move: none measured. Guess: a fixture whose template call
+fixes `T` ONLY through a function argument whose type holds an instantiation
+(`f OF T(p AS FUNC(T) AS …)` called with a `FUNC(Box OF Integer)`) now binds `T`
+to the source form, so its instantiation symbol is mangled from `Box OF Integer`
+instead of `Box$Integer` (an `.ir` symbol rename only). Spec:
+`mfb spec architecture monomorphization` step 2 states the view is structural at
+every depth (and names the function `template_view`, which it is).

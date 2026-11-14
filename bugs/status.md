@@ -138,7 +138,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1515   | HIGH     | a resource produced straight into a container inside an inline TRAP handler is never closed, so buffered writes are lost on a clean exit (`ir/resource_hoist.rs:hoist_block` skips handler bodies; the handler gap of bug-695, pairs with bug-1580) |
-| [ ]  | 1583   | HIGH     | a resource produced by a bare expression statement under an inline `TRAP` (`fs::open(p, "read") TRAP … END TRAP`) is never closed (fds run out at the 62nd pass under `ulimit -n 64`); `expectTrap`/`expectNTrap` on a producer leak the same way |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
 | [ ]  | 1968   | HIGH     | `x.state = v` on a non-resource binding (Integer, record, String, List, parameter) has no diagnostic and builds; an Integer target segfaults at run time and heap targets are written silently |
 | [ ]  | 1511   | MED      | reading a closed resource in a WHEN guard, a CASE value or a LOOP UNTIL condition is not `TYPE_USE_AFTER_MOVE`; it builds and fails at run time with 7-703-0004 (`ir/verify/mod.rs:collect_local_reads_op`) |
@@ -194,8 +193,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1540   | HIGH     | `collections::replace` on a `List OF Float` with a Float variable `old`/`new` fails the build with an internal encoder error (`str_u64` given `d0`): the spill uses `store_u64` where it needs `store_value_at` |
-| [ ]  | 1545   | HIGH     | a template call rejects a function argument whose parameter type is a template instantiation, so `sortBy`/`any`/`groupBy`/… over `zip` results (`Pair OF (…)`) or `Box OF T` lists cannot be written; the message spells `Pair$Integer$String` (bug-697) |
 | [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
@@ -222,7 +219,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1720   | HIGH     | `Float MOD` with an inf/NaN dividend or a NaN divisor returns a finite garbage remainder (`(67.0 / 0.0) MOD 10.0` = 6.00) instead of NaN, so ErrFloatNaN is never raised: `gen_fmod.rs:emit_float_fmod` dropped musl's non-finite prologue |
 | [ ]  | 1520   | MED      | `toString` of an Integer/Byte literal with leading zeros prints the source spelling (`toString(007)` is `007`, `toString(0_7b)` is `07`): the `toString` constant folds copy the lexer's un-canonicalized text |
 | [ ]  | 1524   | MED      | `Fixed` multiply rounds toward negative infinity while divide truncates toward zero: `(-0.1F)*0.1F <> -(0.1F*0.1F)` (`emit_fixed_multiply_or_branch` arithmetic-shifts the 128-bit product) |
 | [ ]  | 1687   | MED      | an out-of-range literal used as an operator operand is never range-checked: `1 + 9223372036854775808` prints `-9223372036854775807`; `1F + 4294967296F` and `1m + 99999999999999999m` fail unlocated ("constant … is out of range while lowering"); `1.0 + 1e999` traps at run time |

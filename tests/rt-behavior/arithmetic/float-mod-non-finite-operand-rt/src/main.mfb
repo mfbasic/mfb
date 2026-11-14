@@ -1,0 +1,52 @@
+IMPORT io
+
+' bug-1720: `Float MOD` propagates a non-finite operand as IEEE `fmod` does, so
+' the next observation boundary sees it. A dividend that is +-inf or NaN, or a NaN
+' divisor, yields NaN (ErrFloatNaN, 77050013); `x MOD +-inf` is `x`; finite
+' operands are unchanged. The last binding is untrapped and fails the program.
+
+FUNC pf(n AS Float) AS Float
+  RETURN n
+END FUNC
+
+FUNC main() AS Nothing
+  LET z = pf(0.0)
+  LET a = (67.0 / z) MOD 10.0 TRAP(e)
+    io::print("a E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("a " & toString(a, 2))
+  LET n = (-67.0 / z) MOD 10.0 TRAP(e)
+    io::print("n E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("n " & toString(n, 2))
+  LET b = (0.0 / z) MOD 10.0 TRAP(e)
+    io::print("b E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("b " & toString(b, 2))
+  LET c = 67.0 MOD (0.0 / z) TRAP(e)
+    io::print("c E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("c " & toString(c, 2))
+  LET d = 67.0 MOD (1.0 / z) TRAP(e)
+    io::print("d E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("d " & toString(d, 2))
+  LET g = -67.5 MOD (-1.0 / z) TRAP(e)
+    io::print("g E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("g " & toString(g, 2))
+  LET h = (67.0 / z) MOD 10b TRAP(e)
+    io::print("h E" & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("h " & toString(h, 2))
+  io::print("finite " & toString(pf(67.0) MOD 10.0, 2) & " " & toString(pf(-7.5) MOD 2.0, 2))
+  LET f = (1.0e308 * 10.0) MOD 7.0
+  io::print("f " & toString(f, 2))
+END FUNC

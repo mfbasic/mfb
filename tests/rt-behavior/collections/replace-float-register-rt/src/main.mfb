@@ -1,0 +1,39 @@
+IMPORT io
+IMPORT collections
+
+' bug-1540: `collections::replace` over a `List OF Float` spills a Float `old`/`new`
+' held in a floating-point register by its register class (`store_value_at`), in
+' the copying form and in the `xs = replace(xs, ...)` self-update form. Floats
+' match by bit pattern, so `-0.0` and `0.0` are distinct.
+
+FUNC fv(x AS Float) AS Float
+  RETURN x * 1.0
+END FUNC
+
+FUNC show(xs AS List OF Float) AS String
+  MUT s = ""
+  FOR EACH x IN xs
+    s = s & toString(x) & " "
+  NEXT
+  RETURN s
+END FUNC
+
+FUNC main() AS Nothing
+  LET z = fv(2.5)
+  LET w = fv(7.25)
+  LET fs AS List OF Float = [1.0, 2.5, 3.0, 2.5]
+  io::print("old var:  " & show(collections::replace(fs, z, 9.0)))
+  io::print("new var:  " & show(collections::replace(fs, 1.0, w)))
+  io::print("both var: " & show(collections::replace(fs, z, w)))
+  MUT gs AS List OF Float = [2.5, 4.0, 2.5]
+  gs = collections::replace(gs, z, w)
+  io::print("self:     " & show(gs))
+  gs = collections::replace(gs, fv(4.0), z)
+  io::print("self call:" & show(gs))
+  LET nz = fv(-1.0) * 0.0
+  LET zs AS List OF Float = [0.0, nz, 1.0]
+  io::print("neg zero: " & show(collections::replace(zs, nz, w)))
+  MUT ms AS List OF Float = [nz, 0.0]
+  ms = collections::replace(ms, fv(0.0), z)
+  io::print("pos zero: " & show(ms))
+END FUNC

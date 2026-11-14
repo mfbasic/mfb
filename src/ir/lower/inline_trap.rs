@@ -306,13 +306,23 @@ pub(super) fn lower_inline_trap(
     let handler_reads_err = ops_read_local(&handler_ops, binding);
 
     // The Ok arm of the outermost node's check: deliver its value into the slot.
+    let success_value = || IrValue::ResultValue {
+        type_: success_type.clone(),
+        value: Box::new(IrValue::Local(res_name.clone())),
+    };
     let root_then = match (&root_result, &slot) {
         (Some(_), Some(val_name)) => vec![IrOp::Assign {
             name: val_name.clone(),
-            value: IrValue::ResultValue {
-                type_: success_type.clone(),
-                value: Box::new(IrValue::Local(res_name.clone())),
-            },
+            value: success_value(),
+            loc: stmt_loc,
+        }],
+        // bug-1583: a bare trapped statement discards its success value exactly
+        // as the plain statement discards its call's result, through the one
+        // discard `Eval` (spec §15 "The owner of a resource": the statement owns
+        // what the call hands it and closes it at its end). A value that cannot
+        // reach a resource has nothing for that discard to close.
+        (Some(_), None) if context.type_may_reach_resource(&success_type) => vec![IrOp::Eval {
+            value: success_value(),
             loc: stmt_loc,
         }],
         _ => Vec::new(),

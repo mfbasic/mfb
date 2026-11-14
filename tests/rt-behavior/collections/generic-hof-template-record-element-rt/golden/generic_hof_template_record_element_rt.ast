@@ -1,0 +1,127 @@
+{
+  "project": "generic_hof_template_record_element_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "templateParams": ["T"],
+      "line": 9,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 10 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "big",
+      "line": 13,
+      "params": [
+      { "name": "x", "type": "Box OF Integer", "default": null, "line": 13 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "v" }, "right": { "kind": "number", "value": "1" } }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "myAny",
+      "templateParams": ["T"],
+      "line": 17,
+      "params": [
+      { "name": "xs", "type": "List OF T", "default": null, "line": 17 },
+      { "name": "p", "type": "FUNC(T) AS Boolean", "default": null, "line": 17 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      {
+        "kind": "forEach",
+        "name": "x",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 18,
+        "body": [
+        {
+          "kind": "if",
+          "condition": { "kind": "call", "callee": "p", "arguments": [{ "kind": "identifier", "value": "x" }] },
+          "line": 19,
+          "then": [
+          { "kind": "return", "value": { "kind": "boolean", "value": true }, "line": 19 }
+          ],
+          "else": [
+          ]
+        }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 21 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "app",
+      "templateParams": ["T"],
+      "line": 24,
+      "params": [
+      { "name": "x", "type": "T", "default": null, "line": 24 },
+      { "name": "p", "type": "FUNC(T) AS Boolean", "default": null, "line": 24 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "p", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 28,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "z", "type": null, "value": { "kind": "call", "callee": "collections.zip", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "3" }] }, { "kind": "list", "values": [{ "kind": "string", "value": "b" }, { "kind": "string", "value": "a" }, { "kind": "string", "value": "c" }] }] }, "line": 29 },
+      { "kind": "binding", "mutable": false, "name": "s", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Pair OF (Integer, String)", "default": null, "line": 30 }], "body": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "second" } }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sortBy pair: " }, "right": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "number", "value": "0" }] }, "member": "second" } }, "right": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "number", "value": "2" }] }, "member": "second" } }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "any pair: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.any", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Pair OF (Integer, String)", "default": null, "line": 32 }], "body": { "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "first" }, "right": { "kind": "number", "value": "2" } } }] }] } }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "findIndex pair: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.findIndex", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Pair OF (Integer, String)", "default": null, "line": 33 }], "body": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "first" }, "right": { "kind": "number", "value": "1" } } }] }] } }] }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "g", "type": null, "value": { "kind": "call", "callee": "collections.groupBy", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Pair OF (Integer, String)", "default": null, "line": 34 }], "body": { "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "first" }, "right": { "kind": "number", "value": "1" } } }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Pair OF (Integer, String)", "default": null, "line": 34 }], "body": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "second" } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "groupBy pair: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "g" }, { "kind": "boolean", "value": true }] }] }] } }] }, "line": 35 },
+      { "kind": "binding", "mutable": false, "name": "bs", "type": null, "value": { "kind": "list", "values": [{ "kind": "constructor", "type": "Box", "arguments": [{ "kind": "number", "value": "3" }] }, { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "number", "value": "2" }] }] }, "line": 36 },
+      { "kind": "binding", "mutable": false, "name": "sb", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "bs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Box OF Integer", "default": null, "line": 37 }], "body": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "v" } }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sortBy box: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "sb" }, { "kind": "number", "value": "0" }] }, "member": "v" }] } }] }, "line": 38 },
+      { "kind": "binding", "mutable": false, "name": "pr", "type": null, "value": { "kind": "call", "callee": "collections.partition", "arguments": [{ "kind": "identifier", "value": "bs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Box OF Integer", "default": null, "line": 39 }], "body": { "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "v" }, "right": { "kind": "number", "value": "1" } } }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "partition box: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "pr" }, "member": "matched" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "pr" }, "member": "unmatched" }] }] } }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "any named: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.any", "arguments": [{ "kind": "identifier", "value": "bs" }, { "kind": "identifier", "value": "big" }] }] } }] }, "line": 41 },
+      { "kind": "binding", "mutable": false, "name": "bl", "type": "List OF Box OF Integer", "value": { "kind": "list", "values": [{ "kind": "constructor", "type": "Box", "arguments": [{ "kind": "number", "value": "0" }] }] }, "line": 42 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": "FUNC(Box OF Integer) AS Boolean", "value": { "kind": "identifier", "value": "big" }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "any binding: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.any", "arguments": [{ "kind": "identifier", "value": "bl" }, { "kind": "identifier", "value": "f" }] }] } }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "myAny: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "myAny", "arguments": [{ "kind": "identifier", "value": "bs" }, { "kind": "identifier", "value": "big" }] }] } }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "app: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "app", "arguments": [{ "kind": "constructor", "type": "Box", "arguments": [{ "kind": "number", "value": "5" }] }, { "kind": "identifier", "value": "big" }] }] } }] }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "app scalar: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "app", "arguments": [{ "kind": "number", "value": "5" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Integer", "default": null, "line": 47 }], "body": { "kind": "binary", "operator": ">", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1" } } }] }] } }] }, "line": 47 }
+      ]
+    }
+    ]
+  }
+  ]
+}

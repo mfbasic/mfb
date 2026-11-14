@@ -146,3 +146,35 @@ exist yet at the first `f`, `src/codegen/cleanup/owned/builder_owned_cleanup/own
   checker and IR lowering, "so the type checker and IR lowering compute the same answer").
 - `ResOwner::FloatBlocked` decisions are name-keyed too — a sibling may be wrongly
   rejected with the bug-291 order diagnostic (guess; not measured).
+
+## Agent finding, phase 25 (stopped: identity contract not settled)
+
+The Cause note's place and rule are right; the fix was stopped before any code
+change because no declaration identity exists that the analysis and *every*
+consumer already share, and choosing one changes contracts this doc does not settle:
+
+- The analysis runs on HIR (`resource_escape.rs:analyze_function_with`, called from
+  `ir/lower/decls.rs:lower_function`); its result is a name-keyed
+  `IrFunction::resource_owners` that is copied verbatim to `NirFunction::resource_owners`
+  (`target/shared/nir/lower.rs`) and consumed by name at each `NirOp::Bind` in
+  codegen (`bind_op.rs`, `self.resource_owners.get(name)`), by `ir::verify`
+  (`verify/mod.rs`, the `Float`/`FloatBlocked` loops), and by eight optimizer rows
+  (`dce`, `peel`, `aggcopy`, `placefwd`, `branches`, …, `contains_key(name)`).
+- Neither `IrOp::Bind` nor `NirOp::Bind` carries a declaration id (NIR ops carry no
+  source location either), so a consumer at a bind can only recover "which
+  declaration" from its position (pre-order ordinal of same-named binds) or from a
+  new field on `Bind` (111 `IrOp::Bind {` and 186 `NirOp::Bind {` construction sites,
+  `grep -rn`).
+- The owner table rides the `.mfp` IR section (`ir/binary/mod.rs:encode_function`,
+  `mfb spec architecture ir` §15 "a map from `RES` binding name"): a decoded package
+  has no HIR to re-run the analysis, so the per-declaration identity must be
+  serialized — a package-format change (version bump or an append-only trailer like
+  plan-53's) and a spec change to §15 and `mfb spec architecture escape-analysis`
+  ("per `RES` binding name").
+
+Owner decision needed: which identity (positional ordinal among same-named binds in
+pre-order, verified stable under the optimizer rows; or a declaration id on `Bind`),
+and whether the `.mfp` owner table changes format or gains a trailer. With that
+ruling the analysis half is mechanical: resolve identifiers through a scope stack in
+`Analyzer.walk_statement` so `res_names`/`decl_depth`/`decl_order`/membership are per
+declaration, and drop the `or_insert` first-declaration-wins lookups.
