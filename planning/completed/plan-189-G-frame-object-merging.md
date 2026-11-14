@@ -237,11 +237,23 @@ Commit: 150717bce1, 377cf05a6c, 517d648d40, pairing rule + goldens: (see Phase 2
 - [x] Classify every golden diff (`-O2`/`-O3` fixtures only; `-O0`/`-O1`
       unchanged) with `-ncode` on one fixture per target; regenerate with
       `scripts/regen-native-goldens.sh`; `artifact-gate.sh all` → 0 diffs.
-- [ ] `scripts/test-fast.sh`, `cargo test --release --bin mfb`, targeted
-      `--test` suites, `test-accept.sh`.
-- [ ] Runtime on hardware: `scripts/linux-runtime-proof.sh` on 2226
+- [x] `scripts/test-fast.sh`, `cargo test --release --bin mfb`, targeted
+      `--test` suites, `test-accept.sh`. Covered by the batch full suite at the
+      second main merge 8d2221c6fd (`scripts/test-full.sh`, `cargo test
+      --workspace --no-fail-fast`, `--bin` units included): exit 0, 430
+      binaries, 0 failing; `test-accept.sh` on its compiler → 1854 passed.
+- [x] Runtime on hardware: `scripts/linux-runtime-proof.sh` on 2226
       (aarch64 glibc), 2232 (riscv64 glibc), 2227 (x86-64 musl, `FILTER=`);
-      Windows box 206.
+      Windows box 206. Re-run after Correction 5 on the batch's first main
+      merge (f1dd943eb0, `-O2` wrapper over its compiler): 2226 959 passed,
+      6 failed, 1 not run; 2232 963 passed, 2 failed, 1 not run; 2227
+      `FILTER=functions` 45/0, `control-flow` 45/0, `rt-error` 165/0. The
+      failures are libsnd (2226 has only `.so.1`), ICMP ping, and
+      `tls-poll-list-rt`, which fails the same way under main's compiler on
+      both boxes, 3 of 3 runs alone (bug-1606). Windows 206: 937 fixtures
+      built at `-O1` and `-O2` by main's and the merged compiler, all 3748
+      executables run, output and exit code identical main vs merged;
+      `frame-object-merging` matches its golden.
 - [x] Corpus census after (`frame_bytes`, `frame_bytes_compiled`) at `-O2`,
       macos-aarch64 (and one x86-64 target).
 - [x] Benchmark: interleaved A/B against the base compiler, `-O2`,
@@ -255,8 +267,8 @@ goldens skipped); Linux boxes at `-O2` before Correction 5: 2227 29 + 165 + 39
 passed, and 2226 / 2232 failed only the network, TLS and libsnd fixtures that
 also failed on the earlier run (2232's `thread-return-byte` deadline passed 3/3
 alone); census and benchmark in the Stack row and Corrections 4–5.
-Still open: the batch full suite (with test-fast's `--bin` units), a Linux re-run
-after Correction 5, and Windows box 206.
+Linux re-run after Correction 5 and Windows box 206: done (checklist above).
+Batch full suite: 8d2221c6fd exit 0, 430 binaries (`~/.cache/mfb-full-suite/runs/8d2221c6fd58.result`).
 Commit: 0027b1d97e, 517d648d40, 641dc004f7, e7a6469fcb
 
 ### Phase 3 — docs
