@@ -231,7 +231,17 @@ pub(crate) const LCTX_HEAD: usize = 48; // producer count (trampoline-owned)
 pub(crate) const LCTX_TAIL: usize = 56; // consumer count (accept-owned)
 pub(crate) const LCTX_RING: usize = 64; // LCTX_RING_CAP pointer slots
 pub(crate) const LCTX_RING_CAP: usize = 16; // power of two (index mask 15)
-const LCTX_SIZE: &str = "208"; // 64 + 16*8, then the shared CTX_EDOMFN/CTX_EDOM tail
+
+// bug-1748: what the new-connection handler needs to CLOSE a connection the ring
+// cannot hold. Network.framework hands the handler a connection whose TCP accept
+// is already complete; dropping it un-retained does not close it (the socket
+// stays ESTABLISHED and the client waits in its handshake forever), so the full
+// path gives it the listener's queue and cancels it, exactly as
+// `tls::closeListener` rejects the connections still queued at close.
+pub(crate) const LCTX_QUEUE: usize = 208; // the listener's serial queue (borrowed from REC_QUEUE)
+pub(crate) const LCTX_SETQ: usize = 216; // nw_connection_set_queue
+pub(crate) const LCTX_CANCEL: usize = 224; // nw_connection_cancel
+const LCTX_SIZE: &str = "232"; // 64 + 16*8, the shared CTX_EDOMFN/CTX_EDOM tail, then the reject trio
 
 // Block literal: isa, flags, invoke, descriptor, one captured ctx pointer.
 const BLK_ISA: usize = 0;

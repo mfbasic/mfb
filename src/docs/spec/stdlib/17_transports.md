@@ -77,6 +77,19 @@ Three specifics are transport-shaped:
 * **`listen`'s `backlog` defaults to `128` on both transports.** `tls::listen`
   defaulted it to `0` ("host default") until bug-525, so the two mirrors did not
   queue the same depth unless the argument was given.
+* **A TLS listener never leaves an inbound connection open and unreachable.** On
+  Linux and Windows `backlog` is the kernel's accept queue. On macOS it is
+  ignored: Network.framework completes the TCP accept itself and hands each
+  connection to the listener's new-connection handler, which queues it in a
+  16-slot ring that `tls::accept` drains. A connection that arrives while the
+  ring is full is given the listener's queue and cancelled
+  (`nw_connection_set_queue` + `nw_connection_cancel`), so its peer sees the
+  connection closed at once and can retry. Releasing it un-started does not close it: until bug-1748 the handler did only
+  that, and the socket stayed ESTABLISHED with its client waiting in the
+  handshake for the life of the listener.
+  [[src/target/macos_aarch64/tls.rs:lconn_invoke_function]]
+  [[src/codegen/builtins/tls/gen_macos/mod.rs:LCTX_RING_CAP]]
+  [[src/codegen/builtins/tls/gen_macos/mod.rs:LCTX_CANCEL]]
 * **The list form of `poll` returns a BORROWED element.** The list remains the
   owner and closes it once; the binding that receives it registers no close
   obligation. Classifying that bind as an owner double-closes the element.
