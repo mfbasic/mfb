@@ -276,26 +276,34 @@ pub(super) fn wrap_mfp(binary_repr: &[u8], name: &str, ident: &str, version: &st
     bytes
 }
 
-/// A `.mfp` for package `name` whose first function carries a cleanup with the
-/// record-secondary-close-failure flag set. The writer never emits a cleanup
-/// from lowering, so a reader of that flag (`mfb audit`, `mfb pkg info`) can
-/// only be driven by a crafted package: this one splices the cleanup in, as a
-/// package from another producer would carry it.
-pub(crate) fn mfp_with_secondary_close_cleanup(name: &str) -> Vec<u8> {
+/// bug-856: a `.mfp` for package `name` whose exported `touch` binds a local of
+/// resource type `resource` (`fs.File`, `process.Process`, ...) and whose
+/// exported `plain` binds nothing, built by the real writer.
+pub(crate) fn mfp_binding_a_resource(name: &str, resource: &str) -> Vec<u8> {
+    let mut project = empty_project(name);
+    let mut touch = fn_named("touch", "export", "function", "Integer");
+    touch.body = vec![
+        IrOp::Bind {
+            mutable: false,
+            name: "f".to_string(),
+            type_: crate::types::ParameterType::parse(resource),
+            value: None,
+            loc: loc(),
+            explicit_type: true,
+        },
+        IrOp::Return {
+            value: Some(const_int("1")),
+            loc: loc(),
+        },
+    ];
+    let mut plain = fn_named("plain", "export", "function", "Integer");
+    plain.body = vec![IrOp::Return {
+        value: Some(const_int("2")),
+        loc: loc(),
+    }];
+    project.functions = vec![touch, plain];
     let metadata = BinaryReprMetadata::new(name.to_string(), "1.0.0".to_string());
-    let mut lowered = lower_project(&rich_project(), &metadata).expect("lower");
-    lowered.functions[0].registers.push(Register {
-        type_id: TYPE_INTEGER,
-        flags: 0,
-    });
-    lowered.functions[0].cleanups.push(Cleanup {
-        id: 7,
-        start_pc: 1,
-        end_pc: 2,
-        resource_register: 0,
-        close_function_id: BUILTIN_FS_CLOSE_FUNCTION_ID,
-        flags: CLEANUP_FLAG_RECORD_SECONDARY_CLOSE_FAILURE,
-    });
+    let lowered = lower_project(&project, &metadata).expect("lower");
     wrap_mfp(&lowered.encode(), name, name, "1.0.0")
 }
 

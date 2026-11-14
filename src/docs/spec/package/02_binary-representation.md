@@ -4,7 +4,7 @@ The package binary representation is the architecture-independent payload stored
 
 The binary representation is not machine code. It contains no native addresses, host pointers, host object layouts, CPU instructions, or platform-specific calling conventions. It is the **structured Binary Representation** — a faithful, versioned serialization of the compiled program — plus the metadata tables that describe the package.
 
-The payload container is called **MFPC**. Its required major version is **2**; other major versions are rejected. [[wire/src/mfpc.rs:MFPC_MAJOR_VERSION]]
+The payload container is called **MFPC**. Its required major version is **3**; other major versions are rejected (3 since `FUNCTION_TABLE` lost its cleanup table, see `functions`). [[wire/src/mfpc.rs:MFPC_MAJOR_VERSION]]
 
 The Binary Representation is *not* a flat opcode stream: control flow stays nested (regions with explicit ends) and expressions stay as trees, so a reader walks the tree rather than reconstructing it from jumps. That conceptual framing — and why it mirrors WebAssembly's structured control flow at MFBASIC's own semantic level — is owned by `./mfb spec architecture binary-representation`; this page specifies the on-disk byte layout. The concrete node encoding lives in `ir-section`.
 
@@ -19,7 +19,7 @@ packageBinaryRepr
 
 ```text
 bcMagic        4 bytes
-bcMajor        u16   = 2
+bcMajor        u16   = 3
 bcMinor        u16   = 0
 bcFlags        u32
 sectionCount   u32
@@ -70,7 +70,7 @@ Sections may appear in any order. The shared `read_section_table` requires the t
 18 = PACKAGE_META       (optional; emitted only when the manifest declares a `description`)
 ```
 
-Section id `9` is unused. Function bodies are carried by `IR` (id `16`); `FUNCTION_TABLE` records zero-length code regions and retains reserved register/cleanup fields. [[src/binary_repr/writer/mod.rs:encode]]
+Section id `9` is unused. Function bodies are carried by `IR` (id `16`); `FUNCTION_TABLE` records zero-length code regions and retains reserved register and source-map fields. [[src/binary_repr/writer/mod.rs:encode]]
 
 Ids `12` (`DEBUG_INFO`), `13` (`SOURCE_MAP`), and `14` (`AUDIT_INFO`) are **reserved by the format but never produced or consumed by the current compiler** — there is no debug/source-map/audit constant defined in the binary-representation section table. [[src/binary_repr/mod.rs]]
 

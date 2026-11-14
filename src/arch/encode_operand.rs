@@ -54,6 +54,18 @@ pub(crate) fn immediate(value: impl AsRef<str>) -> Result<u64, String> {
     }
 }
 
+/// An immediate field's 64-bit pattern, as the optimizer's constant lattices
+/// read it (bug-1301): whatever [`immediate`] encodes — `true`/`false` as 1/0,
+/// an unsigned decimal — plus a signed decimal as its two's-complement bits.
+/// The `mov_imm` operand class (`Boolean`, `Byte`, ...) plays no part: it is an
+/// encoding token, and every class loads its bits into a general-purpose
+/// register. `None` = not a constant. The one decoder every opt2 row uses.
+pub(crate) fn immediate_bits(text: &str) -> Option<u64> {
+    immediate(text)
+        .ok()
+        .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64))
+}
+
 /// Parse a shift amount, rejecting a value that does not fit a 64-bit shift
 /// (`0..=63`).
 pub(crate) fn shift(value: impl AsRef<str>) -> Result<u8, String> {

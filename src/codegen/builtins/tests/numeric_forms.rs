@@ -61,11 +61,16 @@ fn byte_arithmetic_checks_its_upper_bound_and_integer_arithmetic_does_not() {
 }
 
 /// `Fixed MOD Fixed` divides, then multiplies back and subtracts (`sdiv` then
-/// `msub`); a program with no `MOD` emits neither.
+/// `msub`); a program with no `MOD` emits neither. The divisor is a run-time
+/// value: a literal one is a constant divisor, which the division-by-constant
+/// row turns into shifts or a multiply-high on every operand class (bug-1301).
 #[test]
 fn a_fixed_remainder_is_a_divide_then_a_multiply_subtract() {
-    let with_mod = program(
-        "  LET a AS Fixed = 7.50F\n  LET b AS Fixed = 2.00F\n  LET c AS Fixed = a MOD b\n  io::print(toString(c))",
+    let with_mod = format!(
+        "IMPORT os\n{}",
+        program(
+            "  LET a AS Fixed = 7.50F\n  LET b AS Fixed = toFixed(len(os::args()) + 2)\n  LET c AS Fixed = a MOD b\n  io::print(toString(c))",
+        )
     );
     let without = program(
         "  LET a AS Fixed = 7.50F\n  LET b AS Fixed = 2.00F\n  LET c AS Fixed = a + b\n  io::print(toString(c))",

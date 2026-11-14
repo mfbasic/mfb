@@ -1,0 +1,135 @@
+# bug-1808: registry version ordering is not semantic-version precedence — `2.0.0-beta.2` outranks `2.0.0-beta.10`, a floating dependency on stable `1.0.0` resolves onto a pre-release, and `3.1`/`3.1.0` tie so one of them is never selectable
+
+Last updated: 2026-11-11
+Effort: medium (1h–2h)
+Severity: MED
+Class: Correctness
+
+Status: Open
+Regression Test: (proposed) `src/cli/resolve/tests/` — `compare_versions_follows_semver_precedence` (`1.0.0-beta.2 < 1.0.0-beta.10`, `1.0.0-2 < 1.0.0-10`, `1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-beta`, build metadata ignored or rejected) and `floating_resolution_skips_prereleases_unless_the_floor_is_one`
+
+Found by: bug hunt 2026-11-11 (h6)
+
+Registry versions are free-form strings (`mfb_wire::validation::validate_version` allows
+ASCII letters, digits, `.`, `-`, `+`, `_`), and the compiler itself treats a `-` as "a
+semantic-version pre-release tag" (`mfb spec package container-format`, flags bit 3). The
+one comparator every selection uses, `src/cli/resolve/mod.rs:compare_versions`, gets
+semantic-version precedence wrong in three measured ways:
+
+1. **Pre-release identifiers compare as one string.** `beta.2` vs `beta.10` is a byte
+   compare, so `2.0.0-beta.2` > `2.0.0-beta.10` (SemVer 2.0.0 §11.4: numeric identifiers
+   compare numerically). A floating dependency resolves to the *older* beta.
+2. **Floating resolution selects pre-releases.** With `1.0.0` stable and only
+   `2.0.0-beta.*` above it, `pkg add alice#ver@1.0.0 --no-pin` installs
+   `2.0.0-beta.2`. Under `pin: false` the declared version is an ABI floor, and every
+   superset release is a candidate — pre-releases included — so a project that asked for
+   a stable line silently moves onto a beta as soon as one is published (ABI superset is
+   the only gate).
+3. **Distinct versions compare equal.** Missing components are padded with zero, so `3.1`
+   and `3.1.0` are the same version to the comparator while the registry stores them as
+   two releases with different content. The resolver's stable sort keeps index order, so
+   `3.1` (published second) can never be selected by floating resolution. `+build`
+   metadata is not split off at all: `1.0.0+b` parses its last component as `0+b`, a
+   "malformed" component that ranks below every number (read from the code, not run).
+
+**Correct behavior:** one comparator with SemVer 2.0.0 precedence for pre-releases
+(dot-separated identifiers, numeric ones numerically, numeric < alphanumeric, shorter set
+lower when equal), build metadata either rejected at publish or ignored for precedence
+with a deterministic tie-break, versions that compare equal but are distinct either
+refused at publish or totally ordered; and floating resolution that does not move a
+dependency onto a pre-release unless its floor is itself one (or the owner decides
+otherwise and the spec says so).
+
+References:
+
+- `mfb spec package container-format` (flags): "the package `version` string contains a
+  `-` (a semantic-version pre-release tag)".
+- `mfb spec tooling lockfile`: "The resolver picks, for every dependency, the highest
+  install-eligible version".
+- `mfb spec tooling cli-reference`, "Version selection and the ABI advisory" (stage 2,
+  strictly greater).
+- bug-30 (completed): made malformed numeric components total-ordered; left pre-release
+  ordering as is.
+
+## Failing Reproduction
+
+mfb and mfb-repo at HEAD f9945411b3, loopback registry (`MFB_REPO_URL=http://127.0.0.1:47731`,
+`MFB_HOME=/tmp/bughunt/registry/home`). `mfb init-pkg ver`, then publish, one second
+apart, `1.0.0`, `2.0.0-beta.10`, `2.0.0-beta.2` with `mfb repo publish alice .`:
+
+```
+mfb init app3 && cd app3
+mfb pkg add 'alice#ver@1.0.0' --no-pin
+grep selected mfb.lock
+```
+
+- Observed:
+
+  ```
+  Resolution:
+    + ver 2.0.0-beta.2 (available)
+  Installed ver 2.0.0-beta.2 (available)
+  Added package ver 1.0.0 from alice#ver to ./project.json (floating, floor 1.0.0)
+        "selected": "2.0.0-beta.2",
+  ```
+
+- Expected: `ver 1.0.0` (stable floor, no pre-release taken); if pre-releases are taken,
+  `2.0.0-beta.10`, which SemVer ranks above `2.0.0-beta.2`.
+
+Equal-version case (same registry, later): publish `alice#ver` `3.1.0` and then `3.1`, and
+run `mfb pkg update` in a project that floats on `alice#ver` from `3.0.0`:
+
+```
+  ~ ver 3.0.0 -> 3.1.0 (available)
+Installed ver 3.1.0 (available)
+```
+
+`3.1` is newer by publish time and distinct content
+(`5bdbf5e4…` vs `c8002ee3…`), yet no floating update can ever select it.
+
+## Root Cause
+
+`src/cli/resolve/mod.rs:compare_versions`:
+
+```rust
+let (release, pre) = match version.split_once('-') { … };     // '+' never split
+let left = a_nums.get(index).copied().unwrap_or("0");          // 3.1 == 3.1.0
+…
+(Some(left), Some(right)) => left.cmp(right),                  // "beta.2" > "beta.10"
+```
+
+`src/cli/resolve/mod.rs:select_node` filters candidates by state and ABI superset and
+sorts with `compare_versions` (stable sort, so ties keep index order); nothing excludes
+pre-releases. `src/cli/pkg/update.rs:select_update_version` uses the same comparator.
+
+## Goal
+
+- `compare_versions` implements SemVer 2.0.0 §11 for pre-releases; `3.1` vs `3.1.0` and
+  build metadata have one documented rule.
+- Floating resolution and `pkg update <ident>` skip pre-release candidates unless the
+  floor is a pre-release (recommended rule, see Open Decisions).
+
+### Non-goals (must NOT change)
+
+- Numeric release ordering (`1.10.0 > 1.9.0`) and bug-30's malformed-component total order.
+- Exact `@version` pins, which take any version as given.
+
+## Blast Radius
+
+- `src/cli/resolve/mod.rs:compare_versions` — fixed by this bug; callers `select_node`,
+  `src/cli/pkg/update.rs:select_update_version`, and bug-1807's fix.
+- `mfb_wire::validation::validate_version` / publish validation — where equal-but-distinct
+  versions would be refused if that is the chosen rule.
+
+## Open Decisions
+
+- Pre-releases in floating resolution — recommended: excluded unless the floor is a
+  pre-release of the same release (npm/cargo practice) vs. included (today).
+- `3.1` vs `3.1.0` — recommended: refuse at publish a version equal under precedence to an
+  existing one; alternative: tie-break by the version string.
+
+## Summary
+
+The comparator is small; the risk is in choosing the pre-release selection rule and in
+writing it into `cli-reference` and the lockfile spec, which today never say how versions
+are ordered.

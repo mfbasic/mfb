@@ -16,9 +16,9 @@ Container:
   flags: 0x00000001
   signature type: unsigned
   signature length: 0
-  package binary hash: b0cec083ea3ad0dfc9395422da036f852dd0659c249425fd8532afe597f9a3bb
-  content hash: 684ef4547df83b8d4fa69a9903f8eaa05a4a875c438139cb0d1bc7480aaae61e
-  binary representation length: 2491
+  package binary hash: 6cd88aae346b6fca1b7b8b566f198575b6c8048556bdbb4e00463ca1da2b4758
+  content hash: 25e4281188fde997a9354dfa879dc78f1bfb2bd10f4cdd3dfa3960bdacb5354b
+  binary representation length: 2467
 
 Manifest:
   name: native_resource_state_export_valid
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 1
   functions: 2
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 4
 
@@ -54,7 +53,7 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:

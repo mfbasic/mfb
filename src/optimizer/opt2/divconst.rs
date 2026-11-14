@@ -34,7 +34,7 @@
 //!   `util::finalize_vreg_body_with_locals` for the vreg-built runtime helpers
 //!   (the int-to-string digit loop's `udiv` by 10). A divisor qualifies when it
 //!   is a virtual register with exactly one definition in the function and that
-//!   definition is an Integer/Byte `mov_imm`, directly or through at most
+//!   definition is a `mov_imm` (any operand class, by its bits), directly or through at most
 //!   [`COPY_REACH`] single-definition `mov`s (the shape stack-slot promotion
 //!   leaves a user literal in). A single-definition vreg holds that definition's
 //!   value at every use it reaches — the premise GVN's "a single-def dst is read
@@ -300,8 +300,8 @@ pub(crate) fn expand(
     Some(out)
 }
 
-/// The 64-bit value an Integer/Byte `mov_imm` carrying exactly
-/// `dst`/`type`/`value` sets (a decimal of either sign).
+/// The 64-bit value a `mov_imm` carrying exactly `dst`/`type`/`value` sets —
+/// its bits, whatever its operand class (bug-1301).
 fn constant_of(instruction: &CodeInstruction) -> Option<u64> {
     if instruction.op != CodeOp::MovImm
         || !instruction
@@ -311,14 +311,7 @@ fn constant_of(instruction: &CodeInstruction) -> Option<u64> {
     {
         return None;
     }
-    let class = instruction.get("type")?;
-    if class != abi::IMMEDIATE_CLASS_INTEGER && class != abi::IMMEDIATE_CLASS_BYTE {
-        return None;
-    }
-    let text = instruction.get("value")?;
-    text.parse::<u64>()
-        .ok()
-        .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64))
+    crate::arch::encode_operand::immediate_bits(&instruction.get("value")?)
 }
 
 /// Run the row over one function's still-virtual stream, in place. Returns how

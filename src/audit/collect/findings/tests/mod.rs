@@ -63,7 +63,6 @@ fn package_entry(name: &str, verifier: &str, signature: &str) -> PackageEntry {
         verifier: Some(verifier.to_string()),
         exports: 0,
         imports: 0,
-        cleanups: 0,
     }
 }
 
@@ -441,20 +440,12 @@ fn package_findings_skip_a_declared_package_with_no_mfp() {
     assert!(findings.is_empty(), "{}", findings.len());
 }
 
-/// A declared package whose `.mfp` records a cleanup that keeps secondary close
-/// failures yields one `AUDIT-RESOURCE-SECONDARY-CLOSE` note naming the package
-/// and the function, at the package's path.
-#[test]
-fn package_findings_note_a_cleanup_that_records_secondary_close_failures() {
+fn secondary_close_notes(package: &str, mfp: Vec<u8>) -> Vec<Finding> {
     let dir = tempfile::tempdir().unwrap();
     let packages_dir = dir.path().join("packages");
     std::fs::create_dir_all(&packages_dir).unwrap();
-    std::fs::write(
-        packages_dir.join("closer.mfp"),
-        crate::binary_repr::tests::fixtures::mfp_with_secondary_close_cleanup("closer"),
-    )
-    .unwrap();
-    let manifest = "{ \"packages\": [ { \"name\": \"closer\" } ] }"
+    std::fs::write(packages_dir.join(format!("{package}.mfp")), mfp).unwrap();
+    let manifest = format!("{{ \"packages\": [ {{ \"name\": \"{package}\" }} ] }}")
         .parse::<JsonValue>()
         .unwrap()
         .get::<HashMap<String, JsonValue>>()
@@ -462,24 +453,36 @@ fn package_findings_note_a_cleanup_that_records_secondary_close_failures() {
         .clone();
     let mut findings = Vec::new();
     package_findings(dir.path(), &manifest, &[], &mut findings);
-    let notes: Vec<&Finding> = findings
-        .iter()
+    findings
+        .into_iter()
         .filter(|f| f.code == "AUDIT-RESOURCE-SECONDARY-CLOSE")
-        .collect();
-    assert_eq!(
-        notes.len(),
-        1,
-        "{:?}",
-        findings.iter().map(|f| &f.code).collect::<Vec<_>>()
+        .collect()
+}
+
+/// bug-856: the secondary-close note is derived from the package itself. A
+/// function whose IR binds a resource whose `RESOURCE_TABLE` entry says its
+/// close may fail (`fs.File`) gets one note; a function binding nothing gets
+/// none, and neither does one binding a resource whose close cannot fail.
+#[test]
+fn package_findings_derive_secondary_close_from_a_close_may_fail_binding() {
+    let notes = secondary_close_notes(
+        "closer",
+        crate::binary_repr::tests::fixtures::mfp_binding_a_resource("closer", "fs.File"),
     );
-    let note = notes[0];
+    let messages = |notes: &[Finding]| notes.iter().map(|f| f.message.clone()).collect::<Vec<_>>();
+    assert_eq!(notes.len(), 1, "{:?}", messages(&notes));
+    let note = &notes[0];
     assert!(note.severity == Severity::Info);
     assert_eq!(note.category, "resource");
     assert_eq!(note.path.as_deref(), Some("packages/closer.mfp"));
     assert_eq!(note.package.as_deref(), Some("closer"));
-    assert_eq!(note.line, None);
     assert_eq!(
         note.message,
-        "package `closer` cleanup in `main` records secondary close failures"
+        "package `closer` cleanup in `touch` records secondary close failures"
     );
+    let quiet = secondary_close_notes(
+        "proc",
+        crate::binary_repr::tests::fixtures::mfp_binding_a_resource("proc", "process.Process"),
+    );
+    assert!(quiet.is_empty(), "{:?}", messages(&quiet));
 }

@@ -660,14 +660,15 @@ pub fn mfb_exe() -> String {
 // belongs to `mfb`. Deriving the directory from `mfb`'s own bin path instead
 // stays correct under `--release` and a custom `CARGO_TARGET_DIR`.
 //
-// The build always runs, as `mfb_exe`'s does: an existing `mfb-repo` is not
-// proof it matches the current source. `mfb_exe` returns the *release* `mfb`,
-// so this is `target/release/mfb-repo`, which a debug `cargo test --workspace`
-// never rebuilds. A shared target dir (the full-suite runner's) then served
-// a server from an earlier tree, which published an empty ABI index under the
-// current `mfb` and failed every ABI test in `cli_repo_governance` and
-// `cli_repo_install`. `cargo build` is a no-op when the binary is current, and
-// `call_once` keeps it to one invocation per test process.
+// The build covers `cargo test --test repo_acceptance`, which selects only
+// `mfb` and so does not build another member's bin, and the release profile:
+// `mfb_exe()` is always the RELEASE `mfb`, so this is `release/mfb-repo` even
+// under a debug `cargo test --workspace`, which never rebuilds that one. Like
+// `mfb_exe()`, it always asks Cargo (a no-op when current) and never skips on
+// mere existence: a `mfb-repo` left in a reused target dir by an older tree
+// (bug-856 follow-up: one built before MFPC 3 refused every new package's
+// container, so each published version's ABI index read as empty and three
+// `cli_repo_*` tests failed on a correct tree).
 pub fn repo_exe() -> String {
     let mfb = std::path::PathBuf::from(mfb_exe());
     let bin_dir = mfb
@@ -809,18 +810,12 @@ pub fn is_stack_register(name: &str) -> bool {
 /// skipped:
 ///
 /// * a raise site's exit: from the `_mfb_rt_park_error` call that directly follows
-///   `_mfb_make_error_result` — or, from `-O1` (plan-189-C), from a call to a
-///   shared trap stub of `plan` that parks (`_mfb_rt_raise_<n>`, which makes both
-///   calls itself) — up to and including the first `ret` or unconditional `b`
-///   (stopping at the FIRST one can only keep too much, so a count errs high and
-///   fails, never low and passes);
+///   `_mfb_make_error_result` up to and including the first `ret` or unconditional
+///   `b` (stopping at the FIRST one can only keep too much, so a count errs high
+///   and fails, never low and passes);
 /// * the landing pads, all placed after the function body: everything from the
 ///   first `error_return_pad*` label on.
-pub fn outside_inline_error_exits<'a>(
-    plan: &serde_json::Value,
-    instructions: &'a [serde_json::Value],
-) -> Vec<&'a serde_json::Value> {
-    let parking_stubs = parking_raise_stubs(plan);
+pub fn outside_inline_error_exits(instructions: &[serde_json::Value]) -> Vec<&serde_json::Value> {
     let mut kept = Vec::new();
     let mut in_exit = false;
     let mut previous_target: Option<&str> = None;
@@ -838,9 +833,8 @@ pub fn outside_inline_error_exits<'a>(
             if matches!(op, Some("ret") | Some("b")) {
                 in_exit = false;
             }
-        } else if (target == Some("_mfb_rt_park_error")
-            && previous_target == Some("_mfb_make_error_result"))
-            || (op == Some("bl") && target.is_some_and(|t| parking_stubs.contains(t)))
+        } else if target == Some("_mfb_rt_park_error")
+            && previous_target == Some("_mfb_make_error_result")
         {
             in_exit = true;
         } else {
@@ -849,28 +843,6 @@ pub fn outside_inline_error_exits<'a>(
         previous_target = if op == Some("bl") { target } else { None };
     }
     kept
-}
-
-/// The shared trap stubs of `plan` (`_mfb_rt_raise_<n>`, plan-189-C) that park
-/// the error they build: a call to one is a raise site's
-/// `bl _mfb_make_error_result; bl _mfb_rt_park_error`.
-fn parking_raise_stubs(plan: &serde_json::Value) -> std::collections::HashSet<&str> {
-    plan["functions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|function| {
-            let symbol = function["symbol"].as_str()?;
-            let parks = function["instructions"]
-                .as_array()?
-                .iter()
-                .any(|instruction| {
-                    instruction["op"].as_str() == Some("bl")
-                        && instruction["target"].as_str() == Some("_mfb_rt_park_error")
-                });
-            (symbol.starts_with("_mfb_rt_raise_") && parks).then_some(symbol)
-        })
-        .collect()
 }
 
 /// A minimal TrueType face, for tests that must construct a `canvas::Text`.

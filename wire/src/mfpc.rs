@@ -12,7 +12,7 @@
 //! | guard | compiler had | registry had |
 //! |---|---|---|
 //! | MFPC magic | yes | yes |
-//! | MFPC **major version** == 2 | **yes** | **no** |
+//! | MFPC **major version** == current | **yes** | **no** |
 //! | declared section-count ceiling | **no** | **yes** (bug-578) |
 //! | table-length overflow (`checked_add`/`checked_mul`) | yes | yes |
 //! | truncated table / truncated section | yes | yes |
@@ -45,12 +45,14 @@ pub const MFPC_MAGIC: &[u8; 4] = b"MFPC";
 /// MFPC container major version.
 ///
 /// Bumped to 2 for the clean break to the structured Binary Representation
-/// payload; the reader rejects the old flat (v1) layout outright rather than
-/// attempting it. [`encode_sections`] stamps it and [`read_section_table`]
+/// payload, and to 3 when `FUNCTION_TABLE` lost its always-empty cleanup table
+/// and `cleanupCount`/`cleanupOffset` fields (bug-856). The reader rejects every
+/// other major outright rather than attempting it: a different major is a
+/// different layout. [`encode_sections`] stamps it and [`read_section_table`]
 /// checks it — the writer and the reader of the one field now sit in the same
 /// module, which is why this is the only definition (plan-126-C; `bytes.rs`
 /// briefly held a second copy).
-pub const MFPC_MAJOR_VERSION: u16 = 2;
+pub const MFPC_MAJOR_VERSION: u16 = 3;
 
 /// One MFPC section: a frozen wire id and its opaque body.
 pub struct Section {
@@ -209,14 +211,14 @@ pub fn read_section_table(bytes: &[u8]) -> Result<BTreeMap<u16, &[u8]>, String> 
             "package payload does not have the binary representation container magic".to_string(),
         );
     }
-    // The guard the registry's copy lacked. A v1 container is not a damaged v2
-    // one: its payload layout is different throughout, so attempting it would
-    // mis-decode rather than fail cleanly.
+    // The guard the registry's copy lacked. A container of another major is not
+    // a damaged one of this major: its payload layout differs, so attempting it
+    // would mis-decode rather than fail cleanly.
     let major = checked_u16_at(bytes, 4)?;
     if major != MFPC_MAJOR_VERSION {
         return Err(format!(
             "unsupported MFPC major version {major} (expected {MFPC_MAJOR_VERSION}); \
-             this package predates the structured Binary Representation format and must be rebuilt"
+             this package was built for another package format version and must be rebuilt"
         ));
     }
     let section_count = checked_u32_at(bytes, 12)? as usize;
@@ -368,20 +370,27 @@ mod tests {
         assert!(read_section_table(b"MFPC").is_err());
     }
 
-    /// The guard the **registry** was missing. A v1 container's payload layout
-    /// differs throughout, so attempting it would mis-decode rather than fail.
+    /// The guard the **registry** was missing. A container of another major has
+    /// a different payload layout, so attempting it would mis-decode rather
+    /// than fail.
     #[test]
-    fn a_container_declaring_major_version_three_is_rejected() {
-        let bytes = container(&[(SECTION_MANIFEST, vec![1])], 3, None);
+    fn a_container_declaring_major_version_four_is_rejected() {
+        let bytes = container(&[(SECTION_MANIFEST, vec![1])], 4, None);
         let err = read_section_table(&bytes).unwrap_err();
-        assert!(err.contains("unsupported MFPC major version 3"), "{err}");
+        assert!(err.contains("unsupported MFPC major version 4"), "{err}");
         assert!(err.contains("must be rebuilt"), "{err}");
 
-        // And v1, the layout the major bump exists to reject.
-        let bytes = container(&[(SECTION_MANIFEST, vec![1])], 1, None);
-        assert!(read_section_table(&bytes)
-            .unwrap_err()
-            .contains("unsupported MFPC major version 1"));
+        // And the older layouts the major bumps exist to reject: v1 (flat
+        // bytecode) and v2 (the FUNCTION_TABLE cleanup table, bug-856).
+        for major in [1u16, 2] {
+            let bytes = container(&[(SECTION_MANIFEST, vec![1])], major, None);
+            let err = read_section_table(&bytes).unwrap_err();
+            assert!(
+                err.contains(&format!("unsupported MFPC major version {major}")),
+                "{err}"
+            );
+            assert!(err.contains("must be rebuilt"), "{err}");
+        }
     }
 
     /// The guard the **compiler** was missing (bug-578). Reject on the declared
@@ -529,7 +538,7 @@ mod tests {
         assert_eq!(SECTION_DOC_TABLE, 17);
         assert_eq!(SECTION_PACKAGE_META, 18);
         assert_eq!(PACKAGE_META_FIELD_DESCRIPTION, 1);
-        assert_eq!(MFPC_MAJOR_VERSION, 2);
+        assert_eq!(MFPC_MAJOR_VERSION, 3);
         assert_eq!(MFPC_MAGIC, b"MFPC");
         // Ids 9, 12, 13, 14 and 19 are deliberately unused here: 12-14 are
         // reserved by the format, 9 and 19 are gaps. Nothing may claim them

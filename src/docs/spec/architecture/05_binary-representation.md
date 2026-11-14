@@ -40,8 +40,7 @@ byte encodings are owned by `./mfb spec package container-format` and
 Architecturally, the writer's job is to project the in-memory IR into that
 sectioned form: names/literals/metadata into the string pool, primitive and
 user-defined types into the type table, literal values into the constant pool,
-import/export and dependency metadata, function tables with parameters and
-cleanup metadata, and the ABI hashes package readers use for dependency checks.
+import/export and dependency metadata, function tables with parameters, and the ABI hashes package readers use for dependency checks.
 
 `mfb build --br` writes a hexadecimal dump of the binary representation to `<project>.hex`.
 

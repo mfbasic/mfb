@@ -563,7 +563,7 @@ fn mfpc_abi_section(exports: &[(u32, [u8; 32])]) -> Vec<u8> {
 fn mfpc_container(sections: &[(u16, Vec<u8>)]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"MFPC");
-    put_u16(&mut bytes, 2); // major
+    put_u16(&mut bytes, mfb_wire::mfpc::MFPC_MAJOR_VERSION); // major
     put_u16(&mut bytes, 0); // minor
     put_u32(&mut bytes, 0); // flags
     put_u32(&mut bytes, sections.len() as u32);

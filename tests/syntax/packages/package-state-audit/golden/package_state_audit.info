@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: 469c08a5c485dc1b1f4412a9b99933479886223b6d3b90513b13756075d4ace2
-  content hash: 37f5785b837432188deb0c446f5c5021f11028ff3f9c74d9ad62dc5b7aa1eedd
-  binary representation length: 1055
+  package binary hash: f742740a9c1dab48fa39740de02de02cf916e81488352220b47dc8d5bbbcde3a
+  content hash: 5a66872684d1a826cac08ddfb13547ef97644a9b8168d602e9a25f216e50a833
+  binary representation length: 1043
 
 Manifest:
   name: package_state_audit
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 0
   functions: 1
   globals: 2
-  cleanups: 0
   imports: 0
   exports: 1
 
@@ -52,7 +51,7 @@ Package State:
   LET label AS String
     visibility: export
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:

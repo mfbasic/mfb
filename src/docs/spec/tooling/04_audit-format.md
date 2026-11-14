@@ -140,7 +140,7 @@ there is no installed artifact to check against the request, and
 exists under the declared name).
 
 **PackageEntry** — `name`, `version`, `path`, `verifier` (nullable: `ok` /
-`failed`), `signature`, `contentHash` (hex), `exports`, `imports`, `cleanups`
+`failed`), `signature`, `contentHash` (hex), `exports`, `imports`
 (ints). Sorted by `name`.[[src/audit/collect/dependencies.rs:collect_packages]] An
 installed package's `path` is `packages/<name>.mfp`. A source dependency's `path` is
 its source directory (project-relative when it lies under the project) and its
@@ -230,7 +230,7 @@ Category rank (lower sorts first):[[src/audit/report.rs:category_rank]]
 | `AUDIT-PKG-VERIFY-FAILED` | package | error | package header/info failed to read (`verifier == "failed"`) |
 | `AUDIT-PKG-UNSIGNED` | package | info | package signature is `unsigned` |
 | `AUDIT-PKG-STATE-EXPORTED-MUT` | package | warning | package exports mutable global state (read from its compiled interface, installed or source) |
-| `AUDIT-RESOURCE-SECONDARY-CLOSE` | resource | info | a package cleanup records secondary close failures (same interface) |
+| `AUDIT-RESOURCE-SECONDARY-CLOSE` | resource | info | a package function holds a resource whose `RESOURCE_TABLE` entry says its close may fail, so its drop can record a secondary close failure (derived from the same interface's IR; `./mfb spec package resource-regions`) |
 | `AUDIT-RESOURCE-CLOSE-MAY-FAIL` | resource | info | a resource is closed by lexical drop, so a close failure is unobservable without an explicit close op |
 | `AUDIT-TLS-RELAXED-TRUST` | network | warning | a `tls::connect` call passes `allowSelfSigned := TRUE`, so a chain whose root is not in the host trust store is accepted (the server name, the validity dates and the TLS 1.2 floor stay enforced) |
 | `AUDIT-PERM-FILESYSTEM` | permission | info | project uses the filesystem capability |

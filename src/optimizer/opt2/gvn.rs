@@ -23,7 +23,7 @@
 //! phi placement (unlike copy forwarding's stack check).
 //!
 //! Expression keys are SSA value ids **canonicalized** through copy chains
-//! and `mov_imm` (Integer) feeders — two different `mov_imm 8`s are distinct
+//! and `mov_imm` (any class, by its bits) feeders — two different `mov_imm 8`s are distinct
 //! SSA values but the same constant, and without folding them to one key
 //! part essentially no constant-fed expression ever matches (measured: zero
 //! table hits across the example corpus). Commutative operations sort their
@@ -233,7 +233,7 @@ fn value_key(
 }
 
 /// Canonicalize an operand's SSA value for keying: chase copy chains to the
-/// underlying value, and fold a value defined by `mov_imm` (Integer) to its
+/// underlying value, and fold a value defined by `mov_imm` (any class) to its
 /// constant bits. pub(super): the induction-variable row compares two
 /// counters' initial values through the same canonicalization, so separate
 /// `mov`s of one source count as the same start — two different `mov_imm 8` feeders are *different* SSA
@@ -266,13 +266,13 @@ pub(super) fn canonical(
                     None => break,
                 }
             }
+            // Any class: a constant is its bits (bug-1301).
             CodeOp::MovImm => {
-                if instruction.get("type").as_deref()
-                    == Some(crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER)
+                if let Some(bits) = instruction
+                    .get("value")
+                    .and_then(|text| crate::arch::encode_operand::immediate_bits(&text))
                 {
-                    if let Some(bits) = instruction.get("value").and_then(|text| bits_of(&text)) {
-                        return KeyPart::Constant(bits);
-                    }
+                    return KeyPart::Constant(bits);
                 }
                 break;
             }
@@ -280,13 +280,6 @@ pub(super) fn canonical(
         }
     }
     KeyPart::Value(value as u64)
-}
-
-/// A literal field's 64-bit pattern (the folder's spelling rules).
-fn bits_of(text: &str) -> Option<u64> {
-    text.parse::<u64>()
-        .ok()
-        .or_else(|| text.parse::<i64>().ok().map(|signed| signed as u64))
 }
 
 #[cfg(test)]

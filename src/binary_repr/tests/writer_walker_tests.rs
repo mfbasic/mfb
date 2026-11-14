@@ -269,13 +269,13 @@ fn ir_uses_resource_type_walks_every_op_and_value_arm() {
     project.functions = vec![corpus_function()];
     assert!(ir_uses_resource_type(&project));
 
-    // ops_use_resource_type and value_uses_resource_type directly.
+    // ops_use_resource_type and value_uses_type directly.
     let body = every_op_body();
     assert!(ops_use_resource_type(&body));
     for value in every_value() {
         // Every arm carries a File type somewhere, so the value walker sees it.
         assert!(
-            value_uses_resource_type(&value)
+            value_uses_type(&value, &is_resource_type_name)
                 || matches!(value, IrValue::Local(_) | IrValue::Global(_))
         );
     }
@@ -520,7 +520,7 @@ fn resource_walkers_visit_every_arm_when_no_resource_present() {
     let body = every_plain_op_body();
     assert!(!ops_use_resource_type(&body));
     for value in every_plain_value() {
-        assert!(!value_uses_resource_type(&value));
+        assert!(!value_uses_type(&value, &is_resource_type_name));
     }
     // The imported-call walker also visits every arm (no import matches).
     let empty: std::collections::HashMap<String, [u8; ABI_HASH_LEN]> =

@@ -15,36 +15,47 @@ pub(in crate::binary_repr) fn ir_uses_resource_type(ir: &IrProject) -> bool {
 }
 
 pub(in crate::binary_repr) fn ops_use_resource_type(ops: &[IrOp]) -> bool {
+    ops_use_type(ops, &is_resource_type_name)
+}
+
+/// Whether `ops` hold a binding or value whose type name satisfies `is`. The one
+/// walk behind "uses a resource type" (`is_resource_type_name`) and bug-856's
+/// derived secondary-close audit ("uses a resource whose close may fail",
+/// `builder::secondary_close_functions`).
+pub(in crate::binary_repr) fn ops_use_type(ops: &[IrOp], is: &dyn Fn(&str) -> bool) -> bool {
     ops.iter().any(|op| match op {
         IrOp::Bind { type_, value, .. } => {
-            is_resource_type_name(&type_.name())
-                || value.as_ref().is_some_and(value_uses_resource_type)
+            is(&type_.name())
+                || value
+                    .as_ref()
+                    .is_some_and(|value| value_uses_type(value, is))
         }
         IrOp::Assign { value, .. }
         | IrOp::AssignGlobal { value, .. }
         | IrOp::StateAssign { value, .. }
-        | IrOp::Eval { value, .. } => value_uses_resource_type(value),
-        IrOp::Return { value, .. } => value.as_ref().is_some_and(value_uses_resource_type),
+        | IrOp::Eval { value, .. } => value_uses_type(value, is),
+        IrOp::Return { value, .. } => value
+            .as_ref()
+            .is_some_and(|value| value_uses_type(value, is)),
         IrOp::ExitLoop { .. } | IrOp::ContinueLoop { .. } => false,
-        IrOp::ExitProgram { code, .. } => value_uses_resource_type(code),
-        IrOp::Fail { error, .. } => value_uses_resource_type(error),
+        IrOp::ExitProgram { code, .. } => value_uses_type(code, is),
+        IrOp::Fail { error, .. } => value_uses_type(error, is),
         IrOp::If {
             condition,
             then_body,
             else_body,
             ..
         } => {
-            value_uses_resource_type(condition)
-                || ops_use_resource_type(then_body)
-                || ops_use_resource_type(else_body)
+            value_uses_type(condition, is)
+                || ops_use_type(then_body, is)
+                || ops_use_type(else_body, is)
         }
         IrOp::Match { value, cases, .. } => {
-            value_uses_resource_type(value)
-                || cases.iter().any(|case| ops_use_resource_type(&case.body))
+            value_uses_type(value, is) || cases.iter().any(|case| ops_use_type(&case.body, is))
         }
         IrOp::While {
             condition, body, ..
-        } => value_uses_resource_type(condition) || ops_use_resource_type(body),
+        } => value_uses_type(condition, is) || ops_use_type(body, is),
         IrOp::For {
             start,
             end,
@@ -52,29 +63,25 @@ pub(in crate::binary_repr) fn ops_use_resource_type(ops: &[IrOp]) -> bool {
             body,
             ..
         } => {
-            value_uses_resource_type(start)
-                || value_uses_resource_type(end)
-                || value_uses_resource_type(step)
-                || ops_use_resource_type(body)
+            value_uses_type(start, is)
+                || value_uses_type(end, is)
+                || value_uses_type(step, is)
+                || ops_use_type(body, is)
         }
         IrOp::DoUntil {
             body, condition, ..
-        } => ops_use_resource_type(body) || value_uses_resource_type(condition),
+        } => ops_use_type(body, is) || value_uses_type(condition, is),
         IrOp::ForEach {
             type_,
             iterable,
             body,
             ..
-        } => {
-            is_resource_type_name(&type_.name())
-                || value_uses_resource_type(iterable)
-                || ops_use_resource_type(body)
-        }
-        IrOp::Trap { body, .. } => ops_use_resource_type(body),
+        } => is(&type_.name()) || value_uses_type(iterable, is) || ops_use_type(body, is),
+        IrOp::Trap { body, .. } => ops_use_type(body, is),
     })
 }
 
-pub(in crate::binary_repr) fn value_uses_resource_type(value: &IrValue) -> bool {
+pub(in crate::binary_repr) fn value_uses_type(value: &IrValue, is: &dyn Fn(&str) -> bool) -> bool {
     match value {
         IrValue::Const { type_, .. }
         | IrValue::LocalRef { type_, .. }
@@ -84,32 +91,32 @@ pub(in crate::binary_repr) fn value_uses_resource_type(value: &IrValue) -> bool 
         | IrValue::Constructor { type_, .. }
         | IrValue::ListLiteral { type_, .. }
         | IrValue::SetLiteral { type_, .. }
-        | IrValue::MapLiteral { type_, .. } => is_resource_type_name(&type_.name()),
+        | IrValue::MapLiteral { type_, .. } => is(&type_.name()),
         IrValue::Call { target, args, .. } | IrValue::CallResult { target, args, .. } => {
             builtins::call_return_type_name(target)
                 .as_deref()
-                .is_some_and(is_resource_type_name)
-                || args.iter().any(value_uses_resource_type)
+                .is_some_and(is)
+                || args.iter().any(|arg| value_uses_type(arg, is))
         }
         IrValue::UnionWrap { value, .. }
         | IrValue::UnionExtract { value, .. }
         | IrValue::ResultIsOk { value }
         | IrValue::ResultValue { value, .. }
         | IrValue::ResultError { value }
-        | IrValue::Checked { value, .. } => value_uses_resource_type(value),
-        IrValue::MemberAccess { target, .. } => value_uses_resource_type(target),
+        | IrValue::Checked { value, .. } => value_uses_type(value, is),
+        IrValue::MemberAccess { target, .. } => value_uses_type(target, is),
         IrValue::WithUpdate {
             target, updates, ..
         } => {
-            value_uses_resource_type(target)
+            value_uses_type(target, is)
                 || updates
                     .iter()
-                    .any(|update| value_uses_resource_type(&update.value))
+                    .any(|update| value_uses_type(&update.value, is))
         }
         IrValue::Binary { left, right, .. } => {
-            value_uses_resource_type(left) || value_uses_resource_type(right)
+            value_uses_type(left, is) || value_uses_type(right, is)
         }
-        IrValue::Unary { operand, .. } => value_uses_resource_type(operand),
+        IrValue::Unary { operand, .. } => value_uses_type(operand, is),
         IrValue::Local(_) | IrValue::Global(_) => false,
     }
 }

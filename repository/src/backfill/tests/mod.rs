@@ -569,7 +569,7 @@ fn vendor_table(hash: &[u8; 32]) -> Vec<u8> {
 fn container(sections: &[(u16, Vec<u8>)]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"MFPC");
-    put_u16(&mut bytes, 2);
+    put_u16(&mut bytes, mfb_wire::mfpc::MFPC_MAJOR_VERSION);
     put_u16(&mut bytes, 0);
     put_u32(&mut bytes, 0);
     put_u32(&mut bytes, sections.len() as u32);

@@ -20,9 +20,11 @@ python3 tools/security-package-sources/pkg-06-duplicate-section/generate.py
 
 The build must fail during package verification/decode rather than produce an
 executable, so each `golden/build.log` asserts a non-zero exit with the finding's
-diagnostic. PKG-03 and PKG-07 only trip on the full merge (after `-ast -ir`
-succeeds via the lossy external-type path), so those two carry a `.run` trigger plus
-`.ast`/`.ir` goldens; the rest fail at resolve time and carry only `build.log`.
+diagnostic. All of them fail at resolve time (`IMPORT_PACKAGE_INVALID`) and carry
+only `build.log`: since bug-907 the type-export reader decodes the IR to check it
+against the `TYPE_TABLE`, so PKG-03 and PKG-07, which used to trip only on the full
+merge (after `-ast -ir` succeeded via the lossy external-type path, with a `.run`
+trigger plus `.ast`/`.ir` goldens), fail there too.
 
 Here a `.run` golden is a **merge trigger, not an execution proof**: the build is
 expected to fail, so the harness never reaches the executable. The authoritative

@@ -123,7 +123,7 @@ header identity and binary representation manifest identity do not match.
 There are two independent version numbers, and the current compiler gives them different values:
 
 * The container header `binaryReprMajor`/`binaryReprMinor` fields above carry `1`/`0`. The current reader reads past these fields without validating them. [[src/binary_repr/reader/mod.rs:mfp_binary_repr_payload]] [[src/manifest/package.rs:read_mfp_header]]
-* The **MFPC payload** header inside `packageBinaryRepr` carries its own `bcMajor`, which is `2` (see `binary-representation`). The reader validates **this** value, rejecting any payload whose `bcMajor` is not `2`.
+* The **MFPC payload** header inside `packageBinaryRepr` carries its own `bcMajor`, which is `3` (see `binary-representation`). The reader validates **this** value, rejecting any payload whose `bcMajor` is not `3`.
 
 The MFPC major version and the outer header version fields are independent. [[wire/src/mfpc.rs:read_section_table]]
 
@@ -225,7 +225,7 @@ The container readers share the following framing checks; additional policies ar
 * In the repository parser: a signed package is missing any trust chain field, or an unsigned package carries one (`signed .mfp package is missing <field>` / `unsigned .mfp package must not carry <field>`). [[repository/src/package.rs:parse_mfp_package]]
 * In the binary-representation reader: the container header identity does not match the embedded binary representation manifest identity. The current compiler reports this as `MFP header identity does not match binary representation manifest identity`. The identity comparison covers `name`, `ident`, `version`, `identKey`, and the fingerprints of the header `identKey`/`signingKey` against the manifest's recorded fingerprints. [[src/binary_repr/reader/mod.rs:validate_container_manifest_identity]]
 
-The MFPC payload's own `bcMajor` (which must be `2`) is checked separately when the payload is parsed, reported as `unsupported MFPC major version <n> (expected 2); this package predates the structured Binary Representation format and must be rebuilt`. [[src/binary_repr/reader/mod.rs:read_binary_repr_package]]
+The MFPC payload's own `bcMajor` (which must be `3`) is checked separately when the payload is parsed, reported as `unsupported MFPC major version <n> (expected 3); this package was built for another package format version and must be rebuilt`. [[src/binary_repr/reader/mod.rs:read_binary_repr_package]]
 
 What the import-time container reader does **not** do:
 

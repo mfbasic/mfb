@@ -108,7 +108,6 @@ pub struct PackageEntry {
     pub verifier: Option<String>,
     pub exports: usize,
     pub imports: usize,
-    pub cleanups: usize,
 }
 
 pub struct FlowFunction {

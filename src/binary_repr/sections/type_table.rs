@@ -3,6 +3,28 @@
 
 use super::*;
 
+/// The key a nominal type spelling has among a type table's FOREIGN (dependency-owned)
+/// types, which are keyed by bare exported name (`Node`): the spelling itself, else —
+/// for a package-qualified spelling (`leaf435::Node` lowers to the dotted IR name
+/// `leaf435.Node`, bug-436) — its leaf. `None` when neither is a foreign type.
+/// (Composite-type keys use `#`, never `.`, so only a qualified `pkg.Type` reference
+/// reaches the leaf.)
+///
+/// The writer resolves an IR spelling to its table entry through this, and the
+/// reader's agreement check (bug-907, `reader/type_agreement.rs`) maps the IR's
+/// spelling to the table's through it, so the two views are compared in one form.
+pub(in crate::binary_repr) fn foreign_type_key(
+    name: &str,
+    is_foreign: impl Fn(&str) -> bool,
+) -> Option<&str> {
+    if is_foreign(name) {
+        return Some(name);
+    }
+    name.rsplit_once('.')
+        .map(|(_, bare)| bare)
+        .filter(|bare| is_foreign(bare))
+}
+
 impl TypeTable {
     pub(in crate::binary_repr) fn new() -> Self {
         Self {
@@ -221,28 +243,18 @@ impl TypeTable {
             _ => {
                 if let Some(id) = self.ids.get(name) {
                     *id
-                } else if let Some(fref) = self.foreign_types.get(name).cloned() {
+                } else if let Some(key) =
+                    foreign_type_key(name, |key| self.foreign_types.contains_key(key))
+                {
                     // bug-390: a type owned by an imported dependency, named in this
                     // package's own API. Encode a foreign reference carrying the
                     // owning package's identity instead of degrading it to an
                     // empty-record placeholder (the old fallback below, which then
-                    // failed with `truncated binary representation`).
-                    self.foreign_type(strings, name, &fref)
-                } else if let Some((bare, fref)) = name
-                    .rsplit_once('.')
-                    .and_then(|(_, bare)| self.foreign_types.get(bare).cloned().map(|f| (bare, f)))
-                {
-                    // bug-436: a package-qualified imported type (`leaf435::Node`)
-                    // lowers to the dotted IR type name `leaf435.Node`, but the
-                    // foreign-type identities are keyed by bare exported name
-                    // (`Node`). Resolve the dotted reference to the same foreign
-                    // entry the unqualified spelling produces — interned under the
-                    // bare name so both spellings emit an identical type table —
-                    // rather than degrading to an empty-record placeholder that
-                    // fails read-back with `truncated binary representation`.
-                    // (The composite-type keys use `#`, never `.`, so only a
-                    // qualified `pkg.Type` reference reaches this arm.)
-                    self.foreign_type(strings, bare, &fref)
+                    // failed with `truncated binary representation`). bug-436: a
+                    // qualified spelling is interned under the bare key, so both
+                    // spellings emit an identical type table.
+                    let fref = self.foreign_types[key].clone();
+                    self.foreign_type(strings, key, &fref)
                 } else {
                     let kind = Self::opaque_entry_kind(name);
                     // bug-464 fallout: a kind-1 (record) entry's payload MUST

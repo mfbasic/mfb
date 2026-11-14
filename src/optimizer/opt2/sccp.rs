@@ -30,6 +30,7 @@
 //! folding their guarding branch is what lets the unreachable-block row prune
 //! them.
 
+use crate::arch::encode_operand::immediate_bits as bits;
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::operand::Operand;
 use crate::codegen::engine::regalloc;
@@ -37,7 +38,7 @@ use crate::codegen::engine::regalloc::analysis::{build_cfg, classify_ref, is_use
 use crate::codegen::engine::types::CodeInstruction;
 use crate::target::shared::regmodel::RegisterModel;
 
-use super::branches::{bits, verdict};
+use super::branches::verdict;
 use super::constant_folding::{fold_one, Step};
 use super::plans::mark::{conditional_terminator, removable_op};
 use super::plans::ssa::{self, ValueDef};

@@ -16,12 +16,34 @@ fn mov_imm(dst: &str, value: &str) -> CodeInstruction {
     )
 }
 
+/// The one instruction writing `dst`, wherever the fold left it (bug-2011: a
+/// decided reader's compare and feeders go, so positions shift).
+fn writing<'a>(instructions: &'a [CodeInstruction], dst: &str) -> &'a CodeInstruction {
+    instructions
+        .iter()
+        .find(|inst| inst.get("dst").as_deref() == Some(dst))
+        .expect("an instruction writing dst")
+}
+
+/// The first `op`, wherever the fold left it.
+fn first(instructions: &[CodeInstruction], op: CodeOp) -> &CodeInstruction {
+    instructions
+        .iter()
+        .find(|inst| inst.op == op)
+        .expect("an instruction of that op")
+}
+
 fn ops(instructions: &[CodeInstruction]) -> Vec<CodeOp> {
     instructions.iter().map(|inst| inst.op).collect()
 }
 
 fn run(stream: &mut Vec<CodeInstruction>, level: u8) {
-    with_opt_level(OptLevel(level), || fold_branches(stream));
+    with_opt_level(OptLevel(level), || {
+        fold_branches(
+            stream,
+            &crate::arch::aarch64::regmodel::Aarch64RegisterModel,
+        )
+    });
 }
 
 /// plan-171-D: a known compare decides a `cset` (the constant) and a `csel`
@@ -54,16 +76,16 @@ fn a_known_compare_folds_a_conditional_set_and_select() {
     for (cc, holds) in [("lt", true), ("lo", false), ("ne", true), ("hs", true)] {
         let mut set = stream("cset", cc, true);
         run(&mut set, 2);
-        assert_eq!(set[3].op, CodeOp::MovImm, "{cc}");
+        assert_eq!(writing(&set, "%v3").op, CodeOp::MovImm, "{cc}");
         assert_eq!(
-            set[3].get("value").as_deref(),
+            writing(&set, "%v3").get("value").as_deref(),
             Some(if holds { "1" } else { "0" })
         );
         let mut select = stream("csel", cc, true);
         run(&mut select, 2);
-        assert_eq!(select[3].op, CodeOp::Mov, "{cc}");
+        assert_eq!(writing(&select, "%v3").op, CodeOp::Mov, "{cc}");
         assert_eq!(
-            select[3].get("src").as_deref(),
+            writing(&select, "%v3").get("src").as_deref(),
             Some(if holds { "%v1" } else { "%v2" })
         );
     }
@@ -208,8 +230,11 @@ fn known_taken_branch_becomes_unconditional() {
         ci("ret", &[]),
     ];
     run(&mut stream, 2);
-    assert_eq!(stream[2].op, CodeOp::Branch, "b.eq folds to b");
-    assert_eq!(stream[2].get("target").as_deref(), Some("yes"));
+    assert!(!ops(&stream).contains(&CodeOp::BranchEq), "b.eq folds to b");
+    assert_eq!(
+        first(&stream, CodeOp::Branch).get("target").as_deref(),
+        Some("yes")
+    );
 }
 
 /// A known-not-taken branch is deleted: control provably falls through.
@@ -246,7 +271,10 @@ fn signed_and_unsigned_conditions_diverge() {
     };
     let mut signed = stream("b.lt");
     run(&mut signed, 2);
-    assert_eq!(signed[3].op, CodeOp::Branch, "signed -1 < 1 is taken");
+    assert!(
+        ops(&signed).contains(&CodeOp::Branch) && !ops(&signed).contains(&CodeOp::BranchLt),
+        "signed -1 < 1 is taken"
+    );
 
     let mut unsigned = stream("b.lo");
     run(&mut unsigned, 2);
@@ -287,7 +315,10 @@ fn flag_fact_survives_pure_ops_only() {
         ci("ret", &[]),
     ];
     run(&mut survives, 2);
-    assert_eq!(survives[3].op, CodeOp::Branch, "pure op keeps the fact");
+    assert!(
+        ops(&survives).contains(&CodeOp::Branch) && !ops(&survives).contains(&CodeOp::BranchEq),
+        "pure op keeps the fact"
+    );
 
     let mut invalidated = vec![
         mov_imm("%v1", "3"),
@@ -313,4 +344,49 @@ fn level_zero_disables_the_row() {
     ];
     run(&mut stream, 0);
     assert_eq!(stream[2].op, CodeOp::BranchEq);
+}
+
+/// bug-1301: an immediate enters the lattice by its bit pattern, whatever its
+/// encoder class — a `Boolean` `true`/`false` (the encoders' 1/0) decides a
+/// branch exactly as the `Integer` with the same bits does.
+#[test]
+fn an_immediate_of_any_class_decides_a_branch_by_its_bits() {
+    for (class, value, taken) in [
+        ("Boolean", "true", true),
+        ("Boolean", "false", false),
+        ("Byte", "1", true),
+        ("EnumOrdinal", "0", false),
+        ("Integer", "1", true),
+    ] {
+        let mut stream = vec![
+            ci(
+                "mov_imm",
+                &[("dst", "%v1"), ("type", class), ("value", value)],
+            ),
+            ci("cmp_imm", &[("lhs", "%v1"), ("rhs", "0")]),
+            ci("b.ne", &[("target", "yes")]),
+            ci("bl", &[("target", "_never")]),
+            ci("label", &[("name", "yes")]),
+            ci("ret", &[]),
+        ];
+        run(&mut stream, 2);
+        if taken {
+            assert_eq!(
+                first(&stream, CodeOp::Branch).get("target").as_deref(),
+                Some("yes"),
+                "{class} {value}: b.ne folds to b"
+            );
+        } else {
+            assert!(
+                !ops(&stream).contains(&CodeOp::BranchNe),
+                "{class} {value}: the b.ne goes"
+            );
+        }
+        // bug-2011: the folded branch leaves neither its compare nor its feeder.
+        assert!(
+            !ops(&stream).contains(&CodeOp::CmpImm) && !ops(&stream).contains(&CodeOp::MovImm),
+            "{class} {value}: {:?}",
+            ops(&stream)
+        );
+    }
 }

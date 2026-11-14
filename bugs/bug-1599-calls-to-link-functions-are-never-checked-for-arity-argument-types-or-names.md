@@ -1,0 +1,129 @@
+# bug-1599: a call to a `LINK` function (`alias::func(...)`) is never checked — a missing argument passes register garbage to C, extra arguments are dropped, a `String` is passed where an `Integer` is declared, an `Integer` literal reaches a `CDouble` as its bit pattern, and named arguments are bound positionally
+
+Last updated: 2026-11-11
+Effort: small (<1h)
+Severity: HIGH
+Class: Correctness / Memory-safety (invalid programs build and pass garbage or pointers to native code)
+
+Status: Open
+Regression Test: (proposed) tests/syntax/native/native-link-call-shape-invalid — repro lines 1–3 must each give `TYPE_CALL_ARITY_MISMATCH` / `TYPE_CALL_ARGUMENT_MISMATCH`; tests/rt-behavior/native/native-link-call-named-args-rt — `n::sub2(b := 3, a := 10)` prints `7` and `n::half(3)` prints `1.50`
+Found by: bug hunt 2026-11-11 (d5)
+
+The source-path call checker (`ir::shape`) finds a callee's parameter list among declared
+functions, imported-package signatures, or callable bindings. A `LINK` member call such as
+`n::sub2(…)` is a dotted name that is none of these, so the checker returns early and
+checks **nothing**: arity, argument types, named-argument binding and literal coercion are
+all skipped. (The `ir::verify` argument checks run only on the package path.) Lowering
+then hands the arguments to the thunk positionally:
+
+- too few arguments: the thunk reads the missing parameter from an unset register
+  (`b=520617996`);
+- too many: the extras are silently dropped;
+- wrong type: a `String`'s pointer is passed as the Integer (`a=4296442000`);
+- `n::half(3)` (an `Integer` literal for a `Float` parameter): an ordinary call coerces
+  the literal; here its integer bits arrive as the double `1.48e-323`;
+- named arguments: `n::sub2(b := 3, a := 10)` calls `sub2(3, 10)`.
+
+The same function called through a function value (`LET f = n::sub2` then
+`f("x", 1)`) **is** checked (`TYPE_CALL_ARGUMENT_MISMATCH`), and an ordinary `FUNC`
+with the same signature rejects every one of these calls.
+
+**Correct behavior:** a direct `LINK` function call is checked exactly like a call to a
+declared function with the wrapper's MFBASIC signature: arity
+(`TYPE_CALL_ARITY_MISMATCH`), argument types (`TYPE_CALL_ARGUMENT_MISMATCH`), named
+arguments bound by name, numeric literal coercion to the parameter type.
+
+References:
+
+- `mfb man link` — Native functions: "The MFBASIC-facing signature after FUNC, using
+  source types such as String, Integer, Float …"; importers "call its exported wrappers …
+  like any other" function.
+- `mfb spec language functions` §6 — call arity, argument types and named arguments.
+
+## Failing Reproduction
+
+mfb at HEAD f9945411b3 (`/tmp/bughunt-target/release/mfb`, macOS aarch64). Project
+`/tmp/bughunt/link/r1599/` (vendored `libn.dylib`):
+
+```c
+int64_t sub2(int64_t a, int64_t b){ printf("C sub2 a=%lld b=%lld\n",(long long)a,(long long)b); fflush(stdout); return a-b; }
+double half(double a){ printf("C half %.17g\n",a); fflush(stdout); return a/2; }
+```
+```
+IMPORT io
+LINK "n" AS n
+  FUNC sub2(a AS Integer, b AS Integer) AS Integer
+    SYMBOL "sub2"
+    ABI (a CInt64, b CInt64) AS r CInt64
+    RETURN r
+  END FUNC
+  FUNC half(a AS Float) AS Float
+    SYMBOL "half"
+    ABI (a CDouble) AS r CDouble
+    RETURN r
+  END FUNC
+END LINK
+FUNC main AS Integer
+  io::print(toString(n::sub2(10)))
+  io::print(toString(n::sub2(10, 3, 99)))
+  io::print(toString(n::sub2("ten", 3)))
+  io::print(toString(n::sub2(b := 3, a := 10)))
+  io::print(toString(n::half(3)))
+  RETURN 0
+END FUNC
+```
+
+`mfb build -q . && ./build/r1599.out`
+
+- Observed: `Wrote executable to ./build/r1599.out`, then
+  ```
+  C sub2 a=10 b=520617996
+  -520617986
+  C sub2 a=10 b=3
+  7
+  C sub2 a=4296442000 b=3
+  4296441997
+  C sub2 a=3 b=10
+  -7
+  C half 1.4821969375237396e-323
+  0.00
+  ```
+- Expected: the build fails — line 15 `TYPE_CALL_ARITY_MISMATCH` (1 of 2), line 16
+  `TYPE_CALL_ARITY_MISMATCH` (3 of 2), line 17 `TYPE_CALL_ARGUMENT_MISMATCH` (String vs
+  Integer). With those three lines removed it prints `C sub2 a=10 b=3`, `7`,
+  `C half 3`, `1.50`.
+
+Contrast: `/tmp/bughunt/link/r1599c/` — the same `sub2` as an ordinary `FUNC`: `sub2(10)`
+→ `TYPE_CALL_ARITY_MISMATCH` "Call to `sub2` has 1 argument(s), expected 2 to 2.";
+`sub2("ten", 3)` → `TYPE_CALL_ARGUMENT_MISMATCH`. Function-value call of a LINK function:
+checked (measured, `/tmp/bughunt/link/p7`).
+
+## Root Cause
+
+`src/ir/shape/expressions.rs:callee_params` — after builtins, `self.functions` (declared
+`.mfb` functions) and `imported_signatures` (only when the dotted prefix is an import
+binding), the comment "A dotted name that resolved to nothing is not a call to a binding"
+returns `None` for any other dotted callee. A LINK alias is not an import, and native
+functions are not in `self.functions`, so `src/ir/shape/calls.rs:check_call_shape` returns
+at `let Some(params) = self.callee_params(callee, locals) else { return; }`.
+`src/ir/verify/calls.rs:check_call_arity` / `check_call_argument_types` do find the
+signature but skip the source path by design (`if self.source_path.get() … return`).
+Lowering also never reorders named arguments or coerces literals for the LINK target
+(guess at the exact site: the call lowering's default-filling/normalization keys off the
+same declared-function table).
+
+## Goal
+
+- The three invalid calls are rejected; named arguments and the literal coercion work.
+
+### Non-goals (must NOT change)
+
+- Calls to `.mfb` functions, builtins, imported functions, function values.
+
+## Blast Radius
+
+- `src/ir/shape/expressions.rs:callee_params` — add LINK functions (by alias) as
+  `CalleeParams::Declared`, fixed here.
+- Call lowering of LINK targets (named-argument binding, literal coercion) — fixed here.
+- Binding packages: every `alias::func(…)` inside a package's own wrappers is unchecked
+  today for the same reason (same source path) — guess, not run.

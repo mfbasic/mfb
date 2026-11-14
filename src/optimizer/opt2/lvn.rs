@@ -34,7 +34,7 @@ use crate::target::shared::regmodel::RegisterModel;
 use super::plans::mark::removable_op;
 
 /// One normalized expression-key part: an operand's value number, a known
-/// Integer constant's bits (GVN canonicalizes `mov_imm`-defined values to
+/// constant's bits (GVN canonicalizes `mov_imm`-defined values to
 /// this so equal constants from different feeders match), or a literal
 /// field's exact text (an immediate, a shift amount).
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -86,8 +86,8 @@ pub(crate) fn eliminate(instructions: &mut [CodeInstruction], model: &dyn Regist
     };
     // Int-vreg spelling -> current value number.
     let mut numbers: HashMap<String, u64> = HashMap::new();
-    // Integer literal text -> shared value number.
-    let mut constants: HashMap<String, u64> = HashMap::new();
+    // Constant bits -> shared value number.
+    let mut constants: HashMap<u64, u64> = HashMap::new();
     // Normalized expression -> (result number, holder spelling, holder operand).
     let mut expressions: HashMap<(CodeOp, Vec<KeyPart>), (u64, String, Operand)> = HashMap::new();
 
@@ -137,16 +137,16 @@ pub(crate) fn eliminate(instructions: &mut [CodeInstruction], model: &dyn Regist
                     continue;
                 }
             }
-            // Equal Integer literals share a number, so ALU over them dedups.
-            CodeOp::MovImm
-                if instruction.get("type").as_deref()
-                    == Some(crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER) =>
-            {
-                if let (Some(dst), Some(text)) = (
+            // Equal constants share a number, so ALU over them dedups. A
+            // constant is its bits, whatever its operand class (bug-1301).
+            CodeOp::MovImm => {
+                if let (Some(dst), Some(bits)) = (
                     int_vreg_spelling(instruction, "dst", int_model),
-                    instruction.get("value"),
+                    instruction
+                        .get("value")
+                        .and_then(|text| crate::arch::encode_operand::immediate_bits(&text)),
                 ) {
-                    let number = *constants.entry(text).or_insert_with(&mut fresh);
+                    let number = *constants.entry(bits).or_insert_with(&mut fresh);
                     numbers.insert(dst, number);
                     continue;
                 }
@@ -330,6 +330,28 @@ mod tests {
         assert_eq!(stream[3].op, CodeOp::Mov, "same constants, same expression");
         assert_eq!(stream[3].get("src").as_deref(), Some("%v3"));
         assert_eq!(stream[5].op, CodeOp::Add, "the label cleared the tables");
+    }
+
+    /// bug-1301: a constant is numbered by its bits, not its spelling or
+    /// encoder class — `Boolean true` and `Integer 1` are one value.
+    #[test]
+    fn constants_are_numbered_by_bits_whatever_their_class() {
+        let mut stream = vec![
+            ci(
+                "mov_imm",
+                &[("dst", "%v1"), ("type", "Boolean"), ("value", "true")],
+            ),
+            ci(
+                "mov_imm",
+                &[("dst", "%v2"), ("type", "Integer"), ("value", "1")],
+            ),
+            ci("add", &[("dst", "%v3"), ("lhs", "%v1"), ("rhs", "%v9")]),
+            ci("add", &[("dst", "%v4"), ("lhs", "%v2"), ("rhs", "%v9")]),
+            ci("ret", &[]),
+        ];
+        run(&mut stream, 3);
+        assert_eq!(stream[3].op, CodeOp::Mov, "true and 1 are the same bits");
+        assert_eq!(stream[3].get("src").as_deref(), Some("%v3"));
     }
 
     /// A physical-register operand makes the expression ineligible — hidden

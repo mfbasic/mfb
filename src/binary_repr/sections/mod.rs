@@ -4,6 +4,8 @@ use crate::types::ParameterType;
 mod abi_serializer;
 mod type_table;
 
+pub(in crate::binary_repr) use type_table::foreign_type_key;
+
 impl StringPool {
     pub(super) fn new() -> Self {
         Self { values: Vec::new() }

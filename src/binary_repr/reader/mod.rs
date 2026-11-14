@@ -1,8 +1,10 @@
 use super::*;
 
 mod abi_index;
+mod type_agreement;
 mod type_decode;
 pub(in crate::binary_repr) use abi_index::*;
+pub(in crate::binary_repr) use type_agreement::*;
 pub(in crate::binary_repr) use type_decode::*;
 
 /// Maximum depth of the composite type-reference graph an untrusted `.mfp` may
@@ -359,6 +361,7 @@ pub(super) fn read_binary_repr_package(bytes: &[u8]) -> Result<PackageBinaryRepr
         &strings.values,
         &type_names,
     )?;
+    validate_param_default_flags(&functions, &strings.values)?;
     validate_default_functions(&functions, &strings.values)?;
     let binary_repr = RequiredSection::BinaryRepr.require(&sections)?.to_vec();
     let exports = read_export_table(RequiredSection::ExportTable.require(&sections)?)?;
@@ -431,9 +434,9 @@ pub(super) fn read_function_table(
 ) -> Result<Vec<Function>, String> {
     let mut offset = 0;
     let count = cursor_u32(bytes, &mut offset)? as usize;
-    // A function entry occupies >= 52 wire bytes, so use that as the min-element
-    // size for the PKG-05 pre-allocation bound (was an understated 4, ~13x loose).
-    let mut functions = Vec::with_capacity(bounded_capacity(count, bytes.len() - offset, 52));
+    // A function entry occupies >= 40 wire bytes, so use that as the min-element
+    // size for the PKG-05 pre-allocation bound (was an understated 4, ~10x loose).
+    let mut functions = Vec::with_capacity(bounded_capacity(count, bytes.len() - offset, 40));
     for _ in 0..count {
         let name = cursor_u32(bytes, &mut offset)?;
         let kind = cursor_u16(bytes, &mut offset)?;
@@ -447,8 +450,6 @@ pub(super) fn read_function_table(
         let code_offset = cursor_u64(bytes, &mut offset)?;
         let code_length = cursor_u64(bytes, &mut offset)?;
         let _source_map = cursor_u32(bytes, &mut offset)?;
-        let cleanup_count = cursor_u32(bytes, &mut offset)? as usize;
-        let _cleanup_offset = cursor_u64(bytes, &mut offset)?;
 
         let mut params =
             Vec::with_capacity(bounded_capacity(param_count, bytes.len() - offset, 16));
@@ -473,18 +474,6 @@ pub(super) fn read_function_table(
                 flags: cursor_u32(bytes, &mut offset)?,
             });
         }
-        let mut cleanups =
-            Vec::with_capacity(bounded_capacity(cleanup_count, bytes.len() - offset, 24));
-        for _ in 0..cleanup_count {
-            cleanups.push(Cleanup {
-                id: cursor_u32(bytes, &mut offset)?,
-                start_pc: cursor_u32(bytes, &mut offset)?,
-                end_pc: cursor_u32(bytes, &mut offset)?,
-                resource_register: cursor_u32(bytes, &mut offset)?,
-                close_function_id: cursor_u32(bytes, &mut offset)?,
-                flags: cursor_u32(bytes, &mut offset)?,
-            });
-        }
 
         // Function bodies live in SECTION_BINARY_REPR (structured Binary
         // Representation); there is no flat code region, so an entry must name
@@ -499,7 +488,6 @@ pub(super) fn read_function_table(
             return_type,
             params,
             registers,
-            cleanups,
         });
     }
     if offset != bytes.len() {
@@ -532,6 +520,39 @@ pub(super) fn read_const_pool(bytes: &[u8]) -> Result<ConstPool, String> {
         return Err("invalid trailing bytes in const pool".to_string());
     }
     Ok(ConstPool { entries })
+}
+
+/// bug-908: refuse a parameter record whose two views of "has a default"
+/// disagree — `PARAM_FLAG_DEFAULT` and `defaultConst != 0xFFFFFFFF` (the ABI
+/// hash reads the second, the importer the first, so a disagreement hid a
+/// removed default from `check-abi`) — or that sets a reserved bit (1 or 2).
+pub(super) fn validate_param_default_flags(
+    functions: &[Function],
+    strings: &[String],
+) -> Result<(), String> {
+    for function in functions {
+        for param in &function.params {
+            let refuse = |why: &str| -> Result<(), String> {
+                Err(format!(
+                    "function `{}` parameter `{}` has an invalid default record: {why}",
+                    string_at(strings, function.name).unwrap_or("<invalid>"),
+                    string_at(strings, param.name).unwrap_or("<invalid>"),
+                ))
+            };
+            if param.flags & PARAM_FLAGS_RESERVED != 0 {
+                return refuse("a reserved parameter flag (bit 1 or 2) is set");
+            }
+            match (
+                param.flags & PARAM_FLAG_DEFAULT != 0,
+                param.default_const != u32::MAX,
+            ) {
+                (false, true) => return refuse("a default without the default flag"),
+                (true, false) => return refuse("the default flag without a default"),
+                _ => {}
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Validate every parameter record whose default is a hidden default function

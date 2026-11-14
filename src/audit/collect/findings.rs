@@ -140,8 +140,8 @@ pub(super) fn package_findings(
         }
     }
 
-    // Exported mutable state and secondary-close cleanup metadata come from the
-    // detailed package info, which we re-read for the audit notes.
+    // Exported mutable state and the derived secondary-close functions (bug-856)
+    // come from the detailed package info, which we re-read for the audit notes.
     let Some(declared) = manifest
         .get("packages")
         .and_then(|value| value.get::<Vec<JsonValue>>())
@@ -178,21 +178,24 @@ pub(super) fn package_findings(
                 });
             }
         }
-        for cleanup in &info.cleanups {
-            if cleanup.records_secondary_close_failure {
-                findings.push(Finding {
-                    code: "AUDIT-RESOURCE-SECONDARY-CLOSE".to_string(),
-                    category: "resource".to_string(),
-                    severity: Severity::Info,
-                    message: format!(
-                        "package `{}` cleanup in `{}` records secondary close failures",
-                        info.manifest_name, cleanup.function
-                    ),
-                    path: Some(display.clone()),
-                    line: None,
-                    package: Some(info.manifest_name.clone()),
-                });
-            }
+        let Ok(secondary_close_functions) =
+            crate::binary_repr::read_package_secondary_close_functions(&package_file)
+        else {
+            continue;
+        };
+        for function in &secondary_close_functions {
+            findings.push(Finding {
+                code: "AUDIT-RESOURCE-SECONDARY-CLOSE".to_string(),
+                category: "resource".to_string(),
+                severity: Severity::Info,
+                message: format!(
+                    "package `{}` cleanup in `{}` records secondary close failures",
+                    info.manifest_name, function
+                ),
+                path: Some(display.clone()),
+                line: None,
+                package: Some(info.manifest_name.clone()),
+            });
         }
     }
 }

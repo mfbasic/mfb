@@ -598,7 +598,10 @@ fn rejects_money_literal_precision() {
         false,
     )];
     let f = func_returns("run", "Nothing", vec![], body);
-    expect_rule(&project(vec![f], vec![]), "TYPE_MONEY_LITERAL_PRECISION");
+    // bug-1400: an advisory for the author, so judged on the source path only
+    // (the package path is exempt, as for TYPE_FIXED_LITERAL_INEXACT).
+    assert!(source_rules(&project(vec![f], vec![]))
+        .contains(&"TYPE_MONEY_LITERAL_PRECISION".to_string()));
 }
 
 /// Money literal outside the representable range (values.rs:381-383).
@@ -634,7 +637,10 @@ fn rejects_negated_money_precision() {
         false,
     )];
     let f = func_returns("run", "Nothing", vec![], body);
-    expect_rule(&project(vec![f], vec![]), "TYPE_MONEY_LITERAL_PRECISION");
+    // bug-1400: an advisory for the author, so judged on the source path only
+    // (the package path is exempt, as for TYPE_FIXED_LITERAL_INEXACT).
+    assert!(source_rules(&project(vec![f], vec![]))
+        .contains(&"TYPE_MONEY_LITERAL_PRECISION".to_string()));
 }
 
 /// Negated Money literal below the representable range (values.rs:438-440).
@@ -900,4 +906,20 @@ fn accepts_set_of_unknown_type_element() {
         !got.iter().any(|r| r == "TYPE_REQUIRES_COMPARABLE"),
         "{got:?}"
     );
+}
+
+/// The source-path rule ids for `project` (`collect_source_diagnostics`), for an
+/// advisory the package path is exempt from.
+fn source_rules(project: &IrProject) -> Vec<String> {
+    super::collect_source_diagnostics(
+        project,
+        std::path::Path::new("/proj"),
+        &[],
+        &[],
+        &[],
+        &crate::ir::LinkSpans::default(),
+    )
+    .into_iter()
+    .map(|d| d.rule)
+    .collect()
 }

@@ -14,7 +14,7 @@
 //! target-independent and total — the pure, flag-free whitelist the other
 //! rows already trust:
 //!
-//! - `mov_imm` (Integer): every bit is known.
+//! - `mov_imm` (any operand class): every bit is known.
 //! - `mov`: the source's bits.
 //! - `and`/`orr`/`eor` and their immediate forms `and_imm`/`orr_imm`/
 //!   `eor_imm` (plan-171-C): the classic per-bit rules (`and` knows a zero
@@ -122,7 +122,7 @@ pub(crate) fn analyze(
                 None => Known::UNKNOWN,
             },
             Some(RegRef::Phys(_)) => Known::UNKNOWN,
-            None => match super::super::branches::bits(&operand.rendered()) {
+            None => match crate::arch::encode_operand::immediate_bits(&operand.rendered()) {
                 Some(value) => Known::exact(value),
                 None => Known::UNKNOWN,
             },
@@ -168,15 +168,11 @@ fn transfer(instruction: &CodeInstruction, operand: impl Fn(&str) -> Known) -> K
         _ => ("lhs", "rhs"),
     };
     match instruction.op {
+        // Any operand class: an immediate is its bits (bug-1301).
         CodeOp::MovImm => {
-            if instruction.get("type").as_deref()
-                != Some(crate::target::shared::abi::IMMEDIATE_CLASS_INTEGER)
-            {
-                return Known::UNKNOWN;
-            }
             match instruction
                 .get("value")
-                .and_then(|text| super::super::branches::bits(&text))
+                .and_then(|text| crate::arch::encode_operand::immediate_bits(&text))
             {
                 Some(value) => Known::exact(value),
                 None => Known::UNKNOWN,

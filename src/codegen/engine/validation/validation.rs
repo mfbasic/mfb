@@ -325,8 +325,11 @@ impl TypeModel {
         self.enum_names.get(t).map(Vec::as_slice)
     }
 
-    /// Derive `enum_names` from `enum_members` (the ordinal is the order).
-    fn compute_enum_names(&mut self) {
+    /// Derive `enum_names` from `enum_members` (the ordinal is the order). An
+    /// ordinal names one member: two names sharing one (bug-907: an imported
+    /// package's `TYPE_TABLE` and IR spelling a member differently) is refused,
+    /// never resolved by picking one, which shifted every later name.
+    fn compute_enum_names(&mut self) -> Result<(), String> {
         let mut ordered: HashMap<ParameterType, Vec<(usize, String)>> = HashMap::new();
         for ((type_, member), ordinal) in &self.enum_members {
             ordered
@@ -334,21 +337,30 @@ impl TypeModel {
                 .or_default()
                 .push((*ordinal, member.clone()));
         }
-        self.enum_names = ordered
-            .into_iter()
-            .map(|(type_, mut members)| {
-                members.sort();
-                (
-                    type_,
-                    members.into_iter().map(|(_, member)| member).collect(),
-                )
-            })
-            .collect();
+        let mut enum_names = HashMap::with_capacity(ordered.len());
+        for (type_, mut members) in ordered {
+            members.sort();
+            if let Some(pair) = members.windows(2).find(|pair| pair[0].0 == pair[1].0) {
+                return Err(format!(
+                    "enum `{}` has two members at ordinal {}: `{}` and `{}`",
+                    type_.name(),
+                    pair[0].0,
+                    pair[0].1,
+                    pair[1].1
+                ));
+            }
+            enum_names.insert(
+                type_,
+                members.into_iter().map(|(_, member)| member).collect(),
+            );
+        }
+        self.enum_names = enum_names;
+        Ok(())
     }
 
     pub(crate) fn from_module(module: &NirModule) -> Result<Self, String> {
         let mut model = Self::module_tables(module)?;
-        model.finish();
+        model.finish()?;
         model.graph_drop_kinds =
             crate::codegen::collection::layout::graph_drop_kind_names(&model, module);
         model.closure_capture_types =
@@ -592,25 +604,28 @@ impl TypeModel {
         }
 
         // Count owners per bare leaf first, so an ambiguous one can be skipped
-        // rather than resolved arbitrarily by iteration order.
+        // rather than resolved arbitrarily by iteration order. A type declared
+        // under the bare leaf itself (the importer's own `ENUM Kind` beside an
+        // imported `shapes.Kind`) owns it too, as the empty package: the bare
+        // spelling is that type's identity, so no other type is aliased onto it.
+        // Records got away without this (`or_insert` keeps the local entry), but
+        // an enum's table is keyed by `(type, member)`: aliasing added the
+        // imported members to the local enum, two names per ordinal (bug-907
+        // follow-up; before bug-907 `toString` printed the imported name).
         let mut owners: HashMap<ParameterType, HashSet<String>> = HashMap::new();
-        let qualified_keys: Vec<ParameterType> = self
+        let keys: Vec<ParameterType> = self
             .record_fields
             .keys()
             .chain(self.union_names.iter())
             .chain(self.union_variant_fields.keys())
+            .chain(self.enum_members.keys().map(|(type_, _)| type_))
             .cloned()
             .collect();
-        for key in &qualified_keys {
-            if let Some((bare, package)) = bare_of(key) {
-                owners.entry(bare).or_default().insert(package);
-            }
-        }
-        for (type_, member) in self.enum_members.keys().cloned().collect::<Vec<_>>() {
-            let _ = member;
-            if let Some((bare, package)) = bare_of(&type_) {
-                owners.entry(bare).or_default().insert(package);
-            }
+        for key in &keys {
+            match bare_of(key) {
+                Some((bare, package)) => owners.entry(bare).or_default().insert(package),
+                None => owners.entry(key.clone()).or_default().insert(String::new()),
+            };
         }
         let unambiguous =
             |bare: &ParameterType| owners.get(bare).is_some_and(|packages| packages.len() == 1);
@@ -745,7 +760,7 @@ impl TypeModel {
         // Re-derive canonical variant tags over the FULL set (module + every
         // imported package union), so a variant shared across the boundary gets one
         // globally-consistent tag regardless of registration order (bug-80).
-        model.finish();
+        model.finish()?;
         model.graph_drop_kinds =
             crate::codegen::collection::layout::graph_drop_kind_names(&model, module);
         model.closure_capture_types =
@@ -766,13 +781,13 @@ impl TypeModel {
     ///    rely on — and must not gain a bare alias of its own, which could capture a
     ///    lookup meant for a project-declared type of the same leaf.
     /// 4. The bijectivity check, over everything the model now holds.
-    fn finish(&mut self) {
+    fn finish(&mut self) -> Result<(), String> {
         self.recompute_canonical_variant_tags();
         self.alias_bare_builtin_type_names();
         self.register_builtin_record_layouts();
         self.assert_type_keys_are_bijective();
         // After the bare aliases above, so a bare built-in enum spelling resolves.
-        self.compute_enum_names();
+        self.compute_enum_names()
     }
 
     /// Fill in every builtin record's layout under its package-qualified key
@@ -1041,5 +1056,33 @@ impl CollectionTypeLayout {
             key_type_code: collection_type_code(key_type)?,
             value_type_code: collection_type_code(value_type)?,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// bug-907: the name table an imported package with disagreeing views left
+    /// behind — `Green` (its TYPE_TABLE) and `G` (its IR) both at ordinal 1 —
+    /// is refused; one name per ordinal derives the declaration-order list.
+    #[test]
+    fn two_enum_members_sharing_an_ordinal_are_refused() {
+        let color = ParameterType::named("Color");
+        let mut model = TypeModel::empty();
+        for (member, ordinal) in [("Red", 0), ("Green", 1), ("G", 1), ("Blue", 2)] {
+            model
+                .enum_members
+                .insert((color.clone(), member.to_string()), ordinal);
+        }
+        let err = model.compute_enum_names().unwrap_err();
+        assert!(err.contains("ordinal 1"), "{err}");
+
+        model.enum_members.remove(&(color.clone(), "G".to_string()));
+        model.compute_enum_names().unwrap();
+        assert_eq!(
+            model.enum_member_names(&color),
+            Some(&["Red".to_string(), "Green".to_string(), "Blue".to_string()][..])
+        );
     }
 }

@@ -16,9 +16,9 @@ Container:
   flags: 0x00000000
   signature type: unsigned
   signature length: 0
-  package binary hash: 33d4b59cabf1ef1e77c0f0dd34d655298cbad7aef40036225a4773bb66b1a81c
-  content hash: 1b32085bf13460f56e757bb1886eacc23d993fa8c15f2c2bf5d0a650cd8b38a4
-  binary representation length: 1323
+  package binary hash: f99835ba0d3977b19c68eb3c9e2cf9a864cc30425002e334406b6ee7ac4caac7
+  content hash: 4c58b116eb6b56f008dc1fef4d7912dfff3a00c1448882b6bff273cf1b78b90f
+  binary representation length: 1311
 
 Manifest:
   name: trap_builtin_pkg
@@ -37,7 +37,6 @@ Binary Representation:
   resources: 0
   functions: 1
   globals: 0
-  cleanups: 0
   imports: 0
   exports: 1
 
@@ -48,7 +47,7 @@ Exports:
 Package State:
   <none>
 
-Resource Cleanups:
+Resource Close Audit:
   <none>
 
 Imports:
