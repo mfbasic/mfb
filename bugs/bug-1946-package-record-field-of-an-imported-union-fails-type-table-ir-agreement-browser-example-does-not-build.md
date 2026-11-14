@@ -1,11 +1,17 @@
 # bug-1946: a package exporting a record whose field is an imported UNION cannot be imported (`disagrees between the type table and the IR`); the browser example no longer builds
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
-Severity: HIGH
+Severity: LOW
 Class: Correctness (valid package refused on import; documented example build fails)
 
-Status: Open
+Status: Open (behaviour fixed; regression test owed). Re-measured 2026-11-14 at 090201c9df with a fresh `cargo build --release`:
+the three-project repro below imports and `app` builds, the same shape with `EXPORT ENUM Color` imports and builds, and
+`examples/browser/app` builds by its README steps. The fix is bc014952d0 (`bug-907 follow-up: the type-table/IR agreement
+compares both views as the table spells them`; it touched `src/binary_repr/reader/type_agreement.rs` and
+`src/binary_repr/sections/type_table.rs`), which landed after this bug was filed against 57f6705b0e. That commit added no
+test for a foreign union/enum field, so the doc stays open until the Regression Test below exists; then move it to
+`bugs/completed/`. Severity lowered from HIGH (the failure no longer reproduces).
 Regression Test: (proposed) tests/packages/ — a three-project fixture `pa` (exports `UNION Node`), `pb` (imports `pa`, exports `TYPE Wrap` with a field `node AS pa::Node`), `app` (imports both) builds and runs; plus a reader unit test in src/binary_repr/reader/type_agreement.rs for a record field spelled `pa.Node` in the IR whose table entry is a re-exported foreign union
 
 Found by: bug hunt 2026-11-11 (d8)

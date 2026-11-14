@@ -114,6 +114,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   907, 908. Stopped: 937 (two more clean Unknowns, bug-2000 and bug-2001; the full fix moves 331 build.logs; owner
   ruling), 1080 (the default is ~10 KB of ~17 KB a statement; the literal form alone is 6-8 KB; owner ruling).
   Filed: 2000, 2001, 2002, 2010, 2011.
+* Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
+  (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
+  halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
+  is owed); 1033's row text corrected. Partly fixed, still open: 857, 884, 910, 974. Duplicates/overlaps to fold when
+  worked: 2001 = 1921; 857 item 2 = 1985; 1772 = 1626 item 4. Stale doc titles: 688, 765 (their Status lines are current).
 * Later phases: the rest of MED, then LOW, in table order.
 
 ## Resources and STATE
@@ -511,7 +516,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1871   | SECURITY | a registry log rollback is reported as `PACKAGE_ATTESTATION_INVALID` once per dependency by `pkg verify --proof`, and as a bare `error: registry log ROLLBACK:` by `pkg add`/`update`; `REGISTRY_LOG_ROLLBACK` is emitted only by `repo publish` |
 | [ ]  | 1814   | HIGH     | `mfb repo link` overwrites the machine's existing ident key with no check: linking the wrong way from a stale machine destroys the only copy of the current ident, after which rotate, sign and release-state fail and only an operator re-anchor recovers |
 | [ ]  | 1844   | HIGH     | a package function that floats a fresh `RES` into the package's own module-level `MUT List OF …` builds as a `.mfp`, but every importer's build dies with the internal "floats to 'cache', which has no owned-list for it" (`prefix_package_symbols` never rewrites `ResOwner::Float(name)`); in-project it works |
-| [ ]  | 1946   | HIGH     | a package exporting a record whose field is an imported UNION/ENUM is refused at `IMPORT` with "disagrees between the type table and the IR" (`Node` vs `pa.Node`): bug-907's agreement check maps only foreign records; `examples/browser/app` no longer builds from its README steps |
 | [ ]  | 947    | MED      | `/log/publish` returns another release's entry for idents/versions that differ only in ASCII case |
 | [ ]  | 1683   | MED      | `EXPORT FUNC absval AS c::absval` (re-exporting a `LINK` function) builds into the `.mfp`, but an importer gets "Package `cbind` does not export `absval`" (`install_package_type_names` lists only close-op aliases); the sqlite example on `mfb man link` cannot be finished |
 | [ ]  | 1712   | MED      | `pkg add` of a name differing only in case (`GEO` vs `geo`) overwrites the other installed package's `packages/geo.mfp` on case-insensitive filesystems and leaves both entries in project.json |
@@ -522,11 +526,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1825   | MED      | `mfb-repo gc --delete` racing a publish deletes a now-referenced native blob's object (object before row), leaving a permanent dangling reference: `GET /blob` 404s, the version is uninstallable, and gc never re-examines it |
 | [ ]  | 1867   | MED      | `NATIVE_LIBRARY_VENDOR_COLLISION` is unreachable: `resolved_vendor_libraries` dedups by output filename before the collision check, so project `a-b`/`c.dylib` and dependency `a`/`b-c.dylib` silently load one `a-b-c.dylib` |
 | [ ]  | 1868   | MED      | an installed `packages/<name>.mfp` whose embedded manifest name is another package builds with no `IMPORT_PACKAGE_NAME_MISMATCH`; the importer gets `(Unknown)` / `SYMBOL_UNKNOWN_IMPORT` cascades (`pkg verify` says Invalid Package) |
-| [ ]  | 1812   | LOW      | `mfb.lock`'s `repoFingerprint` is copied from the `/index` response's unchecked `serverFingerprint`, so a lying registry makes every `pkg install` fail with a message blaming "the pinned registry key" |
-| [ ]  | 1818   | LOW      | `mfb repo trust` compares the root fingerprint byte for byte, unlike `MFB_REPO_SERVER_FINGERPRINT` (trimmed, case-insensitive): the right fingerprint in upper case or with a space is "does not match", the same message as garbage |
-| [ ]  | 1845   | LOW      | `Error.source.filename` and the untrapped `Location:` for code in a merged package is the package-relative path (`src/lib.mfb`), identical for two packages and the importer's own `src/lib.mfb`; the banner names a line that does not exist in the importer's file |
-| [ ]  | 1873   | LOW      | `pkg verify` labels a corrupt `.mfp` header `PACKAGE_IDENT_KEY_UNTRUSTED` (".mfp author is not valid UTF-8") while `build` says `PACKAGE_INVALID` (`follow_identity_pin` maps every `read_mfp_header` error to the trust rule) |
-| [ ]  | 2010   | LOW      | `FUNCTION_TABLE` still carries the bytecode-era `registerCount`/register table, `codeOffset`/`codeLength` and `sourceMap` fields, which nothing reads (NEEDS AN OWNER DECISION; split from bug-856) |
 | [ ]  | 909    | LOW      | a malformed `.mfp` that only fails the lossy metadata readers is reported as an unrelated type/symbol/manifest error, never as an invalid package |
 | [ ]  | 916    | LOW      | `mfb pkg verify` reports a working `file:<dir>` source dependency as `Invalid Package`, and exits 0 when a dependency is `Invalid Package` or `Needs Update` |
 | [ ]  | 925    | LOW      | `mfb pkg install` with no registry dependencies but a leftover `mfb.lock` fails instead of "nothing to install" |
@@ -538,6 +537,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 956    | LOW      | package-manager spec (01–04) drift and small protocol status/message defects (after 950) |
 | [ ]  | 1129   | LOW      | vector Fixed/Integer overloads don't declare `ErrOverflow`; math Constants table shows Float values for the `*Fixed` twins |
 | [ ]  | 1704   | LOW      | a package named like a built-in (`io`, `strings`) passes `init-pkg`, package build and `pkg add`, but `IMPORT io` binds the built-in, so the package is unreachable |
+| [ ]  | 1812   | LOW      | `mfb.lock`'s `repoFingerprint` is copied from the `/index` response's unchecked `serverFingerprint`, so a lying registry makes every `pkg install` fail with a message blaming "the pinned registry key" |
+| [ ]  | 1818   | LOW      | `mfb repo trust` compares the root fingerprint byte for byte, unlike `MFB_REPO_SERVER_FINGERPRINT` (trimmed, case-insensitive): the right fingerprint in upper case or with a space is "does not match", the same message as garbage |
+| [ ]  | 1845   | LOW      | `Error.source.filename` and the untrapped `Location:` for code in a merged package is the package-relative path (`src/lib.mfb`), identical for two packages and the importer's own `src/lib.mfb`; the banner names a line that does not exist in the importer's file |
+| [ ]  | 1873   | LOW      | `pkg verify` labels a corrupt `.mfp` header `PACKAGE_IDENT_KEY_UNTRUSTED` (".mfp author is not valid UTF-8") while `build` says `PACKAGE_INVALID` (`follow_identity_pin` maps every `read_mfp_header` error to the trust rule) |
+| [ ]  | 1946   | LOW      | behaviour fixed by bc014952d0 (bug-907 follow-up; measured 2026-11-14: the doc's union and ENUM repros import, `examples/browser/app` builds by its README), but no regression test pins a record field of an imported UNION/ENUM; close the doc when one lands (`src/binary_repr/reader/type_agreement.rs:table_spelling`) |
+| [ ]  | 2010   | LOW      | `FUNCTION_TABLE` still carries the bytecode-era `registerCount`/register table, `codeOffset`/`codeLength` and `sourceMap` fields, which nothing reads (NEEDS AN OWNER DECISION; split from bug-856) |
 
 ## Audit
 
@@ -613,7 +618,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1745   | MED      | `mfb test` exits 0 with no `Tests:` summary when a case calls `os::exit(0)`, silently skipping every later case, including failing ones |
 | [ ]  | 1947   | MED      | `mfb test` on a `"mode": "app"` project passes the sealed `.app` bundle directory to `Command::new` and dies with "failed to run test executable: Permission denied" before any case runs (weather, dungeon, canvas-demo, …); in console mode it passes |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
-| [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
+| [ ]  | 1033   | LOW      | the man example `variable::guide#2` is an intentional error example (the page shows a rejected program), so `scripts/man-run-examples.sh variable --topic --run` reports it as `failed: variable::guide#2(build)`; the runner has no way to mark an expected-error example |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
 | [ ]  | 1290   | LOW      | fifteen more TCP fixtures (`func_tcp_read_valid`, `tcp-poll-list-rt`, …) connect their own client and take the first accepted connection, so a port probe can take its place (bug-1240 class, outside phase 13's list; found by bs32-agent-b2) |
