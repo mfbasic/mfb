@@ -119,13 +119,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   for the template binder; fmod propagates non-finite). B: 1660, 1620, 1621, 1625, 1568 (an incomplete frame raises;
   no signal to a reaped pid; spawn setup failures raise; reads drain pending writes; INCLUDES of an imported union).
   Nothing else joins it. Agent numbers: A 2020-2029, B 2030-2039.
-  Round 1 done 2026-11-12; not yet reviewed, merged or gated (the run stopped there at the owner's request).
-  Fixed on agent branches: A `bs44-agent-a` 1583, 1540, 1545, 1720; B `bs44-agent-b` 1660, 1620, 1621, 1625, 1568
-  (1621's Windows half read, not measured: box 206 unreachable). Stopped: 1960 (no declaration identity exists in
-  IR/NIR or the `.mfp` owner table; the fix changes the package format: owner ruling; finding in its doc on
-  `bs44-agent-a`). Filed: 2030 (on `bs44-agent-b`). Golden moves predicted by B (http, process, fs, tls, thread
-  byte-identity; six http build_replay `.ir`) wait for step E. Full suite on main 57f6705b0e: no record (two runs
-  stopped before finishing).
+  Round 1 done 2026-11-12; reviewed, merged and gated 2026-11-14 (the run was continued from the staging branch).
+  Fixed: 1583, 1540, 1545, 1720 (A); 1660, 1620, 1621, 1625, 1568 (B). 1621's Windows half read, not measured: box 206
+  unreachable. Stopped: 1960 (no declaration identity exists in IR/NIR or the `.mfp` owner table; the fix changes the
+  package format: owner ruling; finding in its doc). Filed: 2030.
+  Gate green (artifact-gate all 0 diffs, test-accept 1848 passed, man 1146 passed, check-generated ok, clippy: no warning
+  on an added line; 41 proven goldens: 30 byte-identity ncodesum for csv/fs/http/process/thread/tls on 5 targets,
+  4 app-mouse-surface, 7 http-source `.ir`; main's compiler reproduces every old golden).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
