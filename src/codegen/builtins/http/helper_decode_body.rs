@@ -14,10 +14,10 @@ r#"' bug-303: chunk framing is byte-length framing. The text version read a hex
 ' or raised "malformed chunk". `__http_dechunkBytes` (already used by the server)
 ' does the same framing on bytes, where the lengths actually mean what they say.
 ' bug-858: a Content-Length body was never truncated to the declared length, so
-' bytes past it that shared a read with the head leaked into the result. The
-' drive loop already waits for `have >= Content-Length` before calling this, so
-' `bodyRaw` is at least that long; slice it down to exactly `Content-Length`
-' bytes. A malformed/absent Content-Length is left alone here -- `clText = ""`
+' bytes past it that shared a read with the head leaked into the result.
+' `finish` parses only a frame `__http_frameComplete` calls complete (bug-1660:
+' a stream that ended short raises there), so `bodyRaw` is at least that long;
+' slice it down to exactly `Content-Length` bytes. A malformed/absent Content-Length is left alone here -- `clText = ""`
 ' means close-delimited (bug-858's other half, handled in frameComplete), and a
 ' non-numeric value is caught by `__http_framingLength` recovering to 0 (an
 ' existing, unrelated behavior this change does not touch).

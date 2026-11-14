@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-39)
+## Phases (bug-staging-44)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -114,14 +114,30 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   907, 908. Stopped: 937 (two more clean Unknowns, bug-2000 and bug-2001; the full fix moves 331 build.logs; owner
   ruling), 1080 (the default is ~10 KB of ~17 KB a statement; the literal form alone is 6-8 KB; owner ruling).
   Filed: 2000, 2001, 2002, 2010, 2011.
-* Later phases: the rest of MED, then LOW, in table order.
+* **Phase 25 (bug-staging-44, list fixed 2026-11-12):** HIGH in table order. A: 1583, 1960, 1540, 1545, 1720
+  (a trapped discard closes like a plain one; ownership per declaration; stores by register class; one type identity
+  for the template binder; fmod propagates non-finite). B: 1660, 1620, 1621, 1625, 1568 (an incomplete frame raises;
+  no signal to a reaped pid; spawn setup failures raise; reads drain pending writes; INCLUDES of an imported union).
+  Nothing else joins it. Agent numbers: A 2020-2029, B 2030-2039.
+  Round 1 done 2026-11-12; reviewed, merged and gated 2026-11-14 (the run was continued from the staging branch).
+  Fixed: 1583, 1540, 1545, 1720 (A); 1660, 1620, 1621, 1625, 1568 (B). 1621's Windows half read, not measured: box 206
+  unreachable. Stopped: 1960 (no declaration identity exists in IR/NIR or the `.mfp` owner table; the fix changes the
+  package format: owner ruling; finding in its doc). Filed: 2030.
+  Gate green (artifact-gate all 0 diffs, test-accept 1848 passed, man 1146 passed, check-generated ok, clippy: no warning
+  on an added line; 41 proven goldens: 30 byte-identity ncodesum for csv/fs/http/process/thread/tls on 5 targets,
+  4 app-mouse-surface, 7 http-source `.ir`; main's compiler reproduces every old golden).
+* Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
+  (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
+  halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
+  is owed); 1033's row text corrected. Partly fixed, still open: 857, 884, 910, 974. Duplicates/overlaps to fold when
+  worked: 2001 = 1921; 857 item 2 = 1985; 1772 = 1626 item 4. Stale doc titles: 688, 765 (their Status lines are current).
+* Later phases: the rest of HIGH (1560, 1584, ...), then MED, then LOW, in table order.
 
 ## Resources and STATE
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1515   | HIGH     | a resource produced straight into a container inside an inline TRAP handler is never closed, so buffered writes are lost on a clean exit (`ir/resource_hoist.rs:hoist_block` skips handler bodies; the handler gap of bug-695, pairs with bug-1580) |
-| [ ]  | 1583   | HIGH     | a resource produced by a bare expression statement under an inline `TRAP` (`fs::open(p, "read") TRAP … END TRAP`) is never closed (fds run out at the 62nd pass under `ulimit -n 64`); `expectTrap`/`expectNTrap` on a producer leak the same way |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
 | [ ]  | 1968   | HIGH     | `x.state = v` on a non-resource binding (Integer, record, String, List, parameter) has no diagnostic and builds; an Integer target segfaults at run time and heap targets are written silently |
 | [ ]  | 1511   | MED      | reading a closed resource in a WHEN guard, a CASE value or a LOOP UNTIL condition is not `TYPE_USE_AFTER_MOVE`; it builds and fails at run time with 7-703-0004 (`ir/verify/mod.rs:collect_local_reads_op`) |
@@ -177,8 +193,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1540   | HIGH     | `collections::replace` on a `List OF Float` with a Float variable `old`/`new` fails the build with an internal encoder error (`str_u64` given `d0`): the spill uses `store_u64` where it needs `store_value_at` |
-| [ ]  | 1545   | HIGH     | a template call rejects a function argument whose parameter type is a template instantiation, so `sortBy`/`any`/`groupBy`/… over `zip` results (`Pair OF (…)`) or `Box OF T` lists cannot be written; the message spells `Pair$Integer$String` (bug-697) |
 | [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
@@ -205,7 +219,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1720   | HIGH     | `Float MOD` with an inf/NaN dividend or a NaN divisor returns a finite garbage remainder (`(67.0 / 0.0) MOD 10.0` = 6.00) instead of NaN, so ErrFloatNaN is never raised: `gen_fmod.rs:emit_float_fmod` dropped musl's non-finite prologue |
 | [ ]  | 1520   | MED      | `toString` of an Integer/Byte literal with leading zeros prints the source spelling (`toString(007)` is `007`, `toString(0_7b)` is `07`): the `toString` constant folds copy the lexer's un-canonicalized text |
 | [ ]  | 1524   | MED      | `Fixed` multiply rounds toward negative infinity while divide truncates toward zero: `(-0.1F)*0.1F <> -(0.1F*0.1F)` (`emit_fixed_multiply_or_branch` arithmetic-shifts the 128-bit product) |
 | [ ]  | 1687   | MED      | an out-of-range literal used as an operator operand is never range-checked: `1 + 9223372036854775808` prints `-9223372036854775807`; `1F + 4294967296F` and `1m + 99999999999999999m` fail unlocated ("constant … is out of range while lowering"); `1.0 + 1e999` traps at run time |
@@ -245,7 +258,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1663   | SECURITY | one idle TCP connection blocks an HTTPS `http::handleRequest` loop indefinitely: the TLS handshake inside `tls::accept` has no deadline (bug-507 deferred this; its reason is gone since bug-736) |
 | [ ]  | 1665   | SECURITY | `Transfer-Encoding` is not a reserved header: a caller header gives `http::write` both CL and TE, and a handler header gives the server CL plus TE; header names and methods are never checked to be tokens |
 | [ ]  | 1674   | SECURITY | the server's strict header parse still accepts header names that are not tokens (`Transfer-Encoding\x0b`, `X Transfer-Encoding`) and NUL / bare CR / control bytes in values |
-| [ ]  | 1660   | HIGH     | the http client returns a truncated response as complete: a body shorter than its `Content-Length`, a reset mid-body, or a head with no blank line comes back `200 ok=TRUE` |
 | [ ]  | 1661   | MED      | the http client returns a `1xx` interim response (`103 Early Hints`, `100 Continue`) as the final response and drops the real `200` (RFC 9110 §15.2; the man page documents the wrong behavior) |
 | [ ]  | 1662   | MED      | the client's response buffering is O(n²) (32 MiB on loopback about 13 s): bug-986 put `PendingState.method` after `raw`, which turns off bug-430's in-place append; chunked responses rescan from the start on every read |
 | [ ]  | 1664   | MED      | the http server sends a body and `Content-Length` on replies to `HEAD` and on `1xx`/`204`/`304`, and lets a handler's `1xx` go out as the final response |
@@ -267,9 +279,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1608   | HIGH     | four-argument `process::spawn` calls `setenv`/`unsetenv` in the fork child: if another thread is in `os::setEnv` then, glibc hangs forever on the inherited env lock and on musl the child dies of a fault signal |
 | [ ]  | 1609   | HIGH     | on musl `datetime::localOffset` segfaults while another thread calls `os::setEnv`/`unsetEnv`: libc's internal `getenv("TZ")` is not covered by the runtime env lock |
 | [ ]  | 1611   | HIGH     | linux `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the env lock; while another thread runs `os::setEnv` it segfaults (musl: 3/3 aarch64, 2/2 x86_64) or returns freed, ill-formed UTF-8 paths |
-| [ ]  | 1620   | HIGH     | `process::signal` after `waitFor` reaped the child still calls `kill(pid)`, so a recycled pid gets the signal; the scope-drop path checks `PROC_REAPED`, signal does not |
-| [ ]  | 1621   | HIGH     | `process::spawn` with a `cwd` it cannot enter (missing, a file, mode 000) runs the child in the parent's directory with no error; env names `setenv` rejects (`""`, `A=B`) are silently dropped |
-| [ ]  | 1625   | HIGH     | on a buffered `"rw"` File (disk or `openData`), `readLine`/`readAll`/`readAllBytes`/`eof` do not flush pending writes first: the read returns stale bytes and the held write later lands at the wrong offset |
 | [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
 | [ ]  | 1612   | MED      | a SIGINT/SIGTERM landing right after a buffered-stdout drain's `write` makes the handler drain the same 4 KiB again, so the output ends with a duplicated block (macOS 3/12, musl 5/12, glibc 8/12) |
@@ -308,6 +317,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1940   | MED      | over a UNION scrutinee, a record-value arm (`CASE Sq[1.0]`, `CASE lit`, template `CASE Some[1]`) is accepted, ignored by exhaustiveness, and never matches at run time (`lower_match_compare` compares block pointers), so control silently falls to the next arm |
 | [ ]  | 1982   | MED      | an `INCLUDES` cycle between memberless unions passes every front-end cycle guard and aborts the compiler with a native stack overflow in `expanded_nir_union_variants` (regression of bug-194); a cycle with a local member is misreported as `TYPE_DUPLICATE_VARIANT` |
 | [ ]  | 1983   | MED      | a List/Set/Map literal arm over a collection scrutinee is accepted and never matches (`CASE [1]` over `[1]` takes `CASE ELSE`); a record arm whose record has a union or List field fails the build unlocated (sibling of bug-1940) |
+| [ ]  | 2030   | MED      | a `PRIVATE TYPE` listed as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`: `scope_privates` rewrites a declaration's includes and fields but not its union member lines (the same gap refuses a bare bug-1568 included member there) |
 
 ## Templates and overloads
 
@@ -335,7 +345,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1568   | HIGH     | `UNION Extra INCLUDES pkg::Shape`: bare members are `SYMBOL_UNKNOWN_TYPE` (the spec example is rejected), `CASE pkg::Circle(c)` binds `c` as `Unknown`, and matching an included member at run time segfaults / "Allocation failed" |
 | [ ]  | 1841   | MED      | with only `IMPORT zoo AS z`, the un-imported spelling `zoo::Point` is accepted in every type position, constructor, `WITH`, enum read and `CASE` arm (also `json::Json` under `IMPORT json AS j`), while `zoo::double(2)` is refused (`resolve_leaf` tests the already-canonical name) |
 | [ ]  | 1842   | MED      | under `IMPORT json AS j`, the bare arm `CASE j::JsonNull` is refused with a false `SYMBOL_UNKNOWN_IMPORT` (`normalize_qualified_builtin_type` rewrites it and `resolve_identifier` re-checks the rewritten root); builtin twin of bug-1703 |
 | [ ]  | 1846   | MED      | a `DOC` block for a PRIVATE FUNC/TYPE/ENUM is `DOC_UNRESOLVED` in its own file, and with a same-named PUBLIC declaration in another file it binds that one: `scope_privates::rewrite_item` skips `Item::Doc` |
@@ -511,7 +520,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1871   | SECURITY | a registry log rollback is reported as `PACKAGE_ATTESTATION_INVALID` once per dependency by `pkg verify --proof`, and as a bare `error: registry log ROLLBACK:` by `pkg add`/`update`; `REGISTRY_LOG_ROLLBACK` is emitted only by `repo publish` |
 | [ ]  | 1814   | HIGH     | `mfb repo link` overwrites the machine's existing ident key with no check: linking the wrong way from a stale machine destroys the only copy of the current ident, after which rotate, sign and release-state fail and only an operator re-anchor recovers |
 | [ ]  | 1844   | HIGH     | a package function that floats a fresh `RES` into the package's own module-level `MUT List OF …` builds as a `.mfp`, but every importer's build dies with the internal "floats to 'cache', which has no owned-list for it" (`prefix_package_symbols` never rewrites `ResOwner::Float(name)`); in-project it works |
-| [ ]  | 1946   | HIGH     | a package exporting a record whose field is an imported UNION/ENUM is refused at `IMPORT` with "disagrees between the type table and the IR" (`Node` vs `pa.Node`): bug-907's agreement check maps only foreign records; `examples/browser/app` no longer builds from its README steps |
 | [ ]  | 947    | MED      | `/log/publish` returns another release's entry for idents/versions that differ only in ASCII case |
 | [ ]  | 1683   | MED      | `EXPORT FUNC absval AS c::absval` (re-exporting a `LINK` function) builds into the `.mfp`, but an importer gets "Package `cbind` does not export `absval`" (`install_package_type_names` lists only close-op aliases); the sqlite example on `mfb man link` cannot be finished |
 | [ ]  | 1712   | MED      | `pkg add` of a name differing only in case (`GEO` vs `geo`) overwrites the other installed package's `packages/geo.mfp` on case-insensitive filesystems and leaves both entries in project.json |
@@ -522,11 +530,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1825   | MED      | `mfb-repo gc --delete` racing a publish deletes a now-referenced native blob's object (object before row), leaving a permanent dangling reference: `GET /blob` 404s, the version is uninstallable, and gc never re-examines it |
 | [ ]  | 1867   | MED      | `NATIVE_LIBRARY_VENDOR_COLLISION` is unreachable: `resolved_vendor_libraries` dedups by output filename before the collision check, so project `a-b`/`c.dylib` and dependency `a`/`b-c.dylib` silently load one `a-b-c.dylib` |
 | [ ]  | 1868   | MED      | an installed `packages/<name>.mfp` whose embedded manifest name is another package builds with no `IMPORT_PACKAGE_NAME_MISMATCH`; the importer gets `(Unknown)` / `SYMBOL_UNKNOWN_IMPORT` cascades (`pkg verify` says Invalid Package) |
-| [ ]  | 1812   | LOW      | `mfb.lock`'s `repoFingerprint` is copied from the `/index` response's unchecked `serverFingerprint`, so a lying registry makes every `pkg install` fail with a message blaming "the pinned registry key" |
-| [ ]  | 1818   | LOW      | `mfb repo trust` compares the root fingerprint byte for byte, unlike `MFB_REPO_SERVER_FINGERPRINT` (trimmed, case-insensitive): the right fingerprint in upper case or with a space is "does not match", the same message as garbage |
-| [ ]  | 1845   | LOW      | `Error.source.filename` and the untrapped `Location:` for code in a merged package is the package-relative path (`src/lib.mfb`), identical for two packages and the importer's own `src/lib.mfb`; the banner names a line that does not exist in the importer's file |
-| [ ]  | 1873   | LOW      | `pkg verify` labels a corrupt `.mfp` header `PACKAGE_IDENT_KEY_UNTRUSTED` (".mfp author is not valid UTF-8") while `build` says `PACKAGE_INVALID` (`follow_identity_pin` maps every `read_mfp_header` error to the trust rule) |
-| [ ]  | 2010   | LOW      | `FUNCTION_TABLE` still carries the bytecode-era `registerCount`/register table, `codeOffset`/`codeLength` and `sourceMap` fields, which nothing reads (NEEDS AN OWNER DECISION; split from bug-856) |
 | [ ]  | 909    | LOW      | a malformed `.mfp` that only fails the lossy metadata readers is reported as an unrelated type/symbol/manifest error, never as an invalid package |
 | [ ]  | 916    | LOW      | `mfb pkg verify` reports a working `file:<dir>` source dependency as `Invalid Package`, and exits 0 when a dependency is `Invalid Package` or `Needs Update` |
 | [ ]  | 925    | LOW      | `mfb pkg install` with no registry dependencies but a leftover `mfb.lock` fails instead of "nothing to install" |
@@ -538,6 +541,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 956    | LOW      | package-manager spec (01–04) drift and small protocol status/message defects (after 950) |
 | [ ]  | 1129   | LOW      | vector Fixed/Integer overloads don't declare `ErrOverflow`; math Constants table shows Float values for the `*Fixed` twins |
 | [ ]  | 1704   | LOW      | a package named like a built-in (`io`, `strings`) passes `init-pkg`, package build and `pkg add`, but `IMPORT io` binds the built-in, so the package is unreachable |
+| [ ]  | 1812   | LOW      | `mfb.lock`'s `repoFingerprint` is copied from the `/index` response's unchecked `serverFingerprint`, so a lying registry makes every `pkg install` fail with a message blaming "the pinned registry key" |
+| [ ]  | 1818   | LOW      | `mfb repo trust` compares the root fingerprint byte for byte, unlike `MFB_REPO_SERVER_FINGERPRINT` (trimmed, case-insensitive): the right fingerprint in upper case or with a space is "does not match", the same message as garbage |
+| [ ]  | 1845   | LOW      | `Error.source.filename` and the untrapped `Location:` for code in a merged package is the package-relative path (`src/lib.mfb`), identical for two packages and the importer's own `src/lib.mfb`; the banner names a line that does not exist in the importer's file |
+| [ ]  | 1873   | LOW      | `pkg verify` labels a corrupt `.mfp` header `PACKAGE_IDENT_KEY_UNTRUSTED` (".mfp author is not valid UTF-8") while `build` says `PACKAGE_INVALID` (`follow_identity_pin` maps every `read_mfp_header` error to the trust rule) |
+| [ ]  | 1946   | LOW      | behaviour fixed by bc014952d0 (bug-907 follow-up; measured 2026-11-14: the doc's union and ENUM repros import, `examples/browser/app` builds by its README), but no regression test pins a record field of an imported UNION/ENUM; close the doc when one lands (`src/binary_repr/reader/type_agreement.rs:table_spelling`) |
+| [ ]  | 2010   | LOW      | `FUNCTION_TABLE` still carries the bytecode-era `registerCount`/register table, `codeOffset`/`codeLength` and `sourceMap` fields, which nothing reads (NEEDS AN OWNER DECISION; split from bug-856) |
 
 ## Audit
 
@@ -613,7 +622,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1745   | MED      | `mfb test` exits 0 with no `Tests:` summary when a case calls `os::exit(0)`, silently skipping every later case, including failing ones |
 | [ ]  | 1947   | MED      | `mfb test` on a `"mode": "app"` project passes the sealed `.app` bundle directory to `Command::new` and dies with "failed to run test executable: Permission denied" before any case runs (weather, dungeon, canvas-demo, …); in console mode it passes |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |
-| [ ]  | 1033   | LOW      | the man example `variable::guide#2` does not build |
+| [ ]  | 1033   | LOW      | the man example `variable::guide#2` is an intentional error example (the page shows a rejected program), so `scripts/man-run-examples.sh variable --topic --run` reports it as `failed: variable::guide#2(build)`; the runner has no way to mark an expected-error example |
 | [ ]  | 1095   | LOW      | `scripts/test-appimage.sh` fails three checks on box 2226 with a correct compiler: two need `readelf`, which the box lacks, and the liveness check assumes ssh cannot reach a display |
 | [ ]  | 1105   | LOW      | wall-clock tests fail under the full suite's load and pass alone: `rt_canvas_autopaint::the_project_option_sets_how_long_a_flash_lasts`, `rt_canvas_pointer::the_graphics_thread_reads_each_scripted_pointer_state` (main `7bb985ed8`), `rt_compress_throughput::crc32_and_inflate_run_within_their_bounds_of_a_native_copy` (main `079395542`), `rt_field_map_fifo_removal_flat::removing_the_oldest_key_of_a_field_is_flat_in_the_window_size` (main `c60f81037`) |
 | [ ]  | 1290   | LOW      | fifteen more TCP fixtures (`func_tcp_read_valid`, `tcp-poll-list-rt`, …) connect their own client and take the first accepted connection, so a port probe can take its place (bug-1240 class, outside phase 13's list; found by bs32-agent-b2) |

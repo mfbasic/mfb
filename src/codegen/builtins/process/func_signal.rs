@@ -13,7 +13,7 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use std::collections::HashMap;
 
-use super::gen_shared::ProcBodyParts;
+use super::gen_shared::{branch_if_reaped, ProcBodyParts};
 use crate::codegen::error::emission::emit_fail;
 use crate::codegen::registry::{
     Body, DefaultValue, Implementation, Parameter, RegistryFunction, RegistryPackage,
@@ -37,8 +37,11 @@ the `mfb man process` overview page.
 
 Delivery does not wait for or reap the child; call `process::waitFor` afterward to
 collect the exit status, or `process::didSignal` to read back which bucket a
-terminated child died on. Signalling a handle that has already been dropped or
-detached raises `ErrResourceClosed`."#;
+terminated child died on. A child that `process::waitFor` or `process::isRunning`
+has already seen exit is gone, and its process id may since belong to an
+unrelated program: signalling it does nothing and succeeds, and no signal is sent
+to that id. Signalling a handle that has already been dropped or detached raises
+`ErrResourceClosed`."#;
 const EX: &str = r#"Ask a long-running child to stop, then wait for it:
 
 ```
@@ -136,6 +139,11 @@ pub(crate) fn lower_process_signal_helper_posix(
         abi::load_u64(&num, &file, RESOURCE_OFFSET_CLOSED),
         abi::compare_immediate(&num, "0"),
         abi::branch_ne(&closed_l),
+    ];
+    // bug-1620: a child `waitFor`/`isRunning` already reaped is gone and its pid
+    // is no longer ours — signalling it is a successful no-op, never a `kill`.
+    instructions.extend(branch_if_reaped(num, file, &done_ok));
+    instructions.extend([
         // None (0) -> no-op.
         abi::compare_immediate(&sig, "0"),
         abi::branch_eq(&done_ok),
@@ -154,7 +162,7 @@ pub(crate) fn lower_process_signal_helper_posix(
         abi::label(&do_kill),
         abi::load_u64(abi::c_arg(0), &file, RESOURCE_OFFSET_HANDLE),
         abi::move_register(abi::c_arg(1), &num),
-    ];
+    ]);
     let mut relocations = Vec::new();
     platform.emit_external_call(
         "kill",

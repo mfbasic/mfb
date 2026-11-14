@@ -70,6 +70,13 @@ is left; call `process::waitFor` first if the child should be allowed to finish,
 The empty argument list is rejected with `ErrInvalidArgument` — there is no program
 to run.
 
+In the four-argument form, a child that cannot be set up is a spawn that failed: a
+working directory the child cannot enter — one that does not exist, is not a
+directory, or may not be searched — raises `ErrSpawnFailed` and no program runs,
+on every platform. An environment name that is empty or contains `=` cannot be
+represented (the host splits an entry at its first `=`), so it is rejected with
+`ErrInvalidArgument` before any child is created, as `os::setEnv` rejects it.
+
 
 The four-argument form takes a working directory, an environment map, and a
 replace flag, and works on every supported platform — but the two systems reach
@@ -183,14 +190,14 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     args,
                     Parameter {
                         name: "cwd",
-                        desc: "(full form) The working directory to switch to before running the child. An empty string leaves the parent's working directory in effect.",
+                        desc: "(full form) The working directory to switch to before running the child. An empty string leaves the parent's working directory in effect; a directory the child cannot enter raises `ErrSpawnFailed`.",
                         aliases: &[],
                         ty: ParameterType::String,
                         default: DefaultValue::None,
                     },
                     Parameter {
                         name: "env",
-                        desc: "(full form) Environment variables for the child. On Windows a name matches an inherited one case-insensitively, so a key here replaces an inherited variable that differs only in case.",
+                        desc: "(full form) Environment variables for the child. Each name must be non-empty and free of `=`. On Windows a name matches an inherited one case-insensitively, so a key here replaces an inherited variable that differs only in case.",
                         aliases: &[],
                         ty: ParameterType::map_of(ParameterType::String, ParameterType::String),
                         default: DefaultValue::None,
@@ -267,6 +274,17 @@ pub(crate) fn lower_process_spawn_helper_posix(
             abi::compare_immediate(&n, "0"),
             abi::branch_eq(&invalid),
         ];
+        // bug-1621: an environment name the host cannot represent is refused
+        // here, before the fork (the walk shared with the Windows arm).
+        let walk = v.next();
+        instructions.push(abi::move_register(walk, env_map));
+        emit_validate_env_names(
+            symbol,
+            walk,
+            [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
+            &invalid,
+            &mut instructions,
+        );
         let mut relocations = Vec::new();
         // cwd C string (empty cwd → "\0", whose leading NUL makes the child skip chdir).
         instructions.extend([
@@ -564,7 +582,17 @@ pub(crate) fn lower_process_spawn_helper_win(
             abi::store_u64(abi::mfb_arg(1), sp, WIN_ENV_CWDSTR),
             abi::store_u64(abi::mfb_arg(2), sp, WIN_ENV_MAP),
             abi::store_u64(abi::mfb_arg(3), sp, WIN_ENV_REPLACE),
+            // bug-1621: refuse an unrepresentable environment name before any
+            // child exists (the walk shared with the Unix arm; no call inside).
+            abi::load_u64(abi::mfb_arg(0), sp, WIN_ENV_MAP),
         ];
+        emit_validate_env_names(
+            symbol,
+            abi::mfb_arg(0),
+            [1, 2, 3, 4].map(abi::mfb_arg),
+            &invalid,
+            &mut instructions,
+        );
         emit_win_build_cmdline(
             symbol,
             "argv",

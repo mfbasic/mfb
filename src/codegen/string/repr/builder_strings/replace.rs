@@ -52,11 +52,7 @@ impl CodeBuilder<'_> {
                 ));
             }
             let old_slot = self.allocate_stack_object("replace_list_old", 8);
-            self.emit(abi::store_u64(
-                &old.location,
-                abi::stack_pointer(),
-                old_slot,
-            ));
+            self.store_value_at(&old, abi::stack_pointer(), old_slot);
             let new = self.lower_value(&args[2])?;
             if new.type_ != *element_type {
                 return Err(format!(
@@ -65,11 +61,7 @@ impl CodeBuilder<'_> {
                 ));
             }
             let new_slot = self.allocate_stack_object("replace_list_new", 8);
-            self.emit(abi::store_u64(
-                &new.location,
-                abi::stack_pointer(),
-                new_slot,
-            ));
+            self.store_value_at(&new, abi::stack_pointer(), new_slot);
             let result = self.lower_list_replace(
                 value_slot,
                 old_slot,

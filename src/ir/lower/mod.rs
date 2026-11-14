@@ -447,6 +447,13 @@ impl LowerContext<'_> {
         self.type_index.resources.contains(type_)
     }
 
+    /// bug-1583: whether a value of `type_` may reach a resource at any depth
+    /// (conservative; see `TypeIndex::may_reach_resource`).
+    pub(super) fn type_may_reach_resource(&self, type_: &ParameterType) -> bool {
+        self.type_index
+            .may_reach_resource(type_, &mut HashSet::new())
+    }
+
     /// The declared-kind oracle (plan-140-A) this context reads, for the built-in
     /// censuses that answer per overload. bug-679 needs it in `ir::fallible`, where
     /// `toInteger(<enum>)`'s infallibility cannot be seen from the `ParameterType`.
@@ -716,25 +723,8 @@ impl TypeIndex {
                             type_decl.fields.iter().map(lower_field).collect(),
                         );
                     }
-                    TypeDeclKind::Union => {
-                        for variant in
-                            expanded_union_variants(type_decl, &union_decls, &mut HashSet::new())
-                        {
-                            let variant_type = variant.type_.clone();
-                            let union_type = ParameterType::declared(&type_decl.name);
-                            variants
-                                .entry(variant_type.clone())
-                                .or_insert_with(|| union_type.clone());
-                            variant_unions
-                                .entry(variant_type.clone())
-                                .or_default()
-                                .insert(union_type);
-                            variant_fields.insert(
-                                variant_type.clone(),
-                                records.get(&variant_type).cloned().unwrap_or_default(),
-                            );
-                        }
-                    }
+                    // Expanded below, once the imported unions are known too.
+                    TypeDeclKind::Union => {}
                     TypeDeclKind::Enum => {
                         enums.insert(
                             ParameterType::declared(&type_decl.name),
@@ -792,6 +782,83 @@ impl TypeIndex {
                 }
             }
         }
+        // bug-1568: a project union's members are its INCLUDES' members — a local
+        // union's or an imported package's — then its own, through the one
+        // expansion (`ir::union_includes`). An imported union is a leaf (its
+        // `.mfp` row is already expanded) and its variants already own their
+        // fields above, so an included member joins this union's variant table
+        // without changing which union it constructs into first (the imported
+        // one, folded first).
+        let imported_unions = imported_types
+            .iter()
+            .filter(|imported| imported.kind == ImportedTypeKind::Union)
+            .map(|imported| (imported.name.clone(), imported))
+            .collect::<HashMap<_, _>>();
+        for file in &hir.files {
+            for item in &file.items {
+                let HirItem::Type(type_decl) = item else {
+                    continue;
+                };
+                if !matches!(type_decl.kind, TypeDeclKind::Union) {
+                    continue;
+                }
+                let union_type = ParameterType::declared(&type_decl.name);
+                let members = crate::ir::union_includes::expand_union(
+                    &type_decl.name,
+                    &mut |name: &String| {
+                        if let Some(decl) = union_decls.get(name) {
+                            return Some(crate::ir::union_includes::UnionRow {
+                                includes: decl
+                                    .includes
+                                    .iter()
+                                    .map(|include| include.name().into_owned())
+                                    .collect(),
+                                members: decl
+                                    .variants
+                                    .iter()
+                                    .map(|variant| (variant.type_.clone(), None))
+                                    .collect(),
+                            });
+                        }
+                        imported_unions.get(name).map(|imported| {
+                            crate::ir::union_includes::UnionRow {
+                                includes: Vec::new(),
+                                members: imported
+                                    .variants
+                                    .iter()
+                                    .map(|variant| {
+                                        (
+                                            ParameterType::declared(&variant.name),
+                                            Some(
+                                                variant
+                                                    .fields
+                                                    .iter()
+                                                    .map(imported_field)
+                                                    .collect::<Vec<_>>(),
+                                            ),
+                                        )
+                                    })
+                                    .collect(),
+                            }
+                        })
+                    },
+                )
+                .members;
+                for (variant_type, imported_fields) in members {
+                    variants
+                        .entry(variant_type.clone())
+                        .or_insert_with(|| union_type.clone());
+                    variant_unions
+                        .entry(variant_type.clone())
+                        .or_default()
+                        .insert(union_type.clone());
+                    let fields = imported_fields
+                        .or_else(|| records.get(&variant_type).cloned())
+                        .unwrap_or_default();
+                    variant_fields.insert(variant_type, fields);
+                }
+            }
+        }
         let resources = super::lower_link::native_resource_types(hir);
         Self {
             records,
@@ -800,6 +867,72 @@ impl TypeIndex {
             variant_unions,
             variant_fields,
             resources,
+        }
+    }
+
+    /// bug-1583: whether a value of `type_` may reach a resource at any depth — a
+    /// resource, or a list, map, record or union one of whose parts may. Answered
+    /// structurally from the declared layouts, and conservative: a type this
+    /// index cannot see into (an undeclared nominal, a function value, which can
+    /// capture one) may. Only `false` is a promise; codegen's
+    /// `type_carries_resources` is the precise answer.
+    fn may_reach_resource(&self, type_: &ParameterType, seen: &mut HashSet<ParameterType>) -> bool {
+        match type_ {
+            ParameterType::AttributeString
+            | ParameterType::Boolean
+            | ParameterType::Byte
+            | ParameterType::Integer
+            | ParameterType::Fixed
+            | ParameterType::Float
+            | ParameterType::Money
+            | ParameterType::Nothing
+            | ParameterType::String
+            | ParameterType::C(_) => false,
+            ParameterType::ListOf(part)
+            | ParameterType::SetOf(part)
+            | ParameterType::ResultOf(part) => self.may_reach_resource(part, seen),
+            ParameterType::MapOf(key, value) | ParameterType::MapEntryOf(key, value) => {
+                self.may_reach_resource(key, seen) || self.may_reach_resource(value, seen)
+            }
+            ParameterType::Named(_) => {
+                if self.enums.contains_key(type_) {
+                    return false;
+                }
+                if self.resources.contains(type_)
+                    || crate::codegen::resource::is_builtin_resource(type_)
+                {
+                    return true;
+                }
+                // A nominal already on the path adds nothing: a cycle reaches a
+                // resource only through some other part of it.
+                if !seen.insert(type_.clone()) {
+                    return false;
+                }
+                let fields = self
+                    .records
+                    .get(type_)
+                    .or_else(|| self.variant_fields.get(type_))
+                    .filter(|fields| !fields.is_empty());
+                let reaches = match fields {
+                    Some(fields) => fields
+                        .iter()
+                        .any(|field| self.may_reach_resource(&field.type_, seen)),
+                    None => {
+                        let mut members = self
+                            .variant_unions
+                            .iter()
+                            .filter(|(_, unions)| unions.contains(type_))
+                            .map(|(variant, _)| variant)
+                            .peekable();
+                        // Not a union this index declares either: unseen.
+                        members.peek().is_none()
+                            || members.any(|variant| self.may_reach_resource(variant, seen))
+                    }
+                };
+                seen.remove(type_);
+                reaches
+            }
+            _ => true,
         }
     }
 
@@ -888,31 +1021,6 @@ impl TypeIndex {
             _ => false,
         }
     }
-}
-
-fn expanded_union_variants<'a>(
-    type_decl: &'a HirTypeDecl,
-    union_decls: &HashMap<String, &'a HirTypeDecl>,
-    visiting: &mut HashSet<String>,
-) -> Vec<&'a crate::hir::HirUnionVariant> {
-    // Guard against an `INCLUDES` cycle (a self- or mutually-including union):
-    // without this the recursion is unbounded and overflows the native stack with
-    // no diagnostic (bug-194). Insert-before/remove-after tracks only the current
-    // DFS path, so a genuine cycle short-circuits while a legitimate diamond
-    // include still expands each edge (preserving acyclic-union output).
-    if !visiting.insert(type_decl.name.clone()) {
-        return Vec::new();
-    }
-    let mut variants = Vec::new();
-    for include in &type_decl.includes {
-        if let Some(included) = union_decls.get(include.name().as_ref()) {
-            variants.extend(expanded_union_variants(included, union_decls, visiting));
-        }
-    }
-    variants.extend(type_decl.variants.iter());
-
-    visiting.remove(&type_decl.name);
-    variants
 }
 
 pub fn write_ir(project_dir: &Path, ir: &IrProject) -> Result<PathBuf, String> {

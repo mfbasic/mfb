@@ -1,0 +1,260 @@
+{
+  "project": "union_includes_imported_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 2 },
+    { "module": "shapes", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Tri",
+      "line": 5,
+      "fields": [
+      { "visibility": null, "name": "a", "type": "Float", "line": 6 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Extra",
+      "line": 9,
+      "includes": ["shapes.Shape"],
+      "variants": [
+      { "name": "Tri", "line": 10 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "More",
+      "line": 14,
+      "includes": ["Extra"],
+      "variants": [
+      { "name": "Label", "line": 15 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Label",
+      "line": 18,
+      "fields": [
+      { "visibility": null, "name": "text", "type": "String", "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "bare",
+      "line": 23,
+      "params": [
+      { "name": "e", "type": "Extra", "default": null, "line": 23 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "e" },
+        "line": 24,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Tri", "binding": "t" },
+          "guard": null,
+          "line": 25,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tri " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "a" }] } }, "line": 25 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Circle", "binding": "c" },
+          "guard": null,
+          "line": 26,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "circle " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "radius" }] } }, "line": 26 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Rect", "binding": "r" },
+          "guard": null,
+          "line": 27,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "rect " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "w" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "h" } }] } }, "line": 27 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "qualified",
+      "line": 32,
+      "params": [
+      { "name": "e", "type": "Extra", "default": null, "line": 32 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "e" },
+        "line": 33,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Tri", "binding": "t" },
+          "guard": null,
+          "line": 34,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tri " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "a" }] } }, "line": 34 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Circle", "binding": "c" },
+          "guard": null,
+          "line": 35,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "circle " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "radius" }] } }, "line": 35 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Rect", "binding": "r" },
+          "guard": null,
+          "line": 36,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "rect " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "w" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "h" } }] } }, "line": 36 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "more",
+      "line": 40,
+      "params": [
+      { "name": "m", "type": "More", "default": null, "line": 40 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "m" },
+        "line": 41,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Label", "binding": "l" },
+          "guard": null,
+          "line": 42,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "label " }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "l" }, "member": "text" } }, "line": 42 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Tri", "binding": "t" },
+          "guard": null,
+          "line": 43,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tri " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "a" }] } }, "line": 43 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Circle", "binding": "c" },
+          "guard": null,
+          "line": 44,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "circle " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "radius" }] } }, "line": 44 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Rect", "binding": "r" },
+          "guard": null,
+          "line": 45,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "rect " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "w" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "h" } }] } }, "line": 45 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "plain",
+      "line": 50,
+      "params": [
+      { "name": "s", "type": "shapes.Shape", "default": null, "line": 50 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "s" },
+        "line": 51,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "shapes.Circle", "binding": "c" },
+          "guard": null,
+          "line": 52,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "shape circle " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "radius" }] } }, "line": 52 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Rect", "binding": "r" },
+          "guard": null,
+          "line": 53,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "shape rect " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "w" }] } }, "line": 53 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 57,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "values", "type": "List OF Extra", "value": { "kind": "list", "values": [{ "kind": "constructor", "type": "Tri", "arguments": [{ "kind": "number", "value": "1.5" }] }, { "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "7.0" }, { "kind": "number", "value": "2.0" }] }, { "kind": "constructor", "type": "shapes.Circle", "arguments": [{ "kind": "named", "name": "radius", "value": { "kind": "number", "value": "10.0" } }] }, { "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "3.0" }, { "kind": "number", "value": "4.0" }] }, { "kind": "call", "callee": "shapes.mkCircle", "arguments": [{ "kind": "number", "value": "3.0" }] }] }, "line": 58 },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "identifier", "value": "values" },
+        "line": 59,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "bare", "arguments": [{ "kind": "identifier", "value": "v" }] }, "right": { "kind": "string", "value": " | " } }, "right": { "kind": "call", "callee": "qualified", "arguments": [{ "kind": "identifier", "value": "v" }] } }] }, "line": 60 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "r", "type": "shapes.Rect", "value": { "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "2.0" }, { "kind": "number", "value": "5.0" }] }, "line": 62 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "bare", "arguments": [{ "kind": "identifier", "value": "r" }] }] }, "line": 63 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": "shapes.Circle", "value": { "kind": "constructor", "type": "shapes.Circle", "arguments": [{ "kind": "named", "name": "radius", "value": { "kind": "number", "value": "0.5" } }] }, "line": 64 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "qualified", "arguments": [{ "kind": "identifier", "value": "c" }] }] }, "line": 65 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "more", "arguments": [{ "kind": "constructor", "type": "Label", "arguments": [{ "kind": "string", "value": "hi" }] }] }] }, "line": 66 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "more", "arguments": [{ "kind": "constructor", "type": "shapes.Circle", "arguments": [{ "kind": "named", "name": "radius", "value": { "kind": "number", "value": "2.0" } }] }] }] }, "line": 67 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "more", "arguments": [{ "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "9.0" }] }] }] }, "line": 68 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "plain", "arguments": [{ "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "6.0" }, { "kind": "number", "value": "1.0" }] }] }] }, "line": 69 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "plain", "arguments": [{ "kind": "call", "callee": "shapes.mkCircle", "arguments": [{ "kind": "number", "value": "8.0" }] }] }] }, "line": 70 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 71 }
+      ]
+    }
+    ]
+  }
+  ]
+}

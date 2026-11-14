@@ -93,6 +93,12 @@ const UNREACHABLE_VIA_CALLEE: &[(&str, &str, &str)] = &[
         "the same fresh record: its flag word is 0, so the moved-handle check \
          (bug-702) cannot fire either",
     ),
+    (
+        "readBytes",
+        "ErrWriteFailed",
+        "the same fresh record: buffering is off and its write buffer empty, so \
+         readAllBytes' settle drain (bug-1625) returns at once and cannot fail",
+    ),
 ];
 
 /// Every `fs` member's descriptor `errors` equals the set of codes its lowering

@@ -13,11 +13,16 @@ use crate::target::shared::abi::Reg;
 impl CodeBuilder<'_> {
     /// `fmod(a, b) = a - n*b`, `n = trunc(a/b)`, computed **exactly** over GPRs
     /// (the IEEE bitwise remainder; musl's 64-bit `fmod`). Returns a register
-    /// holding the result's f64 bit pattern. The divisor is guaranteed finite and
-    /// non-zero — `Float MOD Float` raises `ErrFloatDomain` for `b == 0` before
-    /// calling — and MFBASIC has no inf/NaN Float values, so libm's exception
-    /// prologue is omitted. The result is exactly representable (bit-identical to
-    /// libm `fmod`), so no accuracy tolerance applies.
+    /// holding the result's f64 bit pattern. The divisor is non-zero — `Float MOD
+    /// Float` raises `ErrFloatDomain` for `b == 0` before calling, which is the
+    /// one arm of musl's exception prologue the kernel leaves to its caller. The
+    /// operands may be non-finite: a Float intermediate is only checked at its
+    /// observation boundary (plan-17), so an infinity or a NaN can reach this
+    /// operator. bug-1720: the prologue's other arms are kept — a dividend that
+    /// is ±inf or NaN, or a NaN divisor, yields NaN, as IEEE `fmod` does, and the
+    /// boundary then raises `ErrFloatNaN`; `x MOD ±inf` is `x` through the
+    /// magnitude compare. A finite result is exactly representable (bit-identical
+    /// to libm `fmod`), so no accuracy tolerance applies.
     pub(crate) fn emit_float_fmod(
         &mut self,
         a_loc: impl Into<Reg>,
@@ -67,6 +72,21 @@ impl CodeBuilder<'_> {
         let end = self.label("fmod_end");
         let return_x = self.label("fmod_return_x");
         let ret_zero = self.label("fmod_ret_zero");
+        let ret_nan = self.label("fmod_ret_nan");
+
+        // musl's prologue, `if (isnan(y) || ex == 0x7ff) return (x*y)/(x*y);`:
+        // a dividend that is ±inf or NaN (all-ones exponent), or a NaN divisor
+        // (sign-stripped pattern above the infinity's), has a NaN remainder.
+        self.emit(abi::compare_registers(ex, expmask));
+        self.emit(abi::branch_eq(&ret_nan));
+        self.emit(abi::shift_left_immediate(i, uy, 1));
+        self.emit(abi::move_immediate(
+            shift,
+            "Integer",
+            "18437736874454810624",
+        )); // 0x7ff0_0000_0000_0000 << 1, the sign-stripped infinity
+        self.emit(abi::compare_registers(i, shift));
+        self.emit(abi::branch_hi(&ret_nan));
 
         // |x| <= |y|: compare magnitudes via the sign-stripped (<<1) bit patterns.
         let not_le = self.label("fmod_not_le");
@@ -187,6 +207,14 @@ impl CodeBuilder<'_> {
         self.emit(abi::label(&scale_done));
         self.emit(abi::or_registers(&uxi, &uxi, &sign)); // restore sign
         self.emit(abi::move_register(&result, &uxi));
+        self.emit(abi::branch(&end));
+
+        self.emit(abi::label(&ret_nan));
+        self.emit(abi::move_immediate(
+            result,
+            "Integer",
+            "9221120237041090560",
+        )); // 0x7ff8_0000_0000_0000, the quiet NaN
         self.emit(abi::branch(&end));
 
         self.emit(abi::label(&ret_zero));

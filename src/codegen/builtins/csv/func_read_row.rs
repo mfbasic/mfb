@@ -46,7 +46,8 @@ after a field's closing quote other than a delimiter or a record separator, or a
 quoted field that is still open when the input ends. The file must hold valid
 UTF-8; a line that is not raises `ErrEncoding`. Reading can also fail the way
 `fs::readLine` does: `ErrReadFailed` when the read itself fails,
-`ErrResourceClosed` for a closed file, and `ErrResourceMoved` for one handed to
+`ErrWriteFailed` when output still buffered on the file could not be written out
+first, `ErrResourceClosed` for a closed file, and `ErrResourceMoved` for one handed to
 another thread. `ErrOutOfMemory` means the program ran out of memory.
 
 `file` can be any `File` opened in a mode that permits reading — one from
@@ -152,6 +153,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 "ErrReadFailed",
                 "ErrResourceClosed",
                 "ErrResourceMoved",
+                "ErrWriteFailed",
             ],
             body: Body::mfb(FUNC_BODY, "__csv_readRow"),
         }],

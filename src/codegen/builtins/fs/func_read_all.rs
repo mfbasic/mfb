@@ -61,7 +61,8 @@ blocking descriptor should check `thread::isCancelled` between operations.
 could not measure or read the file — a `File` opened with a mode that does not
 read (`"w"`, `"a"`), even when nothing remains, a pipe or another handle that
 cannot be repositioned, or a file that shrinks while it is read —
-`ErrResourceClosed` that `file` has been closed, and `ErrResourceMoved` that it
+`ErrWriteFailed` that output still buffered on `file` (see `fs::setBuffered`)
+could not be written out before the read, `ErrResourceClosed` that `file` has been closed, and `ErrResourceMoved` that it
 was handed to another thread with `thread::transfer`. `ErrOutOfMemory` means the program ran out of
 memory."#;
 const EX: &str = r#"Read all remaining text from an open file. The file lives in a scratch
@@ -128,6 +129,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrReadFailed",
+                "ErrWriteFailed",
                 "ErrEncoding",
                 "ErrResourceClosed",
                 "ErrResourceMoved",

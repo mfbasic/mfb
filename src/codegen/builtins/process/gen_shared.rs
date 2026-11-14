@@ -103,6 +103,83 @@ pub(crate) const PROC_EXITCODE: usize = RESOURCE_TAIL_START + 40;
 pub(crate) const PROC_STDOUT_BUF: usize = RESOURCE_TAIL_START + 48;
 pub(crate) const PROC_STDERR_BUF: usize = RESOURCE_TAIL_START + 56;
 
+/// Branch to `target` when the child of the `Process` record in `file` has been
+/// reaped (`PROC_REAPED`, set by `waitFor`/`isRunning`). A reaped child's pid is
+/// no longer the handle's — the kernel may hand it to an unrelated process — so
+/// nothing may `kill` it: the scope drop and `process::signal` (bug-1620) both
+/// skip their `kill` through this one test. `scratch` is clobbered.
+pub(crate) fn branch_if_reaped(
+    scratch: impl Into<Reg>,
+    file: impl Into<Reg>,
+    target: &str,
+) -> [CodeInstruction; 3] {
+    let scratch: Reg = scratch.into();
+    [
+        abi::load_u64(scratch, file, PROC_REAPED),
+        abi::compare_immediate(scratch, "0"),
+        abi::branch_ne(target),
+    ]
+}
+
+/// bug-1621: refuse an environment map the host cannot represent, before any
+/// child exists. A name that is empty or contains `=` has no `name=value` form
+/// (the host splits an entry at its first `=`), so `process::spawn` raises
+/// `ErrInvalidArgument` for it — the rule `os::setEnv` applies — instead of
+/// dropping it in the child. One walk for Unix and Windows: it reads only the
+/// `Map OF String TO String` layout and makes no call, so the Windows arm can
+/// hand it fixed registers. Branches to `invalid` on the first bad name.
+/// `map` holds the map pointer on entry and is clobbered (it becomes the walk's
+/// end-of-entries / key-data base), as are the four `scratch` registers.
+pub(crate) fn emit_validate_env_names(
+    symbol: &str,
+    map: impl Into<Reg>,
+    scratch: [Reg; 4],
+    invalid: &str,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    const EQUALS: &str = "61";
+    let end: Reg = map.into();
+    let [entry, p, len, byte] = scratch;
+    let entry_loop = format!("{symbol}_envname_entry");
+    let entry_next = format!("{symbol}_envname_next");
+    let byte_loop = format!("{symbol}_envname_byte");
+    let done = format!("{symbol}_envname_done");
+    instructions.extend([
+        // The entry array is capacity-sized and sparse; the key bytes live in the
+        // data region right after it, which is where `end` lands.
+        abi::add_immediate(entry, end, COLLECTION_HEADER_SIZE),
+        abi::load_u64(len, end, COLLECTION_OFFSET_CAPACITY),
+        abi::move_immediate(byte, "Integer", &COLLECTION_ENTRY_SIZE.to_string()),
+        abi::multiply_registers(len, len, byte),
+        abi::add_registers(end, entry, len),
+        abi::label(&entry_loop),
+        abi::compare_registers(entry, end),
+        abi::branch_eq(&done),
+        abi::load_u8(byte, entry, COLLECTION_ENTRY_OFFSET_FLAGS),
+        abi::move_immediate(p, "Integer", &COLLECTION_ENTRY_FLAG_USED.to_string()),
+        abi::and_registers(byte, byte, p),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_eq(&entry_next),
+        abi::load_u64(len, entry, COLLECTION_ENTRY_OFFSET_KEY_LENGTH),
+        abi::compare_immediate(len, "0"),
+        abi::branch_eq(invalid),
+        abi::load_u64(p, entry, COLLECTION_ENTRY_OFFSET_KEY_OFFSET),
+        abi::add_registers(p, end, p),
+        abi::label(&byte_loop),
+        abi::load_u8(byte, p, 0),
+        abi::compare_immediate(byte, EQUALS),
+        abi::branch_eq(invalid),
+        abi::add_immediate(p, p, 1),
+        abi::subtract_immediate(len, len, 1),
+        abi::compare_immediate(len, "0"),
+        abi::branch_ne(&byte_loop),
+        abi::label(&entry_next),
+        abi::add_immediate(entry, entry, COLLECTION_ENTRY_SIZE),
+        abi::branch(&entry_loop),
+        abi::label(&done),
+    ]);
+}
+
 // The whole tail must fit inside the shared record envelope (plan-80, bug-755).
 const _: () = assert!(PROC_STDIN_W == RESOURCE_TAIL_START);
 const _: () = assert!(PROC_STDERR_BUF + 8 <= RESOURCE_RECORD_SIZE_BYTES);

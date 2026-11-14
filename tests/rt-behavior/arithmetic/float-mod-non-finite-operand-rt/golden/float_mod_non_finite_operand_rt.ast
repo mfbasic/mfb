@@ -1,0 +1,120 @@
+{
+  "project": "float_mod_non_finite_operand_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pf",
+      "line": 8,
+      "params": [
+      { "name": "n", "type": "Float", "default": null, "line": 8 }
+      ],
+      "returnType": "Float",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 9 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 12,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "z", "type": null, "value": { "kind": "call", "callee": "pf", "arguments": [{ "kind": "number", "value": "0.0" }] }, "line": 13 },
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 14,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "67.0" }, "right": { "kind": "identifier", "value": "z" } }, "right": { "kind": "number", "value": "10.0" } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 15 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 16 }
+        ]
+      }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "number", "value": "2" }] } }] }, "line": 18 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 19,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "/", "left": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "67.0" } }, "right": { "kind": "identifier", "value": "z" } }, "right": { "kind": "number", "value": "10.0" } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "n E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 20 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 21 }
+        ]
+      }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "n " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "n" }, { "kind": "number", "value": "2" }] } }] }, "line": 23 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 24,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "0.0" }, "right": { "kind": "identifier", "value": "z" } }, "right": { "kind": "number", "value": "10.0" } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "b E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 25 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 26 }
+        ]
+      }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "b " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "number", "value": "2" }] } }] }, "line": 28 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 29,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "number", "value": "67.0" }, "right": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "0.0" }, "right": { "kind": "identifier", "value": "z" } } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "c E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 30 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 31 }
+        ]
+      }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "c " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "c" }, { "kind": "number", "value": "2" }] } }] }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 34,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "number", "value": "67.0" }, "right": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "1.0" }, "right": { "kind": "identifier", "value": "z" } } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "d E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 35 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 36 }
+        ]
+      }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "d " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "number", "value": "2" }] } }] }, "line": 38 },
+      { "kind": "binding", "mutable": false, "name": "g", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 39,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "67.5" } }, "right": { "kind": "binary", "operator": "/", "left": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "right": { "kind": "identifier", "value": "z" } } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "g E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 40 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 41 }
+        ]
+      }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "g " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "g" }, { "kind": "number", "value": "2" }] } }] }, "line": 43 },
+      { "kind": "binding", "mutable": false, "name": "h", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 44,
+        "expression": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "/", "left": { "kind": "number", "value": "67.0" }, "right": { "kind": "identifier", "value": "z" } }, "right": { "kind": "number", "value": "10b" } },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "h E" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 45 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1.0" } }, "line": 46 }
+        ]
+      }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "h " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "number", "value": "2" }] } }] }, "line": 48 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "finite " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "call", "callee": "pf", "arguments": [{ "kind": "number", "value": "67.0" }] }, "right": { "kind": "number", "value": "10.0" } }, { "kind": "number", "value": "2" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "call", "callee": "pf", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7.5" } }] }, "right": { "kind": "number", "value": "2.0" } }, { "kind": "number", "value": "2" }] } }] }, "line": 49 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "*", "left": { "kind": "number", "value": "1.0e308" }, "right": { "kind": "number", "value": "10.0" } }, "right": { "kind": "number", "value": "7.0" } }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "f " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "f" }, { "kind": "number", "value": "2" }] } }] }, "line": 51 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -139,6 +139,7 @@ A `String` argument may also be passed by the name `text`; a `File` argument
 has no alternate name. Reading a `File` can also fail the way `fs::readAll`
 does: `ErrEncoding` when the remaining bytes are not valid UTF-8,
 `ErrReadFailed` when the host could not measure or read the file,
+`ErrWriteFailed` when output still buffered on it could not be written out first,
 `ErrResourceClosed` for a closed file, and `ErrResourceMoved` for one handed to
 another thread with `thread::transfer`.
 
@@ -347,6 +348,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     "ErrReadFailed",
                     "ErrResourceClosed",
                     "ErrResourceMoved",
+                    "ErrWriteFailed",
                 ],
                 body: Body::mfb(FUNC_BODY_FILE, "__json_parseFile"),
             },
@@ -382,6 +384,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     "ErrReadFailed",
                     "ErrResourceClosed",
                     "ErrResourceMoved",
+                    "ErrWriteFailed",
                 ],
                 body: Body::mfb(FUNC_BODY_FILE_REVIVE, "__json_parseFileRevive"),
             },

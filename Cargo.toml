@@ -936,6 +936,10 @@ name = "rt_http_close_delimited_body"
 path = "tests/net/rt_http_close_delimited_body.rs"
 
 [[test]]
+name = "rt_http_client_truncated_response"
+path = "tests/net/rt_http_client_truncated_response.rs"
+
+[[test]]
 name = "rt_http_finish_state_err_validation"
 path = "tests/net/rt_http_finish_state_err_validation.rs"
 
@@ -1136,6 +1140,10 @@ path = "tests/runtime/rt_fs_create_directories_existing_entry.rs"
 [[test]]
 name = "rt_fs_set_buffered_drain_failure"
 path = "tests/runtime/rt_fs_set_buffered_drain_failure.rs"
+
+[[test]]
+name = "rt_fs_buffered_rw_read_drains"
+path = "tests/runtime/rt_fs_buffered_rw_read_drains.rs"
 
 [[test]]
 name = "rt_inline_trap_float_observation"
@@ -1624,6 +1632,14 @@ path = "tests/runtime/rt_process_spawn_no_fd_inherit.rs"
 [[test]]
 name = "rt_process_waitfor_drains_child"
 path = "tests/runtime/rt_process_waitfor_drains_child.rs"
+
+[[test]]
+name = "rt_process_signal_after_reap_is_noop"
+path = "tests/runtime/rt_process_signal_after_reap_is_noop.rs"
+
+[[test]]
+name = "rt_process_spawn_setup_failures"
+path = "tests/runtime/rt_process_spawn_setup_failures.rs"
 
 [[test]]
 name = "rt_recursive_get_alias"

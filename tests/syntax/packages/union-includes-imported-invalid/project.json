@@ -1,0 +1,13 @@
+{
+  "name": "union_includes_imported_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1568: what INCLUDES of an imported union still refuses. A CASE naming a type the union does not carry is TYPE_MATCH_PATTERN_MISMATCH, INCLUDES creates no subtyping (a shapes::Shape value is not an Extra).",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    { "name": "shapes", "version": "=0.1.0", "source": "file:packages/shapes.mfp", "direct": true, "requiredBy": [] }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

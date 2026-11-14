@@ -162,25 +162,8 @@ impl TypeEnv {
     /// The full member-name set of `union_name`, expanding every `INCLUDES`d
     /// union transitively (cycle-guarded). Mirrors the former source checker's
     /// `expanded_union_variants`, but names only — dup detection needs no fields.
-    pub(super) fn expanded_union_variant_names(
-        &self,
-        union_type: &ParameterType,
-        visiting: &mut HashSet<ParameterType>,
-    ) -> Vec<String> {
-        if !visiting.insert(union_type.clone()) {
-            return Vec::new();
-        }
-        let mut names = Vec::new();
-        if let Some(info) = self.unions.get(union_type) {
-            for include in &info.includes {
-                names.extend(
-                    self.expanded_union_variant_names(&ParameterType::declared(include), visiting),
-                );
-            }
-            names.extend(info.variants.iter().map(|v| v.name().into_owned()));
-        }
-        visiting.remove(union_type);
-        names
+    pub(super) fn expanded_union_variant_names(&self, union_type: &ParameterType) -> Vec<String> {
+        self.expand_union(union_type).members
     }
 
     /// the former source checker's `report_expanded_union_member_conflicts` on the IR: a union
@@ -194,10 +177,7 @@ impl TypeEnv {
         // A member provided by two distinct includes.
         let mut included_members: HashMap<String, String> = HashMap::new();
         for include in &info.includes {
-            let mut visiting = HashSet::new();
-            for name in
-                self.expanded_union_variant_names(&ParameterType::declared(include), &mut visiting)
-            {
+            for name in self.expanded_union_variant_names(&ParameterType::declared(include)) {
                 if let Some(previous) = included_members.insert(name.clone(), include.clone()) {
                     self.current_line.set(ty.loc.line);
                     self.emit(

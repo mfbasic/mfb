@@ -61,7 +61,9 @@ opened with a mode that does not read (`"w"`, `"a"`), even when nothing remains,
 a pipe or another handle that cannot be repositioned, or a file that shrinks
 while it is read — `ErrResourceClosed` that `file` has been closed, and
 `ErrResourceMoved` that it was handed to another thread with `thread::transfer`.
-`ErrOutOfMemory` means the program ran out of memory."#;
+`ErrWriteFailed` means output still buffered on `file` (see `fs::setBuffered`)
+could not be written out before the read. `ErrOutOfMemory` means the program ran
+out of memory."#;
 const EX: &str = r#"Read all remaining bytes from an open file. The file lives in a scratch
 directory under the temporary directory, and `fs::close` releases it before it
 is deleted:
@@ -127,6 +129,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrReadFailed",
+                "ErrWriteFailed",
                 "ErrResourceClosed",
                 "ErrResourceMoved",
             ],

@@ -1,0 +1,9 @@
+{
+  "name": "shapes",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1568: the source-directory package whose exported UNION Shape the consumer INCLUDES.",
+  "sources": [{ "root": "src", "role": "lib", "include": ["**/*.mfb"] }],
+  "targets": ["native"]
+}

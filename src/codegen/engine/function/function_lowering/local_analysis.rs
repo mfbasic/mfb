@@ -4,23 +4,24 @@
 
 use super::*;
 
+/// A union's variants in tag order, through the one INCLUDES expansion
+/// (`ir::union_includes`, bug-1568) over the module's union rows — the project's
+/// and the merged packages' alike.
 pub(crate) fn expanded_nir_union_variants<'a>(
     module: &'a NirModule,
     union_name: &str,
 ) -> Vec<&'a crate::target::shared::nir::NirVariant> {
-    let Some(type_) = module
-        .types
-        .iter()
-        .find(|candidate| candidate.kind == "union" && candidate.name == union_name)
-    else {
-        return Vec::new();
-    };
-    let mut variants = Vec::new();
-    for include in &type_.includes {
-        variants.extend(expanded_nir_union_variants(module, include));
-    }
-    variants.extend(type_.variants.iter());
-    variants
+    crate::ir::union_includes::expand_union(&union_name.to_string(), &mut |name: &String| {
+        module
+            .types
+            .iter()
+            .find(|candidate| candidate.kind == "union" && candidate.name == *name)
+            .map(|type_| crate::ir::union_includes::UnionRow {
+                includes: type_.includes.clone(),
+                members: type_.variants.iter().collect(),
+            })
+    })
+    .members
 }
 
 /// Collect the names of every local whose address is taken (`LocalRef`) anywhere

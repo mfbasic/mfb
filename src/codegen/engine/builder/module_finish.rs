@@ -285,6 +285,28 @@ pub(crate) fn lower_relocation_gated_helpers(
             code_functions.push(lower());
         }
     }
+    // Per-File output buffering (plan-14-B): the shared `_mfb_rt_fs_file_drain`,
+    // emitted iff a lowered function calls it — fs.close (flush-on-close), the
+    // buffered writeAll/writeAllBytes overflow paths, fs.flush,
+    // fs.setBuffered(FALSE), every reader of the OS position and fs.seek (bug-1625:
+    // they settle pending output first), a member that reaches one of those as a
+    // companion (fs.readBytes -> readAllBytes), and a `thread::transfer` of a File
+    // (bug-1121, from user code). Gated on the relocations rather than on a list
+    // of members, so a new caller cannot leave it undefined.
+    let uses_file_drain = code_functions.iter().any(|function| {
+        function
+            .relocations
+            .iter()
+            .any(|relocation| relocation.to == FILE_DRAIN_SYMBOL)
+    });
+    if uses_file_drain {
+        code_functions.push(
+            crate::codegen::builtins::fs::gen_handle::lower_fs_file_drain(
+                platform_imports,
+                platform,
+            )?,
+        );
+    }
     // bug-1117: the one terminal-cell cluster function, called by `term::measureText`
     // (and the string padding built on it), the console grid writer and draws, and
     // every `--app` term surface. Emitted when some lowered function calls it.
