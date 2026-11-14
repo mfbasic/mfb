@@ -245,7 +245,7 @@ impl TypeEnv {
             // env directly and has the full merged type table. Only
             // `collect_source_diagnostics` opts into the leniency.
             imported_types_unknown: false,
-            checking_state_assign: Cell::new(false),
+            checking_state_assign: RefCell::new(None),
             loop_stack: RefCell::new(Vec::new()),
             sound_hash_selector: Cell::new(false),
             current_owners: RefCell::new(HashSet::new()),

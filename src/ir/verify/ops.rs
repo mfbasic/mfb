@@ -367,13 +367,31 @@ impl TypeEnv {
                     // The `WITH s.state { … }` target reads `s.state`; the arm below
                     // diagnoses a missing STATE for this statement precisely, so
                     // suppress the generic `.state`-read rule inside the value.
-                    self.checking_state_assign.set(true);
+                    self.checking_state_assign.replace(Some(resource.clone()));
                     self.check_value(value, locals);
-                    self.checking_state_assign.set(false);
+                    self.checking_state_assign.replace(None);
                     // `res.state = value` must match the declared `STATE T` type,
                     // carried in the local's type string (`File STATE T`); a
                     // resource declared without STATE has nothing to assign.
                     if let Some(t) = locals.get(resource) {
+                        // bug-1968: the first question is whether the target is a
+                        // resource at all. `x.state = v` replaces a RES binding's
+                        // STATE payload (§15); on a binding that holds data there
+                        // is no payload, and the store would write through the
+                        // value as if it were a handle. Only a host positively
+                        // known to be data is refused — the stance every other
+                        // STATE-host rule takes (`state_host_is_data`).
+                        if self.state_host_is_data(t) {
+                            self.emit(
+                                "TYPE_STATE_REQUIRES_RESOURCE",
+                                format!(
+                                    "`{}` holds `{}`, which is not a resource; only a `RES` binding has a STATE to assign.",
+                                    crate::internal_name::display_name(resource),
+                                    t.name()
+                                ),
+                            );
+                            continue;
+                        }
                         // The `STATE` clause rides inside the resource's nominal
                         // spelling, so it is read off the name.
                         let declared_state = t.state();

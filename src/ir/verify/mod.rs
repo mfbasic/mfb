@@ -913,11 +913,12 @@ struct TypeEnv {
     /// a type name absent from every table is treated as an unresolvable *import*
     /// rather than as a positively-known-bad type — see `is_defaultable` (bug-258).
     imported_types_unknown: bool,
-    /// Whether the value currently being checked is a state assignment's
-    /// right-hand side (`s.state = WITH s.state { … }`), whose `WITH` target reads
-    /// `s.state`. Suppresses the `.state`-read rule there so the assign path's more
-    /// precise diagnostic is the only one reported for the statement (plan-52-C).
-    checking_state_assign: Cell<bool>,
+    /// The target of the state assignment whose right-hand side is being checked
+    /// (`s.state = WITH s.state { … }`, whose `WITH` target reads `s.state`), or
+    /// `None` outside one. Suppresses the `.state`-read rules there so the assign
+    /// path's more precise diagnostic is the only one reported for the statement
+    /// (plan-52-C; bug-1968 for a target that is no resource).
+    checking_state_assign: RefCell<Option<String>>,
     /// The enclosing loops, innermost last: each kind with the loop's IR name
     /// (`Some` for `FOR`/`FOR EACH`, `None` for `DO`/`WHILE`). A bare EXIT/CONTINUE
     /// must name a kind present here; a named one must name a present loop.
