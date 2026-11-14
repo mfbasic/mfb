@@ -445,7 +445,7 @@ pub(crate) fn lower_tls_poll_openssl(
         // A positive timeout is one absolute deadline, taken now: a readable fd
         // that turns out to hold no application data resumes the wait for the
         // time that is left, never for the whole timeout again.
-        abi::compare_immediate(&v9, "0"),
+        abi::compare_immediate(v9, "0"),
         abi::branch_le(&no_deadline),
     ]);
     emit_monotonic_ms(
@@ -458,10 +458,10 @@ pub(crate) fn lower_tls_poll_openssl(
         &mut vregs,
     )?;
     instructions.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), TIMESPEC_OFFSET),
-        abi::load_u64(&v10, abi::stack_pointer(), TIMEOUT_OFFSET),
-        abi::add_registers(&v9, &v9, &v10),
-        abi::store_u64(&v9, abi::stack_pointer(), DEADLINE_OFFSET),
+        abi::load_u64(v9, abi::stack_pointer(), TIMESPEC_OFFSET),
+        abi::load_u64(v10, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::add_registers(v9, v9, v10),
+        abi::store_u64(v9, abi::stack_pointer(), DEADLINE_OFFSET),
         abi::label(&no_deadline),
     ]);
     // SSL_pending fast-path: buffered decrypted bytes => readable now (skip poll).
@@ -583,22 +583,22 @@ pub(crate) fn lower_tls_poll_openssl(
         abi::branch_lt(&probe_fail),
         // SSL_get_error reads the thread's error queue, which must be empty
         // before the I/O call it classifies.
-        abi::load_u64(&v9, abi::stack_pointer(), CLEARFN_OFFSET),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), CLEARFN_OFFSET),
+        abi::branch_link_register(v9),
         // r = SSL_peek(ssl, buf, 1)
         abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
         abi::add_immediate(abi::c_arg(1), abi::stack_pointer(), PEEKBUF_OFFSET),
         abi::move_immediate(abi::c_arg(2), "Integer", "1"),
-        abi::load_u64(&v9, abi::stack_pointer(), PEEKFN_OFFSET),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), PEEKFN_OFFSET),
+        abi::branch_link_register(v9),
         abi::sign_extend_word(abi::c_return(0), abi::c_return(0)),
         abi::compare_immediate(abi::c_return(0), "0"),
         abi::branch_gt(&peek_data),
         // r <= 0: keep its classification, e = SSL_get_error(ssl, r).
         abi::move_register(abi::c_arg(1), abi::c_return(0)),
         abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
-        abi::load_u64(&v9, abi::stack_pointer(), GETERRFN_OFFSET),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), GETERRFN_OFFSET),
+        abi::branch_link_register(v9),
         // A native call's result is in c_return(0): on x86-64 that is rax, not
         // the MFB return register (`.ai/arch-abi.md`).
         abi::sign_extend_word(abi::c_return(0), abi::c_return(0)),
@@ -629,21 +629,21 @@ pub(crate) fn lower_tls_poll_openssl(
         // application data and the wait goes on. Anything else (the peer's
         // close_notify, EOF, a protocol error) is terminal, and a read reports it
         // at once, so it is readiness.
-        abi::load_u64(&v9, abi::stack_pointer(), PEEKRET_OFFSET),
-        abi::compare_immediate(&v9, "2"),
+        abi::load_u64(v9, abi::stack_pointer(), PEEKRET_OFFSET),
+        abi::compare_immediate(v9, "2"),
         abi::branch_eq(&rearm),
-        abi::compare_immediate(&v9, "3"),
+        abi::compare_immediate(v9, "3"),
         abi::branch_ne(&ready),
         // rearm: a zero timeout was one look, and the look found nothing; an
         // omitted one waits again; a positive one waits for what is left.
         abi::label(&rearm),
-        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
-        abi::compare_immediate(&v9, "0"),
+        abi::load_u64(v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::compare_immediate(v9, "0"),
         abi::branch_eq(&not_ready),
         // resume (also EINTR's): only a positive timeout has a deadline to honour.
         abi::label(&resume),
-        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
-        abi::compare_immediate(&v9, "0"),
+        abi::load_u64(v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::compare_immediate(v9, "0"),
         abi::branch_le(&poll_retry),
     ]);
     emit_monotonic_ms(
@@ -657,12 +657,12 @@ pub(crate) fn lower_tls_poll_openssl(
     )?;
     instructions.extend([
         // left = deadline - now; nothing left => not ready.
-        abi::load_u64(&v9, abi::stack_pointer(), DEADLINE_OFFSET),
-        abi::load_u64(&v10, abi::stack_pointer(), TIMESPEC_OFFSET),
-        abi::subtract_registers(&v9, &v9, &v10),
-        abi::compare_immediate(&v9, "0"),
+        abi::load_u64(v9, abi::stack_pointer(), DEADLINE_OFFSET),
+        abi::load_u64(v10, abi::stack_pointer(), TIMESPEC_OFFSET),
+        abi::subtract_registers(v9, v9, v10),
+        abi::compare_immediate(v9, "0"),
         abi::branch_le(&not_ready),
-        abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::store_u64(v9, abi::stack_pointer(), TIMEOUT_OFFSET),
         abi::branch(&poll_retry),
         abi::label(&ready),
         abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
