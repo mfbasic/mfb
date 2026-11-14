@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-44)
+## Phases (bug-staging-45)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -126,6 +126,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   Gate green (artifact-gate all 0 diffs, test-accept 1848 passed, man 1146 passed, check-generated ok, clippy: no warning
   on an added line; 41 proven goldens: 30 byte-identity ncodesum for csv/fs/http/process/thread/tls on 5 targets,
   4 app-mouse-surface, 7 http-source `.ir`; main's compiler reproduces every old golden).
+* **Phase 26 (bug-staging-45, list fixed 2026-11-14):** HIGH in table order after phase 25 (1960 waits for its owner
+  ruling; SECURITY, 688 and 765 are not scheduled): 1515, 1968, 1650, 1606, 1747, 1748, 1608, 1609, 1611, 1560.
+  A: 1515, 1968, 1650, 1560 (handler hoist; STATE target check; AttributedString argument check; forward-read check).
+  B: 1747, 1748, 1606 (macOS/Linux TLS), 1608 + 1609 + 1611 (the one env-lock rule). Nothing else joins it.
+  Agent numbers: A 2040-2049, B 2050-2059.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
