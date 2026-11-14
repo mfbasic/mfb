@@ -183,7 +183,7 @@ pub(crate) fn lower_local_offset(
         // result (`rax`, `%retC`), not the aligned MFB result register — read
         // it from the C-return register (byte-identical `x0` on ARM/RISC-V).
         // It is kept in a vreg across the unlock, which clobbers the C return.
-        instructions.push(abi::move_register(&converted, abi::c_return(0)));
+        instructions.push(abi::move_register(converted, abi::c_return(0)));
         crate::codegen::builtins::os::emit_env_unlock(&mut EmitCtx {
             symbol: &symbol,
             platform_imports,
@@ -191,7 +191,7 @@ pub(crate) fn lower_local_offset(
             instructions: &mut instructions,
             relocations: &mut relocations,
         })?;
-        instructions.push(abi::compare_immediate(&converted, "0"));
+        instructions.push(abi::compare_immediate(converted, "0"));
         instructions.push(abi::branch_eq(&range_fail));
         instructions.push(abi::load_u64(
             RESULT_VALUE_REGISTER,
