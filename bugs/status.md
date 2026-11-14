@@ -461,6 +461,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2000   | LOW      | a field read off an imported `.mfp` record is never checked: no `TYPE_UNKNOWN_FIELD`, only a cascade (blocks 937) |
 | [ ]  | 2001   | LOW      | `WITH` on a value that is not a record has no rule of its own; as a builtin argument it reaches native lowering (blocks 937) |
 | [ ]  | 2002   | LOW      | `money::toRate`, `os::getConfigOr` and `process::poll` mismatches say "expected supported overload" (registry table; bug-1391 fixed `error`) |
+| [ ]  | 2040   | LOW      | a package call rejected with `TYPE_CALL_ARGUMENT_MISMATCH` also reports `TYPE_UNKNOWN_VALUE` at the `LET`/`RETURN` receiving it (even an explicitly typed `LET`): one mistake, two errors per line |
 
 ## Codegen internals
 
