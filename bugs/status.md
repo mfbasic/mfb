@@ -133,6 +133,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   the connection; Linux poll waits for application data), 1608 + 1609 + 1611 (the one env-lock rule).
   Nothing else joins it.
   Agent numbers: A 2040-2049, B 2050-2059.
+  All ten fixed and on main (gate: artifact-gate all 0 diffs, test-accept 1857 passed, man 1146 passed, check-generated
+  ok, clippy: no warning on an added line; 19 proven goldens: tls/http macOS and Linux, process, datetime, fs Linux;
+  main's compiler reproduces every old golden). bug-1580's repro now passes (its doc says so; still open). Linux halves
+  proven by the agents on Docker and one box each (2224/2226), not re-run by the coordinator. Windows halves unmeasured.
+  Filed: 2040, 2050, 2051. bug-1650 corrected one test line (the bare `Json` assertion), with proof in its doc.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
