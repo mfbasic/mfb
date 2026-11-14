@@ -130,7 +130,6 @@ pub(super) fn emit_read_whole_file(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 /// Import one PEM item (a certificate or a private key) from the bytes at
 /// `sp + buf_off`/`len_off` via `CFDataCreate` + `SecItemImport`, leaving the
 /// first imported item at `sp + ref_off`.
