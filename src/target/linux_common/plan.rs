@@ -889,8 +889,12 @@ impl LinuxPlan<'_> {
                 }
                 if call == "tls.poll" {
                     // plan-76-B: SSL_pending fast-path (dlsym, above) + poll(fd) for
-                    // the raw-readable fallback and its EINTR retry.
-                    imports.push(self.libc_import("poll", required_by));
+                    // the raw-readable fallback and its EINTR retry. bug-1606: a
+                    // readable fd is probed with one non-blocking SSL_peek (fcntl),
+                    // and a positive timeout resumes against a clock_gettime deadline.
+                    for base in ["poll", "fcntl", "clock_gettime"] {
+                        imports.push(self.libc_import(base, required_by));
+                    }
                 }
                 imports
             }

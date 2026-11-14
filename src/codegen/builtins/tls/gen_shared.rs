@@ -159,6 +159,17 @@ pub(crate) const TLS_SERVER_SYMBOLS: &[&str] = &[
     "SSL_accept",
 ];
 
+/// bug-1606: the probe `tls::poll` gives a readable descriptor before reporting
+/// it (`SSL_peek` of one byte with the fd non-blocking; `ERR_clear_error` first,
+/// so `SSL_get_error` classifies only that call). Their name strings are emitted
+/// only when the module emits the scalar poll helper (the list form calls it),
+/// so a program without a poll keeps its exact data section.
+pub(crate) const TLS_POLL_SYMBOLS: &[&str] = &["SSL_peek", "ERR_clear_error"];
+
+/// The scalar `tls::poll` helper: what the list form calls per element, and what
+/// gates [`TLS_POLL_SYMBOLS`].
+pub(crate) const TLS_POLL_SCALAR_SYMBOL: &str = "_mfb_rt_tls_tls_poll";
+
 fn lib_data_symbol(index: usize) -> String {
     format!("_mfb_tls_lib_{index}")
 }
@@ -170,8 +181,9 @@ pub(crate) fn sym_data_symbol(name: &str) -> String {
 /// Read-only C-string data objects (library sonames + symbol names) referenced
 /// by the TLS helpers. Emitted once when a module uses any `tls` call; the
 /// server-only symbol names are appended only when a server helper
-/// (`tls.listen`/`tls.accept`/`tls.closeListener`) is in the plan.
-pub(crate) fn tls_cstring_data_objects(server: bool) -> Vec<CodeDataObject> {
+/// (`tls.listen`/`tls.accept`/`tls.closeListener`) is in the plan, and the poll
+/// probe's only when the scalar poll helper is.
+pub(crate) fn tls_cstring_data_objects(server: bool, poll: bool) -> Vec<CodeDataObject> {
     let mut objects = Vec::new();
     for (index, name) in TLS_LIB_NAMES.iter().enumerate() {
         objects.push(CodeDataObject {
@@ -183,11 +195,12 @@ pub(crate) fn tls_cstring_data_objects(server: bool) -> Vec<CodeDataObject> {
             value: hex_encode_cstring(name),
         });
     }
-    let symbols: Box<dyn Iterator<Item = &&str>> = if server {
-        Box::new(TLS_SYMBOLS.iter().chain(TLS_SERVER_SYMBOLS.iter()))
-    } else {
-        Box::new(TLS_SYMBOLS.iter())
-    };
+    let server_symbols: &[&str] = if server { TLS_SERVER_SYMBOLS } else { &[] };
+    let poll_symbols: &[&str] = if poll { TLS_POLL_SYMBOLS } else { &[] };
+    let symbols = TLS_SYMBOLS
+        .iter()
+        .chain(server_symbols.iter())
+        .chain(poll_symbols.iter());
     for name in symbols {
         objects.push(CodeDataObject {
             symbol: sym_data_symbol(name),
@@ -860,7 +873,7 @@ pub(crate) fn lower_tls_poll_list_helper(
     const ROUNDS_OFF: usize = 40;
     const INFINITE_OFF: usize = 48; // 1 = block until ready (omitted timeout)
     const SLICE_MS: &str = "20";
-    const SCALAR: &str = "_mfb_rt_tls_tls_poll";
+    const SCALAR: &str = TLS_POLL_SCALAR_SYMBOL;
 
     let invalid = format!("{symbol}_invalid");
     let timeout_lbl = format!("{symbol}_timeout");

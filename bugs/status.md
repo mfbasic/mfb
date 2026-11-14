@@ -244,7 +244,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1606   | HIGH     | on Linux (OpenSSL) `tls::poll` reports an idle TLS 1.3 socket readable once the server's NewSessionTicket arrives, and the read that follows blocks; the committed fixture `tls-poll-list-rt` hangs on all 5 Linux flavors |
 | [ ]  | 1747   | HIGH     | on macOS `tls::listen`/`http::serverSSL` segfault (SIGSEGV in `CFRetain`, exit 139) when `certPath` is a PEM holding a private key (swapped cert/key arguments); Linux raises ErrTlsFailed as documented |
 | [ ]  | 1749   | MED      | on Linux `tls::poll` never reports readiness after the peer's `close_notify` while TCP stays open (`poll(sock, 1000)` waits and returns FALSE) although the next `tls::read` raises ErrConnectionClosed at once |
 | [ ]  | 1760   | MED      | macOS `crypto::sign` accepts a NIST private key of another curve's length (P384/P521 given a P256 key, …) and signs with the requested curve's digest, so the signature verifies under no key; d = 0 or d ≥ n raises ErrUnknown, not ErrInvalidArgument |

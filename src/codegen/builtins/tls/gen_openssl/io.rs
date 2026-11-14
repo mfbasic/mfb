@@ -1,6 +1,7 @@
 //! plan-176-T: the OpenSSL `tls::read`, `tls::poll` and `tls::write` lowerings. The shared
 //! imports live in `builtins/tls/gen_openssl/mod.rs`.
 
+use super::accept::emit_monotonic_ms;
 use super::*;
 use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 
@@ -374,13 +375,24 @@ pub(crate) fn lower_tls_poll_openssl(
     let mut vregs = Vregs::new();
     let v9 = vregs.next();
     let v10 = vregs.next();
-    const FRAME_SIZE: usize = 64;
+    const FRAME_SIZE: usize = 128;
     const TIMEOUT_OFFSET: usize = 8;
     const SSL_OFFSET: usize = 16;
     const FD_OFFSET: usize = 24;
     const HANDLE_OFFSET: usize = 32;
     const FNPTR_OFFSET: usize = 40;
     const POLLFD_OFFSET: usize = 48; // pollfd { fd; events; revents }
+
+    // bug-1606: a readable fd is asked of OpenSSL before it is reported, so the
+    // wait needs a deadline it can resume against, and the probe its own slots.
+    const DEADLINE_OFFSET: usize = 56; // monotonic ms the positive timeout ends at
+    const TIMESPEC_OFFSET: usize = 64; // 64..80: clock_gettime scratch
+    const FLAGS_OFFSET: usize = 80; // the fd's F_GETFL flags, restored after the probe
+    const PEEKFN_OFFSET: usize = 88;
+    const GETERRFN_OFFSET: usize = 96;
+    const CLEARFN_OFFSET: usize = 104;
+    const PEEKBUF_OFFSET: usize = 112; // SSL_peek's one-byte buffer
+    const PEEKRET_OFFSET: usize = 120; // the probe's SSL_get_error (0 = data)
 
     let closed = format!("{symbol}_closed");
     let closed_moved = format!("{symbol}_closed_moved");
@@ -392,6 +404,12 @@ pub(crate) fn lower_tls_poll_openssl(
     let not_ready = format!("{symbol}_not_ready");
     let poll_retry = format!("{symbol}_poll_retry");
     let poll_fail = format!("{symbol}_poll_fail");
+    let no_deadline = format!("{symbol}_no_deadline");
+    let peek_data = format!("{symbol}_peek_data");
+    let probe_restored = format!("{symbol}_probe_restored");
+    let rearm = format!("{symbol}_rearm");
+    let resume = format!("{symbol}_resume");
+    let probe_fail = format!("{symbol}_probe_fail");
     let done = format!("{symbol}_done");
 
     let mut instructions: Vec<CodeInstruction> = Vec::new();
@@ -424,6 +442,27 @@ pub(crate) fn lower_tls_poll_openssl(
         abi::bitwise_not(&v9, abi::ZERO),
         abi::label(&timeout_ok),
         abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        // A positive timeout is one absolute deadline, taken now: a readable fd
+        // that turns out to hold no application data resumes the wait for the
+        // time that is left, never for the whole timeout again.
+        abi::compare_immediate(&v9, "0"),
+        abi::branch_le(&no_deadline),
+    ]);
+    emit_monotonic_ms(
+        platform,
+        symbol,
+        platform_imports,
+        &mut instructions,
+        &mut relocations,
+        TIMESPEC_OFFSET,
+        &mut vregs,
+    )?;
+    instructions.extend([
+        abi::load_u64(&v9, abi::stack_pointer(), TIMESPEC_OFFSET),
+        abi::load_u64(&v10, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::add_registers(&v9, &v9, &v10),
+        abi::store_u64(&v9, abi::stack_pointer(), DEADLINE_OFFSET),
+        abi::label(&no_deadline),
     ]);
     // SSL_pending fast-path: buffered decrypted bytes => readable now (skip poll).
     emit_dlopen_libssl(
@@ -450,6 +489,27 @@ pub(crate) fn lower_tls_poll_openssl(
         FNPTR_OFFSET,
         &load_fail,
     )?;
+    // bug-1606: the probe a readable fd gets. `ERR_clear_error` is libcrypto's;
+    // a dlsym through the libssl handle searches its dependencies too.
+    for (name, slot) in [
+        ("SSL_peek", PEEKFN_OFFSET),
+        ("SSL_get_error", GETERRFN_OFFSET),
+        ("ERR_clear_error", CLEARFN_OFFSET),
+    ] {
+        emit_dlsym(
+            &mut EmitCtx {
+                symbol,
+                platform_imports,
+                platform,
+                instructions: &mut instructions,
+                relocations: &mut relocations,
+            },
+            HANDLE_OFFSET,
+            name,
+            slot,
+            &load_fail,
+        )?;
+    }
     instructions.extend([
         abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
         abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
@@ -485,6 +545,125 @@ pub(crate) fn lower_tls_poll_openssl(
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_lt(&poll_fail),
         abi::branch_eq(&not_ready),
+        // bug-1606: a readable fd is not yet a readable socket. Under TLS 1.3 the
+        // peer sends records that carry no application data (NewSessionTicket,
+        // KeyUpdate), and a read that finds only those blocks. So OpenSSL takes the
+        // records first, without blocking: the fd goes non-blocking for one
+        // `SSL_peek` of one byte (which consumes no application data), then back.
+        // flags = fcntl(fd, F_GETFL, 0)
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), FD_OFFSET),
+        abi::move_immediate(abi::c_arg(1), "Integer", "3"),
+        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
+    ]);
+    platform.emit_variadic_external_call(
+        "fcntl",
+        symbol,
+        platform_imports,
+        &mut instructions,
+        &mut relocations,
+    )?;
+    instructions.extend([
+        abi::sign_extend_word(abi::return_register(), abi::return_register()),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_lt(&probe_fail),
+        abi::store_u64(abi::return_register(), abi::stack_pointer(), FLAGS_OFFSET),
+    ]);
+    platform.emit_set_nonblocking(
+        FD_OFFSET,
+        FLAGS_OFFSET,
+        vregs.next().into(),
+        symbol,
+        platform_imports,
+        &mut instructions,
+        &mut relocations,
+    )?;
+    instructions.extend([
+        abi::sign_extend_word(abi::return_register(), abi::return_register()),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_lt(&probe_fail),
+        // SSL_get_error reads the thread's error queue, which must be empty
+        // before the I/O call it classifies.
+        abi::load_u64(&v9, abi::stack_pointer(), CLEARFN_OFFSET),
+        abi::branch_link_register(&v9),
+        // r = SSL_peek(ssl, buf, 1)
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
+        abi::add_immediate(abi::c_arg(1), abi::stack_pointer(), PEEKBUF_OFFSET),
+        abi::move_immediate(abi::c_arg(2), "Integer", "1"),
+        abi::load_u64(&v9, abi::stack_pointer(), PEEKFN_OFFSET),
+        abi::branch_link_register(&v9),
+        abi::sign_extend_word(abi::c_return(0), abi::c_return(0)),
+        abi::compare_immediate(abi::c_return(0), "0"),
+        abi::branch_gt(&peek_data),
+        // r <= 0: keep its classification, e = SSL_get_error(ssl, r).
+        abi::move_register(abi::c_arg(1), abi::c_return(0)),
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
+        abi::load_u64(&v9, abi::stack_pointer(), GETERRFN_OFFSET),
+        abi::branch_link_register(&v9),
+        // A native call's result is in c_return(0): on x86-64 that is rax, not
+        // the MFB return register (`.ai/arch-abi.md`).
+        abi::sign_extend_word(abi::c_return(0), abi::c_return(0)),
+        abi::store_u64(abi::c_return(0), abi::stack_pointer(), PEEKRET_OFFSET),
+        abi::branch(&probe_restored),
+        // r > 0: application data — SSL_ERROR_NONE (0).
+        abi::label(&peek_data),
+        abi::store_u64(abi::ZERO, abi::stack_pointer(), PEEKRET_OFFSET),
+        abi::label(&probe_restored),
+        // fcntl(fd, F_SETFL, flags): the socket's blocking mode, as it was.
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), FD_OFFSET),
+        abi::move_immediate(abi::c_arg(1), "Integer", "4"),
+        abi::load_u64(abi::c_arg(2), abi::stack_pointer(), FLAGS_OFFSET),
+    ]);
+    platform.emit_variadic_external_call(
+        "fcntl",
+        symbol,
+        platform_imports,
+        &mut instructions,
+        &mut relocations,
+    )?;
+    instructions.extend([
+        abi::sign_extend_word(abi::return_register(), abi::return_register()),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_lt(&probe_fail),
+        // The probe's SSL error: NONE (0) is application data, decrypted and
+        // waiting. WANT_READ (2) / WANT_WRITE (3) mean the records were not
+        // application data and the wait goes on. Anything else (the peer's
+        // close_notify, EOF, a protocol error) is terminal, and a read reports it
+        // at once, so it is readiness.
+        abi::load_u64(&v9, abi::stack_pointer(), PEEKRET_OFFSET),
+        abi::compare_immediate(&v9, "2"),
+        abi::branch_eq(&rearm),
+        abi::compare_immediate(&v9, "3"),
+        abi::branch_ne(&ready),
+        // rearm: a zero timeout was one look, and the look found nothing; an
+        // omitted one waits again; a positive one waits for what is left.
+        abi::label(&rearm),
+        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::compare_immediate(&v9, "0"),
+        abi::branch_eq(&not_ready),
+        // resume (also EINTR's): only a positive timeout has a deadline to honour.
+        abi::label(&resume),
+        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::compare_immediate(&v9, "0"),
+        abi::branch_le(&poll_retry),
+    ]);
+    emit_monotonic_ms(
+        platform,
+        symbol,
+        platform_imports,
+        &mut instructions,
+        &mut relocations,
+        TIMESPEC_OFFSET,
+        &mut vregs,
+    )?;
+    instructions.extend([
+        // left = deadline - now; nothing left => not ready.
+        abi::load_u64(&v9, abi::stack_pointer(), DEADLINE_OFFSET),
+        abi::load_u64(&v10, abi::stack_pointer(), TIMESPEC_OFFSET),
+        abi::subtract_registers(&v9, &v9, &v10),
+        abi::compare_immediate(&v9, "0"),
+        abi::branch_le(&not_ready),
+        abi::store_u64(&v9, abi::stack_pointer(), TIMEOUT_OFFSET),
+        abi::branch(&poll_retry),
         abi::label(&ready),
         abi::move_immediate(RESULT_VALUE_REGISTER, "Boolean", "1"),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
@@ -506,8 +685,17 @@ pub(crate) fn lower_tls_poll_openssl(
     )?;
     instructions.extend([
         abi::compare_immediate(&v9, "4"), // EINTR
-        abi::branch_eq(&poll_retry),
+        abi::branch_eq(&resume),
     ]);
+    emit_fail(
+        symbol,
+        "ErrResourceClosed",
+        &mut instructions,
+        &mut relocations,
+        &done,
+    );
+    // The fd's flags could not be read or put back: the readiness probe failed.
+    instructions.push(abi::label(&probe_fail));
     emit_fail(
         symbol,
         "ErrResourceClosed",
