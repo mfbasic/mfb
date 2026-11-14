@@ -1,0 +1,95 @@
+' bug-1748: a TLS listener never leaves an inbound connection open and silent.
+' A burst of 40 connections reaches a listener that is not accepting. Each one
+' is either held for `tls::accept` or closed, so the peer sees it closed: on
+' macOS the listener holds a fixed number and closes the rest, on Linux the
+' kernel's 128-entry backlog holds all 40. Before the fix macOS kept the excess
+' connections ESTABLISHED and unreachable, so the client waited forever and the
+' count below came out short.
+'
+' The clients are raw TCP connections that never send a ClientHello: they make
+' the whole burst open at once from one thread, and each held one fails its
+' handshake at once when the server finally takes it (its client has closed).
+' The identity is minted at run time, as in `tls-poll-list-rt`.
+IMPORT io
+IMPORT tls
+IMPORT tcp
+IMPORT net
+IMPORT errorCode
+IMPORT fs
+IMPORT os
+IMPORT process
+IMPORT thread
+
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlsacceptmany_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Take every held connection. Each one's client has closed without a
+' handshake, so `tls::accept` reaches it and raises; only an empty queue
+' leaves the wait to expire.
+FUNC countReached(server AS tls::Listener, n AS Integer) AS Integer
+  RES conn = tls::accept(server, 3000)
+  RETURN countReached(server, n + 1)
+  TRAP(e)
+    IF e.code = errorCode::ErrTimeout THEN
+      RETURN n
+    END IF
+    RETURN countReached(server, n + 1)
+  END TRAP
+END FUNC
+
+' The listener: report the port, accept nothing until the burst is over, then
+' count the connections it held.
+ISOLATED FUNC serve(w AS ThreadWorker OF Integer TO Integer, dir AS String) AS Integer
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  LET go AS Integer = thread::receive(w)
+  RETURN countReached(server, 0)
+  TRAP(e)
+    RETURN -1
+  END TRAP
+END FUNC
+
+' TRUE when the listener closed this connection: it is readable and the read
+' finds the end of the stream.
+FUNC peerClosed(sock AS tcp::Socket) AS Boolean
+  IF tcp::poll(sock, 0) = FALSE THEN
+    RETURN FALSE
+  END IF
+  LET bytes AS List OF Byte = tcp::read(sock, 16)
+  RETURN FALSE
+  TRAP(e)
+    RETURN TRUE
+  END TRAP
+END FUNC
+
+' Open `left` connections, all at once (each frame holds one), then count how
+' many of them the listener closed. Each closes as its frame returns.
+FUNC burst(port AS Integer, left AS Integer) AS Integer
+  IF left = 0 THEN
+    os::sleep(1000)
+    RETURN 0
+  END IF
+  RES sock = tcp::connect("127.0.0.1", port, 5000)
+  LET closedLater AS Integer = burst(port, left - 1)
+  IF peerClosed(sock) THEN
+    RETURN closedLater + 1
+  END IF
+  RETURN closedLater
+END FUNC
+
+FUNC main AS Integer
+  RES peer AS Thread OF Integer TO Integer = thread::start(serve, identity())
+  LET port AS Integer = thread::receive(peer)
+  LET closed AS Integer = burst(port, 40)
+  thread::send(peer, 1)
+  LET reached AS Integer = thread::waitFor(peer)
+  io::print("accounted=" & toString(closed + reached))
+  RETURN 0
+END FUNC

@@ -87,8 +87,9 @@ not set is a no-op, not an error, so the call is idempotent. After it returns,
 It maps to the host `unsetenv(name)`.
 
 `os::unsetEnv` changes process-global state. It takes turns with the other `os`
-environment calls, so a read in another `thread::` worker sees the variable
-either before or after the change."#;
+environment calls, with a `process::spawn` that is given an environment, with
+the `datetime` local-time conversions, and with `fs::tempDirectory`, so a read in
+another `thread::` worker sees the variable either before or after the change."#;
 const EX: &str = r#"Remove a variable and confirm it is gone:
 
 ```

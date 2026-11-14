@@ -1,0 +1,117 @@
+{
+  "project": "fs_temp_directory_with_setenv_churn_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 11 },
+    { "module": "os", "line": 12 },
+    { "module": "fs", "line": 13 },
+    { "module": "strings", "line": 14 },
+    { "module": "thread", "line": 15 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "reader",
+      "line": 17,
+      "params": [
+      { "name": "t", "type": "ThreadWorker OF Nothing TO Integer", "default": null, "line": 17 },
+      { "name": "base", "type": "String", "default": null, "line": 17 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "/tmp/" }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "a" }, { "kind": "number", "value": "200" }] } }, "line": 18 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "/tmp/" }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "b" }, { "kind": "number", "value": "200" }] } }, "line": 19 },
+      { "kind": "binding", "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 20 },
+      { "kind": "binding", "mutable": true, "name": "bad", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 21 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "300000" } },
+        "line": 22,
+        "body": [
+        { "kind": "binding", "mutable": false, "name": "dir", "type": "String", "value": { "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, "line": 23 },
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": "AND", "left": { "kind": "binary", "operator": "AND", "left": { "kind": "binary", "operator": "<>", "left": { "kind": "identifier", "value": "dir" }, "right": { "kind": "identifier", "value": "a" } }, "right": { "kind": "binary", "operator": "<>", "left": { "kind": "identifier", "value": "dir" }, "right": { "kind": "identifier", "value": "b" } } }, "right": { "kind": "binary", "operator": "<>", "left": { "kind": "identifier", "value": "dir" }, "right": { "kind": "identifier", "value": "base" } } },
+          "line": 24,
+          "then": [
+          { "kind": "assignment", "name": "bad", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "bad" }, "right": { "kind": "number", "value": "1" } }, "line": 25 }
+          ],
+          "else": [
+          ]
+        },
+        { "kind": "assignment", "name": "i", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }, "line": 27 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "bad" }, "line": 29 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": true,
+      "name": "churn",
+      "line": 32,
+      "params": [
+      { "name": "t", "type": "ThreadWorker OF Nothing TO Integer", "default": null, "line": 32 },
+      { "name": "n", "type": "Integer", "default": null, "line": 32 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "/tmp/" }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "a" }, { "kind": "number", "value": "200" }] } }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "/tmp/" }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "b" }, { "kind": "number", "value": "200" }] } }, "line": 34 },
+      { "kind": "binding", "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 35 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "identifier", "value": "n" } },
+        "line": 36,
+        "body": [
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": "=", "left": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "2" } }, "right": { "kind": "number", "value": "0" } },
+          "line": 37,
+          "then": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TMPDIR" }, { "kind": "identifier", "value": "a" }] }, "line": 38 }
+          ],
+          "else": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TMPDIR" }, { "kind": "identifier", "value": "b" }] }, "line": 40 }
+          ]
+        },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "CHURN_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "500" } }] } }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "value-" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "i" }] } }] }, "line": 42 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "os.unsetEnv", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "CHURN_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "250" } }, "right": { "kind": "number", "value": "500" } }] } }] }, "line": 43 },
+        { "kind": "assignment", "name": "i", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }, "line": 44 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "i" }, "line": 46 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 49,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TMPDIR" }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "/tmp/" }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "a" }, { "kind": "number", "value": "200" }] } }] }, "line": 50 },
+      { "kind": "binding", "mutable": false, "name": "base", "type": "String", "value": { "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, "line": 51 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "r1", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "reader" }, { "kind": "identifier", "value": "base" }] }, "line": 52 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "r2", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "reader" }, { "kind": "identifier", "value": "base" }] }, "line": 53 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "c", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "churn" }, { "kind": "number", "value": "200000" }] }, "line": 54 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "d", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "churn" }, { "kind": "number", "value": "200000" }] }, "line": 55 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "r1bad=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "r1" }] }] } }, "right": { "kind": "string", "value": " r2bad=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "r2" }] }] } }] }, "line": 56 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "c=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "c" }] }] } }, "right": { "kind": "string", "value": " d=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "d" }] }] } }] }, "line": 57 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 58 }
+      ]
+    }
+    ]
+  }
+  ]
+}

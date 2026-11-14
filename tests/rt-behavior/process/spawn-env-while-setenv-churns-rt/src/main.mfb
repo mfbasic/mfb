@@ -1,0 +1,65 @@
+' bug-1608: the four-argument `process::spawn` builds the child's environment in
+' the parent, under the runtime env lock, and the fork child only installs it and
+' execs. It used to apply the map in the fork child with `setenv`/`unsetenv`:
+' with another thread inside `os::setEnv` at the fork, glibc's child waited
+' forever on an environment lock no thread in it owned (the spawn hung), and
+' musl's child walked a half-rewritten `environ` and died of a fault signal.
+'
+' First the merge contract the parent-side build keeps: a map entry replaces the
+' inherited variable of the same name (one entry, the map's value), a map PATH is
+' the one the program is looked up on, and a replace with no PATH falls back to
+' the system's default search path. Then two workers spawn with a map while two
+' others churn the environment; every child must exit 0 and every worker finish.
+IMPORT process
+IMPORT io
+IMPORT os
+IMPORT thread
+IMPORT errorCode
+
+FUNC spawnFails(args AS List OF String, env AS Map OF String TO String) AS Boolean
+  RES p = process::spawn(args, "", env, FALSE)
+  LET rc AS Integer = process::waitFor(p)
+  RETURN FALSE
+  TRAP(e)
+    RETURN e.code = errorCode::ErrSpawnFailed
+  END TRAP
+END FUNC
+
+ISOLATED FUNC spawner(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  MUT ok AS Integer = 0
+  WHILE i < n
+    RES p = process::spawn(["true"], "", Map OF String TO String { "A" := "1", "B" := "2" }, FALSE)
+    IF process::waitFor(p) = 0 THEN
+      ok = ok + 1
+    END IF
+    i = i + 1
+  END WHILE
+  RETURN ok
+END FUNC
+
+ISOLATED FUNC churn(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  WHILE i < n
+    os::setEnv("CHURN_" & toString(i MOD 50), "value-" & toString(i))
+    os::unsetEnv("CHURN_" & toString((i + 25) MOD 50))
+    i = i + 1
+  END WHILE
+  RETURN i
+END FUNC
+
+FUNC main AS Integer
+  os::setEnv("MFB_SPAWN_INHERITED", "inherited")
+  RES merged = process::spawn(["/bin/sh", "-c", "[ $(env | grep -c ^MFB_SPAWN_INHERITED=) = 1 ] && [ $MFB_SPAWN_INHERITED = mapped ]"], "", Map OF String TO String { "MFB_SPAWN_INHERITED" := "mapped" }, FALSE)
+  io::print("replacedInPlace=" & toString(process::waitFor(merged) = 0))
+  io::print("mapPathSearched=" & toString(spawnFails(["sh", "-c", "exit 0"], Map OF String TO String { "PATH" := "/nonexistent" })))
+  RES bare = process::spawn(["sh", "-c", "[ -z $MFB_SPAWN_INHERITED ]"], "", Map OF String TO String { "ONLY" := "1" }, TRUE)
+  io::print("replaceDefaultPath=" & toString(process::waitFor(bare) = 0))
+
+  RES a AS Thread OF Nothing TO Integer = thread::start(spawner, 300)
+  RES b AS Thread OF Nothing TO Integer = thread::start(spawner, 300)
+  RES c AS Thread OF Nothing TO Integer = thread::start(churn, 200000)
+  RES d AS Thread OF Nothing TO Integer = thread::start(churn, 200000)
+  io::print("a=" & toString(thread::waitFor(a)) & " b=" & toString(thread::waitFor(b)) & " c=" & toString(thread::waitFor(c)) & " d=" & toString(thread::waitFor(d)))
+  RETURN 0
+END FUNC

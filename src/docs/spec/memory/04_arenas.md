@@ -252,8 +252,10 @@ none of them in the arena state:
 - **Turning accounting off.** Storing 0 into the limit stops all charging and
   refunding. `_mfb_shutdown` does it first (so a signal handler never waits on a lock
   its own thread holds), and the POSIX `process::spawn`/`process::shell` fork child
-  does it before it allocates (so it never waits on a lock another parent thread
-  held at `fork()`; the child's copy of that lock would stay locked forever).
+  does it first (so nothing it runs can wait on a lock another parent thread held
+  at `fork()`; the child's copy of that lock would stay locked forever). The
+  child makes no arena allocation since bug-1608: its argv, working directory and
+  environment are all built in the parent.
   [[src/codegen/runtime/arena_cap/accounting.rs:emit_disable_accounting]]
 - **Not counted:** the `--debug` perf region and the `--debug` arena registry,
   which map memory through their own platform hook, and every mapping that is not

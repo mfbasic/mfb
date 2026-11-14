@@ -2,6 +2,7 @@
 //! helpers live in `builtins/process/gen_unix/mod.rs`.
 
 use super::*;
+use crate::codegen::builtins::os::{emit_env_lock, emit_env_unlock};
 
 // ---------------------------------------------------------------------------
 // process.spawn — argv-only. Builds a NUL-terminated C `argv` from a
@@ -36,9 +37,8 @@ pub(crate) const SPAWN_LOCAL: usize = 64;
 
 /// Copy `len` bytes from `src` into a freshly arena-allocated NUL-terminated C
 /// string (allocated `len + 1`), returning it in `mfb_return(1)`. Leaves the
-/// result also in the `out` vreg. Runs in the fork child, so the allocation is
-/// never freed (the child execs or _exits). `cnt`/`byte`/`sp`/`dp` are scratch
-/// vregs. `src`/`len` must survive `emit_alloc` (vregs spill).
+/// result also in the `out` vreg. `cnt`/`byte`/`sp`/`dp` are scratch vregs.
+/// `src`/`len` must survive `emit_alloc` (vregs spill).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_copy_to_cstring(
     symbol: &str,
@@ -88,251 +88,403 @@ pub(crate) fn emit_copy_to_cstring(
     ]);
 }
 
-/// Apply an environment `Map OF String TO String` in the fork child before
-/// `execvp`. When `envreplace` is nonzero, first clear the inherited environment
-/// (portably: `unsetenv` each current `environ` entry's name — `unsetenv` exists
-/// on macOS and Linux, unlike `clearenv`). Then `setenv(name, value, 1)` for each
-/// USED map entry. All C strings are arena-allocated and never freed (the child
-/// execs immediately).
+/// bug-1608: build the child's environment block IN THE PARENT, before the fork,
+/// so the fork child makes no libc environment call at all (`setenv`/`unsetenv`
+/// are not async-signal-safe after a fork in a threaded program: glibc's child
+/// waits forever on an `envlock` a thread that does not exist in it held, and
+/// musl's walks an `environ` another thread was rewriting).
 ///
-/// The clear walks `environ` by INDEX (bug-500). The kernel does not validate
-/// `envp`, so a launcher can hand the process an entry `unsetenv` cannot remove:
-/// one with no `=` at all (the "name" is the whole string and matches nothing)
-/// or one with a leading `=` (`unsetenv("")` fails `EINVAL`). Restarting from
-/// `environ[0]` after every call would spin forever on such an entry — and, since
-/// the fork child never frees, arena-allocate a name buffer per spin. Instead an
-/// entry with nothing to unset is stepped over, and after `unsetenv` the index
-/// only stays put when `environ[idx]` actually changed; every iteration therefore
-/// either removes an entry or advances, so the loop (and the total name-buffer
-/// allocation) is bounded by the length of `environ`.
+/// The block is one arena allocation: a NULL-terminated `char *[]`, then the
+/// strings it points at, then one mark byte per map slot. With `envreplace` zero
+/// it is the inherited environment with each map entry merged over it: an
+/// inherited `NAME=...` whose name a map key matches is replaced IN PLACE by that
+/// entry (as `setenv` would), any later inherited duplicate of it is dropped, and
+/// the map entries no inherited one named follow in map order. With `envreplace`
+/// nonzero it is exactly the map. A key or value is its bytes up to the first
+/// NUL, the C string `setenv` saw; a key that is empty as a C string is the one
+/// `setenv` refused (`EINVAL`), and still fails the spawn (`invalid`, before
+/// anything is allocated).
+///
+/// The inherited half reads `environ`, so the walk and the copy run under the
+/// runtime env lock — the one `os::setEnv`/`os::unsetEnv` hold — and the copies
+/// are the block's own, so nothing in it points into an `environ` a later
+/// `os::setEnv` may free. Returns the block and its byte size (for the free).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn emit_child_apply_env(
+pub(crate) fn emit_parent_build_envp(
     symbol: &str,
     v: &mut Vregs,
     map: impl Into<Reg>,
     envreplace: impl Into<Reg>,
+    invalid: &str,
     alloc_fail: &str,
-    // bug-1621: where a failing `setenv` goes — the child's setup-failure report
-    // (errno down the self-pipe, ErrSpawnFailed in the parent).
-    setup_fail: &str,
     platform: &dyn CodegenPlatform,
     platform_imports: &HashMap<String, String>,
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
-) -> Result<(), String> {
+) -> Result<(Reg, Reg), String> {
     let (map, envreplace): (Reg, Reg) = (map.into(), envreplace.into());
     let map0 = v.next();
-    let ep = v.next();
-    let estr = v.next();
-    let nlen = v.next();
-    let sp = v.next();
-    let dp = v.next();
-    let cnt = v.next();
-    let byte = v.next();
-    let namebuf = v.next();
+    let rep = v.next();
     let cap = v.next();
+    let dbase = v.next();
+    let nptr = v.next();
+    let nbytes = v.next();
     let i = v.next();
     let entry = v.next();
-    let dbase = v.next();
     let off = v.next();
+    let byte = v.next();
+    let kp = v.next();
     let klen = v.next();
+    let vp = v.next();
     let vlen = v.next();
-    let keyc = v.next();
-    let valc = v.next();
-    let flags = v.next();
+    let ep = v.next();
     let idx = v.next();
-    let epi = v.next();
-    let cur = v.next();
+    let estr = v.next();
+    let sp = v.next();
+    let blk = v.next();
+    let size = v.next();
+    let arr = v.next();
+    let strp = v.next();
+    let marks = v.next();
+    let j = v.next();
+    let t = v.next();
+    let kb = v.next();
+    let found = v.next();
+    let l = |name: &str| format!("{symbol}_envp_{name}");
 
-    // Preserve the map pointer across the environ/unsetenv/setenv libc calls.
-    instructions.push(abi::move_register(&map0, map));
-
-    // --- optional clear ---
-    let no_clear = format!("{symbol}_env_noclear");
-    let clear_loop = format!("{symbol}_env_clear");
-    let clear_done = format!("{symbol}_env_clear_done");
-    let clear_skip = format!("{symbol}_env_clear_skip");
-    let scan_loop = format!("{symbol}_env_scan");
-    let scan_done = format!("{symbol}_env_scan_done");
-    let name_copy = format!("{symbol}_env_name_copy");
-    let name_copy_done = format!("{symbol}_env_name_copy_done");
     instructions.extend([
-        abi::compare_immediate(envreplace, "0"),
-        abi::branch_eq(&no_clear),
+        abi::move_register(map0, map),
+        abi::move_register(rep, envreplace),
+        abi::load_u64(cap, map0, LIST_CAP),
+        abi::move_immediate(off, "Integer", &LIST_ENTRY.to_string()),
+        abi::multiply_registers(dbase, cap, off),
+        abi::add_immediate(dbase, dbase, LIST_HEADER),
+        abi::add_registers(dbase, map0, dbase),
+        // One pointer for the terminating NULL; the mark bytes are sized by cap.
+        abi::move_immediate(nptr, "Integer", "1"),
+        abi::move_immediate(nbytes, "Integer", "0"),
     ]);
+
+    // `entry = map + HEADER + i*ENTRY`, then the USED test (to `skip`).
+    let load_entry = |ins: &mut Vec<CodeInstruction>, skip: &str| {
+        ins.extend([
+            abi::move_immediate(off, "Integer", &LIST_ENTRY.to_string()),
+            abi::multiply_registers(entry, i, off),
+            abi::add_immediate(entry, entry, LIST_HEADER),
+            abi::add_registers(entry, map0, entry),
+            abi::load_u8(byte, entry, COLLECTION_ENTRY_OFFSET_FLAGS),
+            abi::move_immediate(off, "Integer", &COLLECTION_ENTRY_FLAG_USED.to_string()),
+            abi::and_registers(byte, byte, off),
+            abi::compare_immediate(byte, "0"),
+            abi::branch_eq(skip),
+        ]);
+    };
+    // `kp/klen`, `vp/vlen` of the entry in `entry`.
+    let load_kv = |ins: &mut Vec<CodeInstruction>| {
+        ins.extend([
+            abi::load_u64(off, entry, COLLECTION_ENTRY_OFFSET_KEY_OFFSET),
+            abi::add_registers(kp, dbase, off),
+            abi::load_u64(klen, entry, COLLECTION_ENTRY_OFFSET_KEY_LENGTH),
+            abi::load_u64(off, entry, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
+            abi::add_registers(vp, dbase, off),
+            abi::load_u64(vlen, entry, COLLECTION_ENTRY_OFFSET_VALUE_LENGTH),
+        ]);
+    };
+
+    // --- pass A over the map (no lock: it reads only the map) ---
+    let (a_loop, a_next, a_done) = (l("a_loop"), l("a_next"), l("a_done"));
+    instructions.extend([abi::move_immediate(i, "Integer", "0"), abi::label(&a_loop)]);
+    instructions.extend([abi::compare_registers(i, cap), abi::branch_eq(&a_done)]);
+    load_entry(instructions, &a_next);
+    load_kv(instructions);
+    instructions.extend([
+        // A key that is empty as a C string: `setenv` refused it.
+        abi::load_u8(byte, kp, 0),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_eq(invalid),
+        abi::add_immediate(nptr, nptr, 1),
+        abi::add_registers(nbytes, nbytes, klen),
+        abi::add_registers(nbytes, nbytes, vlen),
+        abi::add_immediate(nbytes, nbytes, 2), // '=' and NUL
+        abi::label(&a_next),
+        abi::add_immediate(i, i, 1),
+        abi::branch(&a_loop),
+        abi::label(&a_done),
+    ]);
+
+    // Everything from here reads `environ`: take the lock.
+    emit_env_lock(&mut EmitCtx {
+        symbol,
+        platform_imports,
+        platform,
+        instructions: &mut *instructions,
+        relocations: &mut *relocations,
+    })?;
+
+    // `found` = the map slot whose key names `estr` (its C-string key, then '='),
+    // or `cap` (no slot). Clobbers i/entry/kp/klen/vp/vlen/t/kb/byte/off.
+    let emit_match = |ins: &mut Vec<CodeInstruction>, tag: &str| {
+        let (m_loop, m_next, m_cmp, m_hit, m_done) = (
+            l(&format!("{tag}_m_loop")),
+            l(&format!("{tag}_m_next")),
+            l(&format!("{tag}_m_cmp")),
+            l(&format!("{tag}_m_hit")),
+            l(&format!("{tag}_m_done")),
+        );
+        ins.extend([
+            abi::move_register(found, cap),
+            abi::move_immediate(i, "Integer", "0"),
+            abi::label(&m_loop),
+            abi::compare_registers(i, cap),
+            abi::branch_eq(&m_done),
+        ]);
+        load_entry(ins, &m_next);
+        load_kv(ins);
+        ins.extend([
+            abi::move_immediate(t, "Integer", "0"),
+            abi::label(&m_cmp),
+            // kb = t < klen ? key[t] : 0 — the key ends at klen or at its NUL.
+            abi::move_immediate(kb, "Integer", "0"),
+            abi::compare_registers(t, klen),
+            abi::branch_ge(&format!("{m_cmp}_kend")),
+            abi::add_registers(off, kp, t),
+            abi::load_u8(kb, off, 0),
+            abi::label(&format!("{m_cmp}_kend")),
+            abi::add_registers(off, estr, t),
+            abi::load_u8(byte, off, 0),
+            abi::compare_immediate(kb, "0"),
+            abi::branch_eq(&format!("{m_cmp}_keydone")),
+            // Key byte left: estr must hold the same byte (its NUL never does).
+            abi::compare_registers(byte, kb),
+            abi::branch_ne(&m_next),
+            abi::add_immediate(t, t, 1),
+            abi::branch(&m_cmp),
+            abi::label(&format!("{m_cmp}_keydone")),
+            // Key ended: estr names it only if its name ends here too.
+            abi::compare_immediate(byte, "61"), // '='
+            abi::branch_eq(&m_hit),
+            abi::label(&m_next),
+            abi::add_immediate(i, i, 1),
+            abi::branch(&m_loop),
+            abi::label(&m_hit),
+            abi::move_register(found, i),
+            abi::label(&m_done),
+        ]);
+    };
+
+    // --- pass A over environ (merge only): count what is kept ---
+    let (e_loop, e_skip, e_done) = (l("ea_loop"), l("ea_skip"), l("ea_done"));
+    let (len_loop, len_done) = (l("ea_len"), l("ea_len_done"));
+    instructions.extend([abi::compare_immediate(rep, "0"), abi::branch_ne(&e_done)]);
     platform.emit_environ_pointer(symbol, platform_imports, instructions, relocations)?;
     instructions.extend([
         abi::move_register(&ep, abi::return_register()),
         abi::move_immediate(&idx, "Integer", "0"),
-        abi::label(&clear_loop),
-        // estr = environ[idx]
+        abi::label(&e_loop),
         abi::move_immediate(&off, "Integer", "8"),
-        abi::multiply_registers(&epi, &idx, &off),
-        abi::add_registers(&epi, &ep, &epi),
-        abi::load_u64(&estr, &epi, 0),
+        abi::multiply_registers(off, idx, off),
+        abi::add_registers(off, ep, off),
+        abi::load_u64(estr, off, 0),
         abi::compare_immediate(&estr, "0"),
-        abi::branch_eq(&clear_done),
-        // nlen = index of '=' (or NUL) in estr
-        abi::move_register(&sp, &estr),
-        abi::move_immediate(&nlen, "Integer", "0"),
-        abi::label(&scan_loop),
-        abi::load_u8(&byte, &sp, 0),
-        abi::compare_immediate(&byte, "61"), // '='
-        abi::branch_eq(&scan_done),
-        abi::compare_immediate(&byte, "0"),
-        abi::branch_eq(&scan_done),
-        abi::add_immediate(&sp, &sp, 1),
-        abi::add_immediate(&nlen, &nlen, 1),
-        abi::branch(&scan_loop),
-        abi::label(&scan_done),
-        // No '=' (scan ended at NUL): not a variable, nothing to unset — step over.
-        abi::compare_immediate(&byte, "0"),
-        abi::branch_eq(&clear_skip),
-        // Leading '=' (empty name): unsetenv("") is EINVAL and removes nothing.
-        abi::compare_immediate(&nlen, "0"),
-        abi::branch_eq(&clear_skip),
+        abi::branch_eq(&e_done),
     ]);
-    emit_copy_to_cstring(
-        symbol,
-        &estr,
-        &nlen,
-        &namebuf,
-        &sp,
-        &dp,
-        &cnt,
-        &byte,
-        &name_copy,
-        &name_copy_done,
-        alloc_fail,
-        instructions,
-        relocations,
+    emit_match(instructions, "ea");
+    instructions.extend([
+        // A named entry is replaced by (or, as a duplicate, dropped for) its map
+        // entry, which pass A over the map already counted.
+        abi::compare_registers(found, cap),
+        abi::branch_ne(&e_skip),
+        abi::add_immediate(nptr, nptr, 1),
+        abi::move_register(&sp, &estr),
+        abi::label(&len_loop),
+        abi::load_u8(&byte, &sp, 0),
+        abi::add_immediate(&sp, &sp, 1),
+        abi::add_immediate(nbytes, nbytes, 1), // counts the NUL too
+        abi::compare_immediate(&byte, "0"),
+        abi::branch_ne(&len_loop),
+        abi::label(&len_done),
+        abi::label(&e_skip),
+        abi::add_immediate(idx, idx, 1),
+        abi::branch(&e_loop),
+        abi::label(&e_done),
+        // size = nptr*8 + nbytes + cap (marks)
+        abi::move_immediate(off, "Integer", "8"),
+        abi::multiply_registers(size, nptr, off),
+        abi::add_registers(size, size, nbytes),
+        abi::add_registers(size, size, cap),
+        abi::move_register(abi::return_register(), size),
+        abi::move_immediate(abi::c_arg(1), "Integer", "8"),
+    ]);
+    let oom = l("oom");
+    emit_alloc(symbol, instructions, relocations, &oom);
+    instructions.extend([
+        abi::move_register(blk, abi::mfb_return(1)),
+        abi::move_register(arr, blk),
+        abi::move_immediate(off, "Integer", "8"),
+        abi::multiply_registers(strp, nptr, off),
+        abi::add_registers(strp, blk, strp),
+        abi::add_registers(marks, strp, nbytes),
+        // marks[0..cap] = 0
+        abi::move_immediate(i, "Integer", "0"),
+        abi::label(&l("clear_marks")),
+        abi::compare_registers(i, cap),
+        abi::branch_eq(&l("clear_marks_done")),
+        abi::add_registers(off, marks, i),
+        abi::store_u8(abi::ZERO, off, 0),
+        abi::add_immediate(i, i, 1),
+        abi::branch(&l("clear_marks")),
+        abi::label(&l("clear_marks_done")),
+    ]);
+
+    // Append `kp[..klen]` (to its NUL), '=', `vp[..vlen]` (to its NUL), NUL at
+    // strp, recording strp in *arr first.
+    let emit_put_kv = |ins: &mut Vec<CodeInstruction>, tag: &str| {
+        let (k_loop, k_done, v_loop, v_done) = (
+            l(&format!("{tag}_k")),
+            l(&format!("{tag}_k_done")),
+            l(&format!("{tag}_v")),
+            l(&format!("{tag}_v_done")),
+        );
+        ins.extend([
+            abi::store_u64(strp, arr, 0),
+            abi::add_immediate(arr, arr, 8),
+            abi::move_immediate(t, "Integer", "0"),
+            abi::label(&k_loop),
+            abi::compare_registers(t, klen),
+            abi::branch_eq(&k_done),
+            abi::add_registers(off, kp, t),
+            abi::load_u8(byte, off, 0),
+            abi::compare_immediate(byte, "0"),
+            abi::branch_eq(&k_done),
+            abi::store_u8(byte, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+            abi::add_immediate(t, t, 1),
+            abi::branch(&k_loop),
+            abi::label(&k_done),
+            abi::move_immediate(byte, "Integer", "61"), // '='
+            abi::store_u8(byte, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+            abi::move_immediate(t, "Integer", "0"),
+            abi::label(&v_loop),
+            abi::compare_registers(t, vlen),
+            abi::branch_eq(&v_done),
+            abi::add_registers(off, vp, t),
+            abi::load_u8(byte, off, 0),
+            abi::compare_immediate(byte, "0"),
+            abi::branch_eq(&v_done),
+            abi::store_u8(byte, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+            abi::add_immediate(t, t, 1),
+            abi::branch(&v_loop),
+            abi::label(&v_done),
+            abi::store_u8(abi::ZERO, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+        ]);
+    };
+
+    // --- pass B over environ (merge only): copy, or replace in place ---
+    let (b_loop, b_next, b_done, b_copy, b_copy_loop) = (
+        l("eb_loop"),
+        l("eb_next"),
+        l("eb_done"),
+        l("eb_copy"),
+        l("eb_copy_loop"),
     );
-    instructions.push(abi::move_register(abi::c_arg(0), &namebuf));
-    platform.emit_external_call(
-        "unsetenv",
-        symbol,
-        platform_imports,
-        instructions,
-        relocations,
-    )?;
-    // unsetenv shifts the array down in place, so on success environ[idx] is now
-    // the NEXT entry and idx stays put. Reload ep (the accessor may hand back a
-    // fresh array — Darwin copies environ on first modification) and re-read
-    // environ[idx]: if it is still the same string, unsetenv removed nothing and
-    // the entry must be stepped over, or the loop would never terminate.
+    instructions.extend([abi::compare_immediate(rep, "0"), abi::branch_ne(&b_done)]);
     platform.emit_environ_pointer(symbol, platform_imports, instructions, relocations)?;
     instructions.extend([
         abi::move_register(&ep, abi::return_register()),
+        abi::move_immediate(idx, "Integer", "0"),
+        abi::label(&b_loop),
         abi::move_immediate(&off, "Integer", "8"),
-        abi::multiply_registers(&epi, &idx, &off),
-        abi::add_registers(&epi, &ep, &epi),
-        abi::load_u64(&cur, &epi, 0),
-        abi::compare_registers(&cur, &estr),
-        abi::branch_ne(&clear_loop),
-        abi::label(&clear_skip),
-        abi::add_immediate(&idx, &idx, 1),
-        abi::branch(&clear_loop),
-        abi::label(&clear_done),
-        abi::label(&no_clear),
+        abi::multiply_registers(off, idx, off),
+        abi::add_registers(off, ep, off),
+        abi::load_u64(estr, off, 0),
+        abi::compare_immediate(estr, "0"),
+        abi::branch_eq(&b_done),
+    ]);
+    emit_match(instructions, "eb");
+    instructions.extend([
+        abi::compare_registers(found, cap),
+        abi::branch_eq(&b_copy),
+        // Named by map slot `found`: its entry goes here, once.
+        abi::add_registers(off, marks, found),
+        abi::load_u8(byte, off, 0),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_ne(&b_next),
+        abi::move_immediate(byte, "Integer", "1"),
+        abi::store_u8(byte, off, 0),
+        // `emit_match` left `i` = found, so reload that entry's key and value.
+        abi::move_register(i, found),
+        abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
+        abi::multiply_registers(&entry, &i, &off),
+        abi::add_immediate(&entry, &entry, LIST_HEADER),
+        abi::add_registers(&entry, &map0, &entry),
+    ]);
+    load_kv(instructions);
+    emit_put_kv(instructions, "eb");
+    instructions.extend([
+        abi::branch(&b_next),
+        // Not named: copy the inherited string, NUL included.
+        abi::label(&b_copy),
+        abi::store_u64(strp, arr, 0),
+        abi::add_immediate(arr, arr, 8),
+        abi::move_register(sp, estr),
+        abi::label(&b_copy_loop),
+        abi::load_u8(byte, sp, 0),
+        abi::store_u8(byte, strp, 0),
+        abi::add_immediate(sp, sp, 1),
+        abi::add_immediate(strp, strp, 1),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_ne(&b_copy_loop),
+        abi::label(&b_next),
+        abi::add_immediate(idx, idx, 1),
+        abi::branch(&b_loop),
+        abi::label(&b_done),
     ]);
 
-    // --- setenv each USED map entry ---
-    let ent_loop = format!("{symbol}_env_ent");
-    let ent_done = format!("{symbol}_env_ent_done");
-    let ent_skip = format!("{symbol}_env_ent_skip");
-    let key_copy = format!("{symbol}_env_key_copy");
-    let key_copy_done = format!("{symbol}_env_key_copy_done");
-    let val_copy = format!("{symbol}_env_val_copy");
-    let val_copy_done = format!("{symbol}_env_val_copy_done");
+    // --- pass B over the map: every entry no inherited one named, in map order ---
+    let (c_loop, c_next, c_done) = (l("c_loop"), l("c_next"), l("c_done"));
+    instructions.extend([abi::move_immediate(j, "Integer", "0"), abi::label(&c_loop)]);
     instructions.extend([
-        abi::load_u64(&cap, &map0, LIST_CAP),
-        // dbase = map + HEADER + cap*ENTRY
-        abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
-        abi::multiply_registers(&dbase, &cap, &off),
-        abi::add_immediate(&dbase, &dbase, LIST_HEADER),
-        abi::add_registers(&dbase, &map0, &dbase),
-        abi::move_immediate(&i, "Integer", "0"),
-        abi::label(&ent_loop),
-        abi::compare_registers(&i, &cap),
-        abi::branch_eq(&ent_done),
-        // entry = map + HEADER + i*ENTRY
-        abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
-        abi::multiply_registers(&entry, &i, &off),
-        abi::add_immediate(&entry, &entry, LIST_HEADER),
-        abi::add_registers(&entry, &map0, &entry),
-        // skip unused slots (tombstones)
-        abi::load_u8(&flags, &entry, COLLECTION_ENTRY_OFFSET_FLAGS),
-        abi::move_immediate(&byte, "Integer", &COLLECTION_ENTRY_FLAG_USED.to_string()),
-        abi::and_registers(&flags, &flags, &byte),
-        abi::compare_immediate(&flags, "0"),
-        abi::branch_eq(&ent_skip),
-        // key cstr
-        abi::load_u64(&off, &entry, COLLECTION_ENTRY_OFFSET_KEY_OFFSET),
-        abi::add_registers(&sp, &dbase, &off),
-        abi::load_u64(&klen, &entry, COLLECTION_ENTRY_OFFSET_KEY_LENGTH),
+        abi::compare_registers(j, cap),
+        abi::branch_eq(&c_done),
+        abi::move_register(i, j),
     ]);
-    emit_copy_to_cstring(
-        symbol,
-        &sp,
-        &klen,
-        &keyc,
-        &dp,
-        &namebuf,
-        &cnt,
-        &byte,
-        &key_copy,
-        &key_copy_done,
-        alloc_fail,
-        instructions,
-        relocations,
-    );
+    load_entry(instructions, &c_next);
     instructions.extend([
-        // value cstr — recompute entry (vregs survive, but reload offsets fresh)
-        abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
-        abi::multiply_registers(&entry, &i, &off),
-        abi::add_immediate(&entry, &entry, LIST_HEADER),
-        abi::add_registers(&entry, &map0, &entry),
-        abi::load_u64(&off, &entry, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
-        abi::add_registers(&sp, &dbase, &off),
-        abi::load_u64(&vlen, &entry, COLLECTION_ENTRY_OFFSET_VALUE_LENGTH),
+        abi::add_registers(off, marks, j),
+        abi::load_u8(byte, off, 0),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_ne(&c_next),
     ]);
-    emit_copy_to_cstring(
-        symbol,
-        &sp,
-        &vlen,
-        &valc,
-        &dp,
-        &namebuf,
-        &cnt,
-        &byte,
-        &val_copy,
-        &val_copy_done,
-        alloc_fail,
-        instructions,
-        relocations,
-    );
-    // setenv(key, value, 1)
+    load_kv(instructions);
+    emit_put_kv(instructions, "c");
     instructions.extend([
-        abi::move_register(abi::c_arg(0), &keyc),
-        abi::move_register(abi::c_arg(1), &valc),
-        abi::move_immediate(abi::c_arg(2), "Integer", "1"),
+        abi::label(&c_next),
+        abi::add_immediate(j, j, 1),
+        abi::branch(&c_loop),
+        abi::label(&c_done),
+        abi::store_u64(abi::ZERO, arr, 0),
     ]);
-    platform.emit_external_call(
-        "setenv",
+    emit_env_unlock(&mut EmitCtx {
         symbol,
         platform_imports,
-        instructions,
-        relocations,
-    )?;
-    instructions.extend([
-        abi::compare_immediate(abi::c_return(0), "0"),
-        abi::branch_ne(setup_fail),
-        abi::label(&ent_skip),
-        abi::add_immediate(&i, &i, 1),
-        abi::branch(&ent_loop),
-        abi::label(&ent_done),
-    ]);
-    Ok(())
+        platform,
+        instructions: &mut *instructions,
+        relocations: &mut *relocations,
+    })?;
+    let built = l("built");
+    instructions.extend([abi::branch(&built), abi::label(&oom)]);
+    emit_env_unlock(&mut EmitCtx {
+        symbol,
+        platform_imports,
+        platform,
+        instructions: &mut *instructions,
+        relocations: &mut *relocations,
+    })?;
+    instructions.extend([abi::branch(alloc_fail), abi::label(&built)]);
+    Ok((blk.into(), size.into()))
 }
 
 /// Shared spawn tail: given a fully-built NUL-terminated C `argv` (in the `argv`
@@ -348,9 +500,11 @@ pub(crate) fn emit_spawn_tail(
     symbol: &str,
     v: &mut Vregs,
     argv: impl Into<Reg>,
-    // Optional child-side setup applied AFTER the dup2/close dance and BEFORE
-    // `execvp`: a working-directory C-string ptr (skipped when its first byte is
-    // NUL, i.e. an empty cwd) and an environment `(map vreg, envReplace vreg)`.
+    // Optional child setup: a working-directory C-string ptr the child `chdir`s
+    // to AFTER the dup2/close dance and BEFORE `execvp` (skipped when its first
+    // byte is NUL, i.e. an empty cwd), and an environment `(map vreg, envReplace
+    // vreg)` the PARENT builds into the child's `environ` before the fork
+    // (bug-1608, `emit_parent_build_envp`).
     cwd: Option<Reg>,
     env: Option<(Reg, Reg)>,
     alloc_fail: &str,
@@ -408,6 +562,32 @@ pub(crate) fn emit_spawn_tail(
     // closes it so the parent's read returns EOF; on exec failure it stays open
     // to carry errno.
     let linux = platform.family() == PlatformFamily::Linux;
+    // bug-1608: the child's environment, built here in the parent under the env
+    // lock and before anything the failure paths would have to undo. From here
+    // to the fork every failure exit releases it (`envp_fail`, and the macOS
+    // `spawn_attr_fail`); the parent releases it right after the fork.
+    let envp = match env {
+        Some((map, envreplace)) => Some(emit_parent_build_envp(
+            symbol,
+            v,
+            map,
+            envreplace,
+            fork_fail,
+            alloc_fail,
+            platform,
+            platform_imports,
+            instructions,
+            relocations,
+        )?),
+        None => None,
+    };
+    let envp_fail = format!("{symbol}_envp_fail");
+    let spawn_attr_cleanup = format!("{symbol}_spawn_attr_cleanup");
+    let pre_fork_fail: &str = if envp.is_some() {
+        &envp_fail
+    } else {
+        fork_fail
+    };
     for off in [STDIN_P, STDOUT_P, STDERR_P, ERR_P] {
         instructions.push(abi::add_immediate(abi::c_arg(0), abi::stack_pointer(), off));
         if linux {
@@ -435,7 +615,7 @@ pub(crate) fn emit_spawn_tail(
         instructions.extend([
             abi::sign_extend_word(abi::c_return(0), abi::c_return(0)),
             abi::compare_immediate(abi::c_return(0), "0"),
-            abi::branch_lt(fork_fail),
+            abi::branch_lt(pre_fork_fail),
         ]);
         if !linux {
             for end in [off, off + 4] {
@@ -558,8 +738,18 @@ pub(crate) fn emit_spawn_tail(
         abi::sign_extend_word(&pid, abi::c_return(0)),
         abi::compare_immediate(&pid, "0"),
         abi::branch_eq(&child),
-        abi::branch_lt(if linux { fork_fail } else { &spawn_attr_fail }),
     ]);
+    // The parent (or a failed fork): the child has its own copy of the
+    // environment block, so this one is released now.
+    if let Some((blk, size)) = envp {
+        emit_release_envp(symbol, blk, size, instructions, relocations);
+        instructions.push(abi::compare_immediate(pid, "0"));
+    }
+    instructions.push(abi::branch_lt(if linux {
+        fork_fail
+    } else {
+        &spawn_attr_cleanup
+    }));
     // ---- parent ----
     // The child got its own copy of the spawn objects across the fork, so the
     // parent's pair is dead the moment the fork succeeds: release it here rather
@@ -628,10 +818,11 @@ pub(crate) fn emit_spawn_tail(
     ]);
     // ---- child ----
     instructions.push(abi::label(&child));
-    // plan-179-C: before the child allocates (`emit_copy_to_cstring`,
-    // `emit_child_apply_env`), stop the arena memory cap's accounting. Another
-    // parent thread may have held the map lock at `fork()`, and the child's copy of
-    // it would stay locked forever; with the limit 0 the child never takes it.
+    // plan-179-C: stop the arena memory cap's accounting first thing in the child.
+    // Another parent thread may have held the map lock at `fork()`, and the
+    // child's copy of it would stay locked forever; with the limit 0 no arena
+    // call the child makes can take it. (Since bug-1608 the child allocates
+    // nothing: its argv, cwd and environment are all built in the parent.)
     if arena_cap {
         let scratch = v.next();
         crate::codegen::runtime::arena_cap::emit_disable_accounting(
@@ -736,15 +927,14 @@ pub(crate) fn emit_spawn_tail(
             abi::label(&sweep_done),
         ]);
     }
-    // Child-side working directory + environment, applied before execvp (safe in
-    // the single-threaded fork child). A child that cannot be set up is a spawn
-    // that failed (bug-1621): a `chdir` or `setenv` failure takes the exec-failure
-    // report below — its errno down the self-pipe, then `_exit` — so the parent
-    // raises ErrSpawnFailed and no program runs in the wrong directory or with
-    // part of its environment.
+    // Child-side working directory, applied before execvp (`chdir` is
+    // async-signal-safe). A child that cannot be set up is a spawn that failed
+    // (bug-1621): a `chdir` failure takes the exec-failure report below — its
+    // errno down the self-pipe, then `_exit` — so the parent raises
+    // ErrSpawnFailed and no program runs in the wrong directory.
     let child_report = format!("{symbol}_child_report");
     let setup_fail = format!("{symbol}_child_setup_fail");
-    let has_setup = cwd.is_some() || env.is_some();
+    let has_setup = cwd.is_some();
     if let Some(cwd) = cwd {
         let skip_chdir = format!("{symbol}_skip_chdir");
         let byte = v.next();
@@ -767,19 +957,14 @@ pub(crate) fn emit_spawn_tail(
             abi::label(&skip_chdir),
         ]);
     }
-    if let Some((map, envreplace)) = env {
-        emit_child_apply_env(
-            symbol,
-            v,
-            map,
-            envreplace,
-            alloc_fail,
-            &setup_fail,
-            platform,
-            platform_imports,
-            instructions,
-            relocations,
-        )?;
+    // bug-1608: the environment the parent built becomes the child's by one
+    // store to `environ` — no libc environment call in the fork child. The exec
+    // below reads it twice: its PATH search (`execvp` / `posix_spawnp` look PATH
+    // up in the calling process's environment, which is now the map's) and the
+    // new image's environment.
+    if let Some((blk, _)) = envp {
+        platform.emit_environ_slot(symbol, platform_imports, instructions, relocations)?;
+        instructions.push(abi::store_u64(blk, abi::return_register(), 0));
     }
     // bug-467: the parent installs a process-wide `signal(SIGPIPE, SIG_IGN)` so a
     // socket peer cannot kill it, and POSIX carries an IGNORED disposition across
@@ -857,8 +1042,8 @@ pub(crate) fn emit_spawn_tail(
     if has_setup {
         instructions.extend([
             abi::branch(&child_report),
-            // A failed child-side setup step (`chdir`/`setenv`) reports its errno
-            // exactly as a failed exec does.
+            // A failed child-side `chdir` reports its errno exactly as a failed
+            // exec does.
             abi::label(&setup_fail),
         ]);
         platform.emit_errno(
@@ -898,7 +1083,14 @@ pub(crate) fn emit_spawn_tail(
     // Reached only on macOS, and only from a path that has already zeroed both
     // slots, so a destroy of a slot whose init never ran is a defined no-op.
     if !linux {
+        // A pre-fork attribute failure enters at `spawn_attr_fail` and releases
+        // the environment block; a failed fork, whose parent path released it
+        // already, enters at `spawn_attr_cleanup`.
         instructions.push(abi::label(&spawn_attr_fail));
+        if let Some((blk, size)) = envp {
+            emit_release_envp(symbol, blk, size, instructions, relocations);
+        }
+        instructions.push(abi::label(&spawn_attr_cleanup));
         emit_spawn_attr_destroy(
             symbol,
             platform,
@@ -908,7 +1100,29 @@ pub(crate) fn emit_spawn_tail(
         )?;
         instructions.push(abi::branch(fork_fail));
     }
+    // A pipe that could not be created: release the environment block, then fail.
+    if let Some((blk, size)) = envp {
+        instructions.push(abi::label(&envp_fail));
+        emit_release_envp(symbol, blk, size, instructions, relocations);
+        instructions.push(abi::branch(fork_fail));
+    }
     Ok(())
+}
+
+/// `arena_free(blk, size)`: release the environment block
+/// [`emit_parent_build_envp`] allocated (bug-1608).
+fn emit_release_envp(
+    symbol: &str,
+    blk: Reg,
+    size: Reg,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) {
+    instructions.extend([
+        abi::move_register(abi::return_register(), blk),
+        abi::move_register(abi::c_arg(1), size),
+    ]);
+    emit_arena_free(symbol, instructions, relocations);
 }
 
 /// Release the `posix_spawn` file-actions + attributes built in the spawn frame

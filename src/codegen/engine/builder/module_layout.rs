@@ -275,8 +275,14 @@ pub(super) fn module_data_objects(
                 );
             }
             PlatformFamily::Linux => {
+                // bug-1606: the poll probe's strings ride with the poll helper.
+                let tls_poll = native_plan.runtime_symbols.iter().any(|symbol| {
+                    symbol == crate::codegen::builtins::tls::gen_shared::TLS_POLL_SCALAR_SYMBOL
+                });
                 data_objects.extend(
-                    crate::codegen::builtins::tls::gen_shared::tls_cstring_data_objects(tls_server),
+                    crate::codegen::builtins::tls::gen_shared::tls_cstring_data_objects(
+                        tls_server, tls_poll,
+                    ),
                 );
             }
             // The Windows TLS data objects are the Schannel package-name wide

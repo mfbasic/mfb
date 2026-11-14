@@ -9,12 +9,10 @@ use crate::codegen::memory::data::*;
 use crate::target::shared::abi;
 use crate::target::shared::nir::NirModule;
 use std::collections::HashMap;
-/// Whether `module` uses any `os::` helper that must serialize on the env/pwd
-/// lock, so the writable mutex global is emitted (see `OS_ENV_LOCK_SYMBOL`).
+/// Whether `module` uses any helper that must serialize on the env/pwd lock, so
+/// the writable mutex global is emitted (see `OS_ENV_LOCK_SYMBOL`).
 pub(crate) fn module_uses_env_lock(module: &NirModule) -> bool {
-    OS_ENV_LOCK_CALLS
-        .iter()
-        .any(|call| module_uses_call(module, call))
+    env_lock_calls(&module.target).any(|call| module_uses_call(module, call))
 }
 
 /// The statically-initialized bytes of the env/pwd mutex for `target`, as a hex
@@ -74,26 +72,14 @@ pub(crate) fn emit_env_lock(ctx: &mut EmitCtx) -> Result<(), String> {
     )
 }
 
-/// Release the env/pwd lock and return. The four result registers (tag/value/
-/// message/source) are preserved across the `pthread_mutex_unlock` call — which
-/// clobbers all caller-saved registers — through vregs the allocator keeps live.
-/// Every helper routes all exit paths through a single `done` label so exactly one
-/// balanced unlock runs per (matched) lock.
-pub(crate) fn emit_env_unlock_return(ctx: &mut EmitCtx, vregs: &mut Vregs) -> Result<(), String> {
+/// Release the env/pwd lock: `pthread_mutex_unlock(&_mfb_rt_os_env_lock)`, and
+/// fall through. The call clobbers every caller-saved register, so a value needed
+/// after it must be in a vreg or a frame slot.
+pub(crate) fn emit_env_unlock(ctx: &mut EmitCtx) -> Result<(), String> {
     let symbol = ctx.symbol;
     let platform = ctx.platform;
     let platform_imports = ctx.platform_imports;
 
-    let saved_tag = vregs.next();
-    let saved_value = vregs.next();
-    let saved_message = vregs.next();
-    let saved_source = vregs.next();
-    ctx.instructions.extend([
-        abi::move_register(&saved_tag, RESULT_TAG_REGISTER),
-        abi::move_register(&saved_value, RESULT_VALUE_REGISTER),
-        abi::move_register(&saved_message, RESULT_ERROR_MESSAGE_REGISTER),
-        abi::move_register(&saved_source, RESULT_ERROR_SOURCE_REGISTER),
-    ]);
     push_symbol_address(
         symbol,
         OS_ENV_LOCK_SYMBOL,
@@ -108,7 +94,26 @@ pub(crate) fn emit_env_unlock_return(ctx: &mut EmitCtx, vregs: &mut Vregs) -> Re
         platform_imports,
         ctx.instructions,
         ctx.relocations,
-    )?;
+    )
+}
+
+/// Release the env/pwd lock and return. The four result registers (tag/value/
+/// message/source) are preserved across the `pthread_mutex_unlock` call — which
+/// clobbers all caller-saved registers — through vregs the allocator keeps live.
+/// Every helper routes all exit paths through a single `done` label so exactly one
+/// balanced unlock runs per (matched) lock.
+pub(crate) fn emit_env_unlock_return(ctx: &mut EmitCtx, vregs: &mut Vregs) -> Result<(), String> {
+    let saved_tag = vregs.next();
+    let saved_value = vregs.next();
+    let saved_message = vregs.next();
+    let saved_source = vregs.next();
+    ctx.instructions.extend([
+        abi::move_register(saved_tag, RESULT_TAG_REGISTER),
+        abi::move_register(saved_value, RESULT_VALUE_REGISTER),
+        abi::move_register(saved_message, RESULT_ERROR_MESSAGE_REGISTER),
+        abi::move_register(saved_source, RESULT_ERROR_SOURCE_REGISTER),
+    ]);
+    emit_env_unlock(ctx)?;
     ctx.instructions.extend([
         abi::move_register(RESULT_TAG_REGISTER, &saved_tag),
         abi::move_register(RESULT_VALUE_REGISTER, &saved_value),

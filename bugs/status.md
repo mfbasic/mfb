@@ -195,6 +195,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1787   | LOW      | the 25 ms `INPUT_DELAY_MS` escape timer also finalises a half-arrived UTF-8 key: `\xe6` then `\x97\xa5` 20–60 ms later is skipped as ill-formed by `readKey`/`readGrapheme`/`readScalar`; the same bytes from a pipe decode `日` |
 | [ ]  | 1788   | LOW      | `term::measureText`/`drawText` give an emoji presentation sequence (`U+2764 U+FE0F`) and a keycap (`1 U+FE0F U+20E3`) one cell (`lower_cell_cluster_helper` takes the first non-zero `charwidth`) where terminals give two, so the next cluster lands in the emoji's second cell |
 | [ ]  | 1801   | LOW      | `term::sync` re-emits every multi-scalar grapheme cell (é, flags, ZWJ emoji) every frame even when nothing changed (`present.rs` force-emits pooled cells), against "only the cells that changed" |
+| [ ]  | 2050   | LOW      | the POSIX mouse-inject affordance in `term::enableMouse`/`canvas::enableMouse` reads its variable with a bare `getenv` and walks the value outside the runtime env lock (bug-1611's rule; not measured) |
 
 ## Collections
 
@@ -246,9 +247,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1606   | HIGH     | on Linux (OpenSSL) `tls::poll` reports an idle TLS 1.3 socket readable once the server's NewSessionTicket arrives, and the read that follows blocks; the committed fixture `tls-poll-list-rt` hangs on all 5 Linux flavors |
 | [ ]  | 1747   | HIGH     | on macOS `tls::listen`/`http::serverSSL` segfault (SIGSEGV in `CFRetain`, exit 139) when `certPath` is a PEM holding a private key (swapped cert/key arguments); Linux raises ErrTlsFailed as documented |
-| [ ]  | 1748   | HIGH     | on macOS a TLS listener strands every connection past 16 pending: the `LCTX_RING_CAP` ring-full path drops the `nw_connection` without cancelling it, so 17 of N concurrent clients are served and the rest hang in their handshake; HTTPS `handleRequest` stalls under 30 parallel GETs |
 | [ ]  | 1749   | MED      | on Linux `tls::poll` never reports readiness after the peer's `close_notify` while TCP stays open (`poll(sock, 1000)` waits and returns FALSE) although the next `tls::read` raises ErrConnectionClosed at once |
 | [ ]  | 1760   | MED      | macOS `crypto::sign` accepts a NIST private key of another curve's length (P384/P521 given a P256 key, …) and signs with the requested curve's digest, so the signature verifies under no key; d = 0 or d ≥ n raises ErrUnknown, not ErrInvalidArgument |
 | [ ]  | 1820   | MED      | macOS `tls::poll(sock, 0)` returns FALSE for bytes the peer sent hundreds of ms earlier and for a peer close (`poll(1)` TRUE, `tcp::poll(0)` TRUE); `http::ready` inherits it over HTTPS |
@@ -283,9 +282,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1603   | SECURITY | on linux-x86_64 and linux-riscv64, `fs::openFileNoFollow`/`openWithin` fall back to a plain open when `openat2` is ENOSYS and then follow every symlink: the fallback's `O_NOFOLLOW` is the AArch64 bit `0x8000` (`O_LARGEFILE` there) (`gen_open.rs:open_flag_set`); fixture `fs-nofollow-symlink-rt` fails under Rosetta |
-| [ ]  | 1608   | HIGH     | four-argument `process::spawn` calls `setenv`/`unsetenv` in the fork child: if another thread is in `os::setEnv` then, glibc hangs forever on the inherited env lock and on musl the child dies of a fault signal |
-| [ ]  | 1609   | HIGH     | on musl `datetime::localOffset` segfaults while another thread calls `os::setEnv`/`unsetEnv`: libc's internal `getenv("TZ")` is not covered by the runtime env lock |
-| [ ]  | 1611   | HIGH     | linux `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the env lock; while another thread runs `os::setEnv` it segfaults (musl: 3/3 aarch64, 2/2 x86_64) or returns freed, ill-formed UTF-8 paths |
 | [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
 | [ ]  | 1612   | MED      | a SIGINT/SIGTERM landing right after a buffered-stdout drain's `write` makes the handler drain the same 4 KiB again, so the output ends with a duplicated block (macOS 3/12, musl 5/12, glibc 8/12) |
@@ -311,6 +307,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1615   | LOW      | `io::print`/`printError` write the text and its newline as two `write` calls, so output from several threads tears lines (2427 of 12000 torn on a pipe) |
 | [ ]  | 1630   | LOW      | on macOS, thread waits (`receive`/`poll`, `os::sleep` in a worker) with timeouts beyond about 584 years return at once; the thread side never got bug-1450's clamp |
 | [ ]  | 1632   | LOW      | `io::readLine`/`io::input` strip a trailing CR from an unterminated final line (`printf 'abc\r'` → `abc`): `finish` tests "last byte is CR" instead of "ended at LF"; `fs::readLine` keeps the CR |
+| [ ]  | 2051   | LOW      | the plain `process::spawn(args)` and `process::shell` fork without the env lock, and the fork child's `execvp`/`posix_spawnp` PATH search reads `environ` (bug-1608 left these forms as a Non-goal; not measured) |
 
 ## Types, records and unions
 

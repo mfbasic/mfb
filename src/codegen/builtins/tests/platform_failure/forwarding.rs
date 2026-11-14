@@ -366,6 +366,17 @@ impl CodegenPlatform for FailAt<'_> {
         self.inner
             .emit_environ_pointer(from, platform_imports, instructions, relocations)
     }
+    fn emit_environ_slot(
+        &self,
+        from: &str,
+        platform_imports: &HashMap<String, String>,
+        instructions: &mut Vec<CodeInstruction>,
+        relocations: &mut Vec<CodeRelocation>,
+    ) -> Result<(), String> {
+        self.tick()?;
+        self.inner
+            .emit_environ_slot(from, platform_imports, instructions, relocations)
+    }
     fn emit_fs_path_operation(
         &self,
         from: &str,

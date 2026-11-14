@@ -77,6 +77,19 @@ Three specifics are transport-shaped:
 * **`listen`'s `backlog` defaults to `128` on both transports.** `tls::listen`
   defaulted it to `0` ("host default") until bug-525, so the two mirrors did not
   queue the same depth unless the argument was given.
+* **A TLS listener never leaves an inbound connection open and unreachable.** On
+  Linux and Windows `backlog` is the kernel's accept queue. On macOS it is
+  ignored: Network.framework completes the TCP accept itself and hands each
+  connection to the listener's new-connection handler, which queues it in a
+  16-slot ring that `tls::accept` drains. A connection that arrives while the
+  ring is full is given the listener's queue and cancelled
+  (`nw_connection_set_queue` + `nw_connection_cancel`), so its peer sees the
+  connection closed at once and can retry. Releasing it un-started does not close it: until bug-1748 the handler did only
+  that, and the socket stayed ESTABLISHED with its client waiting in the
+  handshake for the life of the listener.
+  [[src/target/macos_aarch64/tls.rs:lconn_invoke_function]]
+  [[src/codegen/builtins/tls/gen_macos/mod.rs:LCTX_RING_CAP]]
+  [[src/codegen/builtins/tls/gen_macos/mod.rs:LCTX_CANCEL]]
 * **The list form of `poll` returns a BORROWED element.** The list remains the
   owner and closes it once; the binding that receives it registers no close
   obligation. Classifying that bind as an owner double-closes the element.
@@ -257,6 +270,27 @@ plus a handshake and a peer identity.
   the status, before it decrypts again. No ticket is ever delivered as data and none
   ends the read.
   [[src/codegen/builtins/tls/gen_schannel_read_close.rs:lower_tls_read]]
+* **`tls::poll` reports readable only when a read will not block.** A readable
+  descriptor is necessary and not sufficient: TLS 1.3 records that carry no
+  application data (NewSessionTicket, which an OpenSSL server sends twice right
+  after the handshake, and KeyUpdate) make it readable, and a read then finds
+  nothing to return. On Linux the scalar poll is TRUE at once when `SSL_pending`
+  counts decrypted bytes; otherwise, once `poll(fd, POLLIN)` reports the
+  descriptor readable, it makes the descriptor non-blocking for one
+  `ERR_clear_error` + `SSL_peek` of one byte (which consumes no application data)
+  and restores its flags. A byte peeked, or a terminal state (`SSL_get_error`
+  other than `WANT_READ`/`WANT_WRITE`: the peer's close, end of stream, an
+  error), is readiness, since the read reports it at once. `WANT_READ`/
+  `WANT_WRITE` mean the records were consumed and the wait goes on: a `0`
+  timeout answers `FALSE`, an omitted one polls again, and a positive one polls
+  for the time left before one `CLOCK_MONOTONIC` deadline taken on entry (an
+  `EINTR` resumes against it too). The list form scans with the scalar helper and
+  inherits this. Until bug-1606 the readable descriptor was the answer, so an
+  idle Linux socket polled TRUE once its tickets arrived and the read promised
+  blocked. macOS readiness is its decrypted-receive ring, not a descriptor, and
+  is untouched.
+  [[src/codegen/builtins/tls/gen_openssl/io.rs:lower_tls_poll_openssl]]
+  [[src/codegen/builtins/tls/gen_shared.rs:TLS_POLL_SYMBOLS]]
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.

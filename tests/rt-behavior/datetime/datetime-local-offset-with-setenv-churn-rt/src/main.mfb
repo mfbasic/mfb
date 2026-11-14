@@ -1,0 +1,40 @@
+' bug-1609: `datetime::localOffset` calls libc `localtime_r`, which reads `TZ`
+' from the process environment itself (musl: `do_tzset` -> `getenv("TZ")`). It
+' now does that under the runtime env lock, the one `os::setEnv`/`os::unsetEnv`
+' hold. Before, musl's `setenv`/`unsetenv` in another thread replaced and freed
+' the `environ` array the conversion was walking, and the process died of
+' SIGSEGV. Unrelated names churn (the array grows and shrinks); every worker must
+' finish.
+IMPORT io
+IMPORT os
+IMPORT thread
+IMPORT datetime
+
+ISOLATED FUNC reader(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  MUT s AS Integer = 0
+  WHILE i < n
+    s = s + datetime::localOffset(1767225600 + i)
+    i = i + 1
+  END WHILE
+  RETURN i
+END FUNC
+
+ISOLATED FUNC churn(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  WHILE i < n
+    os::setEnv("CHURN_" & toString(i MOD 500), "value-" & toString(i))
+    os::unsetEnv("CHURN_" & toString((i + 250) MOD 500))
+    i = i + 1
+  END WHILE
+  RETURN i
+END FUNC
+
+FUNC main AS Integer
+  RES a AS Thread OF Nothing TO Integer = thread::start(reader, 300000)
+  RES b AS Thread OF Nothing TO Integer = thread::start(reader, 300000)
+  RES c AS Thread OF Nothing TO Integer = thread::start(churn, 200000)
+  RES d AS Thread OF Nothing TO Integer = thread::start(churn, 200000)
+  io::print("a=" & toString(thread::waitFor(a)) & " b=" & toString(thread::waitFor(b)) & " c=" & toString(thread::waitFor(c)) & " d=" & toString(thread::waitFor(d)))
+  RETURN 0
+END FUNC

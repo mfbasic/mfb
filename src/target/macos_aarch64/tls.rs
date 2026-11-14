@@ -15,8 +15,9 @@ use crate::codegen::builtins::tls::gen_macos::{
     verify_fn_slot, BLK_CAP, BLK_INVOKE, CFG_CAP_COPYFN, CFG_CAP_QUEUE, CFG_CAP_RELEASEFN,
     CFG_CAP_SETFN, CFG_CAP_SETVERIFYFN, CFG_CAP_SNAME, CFG_CAP_VBLOCK, CFG_INVOKE, CTX_EDOM,
     CTX_EDOMFN, CTX_ERROR, CTX_PCONTENT, CTX_PERROR, CTX_PSEM, CTX_RETAIN, CTX_SEM, CTX_SIGNAL,
-    CTX_STATE, LCONN_INVOKE, LCTX_HEAD, LCTX_RING, LCTX_RING_CAP, LCTX_TAIL, RECV_POLL_INVOKE,
-    SEND_INVOKE, STATE_INVOKE, VERIFY_CAP_SNAME, VERIFY_FNS_SYMBOL, VERIFY_INVOKE,
+    CTX_STATE, LCONN_INVOKE, LCTX_CANCEL, LCTX_HEAD, LCTX_QUEUE, LCTX_RING, LCTX_RING_CAP,
+    LCTX_SETQ, LCTX_TAIL, RECV_POLL_INVOKE, SEND_INVOKE, STATE_INVOKE, VERIFY_CAP_SNAME,
+    VERIFY_FNS_SYMBOL, VERIFY_INVOKE,
 };
 use crate::codegen::engine::types::CodeFrame;
 use crate::codegen::engine::types::CodeFunction;
@@ -561,10 +562,15 @@ fn verify_invoke_function() -> CodeFunction {
 /// Single producer (the listener's serial dispatch queue) into the listener
 /// context's ring: retain the connection, store it at `ring[head & mask]`,
 /// bump `head`, and signal the semaphore. When the ring is full the
-/// connection is neither retained nor signalled — the framework releases it
-/// after the callback returns, refusing the connection (backpressure).
+/// connection is closed: given the listener's queue and cancelled, so the peer
+/// sees it closed at once (bug-1748). Network.framework hands the handler a
+/// connection whose TCP accept is complete, and releasing it un-started does
+/// not close it — the socket stays ESTABLISHED and the client waits in its
+/// handshake forever. So the ring never holds a connection `tls::accept`
+/// cannot reach, and none is left open outside it.
 fn lconn_invoke_function() -> CodeFunction {
     let full = format!("{LCONN_INVOKE}_full");
+    let done = format!("{LCONN_INVOKE}_done");
     let mask = (LCTX_RING_CAP - 1).to_string();
     let instructions = vec![
         abi::label("entry"),
@@ -574,7 +580,7 @@ fn lconn_invoke_function() -> CodeFunction {
         abi::store_u64(abi::LOCAL[1], abi::stack_pointer(), 16),
         abi::load_u64(abi::LOCAL[0], abi::c_arg(0), BLK_CAP), // x19 = lctx
         abi::move_register(abi::LOCAL[1], abi::c_arg(1)),     // x20 = connection
-        // Full? head - tail >= capacity => drop (no retain, no signal).
+        // Full? head - tail >= capacity => reject (cancel; no retain, no signal).
         abi::load_u64(abi::SCRATCH[0], abi::LOCAL[0], LCTX_HEAD),
         abi::load_u64(abi::SCRATCH[1], abi::LOCAL[0], LCTX_TAIL),
         abi::subtract_registers(abi::SCRATCH[2], abi::SCRATCH[0], abi::SCRATCH[1]),
@@ -598,7 +604,19 @@ fn lconn_invoke_function() -> CodeFunction {
         abi::load_u64(abi::SCRATCH[1], abi::LOCAL[0], CTX_SIGNAL),
         abi::load_u64(abi::c_arg(0), abi::LOCAL[0], CTX_SEM),
         abi::branch_link_register(abi::SCRATCH[1]),
+        abi::branch(&done),
+        // nw_connection_set_queue(conn, queue); nw_connection_cancel(conn). The
+        // framework still holds the connection for this callback, and the
+        // cancel keeps it alive until its socket is closed.
         abi::label(&full),
+        abi::load_u64(abi::SCRATCH[3], abi::LOCAL[0], LCTX_SETQ),
+        abi::move_register(abi::c_arg(0), abi::LOCAL[1]),
+        abi::load_u64(abi::c_arg(1), abi::LOCAL[0], LCTX_QUEUE),
+        abi::branch_link_register(abi::SCRATCH[3]),
+        abi::load_u64(abi::SCRATCH[3], abi::LOCAL[0], LCTX_CANCEL),
+        abi::move_register(abi::c_arg(0), abi::LOCAL[1]),
+        abi::branch_link_register(abi::SCRATCH[3]),
+        abi::label(&done),
         abi::load_u64(abi::LOCAL[1], abi::stack_pointer(), 16),
         abi::load_u64(abi::LOCAL[0], abi::stack_pointer(), 8),
         abi::load_u64(abi::link_register(), abi::stack_pointer(), 0),

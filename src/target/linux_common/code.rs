@@ -959,6 +959,36 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
         Ok(())
     }
 
+    fn emit_environ_slot(
+        &self,
+        from: &str,
+        platform_imports: &HashMap<String, String>,
+        instructions: &mut Vec<CodeInstruction>,
+        relocations: &mut Vec<CodeRelocation>,
+    ) -> Result<(), String> {
+        // `emit_environ_pointer` one load short: `&environ`, not its value.
+        let library = platform_imports
+            .get("environ")
+            .ok_or_else(|| "the environ slot requires the environ import".to_string())?
+            .clone();
+        let dst = abi::return_register();
+        instructions.push(abi::load_page_address(dst, "environ"));
+        instructions.push(abi::add_page_offset(dst, dst, "environ"));
+        for kind in [RelocIntent::GotLoadHi, RelocIntent::GotLoadLo] {
+            relocations.push(CodeRelocation {
+                from: from.to_string(),
+                to: "environ".to_string(),
+                kind,
+                binding: "external".to_string(),
+                library: Some(library.clone()),
+            });
+        }
+        for _ in 1..self.arch.environ_got_dereferences() {
+            instructions.push(abi::load_u64(dst, dst, 0));
+        }
+        Ok(())
+    }
+
     fn emit_fs_path_operation(
         &self,
         from: &str,
@@ -1212,9 +1242,28 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
         let fallback = format!("{from}_tmpdir_fallback");
         let done = format!("{from}_tmpdir_done");
 
+        // bug-1611: `getenv`'s pointer is into `environ`, which a concurrent
+        // `os::setEnv` may free (musl frees the replaced string and the old
+        // array), so the read AND the copy run under the runtime env lock, the
+        // one `os::getEnvOr` holds. The lock call clobbers the caller-saved set,
+        // so everything after it is reloaded from the two slots; the result length
+        // is parked in CAPACITY_SLOT (the capacity is spent by then) across the
+        // unlock.
         instructions.extend([
             abi::store_u64(abi::return_register(), abi::stack_pointer(), BUFFER_SLOT),
             abi::store_u64(abi::mfb_arg(1), abi::stack_pointer(), CAPACITY_SLOT),
+        ]);
+        crate::codegen::builtins::os::emit_env_lock(
+            &mut crate::codegen::engine::builder::EmitCtx {
+                symbol: from,
+                platform_imports,
+                platform: self,
+                instructions: &mut *instructions,
+                relocations: &mut *relocations,
+            },
+        )?;
+        instructions.extend([
+            abi::load_u64(abi::return_register(), abi::stack_pointer(), BUFFER_SLOT),
             abi::move_register(abi::SCRATCH[1], abi::return_register()),
         ]);
         for (offset, byte) in b"TMPDIR\0".iter().enumerate() {
@@ -1265,7 +1314,7 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             abi::branch(&copy_loop),
             abi::label(&copy_done),
             abi::store_u8(abi::ZERO, abi::SCRATCH[2], 0),
-            abi::move_register(abi::return_register(), abi::SCRATCH[5]),
+            abi::store_u64(abi::SCRATCH[5], abi::stack_pointer(), CAPACITY_SLOT),
             abi::branch(&done),
             abi::label(&fallback),
             abi::load_u64(abi::SCRATCH[2], abi::stack_pointer(), BUFFER_SLOT),
@@ -1277,9 +1326,24 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             ]);
         }
         instructions.extend([
-            abi::move_immediate(abi::return_register(), "Integer", "4"),
+            abi::move_immediate(abi::SCRATCH[0], "Integer", "4"),
+            abi::store_u64(abi::SCRATCH[0], abi::stack_pointer(), CAPACITY_SLOT),
             abi::label(&done),
         ]);
+        crate::codegen::builtins::os::emit_env_unlock(
+            &mut crate::codegen::engine::builder::EmitCtx {
+                symbol: from,
+                platform_imports,
+                platform: self,
+                instructions: &mut *instructions,
+                relocations: &mut *relocations,
+            },
+        )?;
+        instructions.push(abi::load_u64(
+            abi::return_register(),
+            abi::stack_pointer(),
+            CAPACITY_SLOT,
+        ));
         Ok(())
     }
 
@@ -1750,7 +1814,14 @@ mod tests {
             &riscv64() as &dyn CodegenPlatform,
             &x86_64() as &dyn CodegenPlatform,
         ] {
-            let imports = HashMap::from([("getenv".to_string(), "libc.so.6".to_string())]);
+            // The imports the plan layer hands the helper: `getenv`, and since
+            // bug-1611 the env lock's pair (`env_lock_calls` lists
+            // `fs.tempDirectory` on Linux). The assertion below is unchanged.
+            let imports = HashMap::from([
+                ("getenv".to_string(), "libc.so.6".to_string()),
+                ("pthread_mutex_lock".to_string(), "libc.so.6".to_string()),
+                ("pthread_mutex_unlock".to_string(), "libc.so.6".to_string()),
+            ]);
             let mut instructions = Vec::new();
             let mut relocations = Vec::new();
             platform
