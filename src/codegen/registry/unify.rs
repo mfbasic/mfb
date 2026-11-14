@@ -79,11 +79,19 @@ pub(super) fn leaf_matches(
     // union — is a nominal identity too (bug-638). `datetime::toMillis(datetime::DateTime)`
     // resolved against its `datetime.Instant` parameter and read the `DateTime`'s leading
     // words as an `Instant`. The union arm keeps the widening this rule used to stay
-    // coarse for (`json::stringify(JsonNull)`). A nominal the registry does not declare
-    // (`Scalar`, `AttributedString`) stays coarse.
+    // coarse for (`json::stringify(JsonNull)`).
+    //
+    // bug-1650: so is a nominal the registry does not declare (`Scalar`,
+    // `AttributedString`, the only two a descriptor parameter names). It accepts only
+    // itself, which the equality test above already answered, so anything that reaches
+    // here is another type: `io::print(`a`)` read the Scalar's code point as a String
+    // block pointer, and a `List OF Integer` argument dumped the arena.
     if strict {
         if let Some(accepts) = value_type_accepts(&pattern.name(), concrete) {
             return accepts;
+        }
+        if matches!(pattern, ParameterType::Named(_)) {
+            return false;
         }
     }
     true

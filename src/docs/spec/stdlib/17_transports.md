@@ -330,7 +330,14 @@ plus a handshake and a peer identity.
 * **Each backend imports the key it is handed, and decides nothing.** macOS passes
   the PKCS#1 / SEC1-with-`[0]` DER to `SecItemImport` with no format hint (it reads
   RSA PKCS#1 and PKCS#8 and SEC1 DER, and refuses an EC PKCS#8 key and a SEC1 key
-  without its curve). Linux passes the same DER to `SSL_CTX_use_PrivateKey_ASN1` as
+  without its curve). It reads whatever the bytes hold, so each of its two imports
+  — the certificate file, then the key — accepts only an item of its own type
+  (`CFGetTypeID` against `SecCertificateGetTypeID` / `SecKeyGetTypeID`), and any
+  other item raises `ErrTlsFailed` before it is used: a private key given as the
+  certificate file (swapped arguments) imports cleanly as a key, and is refused
+  there, as OpenSSL refuses it on Linux.
+  [[src/codegen/builtins/tls/gen_macos/server/identity.rs:emit_import_pem_item]]
+  Linux passes the same DER to `SSL_CTX_use_PrivateKey_ASN1` as
   `EVP_PKEY_RSA` or `EVP_PKEY_EC`. Windows imports the PKCS#8 blob with
   `NCryptImportKey` as a named key in the Microsoft Software Key Storage Provider
   — the user's key store — and binds it to the certificate with

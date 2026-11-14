@@ -1,0 +1,41 @@
+IMPORT io
+IMPORT fs
+
+' bug-1968: `x.state = v` replaces a RES binding's STATE payload (spec 15). On a
+' binding that holds data there is no payload: each BAD line is one located
+' TYPE_STATE_REQUIRES_RESOURCE, and no executable is written. The stateless
+' resource keeps its own TYPE_STATE_INVALID; the stateful one is accepted.
+
+TYPE R
+  a AS Integer
+END TYPE
+
+TYPE Cur
+  pos AS Integer
+END TYPE
+
+FUNC setParam(p AS Integer) AS Nothing
+  p.state = 9                             ' BAD: an Integer parameter
+END FUNC
+
+FUNC main AS Integer
+  LET n = 4
+  n.state = 7                             ' BAD: an Integer
+  n.state = R[2]                          ' BAD: an Integer, record value
+  n.state.pos = 1                         ' BAD: the field form
+  LET r = R[1]
+  r.state = "anything"                    ' BAD: a record
+  MUT m = "s"
+  m.state = 1.5                           ' BAD: a String
+  MUT xs = [1, 2, 3]
+  xs.state = 77                           ' BAD: a List
+  RES f = fs::createTempFile()
+  f.state = 5                             ' BAD: a resource with no STATE (TYPE_STATE_INVALID)
+  RES g AS fs::File STATE Cur = fs::createTempFile()
+  g.state = Cur[3]                        ' ok
+  g.state.pos = 4                         ' ok
+  g.state.pos = r.state                   ' BAD: `r` has no field `state` (TYPE_UNKNOWN_FIELD)
+  setParam(n)
+  io::print(toString(n))
+  RETURN 0
+END FUNC

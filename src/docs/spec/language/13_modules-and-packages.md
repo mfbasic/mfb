@@ -56,12 +56,24 @@ order; `./mfb spec tooling source-selection` owns the selection algorithm.
 
 Initialization is sequential and eager; it does not sort bindings by the
 globals their expressions or called functions read, nor lazily initialize a
-later binding on demand. Global storage is zeroed before the initializer runs.
-An early read therefore sees the current storage, not the later initializer's
-result: for an `Integer` global whose store has not executed, that is `0`.
-The same rule applies to reads through functions and is preserved across
-optimization levels. Zeroed storage is not a promise that every type has a
-valid source-level default value.
+later binding on demand. Global storage is zeroed before the initializer runs,
+and zeroed storage is not a promise that every type has a valid source-level
+default value, so **an initializer may read only the bindings initialized before
+it**. One that reads its own binding or one initialized after it — by name, or
+through a function it calls or a function or `LAMBDA` it hands to a call, at any
+depth of calls — is `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE`, one located error at
+the reading binding per binding read, naming both (and the function it is read
+through). The order judged is the one above: a builtin package's own bindings
+first, then source-file order, then declaration order; a binding in a later file
+is read forward as surely as a later one in the same file. A function body that
+reads a later global is not an initializer and is legal, and so is a `LAMBDA` an
+initializer only stores; either runs later, when `main` calls it. A binding's
+TYPE does not depend on this order: an unannotated binding's type is inferred
+from its initializer wherever it is declared, so a forward read is reported only
+by this rule. [[src/ir/verify/init_order.rs:InitOrder]]
+[[src/ir/verify/module_init.rs:initializer_reads]]
+[[src/ir/lower/typing.rs:infer_binding_types]]
+[[src/rules/table/front_end.rs:SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]]
 [[src/codegen/engine/function/entry/mod.rs:lower_program_entry]]
 [[src/target/shared/nir/lower.rs:lower_global_initializer]]
 [[src/optimizer/opt1/globals.rs:substitute_outside_initialization]]

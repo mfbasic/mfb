@@ -144,9 +144,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1515   | HIGH     | a resource produced straight into a container inside an inline TRAP handler is never closed, so buffered writes are lost on a clean exit (`ir/resource_hoist.rs:hoist_block` skips handler bodies; the handler gap of bug-695, pairs with bug-1580) |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
-| [ ]  | 1968   | HIGH     | `x.state = v` on a non-resource binding (Integer, record, String, List, parameter) has no diagnostic and builds; an Integer target segfaults at run time and heap targets are written silently |
 | [ ]  | 1511   | MED      | reading a closed resource in a WHEN guard, a CASE value or a LOOP UNTIL condition is not `TYPE_USE_AFTER_MOVE`; it builds and fails at run time with 7-703-0004 (`ir/verify/mod.rs:collect_local_reads_op`) |
 | [ ]  | 1529   | MED      | `thread::transfer` of a resource-union binding (`RES s AS Stream`) or a `List OF RES` element leaks the sender's 112-byte tombstone record per transfer (`live_bytes 22400` after 200): `emit_resource_block_reclaim` skips a `moved` record and only the bare-binding path compensates |
 | [ ]  | 1580   | MED      | a `RES` binding inside an inline `TRAP` handler is rejected as `TYPE_RESOURCE_REQUIRES_RES` ("bind it with `RES`"): `resource_escape::walk_statement` never walks `Trapped` handlers |
@@ -210,7 +208,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1650   | HIGH     | `io::print`/`io::write` and every `astrings::` member accept a `Scalar`, record, union, enum, `List` or `Error` for their `AttributedString` parameter with no diagnostic; the program segfaults or prints raw arena memory (`registry/unify.rs:leaf_matches` stays coarse for the two nominals bug-638 left) |
 | [ ]  | 1502   | MED      | `strings::lineBreaks` is quadratic (80,000 scalars about 30 s; 600,000 did not finish): `__strings_lbPush` appends to a list parameter and copies the table per unit |
 | [ ]  | 1503   | MED      | `encoding::htmlEscape`/`htmlUnescape` (and `net::percentDecode`) are quadratic: one `strings::mid(text, i, 1)` per scalar rescans from the start (256,000 characters about 70 s) |
 | [ ]  | 1504   | MED      | `regex::replace`/`split`/`findAllMatches` cost match count times text length: each match re-slices the subject with `strings::mid` (240,000 scalars: `replace` 7.3 s, `count` 0.07 s) |
@@ -247,7 +244,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1747   | HIGH     | on macOS `tls::listen`/`http::serverSSL` segfault (SIGSEGV in `CFRetain`, exit 139) when `certPath` is a PEM holding a private key (swapped cert/key arguments); Linux raises ErrTlsFailed as documented |
 | [ ]  | 1749   | MED      | on Linux `tls::poll` never reports readiness after the peer's `close_notify` while TCP stays open (`poll(sock, 1000)` waits and returns FALSE) although the next `tls::read` raises ErrConnectionClosed at once |
 | [ ]  | 1760   | MED      | macOS `crypto::sign` accepts a NIST private key of another curve's length (P384/P521 given a P256 key, …) and signs with the requested curve's digest, so the signature verifies under no key; d = 0 or d ≥ n raises ErrUnknown, not ErrInvalidArgument |
 | [ ]  | 1820   | MED      | macOS `tls::poll(sock, 0)` returns FALSE for bytes the peer sent hundreds of ms earlier and for a peer close (`poll(1)` TRUE, `tcp::poll(0)` TRUE); `http::ready` inherits it over HTTPS |
@@ -363,7 +359,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1560   | HIGH     | a top-level initializer reading a later-declared binding (same or later file) compiles clean and reads the zeroed slot: segfault for String/List, silent 0 for scalars; an inferred forward read types `Unknown` with no root diagnostic |
 | [ ]  | 1588   | MED      | a failing top-level initializer reports the first global binding's file (`src/main.mfb:1:9` for `src/other.mfb`; `builtins/json.mfb` under `mfb test`): `lower_global_initializer` uses one file for all bindings |
 | [ ]  | 1764   | MED      | `TYPE_MODULE_INIT_STARTS_THREAD` misses a start reached through a lambda bound to a local (or a FUNC in a list); the initializer runs a 10-deep worker chain into ErrThreadLimit and `main` never runs |
 
@@ -463,6 +458,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2000   | LOW      | a field read off an imported `.mfp` record is never checked: no `TYPE_UNKNOWN_FIELD`, only a cascade (blocks 937) |
 | [ ]  | 2001   | LOW      | `WITH` on a value that is not a record has no rule of its own; as a builtin argument it reaches native lowering (blocks 937) |
 | [ ]  | 2002   | LOW      | `money::toRate`, `os::getConfigOr` and `process::poll` mismatches say "expected supported overload" (registry table; bug-1391 fixed `error`) |
+| [ ]  | 2040   | LOW      | a package call rejected with `TYPE_CALL_ARGUMENT_MISMATCH` also reports `TYPE_UNKNOWN_VALUE` at the `LET`/`RETURN` receiving it (even an explicitly typed `LET`): one mistake, two errors per line |
 
 ## Codegen internals
 

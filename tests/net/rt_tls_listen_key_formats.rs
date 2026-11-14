@@ -455,3 +455,31 @@ fn a_file_that_is_not_a_readable_key_keeps_tls_failed() {
     }
     let _ = fs::remove_dir_all(&root);
 }
+
+/// bug-1747: a certificate file that holds a private key (the swapped-arguments
+/// mistake) raises `ErrTlsFailed` from `tls::listen` on every target. On macOS the
+/// cert slot's `SecItemImport` reads a key PEM without complaint and hands back a
+/// key, and `SecIdentityCreate` read that key as a certificate: the server died
+/// with a signal inside Security.framework (it varied from run to run, and now and
+/// then the call failed cleanly instead), so each key form runs several times.
+#[test]
+fn a_cert_file_that_holds_a_private_key_raises_tls_failed() {
+    skip_without_openssl!();
+    let root = scratch("keyascert");
+    let (_, rsa8) = identity(&root, "rsa", &["-newkey", "rsa:2048"]).expect("RSA key");
+    let (_, ec8) = ec_identity(&root, "p256", "P-256");
+    for key in [to_pkcs1(&rsa8), rsa8, to_sec1(&ec8), ec8] {
+        for _ in 0..5 {
+            match run_server(&key, &key) {
+                Outcome::Refused(code, message) => assert_eq!(
+                    code,
+                    ERR_TLS_FAILED,
+                    "a key {} given as the certificate must raise ErrTlsFailed (message: {message})",
+                    key.display()
+                ),
+                Outcome::Served => panic!("tls::listen served key {} as a certificate", key.display()),
+            }
+        }
+    }
+    let _ = fs::remove_dir_all(&root);
+}

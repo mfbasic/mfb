@@ -1,3 +1,5 @@
+//! What a module-level initializer can reach, and the two rules that ask it.
+//!
 //! bug-1155: a module-level initializer must not start a thread.
 //!
 //! Every worker runs its own fresh copy of the module-level initializers
@@ -17,8 +19,14 @@
 //! its name. An imported function's body is not in the source-path IR; the
 //! merged project the native back end verifies (`verify_semantics`) holds every
 //! body, so a start reached through a package is refused there.
+//!
+//! bug-1560: a module-level initializer may read only the top-level bindings
+//! initialized before it. The same reach answers it: the globals an initializer
+//! can read are the ones it names and the ones every function it can run (by the
+//! edges above) reads, solved to the same fixpoint. The order they are judged
+//! against is the caller's ([`super::init_order`]).
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::ir::{IrFunction, IrOp, IrValue};
 
@@ -31,12 +39,13 @@ fn creates_thread(target: &str) -> bool {
     target == "thread.start" && crate::codegen::builtins::thread::is_thread_call(target)
 }
 
-/// What evaluating some code can run: whether it starts a thread itself, and
-/// the project functions it calls or hands to a call.
+/// What evaluating some code can run: whether it starts a thread itself, the
+/// project functions it calls or hands to a call, and the globals it reads.
 #[derive(Default)]
 struct Reach {
     starts: bool,
     calls: Vec<String>,
+    globals: BTreeSet<String>,
 }
 
 impl Reach {
@@ -47,6 +56,10 @@ impl Reach {
         let (target, args) = match value {
             IrValue::Call { target, args, .. } | IrValue::CallResult { target, args, .. } => {
                 (target, args)
+            }
+            IrValue::Global(name) => {
+                self.globals.insert(name.clone());
+                return;
             }
             _ => return,
         };
@@ -106,14 +119,15 @@ fn bound_names(function: &IrFunction) -> HashSet<&str> {
     names
 }
 
-/// The project functions whose evaluation can start a thread, solved to a
-/// fixpoint over the call graph.
-pub(super) struct ThreadStarters {
+/// What evaluating each project function can reach, solved to a fixpoint over
+/// the call graph: whether it can start a thread, and every global it can read.
+pub(super) struct InitializerReach {
     declared: HashSet<String>,
     starters: HashSet<String>,
+    reads: HashMap<String, BTreeSet<String>>,
 }
 
-impl ThreadStarters {
+impl InitializerReach {
     pub(super) fn solve(functions: &[IrFunction]) -> Self {
         let declared: HashSet<String> = functions.iter().map(|f| f.name.clone()).collect();
         let declared_refs: HashSet<&str> = declared.iter().map(String::as_str).collect();
@@ -144,18 +158,41 @@ impl ThreadStarters {
                 break;
             }
         }
-        Self { declared, starters }
+        let mut reads: HashMap<String, BTreeSet<String>> = reaches
+            .iter()
+            .map(|(name, reach)| (name.to_string(), reach.globals.clone()))
+            .collect();
+        loop {
+            let mut changed = false;
+            for (name, reach) in &reaches {
+                let reached: BTreeSet<String> = reach
+                    .calls
+                    .iter()
+                    .filter_map(|callee| reads.get(callee))
+                    .flatten()
+                    .cloned()
+                    .collect();
+                let own = reads.entry(name.to_string()).or_default();
+                for global in reached {
+                    changed |= own.insert(global);
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        Self {
+            declared,
+            starters,
+            reads,
+        }
     }
 
     /// Whether evaluating a module-level initializer can start a thread: `None`
     /// when it cannot; `Some(None)` when it calls `thread::start` itself;
     /// `Some(Some(f))` when it reaches one through the project function `f`.
     pub(super) fn initializer_starts(&self, value: &IrValue) -> Option<Option<String>> {
-        let declared: HashSet<&str> = self.declared.iter().map(String::as_str).collect();
-        let mut reach = Reach::default();
-        crate::ir::value::visit_value(value, &mut |node| {
-            reach.note(node, &declared, &HashSet::new())
-        });
+        let reach = self.reach_of(value);
         if reach.starts {
             return Some(None);
         }
@@ -164,6 +201,38 @@ impl ThreadStarters {
             .into_iter()
             .find(|callee| self.starters.contains(callee))
             .map(|callee| Some(source_spelling(&callee)))
+    }
+
+    /// The globals evaluating a module-level initializer can read, each with how:
+    /// `None` when the initializer names it, `Some(f)` when it is reached through
+    /// the project function `f` the initializer runs (the first such, in call
+    /// order). A global both named and reached is named.
+    pub(super) fn initializer_reads(&self, value: &IrValue) -> Vec<(String, Option<String>)> {
+        let reach = self.reach_of(value);
+        let mut reads: Vec<(String, Option<String>)> = reach
+            .globals
+            .iter()
+            .map(|global| (global.clone(), None))
+            .collect();
+        for callee in &reach.calls {
+            for global in self.reads.get(callee).into_iter().flatten() {
+                if !reads.iter().any(|(seen, _)| seen == global) {
+                    reads.push((global.clone(), Some(source_spelling(callee))));
+                }
+            }
+        }
+        reads
+    }
+
+    /// What evaluating `value` itself reaches: a module-level initializer binds
+    /// no local, so nothing in it is shadowed.
+    fn reach_of(&self, value: &IrValue) -> Reach {
+        let declared: HashSet<&str> = self.declared.iter().map(String::as_str).collect();
+        let mut reach = Reach::default();
+        crate::ir::value::visit_value(value, &mut |node| {
+            reach.note(node, &declared, &HashSet::new())
+        });
+        reach
     }
 }
 

@@ -109,6 +109,13 @@ function in the program reads and assigns: two functions that each add one to it
 leave it two higher. A thread started with `thread::start` gets its own copy of
 the top-level state instead (see `mfb man thread`).
 
+Top-level bindings get their values before `main` runs, one file at a time in
+file-name order and top to bottom within each file. An initializer may use only
+the bindings that already have theirs: `LET a = b + 1` written above `LET b = 5`
+does not build, and neither does an initializer that calls a function which reads
+a binding declared later. Move the later binding up. A function body may read any
+top-level binding, because it runs after all of them are set.
+
 ## Every value is independent
 
 Assigning copies. The two names go their separate ways:

@@ -413,6 +413,10 @@ const SERVER_SYMBOLS: &[&str] = &[
     // extracted cert/key ref across the array's release.
     "CFRetain",
     "CFRelease",
+    // bug-1747: each PEM import accepts only its slot's item type.
+    "CFGetTypeID",
+    "SecCertificateGetTypeID",
+    "SecKeyGetTypeID",
 ];
 
 fn raw_cstr(symbol: &str, text: &str) -> CodeDataObject {

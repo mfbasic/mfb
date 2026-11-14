@@ -346,26 +346,14 @@ impl Analyzer {
             } => {
                 self.record_routing(Target::Returned, value);
             }
-            HirStatement::If {
-                then_body,
-                else_body,
-                ..
-            } => {
-                self.walk(then_body, depth + 1);
-                self.walk(else_body, depth + 1);
-            }
-            HirStatement::Match { cases, .. } => {
-                for case in cases {
-                    self.walk(&case.body, depth + 1);
-                }
-            }
-            HirStatement::For { body, .. }
-            | HirStatement::ForEach { body, .. }
-            | HirStatement::While { body, .. }
-            | HirStatement::DoUntil { body, .. } => {
-                self.walk(body, depth + 1);
-            }
             _ => {}
+        }
+        // bug-1515 / bug-1580: every nested block — an `IF` arm, a `MATCH` case, a
+        // loop body, and the handler of each inline `TRAP` the statement carries —
+        // is a scope one level in, so its `RES` bindings are declared and owned
+        // there.
+        for block in crate::hir::blocks::nested_blocks(statement) {
+            self.walk(block, depth + 1);
         }
     }
 

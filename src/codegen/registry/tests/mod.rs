@@ -482,9 +482,9 @@ fn a_builtin_record_property_may_carry_a_res_type() {
 ///   resource UNION does not satisfy a concrete resource close-op parameter.
 ///   `fs::close(<some union>)` must stay rejected — the legacy exact-name
 ///   resolver caught it, and it is a use-after-free class error;
-/// * a value nominal the registry does not declare (the bare `Json` below)
-///   stays coarse; a registry value type is held to identity, its union still
-///   accepting its variants
+/// * a value nominal the registry does not declare (the bare `Json` below) is
+///   held to identity (bug-1650); a registry value type is held to identity, its
+///   union still accepting its variants
 ///   (`strict_matching_holds_builtin_value_types_to_their_identity`);
 /// * and STATE/ownership are transparent either way (bug-427): a
 ///   `File STATE Cursor` argument satisfies a bare `File` parameter, and a
@@ -523,11 +523,14 @@ fn strict_matching_separates_resource_params_from_value_union_params() {
         "bug-443: a scalar never satisfies a nominal parameter in strict mode"
     );
 
-    // A VALUE nominal parameter stays coarse, so a variant widens into it.
+    // bug-1650: a VALUE nominal the registry does not declare (a bare `Json`; no
+    // descriptor parameter names one but `Scalar` and `AttributedString`) is an
+    // identity in strict mode. A registry union's variants still widen into it
+    // (`strict_matching_holds_builtin_value_types_to_their_identity`).
     let json = ParameterType::parse("Json");
     assert!(
-        leaf_matches(&json, &ParameterType::parse("JsonNull"), true),
-        "a value-union parameter must still accept a variant that widens into it"
+        !leaf_matches(&json, &ParameterType::parse("JsonNull"), true),
+        "an undeclared nominal parameter accepts only itself"
     );
     assert!(
         !leaf_matches(&json, &ParameterType::String, true),
@@ -631,6 +634,43 @@ fn strict_matching_holds_builtin_value_types_to_their_identity() {
         None,
         "a callback over a different record must not satisfy a `Json` reviver"
     );
+}
+
+/// bug-1650: the two nominals no package declares, `AttributedString` and
+/// `Scalar`, are identities in strict mode as well. `io::print(`a`)`, a record, a
+/// `List OF Integer` or an `Error` passed for `io::print`'s `AttributedString`
+/// overload compiled and the writer read the argument as a String block. Lenient
+/// dispatch is unchanged.
+#[test]
+fn strict_matching_holds_undeclared_nominals_to_their_identity() {
+    let attributed = ParameterType::named("AttributedString");
+    let scalar = ParameterType::named("Scalar");
+    assert!(leaf_matches(&attributed, &attributed, true));
+    assert!(leaf_matches(&scalar, &scalar, true));
+    for wrong in [
+        scalar.clone(),
+        ParameterType::named("Error"),
+        ParameterType::named("Pt"),
+        ParameterType::list_of(ParameterType::Integer),
+    ] {
+        assert!(
+            !leaf_matches(&attributed, &wrong, true),
+            "a `{wrong}` must not satisfy an `AttributedString` parameter"
+        );
+        assert!(
+            leaf_matches(&attributed, &wrong, false),
+            "lenient stays coarse"
+        );
+    }
+    assert!(!leaf_matches(&scalar, &attributed, true));
+    assert!(!leaf_matches(&scalar, &ParameterType::named("Pt"), true));
+
+    let print = |arg: &str| resolve_call("io.print", &[arg.to_string()], true);
+    assert!(print("String").is_some());
+    assert!(print("AttributedString").is_some());
+    for wrong in ["Scalar", "Error", "Pt", "List OF Integer"] {
+        assert_eq!(print(wrong), None, "io.print must reject a `{wrong}`");
+    }
 }
 
 /// No registered descriptor may declare a [`ParameterType::Named`] whose name

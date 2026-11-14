@@ -32,6 +32,7 @@ use crate::ast::{LoopKind, TypeDeclKind, Visibility};
 use crate::operators::{BinaryOp, UnaryOp};
 use crate::types::ParameterType;
 
+pub(crate) mod blocks;
 pub(crate) mod build;
 pub(crate) mod resource_params;
 

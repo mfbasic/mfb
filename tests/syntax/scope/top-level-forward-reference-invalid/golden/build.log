@@ -1,0 +1,38 @@
+$ mfb build -ast -ir tests/syntax/scope/top-level-forward-reference-invalid
+   7 | ' bindings; the inferred one (`n`) reports nothing further where it is used.
+   8 | 
+   9 | LET a = b + 1                                         ' BAD: a later binding
+     | ^
+tests/syntax/scope/top-level-forward-reference-invalid/src/main.mfb:9 error[2-201-0024 SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]: top-level initializer reads a binding that is initialized after it
+               Top-level binding `a` reads `b` before `b` is initialized: `b` is declared at src/main.mfb:10, and top-level bindings initialize in source-file order, then declaration order. Declare `b` before `a`.
+   9 | LET a = b + 1                                         ' BAD: a later binding
+  10 | LET b = 5
+  11 | LET s = t & "!"                                       ' BAD: a later String
+     | ^
+tests/syntax/scope/top-level-forward-reference-invalid/src/main.mfb:11 error[2-201-0024 SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]: top-level initializer reads a binding that is initialized after it
+               Top-level binding `s` reads `t` before `t` is initialized: `t` is declared at src/main.mfb:12, and top-level bindings initialize in source-file order, then declaration order. Declare `t` before `s`.
+  11 | LET s = t & "!"                                       ' BAD: a later String
+  12 | LET t = "hello"
+  13 | LET viaFn = readLater()                               ' BAD: through a function it calls
+     | ^
+tests/syntax/scope/top-level-forward-reference-invalid/src/main.mfb:13 error[2-201-0024 SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]: top-level initializer reads a binding that is initialized after it
+               Top-level binding `viaFn` reads `later` (through `readLater`) before `later` is initialized: `later` is declared at src/main.mfb:15, and top-level bindings initialize in source-file order, then declaration order. Declare `later` before `viaFn`.
+  12 | LET t = "hello"
+  13 | LET viaFn = readLater()                               ' BAD: through a function it calls
+  14 | LET handed = collections::transform([1], LAMBDA (x AS Integer) -> x + later)   ' BAD: through a LAMBDA it hands on
+     | ^
+tests/syntax/scope/top-level-forward-reference-invalid/src/main.mfb:14 error[2-201-0024 SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]: top-level initializer reads a binding that is initialized after it
+               Top-level binding `handed` reads `later` (through a LAMBDA) before `later` is initialized: `later` is declared at src/main.mfb:15, and top-level bindings initialize in source-file order, then declaration order. Declare `later` before `handed`.
+  14 | LET handed = collections::transform([1], LAMBDA (x AS Integer) -> x + later)   ' BAD: through a LAMBDA it hands on
+  15 | LET later = 99
+  16 | LET n = len(xs)                                       ' BAD: a later inferred binding
+     | ^
+tests/syntax/scope/top-level-forward-reference-invalid/src/main.mfb:16 error[2-201-0024 SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]: top-level initializer reads a binding that is initialized after it
+               Top-level binding `n` reads `xs` before `xs` is initialized: `xs` is declared at src/main.mfb:17, and top-level bindings initialize in source-file order, then declaration order. Declare `xs` before `n`.
+  16 | LET n = len(xs)                                       ' BAD: a later inferred binding
+  17 | LET xs = [1, 2, 3]
+  18 | LET derived = b * 2 + other                           ' BAD: a binding in a later file
+     | ^
+tests/syntax/scope/top-level-forward-reference-invalid/src/main.mfb:18 error[2-201-0024 SYMBOL_TOP_LEVEL_FORWARD_REFERENCE]: top-level initializer reads a binding that is initialized after it
+               Top-level binding `derived` reads `other` before `other` is initialized: `other` is declared at src/other.mfb:1, and top-level bindings initialize in source-file order, then declaration order. Declare `other` before `derived`.
+[exit 1]
