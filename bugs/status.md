@@ -128,8 +128,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   4 app-mouse-surface, 7 http-source `.ir`; main's compiler reproduces every old golden).
 * **Phase 26 (bug-staging-45, list fixed 2026-11-14):** HIGH in table order after phase 25 (1960 waits for its owner
   ruling; SECURITY, 688 and 765 are not scheduled): 1515, 1968, 1650, 1606, 1747, 1748, 1608, 1609, 1611, 1560.
-  A: 1515, 1968, 1650, 1560 (handler hoist; STATE target check; AttributedString argument check; forward-read check).
-  B: 1747, 1748, 1606 (macOS/Linux TLS), 1608 + 1609 + 1611 (the one env-lock rule). Nothing else joins it.
+  A: 1515, 1968, 1650, 1560, 1747 (handler walk shared with the hoist; STATE target check; strict nominal identity;
+  top-level initializer order; the macOS cert slot accepts only a certificate). B: 1748, 1606 (macOS ring-full closes
+  the connection; Linux poll waits for application data), 1608 + 1609 + 1611 (the one env-lock rule).
+  Nothing else joins it.
   Agent numbers: A 2040-2049, B 2050-2059.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
