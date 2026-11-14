@@ -593,10 +593,27 @@ fn rewrite_expr(
     }
 }
 
-/// Rewrite each identifier token of a type string that names a file-local PRIVATE
-/// type to its mangled name. Type strings are token sequences (`List OF Foo`,
-/// `Map OF K TO V`, `FUNC(Foo) AS Bar`), so replacing whole identifier tokens is
-/// safe — type keywords (`OF`, `TO`, `AS`, `FUNC`) can never be a user type name.
+/// Rewrite every type position of `file`'s items through `types` (a whole-name
+/// map), leaving value names alone — the walk `scope_privates` uses for PRIVATE
+/// types, shared with the included-member aliases (`ast::included_members`,
+/// bug-1568).
+pub(crate) fn rewrite_file_type_names(
+    file: &mut crate::ast::AstFile,
+    types: &HashMap<String, String>,
+) {
+    let no_values = HashMap::new();
+    for item in &mut file.items {
+        rewrite_item_refs(item, &no_values, types);
+    }
+}
+
+/// Rewrite each identifier token of a type string that names a key of `types`
+/// (a file-local PRIVATE type, or a bare included-member alias) to its mapped
+/// name. Type strings are token sequences (`List OF Foo`, `Map OF K TO V`,
+/// `FUNC(Foo) AS Bar`), so replacing whole identifier tokens is safe — type
+/// keywords (`OF`, `TO`, `AS`, `FUNC`) can never be a user type name. A
+/// package-qualified name (`pkg.Foo`) is ONE token: it names the package's type,
+/// never a bare key's (bug-1568).
 fn rewrite_type_str(type_str: &str, types: &HashMap<String, String>) -> String {
     if types.is_empty() {
         return type_str.to_string();
@@ -610,7 +627,7 @@ fn rewrite_type_str(type_str: &str, types: &HashMap<String, String>) -> String {
         }
     };
     for ch in type_str.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' {
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '.' {
             ident.push(ch);
         } else {
             flush(&mut ident, &mut out);

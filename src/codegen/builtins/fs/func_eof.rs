@@ -44,7 +44,10 @@ opened with `"write"` is empty and reports `TRUE`.
 `fs::eof` needs a handle whose position and length can be measured: a regular
 file on disk, or a `File` from `fs::openData`. On a pipe, a socket, or another
 non-seekable handle the position and length cannot be measured, and the call
-raises `ErrReadFailed` instead of returning a `Boolean`.
+raises `ErrReadFailed` instead of returning a `Boolean`. Output still buffered on
+`file` (see `fs::setBuffered`) is written out first, so a buffered write counts
+toward the position exactly as an unbuffered one does; if that write fails the
+call raises `ErrWriteFailed`.
 
 Naming `file` after `fs::close(file)` in the same function is the build error
 `TYPE_USE_AFTER_MOVE`. When the close happened where the compiler cannot see it
@@ -95,7 +98,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 default: DefaultValue::None,
             }],
             return_type: ParameterType::Boolean,
-            errors: vec!["ErrReadFailed", "ErrResourceClosed", "ErrResourceMoved"],
+            errors: vec![
+                "ErrReadFailed",
+                "ErrResourceClosed",
+                "ErrResourceMoved",
+                "ErrWriteFailed",
+            ],
             body: Body::abi_function(lower_fs_eof),
         }],
     });

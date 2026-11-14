@@ -58,7 +58,10 @@ UTF-8 validation is performed, so the bytes come back exactly as stored, suitabl
 for binary data. To learn how many bytes a file holds before reading, use
 `fs::size`. To read a whole file by path in one call, use `fs::readBytes`.
 
-`ErrOutOfMemory` means the program ran out of memory."#;
+Output still buffered on `file` (see `fs::setBuffered`) is written out first, so
+the bytes read include the program's own pending writes; if that write fails the
+call raises `ErrWriteFailed`. `ErrOutOfMemory` means the program ran out of
+memory."#;
 const EX: &str = r#"Read five bytes from the middle of a file without reading the rest. The file
 lives in a scratch directory under the temporary directory, and `fs::close`
 releases it before it is deleted:
@@ -144,6 +147,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrReadFailed",
+                "ErrWriteFailed",
                 "ErrResourceClosed",
                 "ErrResourceMoved",
                 "ErrInvalidArgument",

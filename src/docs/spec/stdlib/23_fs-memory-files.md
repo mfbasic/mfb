@@ -70,6 +70,21 @@ after closing whatever handles were opened and, on macOS, removing the name. The
 failures do not go through the path mapping of `./mfb spec stdlib fs-host-errors`:
 there is no caller path to classify.
 
+## Settling buffered output
+
+A buffered handle's pending output (`fs::setBuffered`) belongs at the position it
+was written for, so every operation that uses the OS position drains it first, at
+its entry, through one emitter: `fs::seek`, `fs::readLine` (and its internal
+`readLineRaw`), `fs::readAll`, `fs::readAllBytes`, `fs::readBytesAt` and `fs::eof`.
+The drain (`_mfb_rt_fs_file_drain`) is a no-op with no syscall when the handle is
+unbuffered or nothing is pending; a failed drain raises `ErrWriteFailed` with the
+output still pending and nothing read or moved. `fs::size` does not drain: it
+reports the host's length, which does not count bytes still in the buffer
+(`mfb man fs size`). With the drain, a read after a buffered write on a `"rw"`
+handle returns what the same program returns unbuffered, and the held write lands
+where it was written.
+[[src/codegen/builtins/fs/gen_read_write/mod.rs:emit_settle_pending_output]]
+
 ## fs::seek
 
 `fs::seek(file, position)` sets the descriptor to the absolute byte offset
@@ -79,7 +94,7 @@ for the old position. After moving it empties the read cache (`READ_POS`,
 `READ_FILL`, `READ_AT_EOF` to 0): its bytes came from the old position, and an
 absolute move needs no rewind. A negative `position` raises `ErrInvalidArgument`
 before anything is touched; a failed drain raises `ErrWriteFailed` and does not
-move; a host refusal to move (a non-seekable handle) raises `ErrReadFailed`, as
+move (Settling buffered output, above); a host refusal to move (a non-seekable handle) raises `ErrReadFailed`, as
 `fs::size` and `fs::eof` do. A position past the end is allowed.
 [[src/codegen/builtins/fs/gen_read_write/position.rs:lower_fs_seek_helper]]
 

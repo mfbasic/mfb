@@ -256,6 +256,14 @@ pub(crate) fn lower_fs_read_line_helper(
         &closed,
         &closed_moved,
     ));
+    let settle_failed = format!("{symbol}_settle_failed");
+    super::emit_settle_pending_output(
+        symbol,
+        file,
+        &settle_failed,
+        &mut instructions,
+        &mut relocations,
+    );
     instructions.extend([
         abi::load_u64(&fd, &file, FILE_OFFSET_FD),
         // Ensure the read block is allocated (lazily, on first incremental read).
@@ -511,6 +519,8 @@ pub(crate) fn lower_fs_read_line_helper(
         &mut instructions,
         &mut relocations,
     );
+    instructions.push(abi::branch(&done));
+    super::emit_settle_failure(symbol, &settle_failed, &mut instructions, &mut relocations);
     instructions.push(abi::label(&done));
     emit_helper_scratch_release(
         symbol,

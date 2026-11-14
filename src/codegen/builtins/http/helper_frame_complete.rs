@@ -8,13 +8,16 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"' Whether `raw` holds a complete RESPONSE (headers + framed body), for the
-' client's `done`. Recomputed after each pump. (The server has its own
-' incremental, capped scanner — `__http_frameAdvance` — since bug-507.)
+r#"' Whether `raw` holds a complete RESPONSE (headers + framed body) -- the
+' client's ONE completion predicate, asked by `done` (recomputed after each pump)
+' and by `finish` (bug-1660: a stream that ended with this FALSE is incomplete,
+' RFC 9112 §8). `closed` is whether the peer has ended the stream: only a
+' close-delimited frame depends on it. (The server has its own incremental,
+' capped scanner — `__http_frameAdvance` — since bug-507.)
 ' bug-507 / OS-51: a malformed chunk size no longer raises out of the predicate;
 ' it reports the frame complete so the accumulated bytes go to `finish`, whose
 ' de-chunker raises the same `ErrInvalidFormat` as an ordinary result.
-FUNC __http_frameComplete(raw AS List OF Byte, method AS String) AS Boolean
+FUNC __http_frameComplete(raw AS List OF Byte, method AS String, closed AS Boolean) AS Boolean
   LET he AS Integer = __http_indexOfBytes(raw, strings::toBytes("\r\n\r\n"), 0)
   IF he < 0 THEN
     RETURN FALSE
@@ -46,10 +49,10 @@ FUNC __http_frameComplete(raw AS List OF Byte, method AS String) AS Boolean
     RETURN chunkedDone
   END IF
   ' bug-858: no Content-Length, no chunked — close-delimited (RFC 9112 §6.3
-  ' rule 8). There is no frame to satisfy; the only exit is the peer's EOF,
-  ' which `__http_done` already checks via `state.closed`.
+  ' rule 8). There is no frame to satisfy; the peer's EOF is the end of the
+  ' body, so the frame is complete exactly when the stream has closed.
   IF framing = -2 THEN
-    RETURN FALSE
+    RETURN closed
   END IF
   RETURN have >= framing
 END FUNC"#;

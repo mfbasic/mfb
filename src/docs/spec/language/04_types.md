@@ -342,6 +342,8 @@ END FUNC
 
 Included members are reintroduced as members of the new union for construction and matching. In the declaring package they are addressed like local types; importers address them through the declaring package namespace, such as `extras::Circle[radius := 10.0]`. Member name conflicts are compile-time errors.
 
+A member included from an **imported** package's union keeps that package's identity (`shape.Circle`): `CASE shape::Circle(c)` and `CASE Circle(c)` name the same member and bind `c` as `shape::Circle`. Its bare name is accepted in each file of the declaring package that imports the member's package — where the qualified name resolves too — and is rewritten to the qualified identity right after parsing, before anything resolves it [[src/ast/included_members.rs:alias_included_members]]. The bare name stays the package's own when the package declares a type of that name, and is not introduced when two included members from different packages share it; the qualified spelling reaches the member in both cases. A union's members, local and included, come from one expansion over the package's own unions and the imported ones (an imported union's row is already expanded) that lowering's variant table, the verifier, the shape pass, native codegen's tag order and the bare-name aliases all share [[src/ir/union_includes.rs:expand_union]].
+
 Recursive concrete unions are allowed by defining recursive member types:
 
 ```basic

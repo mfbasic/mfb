@@ -258,7 +258,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1663   | SECURITY | one idle TCP connection blocks an HTTPS `http::handleRequest` loop indefinitely: the TLS handshake inside `tls::accept` has no deadline (bug-507 deferred this; its reason is gone since bug-736) |
 | [ ]  | 1665   | SECURITY | `Transfer-Encoding` is not a reserved header: a caller header gives `http::write` both CL and TE, and a handler header gives the server CL plus TE; header names and methods are never checked to be tokens |
 | [ ]  | 1674   | SECURITY | the server's strict header parse still accepts header names that are not tokens (`Transfer-Encoding\x0b`, `X Transfer-Encoding`) and NUL / bare CR / control bytes in values |
-| [ ]  | 1660   | HIGH     | the http client returns a truncated response as complete: a body shorter than its `Content-Length`, a reset mid-body, or a head with no blank line comes back `200 ok=TRUE` |
 | [ ]  | 1661   | MED      | the http client returns a `1xx` interim response (`103 Early Hints`, `100 Continue`) as the final response and drops the real `200` (RFC 9110 §15.2; the man page documents the wrong behavior) |
 | [ ]  | 1662   | MED      | the client's response buffering is O(n²) (32 MiB on loopback about 13 s): bug-986 put `PendingState.method` after `raw`, which turns off bug-430's in-place append; chunked responses rescan from the start on every read |
 | [ ]  | 1664   | MED      | the http server sends a body and `Content-Length` on replies to `HEAD` and on `1xx`/`204`/`304`, and lets a handler's `1xx` go out as the final response |
@@ -280,9 +279,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1608   | HIGH     | four-argument `process::spawn` calls `setenv`/`unsetenv` in the fork child: if another thread is in `os::setEnv` then, glibc hangs forever on the inherited env lock and on musl the child dies of a fault signal |
 | [ ]  | 1609   | HIGH     | on musl `datetime::localOffset` segfaults while another thread calls `os::setEnv`/`unsetEnv`: libc's internal `getenv("TZ")` is not covered by the runtime env lock |
 | [ ]  | 1611   | HIGH     | linux `fs::tempDirectory` reads `TMPDIR` with a bare `getenv` outside the env lock; while another thread runs `os::setEnv` it segfaults (musl: 3/3 aarch64, 2/2 x86_64) or returns freed, ill-formed UTF-8 paths |
-| [ ]  | 1620   | HIGH     | `process::signal` after `waitFor` reaped the child still calls `kill(pid)`, so a recycled pid gets the signal; the scope-drop path checks `PROC_REAPED`, signal does not |
-| [ ]  | 1621   | HIGH     | `process::spawn` with a `cwd` it cannot enter (missing, a file, mode 000) runs the child in the parent's directory with no error; env names `setenv` rejects (`""`, `A=B`) are silently dropped |
-| [ ]  | 1625   | HIGH     | on a buffered `"rw"` File (disk or `openData`), `readLine`/`readAll`/`readAllBytes`/`eof` do not flush pending writes first: the read returns stale bytes and the held write later lands at the wrong offset |
 | [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
 | [ ]  | 1612   | MED      | a SIGINT/SIGTERM landing right after a buffered-stdout drain's `write` makes the handler drain the same 4 KiB again, so the output ends with a duplicated block (macOS 3/12, musl 5/12, glibc 8/12) |
@@ -321,6 +317,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1940   | MED      | over a UNION scrutinee, a record-value arm (`CASE Sq[1.0]`, `CASE lit`, template `CASE Some[1]`) is accepted, ignored by exhaustiveness, and never matches at run time (`lower_match_compare` compares block pointers), so control silently falls to the next arm |
 | [ ]  | 1982   | MED      | an `INCLUDES` cycle between memberless unions passes every front-end cycle guard and aborts the compiler with a native stack overflow in `expanded_nir_union_variants` (regression of bug-194); a cycle with a local member is misreported as `TYPE_DUPLICATE_VARIANT` |
 | [ ]  | 1983   | MED      | a List/Set/Map literal arm over a collection scrutinee is accepted and never matches (`CASE [1]` over `[1]` takes `CASE ELSE`); a record arm whose record has a union or List field fails the build unlocated (sibling of bug-1940) |
+| [ ]  | 2030   | MED      | a `PRIVATE TYPE` listed as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`: `scope_privates` rewrites a declaration's includes and fields but not its union member lines (the same gap refuses a bare bug-1568 included member there) |
 
 ## Templates and overloads
 
@@ -348,7 +345,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1568   | HIGH     | `UNION Extra INCLUDES pkg::Shape`: bare members are `SYMBOL_UNKNOWN_TYPE` (the spec example is rejected), `CASE pkg::Circle(c)` binds `c` as `Unknown`, and matching an included member at run time segfaults / "Allocation failed" |
 | [ ]  | 1841   | MED      | with only `IMPORT zoo AS z`, the un-imported spelling `zoo::Point` is accepted in every type position, constructor, `WITH`, enum read and `CASE` arm (also `json::Json` under `IMPORT json AS j`), while `zoo::double(2)` is refused (`resolve_leaf` tests the already-canonical name) |
 | [ ]  | 1842   | MED      | under `IMPORT json AS j`, the bare arm `CASE j::JsonNull` is refused with a false `SYMBOL_UNKNOWN_IMPORT` (`normalize_qualified_builtin_type` rewrites it and `resolve_identifier` re-checks the rewritten root); builtin twin of bug-1703 |
 | [ ]  | 1846   | MED      | a `DOC` block for a PRIVATE FUNC/TYPE/ENUM is `DOC_UNRESOLVED` in its own file, and with a same-named PUBLIC declaration in another file it binds that one: `scope_privates::rewrite_item` skips `Item::Doc` |

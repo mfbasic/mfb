@@ -723,25 +723,8 @@ impl TypeIndex {
                             type_decl.fields.iter().map(lower_field).collect(),
                         );
                     }
-                    TypeDeclKind::Union => {
-                        for variant in
-                            expanded_union_variants(type_decl, &union_decls, &mut HashSet::new())
-                        {
-                            let variant_type = variant.type_.clone();
-                            let union_type = ParameterType::declared(&type_decl.name);
-                            variants
-                                .entry(variant_type.clone())
-                                .or_insert_with(|| union_type.clone());
-                            variant_unions
-                                .entry(variant_type.clone())
-                                .or_default()
-                                .insert(union_type);
-                            variant_fields.insert(
-                                variant_type.clone(),
-                                records.get(&variant_type).cloned().unwrap_or_default(),
-                            );
-                        }
-                    }
+                    // Expanded below, once the imported unions are known too.
+                    TypeDeclKind::Union => {}
                     TypeDeclKind::Enum => {
                         enums.insert(
                             ParameterType::declared(&type_decl.name),
@@ -796,6 +779,83 @@ impl TypeIndex {
                             .entry(variant_type)
                             .or_insert_with(|| variant.fields.iter().map(imported_field).collect());
                     }
+                }
+            }
+        }
+        // bug-1568: a project union's members are its INCLUDES' members — a local
+        // union's or an imported package's — then its own, through the one
+        // expansion (`ir::union_includes`). An imported union is a leaf (its
+        // `.mfp` row is already expanded) and its variants already own their
+        // fields above, so an included member joins this union's variant table
+        // without changing which union it constructs into first (the imported
+        // one, folded first).
+        let imported_unions = imported_types
+            .iter()
+            .filter(|imported| imported.kind == ImportedTypeKind::Union)
+            .map(|imported| (imported.name.clone(), imported))
+            .collect::<HashMap<_, _>>();
+        for file in &hir.files {
+            for item in &file.items {
+                let HirItem::Type(type_decl) = item else {
+                    continue;
+                };
+                if !matches!(type_decl.kind, TypeDeclKind::Union) {
+                    continue;
+                }
+                let union_type = ParameterType::declared(&type_decl.name);
+                let members = crate::ir::union_includes::expand_union(
+                    &type_decl.name,
+                    &mut |name: &String| {
+                        if let Some(decl) = union_decls.get(name) {
+                            return Some(crate::ir::union_includes::UnionRow {
+                                includes: decl
+                                    .includes
+                                    .iter()
+                                    .map(|include| include.name().into_owned())
+                                    .collect(),
+                                members: decl
+                                    .variants
+                                    .iter()
+                                    .map(|variant| (variant.type_.clone(), None))
+                                    .collect(),
+                            });
+                        }
+                        imported_unions.get(name).map(|imported| {
+                            crate::ir::union_includes::UnionRow {
+                                includes: Vec::new(),
+                                members: imported
+                                    .variants
+                                    .iter()
+                                    .map(|variant| {
+                                        (
+                                            ParameterType::declared(&variant.name),
+                                            Some(
+                                                variant
+                                                    .fields
+                                                    .iter()
+                                                    .map(imported_field)
+                                                    .collect::<Vec<_>>(),
+                                            ),
+                                        )
+                                    })
+                                    .collect(),
+                            }
+                        })
+                    },
+                )
+                .members;
+                for (variant_type, imported_fields) in members {
+                    variants
+                        .entry(variant_type.clone())
+                        .or_insert_with(|| union_type.clone());
+                    variant_unions
+                        .entry(variant_type.clone())
+                        .or_default()
+                        .insert(union_type.clone());
+                    let fields = imported_fields
+                        .or_else(|| records.get(&variant_type).cloned())
+                        .unwrap_or_default();
+                    variant_fields.insert(variant_type, fields);
                 }
             }
         }
@@ -961,31 +1021,6 @@ impl TypeIndex {
             _ => false,
         }
     }
-}
-
-fn expanded_union_variants<'a>(
-    type_decl: &'a HirTypeDecl,
-    union_decls: &HashMap<String, &'a HirTypeDecl>,
-    visiting: &mut HashSet<String>,
-) -> Vec<&'a crate::hir::HirUnionVariant> {
-    // Guard against an `INCLUDES` cycle (a self- or mutually-including union):
-    // without this the recursion is unbounded and overflows the native stack with
-    // no diagnostic (bug-194). Insert-before/remove-after tracks only the current
-    // DFS path, so a genuine cycle short-circuits while a legitimate diamond
-    // include still expands each edge (preserving acyclic-union output).
-    if !visiting.insert(type_decl.name.clone()) {
-        return Vec::new();
-    }
-    let mut variants = Vec::new();
-    for include in &type_decl.includes {
-        if let Some(included) = union_decls.get(include.name().as_ref()) {
-            variants.extend(expanded_union_variants(included, union_decls, visiting));
-        }
-    }
-    variants.extend(type_decl.variants.iter());
-
-    visiting.remove(&type_decl.name);
-    variants
 }
 
 pub fn write_ir(project_dir: &Path, ir: &IrProject) -> Result<PathBuf, String> {

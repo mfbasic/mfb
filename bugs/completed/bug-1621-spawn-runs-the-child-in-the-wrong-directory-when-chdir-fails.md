@@ -5,13 +5,13 @@
 > Fix: a failing `chdir` takes the exec-failure path (errno to the self-pipe, `_exit`); env keys that are empty or contain `=` raise `ErrInvalidArgument` in the parent before fork (one validation shared by Unix and Windows). An empty `cwd` still inherits.
 > Deletes: the "best-effort" comment and the discarded results.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (silent wrong working directory / environment for a child)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/process/spawn-bad-cwd-fails-rt
+Status: Fixed (bug-staging-44, bs44-agent-b) — Windows half measured by reading (box unreachable)
+Regression Test: tests/runtime/rt_process_spawn_setup_failures.rs
 Found by: bug hunt 2026-11-11 (G)
 
 The four-argument `process::spawn(args, cwd, env, envReplace)` applies `cwd` and `env` in
@@ -122,3 +122,44 @@ the parent side validates the map keys before forking.
   `77080001` / `77050002`.
 - Doc sync: `mfb man process spawn` — state that an unusable `cwd` raises `ErrSpawnFailed`
   and an invalid env name raises `ErrInvalidArgument` (add it to the errors table).
+
+## Fix (bs44-agent-b, bug-staging-44)
+
+- **Unusable `cwd` → `ErrSpawnFailed` (Unix).** `gen_unix/spawn.rs:emit_spawn_tail` tests
+  `chdir`'s result; a non-zero result branches to a child setup-failure block that reads errno
+  and joins the existing exec-failure report (`<sym>_child_report`: errno down the self-pipe,
+  `_exit(127)`), so the parent raises `ErrSpawnFailed` exactly as for a failed exec and no program
+  runs. `emit_child_apply_env` takes the same `setup_fail` label and tests each `setenv` result
+  (the discarded results and the "best-effort" comment are gone). The block is emitted only when
+  the call carries a cwd or env (the four-argument form), so `spawn(args)`/`shell` are
+  byte-identical (measured below).
+- **Unrepresentable env name → `ErrInvalidArgument`, before the fork, Unix and Windows.**
+  `gen_shared.rs:emit_validate_env_names` walks the `Map OF String TO String` entries (used slots
+  only) and branches to the caller's `invalid` label for a key that is empty or contains `=`.
+  It makes no call, so the posix arm (`lower_process_spawn_helper_posix`, vregs) and the Windows
+  arm (`lower_process_spawn_helper_win`, fixed `mfb_arg(0..4)` after the arguments are stashed)
+  share it; both run it before building anything.
+- An empty `cwd` still inherits (the leading-NUL skip is unchanged); merge/replace and Windows
+  case-folding are untouched.
+
+Windows `cwd`: `CreateProcessA` already fails the whole spawn for a bad `lpCurrentDirectory`
+(`gen_windows/environment.rs:emit_win_build_cwd` → `emit_win_spawn_tail` → `ErrSpawnFailed`), by
+reading. **The Windows half is measured by reading only**: box 192.168.1.206 was unreachable
+(`ssh -o ConnectTimeout=8 test@192.168.1.206` → "Operation timed out"; `ping` 100% loss, twice).
+The probe for it is built and ready: `/tmp/bs44-b-w1621` (`mfb build -target windows-x86_64`;
+expects `missing`/`file` → `raised 77080001`, `eqname`/`emptyname` → `raised 77050002`).
+
+Docs: `mfb man process spawn` (a paragraph on setup failures; the `cwd` and `env` parameter
+rows). `ErrInvalidArgument`/`ErrSpawnFailed` were already in both overloads' Errors tables.
+
+Regression test: `tests/runtime/rt_process_spawn_setup_failures.rs` — missing dir, a regular
+file, a mode-000 dir (each `77080001`, and a marker file proves no child ran), a valid dir, an
+empty cwd, `"A=B"` and `""` names (`77050002`), and a valid name.
+
+### Expected golden moves (coordinator regenerates)
+
+`byte-identity/process/process_codegen_cover_rt` `.ncodesum`, all five targets: only
+`_mfb_rt_process_process_spawnEnv` differs from main's compiler (plus bug-1620's
+`_mfb_rt_process_process_signal` on the four posix targets), measured by diffing this tree's
+`-ncode` against `/tmp/main-dbg-target/release/mfb`'s for macos-aarch64, linux-x86_64 and
+windows-x86_64.

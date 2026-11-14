@@ -71,6 +71,7 @@ pub(crate) mod test_support;
 #[cfg(test)]
 pub(crate) mod tests;
 mod types;
+pub(crate) mod union_includes;
 mod value;
 pub(crate) mod verify;
 

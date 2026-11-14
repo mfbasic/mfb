@@ -4,13 +4,13 @@
 > Place: `src/codegen/builtins/process/func_signal.rs:lower_process_signal_helper_posix` (reads only `RESOURCE_OFFSET_CLOSED`, then `kill(RESOURCE_OFFSET_HANDLE, signo)`).
 > Fix: branch past the `kill` when `PROC_REAPED != 0`, the same test `gen_unix/mod.rs:lower_process_drop_helper` makes (share the test if it is a few instructions both emit); signal on a reaped child is a successful no-op. Windows unchanged.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (signal delivered to an unrelated process)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_process_signal_after_reap_is_noop.rs (DYLD_INSERT_LIBRARIES / LD_PRELOAD `kill` interposer, assert no `kill` call after `waitFor`)
+Status: Fixed (bug-staging-44, bs44-agent-b)
+Regression Test: tests/runtime/rt_process_signal_after_reap_is_noop.rs (DYLD_INSERT_LIBRARIES / LD_PRELOAD `kill` interposer; no `kill` after `waitFor` or an `isRunning` that saw the exit; a live-child control proves the interposer)
 Found by: bug hunt 2026-11-11 (G)
 
 Once `process::waitFor` (or a `process::isRunning` that saw the exit) has reaped a child,
@@ -130,3 +130,28 @@ Load `PROC_REAPED` in the posix signal helper after the closed check and branch 
   `DYLD_INSERT_LIBRARIES`, Linux `LD_PRELOAD`), asserting no `kill` line after the reap.
 - Doc sync: `mfb man process signal` — add one sentence: a child already reaped by
   `waitFor`/`isRunning` is not signalled.
+
+## Fix (bs44-agent-b, bug-staging-44)
+
+One reaped test, shared: `gen_shared.rs:branch_if_reaped(scratch, file, target)` (load
+`PROC_REAPED`, compare 0, branch if set). `gen_unix/mod.rs:lower_process_drop_helper` now emits
+its existing three-instruction test through it (byte-identical), and
+`func_signal.rs:lower_process_signal_helper_posix` calls it right after the closed check, branching
+to `done_ok`: a reaped child is a successful no-op for every bucket and no `kill` is made. Windows
+is unchanged (its `TerminateProcess` goes through the retained HANDLE; its result was already
+ignored, so the observable contract — success, nothing signalled that is not ours — is the same).
+
+Measured: the interposer test above passes; under the signed debugger a `bp kill` on a program
+that signals a live child and then a reaped one stops once, in `process::signal` for the live
+child (`bt`: `kill` <- `process::signal + 96` <- `main`), and never for the reaped one.
+
+Docs: `mfb man process signal` states that a child `waitFor`/`isRunning` already saw exit is not
+signalled and the call succeeds. No spec topic covers `process` semantics.
+
+### Expected golden moves (coordinator regenerates)
+
+`byte-identity/process/process_codegen_cover_rt` `.ncodesum` for linux-aarch64, linux-riscv64,
+linux-x86_64 and macos-aarch64 (windows unchanged): only `_mfb_rt_process_process_signal` differs
+(three instructions), measured by diffing this tree's `-ncode` against main's compiler, whose
+output matches the committed macos-aarch64 sum (`scripts/test-fast.sh --test
+rt_process_signal_after_reap_is_noop --artifact process`).

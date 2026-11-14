@@ -5,13 +5,13 @@
 > Fix: when the stream is closed and the frame is not complete and the response is not close-delimited (`__http_framingLength = -2` with a terminated head), `__http_finish` raises `ErrConnectionClosed` (doc's recommendation; one code for body and head). A reset (`__http_readNet`) reaches the same check.
 > Deletes: no second copy of the framing rule; the decode path's silent acceptance of `cl > len(bodyRaw)` goes.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (silent wrong result)
 
-Status: Open
-Regression Test: tests/rt-behavior/http/http-client-truncated-response-invalid (suggested; a raw-socket peer that sends a short body / RSTs / closes inside the head)
+Status: Fixed (bug-staging-44, bs44-agent-b)
+Regression Test: tests/net/rt_http_client_truncated_response.rs (a raw-socket peer that sends a short body / RSTs / closes inside the head / cuts a chunked body)
 Found by: bug hunt 2026-11-11 (I)
 
 `http::read`, `http::write` and `http::finish` hand back a response the peer never finished
@@ -129,3 +129,54 @@ Close-delimited is exactly `__http_framingLength = -2` with a terminated head.
   (exact Content-Length, close-delimited, HEAD) still returning their bodies.
 - Doc sync: spec §Response Parsing sentence quoted above; `mfb man http read`/`write`/`finish`
   error prose.
+
+## Fix (bs44-agent-b, bug-staging-44)
+
+The rule lives in the client's one completion predicate. `__http_frameComplete` gains a
+`closed` argument, and its close-delimited arm (`__http_framingLength = -2` with a terminated
+head) is now `RETURN closed` — the peer's EOF is the end of a close-delimited body, so that frame
+is complete exactly when the stream has ended. Every other arm is unchanged (unterminated head
+→ FALSE; bodyless → TRUE; chunked → `__http_chunkedComplete`; Content-Length → `have >= N`).
+
+- `__http_done` asks `__http_frameComplete(raw, method, FALSE)` after its `err`/`closed`
+  early-outs (behaviour unchanged).
+- `__http_finish`, on `state.err = 0` with `state.closed`, asks
+  `__http_frameComplete(raw, method, TRUE)`; FALSE raises `ErrConnectionClosed`
+  (`77070004`, "connection closed before the response was complete"). `http::read`,
+  `http::write` and the `startRead`/`finish` drive all end in `__http_finish`, and a reset is
+  already `closed` (`__http_readNet`/`__http_readTls`), so one check covers every row.
+- No second copy of the framing rule: `__http_decodeBody` keeps its `cl < len(bodyRaw)` slice
+  and its comment now says why the short case cannot reach it (finish raised first).
+
+A `chunked` body cut before its last chunk is the same rule (an incomplete, non-close-delimited
+frame): it now raises `ErrConnectionClosed` from `finish` instead of reaching the de-chunker's
+`77050003 malformed chunk framing`. A malformed chunk SIZE is unchanged (`frameComplete`'s
+TRAP reports it complete, the de-chunker raises `77050003`). This follows the Cause note's
+"one code for body and head"; the chunked row is pinned in the test.
+
+Docs: `mfb spec stdlib http` §Response Parsing (the completion rule replaces "the whole stream is
+treated as the head"), §Body Decoding, §Chunked transfer decoding and the drive table;
+`mfb man http read` / `write` / `finish` error prose.
+
+Regression test: `tests/net/rt_http_client_truncated_response.rs` — the three rows of this doc
+plus the RST row, through `read`, `write` and the drive, plus the chunked row; contrast: exact
+Content-Length and close-delimited still return their bodies.
+
+### Expected golden moves (coordinator regenerates)
+
+The http package source is embedded in every program that imports `http`, so every `.ir`/`.ncode`
+golden of a program that imports `http` moves: one more parameter on `__http_frameComplete`
+and its two call sites, the new `closed` branch in `__http_finish`, the `RETURN closed` arm,
+and — because the edited comments shift the embedded `builtins/http.mfb` lines — the source-line
+constants of later http functions (measured on `http-tcp-transport-rt`: with `line`/`column`
+stripped, only `#http_done`/`#http_finish`/`#http_frameComplete` differ structurally; the other
+seven differing functions differ only in an error-location line constant, e.g. `#http_addPart`
+`1326` -> `1329`). Measured by `scripts/test-fast.sh --test rt_http_client_truncated_response
+--artifact http`:
+
+- `build_replay` (.ir): `rt-behavior/packages/http-process-coexist-rt`,
+  `syntax/http/http_async_stream_valid`, `rt-behavior/http/func_http_response_valid`,
+  `syntax/resources/resource-state-qualified-import-valid`,
+  `syntax/threads/func_thread_start_self_http_fanout`, `rt-behavior/http/http-tcp-transport-rt`.
+- `artifact-gate http`: `byte-identity/http/http_codegen_cover_rt` — `.ir` and the five
+  `.ncode` (linux-aarch64, linux-riscv64, linux-x86_64, macos-aarch64, windows-x86_64).

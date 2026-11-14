@@ -1,0 +1,72 @@
+' bug-1568: `UNION Extra INCLUDES shapes::Shape` (spec language types 4.3).
+IMPORT io
+IMPORT shapes
+
+TYPE Tri
+  a AS Float
+END TYPE
+
+UNION Extra INCLUDES shapes::Shape
+  Tri
+END UNION
+
+' An include of a union that itself includes the imported one.
+UNION More INCLUDES Extra
+  Label
+END UNION
+
+TYPE Label
+  text AS String
+END TYPE
+
+' The spec's bare arms.
+FUNC bare(e AS Extra) AS String
+  MATCH e
+    CASE Tri(t) : RETURN "tri " & toString(t.a)
+    CASE Circle(c) : RETURN "circle " & toString(c.radius)
+    CASE Rect(r) : RETURN "rect " & toString(r.w * r.h)
+  END MATCH
+END FUNC
+
+' The qualified arms bind the same members.
+FUNC qualified(e AS Extra) AS String
+  MATCH e
+    CASE Tri(t) : RETURN "tri " & toString(t.a)
+    CASE shapes::Circle(c) : RETURN "circle " & toString(c.radius)
+    CASE shapes::Rect(r) : RETURN "rect " & toString(r.w * r.h)
+  END MATCH
+END FUNC
+
+FUNC more(m AS More) AS String
+  MATCH m
+    CASE Label(l) : RETURN "label " & l.text
+    CASE Tri(t) : RETURN "tri " & toString(t.a)
+    CASE Circle(c) : RETURN "circle " & toString(c.radius)
+    CASE shapes::Rect(r) : RETURN "rect " & toString(r.w * r.h)
+  END MATCH
+END FUNC
+
+' Matching the imported union directly is unchanged.
+FUNC plain(s AS shapes::Shape) AS String
+  MATCH s
+    CASE shapes::Circle(c) : RETURN "shape circle " & toString(c.radius)
+    CASE shapes::Rect(r) : RETURN "shape rect " & toString(r.w)
+  END MATCH
+END FUNC
+
+FUNC main AS Integer
+  LET values AS List OF Extra = [Tri[1.5], Rect[7.0, 2.0], Circle[radius := 10.0], shapes::Rect[3.0, 4.0], shapes::mkCircle(3.0)]
+  FOR EACH v IN values
+    io::print(bare(v) & " | " & qualified(v))
+  NEXT
+  LET r AS Rect = Rect[2.0, 5.0]
+  io::print(bare(r))
+  LET c AS shapes::Circle = Circle[radius := 0.5]
+  io::print(qualified(c))
+  io::print(more(Label["hi"]))
+  io::print(more(Circle[radius := 2.0]))
+  io::print(more(shapes::Rect[1.0, 9.0]))
+  io::print(plain(shapes::Rect[6.0, 1.0]))
+  io::print(plain(shapes::mkCircle(8.0)))
+  RETURN 0
+END FUNC

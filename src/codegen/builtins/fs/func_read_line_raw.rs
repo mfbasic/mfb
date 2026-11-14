@@ -60,6 +60,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrReadFailed",
+                "ErrWriteFailed",
                 "ErrEncoding",
                 "ErrResourceClosed",
                 "ErrResourceMoved",

@@ -159,6 +159,46 @@ pub(crate) fn lower_fs_write_all_helper(
     Ok((instructions, relocations, 0))
 }
 
+/// bug-1625: settle a buffered handle's pending output before an operation that
+/// uses the OS position. Output waiting in the write buffer belongs at the
+/// position it was written for, so it is drained first — `fs::seek`'s rule, now
+/// applied by every reader of the OS position as well (`readLine`/`readLineRaw`,
+/// `readAll`, `readAllBytes`, `readBytesAt`, `eof`) and by `seek` itself, all
+/// through this one emitter. A no-op when the handle is unbuffered or nothing is
+/// pending (the drain makes no syscall then); a failed host write branches to
+/// `settle_failed`, whose arm [`emit_settle_failure`] raises `ErrWriteFailed` with
+/// the output still pending. `file` must outlive the runtime call (a vreg spills).
+pub(super) fn emit_settle_pending_output(
+    symbol: &str,
+    file: impl Into<Reg>,
+    settle_failed: &str,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) {
+    // 0 = ok, 1 = write failure.
+    instructions.extend([
+        abi::move_register(abi::return_register(), file),
+        abi::branch_link(FILE_DRAIN_SYMBOL),
+    ]);
+    relocations.push(internal_branch(symbol, FILE_DRAIN_SYMBOL));
+    instructions.extend([
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_ne(settle_failed),
+    ]);
+}
+
+/// The `settle_failed` arm of [`emit_settle_pending_output`]: `ErrWriteFailed`.
+/// Falls through after the raise; the caller places it where that reaches `done`.
+pub(super) fn emit_settle_failure(
+    symbol: &str,
+    settle_failed: &str,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) {
+    instructions.push(abi::label(settle_failed));
+    raise_error_into(symbol, "ErrWriteFailed", instructions, relocations);
+}
+
 pub(crate) fn lower_fs_read_all_helper(
     symbol: &str,
     platform_imports: &HashMap<String, String>,
@@ -197,6 +237,14 @@ pub(crate) fn lower_fs_read_all_helper(
         &closed_moved,
     ));
     let mut relocations = Vec::new();
+    let settle_failed = format!("{symbol}_settle_failed");
+    emit_settle_pending_output(
+        symbol,
+        file,
+        &settle_failed,
+        &mut instructions,
+        &mut relocations,
+    );
     // Reconcile the read buffer: a whole-file read after fs::readLine
     // must see the true fd position, not the block read-ahead.
     emit_reconcile_read_buffer(
@@ -316,6 +364,8 @@ pub(crate) fn lower_fs_read_all_helper(
         &mut instructions,
         &mut relocations,
     );
+    instructions.push(abi::branch(&done));
+    emit_settle_failure(symbol, &settle_failed, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
     Ok((instructions, relocations, 0))
 }
@@ -506,6 +556,14 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         &closed_moved,
     ));
     let mut relocations = Vec::new();
+    let settle_failed = format!("{symbol}_settle_failed");
+    emit_settle_pending_output(
+        symbol,
+        file,
+        &settle_failed,
+        &mut instructions,
+        &mut relocations,
+    );
     // Reconcile the read buffer: a whole-file read after fs::readLine
     // must see the true fd position, not the block read-ahead.
     emit_reconcile_read_buffer(
@@ -646,6 +704,8 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         &mut instructions,
         &mut relocations,
     );
+    instructions.push(abi::branch(&done));
+    emit_settle_failure(symbol, &settle_failed, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
     Ok((instructions, relocations, 0))
 }

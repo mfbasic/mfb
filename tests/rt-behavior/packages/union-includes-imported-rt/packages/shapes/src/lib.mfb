@@ -1,0 +1,14 @@
+EXPORT TYPE Circle
+  radius AS Float
+END TYPE
+EXPORT TYPE Rect
+  w AS Float
+  h AS Float
+END TYPE
+EXPORT UNION Shape
+  Circle
+  Rect
+END UNION
+EXPORT FUNC mkCircle(r AS Float) AS Circle
+  RETURN Circle[r]
+END FUNC
