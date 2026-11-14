@@ -67,16 +67,27 @@ pub(crate) const OS_ENV_LOCK_SIZE: usize = 64;
 ///   every local-zone conversion reaches it.
 pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &["process.spawn", "datetime.localOffset"];
 
+/// bug-1611: the Linux-only lock holders. `fs.tempDirectory` reads `TMPDIR` with
+/// `getenv` there (macOS asks `confstr`; Windows' `GetTempPathW` goes through the
+/// system's own environment calls).
+pub(crate) const LINUX_ENV_LOCK_CALLS: &[&str] = &["fs.tempDirectory"];
+
 /// Every call whose helper takes the env/pwd lock on `target` (a module target
 /// string): the `os` calls everywhere, plus [`POSIX_ENV_LOCK_CALLS`] off Windows,
-/// whose environment readers are the system's own (`GetEnvironmentStringsW`).
+/// whose environment readers are the system's own (`GetEnvironmentStringsW`),
+/// plus [`LINUX_ENV_LOCK_CALLS`] on Linux.
 pub(crate) fn env_lock_calls(target: &str) -> impl Iterator<Item = &'static str> {
     let posix: &'static [&'static str] = if target.starts_with("windows") {
         &[]
     } else {
         POSIX_ENV_LOCK_CALLS
     };
-    OS_ENV_LOCK_CALLS.iter().chain(posix).copied()
+    let linux: &'static [&'static str] = if target.starts_with("linux") {
+        LINUX_ENV_LOCK_CALLS
+    } else {
+        &[]
+    };
+    OS_ENV_LOCK_CALLS.iter().chain(posix).chain(linux).copied()
 }
 
 /// The frontend `os::` calls whose lowering takes the env/pwd lock. Kept in sync
