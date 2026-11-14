@@ -153,61 +153,61 @@ pub(crate) fn emit_parent_build_envp(
     let l = |name: &str| format!("{symbol}_envp_{name}");
 
     instructions.extend([
-        abi::move_register(&map0, map),
-        abi::move_register(&rep, envreplace),
-        abi::load_u64(&cap, &map0, LIST_CAP),
-        abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
-        abi::multiply_registers(&dbase, &cap, &off),
-        abi::add_immediate(&dbase, &dbase, LIST_HEADER),
-        abi::add_registers(&dbase, &map0, &dbase),
+        abi::move_register(map0, map),
+        abi::move_register(rep, envreplace),
+        abi::load_u64(cap, map0, LIST_CAP),
+        abi::move_immediate(off, "Integer", &LIST_ENTRY.to_string()),
+        abi::multiply_registers(dbase, cap, off),
+        abi::add_immediate(dbase, dbase, LIST_HEADER),
+        abi::add_registers(dbase, map0, dbase),
         // One pointer for the terminating NULL; the mark bytes are sized by cap.
-        abi::move_immediate(&nptr, "Integer", "1"),
-        abi::move_immediate(&nbytes, "Integer", "0"),
+        abi::move_immediate(nptr, "Integer", "1"),
+        abi::move_immediate(nbytes, "Integer", "0"),
     ]);
 
     // `entry = map + HEADER + i*ENTRY`, then the USED test (to `skip`).
     let load_entry = |ins: &mut Vec<CodeInstruction>, skip: &str| {
         ins.extend([
-            abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
-            abi::multiply_registers(&entry, &i, &off),
-            abi::add_immediate(&entry, &entry, LIST_HEADER),
-            abi::add_registers(&entry, &map0, &entry),
-            abi::load_u8(&byte, &entry, COLLECTION_ENTRY_OFFSET_FLAGS),
-            abi::move_immediate(&off, "Integer", &COLLECTION_ENTRY_FLAG_USED.to_string()),
-            abi::and_registers(&byte, &byte, &off),
-            abi::compare_immediate(&byte, "0"),
+            abi::move_immediate(off, "Integer", &LIST_ENTRY.to_string()),
+            abi::multiply_registers(entry, i, off),
+            abi::add_immediate(entry, entry, LIST_HEADER),
+            abi::add_registers(entry, map0, entry),
+            abi::load_u8(byte, entry, COLLECTION_ENTRY_OFFSET_FLAGS),
+            abi::move_immediate(off, "Integer", &COLLECTION_ENTRY_FLAG_USED.to_string()),
+            abi::and_registers(byte, byte, off),
+            abi::compare_immediate(byte, "0"),
             abi::branch_eq(skip),
         ]);
     };
     // `kp/klen`, `vp/vlen` of the entry in `entry`.
     let load_kv = |ins: &mut Vec<CodeInstruction>| {
         ins.extend([
-            abi::load_u64(&off, &entry, COLLECTION_ENTRY_OFFSET_KEY_OFFSET),
-            abi::add_registers(&kp, &dbase, &off),
-            abi::load_u64(&klen, &entry, COLLECTION_ENTRY_OFFSET_KEY_LENGTH),
-            abi::load_u64(&off, &entry, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
-            abi::add_registers(&vp, &dbase, &off),
-            abi::load_u64(&vlen, &entry, COLLECTION_ENTRY_OFFSET_VALUE_LENGTH),
+            abi::load_u64(off, entry, COLLECTION_ENTRY_OFFSET_KEY_OFFSET),
+            abi::add_registers(kp, dbase, off),
+            abi::load_u64(klen, entry, COLLECTION_ENTRY_OFFSET_KEY_LENGTH),
+            abi::load_u64(off, entry, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
+            abi::add_registers(vp, dbase, off),
+            abi::load_u64(vlen, entry, COLLECTION_ENTRY_OFFSET_VALUE_LENGTH),
         ]);
     };
 
     // --- pass A over the map (no lock: it reads only the map) ---
     let (a_loop, a_next, a_done) = (l("a_loop"), l("a_next"), l("a_done"));
-    instructions.extend([abi::move_immediate(&i, "Integer", "0"), abi::label(&a_loop)]);
-    instructions.extend([abi::compare_registers(&i, &cap), abi::branch_eq(&a_done)]);
+    instructions.extend([abi::move_immediate(i, "Integer", "0"), abi::label(&a_loop)]);
+    instructions.extend([abi::compare_registers(i, cap), abi::branch_eq(&a_done)]);
     load_entry(instructions, &a_next);
     load_kv(instructions);
     instructions.extend([
         // A key that is empty as a C string: `setenv` refused it.
-        abi::load_u8(&byte, &kp, 0),
-        abi::compare_immediate(&byte, "0"),
+        abi::load_u8(byte, kp, 0),
+        abi::compare_immediate(byte, "0"),
         abi::branch_eq(invalid),
-        abi::add_immediate(&nptr, &nptr, 1),
-        abi::add_registers(&nbytes, &nbytes, &klen),
-        abi::add_registers(&nbytes, &nbytes, &vlen),
-        abi::add_immediate(&nbytes, &nbytes, 2), // '=' and NUL
+        abi::add_immediate(nptr, nptr, 1),
+        abi::add_registers(nbytes, nbytes, klen),
+        abi::add_registers(nbytes, nbytes, vlen),
+        abi::add_immediate(nbytes, nbytes, 2), // '=' and NUL
         abi::label(&a_next),
-        abi::add_immediate(&i, &i, 1),
+        abi::add_immediate(i, i, 1),
         abi::branch(&a_loop),
         abi::label(&a_done),
     ]);
@@ -232,42 +232,42 @@ pub(crate) fn emit_parent_build_envp(
             l(&format!("{tag}_m_done")),
         );
         ins.extend([
-            abi::move_register(&found, &cap),
-            abi::move_immediate(&i, "Integer", "0"),
+            abi::move_register(found, cap),
+            abi::move_immediate(i, "Integer", "0"),
             abi::label(&m_loop),
-            abi::compare_registers(&i, &cap),
+            abi::compare_registers(i, cap),
             abi::branch_eq(&m_done),
         ]);
         load_entry(ins, &m_next);
         load_kv(ins);
         ins.extend([
-            abi::move_immediate(&t, "Integer", "0"),
+            abi::move_immediate(t, "Integer", "0"),
             abi::label(&m_cmp),
             // kb = t < klen ? key[t] : 0 — the key ends at klen or at its NUL.
-            abi::move_immediate(&kb, "Integer", "0"),
-            abi::compare_registers(&t, &klen),
+            abi::move_immediate(kb, "Integer", "0"),
+            abi::compare_registers(t, klen),
             abi::branch_ge(&format!("{m_cmp}_kend")),
-            abi::add_registers(&off, &kp, &t),
-            abi::load_u8(&kb, &off, 0),
+            abi::add_registers(off, kp, t),
+            abi::load_u8(kb, off, 0),
             abi::label(&format!("{m_cmp}_kend")),
-            abi::add_registers(&off, &estr, &t),
-            abi::load_u8(&byte, &off, 0),
-            abi::compare_immediate(&kb, "0"),
+            abi::add_registers(off, estr, t),
+            abi::load_u8(byte, off, 0),
+            abi::compare_immediate(kb, "0"),
             abi::branch_eq(&format!("{m_cmp}_keydone")),
             // Key byte left: estr must hold the same byte (its NUL never does).
-            abi::compare_registers(&byte, &kb),
+            abi::compare_registers(byte, kb),
             abi::branch_ne(&m_next),
-            abi::add_immediate(&t, &t, 1),
+            abi::add_immediate(t, t, 1),
             abi::branch(&m_cmp),
             abi::label(&format!("{m_cmp}_keydone")),
             // Key ended: estr names it only if its name ends here too.
-            abi::compare_immediate(&byte, "61"), // '='
+            abi::compare_immediate(byte, "61"), // '='
             abi::branch_eq(&m_hit),
             abi::label(&m_next),
-            abi::add_immediate(&i, &i, 1),
+            abi::add_immediate(i, i, 1),
             abi::branch(&m_loop),
             abi::label(&m_hit),
-            abi::move_register(&found, &i),
+            abi::move_register(found, i),
             abi::label(&m_done),
         ]);
     };
@@ -275,16 +275,16 @@ pub(crate) fn emit_parent_build_envp(
     // --- pass A over environ (merge only): count what is kept ---
     let (e_loop, e_skip, e_done) = (l("ea_loop"), l("ea_skip"), l("ea_done"));
     let (len_loop, len_done) = (l("ea_len"), l("ea_len_done"));
-    instructions.extend([abi::compare_immediate(&rep, "0"), abi::branch_ne(&e_done)]);
+    instructions.extend([abi::compare_immediate(rep, "0"), abi::branch_ne(&e_done)]);
     platform.emit_environ_pointer(symbol, platform_imports, instructions, relocations)?;
     instructions.extend([
         abi::move_register(&ep, abi::return_register()),
         abi::move_immediate(&idx, "Integer", "0"),
         abi::label(&e_loop),
         abi::move_immediate(&off, "Integer", "8"),
-        abi::multiply_registers(&off, &idx, &off),
-        abi::add_registers(&off, &ep, &off),
-        abi::load_u64(&estr, &off, 0),
+        abi::multiply_registers(off, idx, off),
+        abi::add_registers(off, ep, off),
+        abi::load_u64(estr, off, 0),
         abi::compare_immediate(&estr, "0"),
         abi::branch_eq(&e_done),
     ]);
@@ -292,46 +292,46 @@ pub(crate) fn emit_parent_build_envp(
     instructions.extend([
         // A named entry is replaced by (or, as a duplicate, dropped for) its map
         // entry, which pass A over the map already counted.
-        abi::compare_registers(&found, &cap),
+        abi::compare_registers(found, cap),
         abi::branch_ne(&e_skip),
-        abi::add_immediate(&nptr, &nptr, 1),
+        abi::add_immediate(nptr, nptr, 1),
         abi::move_register(&sp, &estr),
         abi::label(&len_loop),
         abi::load_u8(&byte, &sp, 0),
         abi::add_immediate(&sp, &sp, 1),
-        abi::add_immediate(&nbytes, &nbytes, 1), // counts the NUL too
+        abi::add_immediate(nbytes, nbytes, 1), // counts the NUL too
         abi::compare_immediate(&byte, "0"),
         abi::branch_ne(&len_loop),
         abi::label(&len_done),
         abi::label(&e_skip),
-        abi::add_immediate(&idx, &idx, 1),
+        abi::add_immediate(idx, idx, 1),
         abi::branch(&e_loop),
         abi::label(&e_done),
         // size = nptr*8 + nbytes + cap (marks)
-        abi::move_immediate(&off, "Integer", "8"),
-        abi::multiply_registers(&size, &nptr, &off),
-        abi::add_registers(&size, &size, &nbytes),
-        abi::add_registers(&size, &size, &cap),
-        abi::move_register(abi::return_register(), &size),
+        abi::move_immediate(off, "Integer", "8"),
+        abi::multiply_registers(size, nptr, off),
+        abi::add_registers(size, size, nbytes),
+        abi::add_registers(size, size, cap),
+        abi::move_register(abi::return_register(), size),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
     ]);
     let oom = l("oom");
     emit_alloc(symbol, instructions, relocations, &oom);
     instructions.extend([
-        abi::move_register(&blk, abi::mfb_return(1)),
-        abi::move_register(&arr, &blk),
-        abi::move_immediate(&off, "Integer", "8"),
-        abi::multiply_registers(&strp, &nptr, &off),
-        abi::add_registers(&strp, &blk, &strp),
-        abi::add_registers(&marks, &strp, &nbytes),
+        abi::move_register(blk, abi::mfb_return(1)),
+        abi::move_register(arr, blk),
+        abi::move_immediate(off, "Integer", "8"),
+        abi::multiply_registers(strp, nptr, off),
+        abi::add_registers(strp, blk, strp),
+        abi::add_registers(marks, strp, nbytes),
         // marks[0..cap] = 0
-        abi::move_immediate(&i, "Integer", "0"),
+        abi::move_immediate(i, "Integer", "0"),
         abi::label(&l("clear_marks")),
-        abi::compare_registers(&i, &cap),
+        abi::compare_registers(i, cap),
         abi::branch_eq(&l("clear_marks_done")),
-        abi::add_registers(&off, &marks, &i),
-        abi::store_u8(abi::ZERO, &off, 0),
-        abi::add_immediate(&i, &i, 1),
+        abi::add_registers(off, marks, i),
+        abi::store_u8(abi::ZERO, off, 0),
+        abi::add_immediate(i, i, 1),
         abi::branch(&l("clear_marks")),
         abi::label(&l("clear_marks_done")),
     ]);
@@ -346,39 +346,39 @@ pub(crate) fn emit_parent_build_envp(
             l(&format!("{tag}_v_done")),
         );
         ins.extend([
-            abi::store_u64(&strp, &arr, 0),
-            abi::add_immediate(&arr, &arr, 8),
-            abi::move_immediate(&t, "Integer", "0"),
+            abi::store_u64(strp, arr, 0),
+            abi::add_immediate(arr, arr, 8),
+            abi::move_immediate(t, "Integer", "0"),
             abi::label(&k_loop),
-            abi::compare_registers(&t, &klen),
+            abi::compare_registers(t, klen),
             abi::branch_eq(&k_done),
-            abi::add_registers(&off, &kp, &t),
-            abi::load_u8(&byte, &off, 0),
-            abi::compare_immediate(&byte, "0"),
+            abi::add_registers(off, kp, t),
+            abi::load_u8(byte, off, 0),
+            abi::compare_immediate(byte, "0"),
             abi::branch_eq(&k_done),
-            abi::store_u8(&byte, &strp, 0),
-            abi::add_immediate(&strp, &strp, 1),
-            abi::add_immediate(&t, &t, 1),
+            abi::store_u8(byte, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+            abi::add_immediate(t, t, 1),
             abi::branch(&k_loop),
             abi::label(&k_done),
-            abi::move_immediate(&byte, "Integer", "61"), // '='
-            abi::store_u8(&byte, &strp, 0),
-            abi::add_immediate(&strp, &strp, 1),
-            abi::move_immediate(&t, "Integer", "0"),
+            abi::move_immediate(byte, "Integer", "61"), // '='
+            abi::store_u8(byte, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+            abi::move_immediate(t, "Integer", "0"),
             abi::label(&v_loop),
-            abi::compare_registers(&t, &vlen),
+            abi::compare_registers(t, vlen),
             abi::branch_eq(&v_done),
-            abi::add_registers(&off, &vp, &t),
-            abi::load_u8(&byte, &off, 0),
-            abi::compare_immediate(&byte, "0"),
+            abi::add_registers(off, vp, t),
+            abi::load_u8(byte, off, 0),
+            abi::compare_immediate(byte, "0"),
             abi::branch_eq(&v_done),
-            abi::store_u8(&byte, &strp, 0),
-            abi::add_immediate(&strp, &strp, 1),
-            abi::add_immediate(&t, &t, 1),
+            abi::store_u8(byte, strp, 0),
+            abi::add_immediate(strp, strp, 1),
+            abi::add_immediate(t, t, 1),
             abi::branch(&v_loop),
             abi::label(&v_done),
-            abi::store_u8(abi::ZERO, &strp, 0),
-            abi::add_immediate(&strp, &strp, 1),
+            abi::store_u8(abi::ZERO, strp, 0),
+            abi::add_immediate(strp, strp, 1),
         ]);
     };
 
@@ -390,32 +390,32 @@ pub(crate) fn emit_parent_build_envp(
         l("eb_copy"),
         l("eb_copy_loop"),
     );
-    instructions.extend([abi::compare_immediate(&rep, "0"), abi::branch_ne(&b_done)]);
+    instructions.extend([abi::compare_immediate(rep, "0"), abi::branch_ne(&b_done)]);
     platform.emit_environ_pointer(symbol, platform_imports, instructions, relocations)?;
     instructions.extend([
         abi::move_register(&ep, abi::return_register()),
-        abi::move_immediate(&idx, "Integer", "0"),
+        abi::move_immediate(idx, "Integer", "0"),
         abi::label(&b_loop),
         abi::move_immediate(&off, "Integer", "8"),
-        abi::multiply_registers(&off, &idx, &off),
-        abi::add_registers(&off, &ep, &off),
-        abi::load_u64(&estr, &off, 0),
-        abi::compare_immediate(&estr, "0"),
+        abi::multiply_registers(off, idx, off),
+        abi::add_registers(off, ep, off),
+        abi::load_u64(estr, off, 0),
+        abi::compare_immediate(estr, "0"),
         abi::branch_eq(&b_done),
     ]);
     emit_match(instructions, "eb");
     instructions.extend([
-        abi::compare_registers(&found, &cap),
+        abi::compare_registers(found, cap),
         abi::branch_eq(&b_copy),
         // Named by map slot `found`: its entry goes here, once.
-        abi::add_registers(&off, &marks, &found),
-        abi::load_u8(&byte, &off, 0),
-        abi::compare_immediate(&byte, "0"),
+        abi::add_registers(off, marks, found),
+        abi::load_u8(byte, off, 0),
+        abi::compare_immediate(byte, "0"),
         abi::branch_ne(&b_next),
-        abi::move_immediate(&byte, "Integer", "1"),
-        abi::store_u8(&byte, &off, 0),
+        abi::move_immediate(byte, "Integer", "1"),
+        abi::store_u8(byte, off, 0),
         // `emit_match` left `i` = found, so reload that entry's key and value.
-        abi::move_register(&i, &found),
+        abi::move_register(i, found),
         abi::move_immediate(&off, "Integer", &LIST_ENTRY.to_string()),
         abi::multiply_registers(&entry, &i, &off),
         abi::add_immediate(&entry, &entry, LIST_HEADER),
@@ -427,45 +427,45 @@ pub(crate) fn emit_parent_build_envp(
         abi::branch(&b_next),
         // Not named: copy the inherited string, NUL included.
         abi::label(&b_copy),
-        abi::store_u64(&strp, &arr, 0),
-        abi::add_immediate(&arr, &arr, 8),
-        abi::move_register(&sp, &estr),
+        abi::store_u64(strp, arr, 0),
+        abi::add_immediate(arr, arr, 8),
+        abi::move_register(sp, estr),
         abi::label(&b_copy_loop),
-        abi::load_u8(&byte, &sp, 0),
-        abi::store_u8(&byte, &strp, 0),
-        abi::add_immediate(&sp, &sp, 1),
-        abi::add_immediate(&strp, &strp, 1),
-        abi::compare_immediate(&byte, "0"),
+        abi::load_u8(byte, sp, 0),
+        abi::store_u8(byte, strp, 0),
+        abi::add_immediate(sp, sp, 1),
+        abi::add_immediate(strp, strp, 1),
+        abi::compare_immediate(byte, "0"),
         abi::branch_ne(&b_copy_loop),
         abi::label(&b_next),
-        abi::add_immediate(&idx, &idx, 1),
+        abi::add_immediate(idx, idx, 1),
         abi::branch(&b_loop),
         abi::label(&b_done),
     ]);
 
     // --- pass B over the map: every entry no inherited one named, in map order ---
     let (c_loop, c_next, c_done) = (l("c_loop"), l("c_next"), l("c_done"));
-    instructions.extend([abi::move_immediate(&j, "Integer", "0"), abi::label(&c_loop)]);
+    instructions.extend([abi::move_immediate(j, "Integer", "0"), abi::label(&c_loop)]);
     instructions.extend([
-        abi::compare_registers(&j, &cap),
+        abi::compare_registers(j, cap),
         abi::branch_eq(&c_done),
-        abi::move_register(&i, &j),
+        abi::move_register(i, j),
     ]);
     load_entry(instructions, &c_next);
     instructions.extend([
-        abi::add_registers(&off, &marks, &j),
-        abi::load_u8(&byte, &off, 0),
-        abi::compare_immediate(&byte, "0"),
+        abi::add_registers(off, marks, j),
+        abi::load_u8(byte, off, 0),
+        abi::compare_immediate(byte, "0"),
         abi::branch_ne(&c_next),
     ]);
     load_kv(instructions);
     emit_put_kv(instructions, "c");
     instructions.extend([
         abi::label(&c_next),
-        abi::add_immediate(&j, &j, 1),
+        abi::add_immediate(j, j, 1),
         abi::branch(&c_loop),
         abi::label(&c_done),
-        abi::store_u64(abi::ZERO, &arr, 0),
+        abi::store_u64(abi::ZERO, arr, 0),
     ]);
     emit_env_unlock(&mut EmitCtx {
         symbol,
@@ -743,7 +743,7 @@ pub(crate) fn emit_spawn_tail(
     // environment block, so this one is released now.
     if let Some((blk, size)) = envp {
         emit_release_envp(symbol, blk, size, instructions, relocations);
-        instructions.push(abi::compare_immediate(&pid, "0"));
+        instructions.push(abi::compare_immediate(pid, "0"));
     }
     instructions.push(abi::branch_lt(if linux {
         fork_fail

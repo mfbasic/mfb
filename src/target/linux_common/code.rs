@@ -972,8 +972,8 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             .ok_or_else(|| "the environ slot requires the environ import".to_string())?
             .clone();
         let dst = abi::return_register();
-        instructions.push(abi::load_page_address(&dst, "environ"));
-        instructions.push(abi::add_page_offset(&dst, &dst, "environ"));
+        instructions.push(abi::load_page_address(dst, "environ"));
+        instructions.push(abi::add_page_offset(dst, dst, "environ"));
         for kind in [RelocIntent::GotLoadHi, RelocIntent::GotLoadLo] {
             relocations.push(CodeRelocation {
                 from: from.to_string(),
@@ -984,7 +984,7 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             });
         }
         for _ in 1..self.arch.environ_got_dereferences() {
-            instructions.push(abi::load_u64(&dst, &dst, 0));
+            instructions.push(abi::load_u64(dst, dst, 0));
         }
         Ok(())
     }

@@ -108,10 +108,10 @@ pub(crate) fn emit_env_unlock_return(ctx: &mut EmitCtx, vregs: &mut Vregs) -> Re
     let saved_message = vregs.next();
     let saved_source = vregs.next();
     ctx.instructions.extend([
-        abi::move_register(&saved_tag, RESULT_TAG_REGISTER),
-        abi::move_register(&saved_value, RESULT_VALUE_REGISTER),
-        abi::move_register(&saved_message, RESULT_ERROR_MESSAGE_REGISTER),
-        abi::move_register(&saved_source, RESULT_ERROR_SOURCE_REGISTER),
+        abi::move_register(saved_tag, RESULT_TAG_REGISTER),
+        abi::move_register(saved_value, RESULT_VALUE_REGISTER),
+        abi::move_register(saved_message, RESULT_ERROR_MESSAGE_REGISTER),
+        abi::move_register(saved_source, RESULT_ERROR_SOURCE_REGISTER),
     ]);
     emit_env_unlock(ctx)?;
     ctx.instructions.extend([
