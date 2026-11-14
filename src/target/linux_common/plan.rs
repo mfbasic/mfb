@@ -748,7 +748,8 @@ impl LinuxPlan<'_> {
                 .map(|base| self.libc_import(base, required_by))
                 .collect::<Vec<_>>();
                 imports.push(self.libc_import("__errno_location", required_by));
-                // `environ` (a data global) is read by spawnEnv's envReplace clear.
+                // `environ` (a data global): spawnEnv's parent reads it to build the
+                // child's environment, and its fork child repoints it (bug-1608).
                 imports.push(self.libc_import("environ", required_by));
                 // bug-474: `detach` alone spawns the per-child reaper thread
                 // (`_mfb_rt_process_reaper`), so only it pulls pthread — the rest of

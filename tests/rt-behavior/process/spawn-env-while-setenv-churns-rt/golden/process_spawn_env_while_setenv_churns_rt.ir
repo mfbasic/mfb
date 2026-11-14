@@ -1,0 +1,207 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "process_spawn_env_while_setenv_churns_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "enum",
+    "line": 1,
+    "visibility": "export",
+    "name": "process.Stream",
+    "members": [
+    { "name": "StdOut" },
+    { "name": "StdErr" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 6,
+    "visibility": "export",
+    "name": "process.Signal",
+    "members": [
+    { "name": "None" },
+    { "name": "Kill" },
+    { "name": "Terminate" },
+    { "name": "Error" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "spawnFails",
+    "line": 19,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "args", "line": 19, "type": "List OF String", "default": null },
+    { "name": "env", "line": 19, "type": "Map OF String TO String", "default": null }
+    ],
+    "returns": "Boolean",
+    "body": [
+    { "op": "bind", "line": 20, "mutable": false, "name": "p", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.spawn", "args": [{ "kind": "local", "name": "args" }, { "kind": "const", "type": "String", "value": "" }, { "kind": "local", "name": "env" }, { "kind": "const", "type": "Boolean", "value": "false" }] } },
+    { "op": "bind", "line": 21, "mutable": false, "name": "rc", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "process.waitFor", "args": [{ "kind": "local", "name": "p" }] } },
+    { "op": "return", "line": 22, "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    {
+      "op": "trap",
+      "line": 23,
+      "name": "e",
+      "body": [
+      { "op": "return", "line": 24, "value": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "code" }, "right": { "kind": "const", "type": "Integer", "value": "77080001" } } }
+      ]
+    }
+    ]
+  },
+  {
+    "name": "spawner",
+    "line": 28,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "t", "line": 28, "type": "ThreadWorker OF Nothing TO Integer", "default": null },
+    { "name": "n", "line": 28, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 29, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 30, "mutable": true, "name": "ok", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 31,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "bind", "line": 32, "mutable": false, "name": "p", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.spawn", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "true" }] }, { "kind": "const", "type": "String", "value": "" }, { "kind": "map", "type": "Map OF String TO String", "entries": [{ "key": { "kind": "const", "type": "String", "value": "A" }, "value": { "kind": "const", "type": "String", "value": "1" } }, { "key": { "kind": "const", "type": "String", "value": "B" }, "value": { "kind": "const", "type": "String", "value": "2" } }] }, { "kind": "const", "type": "Boolean", "value": "false" }] } },
+      {
+        "op": "if",
+        "line": 33,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "process.waitFor", "args": [{ "kind": "local", "name": "p" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+        "then": [
+        { "op": "assign", "line": 34, "name": "ok", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "ok" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        ],
+        "else": [
+        ]
+      },
+      { "op": "assign", "line": 36, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 38, "value": { "kind": "local", "name": "ok" } }
+    ]
+  },
+  {
+    "name": "churn",
+    "line": 41,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "t", "line": 41, "type": "ThreadWorker OF Nothing TO Integer", "default": null },
+    { "name": "n", "line": 41, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 42, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 43,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "eval", "line": 44, "value": { "kind": "call", "type": "Nothing", "target": "os.setEnv", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "CHURN_" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "50" } }] } }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "value-" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "i" }] } }] } },
+      { "op": "eval", "line": 45, "value": { "kind": "call", "type": "Nothing", "target": "os.unsetEnv", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "CHURN_" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "25" } }, "right": { "kind": "const", "type": "Integer", "value": "50" } }] } }] } },
+      { "op": "assign", "line": 46, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 48, "value": { "kind": "local", "name": "i" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 51,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "eval", "line": 52, "value": { "kind": "call", "type": "Nothing", "target": "os.setEnv", "args": [{ "kind": "const", "type": "String", "value": "MFB_SPAWN_INHERITED" }, { "kind": "const", "type": "String", "value": "inherited" }] } },
+    { "op": "bind", "line": 53, "mutable": false, "name": "merged", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.spawn", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "/bin/sh" }, { "kind": "const", "type": "String", "value": "-c" }, { "kind": "const", "type": "String", "value": "[ $(env | grep -c ^MFB_SPAWN_INHERITED=) = 1 ] && [ $MFB_SPAWN_INHERITED = mapped ]" }] }, { "kind": "const", "type": "String", "value": "" }, { "kind": "map", "type": "Map OF String TO String", "entries": [{ "key": { "kind": "const", "type": "String", "value": "MFB_SPAWN_INHERITED" }, "value": { "kind": "const", "type": "String", "value": "mapped" } }] }, { "kind": "const", "type": "Boolean", "value": "false" }] } },
+    { "op": "eval", "line": 54, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "replacedInPlace=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "process.waitFor", "args": [{ "kind": "local", "name": "merged" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } }] } }] } },
+    { "op": "eval", "line": 55, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "mapPathSearched=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Boolean", "target": "spawnFails", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "sh" }, { "kind": "const", "type": "String", "value": "-c" }, { "kind": "const", "type": "String", "value": "exit 0" }] }, { "kind": "map", "type": "Map OF String TO String", "entries": [{ "key": { "kind": "const", "type": "String", "value": "PATH" }, "value": { "kind": "const", "type": "String", "value": "/nonexistent" } }] }] }] } }] } },
+    { "op": "bind", "line": 56, "mutable": false, "name": "bare", "type": "process.Process", "value": { "kind": "call", "type": "process.Process", "target": "process.spawn", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "sh" }, { "kind": "const", "type": "String", "value": "-c" }, { "kind": "const", "type": "String", "value": "[ -z $MFB_SPAWN_INHERITED ]" }] }, { "kind": "const", "type": "String", "value": "" }, { "kind": "map", "type": "Map OF String TO String", "entries": [{ "key": { "kind": "const", "type": "String", "value": "ONLY" }, "value": { "kind": "const", "type": "String", "value": "1" } }] }, { "kind": "const", "type": "Boolean", "value": "true" }] } },
+    { "op": "eval", "line": 57, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "replaceDefaultPath=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "process.waitFor", "args": [{ "kind": "local", "name": "bare" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } }] } }] } },
+    { "op": "bind", "line": 59, "mutable": false, "name": "a", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "type": "Thread OF Nothing TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "spawner", "type": "ISOLATED FUNC(ThreadWorker OF Nothing TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "300" }] } },
+    { "op": "bind", "line": 60, "mutable": false, "name": "b", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "type": "Thread OF Nothing TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "spawner", "type": "ISOLATED FUNC(ThreadWorker OF Nothing TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "300" }] } },
+    { "op": "bind", "line": 61, "mutable": false, "name": "c", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "type": "Thread OF Nothing TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "churn", "type": "ISOLATED FUNC(ThreadWorker OF Nothing TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "200000" }] } },
+    { "op": "bind", "line": 62, "mutable": false, "name": "d", "type": "Thread OF Nothing TO Integer", "value": { "kind": "call", "type": "Thread OF Nothing TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "churn", "type": "ISOLATED FUNC(ThreadWorker OF Nothing TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "200000" }] } },
+    { "op": "eval", "line": 63, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "a=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "a" }] }] } }, "right": { "kind": "const", "type": "String", "value": " b=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "b" }] }] } }, "right": { "kind": "const", "type": "String", "value": " c=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "c" }] }] } }, "right": { "kind": "const", "type": "String", "value": " d=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "d" }] }] } }] } },
+    { "op": "return", "line": 64, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

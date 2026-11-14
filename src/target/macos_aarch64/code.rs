@@ -582,21 +582,32 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         relocations: &mut Vec<CodeRelocation>,
     ) -> Result<(), String> {
         // `_NSGetEnviron()` returns `char***`; one deref yields the live `char**`.
-        // The C source name already starts with an underscore, so the asm symbol
-        // is `__NSGetEnviron` (the libSystem `_`-prefix over `_NSGetEnviron`).
-        self.emit_external_call(
-            "_NSGetEnviron",
-            from,
-            platform_imports,
-            instructions,
-            relocations,
-        )?;
+        self.emit_environ_slot(from, platform_imports, instructions, relocations)?;
         instructions.push(abi::load_u64(
             abi::return_register(),
             abi::return_register(),
             0,
         ));
         Ok(())
+    }
+
+    fn emit_environ_slot(
+        &self,
+        from: &str,
+        platform_imports: &HashMap<String, String>,
+        instructions: &mut Vec<CodeInstruction>,
+        relocations: &mut Vec<CodeRelocation>,
+    ) -> Result<(), String> {
+        // `_NSGetEnviron()` IS the slot (`char***`). The C source name already
+        // starts with an underscore, so the asm symbol is `__NSGetEnviron` (the
+        // libSystem `_`-prefix over `_NSGetEnviron`).
+        self.emit_external_call(
+            "_NSGetEnviron",
+            from,
+            platform_imports,
+            instructions,
+            relocations,
+        )
     }
 
     fn emit_fs_path_operation(

@@ -781,6 +781,22 @@ pub(crate) trait CodegenPlatform {
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Result<(), String>;
+    /// Leave the ADDRESS of the process `environ` variable (`char ***`) in the
+    /// return register, so a store through it repoints the environment. bug-1608:
+    /// the POSIX spawn child installs the block its parent built this way before
+    /// it execs, so the exec's PATH search and the new image both read it; a
+    /// plain store is all the fork child does to its environment. macOS is the
+    /// `_NSGetEnviron()` result itself, Linux the `environ` GOT slot one load
+    /// short of [`Self::emit_environ_pointer`]. Windows has no `environ` variable
+    /// (its environment is the per-process block `GetEnvironmentStringsW`
+    /// snapshots), and no Windows path asks.
+    fn emit_environ_slot(
+        &self,
+        from: &str,
+        platform_imports: &HashMap<String, String>,
+        instructions: &mut Vec<CodeInstruction>,
+        relocations: &mut Vec<CodeRelocation>,
+    ) -> Result<(), String>;
     fn emit_fs_path_operation(
         &self,
         from: &str,

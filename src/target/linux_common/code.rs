@@ -959,6 +959,36 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
         Ok(())
     }
 
+    fn emit_environ_slot(
+        &self,
+        from: &str,
+        platform_imports: &HashMap<String, String>,
+        instructions: &mut Vec<CodeInstruction>,
+        relocations: &mut Vec<CodeRelocation>,
+    ) -> Result<(), String> {
+        // `emit_environ_pointer` one load short: `&environ`, not its value.
+        let library = platform_imports
+            .get("environ")
+            .ok_or_else(|| "the environ slot requires the environ import".to_string())?
+            .clone();
+        let dst = abi::return_register();
+        instructions.push(abi::load_page_address(&dst, "environ"));
+        instructions.push(abi::add_page_offset(&dst, &dst, "environ"));
+        for kind in [RelocIntent::GotLoadHi, RelocIntent::GotLoadLo] {
+            relocations.push(CodeRelocation {
+                from: from.to_string(),
+                to: "environ".to_string(),
+                kind,
+                binding: "external".to_string(),
+                library: Some(library.clone()),
+            });
+        }
+        for _ in 1..self.arch.environ_got_dereferences() {
+            instructions.push(abi::load_u64(&dst, &dst, 0));
+        }
+        Ok(())
+    }
+
     fn emit_fs_path_operation(
         &self,
         from: &str,
