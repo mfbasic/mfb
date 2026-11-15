@@ -1,0 +1,19 @@
+IMPORT io
+
+FUNC sq(x AS Float) AS Float
+  RETURN x * x
+END FUNC
+
+FUNC twice(n AS Integer) AS Integer
+  RETURN n * 2 + 1
+END FUNC
+
+FUNC main() AS Nothing
+  LET a AS Float = 1.0 + 1.0 / 1073741824.0
+  LET one AS Float = 1.0
+  LET r AS Float = sq(a) - one
+  LET t AS Float = r * 1073741824.0 * 536870912.0
+  io::print(toString(t, 20))
+  LET n AS Integer = 20
+  io::print(toString(twice(n)))
+END FUNC

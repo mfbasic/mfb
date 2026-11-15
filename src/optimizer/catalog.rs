@@ -58,7 +58,9 @@ pub(crate) fn rows() -> &'static [Row] {
                       (`RETURN <expression>`, calling no function of the \
                       program) with the helper's expression when every argument \
                       is a plain variable or literal. An error inside it still \
-                      reports the helper's own line and column.",
+                      reports the helper's own line and column. A helper that \
+                      computes a `Float` result keeps its call, so that result is \
+                      still checked where the helper returns it.",
             counter: &stats::LEAF_CALLS_INLINED,
         },
         Row {

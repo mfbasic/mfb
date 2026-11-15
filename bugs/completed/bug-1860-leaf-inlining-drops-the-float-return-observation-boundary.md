@@ -5,13 +5,13 @@
 > Fix: restore the boundary where the call is replaced: the inlined Float result must still be observed (finiteness) and be opaque to contraction exactly like a bound local, through the existing observation node/mechanism, or (if none exists) do not inline a Float leaf whose body is more than a literal or parameter read. Measure both at -O1..-O3 on the two repros; prefer the one that keeps the inlining win for Integer/Byte/Boolean leaves untouched (doc non-goal).
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (`-O1` and `-O0` print different results; an error the spec requires goes missing)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/optimizer/leaf-inline-float-return-boundary — both repros below must print the `-O0` output at `-O0`..`-O3`
+Status: Fixed (bug-staging-47, phase 28)
+Regression Test: tests/runtime/rt_optimizer_levels_agree.rs:an_inlined_float_leaf_keeps_its_return_finiteness_check (repro 1) and :an_inlined_float_leaf_product_is_not_contracted_into_the_caller (repro 2 plus an `Integer` leaf `twice` that stays inlined); built at `-O0`..`-O3`, stdout, stderr and exit status exact
 Found by: bug hunt 2026-11-11 (S)
 
 The Level-1 row "Leaf function inlining" (`src/optimizer/opt1/inline.rs`) swaps a call to a
@@ -134,3 +134,39 @@ contraction exactly like a bound local.
 - A `Float` *argument* inside the leaf body passed to a builtin (`math::abs(x * x)`)
   keeps its boundary, because the builtin call survives the inlining (not measured
   separately).
+
+## Fix
+
+Measured cause: the Cause note holds. With the main compiler (`/tmp/main-dbg-target/release/mfb`
+via `MFB_TEST_EXE`) repro 1 prints `compared`, exit 0, at `-O1`..`-O3` and repro 2 prints
+`1073741824.50000000000000000000` there; `-O0` raises `7-705-0015` at `src/main.mfb:4:12` and
+prints `1073741824.00000000000000000000`.
+
+The two fixes the Cause note offers, measured against the code:
+
+- (b) "keep the boundary through the existing observation node": there is no such node. The one
+  NIR node that observes a `Float` is `Checked { observe: true }`, which CAPTURES the error into
+  a `Result` (the inline-`TRAP` desugar's operator twin), so wrapping the inlined expression in it
+  would turn an error that propagates into one that is swallowed. The finiteness check lives in
+  codegen (`observe_float`, called by the `RETURN`, a bind, an argument ...), not in a NIR node, and
+  adding one is a new NIR vocabulary entry well beyond this bug.
+- (a) do not inline a `Float` leaf whose return the boundary checks. Taken, with the boundary's own
+  test: `leaf_of` declines a `Float`-returning leaf when `float_arith_node(body)` holds, the
+  predicate `observe_float` asks at the `RETURN`. A body that predicate lets through (a literal, a
+  parameter or global read, a builtin whose result is constrained finite) has nothing checked at
+  the return and stays inlined; so does every `Integer`/`Byte`/`Boolean`/`Fixed`/`Money` leaf.
+  Contraction opacity follows: a product can be fused only from a `*` node, which the predicate
+  always reports.
+
+Measured with the fix: both repros print the `-O0` output at `-O0`..`-O3` (the two tests above).
+The `Integer` leaf keeps its inlining: on repro 2's program, `mfb build -O1 -v` reports `Leaf
+function inlining: 2` with the main compiler (`sq` and `twice`) and `1` with the fix (`twice`).
+
+Catalog prose (`mfb man optimizations`, the "Leaf function inlining" row): one sentence added,
+"A helper that computes a `Float` result keeps its call, so that result is still checked where
+the helper returns it." Spec: no topic changes (the `-O` row's contract is restored).
+
+Goldens expected to move: none expected. A scan of the 69 fixtures carrying native goldens
+(`.nir`/`.ncode`/`.nplan`/`.nobj`/`.mir`) for a one-line `Float` helper over scalar parameters with
+an arithmetic body found none; the `.ast`/`.ir` goldens are pre-optimizer, and `.run` outputs
+change only where a program depended on the miscompile.

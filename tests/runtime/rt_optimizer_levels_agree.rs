@@ -9,6 +9,9 @@
 //!   the same local into one scope (`NIR local 'msg' is declared more than once`).
 //! - bug-1861: a spliced arm's local collided with a later NESTED declaration of
 //!   the same name (branch folding at `-O1`, loop unswitching at `-O3`).
+//! - bug-1860: leaf inlining replaced a `Float` helper's call with its bare
+//!   expression, dropping the return's finiteness check and letting the caller's
+//!   multiply-add contraction absorb the helper's product.
 
 #![cfg(unix)]
 
@@ -18,8 +21,8 @@ mod common;
 use std::path::Path;
 use std::process::Command;
 
-/// What one level's build and run produced: stdout and the exit status, or the
-/// build's failure text.
+/// What one level's build and run produced: stdout, then stderr (when the
+/// program wrote any) and the exit status, or the build's failure text.
 fn run_at(project: &Path, level: &str) -> String {
     let output = Command::new(common::mfb_exe())
         .arg("build")
@@ -45,15 +48,21 @@ fn run_at(project: &Path, level: &str) -> String {
         .or_else(|| written.first())
         .expect("build output names the executable");
     let run = Command::new(exe).output().expect("run program");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let stderr = if stderr.is_empty() {
+        String::new()
+    } else {
+        format!("[stderr]\n{stderr}")
+    };
     format!(
-        "{}[exit {}]",
+        "{}{stderr}[exit {}]",
         String::from_utf8_lossy(&run.stdout),
         run.status.code().unwrap_or(-1)
     )
 }
 
-/// Build `source` at `-O0`..`-O3` and require `expected` (stdout then
-/// `[exit N]`) from every level.
+/// Build `source` at `-O0`..`-O3` and require `expected` (stdout, then
+/// `[stderr]` and its text when there is any, then `[exit N]`) from every level.
 fn assert_every_level(bug: &str, name: &str, source: &str, expected: &str) {
     let project = common::temp_project(name, source);
     let results: Vec<(&str, String)> = ["0", "1", "2", "3"]
@@ -93,5 +102,29 @@ fn a_spliced_arm_does_not_collide_with_a_later_nested_declaration() {
         "arm_splice_vs_later_nested_scope",
         include_str!("optimizer_levels/arm_splice_vs_later_nested_scope.mfb"),
         "starting\ndone\nloop\n1\n2\nT1T2xT3x xx\nW1W2 \n[exit 0]",
+    );
+}
+
+#[test]
+fn an_inlined_float_leaf_keeps_its_return_finiteness_check() {
+    assert_every_level(
+        "bug-1860",
+        "leaf_inline_float_overflow",
+        include_str!("optimizer_levels/leaf_inline_float_overflow.mfb"),
+        "[stderr]\nThread:   0x00000000\nError:    7-705-0015\n\
+         Message:  Floating-point arithmetic overflowed to infinity.\n\
+         Location: src/main.mfb:4:12\n\n[exit 255]",
+    );
+}
+
+#[test]
+fn an_inlined_float_leaf_product_is_not_contracted_into_the_caller() {
+    // `sq(a) - one` rounds `a * a` at the return, as at `-O0`; the Integer leaf
+    // `twice` is still inlined and prints the same.
+    assert_every_level(
+        "bug-1860",
+        "leaf_inline_float_contraction",
+        include_str!("optimizer_levels/leaf_inline_float_contraction.mfb"),
+        "1073741824.00000000000000000000\n41\n[exit 0]",
     );
 }

@@ -21,7 +21,11 @@
 //!   whose arguments are themselves literals, parameters, globals or operators —
 //!   so it runs no user code, takes no function value, and cannot reach a local
 //!   of the caller;
-//! - it is small ([`MAX_NODES`]).
+//! - it is small ([`MAX_NODES`]);
+//! - a `Float` result is not one the return boundary checks: a `Float`
+//!   `RETURN` observes the value's finiteness and hands the caller an opaque
+//!   result that no multiply-add contraction can absorb, and substituting an
+//!   expression that boundary checks (`float_arith_node`) would remove both.
 //!
 //! **The call site** ([`inline_call`]):
 //!
@@ -160,6 +164,20 @@ fn leaf_of(function: &NirFunction, functions: &HashSet<String>) -> Option<Leaf> 
         .map(|param| (param.name.clone(), param.type_.clone()))
         .collect();
     if params.iter().any(|(_, type_)| !is_word_scalar(type_)) {
+        return None;
+    }
+    // A `Float` RETURN is an observation boundary: the callee checks the
+    // returned value's finiteness there, and the caller receives an opaque
+    // call result that no multiply-add contraction can absorb. Substituting
+    // an expression that boundary would check removes both — a missed
+    // `ErrFloatOverflow`, a product fused into the caller's `+`/`-` (bug-1860)
+    // — so such a leaf keeps its call. `float_arith_node` is the boundary's
+    // own test (`observe_float`), so the two cannot disagree; a body it lets
+    // through (a literal, a parameter or global read, a builtin whose result
+    // is constrained finite) has nothing checked at the return.
+    if function.returns == ParameterType::Float
+        && crate::codegen::builtins::math::gen_math::float_arith_node(body)
+    {
         return None;
     }
     let names: HashSet<&str> = params.iter().map(|(name, _)| name.as_str()).collect();
