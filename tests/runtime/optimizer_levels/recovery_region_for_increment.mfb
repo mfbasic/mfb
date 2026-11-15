@@ -1,0 +1,32 @@
+IMPORT io
+
+FUNC lastIndex(n AS Integer) AS Integer
+  MUT last AS Integer = 0
+  FOR i = 9223372036854775806 TO n
+    last = i
+  NEXT
+  RETURN last
+TRAP(e)
+  io::print("handler: " & toString(e.code))
+  RETURN -1
+END TRAP
+END FUNC
+
+FUNC fixedLoop(n AS Integer) AS Integer
+  MUT c AS Integer = 0
+  FOR x = 1F TO n
+    c = 1
+  NEXT
+  RETURN c
+TRAP(e)
+  io::print("handler: " & toString(e.code))
+  RETURN -1
+END TRAP
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(toString(lastIndex(9223372036854775806)))
+  io::print(toString(lastIndex(9223372036854775807)))
+  io::print(toString(fixedLoop(2)))
+  io::print(toString(fixedLoop(9223372036854775807)))
+END FUNC

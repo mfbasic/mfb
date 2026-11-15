@@ -12,6 +12,9 @@
 //! - bug-1860: leaf inlining replaced a `Float` helper's call with its bare
 //!   expression, dropping the return's finiteness check and letting the caller's
 //!   multiply-add contraction absorb the helper's product.
+//! - bug-1862: recovery-region simplification deleted a function-level `TRAP`
+//!   over a `FOR` loop, whose checked increment (and `Fixed` bound conversion)
+//!   then raised past the handler.
 
 #![cfg(unix)]
 
@@ -126,5 +129,15 @@ fn an_inlined_float_leaf_product_is_not_contracted_into_the_caller() {
         "leaf_inline_float_contraction",
         include_str!("optimizer_levels/leaf_inline_float_contraction.mfb"),
         "1073741824.00000000000000000000\n41\n[exit 0]",
+    );
+}
+
+#[test]
+fn a_for_loop_keeps_its_function_trap() {
+    assert_every_level(
+        "bug-1862",
+        "recovery_region_for_increment",
+        include_str!("optimizer_levels/recovery_region_for_increment.mfb"),
+        "9223372036854775806\nhandler: 77050010\n-1\n1\nhandler: 77050010\n-1\n[exit 0]",
     );
 }
