@@ -849,3 +849,68 @@ fn a_resource_used_unbound_through_a_list_building_call_frees_its_record() {
     );
     assert_balanced_and_closed("bug1043_through_list", &source, "n=10\n", "n=300\n");
 }
+
+// ---- bug-1964: a resource a closure carries out of its scope is freed by the holder ----
+
+/// A closure that captures a resource and is returned: the caller's binding adopts
+/// the resource (§14.4), closes it at its scope end, and frees its record there, as
+/// the `List` it stands for would. One and two captured resources.
+#[test]
+fn a_returned_closure_frees_the_resources_it_carries() {
+    let out = assert_balanced(
+        "bug1964_returned_closure",
+        &program(
+            r#"FUNC mk(i AS Integer) AS FUNC() AS Integer
+  RES f AS fs::File = openData()
+  RETURN LAMBDA() -> i + fs::size(f)
+END FUNC
+
+FUNC mkTwo(i AS Integer) AS FUNC() AS Integer
+  RES f AS fs::File = openData()
+  RES g AS fs::File = openData()
+  RETURN LAMBDA() -> i + fs::size(f) + fs::size(g)
+END FUNC
+
+FUNC main() AS Integer
+  MUT t AS Integer = 0
+  FOR i = 1 TO count()
+    LET g = mk(i)
+    LET h = mkTwo(i)
+    t = t + g() + h()
+  NEXT
+  io::print(toString(t))
+  RETURN 0
+END FUNC
+"#,
+        ),
+    );
+    // data.txt is 13 bytes: sum(2i) + 10 * 39 at N = 10.
+    assert_eq!(out.trim(), "500");
+}
+
+/// Closures built in a loop and appended to a list declared outside it: the list's
+/// scope owns what they carry, and closes and frees it once at its end.
+#[test]
+fn closures_appended_to_an_outer_list_free_the_resources_they_carry() {
+    let out = assert_balanced(
+        "bug1964_appended_closures",
+        &program(
+            r#"FUNC main() AS Integer
+  MUT out AS List OF FUNC() AS Integer = []
+  FOR i = 1 TO count()
+    RES f AS fs::File = openData()
+    out = collections::append(out, LAMBDA() -> i + fs::size(f))
+  NEXT
+  MUT t AS Integer = 0
+  FOR EACH g IN out
+    t = t + g()
+  NEXT
+  io::print(toString(t))
+  RETURN 0
+END FUNC
+"#,
+        ),
+    );
+    // sum(i) + 10 * 13 at N = 10.
+    assert_eq!(out.trim(), "185");
+}

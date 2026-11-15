@@ -220,10 +220,17 @@ A binding that holds function values — a `FUNC`, a `List OF FUNC`, a record wi
 carries, which its type cannot name. It gets one **dynamic owned-list** whose
 32-byte nodes record their own kind: `{record@0, next@8, kind@16, tag@24}`, the
 kind indexing the module's closure-carried resource kinds and the tag naming a
-resource-union leaf's active variant. Its drain closes each node's record when the
-scope still owns it and reclaims the record's buffers and `STATE`, never the
-record itself. A module none of whose `LAMBDA`s captures a resource-reaching value
-emits none of this: its routines keep the two operations above. [[src/codegen/resource/closure_carry.rs:emit_dynamic_owned_list_drain]] [[src/codegen/resource/closure_carry.rs:DYNAMIC_NODE_SIZE]]
+resource-union leaf's active variant. It drains in two walks, as a `List`'s
+owned-list does: the drain closes each node's record when the scope still owns it,
+marks the record taken and moves the node to the list's reclaim list; after every
+other cleanup of the exit has run (a closure environment's drop may still read the
+record's owner word), the reclaim frees each node, the record's buffers and
+`STATE`, and — for a kind whose scope drop frees its record — the record itself. So
+a resource a closure carries out of its scope is reclaimed exactly as one a
+`List OF RES` carries. A record listed twice is closed and freed once: its second
+node reads the taken owner word and is only freed. A module none of whose
+`LAMBDA`s captures a resource-reaching value emits none of this: its routines keep
+the two operations above. [[src/codegen/resource/closure_carry.rs:emit_dynamic_owned_list_drain]] [[src/codegen/resource/closure_carry.rs:emit_dynamic_owned_list_reclaim]] [[src/codegen/resource/closure_carry.rs:DYNAMIC_NODE_SIZE]]
 
 Each *evaluation* of a capturing `Closure` allocates a fresh object and
 environment, and its owner frees both, so creating capturing closures in a loop

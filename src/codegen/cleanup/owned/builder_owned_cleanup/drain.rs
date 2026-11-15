@@ -78,6 +78,9 @@ impl CodeBuilder<'_> {
         cleanup: &OwnedListCleanup,
     ) -> Result<(), String> {
         match cleanup.reclaim_slot {
+            Some(reclaim_slot) if matches!(cleanup.drop, OwnedListDrop::Dynamic) => {
+                self.emit_dynamic_owned_list_reclaim(reclaim_slot)
+            }
             Some(reclaim_slot) if !cleanup.owns_elements => {
                 self.emit_owned_list_walk(cleanup, OwnedListPass::Reclaim(reclaim_slot))
             }
@@ -314,6 +317,19 @@ impl CodeBuilder<'_> {
     ) {
         let record = self.allocate_register();
         self.emit(abi::load_u64(record, abi::stack_pointer(), payload_slot));
+        self.emit_mark_record_taken(&abi::Reg::from(record));
+        let node = self.allocate_register();
+        self.emit(abi::load_u64(node, abi::stack_pointer(), node_slot));
+        let previous = self.allocate_register();
+        self.emit(abi::load_u64(previous, abi::stack_pointer(), reclaim_slot));
+        self.emit(abi::store_u64(previous, node, next_offset));
+        self.emit(abi::store_u64(node, abi::stack_pointer(), reclaim_slot));
+    }
+
+    /// Store `resource::owner::RESOURCE_OWNER_TAKEN` into the owner word of the
+    /// record in `record`: an owner no claim, float, release or drain matches, so
+    /// every other cleanup that still names the record skips it until its reclaim.
+    pub(crate) fn emit_mark_record_taken(&mut self, record: &abi::Reg) {
         let taken = self.allocate_register();
         // Built as `0 - 2`: an immediate cannot be negative.
         const _: () =
@@ -321,12 +337,6 @@ impl CodeBuilder<'_> {
         self.emit(abi::move_immediate(taken, "Integer", "0"));
         self.emit(abi::subtract_immediate(taken, taken, 2));
         self.emit(abi::store_u64(taken, record, RESOURCE_OFFSET_OWNER));
-        let node = self.allocate_register();
-        self.emit(abi::load_u64(node, abi::stack_pointer(), node_slot));
-        let previous = self.allocate_register();
-        self.emit(abi::load_u64(previous, abi::stack_pointer(), reclaim_slot));
-        self.emit(abi::store_u64(previous, node, next_offset));
-        self.emit(abi::store_u64(node, abi::stack_pointer(), reclaim_slot));
     }
 
     /// Free an owned, non-escaping flat value at scope-drop (plan-01 Phase 5 /

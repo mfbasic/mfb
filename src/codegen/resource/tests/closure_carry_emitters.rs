@@ -151,7 +151,6 @@ fn a_listed_record_of_a_type_with_no_close_op_is_refused() {
             record,
             tag,
             &ParameterType::declared("NotAResource"),
-            true,
             "next",
         )
         .expect_err("a plain type has no close op");

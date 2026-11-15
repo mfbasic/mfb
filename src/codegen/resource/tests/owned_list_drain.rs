@@ -1,7 +1,7 @@
 //! bug-843: a container's DYNAMIC owned-list (what its closures carry) is drained by
-//! asking each closure's environment routine, never by the per-kind walk
-//! (`cleanup/owned/builder_owned_cleanup/drain.rs`). Handed one, the per-kind walk
-//! refuses by name rather than closing a closure node through a resource close op.
+//! node kind, never by the per-kind walk (`cleanup/owned/builder_owned_cleanup/drain.rs`),
+//! which refuses one by name rather than closing a closure node through a resource close
+//! op. bug-1964: its reclaim is its own walk too, so the reclaim never reaches that one.
 
 use crate::codegen::engine::builder::{OwnedListCleanup, OwnedListDrop, TypeModel};
 use crate::codegen::engine::tests::test_support::BuilderHarness;
@@ -9,7 +9,7 @@ use crate::os::linux::flavor::LinuxFlavor;
 use crate::types::ParameterType;
 
 #[test]
-fn the_per_kind_walk_refuses_a_dynamic_owned_list() {
+fn a_dynamic_owned_list_is_reclaimed_by_its_own_walk() {
     let platform = crate::target::linux_common::code::Platform::for_test(
         crate::target::linux_x86_64::code::X86_64,
         LinuxFlavor::Glibc,
@@ -30,11 +30,9 @@ fn the_per_kind_walk_refuses_a_dynamic_owned_list() {
         leaf: ParameterType::func(vec![], ParameterType::Integer),
         reclaim_slot: Some(reclaim_slot),
     };
-    let Err(err) = builder.emit_owned_list_reclaim(&cleanup) else {
-        panic!("a dynamic list has no per-kind reclaim walk");
-    };
-    assert!(
-        err.contains("the dynamic owned-list of 'bag' reached the per-kind drain (bug-843)"),
-        "{err}"
-    );
+    // bug-1964: a dynamic list's reclaim is its own walk by node kind
+    // (`emit_dynamic_owned_list_reclaim`), so the per-kind walk's refusal is never reached.
+    builder
+        .emit_owned_list_reclaim(&cleanup)
+        .expect("a dynamic list is reclaimed by its own walk, not the per-kind one");
 }
