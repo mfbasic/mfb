@@ -62,6 +62,9 @@
 //!
 //! plan-190-B adds `tests/rt-behavior/control-flow/boolean-branch-threading`:
 //! from -O1 its Boolean joins branch straight to the test's outcome.
+//! plan-190-D adds `tests/rt-behavior/control-flow/select-chains`: from -O2 on
+//! AArch64 and x86-64 its 3- and 4-way one-move ladders are compare-and-select
+//! chains with no branch.
 
 #![cfg(unix)]
 
@@ -1092,5 +1095,39 @@ fn boolean_branch_threading_agrees_at_every_level() {
         wrong.is_empty(),
         "plan-190-B: boolean-branch-threading must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
+    );
+}
+
+/// plan-190-D: `IF`/`ELSEIF` ladders and small `MATCH`es whose ways each assign
+/// one integer value are, from -O2 on AArch64 and x86-64, compares and a chain
+/// of selects; every level prints the golden's output (checked by hand against
+/// the program when the fixture was written).
+const SELECT_CHAINS: &str = include_str!("../rt-behavior/control-flow/select-chains/src/main.mfb");
+const SELECT_CHAINS_LOG: &str =
+    include_str!("../rt-behavior/control-flow/select-chains/golden/build.log");
+
+#[test]
+fn select_chains_agree_at_every_level() {
+    let project = common::temp_project("select_chains_levels", SELECT_CHAINS);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(SELECT_CHAINS_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-190-D: select chains must print the same at every level; got:
+  {}",
+        wrong.join(
+            "
+  "
+        )
     );
 }

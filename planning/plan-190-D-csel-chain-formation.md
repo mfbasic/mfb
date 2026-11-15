@@ -39,8 +39,8 @@ References:
 | Must be true | Command | Status |
 |---|---|---|
 | plan-171-E complete (the if-conversion row and `has_conditional_select`) | `ls planning/completed/plan-171-E-*` → one file; `git log --oneline -1 -S'fn has_conditional_select' -- src/codegen` → `a76ad78d6b` | MET (2026-11-14) |
-| plan-189-B complete (flag reuse runs at `-O2`, before this row) | `ls planning/completed/plan-189-B-*` → one file; `grep -n 'level_enabled(2)' src/optimizer/opt2/flags.rs` → line 112 | MET (2026-11-14) |
-| The goldens are clean at the starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` on a release build of the starting commit → `0 diff(s)` | re-run at start |
+| plan-189-B complete (flag reuse runs at `-O2`, before this row) | `ls planning/completed/plan-189-B-*` → one file; `grep -n 'level_enabled(2)' src/optimizer/opt2/flags.rs` → line 112 | MET (2026-11-14, re-run at start: one file each, `a76ad78d6b`, line 112) |
+| The goldens are clean at the starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` on a release build of the starting commit → `0 diff(s)` | MET (2026-11-14: `bash scripts/artifact-gate.sh /tmp/p190-mfb all` → `1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`) |
 
 Everything below is written against the world where these hold.
 
@@ -427,18 +427,18 @@ manifest, CLI or diagnostic changes. `mfb build -v` prints one more catalog line
 Delivers the row with unit tests; safe alone because it is off below `-O2` and on
 riscv64, and no existing golden builds at `-O2`.
 
-- [ ] `src/optimizer/opt2/ifconv.rs`: make `Labels` (and its `of`, `destination`,
+- [x] `src/optimizer/opt2/ifconv.rs`: make `Labels` (and its `of`, `destination`,
       fields `at`, `references`), `Arm`, `arm`, `Prior`, `prior_of`, `int_vreg`,
       `same_register`, `immediate_value`, `branch_condition`, `fresh_id`,
       `int_vreg_ceiling` `pub(super)`. No behavior change.
-- [ ] `src/optimizer/opt2/selchain.rs` (new, module doc in ifconv's style citing
+- [x] `src/optimizer/opt2/selchain.rs` (new, module doc in ifconv's style citing
       this plan): `convert` (candidate scan over `cmp`/`cmp_imm` + flag branch, as
       `ifconv::convert`'s filter; `resume` past each rewrite), `match_ladder`
       (§4.1), `build` (§4.3), `MAX_WAYS = 4`; a splice like `ifconv::convert`'s
       that replaces each ladder's `[start, end)` with its chain. `pub(crate) mod selchain;` in `src/optimizer/opt2/mod.rs`.
-- [ ] `src/optimizer/opt2/mod.rs:optimize_mir`: the `timed("select chains", …)` call
+- [x] `src/optimizer/opt2/mod.rs:optimize_mir`: the `timed("select chains", …)` call
       before `if-conversion` (§4.4); the pipeline-order comment gains the row.
-- [ ] `src/optimizer/stats.rs`: `SELECT_CHAINS` + `count_select_chains`;
+- [x] `src/optimizer/stats.rs`: `SELECT_CHAINS` + `count_select_chains`;
       `src/optimizer/catalog.rs`: row `"Multi-way select / CSEL-chain formation"`,
       level 2, stage `"MIR"`, placed before "If-conversion (predication)", summary in
       `mfb man` voice (`.ai/man-content.md`: no memory vocabulary) — e.g. "Turns an
@@ -446,7 +446,7 @@ riscv64, and no existing golden builds at `-O2`.
       assign one integer value to the same variable into its comparisons and a chain
       of selects with no branch: AArch64 `csel`/`cset`, x86-64 `cmovcc`/`setcc`. Only
       plain copies and constants are converted. Not on riscv64."
-- [ ] Unit tests `src/optimizer/opt2/selchain/tests.rs` (harness copied from
+- [x] Unit tests `src/optimizer/opt2/selchain/tests.rs` (harness copied from
       `ifconv/tests.rs`: `ci`/`mov`/`mov_imm`/`label`, run the row then UCE,
       CFG simplification and block merging), each asserting the exact output stream:
       3-way `IF` ladder of registers; 4-way of constants (fresh vregs before each
@@ -466,13 +466,14 @@ riscv64, and no existing golden builds at `-O2`.
 
 Acceptance: the row converts exactly the §4.1 shapes and refuses the rest.
   Check: `cargo test --bin mfb opt2::selchain` → every test passes, and `cargo test --bin mfb opt2::ifconv` → 14 passed (est. 4 min, incremental build included).
-Commit: —
+  Result (2026-11-14): `cargo test -j 4 --bin mfb opt2::selchain` → `19 passed; 0 failed`; `cargo test -j 4 --bin mfb opt2::ifconv` → `14 passed; 0 failed`; `cargo test -j 4 --bin mfb optimizer::` (catalog/stats included) → `655 passed; 0 failed`.
+Commit: `13ec671486`
 
 ### Phase 2 — fixture, form test, level agreement
 
 Pins the row end to end on the real code generators.
 
-- [ ] Fixture `tests/rt-behavior/control-flow/select-chains` (`project.json` like
+- [x] Fixture `tests/rt-behavior/control-flow/select-chains` (`project.json` like
       `if-select-shapes`; `src/main.mfb` with a header comment citing this plan):
       `sign3`, `clamp` (clamp shape), `ladder4` (registers), `bucket` (4-way
       constants), `nested` (`IF` in `ELSE`), `thenNested` (`IF` in `THEN`),
@@ -487,10 +488,17 @@ Pins the row end to end on the real code generators.
       `scripts/sync-goldens.sh target/release/mfb select-chains` and the
       `.ncodesum` recipe of `.ai/testing-gates.md`. The printed output is checked by
       hand against the program.
-- [ ] Gate-off proof for the new goldens: the five `.ncodesum`s equal the base
+      Done: 15 lines, each equal to the value worked out by hand from the source
+      (`target/release/mfb build -q -O <n>` + run, `-O0`/`-O2`/`-O3` identical by
+      `diff`); `sync-goldens.sh target/release/mfb select-chains` → `synced 3 golden
+      file(s)`; `.run` empty like its sibling's.
+- [x] Gate-off proof for the new goldens: the five `.ncodesum`s equal the base
       compiler's (`/tmp/p190-mfb`, `20cc72878e`, which has no row) built the same way
       at the default level — the row is off at `-O1`.
-- [ ] `tests/runtime/rt_codegen_forms/select_chains.rs` (new submodule; `#[path]`
+      Done: `shasum -a 256` of each target's `-ncode` dump, new vs `/tmp/p190-mfb`:
+      identical on all five (macos-aarch64 `84a99c3b…`, linux-aarch64 `d8e53b47…`,
+      linux-x86_64 `06414b7a…`, windows-x86_64 `763f5d0f…`, linux-riscv64 `17474fa7…`).
+- [x] `tests/runtime/rt_codegen_forms/select_chains.rs` (new submodule; `#[path]`
       `mod select_chains;` and a `//!` doc line in `tests/runtime/rt_codegen_forms.rs`
       — two code lines, 997 → 999 of its 1,000):
       `ladders_become_select_chains_at_o2` — on `macos-aarch64`, `linux-aarch64`,
@@ -505,44 +513,54 @@ Pins the row end to end on the real code generators.
       `macos-aarch64` and `linux-x86_64`, `-O2` and `-O3` on `linux-riscv64`: every
       chain function keeps its conditional branches and has no `csel`.
       RED first: `MFB_TEST_EXE=/tmp/p190-mfb cargo test --release --test rt_codegen_forms ladders_become` → fails.
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`: `select_chains_agree_at_every_level`
+      RED observed: `… ladders_become` with `/tmp/p190-mfb` → `0 passed; 1 failed`
+      (`macos-aarch64 -O2: sign3 branches`, 2 `b.cc`); `rt_codegen_forms.rs` 999 code
+      lines (the plan's own `grep -v` count).
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`: `select_chains_agree_at_every_level`
       (`-O0` equals the golden `build.log`'s run output; `-O1..3` equal `-O0`), and the
       module doc line, as `arithmetic_flag_reuse_agrees_at_every_level`.
 
 Acceptance: real ladders become chains at `-O2`/`-O3` on AArch64 and x86-64 only, and every level prints the same.
   Check: `cargo test --release --test rt_codegen_forms select_chains` → 2 passed; `cargo test --release --test rt_regalloc_levels_agree select_chains` → 1 passed; `bash scripts/test-accept.sh target/release/mfb /tmp/p190d/accept-fixture select-chains` → passed (est. 12 min with the release build).
-Commit: —
+  Result (2026-11-14): `rt_codegen_forms select_chains` → `2 passed; 0 failed`; `rt_regalloc_levels_agree select_chains` → `1 passed; 0 failed`; `test-accept.sh … select-chains` → `acceptance tests passed (1 test(s) ran)`.
+Commit: `82bcf1e5c3` (fix after the census: `9961ea52ac`, Correction 6)
 
 ### Phase 3 — measurement and documentation
 
-- [ ] `tools/ncode-census/census.py`: metrics `select_ladder` and
+- [x] `tools/ncode-census/census.py`: metrics `select_ladder` and
       `select_ladder:<N>` (the `/tmp/p190d/ladders.py` shape: one-move ladders of
       N ≥ 3 on the final stream, every function) and a row in
       `tools/ncode-census/README.md`'s metric table.
-- [ ] Census after, `-O2`, both targets:
+- [x] Census after, `-O2`, both targets:
       `tools/ncode-census/ncode-census.sh target/release/mfb <t> /tmp/p190d/<t>-new.tsv -O2`
       and the base `/tmp/p190-mfb` with the new `census.py` (re-run `census.py` over
       the `KEEP` dumps), `census.py --diff`; record instructions, `op:csel`,
       `op:cset`, `select_ladder`, `ldr_u64`/`str_u64` (x86-64 spill traffic,
       plan-171-E Correction 7) in Corrections. Expected direction: `select_ladder`
       in compiled functions falls from 493/407 toward 0, instructions fall.
-- [ ] `examples/ai_chat` `mfb build -O2 -v` on both targets: the row's fire line.
-- [ ] `planning/optimizations.md`: the row's Imp `Y` with a landing note (file,
+      Done (Corrections 6–7 hold the numbers): `select_ladder_compiled` 493 → 0 /
+      407 → 0; the new `census.py` over the base `KEEP` dumps reproduces §2
+      exactly (689 `{3: 439, 4: 250}` / 532 `{3: 282, 4: 250}`).
+- [x] `examples/ai_chat` `mfb build -O2 -v` on both targets: the row's fire line.
+      `Multi-way select / CSEL-chain formation: 4` (macos-aarch64), `: 8`
+      (linux-x86_64; every MIR row counts double there — Correction 8).
+- [x] `planning/optimizations.md`: the row's Imp `Y` with a landing note (file,
       level, shapes, refusals, measured numbers, commands); the count sentence
       re-counted with the file's own `awk` (`100 6 5 195` → `101 6 5 195`), with this
       plan named in the re-count history.
-- [ ] `src/docs/spec/architecture/17_mir-instruction-set.md`: after the
+- [x] `src/docs/spec/architecture/17_mir-instruction-set.md`: after the
       if-conversion paragraph, the chain row — from `-O2`, ladders of 3–4 one-move
       ways, bottom-up selects, several selects reading one compare, the riscv64
       exclusion — citing `[[src/optimizer/opt2/selchain.rs:convert]]`.
-- [ ] `.ai/codegen-invariants.md`, section "`cset`/`csel` exist only fused with
+- [x] `.ai/codegen-invariants.md`, section "`cset`/`csel` exist only fused with
       their compare": one sentence that from `-O2` `opt2::selchain` emits several
       selects reading one compare, with `mov_imm`s between, so a pass that moves a
       `cmp` must check for every reader after it, not only the next one.
 
 Acceptance: the docs render and cite real symbols.
   Check: `cargo test --bin mfb spec` → pass; `target/release/mfb man optimizations | grep -c 'Multi-way select'` → 1; `target/release/mfb spec architecture mir-instruction-set | grep -c '\[\['` → 0 (est. 5 min).
-Commit: —
+  Result (2026-11-14): `cargo test -j 4 --bin mfb spec` → `73 passed; 0 failed`; `man optimizations | grep -c 'Multi-way select'` → 1; `spec architecture mir-instruction-set | grep -c '\[\['` → 0 (release build of `9961ea52ac`); the optimizations count re-run → `101 6 5 195`.
+Commit: `aa62fd5f56` (Corrections 9–10 and the validation results: the commit after it)
 
 ## Validation Plan
 
@@ -572,6 +590,15 @@ Commit: —
   passed; the two `MFB_OPT` runs above (est. 90 min together; each covers a different
   level or artifact family, so none subsumes another).
 
+### Validation results (2026-11-14, release build of `9961ea52ac`; the full suite is the parent's)
+
+- `bash scripts/artifact-gate.sh target/release/mfb all` → `1827 tests, 2078 build(s), 2596 golden(s) checked, 0 diff(s)` (base `20cc72878e`: 1826 / 2072 / 2589 / 0 — the difference is the new fixture alone).
+- `bash scripts/test-accept.sh target/release/mfb /tmp/p190d/accept` → `acceptance tests passed (1864 test(s) ran)`; `MFB_OPT=2 …/accept-O2` and `MFB_OPT=3 …/accept-O3` → `acceptance tests passed (1864 test(s) ran, 74 level-variant golden(s) skipped at -O2|-O3)`.
+- `bash scripts/test-fast.sh --test rt_codegen_forms --test rt_regalloc_levels_agree --test file_size_budget` → `test-fast: ok`.
+- `cargo test -j 6 --bin mfb` → `6764 passed; 0 failed; 5 ignored`.
+- Linux at `-O2` (`/tmp/p190d/mfb-O2` inserts `-O 2` after `build`): box 2226 aarch64 glibc, full: `bash scripts/linux-runtime-proof.sh /tmp/p190d/mfb-O2 2226 linux-aarch64 glibc` → `973 passed, 4 failed, 1 not run`; the 4 (`native/libsnd-read-samples-rt`, `native/libsnd-load-sound-rt`, `net/func_net_ping_valid`, `rt-error/net/func_net_ping_range_invalid`) fail identically with the base compiler at `-O2` (`FILTER=libsnd` / `FILTER=ping` with `/tmp/p190d/mfb-base-O2` → `0 passed, 2 failed` each). Box 2227 x86-64 musl: `FILTER=control-flow … 2227 linux-x86_64 musl` → `46 passed, 0 failed, 0 not run`.
+- Windows at `-O2` (box 206, a one-off harness, not in `scripts/`: build each `tests/rt-behavior/**control-flow**` `.run` fixture with `-O 2 -target windows-x86_64`, `scp` the `.exe`, run it through PowerShell, compare stdout and exit code with the golden `build.log`): 32 of 38 pass; the 6 others (`inline-trap-positions-rt`, the four `control-flow-resource-*-runtime`, `trap/control-flow-inline-trap-resource-rt`) open repo-relative files the harness does not ship and fail identically with `/tmp/p190-mfb`. `select-chains` itself passes.
+
 ## Decisions
 
 - Level 2, codegen/MIR stage — the `planning/optimizations.md` row's level, as given
@@ -587,6 +614,108 @@ Commit: —
   no trees; bottom-up per-rung emission (§3 rejected alternatives).
 
 ## Corrections
+
+1. *The plan file was not on this checkout's branch* (it was committed on
+   `worktree-opts`, `ca891b0ad3`, whose parent is this branch's base
+   `20cc72878e`). Cherry-picked as-is, so the parent's merge sees identical
+   A–D plan files.
+2. *§4.1 contiguity: an unmarked hop may also lead to an arm.* The `MATCH`
+   form's `b match_next` before the `CASE ELSE` arm leads to that arm, not to
+   a rung or `J`; the rule "an unconditional `b` whose destination is `J` or
+   the next rung" refused every `MATCH` with a `CASE ELSE` (unit test
+   `a_match_chain_converts_with_its_arms_on_the_taken_edge` failed). The
+   accepted hop destinations are `J`, any rung's first instruction, or any of
+   the ladder's arms; every one is inside what the rewrite proves.
+3. *§4.1 label privacy counts every field, not only `target`.* `ifconv`'s
+   `Labels::references` counts `target` fields alone (enough for its
+   profitability use); deleting a range needs every reference, so the row
+   counts each field that renders as one of the function's labels (as
+   `uce::eliminate` does), including a `br_table`'s repeated `case`.
+4. *A rung edge that is really the join.* When the statement after a ladder
+   starts with a compare, the last rung's join edge parses as one more rung.
+   `match_ladder` tries the longest prefix first and each shorter one treating
+   its last rung edge as a way out, so such a ladder still converts; a reading
+   with two consistent joins is declined.
+5. *Refusal "a setup vreg read after the join" refuses the setup, not the
+   suffix.* A literal read again is no setup, so rung 1's ladder stops there,
+   but the rungs from that rung on may still form a 3-way chain that leaves
+   the `mov_imm` in place (exact: it is before the replaced range). The unit
+   test `a_setup_read_after_the_join_is_not_moved` pins both outcomes.
+6. *Ways are distinct exits, and at least three.* The first `-O2` census of the
+   row (`tools/ncode-census/ncode-census.sh /tmp/p190d/mfb-new macos-aarch64 …
+   -O2`, `census.py --diff` against the base) showed `op:csel` +30,113 where §2
+   predicted about +1,231, with `op:b.hi` −14,312 and `op:b.eq` −14,384.
+   Localized in one dump (`examples/sorts`, `#canvas_placedClip`:
+   `cmp x8, x12; csel x9, x8, x12, eq; csel x8, x8, x9, hi`): the inline
+   collection grow's capacity `max`, `cmp; b.hi L; b.eq L; mov d, x; L:`, read
+   as two rungs whose taken edges both keep `d`. The rewrite was exact, but that
+   is if-conversion's 2-way shape (`b.hi L; b.eq L` is one `hs` condition,
+   plan-171-E), which §1 leaves at Level 3; at `-O3` the row would have run
+   first and emitted two selects where if-conversion emits one. `finish` now
+   counts the ladder's ways as its distinct exits (terminal destinations) and
+   requires at least three; unit test
+   `two_rungs_leaving_to_one_place_stay_a_diamond` pins it (and two empty
+   `THEN`s plus one arm, also two ways). The ladder census never counted these
+   (its arms must be `mov`s before a `b J`), which is why §2 did not predict
+   them.
+7. *Census after (§2's prediction vs measured).* `-O2`, 57 projects, 0 build
+   failures each (`ncode-census.sh /tmp/p190d/mfb-new <t> … -O2`, release build
+   of `9961ea52ac`; `census.py --diff /tmp/p190d/<t>-base.tsv /tmp/p190d/<t>-new.tsv`):
+
+   | | macos-aarch64 | linux-x86_64 |
+   |---|---|---|
+   | instructions | 18,647,981 → 18,644,544 (−3,437, −0.018 %) | 20,020,498 → 20,016,763 (−3,735, −0.019 %) |
+   | `op:csel` | 183 → 1,528 (+1,345) | 199 → 1,544 (+1,345) |
+   | `op:cset` | 5,341 → 5,341 | 5,317 → 5,317 |
+   | conditional branches | `b.ge` −751, `b.ne` −581, `b.le` −5, `tbz` −5, `cbz`/`cbnz` −3 | `b.ge` −756, `b.ne` −583, `b.le` −5, `b.eq` −1 |
+   | `op:b` | −1,334 | −1,334 |
+   | `select_ladder` / `_compiled` | 689 → 191 / 493 → 0 | 532 → 120 / 407 → 0 |
+   | `ldr_u64` / `str_u64` | 0 / −96 | −247 / −267 |
+
+   The instruction saving is 2.8× §2's −1,222 / −1,052 prediction: the census
+   shape does not see `MATCH` chains (taken-edge arms) or ladders whose arms the
+   allocator coalesced into a `b`, which the row converts too (+1,345 selects
+   against +1,231 / +1,059 predicted, and the `b` hops go with them). x86-64
+   spill traffic falls rather than rising (plan-171-E Correction 7 did not
+   recur). The 191 / 120 ladders left are all in `_mfb_rt_*` helpers, which
+   never pass `optimize_mir` (§2).
+8. *`-v` counts on x86-64 are doubled for every MIR row,* not this one alone:
+   `examples/ai_chat` at `-O2 -v` prints DCE (MIR) 29,847 on macos-aarch64 and
+   59,684 on linux-x86_64, copy propagation 29,493 / 58,986, and this row 4 / 8.
+   The x86-64 build runs each compiled function's MIR seam twice; that predates
+   this plan, and the per-function result is the same.
+9. *One `_mfb_rt_*` helper does pass `optimize_mir`.* §1 ("hand-written runtime
+   helpers are not seen") and §2 ("in `_mfb_rt_*` helpers, which never pass
+   through `optimize_mir`") are false for `_mfb_rt_scalar_to_string`: the
+   macos-aarch64 census's non-compiled ladders went 196 → 191, and
+   `census.py --top select_ladder` over the base and new dumps localizes all five
+   to `_mfb_rt_scalar_to_string` (5 → 0). It is a builder-emitted vreg body
+   (`codegen/string/format/to_string_helpers.rs`) that goes through
+   `builder_registers.rs`'s `lower_to_mir_owned` → `select` → `optimize_mir` like
+   a compiled function, so the row's structural proof (§4.2) covers it unchanged;
+   every `toString` of a scalar runs it, so the runtime proofs exercise it. The
+   other `_mfb_rt_*` ladders (`canvas_geoBuild`, `cell_cluster`) are untouched.
+10. *Benchmark A/B (recorded, not gated: Decisions).* `benchmark/language/mfb`
+    built at `-O2` by `/tmp/p190-mfb` (base) and the release build of
+    `9961ea52ac` (new), 3 interleaved rounds of `--run 10` each
+    (`/tmp/p190d/bench.sh`), row min-of-mins (`/tmp/p190d/benchcmp.py`): 511
+    rows, **geomean new/base 1.0013**; checksums (`.sums`) identical in all
+    three rounds. Host load average 31.7–67.4 at round starts (other sessions
+    running) — noisy. 52 rows were slower in every round; probed by `-ncode`
+    dumps of both builds: 23 of 2,177 functions differ — `test_scalar_*`,
+    `test_strbuild_clean`, `test_string_*` (and their `$own2` copies), one
+    lambda, the regex/datetime/encoding/compress inline helpers, and
+    `_mfb_rt_scalar_to_string` (each change one ladder, e.g. +3 `csel`, −3
+    `b.ge`, −3 `b`). `scalarbench/transform` (+2.4 %, 0.084 → 0.086 ms) runs a
+    changed function. The 40 `list`/`map`/`set`/`record`/`elem`/`closure`/
+    `interp` rows among the 52 (`list (Record-Fixed)/take` 2.0×, the
+    `reduce`/`chunks`/`sort` rows, …) run test functions and collection
+    helpers that are byte-identical in the two builds (none of them is among
+    the 23), so, unless a timed loop calls `toString`, their slowdown is
+    placement and host load; the rest (`serialize/csv`, `crypto/churn`,
+    `io/buf_on`, `width/mixed`, `listchurn`/`mapchurn`, `scalarbench/listchurn`)
+    may reach `_mfb_rt_scalar_to_string` through `toString` and were not
+    separated further.
 
 ## Summary
 

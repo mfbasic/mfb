@@ -1,0 +1,24 @@
+$ mfb build -ast -ir tests/rt-behavior/control-flow/select-chains
+Wrote AST to tests/rt-behavior/control-flow/select-chains/select_chains.ast
+Wrote IR to tests/rt-behavior/control-flow/select-chains/select_chains.ir
+[exit 0]
+$ mfb build tests/rt-behavior/control-flow/select-chains
+Wrote executable to tests/rt-behavior/control-flow/select-chains/build/select_chains.out
+[exit 0]
+$ tests/rt-behavior/control-flow/select-chains/build/select_chains.out
+sign3 -1 0 1 -1 1
+clamp 0 4 9 -9223372036854775808 9223372036854775807 -1 1
+ladder4 1 2 3 4
+bucket 7 70 700 7000
+nested 5 6 7
+thenNested 10 20 30
+pick3 7 8 9
+code4 11 22 33 44
+noElse 3 9 4
+flag3 5 0 1
+ladder6 100 200 300 400 500 600
+withCall 1 42 5
+withLoad 1 42 5
+floatRung 1 2 3
+twoWay 3 4
+[exit 0]

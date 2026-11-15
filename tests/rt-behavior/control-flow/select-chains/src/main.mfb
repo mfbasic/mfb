@@ -1,0 +1,239 @@
+IMPORT collections
+IMPORT io
+
+' plan-190-D: from -O2 an `IF … ELSEIF … ELSE` ladder, an `IF` nested in a
+' `THEN`/`ELSE`, or a small `MATCH` of three or four ways, each only assigning
+' one integer value to the same variable, becomes its compares and a chain of
+' selects on AArch64 and x86-64 (`csel`/`cset`, `cmovcc`/`setcc`;
+' tests/runtime/rt_codegen_forms/select_chains.rs pins the shapes,
+' rt_regalloc_levels_agree.rs that every level prints this). Every function is
+' called over inputs taking every edge. `withCall`, `withLoad`, `floatRung` and
+' `twoWay` are controls that keep their branches.
+
+' The second rung reads the first rung's flags (flag reuse deletes its compare).
+FUNC sign3(x AS Integer) AS Integer
+  MUT s AS Integer = 0
+  IF x < 0 THEN
+    s = -1
+  ELSEIF x > 0 THEN
+    s = 1
+  ELSE
+    s = 0
+  END IF
+  RETURN s
+END FUNC
+
+' The compares read the variable the ladder assigns.
+FUNC clamp(x AS Integer, lo AS Integer, hi AS Integer) AS Integer
+  MUT v AS Integer = x
+  IF v < lo THEN
+    v = lo
+  ELSEIF v > hi THEN
+    v = hi
+  END IF
+  RETURN v
+END FUNC
+
+' Four ways of registers.
+FUNC ladder4(x AS Integer, a AS Integer, b AS Integer, c AS Integer, d AS Integer) AS Integer
+  MUT v AS Integer = 0
+  IF x < 10 THEN
+    v = a
+  ELSEIF x < 20 THEN
+    v = b
+  ELSEIF x < 30 THEN
+    v = c
+  ELSE
+    v = d
+  END IF
+  RETURN v
+END FUNC
+
+' Four ways of constants.
+FUNC bucket(x AS Integer) AS Integer
+  MUT v AS Integer = 0
+  IF x < 100 THEN
+    v = 7
+  ELSEIF x < 1000 THEN
+    v = 70
+  ELSEIF x < 10000 THEN
+    v = 700
+  ELSE
+    v = 7000
+  END IF
+  RETURN v
+END FUNC
+
+' An `IF` nested in the `ELSE`.
+FUNC nested(x AS Integer, y AS Integer) AS Integer
+  MUT v AS Integer = 0
+  IF x < y THEN
+    v = 5
+  ELSE
+    IF x = y THEN
+      v = 6
+    ELSE
+      v = 7
+    END IF
+  END IF
+  RETURN v
+END FUNC
+
+' An `IF` nested in the `THEN`.
+FUNC thenNested(x AS Integer, y AS Integer, a AS Integer, b AS Integer, c AS Integer) AS Integer
+  MUT v AS Integer = 0
+  IF x < y THEN
+    IF x < 0 THEN
+      v = a
+    ELSE
+      v = b
+    END IF
+  ELSE
+    v = c
+  END IF
+  RETURN v
+END FUNC
+
+' A 3-way `MATCH` of registers (two keys: a chain, not a table).
+FUNC pick3(n AS Integer, a AS Integer, b AS Integer, c AS Integer) AS Integer
+  MUT v AS Integer = 0
+  MATCH n
+    CASE 1
+      v = a
+    CASE 2
+      v = b
+    CASE ELSE
+      v = c
+  END MATCH
+  RETURN v
+END FUNC
+
+' A 4-way `MATCH` of constants: three sparse keys and `CASE ELSE`.
+FUNC code4(n AS Integer) AS Integer
+  MUT v AS Integer = 0
+  MATCH n
+    CASE 1
+      v = 11
+    CASE 50
+      v = 22
+    CASE 900
+      v = 33
+    CASE ELSE
+      v = 44
+  END MATCH
+  RETURN v
+END FUNC
+
+' No `ELSE`: the last rung keeps the old value.
+FUNC noElse(x AS Integer, a AS Integer, b AS Integer) AS Integer
+  MUT v AS Integer = 9
+  IF x < 0 THEN
+    v = a
+  ELSEIF x > 100 THEN
+    v = b
+  END IF
+  RETURN v
+END FUNC
+
+' The innermost rung is a 0/1 pair (`cset`).
+FUNC flag3(x AS Integer) AS Integer
+  MUT f AS Integer = 0
+  IF x < 0 THEN
+    f = 5
+  ELSEIF x > 10 THEN
+    f = 1
+  ELSE
+    f = 0
+  END IF
+  RETURN f
+END FUNC
+
+' Six ways: the first two rungs keep their branches, the last four ways chain.
+FUNC ladder6(x AS Integer) AS Integer
+  MUT v AS Integer = 0
+  IF x < 10 THEN
+    v = 100
+  ELSEIF x < 20 THEN
+    v = 200
+  ELSEIF x < 30 THEN
+    v = 300
+  ELSEIF x < 40 THEN
+    v = 400
+  ELSEIF x < 50 THEN
+    v = 500
+  ELSE
+    v = 600
+  END IF
+  RETURN v
+END FUNC
+
+FUNC twice(x AS Integer) AS Integer
+  RETURN x * 2
+END FUNC
+
+FUNC withCall(x AS Integer) AS Integer
+  MUT r AS Integer = 0
+  IF x < 0 THEN
+    r = 1
+  ELSEIF x > 10 THEN
+    r = twice(x)
+  ELSE
+    r = 5
+  END IF
+  RETURN r
+END FUNC
+
+FUNC withLoad(values AS List OF Integer, x AS Integer) AS Integer
+  MUT r AS Integer = 0
+  IF x < 0 THEN
+    r = 1
+  ELSEIF x > 10 THEN
+    r = collections::get(values, 0)
+  ELSE
+    r = 5
+  END IF
+  RETURN r
+END FUNC
+
+FUNC floatRung(x AS Integer, y AS Float) AS Integer
+  MUT r AS Integer = 0
+  IF x < 0 THEN
+    r = 1
+  ELSEIF y > 2.5 THEN
+    r = 2
+  ELSE
+    r = 3
+  END IF
+  RETURN r
+END FUNC
+
+FUNC twoWay(x AS Integer, a AS Integer, b AS Integer) AS Integer
+  MUT r AS Integer = 0
+  IF x < 0 THEN
+    r = a
+  ELSE
+    r = b
+  END IF
+  RETURN r
+END FUNC
+
+FUNC main AS Integer
+  MUT lo AS Integer = -9223372036854775807 - 1
+  MUT hi AS Integer = 9223372036854775807
+  io::print("sign3 " & toString(sign3(-8)) & " " & toString(sign3(0)) & " " & toString(sign3(8)) & " " & toString(sign3(lo)) & " " & toString(sign3(hi)))
+  io::print("clamp " & toString(clamp(-5, 0, 9)) & " " & toString(clamp(4, 0, 9)) & " " & toString(clamp(12, 0, 9)) & " " & toString(clamp(lo, lo, hi)) & " " & toString(clamp(hi, lo, hi)) & " " & toString(clamp(lo, -1, 1)) & " " & toString(clamp(hi, -1, 1)))
+  io::print("ladder4 " & toString(ladder4(5, 1, 2, 3, 4)) & " " & toString(ladder4(15, 1, 2, 3, 4)) & " " & toString(ladder4(25, 1, 2, 3, 4)) & " " & toString(ladder4(35, 1, 2, 3, 4)))
+  io::print("bucket " & toString(bucket(-3)) & " " & toString(bucket(500)) & " " & toString(bucket(9999)) & " " & toString(bucket(10000)))
+  io::print("nested " & toString(nested(1, 3)) & " " & toString(nested(3, 3)) & " " & toString(nested(4, 3)))
+  io::print("thenNested " & toString(thenNested(-1, 3, 10, 20, 30)) & " " & toString(thenNested(1, 3, 10, 20, 30)) & " " & toString(thenNested(5, 3, 10, 20, 30)))
+  io::print("pick3 " & toString(pick3(1, 7, 8, 9)) & " " & toString(pick3(2, 7, 8, 9)) & " " & toString(pick3(3, 7, 8, 9)))
+  io::print("code4 " & toString(code4(1)) & " " & toString(code4(50)) & " " & toString(code4(900)) & " " & toString(code4(2)))
+  io::print("noElse " & toString(noElse(-1, 3, 4)) & " " & toString(noElse(50, 3, 4)) & " " & toString(noElse(101, 3, 4)))
+  io::print("flag3 " & toString(flag3(-1)) & " " & toString(flag3(5)) & " " & toString(flag3(11)))
+  io::print("ladder6 " & toString(ladder6(0)) & " " & toString(ladder6(10)) & " " & toString(ladder6(20)) & " " & toString(ladder6(30)) & " " & toString(ladder6(40)) & " " & toString(ladder6(50)))
+  io::print("withCall " & toString(withCall(-1)) & " " & toString(withCall(21)) & " " & toString(withCall(3)))
+  io::print("withLoad " & toString(withLoad([42], -1)) & " " & toString(withLoad([42], 11)) & " " & toString(withLoad([42], 0)))
+  io::print("floatRung " & toString(floatRung(-1, 0.0)) & " " & toString(floatRung(1, 3.0)) & " " & toString(floatRung(1, 1.0)))
+  io::print("twoWay " & toString(twoWay(-1, 3, 4)) & " " & toString(twoWay(1, 3, 4)))
+  RETURN 0
+END FUNC

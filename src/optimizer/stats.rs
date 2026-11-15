@@ -244,6 +244,10 @@ pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
 /// triangles with one pure move per arm turned into `cset`/`csel` by
 /// `opt2::ifconv::convert`.
 pub(super) static IF_CONVERSIONS: AtomicU64 = AtomicU64::new(0);
+/// "Multi-way select / CSEL-chain formation" (Opt2, plan-190-D): 3- and
+/// 4-way one-move ladders turned into compares and a `csel`/`cset` chain by
+/// `opt2::selchain::convert`.
+pub(super) static SELECT_CHAINS: AtomicU64 = AtomicU64::new(0);
 /// "Division-by-constant lowering" (Opt2, plan-188-A): `sdiv`/`udiv` by a
 /// known constant turned into a multiply-high and shifts by
 /// `opt2::divconst::lower` and the user operator.
@@ -510,6 +514,10 @@ pub(crate) fn count_conditional_sets(fired: u64) {
 
 pub(crate) fn count_if_conversions(fired: u64) {
     add(&IF_CONVERSIONS, fired);
+}
+
+pub(crate) fn count_select_chains(fired: u64) {
+    add(&SELECT_CHAINS, fired);
 }
 
 pub(crate) fn count_divisions_by_constant(fired: u64) {

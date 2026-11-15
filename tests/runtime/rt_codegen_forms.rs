@@ -51,6 +51,7 @@
 //! plan-189-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
 //! plan-190-B — Boolean materialization elimination: `rt_codegen_forms/boolean_branches.rs`.
 //! plan-190-C — carry / borrow chains: `rt_codegen_forms/carry_chains.rs`.
+//! plan-190-D — CSEL-chain formation: `rt_codegen_forms/select_chains.rs`.
 //!
 //! plan-188-D — identical code folding: `rt_codegen_forms/identical_folding.rs`.
 
@@ -77,6 +78,8 @@ mod flag_reuse;
 mod identical_folding;
 #[path = "rt_codegen_forms/match_switch.rs"]
 mod match_switch;
+#[path = "rt_codegen_forms/select_chains.rs"]
+mod select_chains;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 
