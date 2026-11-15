@@ -128,7 +128,7 @@ can leave reclamation of the sender's moved record registered without a close.
 See §15 for the close/reclamation split and `./mfb spec memory arenas` for the
 native reclamation policy.
 [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:deactivate_moved_resource_arguments]]
-[[src/codegen/resource/cleanup/builder_resource_cleanup.rs:retire_moved_resource_cleanup]]
+[[src/codegen/resource/cleanup/moved_record_retire.rs:retire_moved_resource_cleanup]]
 Frozen buffers are dropped as immutable collection values by their final owner.
 
 ## 14.8 Diagnostics

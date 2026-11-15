@@ -549,12 +549,12 @@ through an alias), and a resource union's (a union binding, or a union list
 element), whose variant-record free does not skip a moved record. The receiver's
 `STATE` is an independent deep copy, not a pointer into the sender's payload.
 Other retired cleanups are removed and their remaining arena allocations survive
-until teardown. [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_moved_record_retire]]
+until teardown. [[src/codegen/resource/cleanup/moved_record_retire.rs:emit_moved_record_retire]]
 [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_union_tag_dispatch_drop]] See `./mfb spec language resource-management` for the source-visible
 close/reclamation distinction.
 [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_resource_block_reclaim]]
-[[src/codegen/resource/cleanup/builder_resource_cleanup.rs:retire_moved_resource_cleanup]]
-[[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_moved_resource_record_free]]
+[[src/codegen/resource/cleanup/moved_record_retire.rs:retire_moved_resource_cleanup]]
+[[src/codegen/resource/cleanup/moved_record_retire.rs:emit_moved_resource_record_free]]
 [[src/codegen/memory/arena/builder_arena_transfer/transfer.rs:copy_resource_to_current_arena]]
 
 **What a call hands its caller's statement.** When a call to a function body
