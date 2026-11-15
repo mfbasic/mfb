@@ -618,6 +618,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1593   | LOW      | more than 8 `CDouble` ABI slots fail every non-Windows target (linux-x86_64 and riscv64 too) with the unlocated "aarch64 code plan cannot pass float argument 8"; Win64's 4 shared positions contradict the man page, and its message calls the doubles "integer ABI slots" |
 | [ ]  | 1902   | LOW      | project `name` accepts Windows reserved device names (`nul`, `CON`, `com1`…), so the build writes `build/nul.exe` and reports success (Windows-side behavior inferred, not measured) |
 | [ ]  | 1903   | LOW      | a second `--target` or `-O` is silently accepted with the last one winning, unlike `--sign`/`--app`/`--debug`/`--config`, which reject duplicates |
+| [ ]  | 2120   | LOW      | `src/ir/verify/link.rs` is 1015 code lines, over the 1000-line file-size budget (the `file_size_budget` banner; phase 27 landed it): split it as pure motion |
 
 ## Test tooling
 
