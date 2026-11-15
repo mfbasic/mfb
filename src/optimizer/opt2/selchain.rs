@@ -395,6 +395,15 @@ fn finish(context: &Context, rungs: &[Rung], next_taken: &[bool]) -> Option<Ladd
         .iter()
         .flat_map(|(taken, fall)| taken.iter().chain(fall.iter()).copied())
         .collect();
+    // The ways are the distinct places the ladder leaves to. Two rungs leaving
+    // to one place are one condition (`b.hi L; b.eq L` is `hs`): a 2-way
+    // diamond, which is if-conversion's (Level 3), one select there, not two.
+    let mut ways_out = terminals.clone();
+    ways_out.sort_unstable();
+    ways_out.dedup();
+    if ways_out.len() < 3 {
+        return None;
+    }
     let arm_at = |p: usize| {
         instructions
             .get(p)

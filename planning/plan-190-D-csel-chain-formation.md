@@ -626,6 +626,23 @@ Commit: —
    but the rungs from that rung on may still form a 3-way chain that leaves
    the `mov_imm` in place (exact: it is before the replaced range). The unit
    test `a_setup_read_after_the_join_is_not_moved` pins both outcomes.
+6. *Ways are distinct exits, and at least three.* The first `-O2` census of the
+   row (`tools/ncode-census/ncode-census.sh /tmp/p190d/mfb-new macos-aarch64 …
+   -O2`, `census.py --diff` against the base) showed `op:csel` +30,113 where §2
+   predicted about +1,231, with `op:b.hi` −14,312 and `op:b.eq` −14,384.
+   Localized in one dump (`examples/sorts`, `#canvas_placedClip`:
+   `cmp x8, x12; csel x9, x8, x12, eq; csel x8, x8, x9, hi`): the inline
+   collection grow's capacity `max`, `cmp; b.hi L; b.eq L; mov d, x; L:`, read
+   as two rungs whose taken edges both keep `d`. The rewrite was exact, but that
+   is if-conversion's 2-way shape (`b.hi L; b.eq L` is one `hs` condition,
+   plan-171-E), which §1 leaves at Level 3; at `-O3` the row would have run
+   first and emitted two selects where if-conversion emits one. `finish` now
+   counts the ladder's ways as its distinct exits (terminal destinations) and
+   requires at least three; unit test
+   `two_rungs_leaving_to_one_place_stay_a_diamond` pins it (and two empty
+   `THEN`s plus one arm, also two ways). The ladder census never counted these
+   (its arms must be `mov`s before a `b J`), which is why §2 did not predict
+   them.
 
 ## Summary
 

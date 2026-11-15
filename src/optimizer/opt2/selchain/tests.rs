@@ -668,3 +668,35 @@ fn x86_64_sysv_and_win64_convert() {
         );
     }
 }
+
+#[test]
+fn two_rungs_leaving_to_one_place_stay_a_diamond() {
+    // The inline collection grow's `max`: `IF need > cap OR need = cap THEN`
+    // keeps `d`, else `d = x` — `b.hi L; b.eq L` is one condition (`hs`), a
+    // 2-way diamond left to if-conversion (one select at -O3, not two).
+    let mut stream = vec![
+        mov("%v9", "%v7"),
+        cmp("%v9", "%v2"),
+        br("b.hi", "keep"),
+        br("b.eq", "keep"),
+        mov("%v9", "%v2"),
+        label("keep"),
+    ];
+    stream.extend(join());
+    unchanged(stream);
+    // Two empty `THEN`s and one arm: two ways.
+    let mut stream = vec![
+        mov("%v9", "%v7"),
+        cmp("%v1", "%v2"),
+        br("b.ge", "else_0"),
+        br("b", "end_0"),
+        label("else_0"),
+        cmp("%v1", "%v3"),
+        br("b.ge", "else_1"),
+        br("b", "end_1"),
+        label("else_1"),
+        mov("%v9", "%v6"),
+    ];
+    stream.extend(join());
+    unchanged(stream);
+}
