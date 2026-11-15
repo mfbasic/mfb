@@ -732,6 +732,20 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::FRAME_OBJECTS_MERGED,
         },
         Row {
+            name: "Boolean materialization elimination",
+            level: 1,
+            stage: "MIR",
+            summary: "Where a true/false value is tested only by the branch \
+                      that follows it, a path that already knows the value \
+                      — a constant, as at the end of a short-circuit `AND`/\
+                      `OR` or a builtin that answers yes or no, or a fresh \
+                      integer comparison — jumps straight to where the test \
+                      would send it, so the value is never put in a register \
+                      and tested again. On riscv64 the comparison becomes the \
+                      branch's own compare. All targets.",
+            counter: &stats::BOOLEANS_THREADED,
+        },
+        Row {
             name: "Peephole optimization (store-to-load forwarding)",
             level: 1,
             stage: "machine",

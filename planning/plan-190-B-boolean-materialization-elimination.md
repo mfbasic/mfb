@@ -57,9 +57,9 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-D landed (`set_cc` fused ops; emit-time `cmp; cset` fusion) | `ls planning/completed/plan-171-D-*` → 1 file; `grep -c "fn fusable_comparison_tail" src/codegen/engine/control/builder_control/loops.rs` → 1 | MET (2026-11-14) |
-| plan-188-C landed (`layout::invert_fallthroughs` at Level 1) | `ls planning/completed/plan-188-C-*` → 1 file | MET (2026-11-14) |
-| The artifact gate is clean at the starting commit (so every diff later is this plan's) | `bash scripts/artifact-gate.sh <base release mfb> all` in a detached worktree of the starting commit → `0 diff(s)` | NOT RUN (run it first; it is the Phase 3 baseline) |
+| plan-171-D landed (`set_cc` fused ops; emit-time `cmp; cset` fusion) | `ls planning/completed/plan-171-D-*` → 1 file; `grep -c "fn fusable_comparison_tail" src/codegen/engine/control/builder_control/loops.rs` → 1 | MET (2026-11-14, re-run: 1 file, 1) |
+| plan-188-C landed (`layout::invert_fallthroughs` at Level 1) | `ls planning/completed/plan-188-C-*` → 1 file | MET (2026-11-14, re-run: 1 file) |
+| The artifact gate is clean at the starting commit (so every diff later is this plan's) | `bash scripts/artifact-gate.sh <base release mfb> all` in a detached worktree of the starting commit → `0 diff(s)` | MET (2026-11-14: `/tmp/p190b-base` at `20cc72878e`, `/tmp/p190-mfb` → `artifact-gate [all]: 1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`) |
 
 Everything below is written against the world where these hold.
 
@@ -426,15 +426,15 @@ Acceptance: the metric reproduces §2.1 on macos-aarch64.
   → `bool_join 9425`, `bool_join_partial_preds 2879` (estimate 15 min, a guess: the
   probe took that long on the 57 dumps; nothing smaller covers the whole corpus the
   numbers are quoted on).
-Commit: —
+Commit: 427f58a291
 
 ### Phase 2 — the row, unit tests, catalog
 
-- [ ] `src/optimizer/opt2/boolbranch.rs` (§4.1–4.4) and `src/optimizer/opt2/mod.rs`
+- [x] `src/optimizer/opt2/boolbranch.rs` (§4.1–4.4) and `src/optimizer/opt2/mod.rs`
       `pub(crate) mod boolbranch;`.
-- [ ] Hook in `builder_registers.rs:run_register_allocation` (§4.5); `stats.rs` counter;
+- [x] Hook in `builder_registers.rs:run_register_allocation` (§4.5); `stats.rs` counter;
       `catalog.rs` row.
-- [ ] `src/optimizer/opt2/boolbranch/tests.rs` (test-only file, ≤ 1000 lines) over
+- [x] `src/optimizer/opt2/boolbranch/tests.rs` (test-only file, ≤ 1000 lines) over
       hand-built pre-selection streams: the `AND` join (const + set) ends with no
       `cset`/Boolean `mov_imm` and `cmp; b.ge else`; an `OR` chain of three terms resolves
       every edge past both intermediate blocks (no `label; b` trampoline left); a
@@ -445,10 +445,13 @@ Commit: —
       readers, `v` with two readers, a predecessor ending in a conditional branch, a set
       arm with another instruction after the `cset`, a `D` with an extra instruction, a
       `t` that is not a virtual register, `X` equal to `D`'s label; `-O0`
-      (`with_opt_level(OptLevel(0), …)`) leaves the stream unchanged.
+      (`with_opt_level(OptLevel(0), …)`) leaves the stream unchanged. Added (Corrections
+      1, 2): a kept predecessor that inherits the value declines the join; labels before
+      the test block belong to it; a labeled fall-through reuses its label.
 
 Acceptance: `cargo test --release --bin mfb -- boolbranch catalog` → all pass, 0 failed
 (estimate 10 min with the release build, a guess).
+Result: `test result: ok. 26 passed; 0 failed` (18 `boolbranch`, the rest `catalog`).
 Commit: —
 
 ### Phase 3 — fixture, form test, level agreement, goldens (largest blast radius)
@@ -566,7 +569,26 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **§4.1 missed an unsound case: a kept predecessor that inherits `t`.** When a `D`
+   keeps an `other` predecessor, that predecessor's value of `t` may come from an earlier
+   block — possibly a threaded arm whose write is now deleted (e.g. an arm writes `t`, a
+   path through `X` loops back to `D` through a block that does not write it). The row
+   therefore threads a `D`'s arms only when every kept predecessor writes `t` in its own
+   block (`Pred::Other { writes_register }` in `boolbranch::plan`); otherwise the whole
+   `D` is left alone. Also declined: a `D` whose label is named by any non-branch field
+   (an entry the CFG does not show). Test:
+   `a_kept_predecessor_that_inherits_the_value_declines_the_join`.
+2. **`build_cfg` makes every label a leader**, so §4.1's "labels, then `cmp_imm`" block
+   is, for a run of several labels, one-label `D` plus label-only blocks that fall into
+   it. The row takes the label run directly before the test block as `D`'s head (its
+   labels are `D`'s labels, its blocks' predecessors are `D`'s). Test:
+   `labels_before_the_test_block_belong_to_it`.
+3. **Reader counting is wider than §4.1 step 1** on purpose: every field naming the
+   register that is not a definition field (plus `dst` of a `reads_destination` op) counts
+   as a read, not only `is_use_field` names — a register in some other field can then
+   never be mistaken for one the test alone reads.
+4. The planning-time base build and dumps were reused: `/tmp/p190-mfb` (tree at
+   `20cc72878e`) and `/tmp/p190b/{ma,la,lx,wx,rv}` dumps were still present.
 
 ## Summary
 
