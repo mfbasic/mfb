@@ -161,7 +161,7 @@ impl CodeInstruction {
             CodeOp::Ubfx | CodeOp::Sbfx | CodeOp::Ubfiz | CodeOp::Sbfiz => {
                 &["dst", "src", "lsb", "width"]
             }
-            // plan-189-D: the AArch64 bit-field inserts (`opt2::bitinsert`).
+            // plan-191-D: the AArch64 bit-field inserts (`opt2::bitinsert`).
             CodeOp::Bfi | CodeOp::Bfxil => &["dst", "src", "lsb", "width"],
             CodeOp::LdrU64Idx
             | CodeOp::LdrU32Idx

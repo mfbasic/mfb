@@ -1,4 +1,4 @@
-//! The body of one shared trap stub, `_mfb_rt_raise_N` (plan-189-C; the row is
+//! The body of one shared trap stub, `_mfb_rt_raise_N` (plan-191-C; the row is
 //! `optimizer::raise_stubs`, whose module doc holds the stub ABI and why it
 //! preserves behaviour).
 //!

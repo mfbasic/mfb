@@ -1,4 +1,4 @@
-' plan-189-B: from -O2 on AArch64 and x86-64 a test of a checked sum or
+' plan-191-B: from -O2 on AArch64 and x86-64 a test of a checked sum or
 ' difference against zero reads the operation's own flags past its overflow
 ' check, a comparison of the two values a checked subtraction subtracted reads
 ' the subtraction's flags, and (x86-64) the test after a bitwise and/or/xor

@@ -408,7 +408,7 @@ pub(crate) fn lower_relocation_gated_helpers(
             type_model.clone(),
         )?);
     }
-    // plan-189-C: the shared trap stubs, one per distinct raise every function
+    // plan-191-C: the shared trap stubs, one per distinct raise every function
     // lowered so far calls. They call the park, so ahead of its gate; a raise
     // lowered after this point stays inline (`raise_stubs::finish_module`).
     let called: HashSet<&str> = code_functions

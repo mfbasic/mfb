@@ -156,7 +156,7 @@ FUNC guarded(n AS Integer) AS String
   END MATCH
 END FUNC
 
-' Sparse (4 keys over a span of 1000): no table (plan-189-A's search at -O1).
+' Sparse (4 keys over a span of 1000): no table (plan-191-A's search at -O1).
 FUNC sparse(n AS Integer) AS String
   MATCH n
     CASE 0

@@ -1,7 +1,7 @@
 IMPORT io
 IMPORT collections
 
-' plan-189-G: at -O2 frame objects whose live ranges are disjoint share one
+' plan-191-G: at -O2 frame objects whose live ranges are disjoint share one
 ' stack slot and the frame is laid out again. Each function below keeps many
 ' short-lived values in the frame one after another (they share), a value
 ' carried around a loop next to the loop's own temporaries (it must not

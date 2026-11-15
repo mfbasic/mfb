@@ -1,4 +1,4 @@
-# plan-189-D: Bit-field insert recognition (`bfi`/`bfxil`), and the mask-first extracts
+# plan-191-D: Bit-field insert recognition (`bfi`/`bfxil`), and the mask-first extracts
 
 Last updated: 2026-11-11
 Effort: medium (2–3h)

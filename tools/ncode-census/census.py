@@ -689,7 +689,7 @@ def low_field(value):
 
 
 def bitfield_insert_shapes(instructions, counts):
-    """`bitfield_insert_shape` (plan-189-D): an `orr`/`add`/`eor` (or an
+    """`bitfield_insert_shape` (plan-191-D): an `orr`/`add`/`eor` (or an
     `add_shift ..., lsl`) of `and_imm h, D, #~F` and a value with no bit
     outside the field `F` (`lsl_imm`, `and_imm`+`lsl_imm`, `ubfiz`, `lsr_imm`,
     `lsr_imm`+`and_imm`, `and_imm` of a low mask, `ubfx`), each operand's
@@ -1352,7 +1352,7 @@ def write_tsv(rows, out):
 
 
 def frame_counts(function):
-    """plan-189-G: the frame a function's dump records — its `frame.stackSize`
+    """plan-191-G: the frame a function's dump records — its `frame.stackSize`
     (locals, spills, save area and outgoing area, before the call-alignment
     padding), split out for the compiled MFBASIC functions, whose locals the
     frame object merging row compacts."""

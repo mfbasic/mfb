@@ -104,7 +104,7 @@ pub(crate) fn pair_adjacent_accesses(
 /// [`reads_a_fresh_single_store`]. On Apple M2 a single load cannot take its
 /// value from an in-flight store pair (bug-1113's loss again), so the load waits
 /// for the pair to drain; two single stores forward. Frame object merging
-/// (plan-189-G) puts slots side by side that a loop stores and reloads at
+/// (plan-191-G) puts slots side by side that a loop stores and reloads at
 /// once: `list (State-Dynamic) set` ran 3 % slower with such a pair in its loop.
 fn single_load_reads_the_pair<'a>(
     pair: &CodeInstruction,
@@ -143,7 +143,7 @@ const STORE_FORWARD_WINDOW: usize = 16;
 /// `emitted` (stopping at a label or an unconditional branch). On Apple M2 a load pair cannot
 /// take its value from an in-flight single store — the same loss bug-1113
 /// measured for the save area — so the pair waits for the store to drain:
-/// plan-189-G measured `list (State-Fixed) get` 1.4–2.2× slower with such a
+/// plan-191-G measured `list (State-Fixed) get` 1.4–2.2× slower with such a
 /// pair in its loop. Two single loads forward; the pair is not formed.
 fn reads_a_fresh_single_store(
     emitted: &[CodeInstruction],

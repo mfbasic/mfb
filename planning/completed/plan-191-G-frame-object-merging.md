@@ -1,4 +1,4 @@
-# plan-189-G: Stack allocation merging / frame compaction
+# plan-191-G: Stack allocation merging / frame compaction
 
 Last updated: 2026-11-11
 Effort: large (3h–1d)
@@ -378,7 +378,7 @@ Commit: (this docs commit)
    `REUSE_DISTANCE` of 512 gives 96 at every offset, while 64 and 128 are
    within the 1 µs clock tick of 32. 32 stays, because Correction 4's frame cost
    decided it.
-   Final A/B on the plan-189 staging tree (`e7a6469fcb`) against the same tree
+   Final A/B on the plan-191 staging tree (`e7a6469fcb`) against the same tree
    with the row gated off (`SCRATCH_NO_G`), `-O2`, 3 rounds, min of mins
    (`/tmp/189g/bench/ab6.sh` + `cmp6.py`): geomean 0.9903 over 511 rows. The
    rows slower in every round were probed standalone with no-G, G, and G plus

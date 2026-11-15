@@ -1,4 +1,4 @@
-//! plan-189-A: "Switch lowering strategies" (Level 1). A `MATCH` whose arms are
+//! plan-191-A: "Switch lowering strategies" (Level 1). A `MATCH` whose arms are
 //! all unguarded literal keys (the jump table's eligibility, plan-171-F) but
 //! whose keys are too sparse for one table dispatches over the clusters
 //! `optimizer::switch_lowering::plan_clusters` made of them: a balanced binary

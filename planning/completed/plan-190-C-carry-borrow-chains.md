@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-14
 Effort: large (3h–1d)
-Depends on: nothing (plan-189-B's flag liveness and final-stream hook order are
+Depends on: nothing (plan-191-B's flag liveness and final-stream hook order are
 prerequisites, below; no other plan-190 letter is)
 
 The `planning/optimizations.md` row "Carry / borrow chain formation" (Level 1, Opt2 /
@@ -34,7 +34,7 @@ References:
   Imp-count sentence at the top; `planning/completed/plan-188-A-division-by-constant.md`
   §2.4 (the 2026-10-26 assessment); `planning/completed/plan-00-G-flip-default-delete-direct.md`
   §4 phase 2 (why the carry became a value).
-- `planning/completed/plan-189-B-arithmetic-flag-reuse.md` (the final-stream flag rows,
+- `planning/completed/plan-191-B-arithmetic-flag-reuse.md` (the final-stream flag rows,
   `drop_dead_compares` ordering, the per-ISA flag table §2.2).
 - `src/arch/ops.rs` (`CodeOp::AddCarry`, `CodeOp::SubBorrow` docs),
   `src/target/shared/abi.rs:add_carry`.
@@ -55,7 +55,7 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-189-B landed: `drop_dead_compares` is the last row of `finish_selected`, `Backend::has_carry_flag` exists | `ls planning/completed/plan-189-B-*` → `plan-189-B-arithmetic-flag-reuse.md`; `grep -n "drop_dead_compares\|fn has_carry_flag" src/optimizer/opt2/machine.rs src/codegen/engine/mir/mir.rs` → 2 hits | MET (re-run 2026-11-14 at execution start: 1 file, 2 hits — `machine.rs:116`, `mir.rs:898`) |
+| plan-191-B landed: `drop_dead_compares` is the last row of `finish_selected`, `Backend::has_carry_flag` exists | `ls planning/completed/plan-191-B-*` → `plan-191-B-arithmetic-flag-reuse.md`; `grep -n "drop_dead_compares\|fn has_carry_flag" src/optimizer/opt2/machine.rs src/codegen/engine/mir/mir.rs` → 2 hits | MET (re-run 2026-11-14 at execution start: 1 file, 2 hits — `machine.rs:116`, `mir.rs:898`) |
 | final-stream register liveness exists | `grep -n "pub(crate) fn analyze" src/optimizer/opt2/plans/reglive.rs` → 1 hit | MET (re-run 2026-11-14: `reglive.rs:99`) |
 | the artifact gate is clean at this plan's starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` (release build of the start commit) → `0 diff(s)` | measured at start (Phase 2 first task) |
 
@@ -155,7 +155,7 @@ branch relaxation's `form` field (`.ai/arch-abi.md`).
 **Flags facts the row leans on.** `plans/mark.rs:flag_preserving` is the portable list
 of instructions that write no flags on any backend (real-register `mov`, `mov_imm`,
 memory access, `cset`/`csel`/`csinc`/`csneg`, the AArch64 combined forms, labels,
-branches); plan-189-B's MIR row already relies on it on x86-64, and `.ai/arch-abi.md`
+branches); plan-191-B's MIR row already relies on it on x86-64, and `.ai/arch-abi.md`
 trap 1 keeps `mov_imm` off `xor`. `plans/flagslive.rs:sets_flags` does **not** list
 `AddCarry`/`SubBorrow`, so flag liveness treats them as transparent — conservative
 (it keeps flags live longer), but it means no `flagslive` user may run after this row
@@ -284,7 +284,7 @@ flag-free spill moves (§2.1), and the registers, the liveness (`reglive`) and t
 flag liveness (`flagslive`) are final there. A MIR op that carries the flag would have
 to be honoured by every MIR row that moves, deletes or inserts code (sinking, LICM,
 if-conversion, layout, tail duplication, DCE of the producer's "unused" carry), by the
-allocator and the frame — the same hazard class plan-189-B §2.3.2 had to guard sinking
+allocator and the frame — the same hazard class plan-191-B §2.3.2 had to guard sinking
 against — and would contradict plan-00-G §4, which made the carry a value precisely so
 nothing between MIR and the encoder could clobber it. After `finish_selected` nothing
 can: no row inserts or moves an instruction, so a link formed there is exactly as safe
@@ -539,7 +539,7 @@ them; no program output changes). The new fixture of Phase 2 adds its own golden
       `in`, `out` with `d = r` (the `cmp; not; lea` form); the fixed degenerate
       `add_carry d, co, l, xzr, xzr` (`mov; add d, 0; setc; movzx`). Oracle: assemble
       the expected sequence with `clang -c -target x86_64-linux-gnu` and read it back
-      with `objdump -d`, as plan-189-B did; record the commands in the test's doc.
+      with `objdump -d`, as plan-191-B did; record the commands in the test's doc.
 
 Acceptance: every marked form encodes as §4.3 and every unmarked one as before.
   Check: `cargo test --release --bin mfb -- carry_flag arch::aarch64::decode arch::aarch64::encode arch::x86_64::encode`

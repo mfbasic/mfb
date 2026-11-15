@@ -329,7 +329,7 @@ fn level_two_disables_the_rows() {
     assert_eq!(ops(&off), ops(&stream()));
 }
 
-/// plan-189-B: the destination begins with a branch that reads the flags its
+/// plan-191-B: the destination begins with a branch that reads the flags its
 /// predecessor's compare left (`opt2::flags` deleted the duplicate compare in
 /// front of it). An `add` landing there would overwrite them on x86-64, so it
 /// stays; a flag-free `mov` with the same uses still sinks.

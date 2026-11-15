@@ -1,5 +1,5 @@
 //! The two final-stream halves of "Compare elimination / flag reuse"
-//! (plan-189-B §4.2, §4.3), run from `machine::finish_selected` where every
+//! (plan-191-B §4.2, §4.3), run from `machine::finish_selected` where every
 //! register is the target's own and nothing re-selects, re-allocates or
 //! removes an instruction afterwards.
 //!

@@ -1,4 +1,4 @@
-' Shared out-of-line trap stubs (plan-189-C): at -O1 every raise of one error
+' Shared out-of-line trap stubs (plan-191-C): at -O1 every raise of one error
 ' from one source file calls one module-level stub that loads the code, the
 ' message and this file's name. `divA` and `addA` raise the same two errors
 ' as `divB` and `addB` in b.mfb; each must still report its own file, line

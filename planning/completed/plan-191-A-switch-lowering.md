@@ -1,4 +1,4 @@
-# plan-189-A: Switch lowering strategies — sparse `MATCH` by cluster search
+# plan-191-A: Switch lowering strategies — sparse `MATCH` by cluster search
 
 Last updated: 2026-11-11
 Effort: medium (1h–3h)
@@ -7,7 +7,7 @@ Depends on: plan-171-F (the `br_table` op and the dense-`MATCH` table)
 plan-171-F gave a dense integer-keyed `MATCH` a bounds check and one `br_table`;
 every other key-literal match kept the linear compare chain (its Open Decision 2:
 "Sparse matches (binary search / bit-test clusters) — recommend a follow-up
-plan"). This sub-plan is that follow-up, owned by plan-189 ("finish the partial
+plan"). This sub-plan is that follow-up, owned by plan-191 ("finish the partial
 Level 0–2 rows"): the catalog row "Switch lowering strategies" (Level 1, `~`)
 gains binary-search compare trees over key clusters, bit-test clusters, and dense
 sub-range tables inside a sparse match, on all three native backends (aarch64,

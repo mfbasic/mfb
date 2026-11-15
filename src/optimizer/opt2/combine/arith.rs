@@ -181,7 +181,7 @@ fn low_mask_width(value: u64) -> Option<i64> {
 /// #k, #w` when `k + w ≤ 64` (the mask keeps only bits `asr` and `lsr`
 /// agree on); (b) `lsl_imm t, s, #a ; lsr_imm d, t, #b` → `ubfx d, s, #(b−a),
 /// #(64−b)` when `b ≥ a`, else `ubfiz d, s, #(a−b), #(64−a)`; with `asr_imm`,
-/// `sbfx`/`sbfiz` likewise. plan-189-D adds the mask-first orders: (c)
+/// `sbfx`/`sbfiz` likewise. plan-191-D adds the mask-first orders: (c)
 /// `and_imm t, s, #(2^w−1) ; lsl_imm d, t, #k` → `ubfiz d, s, #k, #min(w,
 /// 64−k)`; (d) `and_imm t, s, #((2^w−1) << k) ; lsr_imm d, t, #k` → `ubfx d,
 /// s, #k, #w`.

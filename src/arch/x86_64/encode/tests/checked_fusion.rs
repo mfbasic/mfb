@@ -125,7 +125,7 @@ fn inverse_branches_differ_in_opcode_bit_zero() {
     }
 }
 
-/// plan-189-B §2.3: `subs d, a, d` must leave the flags of `a - d`. The old
+/// plan-191-B §2.3: `subs d, a, d` must leave the flags of `a - d`. The old
 /// `neg d; add d, a` left the add's: with `a = -1`, `d = i64::MIN` the
 /// difference `i64::MAX` does not overflow, but `MIN + (-1)` sets OF.
 /// `xchg rcx, rax; sub rcx, rax; lea rax, [rax + rcx]` subtracts with `sub`'s

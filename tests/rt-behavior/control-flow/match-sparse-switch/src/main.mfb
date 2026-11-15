@@ -1,6 +1,6 @@
 IMPORT io
 
-' plan-189-A: a MATCH whose arms are all unguarded literal keys but too sparse
+' plan-191-A: a MATCH whose arms are all unguarded literal keys but too sparse
 ' for one jump table dispatches by a binary search over key clusters: single
 ' keys, dense runs with their own table, and bit tests (several keys sharing an
 ' arm within one 64-value window). Each match below is run over every key, the

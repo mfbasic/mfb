@@ -1,4 +1,4 @@
-//! plan-189-D: the bit-field insert row — every join and field shape, each
+//! plan-191-D: the bit-field insert row — every join and field shape, each
 //! result-register case, and one negative per condition. Every stream ends
 //! `mov_imm` over the registers listed dead, then `ret` (which reads every
 //! register).

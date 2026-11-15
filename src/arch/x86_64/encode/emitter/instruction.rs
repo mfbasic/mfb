@@ -1217,7 +1217,7 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
         }
         // plan-171-G: the rest of the AArch64 combined forms, which the x86
         // rule set (`CombineRules::X86`) never produces.
-        // plan-189-D: and the AArch64 bit-field inserts (`opt2::bitinsert`).
+        // plan-191-D: and the AArch64 bit-field inserts (`opt2::bitinsert`).
         "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz" | "csinc" | "csneg" | "bfi"
         | "bfxil" => Err(format!(
             "{} is AArch64-only; the combine row never produces it here",

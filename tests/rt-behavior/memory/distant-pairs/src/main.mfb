@@ -1,7 +1,7 @@
 IMPORT io
 IMPORT collections
 
-' plan-189-F: from -O2 on AArch64 two 8-byte accesses through one base, 8 bytes
+' plan-191-F: from -O2 on AArch64 two 8-byte accesses through one base, 8 bytes
 ' apart, that a few instructions separate become one `stp`/`ldp`: one access
 ' moves across the instructions between. Each record below is built from
 ' values computed between its field stores, and its fields are read back

@@ -206,7 +206,7 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   map to `jcc` directly. [[src/arch/x86_64/select.rs:x86_float_branch]]
 - **Flags are implicit.** x86 `add`/`sub` always set EFLAGS, so the flag-setting
   `adds`/`subs` share the same encoding as `add`/`sub` — except `subs d, a, d`
-  (plan-189-B): `neg d; add d, a` would leave the add's CF and OF, so it is
+  (plan-191-B): `neg d; add d, a` would leave the add's CF and OF, so it is
   `xchg d, a; sub d, a; lea a, [a + d]`, whose flags are exactly `cmp a, d`'s
   and whose `lea` restores `a` without writing any. `and`/`or`/`xor` (every
   form) set SF, ZF and PF from the result and clear CF and OF, the flags of

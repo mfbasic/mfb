@@ -153,7 +153,7 @@ and dispatched before any arm. With at least 4 distinct keys filling at least
 smallest key, branches unsigned-above to the default — the `CASE ELSE` arm, or the
 match end — and dispatches through one `br_table` whose holes also name the
 default (plan-171-F, every level). A key-literal match the table does not take
-whole is, at `-O1` and above, a *sparse switch* (plan-189-A, the "Switch lowering
+whole is, at `-O1` and above, a *sparse switch* (plan-191-A, the "Switch lowering
 strategies" row) when it has at least 4 distinct keys or its keys form a bit test:
 `optimizer::switch_lowering::plan_clusters` partitions the sorted keys into the
 fewest clusters, each a single key, a sub-range that passes the table rule above

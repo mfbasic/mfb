@@ -1,4 +1,4 @@
-//! "Shared out-of-line trap stubs" (Level 1, stage `codegen`; plan-189-C).
+//! "Shared out-of-line trap stubs" (Level 1, stage `codegen`; plan-191-C).
 //!
 //! Every raise passes `_mfb_make_error_result` five arguments: the file, the
 //! line, the column, the error code and the message, then parks the result

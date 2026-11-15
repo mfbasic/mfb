@@ -433,7 +433,7 @@ impl Encoder {
             | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx"
             | "add_shift" | "sub_shift" | "madd" | "ubfx" | "sbfx" | "ubfiz" | "sbfiz"
             | "csinc" | "csneg"
-            // plan-189-D: the AArch64 bit-field inserts (`opt2::bitinsert`).
+            // plan-191-D: the AArch64 bit-field inserts (`opt2::bitinsert`).
             | "bfi" | "bfxil"
             // plan-171-J: and the x86-64 memory-operand forms.
             | "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem"

@@ -1,4 +1,4 @@
-//! plan-189-E: function ordering over hand-built plans.
+//! plan-191-E: function ordering over hand-built plans.
 
 use super::*;
 use crate::codegen::engine::types::{CodeFrame, CodeInstruction, CodeRelocation, RelocIntent};

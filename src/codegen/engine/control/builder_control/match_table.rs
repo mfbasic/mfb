@@ -4,7 +4,7 @@
 //! their span, lowers to one key computation, an unsigned bounds check to the
 //! default (`CASE ELSE`, or the match end) and a `br_table` whose holes point at
 //! the default. An eligible match the table does not take whole is a sparse
-//! switch (plan-189-A, Level 1, `match_switch.rs`): its keys are clustered by
+//! switch (plan-191-A, Level 1, `match_switch.rs`): its keys are clustered by
 //! `optimizer::switch_lowering` and dispatched by a binary search. Every other
 //! match keeps the compare chain in `statement_dispatch.rs`. The arms are
 //! lowered by [`CodeBuilder::lower_match_arm`], which every path shares.
@@ -33,7 +33,7 @@ pub(crate) enum Dispatch {
         min: i64,
         entries: Vec<Option<usize>>,
     },
-    /// Sparse (plan-189-A): a binary search over these clusters, ascending.
+    /// Sparse (plan-191-A): a binary search over these clusters, ascending.
     Switch(Vec<Cluster>),
 }
 
@@ -57,7 +57,7 @@ enum KeyKind {
 /// Whether `count` distinct keys spanning `min..=max` take a table: at least
 /// [`MIN_CASES`] keys filling at least [`DENSITY_PERCENT`] of a span no wider
 /// than [`MAX_SPAN`], with a rebase that fits an immediate. The one rule both
-/// the whole-match table and a sparse switch's table clusters (plan-189-A) use.
+/// the whole-match table and a sparse switch's table clusters (plan-191-A) use.
 pub(crate) fn table_range_fits(count: usize, min: i64, max: i64) -> bool {
     let Ok(span) = u64::try_from(i128::from(max) - i128::from(min) + 1) else {
         return false;
@@ -84,7 +84,7 @@ fn table_layout(keys: &[(i64, usize)]) -> Option<(i64, Vec<Option<usize>>)> {
     Some((min, entries))
 }
 
-/// plan-189-A: the clusters a sparse match dispatches over, when the
+/// plan-191-A: the clusters a sparse match dispatches over, when the
 /// "Switch lowering strategies" row (Level 1) runs and they beat the compare
 /// chain: at least [`MIN_CASES`] keys (a binary search's depth is below the
 /// chain's length), or a bit-test cluster (several keys in one test). A match
@@ -195,7 +195,7 @@ impl CodeBuilder<'_> {
     /// `entries`.
     /// `out_of_range` is where a key outside the span goes; `None` when the
     /// key is already known to be inside it (a switch's search narrowed it,
-    /// plan-189-A), which drops the compare.
+    /// plan-191-A), which drops the compare.
     pub(super) fn emit_bounded_table(
         &mut self,
         key: Operand,

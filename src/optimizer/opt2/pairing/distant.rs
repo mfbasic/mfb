@@ -1,4 +1,4 @@
-//! Non-adjacent load/store pair formation (plan-189-F) — the Level-2 half of
+//! Non-adjacent load/store pair formation (plan-191-F) — the Level-2 half of
 //! the `optimizations.md` row "Aggregate load/store combining".
 //!
 //! The Level-1 row ([`super::pair_adjacent_accesses`]) merges two 8-byte

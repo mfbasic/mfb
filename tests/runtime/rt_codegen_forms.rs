@@ -43,12 +43,12 @@
 //! exit keeps its own epilogue.
 //!
 //! plan-188-B — checked-operation fusion: `rt_codegen_forms/checked_op_fusion.rs`.
-//! plan-189-B — flag reuse from arithmetic: `rt_codegen_forms/flag_reuse.rs`.
+//! plan-191-B — flag reuse from arithmetic: `rt_codegen_forms/flag_reuse.rs`.
 //!
 //! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
 //!
-//! plan-189-A — switch lowering strategies (sparse `MATCH`): `rt_codegen_forms/match_switch.rs`.
-//! plan-189-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
+//! plan-191-A — switch lowering strategies (sparse `MATCH`): `rt_codegen_forms/match_switch.rs`.
+//! plan-191-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
 //! plan-190-B — Boolean materialization elimination: `rt_codegen_forms/boolean_branches.rs`.
 //! plan-190-C — carry / borrow chains: `rt_codegen_forms/carry_chains.rs`.
 //! plan-190-D — CSEL-chain formation: `rt_codegen_forms/select_chains.rs`.
@@ -760,7 +760,7 @@ const MATCH_TABLES: &str =
 /// holes, a negative and a far-from-zero minimum, a union, a key in two arms)
 /// dispatches through exactly one `br_table` behind its bounds check on every
 /// target; the guarded and the sparse match take no table (the sparse one is
-/// plan-189-A's search at `-O1`, `rt_codegen_forms/match_switch.rs`).
+/// plan-191-A's search at `-O1`, `rt_codegen_forms/match_switch.rs`).
 #[test]
 fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
     let dense = ["colorName", "small", "signed", "high", "area", "firstWins"];
@@ -817,7 +817,7 @@ const COMBINED_OPS: &[&str] = &[
     "sbfiz",
     "csinc",
     "csneg",
-    // plan-189-D: the bit-field insert row (`opt2::bitinsert`).
+    // plan-191-D: the bit-field insert row (`opt2::bitinsert`).
     "bfi",
     "bfxil",
 ];

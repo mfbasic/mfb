@@ -85,7 +85,7 @@ impl Backend for X86_64Backend {
     }
 
     /// `and`/`or`/`xor` write SF/ZF/PF of the result and clear CF/OF
-    /// (plan-189-B), the flags of `test dst, dst`.
+    /// (plan-191-B), the flags of `test dst, dst`.
     fn logical_ops_set_flags(&self) -> bool {
         true
     }
@@ -177,7 +177,7 @@ impl Backend for Win64Backend {
     }
 
     /// `and`/`or`/`xor` write SF/ZF/PF of the result and clear CF/OF
-    /// (plan-189-B), the flags of `test dst, dst`.
+    /// (plan-191-B), the flags of `test dst, dst`.
     fn logical_ops_set_flags(&self) -> bool {
         true
     }

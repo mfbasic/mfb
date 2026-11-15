@@ -46,18 +46,18 @@
 //! `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`: from -O1 their
 //! cold exits sit in the function's tail and their branches are inverted.
 //!
-//! plan-189-A adds `tests/rt-behavior/control-flow/match-sparse-switch`: from
+//! plan-191-A adds `tests/rt-behavior/control-flow/match-sparse-switch`: from
 //! -O1 its sparse matches dispatch by a cluster search, at -O0 by the chain.
 //!
-//! plan-189-B adds `tests/rt-behavior/arithmetic/flag-reuse-levels`: from -O2
+//! plan-191-B adds `tests/rt-behavior/arithmetic/flag-reuse-levels`: from -O2
 //! its zero tests and compares read the flags a checked add/sub or a bitwise
 //! op already set.
 //!
-//! plan-189-F adds `tests/rt-behavior/memory/distant-pairs`: from -O2 on
+//! plan-191-F adds `tests/rt-behavior/memory/distant-pairs`: from -O2 on
 //! AArch64 its field accesses pair across the instructions between them, and
 //! every level prints what Python computes for the same program.
 //!
-//! plan-189-G adds `tests/rt-behavior/functions/frame-object-merging`: from -O2
+//! plan-191-G adds `tests/rt-behavior/functions/frame-object-merging`: from -O2
 //! its frame objects share slots, and every level prints the same.
 //!
 //! plan-190-B adds `tests/rt-behavior/control-flow/boolean-branch-threading`:
@@ -453,7 +453,7 @@ fn match_jump_tables_agree_at_every_level() {
     );
 }
 
-/// plan-189-A: the sparse-switch fixture — binary searches over single keys,
+/// plan-191-A: the sparse-switch fixture — binary searches over single keys,
 /// sub-range tables and bit tests from -O1, the compare chain at -O0. Its
 /// committed `golden/build.log` run output is the base compiler's
 /// (`330d3ed748`, chains everywhere) byte for byte.
@@ -485,7 +485,7 @@ fn sparse_switches_agree_at_every_level() {
     let _ = std::fs::remove_dir_all(&project);
     assert!(
         wrong.is_empty(),
-        "plan-189-A: the sparse switches must print the same at every level; got:\n  {}",
+        "plan-191-A: the sparse switches must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
@@ -905,13 +905,13 @@ fn block_layout_agrees_at_every_level() {
     );
 }
 
-/// plan-189-B: from -O2 on AArch64 and x86-64 a zero test of a checked sum or
+/// plan-191-B: from -O2 on AArch64 and x86-64 a zero test of a checked sum or
 /// difference reads the operation's own flags past its overflow branch, a
 /// compare of a checked subtraction's operands reads the subtraction's flags,
 /// the x86-64 test after a bitwise op reads that op's flags, and a compare
 /// nothing reads is gone. The fixture's operands straddle the overflow
 /// boundary; -O0 is the oracle and must print what the golden (produced by the
-/// compiler before plan-189-B, `330d3ed748`) printed.
+/// compiler before plan-191-B, `330d3ed748`) printed.
 const FLAG_REUSE: &str = include_str!("../rt-behavior/arithmetic/flag-reuse-levels/src/main.mfb");
 const FLAG_REUSE_LOG: &str =
     include_str!("../rt-behavior/arithmetic/flag-reuse-levels/golden/build.log");
@@ -933,7 +933,7 @@ fn arithmetic_flag_reuse_agrees_at_every_level() {
     let _ = std::fs::remove_dir_all(&project);
     assert!(
         wrong.is_empty(),
-        "plan-189-B: flag reuse must print the same at every level; got:\n  {}",
+        "plan-191-B: flag reuse must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
@@ -969,7 +969,7 @@ fn carry_chains_agree_at_every_level() {
     );
 }
 
-/// plan-189-F: records built from values computed between their field stores
+/// plan-191-F: records built from values computed between their field stores
 /// and rewritten from their own fields — from -O2 the AArch64 non-adjacent
 /// pairing row moves those accesses — print the same at every level.
 const DISTANT_PAIRS: &str = include_str!("../rt-behavior/memory/distant-pairs/src/main.mfb");
@@ -991,7 +991,7 @@ fn distant_pairs_agree_at_every_level() {
         .collect();
     assert!(
         wrong.is_empty(),
-        "plan-189-F: distant-pairs must print {DISTANT_PAIRS_OUTPUT:?} at every level; got:\n  {}",
+        "plan-191-F: distant-pairs must print {DISTANT_PAIRS_OUTPUT:?} at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
@@ -1025,7 +1025,7 @@ fn writeback_addressing_agrees_at_every_level() {
     );
 }
 
-/// plan-189-C: `tests/rt-behavior/functions/raise-stubs-shared` raises the
+/// plan-191-C: `tests/rt-behavior/functions/raise-stubs-shared` raises the
 /// same two errors from two source files; through the shared trap stubs each
 /// must still report its own file, line and column, at every level.
 const RAISE_STUBS_OUTPUT: &str = "divA code 77050002 at src/a.mfb:8:12
@@ -1060,7 +1060,7 @@ fn raise_stubs_agree_at_every_level() {
     let _ = std::fs::remove_dir_all(&project);
     assert!(
         wrong.is_empty(),
-        "plan-189-C: every raise must keep its own location at every level; got:\n  {}",
+        "plan-191-C: every raise must keep its own location at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
@@ -1072,7 +1072,7 @@ risky 2 raised 77050002
 4: 9715 429188 25
 2035177";
 
-/// plan-189-G: from -O2 frame objects with disjoint live ranges share slots (the
+/// plan-191-G: from -O2 frame objects with disjoint live ranges share slots (the
 /// fixture's frames shrink 3–5×); a loop-carried value, the owned values an
 /// error exit's cleanup reads, and records must keep their bytes while live, so
 /// every level prints the same.
@@ -1092,7 +1092,7 @@ fn frame_object_merging_agrees_at_every_level() {
     let _ = std::fs::remove_dir_all(&project);
     assert!(
         wrong.is_empty(),
-        "plan-189-G: frame-object-merging must print its output at every level; got:\n  {}",
+        "plan-191-G: frame-object-merging must print its output at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

@@ -1,4 +1,4 @@
-//! plan-189-A: the switch cluster planner.
+//! plan-191-A: the switch cluster planner.
 
 use super::*;
 
@@ -58,7 +58,7 @@ fn assert_dispatches(keys: &[(i64, usize)]) {
 
 #[test]
 fn the_corpus_sparse_union_match_is_four_singles() {
-    // `canvas.DrawItem`'s shape (plan-189-A §2): 4 keys over 13, one arm each.
+    // `canvas.DrawItem`'s shape (plan-191-A §2): 4 keys over 13, one arm each.
     let keys = [(1, 0), (7, 1), (8, 2), (13, 3)];
     assert_eq!(
         plan(&keys),
@@ -74,7 +74,7 @@ fn the_corpus_sparse_union_match_is_four_singles() {
 
 #[test]
 fn a_dense_run_inside_sparse_keys_becomes_a_table() {
-    // `yaml.simpleEscape`'s 18 keys (plan-189-A §2): 92..=102 is 6 keys over 11.
+    // `yaml.simpleEscape`'s 18 keys (plan-191-A §2): 92..=102 is 6 keys over 11.
     let ks = [
         9, 32, 34, 47, 48, 76, 78, 80, 92, 95, 97, 98, 101, 102, 110, 114, 116, 118,
     ];

@@ -204,7 +204,7 @@ pub(super) static FP_SHUTTLES_FOLDED: AtomicU64 = AtomicU64::new(0);
 /// "Load/store pair formation (ldp/stp)" (post-frame machine row): adjacent
 /// 64-bit accesses merged into one pair by `pair_adjacent_accesses`.
 pub(super) static LOAD_STORE_PAIRS: AtomicU64 = AtomicU64::new(0);
-/// "Aggregate load/store combining" (post-frame machine row, plan-189-F):
+/// "Aggregate load/store combining" (post-frame machine row, plan-191-F):
 /// 64-bit accesses a short non-aliasing run separates, merged into one pair by
 /// `opt2::pairing::pair_distant_accesses`.
 pub(super) static DISTANT_PAIRS: AtomicU64 = AtomicU64::new(0);
@@ -212,12 +212,12 @@ pub(super) static DISTANT_PAIRS: AtomicU64 = AtomicU64::new(0);
 /// exit tails turned into a branch to one shared copy by
 /// `opt2::shared_exit::share_exits`.
 pub(super) static SHARED_EXITS: AtomicU64 = AtomicU64::new(0);
-/// "Checked-operation fusion" (plan-188-B, plan-189-B): unsigned-wrap checks
+/// "Checked-operation fusion" (plan-188-B, plan-191-B): unsigned-wrap checks
 /// whose compare became the add's own carry (post-frame, `opt2::checkfuse`),
 /// and compares a checked `adds`/`subs` already answered past its overflow
 /// branch (MIR, `opt2::flags::fuse`).
 pub(super) static CHECKED_OPS_FUSED: AtomicU64 = AtomicU64::new(0);
-/// "Compare elimination / flag reuse" (plan-189-B): compares deleted because
+/// "Compare elimination / flag reuse" (plan-191-B): compares deleted because
 /// an unchecked `adds`/`subs` (MIR, `opt2::flags::fuse`) or an x86-64 logical
 /// op (`opt2::flags::reuse_logical_flags`) already set their flags, or
 /// because nothing reads them (`opt2::flags::drop_dead_compares`).
@@ -254,13 +254,13 @@ pub(super) static SELECT_CHAINS: AtomicU64 = AtomicU64::new(0);
 pub(super) static DIVISIONS_BY_CONSTANT: AtomicU64 = AtomicU64::new(0);
 /// plan-171-F: `MATCH`es the code generators dispatched through a jump table.
 pub(super) static JUMP_TABLES: AtomicU64 = AtomicU64::new(0);
-/// plan-189-A: "Switch lowering strategies" (codegen): sparse `MATCH`es
+/// plan-191-A: "Switch lowering strategies" (codegen): sparse `MATCH`es
 /// dispatched by a binary search over key clusters instead of the compare chain.
 pub(super) static SWITCH_LOWERINGS: AtomicU64 = AtomicU64::new(0);
 /// "Identical code folding" (codegen, plan-188-D): functions removed by
 /// `icf::fold` because an earlier function has identical code.
 pub(super) static IDENTICAL_FUNCTIONS_FOLDED: AtomicU64 = AtomicU64::new(0);
-/// "Shared out-of-line trap stubs" (codegen, plan-189-C): raise sites that
+/// "Shared out-of-line trap stubs" (codegen, plan-191-C): raise sites that
 /// call a module-level `_mfb_rt_raise_N` stub instead of loading the code,
 /// message and file and calling the error helpers inline, by
 /// `raise_stubs::intern`.
@@ -269,7 +269,7 @@ pub(super) static RAISE_STUB_SITES: AtomicU64 = AtomicU64::new(0);
 /// AArch64 and x86-64 instructions formed from two or three by
 /// `opt2::combine::combine` (its `Combined` splits them per rule family).
 pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
-/// plan-189-D: "Bit-field insert (machine)" (final-stream machine row):
+/// plan-191-D: "Bit-field insert (machine)" (final-stream machine row):
 /// AArch64 `bfi`/`bfxil` formed by `opt2::bitinsert::form`.
 pub(super) static BITFIELD_INSERTS: AtomicU64 = AtomicU64::new(0);
 /// plan-190-C: "Carry / borrow chain formation" (final-stream machine row):
@@ -280,7 +280,7 @@ pub(super) static CARRY_CHAINS: AtomicU64 = AtomicU64::new(0);
 /// plan-171-J: "Frame layout by use (x86)": functions whose stack objects
 /// `finalize_frame` re-laid out by use density.
 pub(super) static FRAMES_ORDERED: AtomicU64 = AtomicU64::new(0);
-/// plan-189-E: "Code layout / block placement" (codegen): functions
+/// plan-191-E: "Code layout / block placement" (codegen): functions
 /// `order::order` placed at a new position in the program's function list.
 pub(super) static FUNCTIONS_ORDERED: AtomicU64 = AtomicU64::new(0);
 /// plan-190-A: "Pre/post-index addressing formation" (final-stream machine

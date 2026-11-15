@@ -109,7 +109,7 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `Madd` | `madd` | `dst`,`lhs`,`rhs`,`addend` | `0x9B000000` | `dst = addend + lhs*rhs`; `Ra=bits[14:10]` |
 | `Ubfx` `Sbfx` | `ubfx` `sbfx` | `dst`,`src`,`lsb`,`width` | `0xD3400000` / `0x93400000` | `ubfm`/`sbfm` `immr=lsb`, `imms=lsb+width−1`; `width` ≥ 1, `lsb+width` ≤ 64 |
 | `Ubfiz` `Sbfiz` | `ubfiz` `sbfiz` | `dst`,`src`,`lsb`,`width` | `0xD3400000` / `0x93400000` | `immr=(64−lsb) mod 64`, `imms=width−1`; same ranges |
-| `Bfxil` | `bfxil` | `dst`,`src`,`lsb`,`width` | `0xB3400000` | `bfm` `immr=lsb`, `imms=lsb+width−1`; reads `dst`: bits `[0, width)` take `src`'s `[lsb, lsb+width)`, the rest stay (plan-189-D) |
+| `Bfxil` | `bfxil` | `dst`,`src`,`lsb`,`width` | `0xB3400000` | `bfm` `immr=lsb`, `imms=lsb+width−1`; reads `dst`: bits `[0, width)` take `src`'s `[lsb, lsb+width)`, the rest stay (plan-191-D) |
 | `Bfi` | `bfi` | `dst`,`src`,`lsb`,`width` | `0xB3400000` | `bfm` `immr=(64−lsb) mod 64`, `imms=width−1`; reads `dst`: bits `[lsb, lsb+width)` take `src`'s low `width`, the rest stay; `bfi #0` is the word of `bfxil #0` |
 | `BranchEq` | `b.eq` | `target` | `0x54000000` | cond=`0`; `imm19<<5`; label-patched |
 | `BranchNe` | `b.ne` | `target` | `0x54000001` | cond=`1` |

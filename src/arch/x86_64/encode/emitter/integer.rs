@@ -56,7 +56,7 @@ pub(super) fn alu3(instruction: &CodeInstruction, opcode: u8) -> Result<Encoded,
     if dst == rhs {
         // dst holds rhs; `mov dst,lhs` would clobber it (giving `lhs OP lhs`).
         let bytes = if instruction.op == crate::arch::ops::CodeOp::Subs {
-            // plan-189-B: `subs` must leave the flags of `lhs - rhs` (its `b.vs`
+            // plan-191-B: `subs` must leave the flags of `lhs - rhs` (its `b.vs`
             // reads OF, a reused compare CF/ZF/SF), which `neg; add` does not:
             // `neg MIN` already overflows, and the add's carry is not the
             // borrow. Swap so `dst` holds lhs and `lhs` holds rhs, subtract with

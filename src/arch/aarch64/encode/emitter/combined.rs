@@ -142,7 +142,7 @@ impl Encoder {
     }
 
     /// `ubfx`/`sbfx`/`ubfiz`/`sbfiz dst, src, #lsb, #width` — UBFM/SBFM — and
-    /// plan-189-D's inserts `bfxil`/`bfi` — BFM, which keeps the `dst` bits
+    /// plan-191-D's inserts `bfxil`/`bfi` — BFM, which keeps the `dst` bits
     /// outside the field — with `width` ≥ 1 and `lsb + width` ≤ 64. The
     /// extracts (`ubfx`, `sbfx`, `bfxil`) take `immr = lsb`, `imms = lsb +
     /// width − 1`; the inserts (`ubfiz`, `sbfiz`, `bfi`) `immr = −lsb mod 64`,

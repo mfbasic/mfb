@@ -198,7 +198,7 @@ fn encodes_bitfield_extracts_up_to_lsb_plus_width_64() {
     }
 }
 
-/// plan-189-D: `bfi`/`bfxil` are BFM (`sf=1 opc=01 N=1`), the inserts keeping
+/// plan-191-D: `bfi`/`bfxil` are BFM (`sf=1 opc=01 N=1`), the inserts keeping
 /// every `dst` bit outside the field. Oracle words: `clang -c -arch arm64` +
 /// `objdump -d` (Apple clang 17).
 #[test]
