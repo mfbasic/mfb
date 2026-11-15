@@ -692,7 +692,7 @@ impl<'a> Walker<'a> {
     ) -> bool {
         let target_type = self.type_of(target, locals);
         if matches!(target_type, ParameterType::MapEntryOf(..))
-            || self.is_resource_type(&strip_res(&target_type))
+            || self.is_resource_type(strip_res(&target_type))
         {
             return true;
         }
