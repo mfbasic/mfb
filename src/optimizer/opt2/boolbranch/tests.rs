@@ -280,6 +280,47 @@ fn a_labeled_fall_through_reuses_its_label() {
         done:
         cmpi %v5 0
         b.ne then
+        missing:
+        add %v30 %v31 %v32
+        b end
+        then:
+        {TAIL}"
+    ));
+    assert_eq!(
+        out,
+        expect(&format!(
+            "
+            cmpi %v1 0
+            b.eq not_found
+            b then
+            not_found:
+            b missing
+            done:
+            cmpi %v5 0
+            b.ne then
+            missing:
+            add %v30 %v31 %v32
+            b end
+            then:
+            {TAIL}"
+        ))
+    );
+}
+
+#[test]
+fn a_destination_that_only_jumps_is_followed() {
+    // The test's fall-through is `b else`: the false arm goes to `else` itself.
+    let (out, _) = run(&format!(
+        "
+        cmpi %v1 0
+        b.eq not_found
+        movi %v5 true
+        b done
+        not_found:
+        movi %v5 false
+        done:
+        cmpi %v5 0
+        b.ne then
         b else
         then:
         {TAIL}"
@@ -292,11 +333,10 @@ fn a_labeled_fall_through_reuses_its_label() {
             b.eq not_found
             b then
             not_found:
-            b bool_fall_0
+            b else
             done:
             cmpi %v5 0
             b.ne then
-            bool_fall_0:
             b else
             then:
             {TAIL}"
@@ -492,4 +532,89 @@ fn opt_level_zero_leaves_the_stream_unchanged() {
     let text = format!("{AND_JOIN}{TAIL}");
     let (out, threaded) = run_at(&text, 0);
     assert_eq!((out, threaded), (expect(&text), 0));
+}
+
+#[test]
+fn a_negated_builtin_inside_an_or_threads_in_a_second_round() {
+    // `IF a = 1 OR NOT hasKey(…)`: the `NOT` (`cmp_imm t, #0; cset v, eq`) sits
+    // between the builtin's join and the `OR`'s. Threading the `OR` leaves
+    // `hk: cmpi %v5 0; b.ne else`, a test block the next round threads.
+    let (out, threaded) = run(&format!(
+        "
+        cmpi %v9 1
+        b.ne right
+        movi %v7 true
+        b or_done
+        right:
+        cmpi %v1 0
+        b.eq not_found
+        movi %v5 true
+        b has_key_done
+        not_found:
+        movi %v5 false
+        has_key_done:
+        cmpi %v5 0
+        cset %v6 eq
+        mov %v7 %v6
+        or_done:
+        cmpi %v7 0
+        b.eq else
+        {TAIL}"
+    ));
+    assert_eq!(threaded, 4);
+    assert!(!out.contains("cset") && !out.contains("movi"), "{out}");
+    // The true arm skips both tests straight to the then-block; the false one
+    // goes there too (`NOT FALSE`), while a found key goes to `else`.
+    assert!(out.contains("cmpi %v1 0\nb.eq not_found\nb else\n"), "{out}");
+    assert!(out.contains("not_found:\nb bool_fall_0\n"), "{out}");
+}
+
+#[test]
+fn copies_in_the_test_block_are_part_of_the_test() {
+    // An inlined `RETURN a AND b` stores its value to a temporary slot, which
+    // promotion makes two copies ahead of the test.
+    let (out, threaded) = run(&format!("{AND_JOIN}{TAIL}").replace(
+        "done:\n    cmpi %v10 0\n",
+        "done:\n    mov %v12 %v10\n    mov %v13 %v12\n    cmpi %v13 0\n",
+    ));
+    assert_eq!(threaded, 2);
+    assert!(!out.contains("cset") && !out.contains("movi"), "{out}");
+}
+
+#[test]
+fn a_join_whose_value_is_copied_into_an_outer_join_threads_through_both() {
+    // `IF a = 1 AND s = "0"`: the string compare's join is the `AND`'s right
+    // arm, its block only a copy into the `AND`'s value.
+    let (out, threaded) = run(&format!(
+        "
+        cmpi %v1 1
+        b.eq right
+        movi %v10 false
+        b and_done
+        right:
+        cmpi %v2 0
+        b.ne not_equal
+        movi %v11 true
+        b string_done
+        not_equal:
+        movi %v11 false
+        string_done:
+        mov %v10 %v11
+        and_done:
+        cmpi %v10 0
+        b.eq else
+        {TAIL}"
+    ));
+    assert_eq!(threaded, 3);
+    assert!(!out.contains("movi"), "{out}");
+    assert!(out.contains("not_equal:\nb else\n"), "{out}");
+}
+
+#[test]
+fn declines_a_copy_whose_source_has_a_second_reader() {
+    unchanged(
+        &format!("{AND_JOIN}{TAIL}")
+            .replace("done:\n    cmpi %v10 0\n", "done:\n    mov %v12 %v10\n    cmpi %v12 0\n")
+            .replace("ret", "mov %v40 %v10\nret"),
+    );
 }

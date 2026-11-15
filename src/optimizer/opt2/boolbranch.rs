@@ -14,7 +14,12 @@
 //!    b.eq|b.ne X
 //! ```
 //!
-//! entered from predecessors that each wrote `t` just before. This row runs on
+//! entered from predecessors that each wrote `t` just before. `D` may also
+//! start with `mov` copies into `t`, and blocks that fall into it holding only
+//! labels and such copies belong to it (a temporary's promoted slot, a nested
+//! join's value copied into the outer one): each block of that run is an entry,
+//! whose predecessors are classified against the register the value is in
+//! there. This row runs on
 //! the pre-selection stream (one spelling for every target), after stack-slot
 //! promotion and frame-object merging and before `lower_to_mir`, and rewrites
 //! each predecessor `P` of a `D` whose `t` the test alone reads:
@@ -50,8 +55,11 @@
 //! **Cascades.** The instruction after one join's test is often the next join's
 //! constant arm (`a OR b OR c`: `mov_imm t2, true; b D2`), which after its own
 //! rewrite executes nothing but its exit. Every destination is resolved through
-//! such emptied arms after the whole function is planned, so a chain leaves no
-//! `label; b` trampolines. The edits are applied in one rebuild of the stream.
+//! such emptied arms, and through blocks that only jump, after the whole
+//! function is planned, so a chain leaves no `label; b` trampolines. The edits
+//! are applied in one rebuild of the stream per round; rounds repeat until
+//! nothing threads, because threading an outer join can turn an inner one into
+//! a test (`NOT hasKey(…) OR …`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -74,11 +82,15 @@ pub(crate) fn thread(
     if !crate::optimizer::level_enabled(1) {
         return 0;
     }
-    let Some(plan) = plan(instructions) else {
-        return 0;
-    };
-    let threaded = plan.arms.len() as u64;
-    apply(instructions, plan, mint_label);
+    // Rounds until nothing threads: threading an outer join can turn an inner
+    // one's block into a test block (`NOT hasKey(…) OR …`: the inner join's
+    // `cmp_imm t, #0; cset v, eq` becomes `cmp_imm t, #0; b.ne X`). Every round
+    // deletes or replaces at least one `mov_imm`/`cset`, so this terminates.
+    let mut threaded = 0;
+    while let Some(plan) = plan(instructions) {
+        threaded += plan.arms.len() as u64;
+        apply(instructions, plan, mint_label);
+    }
     threaded
 }
 
@@ -177,10 +189,14 @@ struct Arm {
 
 struct Plan {
     arms: Vec<Arm>,
+    label_at: HashMap<String, usize>,
 }
 
-/// The test block shape: labels, `cmp_imm t, #0`, `b.eq|b.ne X`, nothing else.
+/// The test: `cmp_imm t, #0`, then `b.eq|b.ne X`, at the end of a run of blocks
+/// that hold nothing else but labels and `mov` copies into `t` (see [`plan`]).
+#[derive(Clone)]
 struct Test {
+    /// The register the test reads on entry to the block being classified.
     register: u32,
     /// Whether the branch is `b.ne` (taken when `t` is true).
     taken_when_true: bool,
@@ -189,39 +205,72 @@ struct Test {
     reason: Option<Operand>,
 }
 
+/// Walk back over a block's trailing copy chain into `register`: every
+/// non-label instruction in `[first, end)` must be `mov r, s` with `r` the
+/// register the next one (or the test) reads and `s` an integer virtual
+/// register read only by that `mov`. Returns the register at the block's start.
+fn copy_chain(
+    instructions: &[CodeInstruction],
+    first: usize,
+    end: usize,
+    mut register: u32,
+    readers: &HashMap<u32, u32>,
+) -> Option<u32> {
+    for instruction in instructions[first..end].iter().rev() {
+        if instruction.op != CodeOp::Mov
+            || instruction.operand("dst").and_then(int_vreg) != Some(register)
+        {
+            return None;
+        }
+        let source = instruction.operand("src").and_then(int_vreg)?;
+        if readers.get(&source) != Some(&1) || source == register {
+            return None;
+        }
+        register = source;
+    }
+    Some(register)
+}
+
+/// A block ending in the test, its copies before it; the test and the register
+/// at the block's start.
 fn test_block(
     instructions: &[CodeInstruction],
     start: usize,
     end: usize,
     label_at: &HashMap<String, usize>,
-) -> Option<Test> {
+    readers: &HashMap<u32, u32>,
+) -> Option<(Test, u32)> {
     let first = (start..end).find(|&i| instructions[i].op != CodeOp::Label)?;
-    if first == start || end - first != 2 || end >= instructions.len() {
+    if end - first < 2 || end >= instructions.len() {
         return None;
     }
-    let (compare, branch) = (&instructions[first], &instructions[first + 1]);
+    let (compare, branch) = (&instructions[end - 2], &instructions[end - 1]);
     if compare.op != CodeOp::CmpImm
         || compare.operand("rhs").map(|rhs| rhs.rendered()).as_deref() != Some("0")
     {
         return None;
     }
     let register = int_vreg(compare.operand("lhs")?)?;
+    if readers.get(&register) != Some(&1) {
+        return None;
+    }
     let taken_when_true = match branch.op {
         CodeOp::BranchNe => true,
         CodeOp::BranchEq => false,
         _ => return None,
     };
     let target = *label_at.get(branch.operand("target")?.rendered().as_ref())?;
-    if (start..first).contains(&target) {
-        return None;
-    }
-    Some(Test {
-        register,
-        taken_when_true,
-        target: Dest::Label(target),
-        fall: end,
-        reason: branch.operand("reason").cloned(),
-    })
+    let entry = copy_chain(instructions, first, end - 2, register, readers)?;
+    Some((
+        Test {
+            register,
+            taken_when_true,
+            target: Dest::Label(target),
+            fall: end,
+            reason: branch.operand("reason").cloned(),
+        },
+        entry,
+    ))
 }
 
 /// What one predecessor of a test block is.
@@ -392,73 +441,98 @@ fn plan(instructions: &[CodeInstruction]) -> Option<Plan> {
             preds[succ].push(index);
         }
     }
-    let block_at: HashMap<usize, usize> = blocks
-        .iter()
-        .enumerate()
-        .map(|(index, block)| (block.start, index))
-        .collect();
     let mut arms = Vec::new();
-    for block in &blocks {
-        let Some(test) = test_block(instructions, block.start, block.end, &label_at) else {
+    for (index, block) in blocks.iter().enumerate() {
+        let Some((test, entry)) =
+            test_block(instructions, block.start, block.end, &label_at, &readers)
+        else {
             continue;
         };
-        if readers.get(&test.register) != Some(&1) {
-            continue;
+        // The run: this block, and the blocks directly before it that fall
+        // into it holding only labels and copies into the register it reads
+        // on entry (every label starts a block, so a run of labels is a run
+        // of label-only blocks). Each block of the run is an entry, with the
+        // register the test's value is in there.
+        let mut entries = vec![(index, entry)];
+        let mut register = entry;
+        let mut at = index;
+        while at > 0 {
+            let previous = &blocks[at - 1];
+            let last = &instructions[previous.end - 1];
+            if regalloc::analysis::is_block_terminator(last.op) {
+                break;
+            }
+            let first = (previous.start..previous.end)
+                .find(|&i| instructions[i].op != CodeOp::Label)
+                .unwrap_or(previous.end);
+            match copy_chain(instructions, first, previous.end, register, &readers) {
+                Some(above) => {
+                    register = above;
+                    at -= 1;
+                    entries.push((at, register));
+                }
+                None => break,
+            }
         }
-        // `D`'s labels: its own, and the label-only blocks directly before it
-        // (every label starts a block), which only fall into it.
-        let mut head = block.start;
-        while head > 0 && instructions[head - 1].op == CodeOp::Label {
-            head -= 1;
-        }
-        let run: Vec<usize> = (head..=block.start)
-            .filter_map(|at| block_at.get(&at).copied())
-            .collect();
-        let test_labels: BTreeSet<String> = (head..block.end)
-            .filter(|&i| instructions[i].op == CodeOp::Label)
-            .filter_map(|i| instructions[i].operand("name"))
-            .map(|name| name.rendered().into_owned())
-            .collect();
-        if test_labels.iter().any(|label| escaping.contains(label))
-            || (head..block.start).contains(&test.target.position())
+        let run_start = blocks[at].start;
+        let labels_in = |start: usize, end: usize| -> BTreeSet<String> {
+            (start..end)
+                .filter(|&i| instructions[i].op == CodeOp::Label)
+                .filter_map(|i| instructions[i].operand("name"))
+                .map(|name| name.rendered().into_owned())
+                .collect()
+        };
+        let run_labels = labels_in(run_start, block.end);
+        if run_labels.iter().any(|label| escaping.contains(label))
+            || (run_start..block.end).contains(&test.target.position())
         {
             continue;
         }
-        let mut pred_blocks: BTreeSet<usize> = BTreeSet::new();
-        for &member in &run {
-            pred_blocks.extend(preds[member].iter().copied().filter(|p| !run.contains(p)));
-        }
-        let mut found = Vec::new();
-        let mut kept_reads_inherited = false;
-        for pred in pred_blocks {
-            let pred_block = &blocks[pred];
-            match classify(
-                instructions,
-                pred_block.start,
-                pred_block.end,
-                &test_labels,
-                head,
-                &test,
-                &readers,
-            ) {
-                Pred::Arm(arm) => found.push(arm),
-                Pred::Other { writes_register } => kept_reads_inherited |= !writes_register,
+        let run: Vec<usize> = entries.iter().map(|&(entry, _)| entry).collect();
+        for &(entry, register) in &entries {
+            let entry_block = &blocks[entry];
+            let entry_labels = labels_in(entry_block.start, entry_block.end);
+            let entry_test = Test {
+                register,
+                ..test.clone()
+            };
+            let mut found = Vec::new();
+            let mut kept_reads_inherited = false;
+            for &pred in preds[entry].iter().filter(|p| !run.contains(p)) {
+                let pred_block = &blocks[pred];
+                match classify(
+                    instructions,
+                    pred_block.start,
+                    pred_block.end,
+                    &entry_labels,
+                    entry_block.start,
+                    &entry_test,
+                    &readers,
+                ) {
+                    Pred::Arm(arm) => found.push(arm),
+                    Pred::Other { writes_register } => kept_reads_inherited |= !writes_register,
+                }
             }
-        }
-        if !kept_reads_inherited {
-            arms.extend(found);
+            if !kept_reads_inherited {
+                arms.extend(found);
+            }
         }
     }
     if arms.is_empty() {
         return None;
     }
-    Some(Plan { arms })
+    Some(Plan { arms, label_at })
 }
 
-/// Resolve `dest` through emptied constant arms: a destination whose first
-/// instruction (labels skipped) starts an arm that, rewritten, holds nothing
-/// but its exit, goes where that exit goes.
-fn resolve(instructions: &[CodeInstruction], dest: Dest, empty_arms: &BTreeMap<usize, Dest>) -> Dest {
+/// Resolve `dest` through emptied constant arms and jumps: a destination whose
+/// first instruction (labels skipped) starts an arm that, rewritten, holds
+/// nothing but its exit, or is a `b T`, goes where that exit or `T` goes.
+fn resolve(
+    instructions: &[CodeInstruction],
+    dest: Dest,
+    empty_arms: &BTreeMap<usize, Dest>,
+    label_at: &HashMap<String, usize>,
+) -> Dest {
     let mut seen = BTreeSet::new();
     let mut current = dest;
     loop {
@@ -466,8 +540,13 @@ fn resolve(instructions: &[CodeInstruction], dest: Dest, empty_arms: &BTreeMap<u
         while at < instructions.len() && instructions[at].op == CodeOp::Label {
             at += 1;
         }
-        match empty_arms.get(&at) {
-            Some(&next) if seen.insert(at) => current = next,
+        let next = empty_arms.get(&at).copied().or_else(|| {
+            let jump = instructions.get(at).filter(|i| i.op == CodeOp::Branch)?;
+            let target = jump.operand("target")?.rendered();
+            label_at.get(target.as_ref()).map(|&label| Dest::Label(label))
+        });
+        match next {
+            Some(next) if seen.insert(at) => current = next,
             _ => return current,
         }
     }
@@ -491,9 +570,10 @@ fn apply(
         .iter()
         .map(|arm| {
             (
-                resolve(instructions, arm.exit, &empty_arms),
-                arm.branch
-                    .map(|(_, _, target)| resolve(instructions, target, &empty_arms)),
+                resolve(instructions, arm.exit, &empty_arms, &plan.label_at),
+                arm.branch.map(|(_, _, target)| {
+                    resolve(instructions, target, &empty_arms, &plan.label_at)
+                }),
             )
         })
         .collect();

@@ -595,6 +595,56 @@ Commit: —
    never be mistaken for one the test alone reads.
 4. The planning-time base build and dumps were reused: `/tmp/p190-mfb` (tree at
    `20cc72878e`) and `/tmp/p190b/{ma,la,lx,wx,rv}` dumps were still present.
+5. **One pass left 2,043 of 9,425 macos-aarch64 joins** (the after-census of the
+   Phase-2 row, `bool_join 2043`). Two shapes the §4.1 test-block rule could not see,
+   localized on `benchmark/language/mfb`'s `_mfb_ifn_collections_merge$Integer$Integer`
+   (`has_key_done_15`), `_mfb_ifn_json_arrayIndex` (`cmp_string_done_142`) and
+   `_mfb_ifn_json_parseUnicodeEscape` (`bool_and_done_46`):
+   - *A `NOT` between two joins* (`IF NOT hasKey(…) OR …`): the inner join's block is
+     `cmp_imm t, #0; cset v, eq; mov u, v`, a set arm of the outer join; threading
+     it leaves `cmp_imm t, #0; b.ne X` — a new test block. The row now **repeats until
+     nothing threads** (every round removes a `mov_imm` or a `cset`, so it ends), and
+     destinations also resolve through blocks that only jump (`b T`).
+   - *Copies before the test*: an inlined `RETURN a AND b` stores the value to a
+     temporary slot (promotion makes it `mov a1, t; mov a2, a1` ahead of the
+     `cmp_imm`), and a nested join (`IF n = 1 AND first = "0"`: the string compare's
+     join block is only `mov t_and, t_str`) copies its value into the outer one. The
+     test is now `cmp_imm t, #0; b.eq|b.ne` at the end of a **fall-through run of blocks
+     holding only labels and single-reader `mov` copies** into `t`; each block of the
+     run is an entry whose predecessors are classified against the register the value
+     is in there (label-only blocks — Correction 2 — are the zero-copy case).
+   After both, `benchmark/language/mfb`'s residue (`python3 -I /tmp/p190b/residue.py`
+   on its macos-aarch64 dump) went 124 → 0. Tests:
+   `a_negated_builtin_inside_an_or_threads_in_a_second_round`,
+   `copies_in_the_test_block_are_part_of_the_test`,
+   `a_join_whose_value_is_copied_into_an_outer_join_threads_through_both`,
+   `declines_a_copy_whose_source_has_a_second_reader`,
+   `a_destination_that_only_jumps_is_followed`. The Phase-2 test
+   `a_labeled_fall_through_reuses_its_label` never tested reuse (its fall-through was
+   an unlabeled `b else`, so it expected a minted label); its stream is kept, with the
+   jump-following expectation, as `a_destination_that_only_jumps_is_followed`, and the
+   reuse test now has a labeled fall-through.
+6. **§2.1's golden prediction was miscalibrated by one fixture each way.**
+   `tests/byte-identity/thread` (4 probe sites) does not move: its joins test the ABI
+   result register (`x0` — `%ret…` before selection, not a `%v`) and the constant arm is
+   followed by `adrp`/`add_pageoff` (the error-message load), so §4.1 declines both;
+   the probe neither required a virtual register nor checked a constant arm's tail.
+   The new fixture's five `.ncodesum` (generated with the base compiler) move instead:
+   93 − 5 + 5 = 93 diffs, all `.ncode` sums of the predicted fixtures.
+7. **The op-count prediction of Phase 3 was too narrow.** Besides the predicted ops
+   falling (`mov_imm` Boolean −14,697, `cset` −2,509, `cmp_imm` −3,655, `label` −10,836,
+   `mov` −4,256, `cbz` −2,846 … summed over the 93 dumps, `/tmp/p190b/opdelta.sh` base
+   vs new), two other kinds move: (a) branch polarity swaps from the layout row's
+   inversion (`x86.ja`↔`x86.jbe` ±192, `x86.jae`↔`x86.jb` ±36, `tbz`→`tbnz`, `b.mi`→`b.pl`);
+   (b) **+186 `ret` with their epilogues** (`ldr_u64` +559, `add_sp` +172, `ldp` +42,
+   Integer `mov_imm` +271): a threaded edge now lands on a `bool_fall_N`-labeled exit
+   tail that the Level-1 shared-exit row used to fold (it shares an *unlabeled* tail
+   after a conditional branch by inverting that branch to `shared_exit_N`, and does not
+   fold a labeled one). Localized on `byte-identity/resource-xfer-slots` macos-aarch64,
+   `_mfb_fn_…xfer_tls_worker.#encoding_utf8Valid`: base `cbnz x22, shared_exit_0`; new
+   `b.lt bool_fall_44 … bool_fall_44: <RETURN FALSE epilogue>`. Correct code; a code-size
+   cost the net fall dwarfs. Teaching the shared-exit row to fold a labeled tail is
+   that row's scope, not this one's.
 
 ## Summary
 
