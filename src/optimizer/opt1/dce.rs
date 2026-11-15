@@ -16,9 +16,12 @@
 //!   Boolean/Nothing) — no allocation, no ownership machinery, no drop;
 //! - its initializer (if any) is in the pure, non-trapping expression class:
 //!   value leaves (`Const`/`Local`/`Global`/`Capture`/`FunctionRef`),
-//!   comparisons and `AND`/`OR`/`XOR`/`NOT` over that class (§11 comparisons
-//!   never trap — a Float compare is not an observation boundary), and nothing
-//!   else. Arithmetic stays: an unused `x + y` can still raise `ErrOverflow`,
+//!   comparisons whose two operands have one known, identical type, and
+//!   `AND`/`OR`/`XOR`/`NOT` over that class (a same-type comparison never
+//!   traps — a Float compare is not an observation boundary — but one that
+//!   promotes an `Integer` or `Float` into `Fixed` converts it with a check
+//!   that raises, bug-1863; a `Local`'s type is the function's
+//!   [`LocalTypes`] fact), and nothing else. Arithmetic stays: an unused `x + y` can still raise `ErrOverflow`,
 //!   and an unused Float bind is itself the observation boundary that traps a
 //!   non-finite (§4.1) — a bind of a bare Float *leaf* is removable exactly
 //!   because the leaf already passed its own boundary.
@@ -30,6 +33,7 @@
 use crate::target::shared::nir::{NirFunction, NirModule, NirOp, NirValue};
 use crate::types::ParameterType;
 
+use super::plans::locals::LocalTypes;
 use super::plans::reads::NameUses;
 use crate::operators::{BinaryOp, UnaryOp};
 
@@ -48,11 +52,19 @@ pub(crate) fn eliminate(module: &mut NirModule) {
 
 fn eliminate_in_function(function: &mut NirFunction) -> u64 {
     let mut removed = 0;
+    // Removal never changes a surviving local's declared type.
+    let types = LocalTypes::of(function);
     loop {
         let uses = NameUses::census(&function.body);
         let resource_owners = &function.resource_owners;
         let before = removed;
-        remove_dead_ops(&mut function.body, &uses, resource_owners, &mut removed);
+        remove_dead_ops(
+            &mut function.body,
+            &uses,
+            &types,
+            resource_owners,
+            &mut removed,
+        );
         if removed == before {
             return removed;
         }
@@ -64,6 +76,7 @@ fn eliminate_in_function(function: &mut NirFunction) -> u64 {
 fn remove_dead_ops(
     ops: &mut Vec<NirOp>,
     uses: &NameUses,
+    types: &LocalTypes,
     resource_owners: &std::collections::HashMap<String, crate::ir::resource_escape::ResOwner>,
     removed: &mut u64,
 ) {
@@ -75,14 +88,16 @@ fn remove_dead_ops(
                 let dead = !uses.used_besides_bind(name)
                     && !resource_owners.contains_key(name.as_str())
                     && scalar_type(type_)
-                    && value.as_ref().is_none_or(pure_non_trapping);
+                    && value
+                        .as_ref()
+                        .is_none_or(|value| pure_non_trapping(value, types));
                 if dead {
                     *removed += 1;
                     return false;
                 }
             }
             NirOp::Eval { value } => {
-                if pure_non_trapping(value) {
+                if pure_non_trapping(value, types) {
                     *removed += 1;
                     return false;
                 }
@@ -92,12 +107,12 @@ fn remove_dead_ops(
                 else_body,
                 ..
             } => {
-                remove_dead_ops(then_body, uses, resource_owners, removed);
-                remove_dead_ops(else_body, uses, resource_owners, removed);
+                remove_dead_ops(then_body, uses, types, resource_owners, removed);
+                remove_dead_ops(else_body, uses, types, resource_owners, removed);
             }
             NirOp::Match { cases, .. } => {
                 for case in cases {
-                    remove_dead_ops(&mut case.body, uses, resource_owners, removed);
+                    remove_dead_ops(&mut case.body, uses, types, resource_owners, removed);
                 }
             }
             NirOp::While { body, .. }
@@ -105,7 +120,7 @@ fn remove_dead_ops(
             | NirOp::DoUntil { body, .. }
             | NirOp::ForEach { body, .. }
             | NirOp::Trap { body, .. } => {
-                remove_dead_ops(body, uses, resource_owners, removed);
+                remove_dead_ops(body, uses, types, resource_owners, removed);
             }
             NirOp::StoreGlobal { .. }
             | NirOp::Assign { .. }
@@ -138,8 +153,12 @@ pub(in crate::optimizer::opt1) fn scalar_type(type_: &ParameterType) -> bool {
 
 /// The provably pure, non-trapping expression class this row may erase — and
 /// the loop rows may move or re-evaluate (pub(in opt1)): evaluating it more
-/// or fewer times, or elsewhere, is unobservable by construction.
-pub(in crate::optimizer::opt1) fn pure_non_trapping(value: &NirValue) -> bool {
+/// or fewer times, or elsewhere, is unobservable by construction. `types` is
+/// the function's [`LocalTypes`]: a comparison is in the class only when
+/// both operands have one known, identical type, because a comparison that
+/// promotes an `Integer` or `Float` operand into `Fixed` converts it with a
+/// check that raises (`mfb spec language types`; bug-1863).
+pub(in crate::optimizer::opt1) fn pure_non_trapping(value: &NirValue, types: &LocalTypes) -> bool {
     match value {
         NirValue::Const { .. }
         | NirValue::Local(_)
@@ -149,15 +168,47 @@ pub(in crate::optimizer::opt1) fn pure_non_trapping(value: &NirValue) -> bool {
         NirValue::Binary {
             op, left, right, ..
         } => {
-            // Comparisons never trap (§4.11; a Float compare is not an
-            // observation boundary), and the Boolean connectives are pure.
-            // Arithmetic and `&` (allocates) are NOT in the class.
-            (op.is_comparison() || matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Xor))
-                && pure_non_trapping(left)
-                && pure_non_trapping(right)
+            // A same-type comparison never traps (§4.11; a Float compare is
+            // not an observation boundary), and the Boolean connectives are
+            // pure. Arithmetic and `&` (allocates) are NOT in the class.
+            let in_class = if op.is_comparison() {
+                operand_type(left, types).is_some_and(|left_type| {
+                    operand_type(right, types).is_some_and(|right_type| left_type == right_type)
+                })
+            } else {
+                matches!(op, BinaryOp::And | BinaryOp::Or | BinaryOp::Xor)
+            };
+            in_class && pure_non_trapping(left, types) && pure_non_trapping(right, types)
         }
-        NirValue::Unary { op, operand, .. } => *op == UnaryOp::Not && pure_non_trapping(operand),
+        NirValue::Unary { op, operand, .. } => {
+            *op == UnaryOp::Not && pure_non_trapping(operand, types)
+        }
         _ => false,
+    }
+}
+
+/// The type a value of the pure class has, when it is known: a leaf's own
+/// type, a local's one declared type, `Boolean` for a comparison, and the
+/// shared operand type of a connective. `None` otherwise.
+fn operand_type(value: &NirValue, types: &LocalTypes) -> Option<ParameterType> {
+    match value {
+        NirValue::Const { type_, .. }
+        | NirValue::Global { type_, .. }
+        | NirValue::Capture { type_, .. }
+        | NirValue::FunctionRef { type_, .. } => Some(type_.clone()),
+        NirValue::Local(name) => types.type_of(name).cloned(),
+        NirValue::Binary {
+            op, left, right, ..
+        } => {
+            if op.is_comparison() {
+                Some(ParameterType::Boolean)
+            } else {
+                let left = operand_type(left, types)?;
+                (operand_type(right, types)? == left).then_some(left)
+            }
+        }
+        NirValue::Unary { operand, .. } => operand_type(operand, types),
+        _ => None,
     }
 }
 

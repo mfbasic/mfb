@@ -264,8 +264,10 @@ pub(crate) fn rows() -> &'static [Row] {
             stage: "NIR",
             summary: "Removes *dead* code: reachable but unused, and provably pure \
                       and trap-free — an unused scalar binding whose value is a \
-                      plain variable, literal, comparison or Boolean expression. \
-                      An unused `x + y` stays: it can still raise `ErrOverflow`.",
+                      plain variable, literal, comparison of two values of one \
+                      type, or Boolean expression. An unused `x + y` stays: it \
+                      can still raise `ErrOverflow`, and so can a `Fixed` compared \
+                      with an `Integer` or `Float`.",
             counter: &stats::DEAD_CODE_ELIMINATION_NIR,
         },
         Row {

@@ -24,6 +24,7 @@
 
 use crate::target::shared::nir::{NirModule, NirOp};
 
+use super::plans::locals::LocalTypes;
 use super::plans::loops::{
     arm_splice_collides, freshened_clone, invariant, loop_body_defined, op_count,
 };
@@ -43,10 +44,12 @@ pub(crate) fn unswitch(module: &mut NirModule) {
     let mut split = 0;
     for function in &mut module.functions {
         let census = NameUses::census(&function.body);
+        let types = LocalTypes::of(function);
         let mut salt = 0;
         unswitch_in_body(
             &mut function.body,
             &census,
+            &types,
             &function.resource_owners,
             &mut salt,
             &mut split,
@@ -70,6 +73,7 @@ fn loop_body_mut(op: &mut NirOp) -> Option<&mut Vec<NirOp>> {
 fn unswitch_in_body(
     ops: &mut Vec<NirOp>,
     census: &NameUses,
+    types: &LocalTypes,
     resource_owners: &ResourceOwners,
     salt: &mut u64,
     split: &mut u64,
@@ -81,20 +85,20 @@ fn unswitch_in_body(
                 else_body,
                 ..
             } => {
-                unswitch_in_body(then_body, census, resource_owners, salt, split);
-                unswitch_in_body(else_body, census, resource_owners, salt, split);
+                unswitch_in_body(then_body, census, types, resource_owners, salt, split);
+                unswitch_in_body(else_body, census, types, resource_owners, salt, split);
             }
             NirOp::Match { cases, .. } => {
                 for case in cases {
-                    unswitch_in_body(&mut case.body, census, resource_owners, salt, split);
+                    unswitch_in_body(&mut case.body, census, types, resource_owners, salt, split);
                 }
             }
             NirOp::Trap { body, .. } => {
-                unswitch_in_body(body, census, resource_owners, salt, split)
+                unswitch_in_body(body, census, types, resource_owners, salt, split)
             }
             _ => {
                 if let Some(body) = loop_body_mut(op) {
-                    unswitch_in_body(body, census, resource_owners, salt, split);
+                    unswitch_in_body(body, census, types, resource_owners, salt, split);
                 }
             }
         }
@@ -131,7 +135,7 @@ fn unswitch_in_body(
                 // declaring a name twice.
                 let (before, rest) = body.split_at(position);
                 let after = &rest[1..];
-                (invariant(condition, &defined)
+                (invariant(condition, &defined, types)
                     && !arm_splice_collides(then_body, before, after)
                     && !arm_splice_collides(else_body, before, after))
                 .then(|| (position, condition.clone()))

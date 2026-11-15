@@ -13,6 +13,16 @@ fn fuse(level: u8, body: Vec<NirOp>) -> Vec<NirOp> {
     run_row(level, body, crate::optimizer::opt1::fuse::fuse)
 }
 
+/// [`fuse`] over a function whose `Integer` parameters are `params`.
+fn fuse_with(params: &[&str], level: u8, body: Vec<NirOp>) -> Vec<NirOp> {
+    run_row_with_params(
+        level,
+        integer_params(params),
+        body,
+        crate::optimizer::opt1::fuse::fuse,
+    )
+}
+
 fn less(a: &str, b: &str) -> NirValue {
     binary(BinaryOp::Less, local(a), local(b))
 }
@@ -23,7 +33,8 @@ fn less(a: &str, b: &str) -> NirValue {
 /// temp, still read directly, is bridged from the first.
 #[test]
 fn lowering_shaped_loops_fuse_through_their_bound_temps() {
-    let body = fuse(
+    let body = fuse_with(
+        &["p", "q"],
         3,
         vec![
             bind("$for_end1", int_const("9")),
@@ -102,7 +113,8 @@ fn a_pair_inside_a_branch_fuses() {
             ),
         ]
     };
-    let body = fuse(
+    let body = fuse_with(
+        &["p", "q"],
         3,
         vec![NirOp::If {
             condition: bool_const(true),

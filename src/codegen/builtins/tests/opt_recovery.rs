@@ -64,8 +64,15 @@ fn region(guard: NirValue) -> Vec<NirOp> {
     ]
 }
 
+/// The region reads `y`, which it never binds: it is the function's `Integer`
+/// parameter.
 fn simplify(body: Vec<NirOp>) -> Vec<NirOp> {
-    run_row(3, body, crate::optimizer::opt1::recovery::simplify)
+    run_row_with_params(
+        3,
+        integer_params(&["y"]),
+        body,
+        crate::optimizer::opt1::recovery::simplify,
+    )
 }
 
 #[test]

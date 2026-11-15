@@ -15,6 +15,10 @@
 //! - bug-1862: recovery-region simplification deleted a function-level `TRAP`
 //!   over a `FOR` loop, whose checked increment (and `Fixed` bound conversion)
 //!   then raised past the handler.
+//! - bug-1863: the "pure, non-trapping" class held every comparison, but a
+//!   `Fixed`-vs-`Integer`/`Float` comparison converts with a check that raises
+//!   (DCE erased it at `-O1`, unswitching invented it at `-O3`, recovery-region
+//!   simplification left it uncaught).
 
 #![cfg(unix)]
 
@@ -139,5 +143,16 @@ fn a_for_loop_keeps_its_function_trap() {
         "recovery_region_for_increment",
         include_str!("optimizer_levels/recovery_region_for_increment.mfb"),
         "9223372036854775806\nhandler: 77050010\n-1\n1\nhandler: 77050010\n-1\n[exit 0]",
+    );
+}
+
+#[test]
+fn a_converting_fixed_comparison_keeps_its_raise_at_every_level() {
+    assert_every_level(
+        "bug-1863",
+        "fixed_comparison_raise",
+        include_str!("optimizer_levels/fixed_comparison_raise.mfb"),
+        "r1 caught 77050010\nr1 = -1\nhandler: 77050010\nr2 = -1\nr3 caught 77050010\n\
+         r3 = -1\nzero-trip = 0\nsame = 3\n[exit 0]",
     );
 }

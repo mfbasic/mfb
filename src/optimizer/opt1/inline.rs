@@ -54,6 +54,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::plans::locals::LocalTypes;
 use crate::target::shared::nir::visit::walk_ops_values_mut;
 use crate::target::shared::nir::{NirFunction, NirModule, NirOp, NirValue};
 use crate::types::ParameterType;
@@ -92,7 +93,7 @@ pub(crate) fn inline_leaf_calls(module: &mut NirModule) {
         if has_call_inside_a_capture(&function.body) {
             continue;
         }
-        let types = local_types(function);
+        let types = LocalTypes::of(function);
         let file = function.file.clone();
         walk_ops_values_mut(&mut function.body, &mut |value| {
             if let Some(replacement) = inline_call(value, &leaves, &types, &file) {
@@ -226,86 +227,22 @@ fn pure_expression(
     }
 }
 
-/// Every local name the function binds, parameters included, with its one
-/// declared type — or `None` for a name bound at two different types
-/// (shadowing in different scopes), so no argument read of it is ever treated
-/// as typed. The key set is also what [`inline_call`] checks a call target
-/// against: a call whose target names a local is an indirect call through a
-/// `FUNC` value (codegen resolves a local before a module function), never a
-/// call to the module function that happens to share the name.
-fn local_types(function: &NirFunction) -> HashMap<String, Option<ParameterType>> {
-    fn note(types: &mut HashMap<String, Option<ParameterType>>, name: &str, type_: &ParameterType) {
-        let entry = types
-            .entry(name.to_string())
-            .or_insert_with(|| Some(type_.clone()));
-        if entry.as_ref() != Some(type_) {
-            *entry = None;
-        }
-    }
-    fn walk(ops: &[NirOp], types: &mut HashMap<String, Option<ParameterType>>) {
-        for op in ops {
-            match op {
-                NirOp::Bind { name, type_, .. } => note(types, name, type_),
-                NirOp::For {
-                    name, type_, body, ..
-                }
-                | NirOp::ForEach {
-                    name, type_, body, ..
-                } => {
-                    note(types, name, type_);
-                    walk(body, types);
-                }
-                NirOp::If {
-                    then_body,
-                    else_body,
-                    ..
-                } => {
-                    walk(then_body, types);
-                    walk(else_body, types);
-                }
-                NirOp::Match { cases, .. } => {
-                    for case in cases {
-                        walk(&case.body, types);
-                    }
-                }
-                NirOp::While { body, .. } | NirOp::DoUntil { body, .. } => walk(body, types),
-                NirOp::Trap { name, body } => {
-                    // The handler's error binding is never a scalar.
-                    note(types, name, &ParameterType::named("Error"));
-                    walk(body, types);
-                }
-                NirOp::StoreGlobal { .. }
-                | NirOp::Assign { .. }
-                | NirOp::StateAssign { .. }
-                | NirOp::Return { .. }
-                | NirOp::ExitLoop { .. }
-                | NirOp::ContinueLoop { .. }
-                | NirOp::ExitProgram { .. }
-                | NirOp::Fail { .. }
-                | NirOp::Eval { .. } => {}
-            }
-        }
-    }
-    let mut types: HashMap<String, Option<ParameterType>> = HashMap::new();
-    for param in &function.params {
-        note(&mut types, &param.name, &param.type_);
-    }
-    walk(&function.body, &mut types);
-    types
-}
-
 /// The inlined expression for `value` when it is an eligible call (module
 /// docs), else `None`.
 fn inline_call(
     value: &NirValue,
     leaves: &HashMap<String, Leaf>,
-    types: &HashMap<String, Option<ParameterType>>,
+    types: &LocalTypes,
     file: &str,
 ) -> Option<NirValue> {
     let NirValue::Call { target, args, .. } = value else {
         return None;
     };
-    if types.contains_key(target) {
+    // `LocalTypes` keys every local the function binds, so a call whose target
+    // names one is an indirect call through a `FUNC` value (codegen resolves a
+    // local before a module function), never a call to the module function
+    // that happens to share the name.
+    if types.declares(target) {
         // A local of this name shadows the module function: an indirect call.
         return None;
     }
@@ -319,7 +256,7 @@ fn inline_call(
             NirValue::Const {
                 type_: arg_type, ..
             } => arg_type == type_,
-            NirValue::Local(local) => types.get(local).and_then(Option::as_ref) == Some(type_),
+            NirValue::Local(local) => types.type_of(local) == Some(type_),
             _ => false,
         };
         if !typed {

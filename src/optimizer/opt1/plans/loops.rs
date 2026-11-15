@@ -11,6 +11,7 @@ use crate::target::shared::nir::visit::{walk_op, walk_value, NirVisitor};
 use crate::target::shared::nir::{NirMatchPattern, NirOp, NirValue};
 
 use super::super::dce::{pure_non_trapping, scalar_type};
+use super::locals::LocalTypes;
 
 /// Every name a statement list can (re)define anywhere within it: `Bind` and
 /// `Assign` targets, `STATE` assigns, loop variables, `TRAP` bindings — and
@@ -125,8 +126,8 @@ pub(crate) fn value_reads(value: &NirValue) -> HashSet<String> {
 /// unobservable), reading no name the body can redefine, and reading no
 /// global (a call or `StoreGlobal` inside the body could change one between
 /// iterations; rather than model that, globals are simply not invariant).
-pub(crate) fn invariant(value: &NirValue, defined: &HashSet<String>) -> bool {
-    if !pure_non_trapping(value) {
+pub(crate) fn invariant(value: &NirValue, defined: &HashSet<String>, types: &LocalTypes) -> bool {
+    if !pure_non_trapping(value, types) {
         return false;
     }
     let mut reads = Reads::default();
@@ -192,13 +193,16 @@ pub(crate) fn op_count(ops: &[NirOp]) -> usize {
 /// resource machinery, no possible trap — so, combined with the callers'
 /// read/write disjointness checks, reordering across the other body's
 /// iterations is unobservable.
-pub(crate) fn pure_statement(op: &NirOp) -> bool {
+pub(crate) fn pure_statement(op: &NirOp, types: &LocalTypes) -> bool {
     match op {
         NirOp::Bind { type_, value, .. } => {
-            scalar_type(type_) && value.as_ref().is_none_or(pure_non_trapping)
+            scalar_type(type_)
+                && value
+                    .as_ref()
+                    .is_none_or(|value| pure_non_trapping(value, types))
         }
-        NirOp::Assign { value, .. } => pure_non_trapping(value),
-        NirOp::Eval { value } => pure_non_trapping(value),
+        NirOp::Assign { value, .. } => pure_non_trapping(value, types),
+        NirOp::Eval { value } => pure_non_trapping(value, types),
         _ => false,
     }
 }

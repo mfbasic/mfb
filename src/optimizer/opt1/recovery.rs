@@ -11,7 +11,7 @@
 //!
 //! Proving "cannot raise" is the whole row, and it is deliberately blunt. The
 //! region qualifies only if every statement in it, at every depth, evaluates
-//! nothing outside [`pure_non_trapping`] — leaves, comparisons, and the
+//! nothing outside [`pure_non_trapping`] — leaves, same-type comparisons, and the
 //! Boolean connectives. That excludes, correctly:
 //!
 //! - every call, because in MFB *every* call is fallible (§8.1);
@@ -42,6 +42,7 @@ use crate::target::shared::nir::{NirModule, NirOp, NirSourceLoc, NirValue};
 use crate::types::ParameterType;
 
 use super::dce::pure_non_trapping;
+use super::plans::locals::LocalTypes;
 use super::plans::shape::{match_guards, nested_bodies, own_values};
 #[cfg(test)]
 use crate::operators::BinaryOp;
@@ -56,8 +57,9 @@ pub(crate) fn simplify(module: &mut NirModule) {
         if !matches!(function.body.last(), Some(NirOp::Trap { .. })) {
             continue;
         }
+        let types = LocalTypes::of(function);
         let guarded = &function.body[..function.body.len() - 1];
-        if !region_cannot_raise(guarded) {
+        if !region_cannot_raise(guarded, &types) {
             continue;
         }
         function.body.pop();
@@ -67,11 +69,11 @@ pub(crate) fn simplify(module: &mut NirModule) {
 }
 
 /// Whether nothing in `ops` can enter the error path.
-fn region_cannot_raise(ops: &[NirOp]) -> bool {
-    ops.iter().all(op_cannot_raise)
+fn region_cannot_raise(ops: &[NirOp], types: &LocalTypes) -> bool {
+    ops.iter().all(|op| op_cannot_raise(op, types))
 }
 
-fn op_cannot_raise(op: &NirOp) -> bool {
+fn op_cannot_raise(op: &NirOp, types: &LocalTypes) -> bool {
     match op {
         // The explicit entry to the error path.
         NirOp::Fail { .. } => false,
@@ -93,11 +95,15 @@ fn op_cannot_raise(op: &NirOp) -> bool {
             ..
         } if !for_counter_cannot_raise(type_, start, end, step, *loc) => false,
         _ => {
-            own_values(op).into_iter().all(pure_non_trapping)
-                && match_guards(op).into_iter().all(pure_non_trapping)
+            own_values(op)
+                .into_iter()
+                .all(|value| pure_non_trapping(value, types))
+                && match_guards(op)
+                    .into_iter()
+                    .all(|guard| pure_non_trapping(guard, types))
                 && nested_bodies(op)
                     .into_iter()
-                    .all(|body| region_cannot_raise(body))
+                    .all(|body| region_cannot_raise(body, types))
         }
     }
 }
