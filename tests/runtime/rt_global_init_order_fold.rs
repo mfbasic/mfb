@@ -32,7 +32,11 @@ use std::process::{Command, Output};
 /// `b_first == false` both initialize before `B` (a forward reference).
 fn program(binding: &str, b_first: bool) -> String {
     let b = format!("{binding} B AS Integer = 5\n");
-    let (before, after) = if b_first { (b.as_str(), "") } else { ("", b.as_str()) };
+    let (before, after) = if b_first {
+        (b.as_str(), "")
+    } else {
+        ("", b.as_str())
+    };
     format!(
         "\
 IMPORT io\n\
@@ -88,14 +92,20 @@ fn diagnostics(output: &Output) -> Vec<String> {
     String::from_utf8_lossy(&output.stderr)
         .lines()
         .filter(|line| line.contains(" error["))
-        .filter_map(|line| line.split_once("src/main.mfb:").map(|(_, rest)| rest.to_string()))
+        .filter_map(|line| {
+            line.split_once("src/main.mfb:")
+                .map(|(_, rest)| rest.to_string())
+        })
         .collect()
 }
 
 fn same_answer_at_every_level(name: &str, binding: &str) {
     let forward = program(binding, false);
     let rejected = build_at(name, &forward, 0);
-    assert!(!rejected.status.success(), "-O0 built a forward-reading initializer");
+    assert!(
+        !rejected.status.success(),
+        "-O0 built a forward-reading initializer"
+    );
     let reference = diagnostics(&rejected);
     assert_eq!(
         reference.len(),
@@ -111,7 +121,10 @@ fn same_answer_at_every_level(name: &str, binding: &str) {
 
     let ordered = program(binding, true);
     let unoptimized = run_at(name, &ordered, 0);
-    assert_eq!(unoptimized, "10\n6\n5\n", "every read runs after `B` is initialized");
+    assert_eq!(
+        unoptimized, "10\n6\n5\n",
+        "every read runs after `B` is initialized"
+    );
 
     for level in 1..=3 {
         let output = build_at(name, &forward, level);
