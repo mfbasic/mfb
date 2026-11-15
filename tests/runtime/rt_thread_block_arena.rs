@@ -423,3 +423,144 @@ END FUNC
         "the trapped worker errors are freed:\n{stderr}"
     );
 }
+
+/// bug-2101: a resource UNION transferred to a worker leaves nothing in the block
+/// arena once it is accepted. The queue holds a copy of the union's 16-byte box and of
+/// its variant's record; the read helper drops the previous message on the next
+/// read, by the message type's drop function, as it drops a bare resource's record.
+const UNION_TRANSFERS: &str = r#"IMPORT io
+IMPORT thread
+IMPORT fs
+IMPORT tcp
+
+UNION Stream
+  fs::File
+  tcp::Listener
+END UNION
+
+ISOLATED FUNC work(worker AS ThreadWorker OF String RES Stream TO Integer, n AS Integer) AS Integer
+  MUT total = 0
+  FOR i = 1 TO n
+    RES s AS Stream = thread::accept(worker, 5000)
+    MATCH s
+      CASE fs::File(f)
+        total = total + len(fs::readAll(f))
+      CASE tcp::Listener(l)
+        total = total + 1000
+    END MATCH
+  NEXT
+  RETURN total
+END FUNC
+
+FUNC main() AS Integer
+  RES t = thread::start(work, {N})
+  FOR i = 1 TO {N}
+    RES s AS Stream = fs::open("{PATH}", "read")
+    thread::transfer(t, s, 5000)
+  NEXT
+  io::print(toString(thread::waitFor(t)))
+  RETURN 0
+END FUNC
+"#;
+
+fn union_transfer_block_live_bytes(count: u64) -> u64 {
+    let name = format!("thread_block_arena_union_transfer_{count}");
+    let project = common::temp_project(&name, "");
+    let path = project.join("data.txt");
+    std::fs::write(&path, "hello").expect("write data");
+    let source = UNION_TRANSFERS
+        .replace("{N}", &count.to_string())
+        .replace("{PATH}", &path.to_string_lossy());
+    std::fs::write(project.join("src").join("main.mfb"), source).expect("write source");
+    let exe = common::debug_report::build_debug_project(&name, &project);
+    let (stdout, stderr) = run_ok(&name, &exe);
+    assert_eq!(
+        stdout,
+        format!("{}\n", 5 * count),
+        "{name}: every transfer arrived"
+    );
+    let lines = arena_lines(&name, &stderr);
+    let blocks = block_arenas(&lines);
+    assert_eq!(
+        blocks.len(),
+        1,
+        "{name}: one thread, one block arena:\n{stderr}"
+    );
+    for index in 0.. {
+        let key = format!("arena.{index}.kind ");
+        let Some(kind) = lines.iter().find_map(|line| line.strip_prefix(&key)) else {
+            break;
+        };
+        assert_eq!(
+            counter(&name, &lines, index, "double_free_skips"),
+            0,
+            "{name}: arena {index} ({kind}) double free"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    counter(&name, &lines, blocks[0], "live_bytes")
+}
+
+#[test]
+fn accepted_union_transfers_leave_nothing_in_the_block_arena() {
+    let small = union_transfer_block_live_bytes(20);
+    let large = union_transfer_block_live_bytes(200);
+    assert_eq!(
+        small, large,
+        "the block arena grew with the number of union transfers ({small} -> {large})"
+    );
+}
+
+/// bug-2101: the same drop closes a union transfer nobody accepted, as it closes a
+/// bare resource's (`an_unaccepted_transfer_is_closed_when_the_thread_is_freed`).
+const UNACCEPTED_UNION: &str = r#"IMPORT io
+IMPORT os
+IMPORT thread
+IMPORT fs
+IMPORT tcp
+
+UNION Stream
+  fs::File
+  tcp::Listener
+END UNION
+
+ISOLATED FUNC ignore(w AS ThreadWorker OF RES Stream TO Integer, seed AS String) AS Integer
+  os::sleep(20)
+  RETURN len(seed)
+END FUNC
+
+FUNC main AS Integer
+  MUT i AS Integer = 0
+  MUT n AS Integer = 0
+  WHILE i < 200
+    RES t AS Thread OF RES Stream TO Integer = thread::start(ignore, "seed")
+    RES s AS Stream = fs::openFile("{PATH}")
+    thread::transfer(t, s)
+    n = n + thread::waitFor(t)
+    i = i + 1
+  END WHILE
+  io::print(toString(n))
+  RETURN 0
+END FUNC
+"#;
+
+#[test]
+fn an_unaccepted_union_transfer_is_closed_when_the_thread_is_freed() {
+    let project = common::temp_project("thread_block_arena_unaccepted_union", "");
+    let path = project.join("project.json");
+    let source = UNACCEPTED_UNION.replace("{PATH}", &path.to_string_lossy());
+    std::fs::write(project.join("src").join("main.mfb"), source).expect("write source");
+    let exe = common::build_project(&project);
+    let output = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("ulimit -n 64 && exec '{}'", exe.display()))
+        .output()
+        .expect("run under a descriptor limit");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout == "800\n",
+        "unaccepted union transfers leaked their handles: {}\n{stdout}{}",
+        common::exit_description(&output.status),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

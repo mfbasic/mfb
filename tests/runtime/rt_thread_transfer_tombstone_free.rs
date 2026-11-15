@@ -12,8 +12,8 @@
 //!
 //! Every program runs under `--debug` at `-O0`..`-O3` and must print its total, end
 //! with `live_bytes 0` in the `main` and `worker` arenas, and report no double free
-//! in any arena. (The `thread_block` arena is not asserted: a union transfer leaves
-//! 128 B per transfer there, bug-2101, a different site.)
+//! in any arena. (The `thread_block` arena's union copies, bug-2101, are asserted by
+//! `rt_thread_block_arena`.)
 
 #[path = "../common/mod.rs"]
 mod common;
