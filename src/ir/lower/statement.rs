@@ -49,6 +49,7 @@ fn lower_statement_inner(
     match statement {
         HirStatement::Let {
             mutable,
+            resource,
             name,
             type_,
             explicit_type,
@@ -89,6 +90,7 @@ fn lower_statement_inner(
                         name: name.clone(),
                         type_: success_type,
                         explicit_type: *explicit_type,
+                        resource: *resource,
                     },
                     locals,
                     context,
@@ -125,6 +127,7 @@ fn lower_statement_inner(
                 value: lowered_value,
                 explicit_type: *explicit_type,
                 loc,
+                resource: *resource,
             }]
         }
         HirStatement::Return { value, .. } => vec![IrOp::Return {
@@ -186,6 +189,7 @@ fn lower_statement_inner(
                     value,
                     explicit_type: false,
                     loc,
+                    resource: false,
                 }];
             };
             match (target.slot, value) {
@@ -306,6 +310,7 @@ fn lower_statement_inner(
                                 name: temp.clone(),
                                 type_: field_type,
                                 explicit_type: false,
+                                resource: false,
                             },
                             locals,
                             context,
@@ -427,6 +432,7 @@ fn lower_statement_inner(
                 )),
                 loc,
                 explicit_type: false,
+                resource: false,
             }];
             let mut match_locals = locals.clone();
             match_locals.insert(matched_name.clone(), matched_type);
@@ -445,6 +451,7 @@ fn lower_statement_inner(
                     }),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 });
                 match_locals.insert(match_flag_name.clone(), ParameterType::Boolean);
                 IrValue::Local(match_flag_name)
@@ -532,6 +539,7 @@ fn lower_statement_inner(
                 value: Some(iter_local.clone()),
                 loc,
                 explicit_type: false,
+                resource: false,
             }];
             context.loop_targets.push((name.clone(), iter_name.clone()));
             loop_body.extend(lower_statement_block(body, &nested, context, trap_name));
@@ -545,6 +553,7 @@ fn lower_statement_inner(
                     value: Some(end_value),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 },
                 IrOp::Bind {
                     mutable: false,
@@ -553,6 +562,7 @@ fn lower_statement_inner(
                     value: Some(step_value),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 },
                 IrOp::For {
                     name: iter_name,
@@ -803,6 +813,7 @@ fn lower_match_case(
             value: Some(value),
             loc,
             explicit_type: false,
+            resource: false,
         });
     }
     body.extend(lower_statement_block(

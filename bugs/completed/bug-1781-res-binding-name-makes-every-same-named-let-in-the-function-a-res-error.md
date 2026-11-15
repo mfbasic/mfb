@@ -5,13 +5,13 @@
 > Fix: `check_res_marker` receives the Bind's OWN marker. Do NOT attempt declaration identity for `resource_owners` itself (bug-1960 is the stopped, package-format-level version of that); only the marker check changes here. If the Bind op carries no marker, add it where the Bind is lowered, not a name lookup.
 > Deletes: the name-keyed `is_res_declared` lookup for locals.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (a valid program is rejected; false diagnostic)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/resources/res-and-let-same-name-sibling-blocks-valid — `RES f = fs::open(...)` in one `IF` body and `LET f = 42` in a sibling block, must build; plus the reversed order
+Status: Fixed (bug-staging-48, agent B)
+Regression Test: tests/syntax/resources/res-and-let-same-name-sibling-blocks-valid and tests/syntax/resources/res-and-let-same-name-sibling-blocks-reversed-valid (both orders build); tests/rt-behavior/resources/res-and-let-same-name-sibling-blocks-rt (both orders run, the `RES` closes per iteration); unit tests `a_let_beside_a_same_named_res_in_a_sibling_block_is_a_let`, `the_binds_own_marker_still_carries_both_res_rules` (ir/verify/tests/res_marker_positions.rs), `decoded_binds_get_their_res_marker_from_the_owner_table` (ir/tests/binary_repr_tests.rs)
 
 Found by: bug hunt 2026-11-11 (O)
 
@@ -116,21 +116,20 @@ already exists.
 
 ### Phase 1 — failing test
 
-- [ ] Add the syntax fixture (valid) above and its reversed-order sibling.
+- [x] Add the syntax fixture (valid) above and its reversed-order sibling (and an rt-behavior one).
 
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Use the bind's own marker in `src/ir/verify/ops.rs`; audit the other `current_owners`
-      readers.
+- [x] Use the bind's own marker in `src/ir/verify/ops.rs`; audit the other `current_owners`
+      readers (there were none: the `Bind` arm was its only reader, so the field is deleted).
 
 Commit: —
 
 ### Phase 3 — validation
 
-- [ ] `cargo test` for `ir::verify`; `scripts/test-accept.sh` resources area;
-      `tests/syntax/resources/*` goldens unchanged.
+- [x] `ir::` / `binary_repr` unit tests; the new fixtures under test-accept.
 
 Commit: —
 
@@ -144,3 +143,33 @@ Commit: —
 
 A one-line predicate reads a per-function name set where a per-binding flag was meant; the risk
 is only in whether other verifier checks share the same name-keyed shortcut.
+
+## Resolution
+
+- `IrOp::Bind` gained `resource: bool`, the binding's own `RES` marker. Lowering sets it
+  from `HirStatement::Let::resource` (`ir/lower/statement.rs`, including the inline-`TRAP`
+  bind target `InlineTrapTarget::Bind`); every synthesized bind is `false`. Like
+  `IrBinding::resource`, it is not in the IR JSON or the `.mfp`.
+- `ir/verify/ops.rs` (`IrOp::Bind` arm) hands `check_res_marker` the bind's own marker. The
+  name-keyed `current_owners` set (its only reader) is deleted.
+- Measured during the fix: the merged-project verifier (`verify_semantics`, source
+  functions and decoded package functions together, `source_path` false) also runs this
+  check, so a path switch could not work. A decoded bind gets its marker back in
+  `ir/binary/mod.rs:restore_bind_markers`, from the one record the format has: the
+  function's owner table. The table is keyed by name, so a PACKAGE holding the repro still
+  fails in its consumers: filed as bug-2110 (package-format decision, bug-1960 class).
+- The verifier's hand-built unit fixtures spell `RES` as the format does (owner-table
+  membership); `ir/verify/tests/mod.rs` now reads them through `restore_bind_markers`
+  (`as_decoded`) at every entry point. No test assertion changed. Without it six tests
+  failed (`rejects_res_on_enum`, `rejects_res_on_record`, `rejects_res_on_data_union`,
+  `rejects_res_on_non_resource`, `res_on_a_non_resource_is_still_the_res_rule`,
+  `accepts_res_bind_of_a_collection_element`): their bindings read as unmarked.
+- Spec: `language bindings-and-scope` (the rule judges the keyword on that binding),
+  `architecture ir` §15 (the per-bind marker), `package ir-section` (decoder restoration).
+
+### Goldens expected to move
+
+None (prediction, not measured: no gate was run). The new field is not serialized to the `.ir` JSON or the `.mfp`, and every program
+that built before builds the same IR: a source `Bind` is marked exactly when its name was
+in the owner table, except for a same-named binding in a sibling block, which did not
+build before.

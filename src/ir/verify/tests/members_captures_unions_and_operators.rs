@@ -667,6 +667,7 @@ fn accepts_ordinary_function() {
             value: Some(int_const("1")),
             loc: IrSourceLoc::default(),
             explicit_type: false,
+            resource: false,
         },
         IrOp::Return {
             value: Some(IrValue::Binary {

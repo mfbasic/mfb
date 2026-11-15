@@ -332,6 +332,7 @@ pub(super) fn rewrite_concat_folds(
             value: Some(site.seed),
             explicit_type: false,
             loc,
+            resource: false,
         });
         locals.insert(tmp.clone(), ParameterType::String);
         locals.insert(item.clone(), element_type.clone());
@@ -378,6 +379,7 @@ pub(super) fn rewrite_concat_folds(
                 value: Some(get),
                 explicit_type: false,
                 loc,
+                resource: false,
             };
             let len = IrValue::Call {
                 target: "len".to_string(),

@@ -227,6 +227,7 @@ fn every_op() -> Vec<IrOp> {
             value: Some(c("Integer", "1")),
             explicit_type: true,
             loc: loc(),
+            resource: false,
         },
         IrOp::Bind {
             mutable: false,
@@ -235,6 +236,7 @@ fn every_op() -> Vec<IrOp> {
             value: None,
             explicit_type: false,
             loc: loc(),
+            resource: false,
         },
         IrOp::Assign {
             name: "a".to_string(),

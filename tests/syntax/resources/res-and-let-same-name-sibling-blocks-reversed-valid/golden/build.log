@@ -1,0 +1,4 @@
+$ mfb build -ast -ir tests/syntax/resources/res-and-let-same-name-sibling-blocks-reversed-valid
+Wrote AST to tests/syntax/resources/res-and-let-same-name-sibling-blocks-reversed-valid/res_and_let_same_name_sibling_blocks_reversed_valid.ast
+Wrote IR to tests/syntax/resources/res-and-let-same-name-sibling-blocks-reversed-valid/res_and_let_same_name_sibling_blocks_reversed_valid.ir
+[exit 0]

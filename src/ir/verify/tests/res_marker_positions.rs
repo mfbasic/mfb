@@ -138,3 +138,77 @@ fn a_bare_resource_native_return_is_refused() {
     lf.return_resource = true;
     expect_no_rule(&project_with_link(lf, vec![]), "TYPE_RESOURCE_REQUIRES_RES");
 }
+
+/// bug-1781: the marker judged is the binding's own, not its name's. A `RES f`
+/// in one `IF` arm and a `LET f` of data in the sibling arm are two bindings;
+/// the function's owner table names `f` (for the `RES` one), and the `LET`
+/// is still a `LET`. Checked on the source path with the markers lowering sets,
+/// so the unwrapped entry point (no owner-table restoration) is called.
+#[test]
+fn a_let_beside_a_same_named_res_in_a_sibling_block_is_a_let() {
+    let mut res_f = bind("f", "fs.File", None, true, false);
+    if let IrOp::Bind { resource, .. } = &mut res_f {
+        *resource = true;
+    }
+    let let_f = bind("f", "Integer", Some(int_const("42")), false, false);
+    for (then_body, else_body) in [
+        (vec![res_f.clone()], vec![let_f.clone()]),
+        (vec![let_f.clone()], vec![res_f.clone()]),
+    ] {
+        let mut f = func_returns(
+            "run",
+            "Nothing",
+            vec![],
+            vec![IrOp::If {
+                condition: const_of("Boolean", "true"),
+                then_body,
+                else_body,
+                loc: IrSourceLoc::default(),
+            }],
+        );
+        f.resource_owners
+            .insert("f".to_string(), crate::ir::resource_escape::ResOwner::Local);
+        let got: Vec<String> = super::super::collect_source_diagnostics(
+            &project(vec![f], vec![]),
+            std::path::Path::new("/proj"),
+            &[],
+            &[],
+            &[],
+            &crate::ir::LinkSpans::default(),
+        )
+        .into_iter()
+        .map(|d| d.rule)
+        .collect();
+        assert_eq!(count_rule(&got, "TYPE_RES_REQUIRES_RESOURCE"), 0, "{got:?}");
+        assert_eq!(count_rule(&got, "TYPE_RESOURCE_REQUIRES_RES"), 0, "{got:?}");
+    }
+}
+
+/// bug-1781: the same marker still refuses `RES` on data and a bare resource.
+#[test]
+fn the_binds_own_marker_still_carries_both_res_rules() {
+    let marked = |name: &str, ty: &str, resource: bool| {
+        let mut b = bind(name, ty, None, true, false);
+        if let IrOp::Bind { resource: r, .. } = &mut b {
+            *r = resource;
+        }
+        b
+    };
+    let rules_of = |body: Vec<IrOp>| -> Vec<String> {
+        super::super::collect_source_diagnostics(
+            &project(vec![func_returns("run", "Nothing", vec![], body)], vec![]),
+            std::path::Path::new("/proj"),
+            &[],
+            &[],
+            &[],
+            &crate::ir::LinkSpans::default(),
+        )
+        .into_iter()
+        .map(|d| d.rule)
+        .collect()
+    };
+    let got = rules_of(vec![marked("n", "Integer", true)]);
+    assert_eq!(count_rule(&got, "TYPE_RES_REQUIRES_RESOURCE"), 1, "{got:?}");
+    let got = rules_of(vec![marked("h", "fs.File", false)]);
+    assert_eq!(count_rule(&got, "TYPE_RESOURCE_REQUIRES_RES"), 1, "{got:?}");
+}

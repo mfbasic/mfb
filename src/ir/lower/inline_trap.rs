@@ -13,6 +13,8 @@ pub(super) enum InlineTrapTarget {
         name: String,
         type_: ParameterType,
         explicit_type: bool,
+        /// The binding's own `RES` marker (bug-1781), carried onto its `Bind`.
+        resource: bool,
     },
     /// `name = <call> TRAP(e) …`
     Assign { name: String },
@@ -359,6 +361,7 @@ pub(super) fn lower_inline_trap(
             value: Some(call_result),
             loc: stmt_loc,
             explicit_type: false,
+            resource: false,
         });
         if let Some(val_name) = &slot {
             ops.push(IrOp::Bind {
@@ -368,6 +371,7 @@ pub(super) fn lower_inline_trap(
                 value: None,
                 loc: stmt_loc,
                 explicit_type: false,
+                resource: false,
             });
         }
         let mut else_body = Vec::new();
@@ -381,6 +385,7 @@ pub(super) fn lower_inline_trap(
                 }),
                 loc: stmt_loc,
                 explicit_type: false,
+                resource: false,
             });
         }
         else_body.extend(handler_ops);
@@ -440,6 +445,7 @@ pub(super) fn lower_inline_trap(
             }),
             loc: stmt_loc,
             explicit_type: false,
+            resource: false,
         });
         if let Some(err_name) = &err_name {
             ops.push(IrOp::Bind {
@@ -449,6 +455,7 @@ pub(super) fn lower_inline_trap(
                 value: None,
                 loc: stmt_loc,
                 explicit_type: false,
+                resource: false,
             });
         }
         if let Some(val_name) = &slot {
@@ -459,6 +466,7 @@ pub(super) fn lower_inline_trap(
                 value: None,
                 loc: stmt_loc,
                 explicit_type: false,
+                resource: false,
             });
         }
 
@@ -472,6 +480,7 @@ pub(super) fn lower_inline_trap(
                     value: Some(call_result),
                     loc: stmt_loc,
                     explicit_type: false,
+                    resource: false,
                 },
                 IrOp::If {
                     condition: IrValue::ResultIsOk {
@@ -511,6 +520,7 @@ pub(super) fn lower_inline_trap(
                 value: Some(IrValue::Local(err_name.clone())),
                 loc: stmt_loc,
                 explicit_type: false,
+                resource: false,
             });
         }
         handler_block.extend(handler_ops);
@@ -528,6 +538,7 @@ pub(super) fn lower_inline_trap(
             name,
             type_,
             explicit_type,
+            resource,
         } => {
             let value = wrap_trap_slot_value(
                 IrValue::Local(slot.expect("bind target has a value slot")),
@@ -542,6 +553,7 @@ pub(super) fn lower_inline_trap(
                 value: Some(value),
                 explicit_type,
                 loc: stmt_loc,
+                resource,
             });
             context.note_binding_mutability(&name, mutable);
             locals.insert(name, type_);
@@ -716,6 +728,7 @@ fn wrap_trap_hoists(
                     value: Some(value),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 },
                 IrOp::If {
                     condition: guard,
@@ -754,6 +767,7 @@ fn wrap_trap_hoists(
                     }),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 }];
                 then_body.append(&mut body);
                 let else_body = fail_arm(&res);
@@ -765,6 +779,7 @@ fn wrap_trap_hoists(
                         value: Some(value),
                         loc,
                         explicit_type: false,
+                        resource: false,
                     },
                     IrOp::If {
                         condition: IrValue::ResultIsOk {
@@ -784,6 +799,7 @@ fn wrap_trap_hoists(
                     value: Some(value),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 }];
                 lifted.append(&mut body);
                 body = lifted;

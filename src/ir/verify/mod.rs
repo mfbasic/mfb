@@ -301,8 +301,6 @@ fn collect_diagnostics_with(
         );
         env.current_return.replace(function.returns.clone());
         env.current_function.replace(function.name.clone());
-        env.current_owners
-            .replace(function.resource_owners.keys().cloned().collect());
         // plan-59-C: a parameter whose type is a resource and which names no
         // `STATE` is OPAQUE, not stateless — §15.5's parameter row accepts "any
         // state or none". Recorded per-function so the binding and return arms can
@@ -955,9 +953,6 @@ struct TypeEnv {
     /// `crypto::hmac(pickHash(crypto::Hash.SHA1), …)` still warns, because there
     /// the value is that inner call's argument, not hmac's selector.
     sound_hash_selector: Cell<bool>,
-    /// The RES-declared binding names of the function currently being checked
-    /// (its `resource_owners` table), for the RES ownership-axis rules.
-    current_owners: RefCell<HashSet<String>>,
     /// plan-59-C: the names of this function's **bare resource parameters** — the one
     /// position where the checker deliberately does not know the concrete `STATE`
     /// (§15.5's parameter row: bare accepts "any state or none").

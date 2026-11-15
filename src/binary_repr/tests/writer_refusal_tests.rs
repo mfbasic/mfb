@@ -90,6 +90,7 @@ fn an_imported_call_inside_a_set_literal_is_recorded_as_used() {
             value: None,
             explicit_type: true,
             loc: IrSourceLoc::default(),
+            resource: false,
         },
         IrOp::Eval {
             value: IrValue::SetLiteral {

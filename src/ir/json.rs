@@ -282,6 +282,7 @@ impl ToJson for IrOp {
                 type_,
                 value,
                 explicit_type: _,
+                resource: _,
                 loc,
             } => {
                 let value = value

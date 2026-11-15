@@ -669,6 +669,7 @@ fn rejects_recover_literal_lowered_into_a_byte_slot_out_of_range() {
                 value: None,
                 loc: IrSourceLoc::default(),
                 explicit_type: false,
+                resource: false,
             },
             IrOp::Assign {
                 name: "$trap_val0".to_string(),
@@ -715,6 +716,7 @@ fn rejects_attributed_string_constructor() {
         }),
         loc: IrSourceLoc::default(),
         explicit_type: true,
+        resource: false,
     }];
     let diagnostics = collect_diagnostics(&project(
         vec![func_returns("run", "Nothing", vec![], body)],

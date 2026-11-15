@@ -78,6 +78,10 @@ mod value;
 pub(crate) mod verify;
 
 pub use binary::{decode_binary_repr, encode_binary_repr, verify_package};
+// The verifier's hand-built test fixtures spell `RES` as the package format
+// does (owner-table membership) and read through the decoder's own restoration.
+#[cfg(test)]
+pub(crate) use binary::restore_bind_markers;
 pub(crate) use docs::{collect_project_docs, IrDocKind, ProjectDocs};
 // `IrDocDecl`/`IrPackageDoc` are constructed in `docs.rs` and, outside it, only
 // by the binary-repr round-trip tests; re-export them for that test path only.

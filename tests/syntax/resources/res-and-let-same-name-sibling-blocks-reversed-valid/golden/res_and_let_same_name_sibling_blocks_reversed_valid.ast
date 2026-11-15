@@ -1,0 +1,49 @@
+{
+  "project": "res_and_let_same_name_sibling_blocks_reversed_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 3 },
+    { "module": "fs", "line": 4 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 6,
+      "params": [
+      { "name": "args", "type": "List OF String", "default": null, "line": 6 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "args" }] }, "right": { "kind": "number", "value": "5" } },
+        "line": 7,
+        "then": [
+        { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "number", "value": "42" }, "line": 8 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "f" }] }] }, "line": 9 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "args" }] }, "right": { "kind": "number", "value": "5" } },
+        "line": 11,
+        "then": [
+        { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.open", "arguments": [{ "kind": "string", "value": "/tmp/nonexistent_mfb_probe.txt" }, { "kind": "string", "value": "r" }] }, "line": 12 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "fs.readAll", "arguments": [{ "kind": "identifier", "value": "f" }] }] }, "line": 13 }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    }
+    ]
+  }
+  ]
+}
