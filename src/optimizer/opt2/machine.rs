@@ -19,9 +19,13 @@
 //! function's registers final, hand-written bodies included, and x86-64's
 //! instruction combining (plan-171-J), which needs x86 register names, and
 //! AArch64's bit-field inserts (plan-189-D), which need every function's
-//! final masks.
+//! final masks. Its last row is AArch64's pre/post-index addressing
+//! (plan-190-A, `opt2::writeback`), whose accesses write their base: every
+//! other row runs before it.
 
-use super::{bitinsert, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit};
+use super::{
+    bitinsert, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit, writeback,
+};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -111,7 +115,14 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
         let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
         crate::optimizer::stats::count_combined_forms(combined.total());
     }
-    // plan-189-B (Level 2): last, a compare whose flags nothing reads — once
-    // no row is left to form or read flags.
+    // plan-189-B (Level 2): a compare whose flags nothing reads — once no
+    // row is left to form or read flags.
     crate::optimizer::stats::count_compares_eliminated(flags::drop_dead_compares(instructions));
+    // plan-190-A: the very last row. It folds an address step into the load
+    // or store beside it, and the result writes its base: nothing after this
+    // reasons about registers, so no row meets such an access. A row added to
+    // this hook goes before it.
+    if backend.supports_writeback_access() {
+        crate::optimizer::stats::count_writeback_accesses(writeback::fold(instructions));
+    }
 }

@@ -1,0 +1,54 @@
+IMPORT io
+IMPORT collections
+
+' plan-190-A: on AArch64 at -O1 the step that advances a copy loop's address
+' register folds into the load or store before (post-index) or after it
+' (pre-index). Strings of every length 0..40 are concatenated (byte and word
+' copies forward), lists grow at the front and in the middle (word copies
+' backward), and records are copied whole; the checksums only come out right
+' if every folded access still reads and writes what it did.
+
+TYPE Cell
+  a AS Integer
+  b AS Integer
+  c AS Integer
+END TYPE
+
+FUNC mix(h AS Integer, v AS Integer) AS Integer
+  RETURN (h * 31 + v) MOD 1000003
+END FUNC
+
+FUNC main AS Integer
+  MUT h AS Integer = 7
+  MUT s AS String = ""
+  FOR n = 0 TO 40
+    MUT piece AS String = ""
+    FOR k = 1 TO n
+      piece = piece & toString(k MOD 10)
+    NEXT
+    s = piece & "|" & s
+    h = mix(h, len(s))
+  NEXT
+  h = mix(h, len(s))
+  io::print(toString(h))
+  MUT xs AS List OF Integer = []
+  FOR i = 1 TO 300
+    xs = collections::prepend(xs, i * 3)
+    xs = collections::insert(xs, i MOD (len(xs) + 1), i * 5)
+  NEXT
+  MUT t AS Integer = 0
+  FOR EACH x IN xs
+    t = mix(t, x)
+  NEXT
+  io::print(toString(t))
+  MUT cells AS List OF Cell = []
+  FOR i = 1 TO 120
+    cells = collections::prepend(cells, Cell[a := i, b := i * i, c := 0 - i])
+  NEXT
+  MUT u AS Integer = 0
+  FOR EACH c IN cells
+    u = mix(u, c.a + c.b * 2 + c.c * 3)
+  NEXT
+  io::print(toString(u))
+  RETURN 0
+END FUNC

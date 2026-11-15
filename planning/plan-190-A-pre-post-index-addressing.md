@@ -380,7 +380,7 @@ rule) or an `stp`/`ldp` with `addressing` `offset` — and not yet used:
    | forward (`A … U`) | 0 | `post`, `offset = k` — access at `b`, then `b += k` |
    | forward | `k` | `pre`, `offset = k` — `b += k`, access at the new `b` (the old `b + k`) |
    | backward (`U … A`) | 0 | `pre`, `offset = k` |
-   | backward | `−k` (pairs only; a single's offset is unsigned) | `post`, `offset = k` — access at the old `b` |
+   | backward | `−k` (singles too, when the step is a `sub_imm`: Correction 1) | `post`, `offset = k` — access at the old `b` |
 
    Any other `o` is no site.
 4. Range: a single, −256 ≤ k ≤ 255; an X pair (`width` 8) a multiple of 8 in
@@ -528,7 +528,7 @@ Acceptance: the metric reproduces §2.2.
   → `writeback_fold_sites 368408` (after Correction 1; 368401 before it); `--writeback-fold`
   of `examples__hello_world/hello_world.ncode` → 5,654 → 5,613 instructions (−41) and no
   `writeback_fold_sites` row (0) in its census.
-Commit: —
+Commit: `17d68a83ce`
 
 ### Phase 2 — ops through every layer, no producer (byte-neutral)
 
@@ -571,19 +571,19 @@ Acceptance: the new forms encode, decode and round-trip; output is unchanged.
   (`writeback every_encoded_form mnemonic_round_trips defines_its_base`) → `7 passed`;
   `bash scripts/artifact-gate.sh target/release/mfb collections` →
   `1 tests, 6 build(s), 7 golden(s) checked, 0 diff(s)`.
-Commit: —
+Commit: `9d3167e05b`
 
 ### Phase 3 — the row, its tests, the fixture, the goldens (largest blast radius)
 
-- [ ] `src/optimizer/opt2/writeback.rs`: `pub(crate) fn fold(instructions: &mut
+- [x] `src/optimizer/opt2/writeback.rs`: `pub(crate) fn fold(instructions: &mut
       Vec<CodeInstruction>) -> u64` (§4.2–§4.3, module doc stating the soundness
       argument of §3); `pub(crate) mod writeback;` in `src/optimizer/opt2/mod.rs`.
-- [ ] `src/optimizer/opt2/machine.rs:finish_selected`: last statement,
+- [x] `src/optimizer/opt2/machine.rs:finish_selected`: last statement,
       `if backend.supports_writeback_access() { count_writeback_accesses(writeback::fold(instructions)) }`;
       module doc names the row.
-- [ ] `src/optimizer/stats.rs` (`WRITEBACK_ACCESSES`, `count_writeback_accesses`);
+- [x] `src/optimizer/stats.rs` (`WRITEBACK_ACCESSES`, `count_writeback_accesses`);
       `src/optimizer/catalog.rs` row (§4.4).
-- [ ] `src/optimizer/opt2/writeback/tests.rs`: each §4.2 table line (forward post at
+- [x] `src/optimizer/opt2/writeback/tests.rs`: each §4.2 table line (forward post at
       distances 1 and 2, forward pre, backward pre with `sub_imm` → negative, backward
       post on an `stp`), `ldp`/`stp` both widths, each of the 12 plain ops; refusals one
       per rule — base `sp`/`x16`/`x18`/`x29`, data = base, data `lr`, range (single 256,
@@ -593,16 +593,21 @@ Commit: —
       base between, one writing it between, an unknown register spelling between, the
       step at distance 9; two accesses and one step (the first wins), two folds on one
       base back to back (`ldr [b]; add b; ldr [b]; add b` → two posts).
-- [ ] The fixture of §5: `project.json`, `src/main.mfb`, and goldens
+- [x] The fixture of §5: `project.json`, `src/main.mfb`, and goldens
       `golden/{build.log, writeback_addressing.ast, writeback_addressing.ir,
       writeback_addressing.run}` created (`.run` empty) then filled by
       `bash scripts/sync-goldens.sh target/release/mfb rt-behavior/memory/writeback-addressing`;
       `wc -c golden/*` non-zero except `.run` (compare `distant-pairs`), and the
       `build.log` run output is the three §5 lines.
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`:
+      Done: `src/main.mfb` equals the §5 block (`diff` → no output); `wc -c golden/*` →
+      `build.log` 514, `.ast` 8188, `.ir` 12157, `.run` 0; the log ends `78227`, `938701`,
+      `765253`, `[exit 0]`. `_mfb_fn_main` of its macos-aarch64 `-ncode` holds 71 `_wb`
+      accesses (59 post, 12 pre), as §2.4 predicted; `-v`: `Pre/post-index addressing
+      formation: 125`.
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`:
       `writeback_addressing_agrees_at_every_level` (`-O0`…`-O3` print
       `78227\n938701\n765253`; the `DISTANT_PAIRS` test's shape).
-- [ ] `tests/runtime/rt_codegen_forms/writeback_accesses.rs` (+ `mod writeback_accesses;`
+- [x] `tests/runtime/rt_codegen_forms/writeback_accesses.rs` (+ `mod writeback_accesses;`
       in `rt_codegen_forms.rs`, its only change there):
       `copy_steps_fold_into_their_accesses_on_aarch64_only` — at `-O1` on
       `macos-aarch64` and `linux-aarch64` the fixture's `_mfb_fn_main` holds a
@@ -611,13 +616,17 @@ Commit: —
       `Pre/post-index addressing formation: N` has N > 0; at `-O0` no `_wb` op and N = 0;
       on `linux-x86_64`, `linux-riscv64` and `windows-x86_64` at `-O1` no `_wb` op and
       no writeback `stp`/`ldp` through a non-`sp` base.
-- [ ] Gate-off proof: in a scratch detached worktree of this phase's tree
+      Both: `cargo test --release --test rt_regalloc_levels_agree --test rt_codegen_forms writeback`
+      → `1 passed` each.
+- [x] Gate-off proof: in a scratch detached worktree of this phase's tree
       (`git worktree add --detach /tmp/p190a/gateoff HEAD`), delete the
       `writeback::fold` call, `cargo build --release`, and run
       `bash scripts/artifact-gate.sh /tmp/p190a/gateoff/target/release/mfb all` →
       `0 diff(s)` against the unregenerated goldens (proves Phases 2–3 change nothing
       but the row's output). Remove the worktree after.
-- [ ] Classified golden diff: `bash scripts/artifact-gate.sh target/release/mfb all` →
+      Measured: `artifact-gate [all]: 1827 tests, 2073 build(s), 2591 golden(s) checked,
+      0 diff(s)` (the two extra goldens are the new fixture's `.ast`/`.ir`); worktree removed.
+- [x] Classified golden diff: `bash scripts/artifact-gate.sh target/release/mfb all` →
       exactly the 99 files of §2.3, all `macos-aarch64`/`linux-aarch64`
       `.ncode`/`.ncodesum`/`.app.ncode`/`.app.ncodesum`/`.mir`, no `MISSING`. Then for
       every (fixture, aarch64 target) among them, build the `.ncode` (and `.mir` where
@@ -627,12 +636,32 @@ Commit: —
       JSON with the new dump → identical for all (a one-off driver in `/tmp/p190a/`).
       A `.mir` comparison applies the fold to the hand-written functions only (the
       builder functions appear as captured before allocation).
-- [ ] Regenerate: `bash scripts/regen-native-goldens.sh target/release/mfb` over the
+      Measured: `bash scripts/artifact-gate.sh /tmp/p190a/new-mfb all` → `2591 golden(s)
+      checked, 99 diff(s)`, no `MISSING`, and the DIFF list equals the `find` list of §2.3
+      (`diff` → no output). `python3 /tmp/p190a/classify.py <repo> /tmp/p190a/base-mfb
+      /tmp/p190a/new-mfb <the 99>` → `classified: 99 goldens, 0 mismatched` (each dump
+      built by both compilers in-tree, the base folded by `census.py`'s rule, compared as
+      parsed JSON; for `.mir`, the MIR spellings `v128.load`/`v128.store` and the fused
+      branches/calls are mapped first, and a function the new compiler left unchanged must
+      carry no site). Before re-baselining, `bash scripts/test-accept.sh /tmp/p190a/new-mfb
+      /tmp/p190a/accept-pre` → `9 mismatch(es) (1864 test(s) ran)`, exactly the 9 raw
+      `.ncode`/`.app.ncode`/`.mir` AArch64 goldens among the 99; no `build.log`.
+- [x] Regenerate: `bash scripts/regen-native-goldens.sh target/release/mfb` over the
       fixture directories holding the 99, then `artifact-gate.sh … all` → `0 diff(s)`.
-- [ ] Runtime on Linux aarch64: `scripts/linux-runtime-proof.sh target/release/mfb 2226 linux-aarch64 glibc`
+      Measured: 52 fixture directories, `regen-native-goldens: 229 build(s), 250 golden(s)
+      rewritten, 0 failure(s)`; `git status` lists exactly the 99 (`diff` against the §2.3
+      list → no output); `bash scripts/artifact-gate.sh target/release/mfb all` →
+      `2591 golden(s) checked, 0 diff(s)`.
+- [x] Runtime on Linux aarch64: `scripts/linux-runtime-proof.sh target/release/mfb 2226 linux-aarch64 glibc`
       — box 2226 (Debian 12 aarch64 glibc), the only Linux target whose bytes change;
       every failure must reproduce with the base compiler on the same box
       (`FILTER=<name>`), as in plan-189-D/F.
+      Measured with the new compiler (`/tmp/p190a/new-mfb`): 105 `PASS`, 4 `FAIL`
+      (`rt-behavior/native/libsnd-load-sound-rt`, `libsnd-read-samples-rt` — the box has no
+      `libsnd`, `dlopen` fails; `rt-behavior/net/func_net_ping_valid`,
+      `rt-error/net/func_net_ping_range_invalid`). All four fail identically with the base
+      compiler: `FILTER=libsnd` and `FILTER=ping` runs of `/tmp/p190a/base-mfb` → the same
+      4 `FAIL` lines.
 
 Acceptance: the row folds exactly the census sites, every program still prints what it
 did, and every moved golden is the reference fold of its base.
@@ -644,6 +673,16 @@ did, and every moved golden is the reference fold of its base.
   down by 368,408 together, `writeback_fold_sites` 368,408 → 0; the same on
   `linux-aarch64` → 20,617,204 → 20,248,536 (est. 25 min for both censuses; the
   census is the only check that sees the whole population).
+  Measured: `cargo test --release --bin mfb -- writeback catalog` → `30 passed; 0 failed`;
+  the two integration tests → `1 passed` each; macos-aarch64 (`KEEP=/tmp/p190a/keep-new
+  …`, `57 projects, 0 failed`; base `/tmp/p190a/base-mac.tsv` re-censused with the
+  Phase-1 tool) `--diff` → `instructions 20644443 20276035 -368408`, `op:add_imm −354431`,
+  `op:sub_imm −13977` (−368,408 together), `writeback_fold_sites 368408 0`, per op exactly
+  §2.2's (`str_u8_wb` 96,320, `ldr_u8_wb` 93,739, `ldr_u64_wb` 89,320, `str_u64_wb`
+  88,311, `str_u32_wb` 407, `ldr_u32_wb` 132, `str_q_wb` 57, `ldr_q_wb` 35, `ldr_d_wb` 12;
+  `stp`/`ldp` counts unchanged); linux-aarch64 (both censuses `57 projects, 0 failed`) →
+  `instructions 20617204 20248536 -368668`, `writeback_fold_sites 368668 0`,
+  `add_imm`+`sub_imm` −368,668.
 Commit: —
 
 ### Phase 4 — docs

@@ -1,0 +1,128 @@
+{
+  "project": "writeback_addressing",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Cell",
+      "line": 11,
+      "fields": [
+      { "visibility": null, "name": "a", "type": "Integer", "line": 12 },
+      { "visibility": null, "name": "b", "type": "Integer", "line": 13 },
+      { "visibility": null, "name": "c", "type": "Integer", "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mix",
+      "line": 17,
+      "params": [
+      { "name": "h", "type": "Integer", "default": null, "line": 17 },
+      { "name": "v", "type": "Integer", "default": null, "line": 17 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "MOD", "left": { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "h" }, "right": { "kind": "number", "value": "31" } }, "right": { "kind": "identifier", "value": "v" } }, "right": { "kind": "number", "value": "1000003" } }, "line": 18 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 21,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "h", "type": "Integer", "value": { "kind": "number", "value": "7" }, "line": 22 },
+      { "kind": "binding", "mutable": true, "name": "s", "type": "String", "value": { "kind": "string", "value": "" }, "line": 23 },
+      {
+        "kind": "for",
+        "name": "n",
+        "start": { "kind": "number", "value": "0" },
+        "end": { "kind": "number", "value": "40" },
+        "step": null,
+        "line": 24,
+        "body": [
+        { "kind": "binding", "mutable": true, "name": "piece", "type": "String", "value": { "kind": "string", "value": "" }, "line": 25 },
+        {
+          "kind": "for",
+          "name": "k",
+          "start": { "kind": "number", "value": "1" },
+          "end": { "kind": "identifier", "value": "n" },
+          "step": null,
+          "line": 26,
+          "body": [
+          { "kind": "assignment", "name": "piece", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "piece" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "10" } }] } }, "line": 27 }
+          ]
+        },
+        { "kind": "assignment", "name": "s", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "piece" }, "right": { "kind": "string", "value": "|" } }, "right": { "kind": "identifier", "value": "s" } }, "line": 29 },
+        { "kind": "assignment", "name": "h", "value": { "kind": "call", "callee": "mix", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "s" }] }] }, "line": 30 }
+        ]
+      },
+      { "kind": "assignment", "name": "h", "value": { "kind": "call", "callee": "mix", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "s" }] }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "h" }] }] }, "line": 33 },
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 34 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "number", "value": "300" },
+        "step": null,
+        "line": 35,
+        "body": [
+        { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.prepend", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "3" } }] }, "line": 36 },
+        { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.insert", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "right": { "kind": "number", "value": "1" } } }, { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "5" } }] }, "line": 37 }
+        ]
+      },
+      { "kind": "binding", "mutable": true, "name": "t", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 39 },
+      {
+        "kind": "forEach",
+        "name": "x",
+        "iterable": { "kind": "identifier", "value": "xs" },
+        "line": 40,
+        "body": [
+        { "kind": "assignment", "name": "t", "value": { "kind": "call", "callee": "mix", "arguments": [{ "kind": "identifier", "value": "t" }, { "kind": "identifier", "value": "x" }] }, "line": 41 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "t" }] }] }, "line": 43 },
+      { "kind": "binding", "mutable": true, "name": "cells", "type": "List OF Cell", "value": { "kind": "list", "values": [] }, "line": 44 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "number", "value": "120" },
+        "step": null,
+        "line": 45,
+        "body": [
+        { "kind": "assignment", "name": "cells", "value": { "kind": "call", "callee": "collections.prepend", "arguments": [{ "kind": "identifier", "value": "cells" }, { "kind": "constructor", "type": "Cell", "arguments": [{ "kind": "named", "name": "a", "value": { "kind": "identifier", "value": "i" } }, { "kind": "named", "name": "b", "value": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "identifier", "value": "i" } } }, { "kind": "named", "name": "c", "value": { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "identifier", "value": "i" } } }] }] }, "line": 46 }
+        ]
+      },
+      { "kind": "binding", "mutable": true, "name": "u", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 48 },
+      {
+        "kind": "forEach",
+        "name": "c",
+        "iterable": { "kind": "identifier", "value": "cells" },
+        "line": 49,
+        "body": [
+        { "kind": "assignment", "name": "u", "value": { "kind": "call", "callee": "mix", "arguments": [{ "kind": "identifier", "value": "u" }, { "kind": "binary", "operator": "+", "left": { "kind": "binary", "operator": "+", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "a" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "b" }, "right": { "kind": "number", "value": "2" } } }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "c" }, "right": { "kind": "number", "value": "3" } } }] }, "line": 50 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "u" }] }] }, "line": 52 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 53 }
+      ]
+    }
+    ]
+  }
+  ]
+}

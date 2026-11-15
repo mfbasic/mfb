@@ -71,6 +71,8 @@ mod distant_pairs;
 mod flag_reuse;
 #[path = "rt_codegen_forms/match_switch.rs"]
 mod match_switch;
+#[path = "rt_codegen_forms/writeback_accesses.rs"]
+mod writeback_accesses;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 
