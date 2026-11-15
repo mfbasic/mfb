@@ -10,8 +10,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (presented frame diverges from the surface; "drawing is buffered" contract broken)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_term_input_prompt_goes_through_surface.rs — run the repro under a pty (python3 `pty`, vt100 emulation), type `bob\r`, then assert that after the following `term::clear()`+`term::sync()` the emulated screen row that held `name? bob` is blank, and that a prompt issued after `term::moveTo(3,0)` without a `term::sync` appears on row 3
+Status: Fixed (bs50-agent-b, bug-staging-50)
+Regression Test: tests/runtime/rt_term_input_prompt_goes_through_surface.rs (`the_prompt_and_echo_do_not_survive_clear_and_sync`, `the_prompt_lands_at_the_term_cursor`: the doc's two shapes on a 24x80 pty, the screen replayed by a small VT model and read when the program leaves the alternate screen)
 Found by: bug hunt 2026-11-11 (g6)
 
 `mfb man term` promises: "While TUI mode is on the surface is retained and drawing is
@@ -224,3 +224,57 @@ Under TUI mode `io::input` writes its prompt past the surface and lets the tty e
 line into the alternate screen; the diff presenter never repaints those cells, so stale
 text survives `term::clear`. Route the prompt through the surface and invalidate the
 presenter baseline after a cooked read.
+
+## Fix (bs50-agent-b, bug-staging-50)
+
+`src/codegen/builtins/io/gen_read_line_family.rs:lower_read_line_family`, console only:
+
+- **Prompt** (`io::input`): when the term state's `TERM_STATE_ACTIVE` word is set (the
+  same gate `io::write` takes, `gen_write_family.rs`), the prompt String is stamped into
+  the grid by `term_grid::emit_grid_write` (the writer `io::write` uses) and the frame is
+  presented through `_mfb_rt_term_term_sync` (the helper `term::off` already calls,
+  force-emitted whenever `term::` is used). A failed present is returned as the read's
+  result. TUI off: the direct write, unchanged.
+- **After the read** (`io::input` and `io::readLine`, every exit through `done`, after
+  single-key mode is re-applied): the grid's existing `dirty` word is set by the new
+  `term_grid::emit_grid_mark_dirty` (a no-op with no grid), with the read's result bank
+  parked around it. No new flag and no second write path: `dirty` is the word `term::on`
+  and a resize already set, and `emit_grid_present` already honours it.
+
+Plain-console `io::input`, the returned String, and the timeout/EOF/encoding contracts are
+untouched; a program that does not use `term::` emits exactly what it did
+(`console_term_state` is `None`).
+
+Measured:
+
+- RED at the pre-fix build (`cargo test --release --test
+  rt_term_input_prompt_goes_through_surface`): shape 1 left ` 4|name? bob` after
+  `term::clear()` + `term::sync()`; shape 2 showed ` 0|name? bobA` — both exactly the
+  doc's observations. GREEN after: 2 passed.
+- Debugger (`mfb dbg`, `bp _mfb_rt_term_term_sync`, `bt`): the sync is entered from
+  `io::input + 1516` before the read; on `finish` the presented frame has `name? ` on
+  row 4 (the `moveTo(3, 0)` row) and the cursor at `ESC[4;7H`, right after it.
+- Docs: `mfb man io input` (a paragraph on TUI mode), `mfb man term on` step 4 (one
+  sentence), `mfb spec app term-backend` (a bullet beside "suspend tracking").
+
+### Goldens expected to move
+
+The emitted code of a program that calls `io::input` or `io::readLine` AND uses
+`term::` (the gate is emitted only when `term_state_offset` is set): `io::input` gains
+the TUI prompt branch (an active-word test, the inlined grid writer, a `bl
+_mfb_rt_term_term_sync`), both readers gain the dirty store after the read. No
+committed fixture combines the two: `tests/byte-identity/io` (the only byte-identity
+program with `io::input`/`readLine`) does not import `term`, `tests/byte-identity/term`
+calls neither reader, and no `.mfb` under `tests/` or `examples/` that calls `term::on`
+calls either reader (`grep -rl "term::on" tests examples` then `grep -l
+"io::input\|io::readLine"` on each: none). So no golden is expected to move; the
+`--artifact io --artifact term` run checks it: `scripts/test-fast.sh --test
+rt_term_input_prompt_goes_through_surface --artifact io --artifact term` — the new binary
+2/2 ok; artifact-gate shows the same four POSIX `.ncode` DIFFs per cover fixture that
+bug-1783's run showed (bug-1783's raw-mode change), nothing more; the only unit-test
+failures are bug-1800's three expected `build_replay` IR goldens.
+
+`declared_errors_all::every_io_member_declares_exactly_the_errors_its_lowering_raises`
+required the new callee to be classified: `_mfb_rt_term_term_sync` joined
+`IO_RAISES_NOTHING` (its only declared error, ErrWrongMode, is its `--app` gate, and an
+`--app` `io::input` takes the transcript branch). The sweep passed after.

@@ -381,6 +381,34 @@ pub(crate) fn emit_grid_alloc(
     Ok(())
 }
 
+/// bug-1784: set the grid's `dirty` word, so the next present repaints every cell —
+/// the word `term::on` and a resize already set. For a cooked line read under TUI
+/// mode, whose echo reaches the terminal behind the grid's back: the baseline no
+/// longer describes the screen, so the next `term::sync` must not diff against it.
+/// A no-op while TUI mode is off (slot 48 null).
+pub(crate) fn emit_grid_mark_dirty(
+    symbol: &str,
+    term_state_offset: usize,
+    instrs: &mut Vec<CodeInstruction>,
+    vregs: &mut Vregs,
+) {
+    let gp: Reg = vregs.next().into();
+    let one: Reg = vregs.next().into();
+    let skip = format!("{symbol}_grid_dirty_skip");
+    instrs.extend([
+        abi::load_u64(
+            gp,
+            ARENA_STATE_REGISTER,
+            term_state_offset + TERM_STATE_GRID_OFFSET,
+        ),
+        abi::compare_immediate(gp, "0"),
+        abi::branch_eq(&skip),
+        abi::move_immediate(one, "Integer", "1"),
+        abi::store_u64(one, gp, H_DIRTY),
+        abi::label(&skip),
+    ]);
+}
+
 /// Free the console grid block on `term::off` (and shutdown), returning it to the
 /// arena and zeroing slot 48. A no-op when the slot is null.
 pub(crate) fn emit_grid_free(

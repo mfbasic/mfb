@@ -44,6 +44,12 @@ nothing at all and therefore cannot fail; `io::input()` with no argument is
 exactly `io::input("")`. A genuine failure while writing the prompt raises
 `ErrWriteFailed` before any input is read.
 
+While TUI mode is on (`term::on`), the prompt is drawing like any `io::write`: it
+is written into the surface at the term cursor, and the frame is shown before the
+call waits, so the typed line is echoed right after the prompt. The echo itself is
+the terminal's and never part of the surface, so the next `term::sync` redraws the
+whole frame, and the typed text leaves the screen with it.
+
 `timeoutMs` bounds the wait for the line, with the same rules and the same
 guarantee as `io::readLine`: omitted waits for as long as it takes, `0` makes
 one immediate attempt, a positive value waits that many milliseconds, a

@@ -229,7 +229,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1784   | MED      | `io::input` under `term::on` writes its prompt straight to the terminal at the physical cursor and the tty echoes there, bypassing the shadow grid: the prompt lands on the wrong row after `moveTo` without `sync`, and the text survives `term::clear()`+`sync()` |
 | [ ]  | 1865   | MED      | windows-x86_64: a timed stdin read (`io::readKey(t)`) on a pipe whose writer closed raises ErrTimeout on every call instead of ErrEndOfFile: `emit_poll_input` never checks whether `PeekNamedPipe` failed (read from generated code, not run) |
 | [ ]  | 1923   | MED      | an untrapped error while TUI mode is on writes its banner to the alternate screen before exit's automatic `term::off` leaves it, so the user sees no message (exit 255, blank screen) |
 | [ ]  | 1785   | LOW      | the `AttributedString` overload of `term::drawText` draws runs with the span's bold/underline only, while fg/bg fall back to the pen: with `setBold(TRUE)` in effect an attribute-free AttributedString is not bold but the same String is |

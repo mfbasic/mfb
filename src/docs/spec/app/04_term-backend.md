@@ -355,6 +355,17 @@ existing `ErrInvalidContext` trap on an unsubscribed read is unchanged.
   Mouse events are lost for the duration, which is correct: a program asking for a
   typed line is not tracking the mouse.
   [[src/codegen/term/core/term/mouse.rs:emit_mouse_tracking_window]]
+- **The frame around a cooked read** (bug-1784). Under TUI mode `io::input`'s prompt
+  takes `io::write`'s gate (`TERM_STATE_ACTIVE`): it is stamped into the grid at the
+  term cursor (`emit_grid_write`) and presented through the `term::sync` helper
+  `_mfb_rt_term_term_sync` before the read, so it is on screen at the term cursor and
+  the terminal's cursor sits after it for the echo; a failed present is the read's
+  result. After the read (either reader, every exit) the grid's `dirty` word is set
+  (`emit_grid_mark_dirty`, the word `term::on` and a resize set), because the echo and
+  its Return reached the screen without the grid: the next present repaints every
+  cell instead of diffing against a baseline that no longer describes the screen.
+  [[src/codegen/builtins/io/gen_read_line_family.rs:lower_read_line_family]]
+  [[src/codegen/term/grid/term_grid/mod.rs:emit_grid_mark_dirty]]
 
 ### App mode
 

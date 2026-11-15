@@ -40,7 +40,9 @@ The call does five things, in this order.
    not echoed as the user types. `term::off` restores the normal line-editing
    mode. `io::input` and `io::readLine` switch to it just for that one read —
    waiting for Return and echoing as usual — and put single-key mode back
-   afterwards. When standard input is not a terminal — piped input, a test
+   afterwards. `io::input`'s prompt is drawn into the surface at the cursor and
+   shown, and the next `term::sync` after either read redraws the whole frame, so
+   what the terminal echoed does not stay on screen. When standard input is not a terminal — piped input, a test
    harness — this step does nothing, and if the terminal will not change mode it
    is skipped rather than failing the call.
 5. **Turns on full key reporting where the terminal has it.** A terminal that

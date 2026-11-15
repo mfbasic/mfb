@@ -349,6 +349,12 @@ const IO_RAISES_NOTHING: &[(&str, &str)] = &[
         "bug-1117: a pure segmentation/width query over bytes the caller owns; no \
          raise_error site",
     ),
+    (
+        "_mfb_rt_term_term_sync",
+        "bug-1784: io::input's console TUI prompt presents through term::sync, whose \
+         only declared error, ErrWrongMode, is its --app gate (TERM_DECLARED_EXTRA); \
+         an --app io::input takes the transcript branch and never emits this call",
+    ),
 ];
 
 /// `prepend_wrong_mode_gate` (`app/hook/app.rs`) only emits its

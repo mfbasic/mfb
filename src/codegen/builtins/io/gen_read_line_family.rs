@@ -59,6 +59,7 @@ use crate::codegen::os::syscall::*;
 use crate::codegen::os::timeout::route_timeout;
 use crate::codegen::registry::{AbiCtx, DefaultValue, Parameter};
 use crate::codegen::term::core::emit_mouse_tracking_window;
+use crate::codegen::term::grid as term_grid;
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 
@@ -113,6 +114,9 @@ const APPEND_LEN: usize = BUFFER + 80;
 /// when it ends (as `fs::readLine` does), so the next call starts at the next line.
 const BAD_LINE: usize = BUFFER + 88;
 const FRAME: usize = BUFFER + 96;
+/// The `term::sync` helper, force-emitted whenever a program uses `term::`; the
+/// TUI prompt presents through it (bug-1784), as `term::off` does.
+const TERM_SYNC_SYMBOL: &str = "_mfb_rt_term_term_sync";
 
 /// Shared `abi_function` body for `io::input` (with a prompt) and `io::readLine`
 /// (no prompt), selected by `with_prompt` and labeled `text`.
@@ -204,6 +208,43 @@ pub(crate) fn lower_read_line_family(
         relocations.push(internal_branch(symbol, STDOUT_DRAIN_SYMBOL));
     }
     if with_prompt {
+        // bug-1784: while console TUI mode is on, the prompt is drawing like any
+        // `io::write`: it goes through the same gate into the surface at the term
+        // cursor, and the frame is presented (`term::sync`'s helper, which also puts
+        // the terminal's cursor at the term cursor) so it is on screen before the
+        // read blocks and the echo follows it. A failed present is the read's error.
+        if let Some(tso) = console_term_state {
+            let prompt_direct = l("prompt_direct");
+            let active = vregs.next();
+            instructions.extend([
+                abi::load_u64(
+                    &active,
+                    ARENA_STATE_REGISTER,
+                    tso + TERM_STATE_ACTIVE_OFFSET,
+                ),
+                abi::compare_immediate(&active, "0"),
+                abi::branch_eq(&prompt_direct),
+            ]);
+            let prompt_object = vregs.next();
+            instructions.push(abi::load_u64(&prompt_object, abi::stack_pointer(), PROMPT));
+            term_grid::emit_grid_write(
+                symbol,
+                tso,
+                &prompt_object,
+                false,
+                &mut instructions,
+                &mut relocations,
+                &mut vregs,
+            );
+            instructions.push(abi::branch_link(TERM_SYNC_SYMBOL));
+            relocations.push(internal_branch(symbol, TERM_SYNC_SYMBOL));
+            instructions.extend([
+                abi::compare_immediate(RESULT_TAG_REGISTER, RESULT_OK_TAG),
+                abi::branch_ne(&done),
+                abi::branch(&prompt_flush),
+                abi::label(&prompt_direct),
+            ]);
+        }
         // Write the prompt directly and report a write failure via output_error.
         // An empty prompt writes nothing and so cannot fail.
         let prompt_loop = l("prompt_loop");
@@ -863,6 +904,23 @@ pub(crate) fn lower_read_line_family(
             false,
             true,
         )?;
+        // bug-1784: the terminal echoed the line (and its Return) behind the
+        // surface's back, so the presenter's baseline no longer matches the screen:
+        // the next `term::sync` repaints every cell. A no-op outside TUI mode. The
+        // read's result is in the result bank, so it is parked around the store.
+        let parked = [vregs.next(), vregs.next(), vregs.next()];
+        let bank = [
+            RESULT_TAG_REGISTER,
+            RESULT_VALUE_REGISTER,
+            RESULT_ERROR_MESSAGE_REGISTER,
+        ];
+        for (park, reg) in parked.iter().zip(bank) {
+            instructions.push(abi::move_register(park, reg));
+        }
+        term_grid::emit_grid_mark_dirty(symbol, term_state_offset, &mut instructions, &mut vregs);
+        for (park, reg) in parked.iter().zip(bank) {
+            instructions.push(abi::move_register(reg, park));
+        }
         if ctx.input_state_offset.is_some() {
             crate::codegen::term::core::emit_kitty_line_window(
                 &mut EmitCtx {
