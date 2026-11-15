@@ -130,10 +130,10 @@ impl CodeBuilder<'_> {
                     // reference to it is that address, so a forEach action
                     // nested in another reaches the live binding instead of
                     // overwriting the enclosing action's reference.
-                    self.emit(abi::load_u64(&register, abi::stack_pointer(), stack_offset));
+                    self.emit(abi::load_u64(register, abi::stack_pointer(), stack_offset));
                 } else {
                     self.emit(abi::add_immediate(
-                        &register,
+                        register,
                         abi::stack_pointer(),
                         stack_offset,
                     ));
