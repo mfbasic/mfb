@@ -2,6 +2,8 @@ use super::*;
 use crate::ast::Visibility;
 use crate::types::ParameterType;
 
+mod hoisted;
+
 fn func(body: Vec<HirStatement>) -> HirFunction {
     HirFunction {
         visibility: Visibility::Private,
@@ -315,6 +317,7 @@ fn an_inferred_record_binding_is_still_seen_by_the_ordering_gate() {
         ]),
         &records,
         &HashSet::new(),
+        &HashSet::new(),
     );
     assert_eq!(
         result.owner("f"),
@@ -364,7 +367,7 @@ fn a_res_parameter_is_never_blocked_by_return_order() {
         default: None,
         line: 1,
     }];
-    let result = analyze_function_with(&f, &records, &HashSet::new());
+    let result = analyze_function_with(&f, &records, &HashSet::new(), &HashSet::new());
     assert_ne!(
         result.owner("p"),
         ResOwner::FloatBlocked("h".to_string()),
@@ -386,7 +389,12 @@ fn a_returned_record_declared_after_its_resource_is_blocked() {
     let mut records = HashSet::new();
     records.insert(ParameterType::declared("Holder"));
 
-    let blocked = analyze_function_with(&func(body.clone()), &records, &HashSet::new());
+    let blocked = analyze_function_with(
+        &func(body.clone()),
+        &records,
+        &HashSet::new(),
+        &HashSet::new(),
+    );
     assert_eq!(
         blocked.owner("f"),
         ResOwner::FloatBlocked("h".to_string()),
@@ -398,7 +406,12 @@ fn a_returned_record_declared_after_its_resource_is_blocked() {
     // knowledge the very same program degrades to `Local`, which is the
     // bug-291 double close. This half is what makes the test prove the
     // threading, not just the gate.
-    let unaware = analyze_function_with(&func(body), &HashSet::new(), &HashSet::new());
+    let unaware = analyze_function_with(
+        &func(body),
+        &HashSet::new(),
+        &HashSet::new(),
+        &HashSet::new(),
+    );
     assert_eq!(
         unaware.owner("f"),
         ResOwner::Local,
@@ -422,6 +435,7 @@ fn a_returned_record_without_a_res_field_is_not_blocked() {
                 line: 1,
             },
         ]),
+        &HashSet::new(),
         &HashSet::new(),
         &HashSet::new(),
     );
@@ -449,6 +463,7 @@ fn a_returned_record_declared_before_its_resource_floats() {
             },
         ]),
         &records,
+        &HashSet::new(),
         &HashSet::new(),
     );
     assert_eq!(result.owner("f"), ResOwner::Float("h".to_string()));
@@ -821,6 +836,7 @@ fn a_returned_closure_over_a_later_record_is_blocked() {
         ]),
         &records,
         &HashSet::new(),
+        &HashSet::new(),
     );
     assert_eq!(result.owner("f"), ResOwner::FloatBlocked("h".to_string()));
 }
@@ -868,6 +884,7 @@ fn a_resource_stored_into_a_global_floats_to_the_global() {
         ]),
         &HashSet::new(),
         &globals(&["saved"]),
+        &HashSet::new(),
     );
     assert_eq!(result.owner("f"), ResOwner::Float("saved".to_string()));
 }
@@ -892,6 +909,7 @@ fn a_global_outranks_an_outer_local_collection() {
         ]),
         &HashSet::new(),
         &globals(&["saved"]),
+        &HashSet::new(),
     );
     assert_eq!(result.owner("f"), ResOwner::Float("saved".to_string()));
 }
@@ -911,7 +929,12 @@ fn a_parameter_stored_into_a_global_does_not_float_statically() {
         default: None,
         line: 1,
     });
-    let result = analyze_function_with(&function, &HashSet::new(), &globals(&["saved"]));
+    let result = analyze_function_with(
+        &function,
+        &HashSet::new(),
+        &globals(&["saved"]),
+        &HashSet::new(),
+    );
     assert_eq!(result.owner("p"), ResOwner::Local);
 }
 
@@ -924,6 +947,7 @@ fn an_assignment_to_an_unknown_name_is_not_a_global() {
             res("f", open()),
             assign("saved", append("saved", "f")),
         ]),
+        &HashSet::new(),
         &HashSet::new(),
         &HashSet::new(),
     );

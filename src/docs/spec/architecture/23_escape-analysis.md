@@ -56,7 +56,13 @@ element argument of a `collections::` insertion builtin, whose type is a resourc
 `RES`-returning function's result), becomes a synthesized
 `RES $res_tmpN AS T = <call>` placed immediately before its statement, and the
 element becomes `$res_tmpN`. From there it floats exactly like a source binding
-in that position. [[src/ir/resource_hoist.rs:hoist_resource_temporaries]] A call
+in that position. [[src/ir/resource_hoist.rs:hoist_resource_temporaries]] The
+rewrite reports the names it made, and the analysis declares each one AT the
+statement it was lifted out of, not before it: when that statement declares a
+binding (`LET hd = Holder[…, fs::open(…)]`) the temporary shares the binding's
+`decl_order`; when it declares none (`pool = append(pool, fs::open(…))`) the
+temporary takes a fresh order after every binding declared before the statement.
+[[src/ir/resource_escape.rs:place_hoisted_temporaries]] A call
 that hands back a reference to a resource another scope already owns —
 `collections::get`/`getOr` of a `RES` element, or a `tcp`/`udp`/`tls::poll`
 borrow — is no producer and is never named: a named temporary would float the
@@ -295,10 +301,15 @@ resource so its owned-list exists when the resource is produced.
 
 A resource **parameter** is exempt from the blocked-order diagnostic: the caller owns
 it and this function never produces it, so there is no production point for the
-hazard to attach to. (A consequence for records: a resource the callee
-*produces* cannot be returned inside a record at all, because a record — unlike
-an empty `List` — cannot be constructed before its handle exists. Taking the
-handle as a resource parameter is the shape that works.) This is the
+hazard to attach to. Nor is a container declared by the very statement that
+produces the resource — one whose `decl_order` equals the resource's, which only a
+hoisted temporary can share: nothing can be declared between the two, so
+`LET hd = Holder[…, fs::open(…)]` / `RETURN hd` leaves the temporary `Local` and
+the `RETURN` releases it to the caller, exactly as `RETURN Holder[…, fs::open(…)]`
+does. (So a resource the callee *produces* is returned inside a record either by
+producing it in the record's own initializer or by taking it as a resource
+parameter; a record — unlike an empty `List` — cannot be constructed before its
+handle exists, so a named `RES` produced first cannot be.) This is the
 special rule that **forces a Float even at the same scope depth**: the
 obligation rides the collection's owned-list and transfers to the caller on
 `RETURN`, instead of closing here. Pick the candidate with minimum
@@ -340,6 +351,7 @@ choose_owner(r):
   if r is not a resource parameter:
     for C in returned_collections where r ∈ membership[C]:
       if C has a RES-marked collection type or a record type with RES fields:
+        if order(C) == order(r): continue   # declared by r's own statement
         return FloatBlocked(C)
   return Local
 ```

@@ -157,6 +157,12 @@ struct Analyzer {
     res_depth: HashMap<String, usize>,
     routings: Vec<Routing>,
     next_order: usize,
+    /// bug-1582: the temporaries `resource_hoist` synthesized (`$res_tmpN`), each
+    /// declared at the statement it was lifted out of.
+    hoisted: HashSet<String>,
+    /// The hoisted temporaries walked but not yet given their statement's
+    /// declaration order (they precede it in the block).
+    pending_hoisted: Vec<String>,
 }
 
 /// Analyze a function body, returning per-`RES`-binding ownership decisions.
@@ -173,7 +179,7 @@ struct Analyzer {
 /// truth, not a shortcut.
 #[cfg(test)]
 pub fn analyze_function(function: &HirFunction) -> FunctionEscape {
-    analyze_function_with(function, &HashSet::new(), &HashSet::new())
+    analyze_function_with(function, &HashSet::new(), &HashSet::new(), &HashSet::new())
 }
 
 /// [`analyze_function`], plus the set of record types that carry a `RES` field.
@@ -197,10 +203,16 @@ pub fn analyze_function(function: &HirFunction) -> FunctionEscape {
 /// resource routed into a global floats to it exactly as it floats into an outer
 /// collection, and codegen hands it to the module instance (`ResOwner::Float`
 /// naming the global). Empty means "this function assigns no global".
+///
+/// bug-1582: `hoisted` names the resource temporaries `resource_hoist` synthesized
+/// for this function. Each is declared at the statement it was lifted out of, not
+/// before it, so a container that statement declares is never "declared after" it.
+/// Empty means "nothing was hoisted".
 pub fn analyze_function_with(
     function: &HirFunction,
     res_field_records: &HashSet<crate::types::ParameterType>,
     module_globals: &HashSet<String>,
+    hoisted: &HashSet<String>,
 ) -> FunctionEscape {
     let mut analyzer = Analyzer {
         res_names: HashSet::new(),
@@ -219,6 +231,8 @@ pub fn analyze_function_with(
         res_depth: HashMap::new(),
         routings: Vec::new(),
         next_order: 0,
+        hoisted: hoisted.clone(),
+        pending_hoisted: Vec::new(),
     };
 
     // Resource parameters are resources owned at function-entry depth. The flag is
@@ -266,6 +280,9 @@ impl Analyzer {
     }
 
     fn walk_statement(&mut self, statement: &HirStatement, depth: usize) {
+        // bug-1582: the declaration position of this statement — the order its own
+        // first new binding takes (see `place_hoisted_temporaries`).
+        let position = self.next_order;
         match statement {
             HirStatement::Let {
                 resource,
@@ -275,7 +292,16 @@ impl Analyzer {
                 value,
                 ..
             } => {
-                self.declare(name, depth);
+                if self.hoisted.contains(name) {
+                    // bug-1582: a hoisted temporary is declared BY the statement it
+                    // was lifted out of; its order is placed with that statement.
+                    self.decl_depth
+                        .entry(name.clone())
+                        .or_insert(depth as isize);
+                    self.pending_hoisted.push(name.clone());
+                } else {
+                    self.declare(name, depth);
+                }
                 // Mirror the AST rule: only an explicit `AS T` annotation records a
                 // declared type (an inferred binding carried `None` there).
                 if *explicit_type {
@@ -348,12 +374,47 @@ impl Analyzer {
             }
             _ => {}
         }
+        let is_hoisted = matches!(
+            statement,
+            HirStatement::Let { name, .. } if self.hoisted.contains(name)
+        );
+        if !is_hoisted {
+            self.place_hoisted_temporaries(position);
+        }
+        // A handler nested in a hoisted temporary's own initializer is a block of
+        // its own: its statements do not consume the temporaries still waiting for
+        // their statement.
+        let waiting = std::mem::take(&mut self.pending_hoisted);
         // bug-1515 / bug-1580: every nested block — an `IF` arm, a `MATCH` case, a
         // loop body, and the handler of each inline `TRAP` the statement carries —
         // is a scope one level in, so its `RES` bindings are declared and owned
         // there.
         for block in crate::hir::blocks::nested_blocks(statement) {
             self.walk(block, depth + 1);
+        }
+        self.pending_hoisted = waiting;
+    }
+
+    /// bug-1582: give the hoisted temporaries waiting for the statement just walked
+    /// that statement's declaration position. `resource_hoist` declares each
+    /// `$res_tmpN` immediately before the statement whose element it was, but it is
+    /// produced by that statement's own evaluation, so for the ordering rules it is
+    /// declared AT the statement: when the statement declares a binding (`LET hd =
+    /// Holder[…, fs::open(…)]`), the temporary shares that binding's order; when it
+    /// declares none (`pool = append(pool, fs::open(…))`), it takes a fresh order
+    /// after every binding declared before the statement — the place it always had
+    /// relative to every other name.
+    fn place_hoisted_temporaries(&mut self, position: usize) {
+        let declared_here = self.next_order > position;
+        for name in std::mem::take(&mut self.pending_hoisted) {
+            let order = if declared_here {
+                position
+            } else {
+                let order = self.next_order;
+                self.next_order += 1;
+                order
+            };
+            self.decl_order.entry(name).or_insert(order);
         }
     }
 
@@ -654,6 +715,15 @@ impl Analyzer {
                             // as a `List OF RES` holds its elements.
                             || matches!(type_, crate::types::ParameterType::Func(..))
                     }) {
+                        continue;
+                    }
+                    // bug-1582: a container declared by the very statement that
+                    // produces the resource (`LET hd = Holder[…, fs::open(…)]`, the
+                    // producer a hoisted temporary) is no ordering hazard: nothing
+                    // can be declared between the two. The resource stays `Local`
+                    // and the `RETURN` releases it to the caller, exactly as
+                    // `RETURN Holder[…, fs::open(…)]` does.
+                    if self.decl_order.get(collection) == Some(&res_order) {
                         continue;
                     }
                     blocked_by_order = Some(collection.clone());

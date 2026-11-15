@@ -154,7 +154,7 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
     // bug-695: name every resource produced straight into a container, before the
     // escape analysis below and the body lowering both read the function.
     let hoisted = crate::ir::resource_hoist::hoist_resource_temporaries(function, context);
-    let function = &hoisted;
+    let function = &hoisted.function;
     let kind = "func";
     let returns = function_return_type(function);
     let mut locals = HashMap::new();
@@ -209,6 +209,7 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
             function,
             &context.type_index.res_field_record_types(),
             &context.binding_types.keys().cloned().collect(),
+            &hoisted.temporaries,
         )
         .owners()
         .clone(),

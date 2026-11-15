@@ -1766,6 +1766,10 @@ name = "rt_inline_handler_res_binding"
 path = "tests/runtime/rt_inline_handler_res_binding.rs"
 
 [[test]]
+name = "rt_returned_container_inline_producer"
+path = "tests/runtime/rt_returned_container_inline_producer.rs"
+
+[[test]]
 name = "rt_resource_review_805"
 path = "tests/runtime/rt_resource_review_805.rs"
 

@@ -26,36 +26,62 @@
 //! map-literal values, record-constructor arguments, `WITH` updates, and the
 //! element arguments of the `collections::` insertion builtins.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::lower::{expression_type, make_temp_local_name, LowerContext};
 use super::resource_escape::{call_arg_expr_mut, is_insertion_builtin};
 use crate::hir::{HirConstructorArg, HirExpression, HirFunction, HirStatement};
 use crate::types::ParameterType;
 
+/// A function after the hoist: its rewritten body, and the names of the
+/// temporaries the hoist synthesized.
+pub(super) struct HoistedFunction {
+    pub(super) function: HirFunction,
+    /// bug-1582: every `$res_tmpN` this pass declared. Each one is declared BY the
+    /// statement it was lifted out of — it is that statement's element, only named
+    /// — so the escape analysis places its declaration at that statement
+    /// (`resource_escape::analyze_function_with`).
+    pub(super) temporaries: HashSet<String>,
+}
+
 /// `function` with every hoistable resource temporary named (see the module doc).
 pub(super) fn hoist_resource_temporaries(
     function: &HirFunction,
     context: &mut LowerContext<'_>,
-) -> HirFunction {
+) -> HoistedFunction {
     let mut function = function.clone();
     let mut locals: HashMap<String, ParameterType> = function
         .params
         .iter()
         .map(|param| (param.name.clone(), param.type_.clone()))
         .collect();
-    function.body = hoist_block(std::mem::take(&mut function.body), &mut locals, context);
+    let mut temporaries = HashSet::new();
+    function.body = hoist_block(
+        std::mem::take(&mut function.body),
+        &mut locals,
+        context,
+        &mut temporaries,
+    );
     if let Some(trap) = &mut function.trap {
         let mut trap_locals = locals.clone();
-        trap.body = hoist_block(std::mem::take(&mut trap.body), &mut trap_locals, context);
+        trap.body = hoist_block(
+            std::mem::take(&mut trap.body),
+            &mut trap_locals,
+            context,
+            &mut temporaries,
+        );
     }
-    function
+    HoistedFunction {
+        function,
+        temporaries,
+    }
 }
 
 fn hoist_block(
     body: Vec<HirStatement>,
     locals: &mut HashMap<String, ParameterType>,
     context: &mut LowerContext<'_>,
+    temporaries: &mut HashSet<String>,
 ) -> Vec<HirStatement> {
     let mut out = Vec::with_capacity(body.len());
     for mut statement in body {
@@ -78,11 +104,17 @@ fn hoist_block(
         // and the handler of each inline `TRAP` the statement carries — is hoisted
         // in its own block, under the bindings visible where it starts.
         for block in crate::hir::blocks::nested_blocks_mut(&mut statement) {
-            *block = hoist_block(std::mem::take(block), &mut locals.clone(), context);
+            *block = hoist_block(
+                std::mem::take(block),
+                &mut locals.clone(),
+                context,
+                temporaries,
+            );
         }
         for binding in &hoisted {
             if let HirStatement::Let { name, type_, .. } = binding {
                 locals.insert(name.clone(), type_.clone());
+                temporaries.insert(name.clone());
             }
         }
         if let HirStatement::Let {
