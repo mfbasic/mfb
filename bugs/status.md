@@ -185,6 +185,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1963   | MED      | closing a resource in an IF arm that ends with `CONTINUE`/`EXIT` gives a false `TYPE_USE_AFTER_MOVE` on every later read in the loop body: `check_resource_moves`'s `diverges` counts only RETURN/FAIL/os::exit (as spec §14.9 does) |
 | [ ]  | 1964   | MED      | a closure that captures a resource and outlives its scope (returned, or appended to an outer list) leaks one 112-byte block per captured resource (`live_bytes 11200` after 100 closures); returning the resource in a list leaks nothing |
 | [ ]  | 2100   | MED      | a user `RESOURCE … CLOSE BY` (LINK) binding is closed at its scope end but its 112-byte record is never freed: 50 `RES db = sql::open(…)` in a loop end at `live_bytes 6400` (128 B each; a probe-library LINK resource 112 B each), the `fs::open` twin at 0 |
+| [ ]  | 2101   | MED      | each `thread::transfer` of a resource UNION leaves 128 B in the `thread_block` (queue) arena: 200 transfers end at `live_bytes 27648`, 20 at 4608; the bare `fs::File` twin stays at 2048 |
 | [ ]  | 1920   | LOW      | a `Map OF K TO RES R STATE T { … }` literal does not parse (the literal's value type takes `RES` but not `STATE`), so not even an empty map of stateful resources can be written as a literal; five parse errors for one clause |
 
 ## Canvas and graphics
