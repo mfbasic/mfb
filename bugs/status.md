@@ -494,7 +494,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1723   | HIGH     | last-use liveness `fixed_point` re-walks nested loops to convergence: compile time is exponential in nesting depth when each loop carries a `MUT` dead after it (depth 14: 6 s, depth 16: 27 s for ~1k instructions) |
 | [ ]  | 1725   | HIGH     | bug-2011's `stranded::remove` calls the full `ssa::build`, bringing bug-1280's `variables × joins` overlay back at Level 1: 800 record locals take 16.5 s in `constant folding` and 1.6 GB (same-day regression) |
 | [ ]  | 1726   | HIGH     | last-use/hand-over liveness clones a `HashSet<String>` live set per op and runs about 4× per function: 2,000 Integer locals 1.3 GB / 2.9 s, 2,000 String locals 2.7 GB / 11.7 s |
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |

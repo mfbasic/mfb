@@ -247,6 +247,14 @@ struct LoopFrame {
     continue_: Places,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many ops [`Liveness::op_in`] has visited on this thread. The bug-1723 test
+    /// pins the walk's cost in nesting depth as this count: a timing budget cannot tell
+    /// polynomial from exponential reliably on a loaded host.
+    static OP_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 struct Liveness<'f> {
     /// What any `TRAP` handler in the function reads: live after every op.
     trap_live: Places,
@@ -258,6 +266,15 @@ struct Liveness<'f> {
     canon: Canon,
     /// The `MATCH` ops with no fall-through edge.
     exhaustive: HashSet<usize>,
+    /// Each loop's header as its last [`Self::fixed_point`] reached it, keyed by the loop
+    /// op's [`op_key`] (bug-1723). An enclosing loop re-walks this loop once per
+    /// iteration of its own, and each time in a context no smaller than the last (every
+    /// transfer is monotone, and an enclosing header only grows), so this loop's least
+    /// fixed point only grows: the last header is a sound start that still reaches the
+    /// same least fixed point, in one iteration when nothing new reaches it. Starting
+    /// from the seed every time instead re-ran each nested loop's own iteration to
+    /// convergence, which is exponential in the nesting depth.
+    headers: HashMap<usize, Places>,
 }
 
 impl<'f> Liveness<'f> {
@@ -285,9 +302,11 @@ impl<'f> Liveness<'f> {
         }
     }
 
-    /// A loop whose back edge reaches `header`: iterate `step` to a fixed point.
+    /// The loop `op`, whose back edge reaches `header`: iterate `step` to its least fixed
+    /// point, starting from `seed` and the header this loop last reached ([`Self::headers`]).
     fn fixed_point(
         &mut self,
+        op: &NirOp,
         kind: LoopKind,
         name: Option<String>,
         exit: &Places,
@@ -295,6 +314,9 @@ impl<'f> Liveness<'f> {
         mut step: impl FnMut(&mut Self, &Places) -> Places,
     ) -> Places {
         let mut header = seed;
+        if let Some(reached) = self.headers.get(&op_key(op)) {
+            header.extend(reached.iter().cloned());
+        }
         loop {
             self.loops.push(LoopFrame {
                 kind,
@@ -305,6 +327,7 @@ impl<'f> Liveness<'f> {
             let next = step(self, &header);
             self.loops.pop();
             if next == header {
+                self.headers.insert(op_key(op), header.clone());
                 return header;
             }
             header = next;
@@ -312,6 +335,8 @@ impl<'f> Liveness<'f> {
     }
 
     fn op_in(&mut self, op: &'f NirOp, out: Places) -> Places {
+        #[cfg(test)]
+        OP_VISITS.with(|visits| visits.set(visits.get() + 1));
         self.after.insert(op_key(op), (op, out.clone()));
         match op {
             NirOp::Bind { name, value, .. } => {
@@ -405,7 +430,7 @@ impl<'f> Liveness<'f> {
                 // Condition first; the body falls back to it.
                 let mut seed = out.clone();
                 self.canon.add(&mut seed, condition);
-                self.fixed_point(*kind, None, &out, seed, |this, header| {
+                self.fixed_point(op, *kind, None, &out, seed, |this, header| {
                     let mut next = out.clone();
                     this.canon.add(&mut next, condition);
                     next.extend(this.ops_in(body, header.clone()));
@@ -418,7 +443,7 @@ impl<'f> Liveness<'f> {
                 // against it is the statement's.
                 let mut seed = out.clone();
                 self.canon.add(&mut seed, condition);
-                let check = self.fixed_point(LoopKind::Do, None, &out, seed, |this, check| {
+                let check = self.fixed_point(op, LoopKind::Do, None, &out, seed, |this, check| {
                     let mut next = out.clone();
                     this.canon.add(&mut next, condition);
                     next.extend(this.ops_in(body, check.clone()));
@@ -449,6 +474,7 @@ impl<'f> Liveness<'f> {
                 self.canon.add(&mut seed, step);
                 seed.insert(Place::Local(name.clone()));
                 let header = self.fixed_point(
+                    op,
                     LoopKind::For,
                     Some(name.clone()),
                     &out,
@@ -477,6 +503,7 @@ impl<'f> Liveness<'f> {
                 let mut seed = out.clone();
                 self.canon.add(&mut seed, iterable);
                 let header = self.fixed_point(
+                    op,
                     LoopKind::For,
                     Some(name.clone()),
                     &out,
@@ -528,6 +555,7 @@ fn live_after<'f>(
         after: HashMap::new(),
         canon: canon.clone(),
         exhaustive: exhaustive.clone(),
+        headers: HashMap::new(),
     };
     // A handler runs to the end of the function; what it reads, it reads after any op.
     let mut handler_live = Places::new();
@@ -536,6 +564,7 @@ fn live_after<'f>(
     });
     liveness.trap_live = handler_live;
     liveness.after.clear();
+    liveness.headers.clear();
     liveness.ops_in(&function.body, Places::new());
     (liveness.after, liveness.trap_live)
 }
@@ -744,6 +773,7 @@ pub(crate) fn live_out_of<'f>(function: &'f NirFunction, model: &TypeModel) -> L
         after: HashMap::new(),
         canon,
         exhaustive,
+        headers: HashMap::new(),
     };
     let mut handler_live = Places::new();
     collect_trap_handlers(&function.body, &mut |body| {
@@ -751,6 +781,7 @@ pub(crate) fn live_out_of<'f>(function: &'f NirFunction, model: &TypeModel) -> L
     });
     liveness.trap_live = handler_live;
     liveness.after.clear();
+    liveness.headers.clear();
     liveness.ops_in(&function.body, Places::new());
 
     LiveOut {

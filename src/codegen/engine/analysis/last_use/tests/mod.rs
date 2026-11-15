@@ -866,3 +866,5 @@ fn collect_last_use_moves_a_self_narrowing_step_through_a_borrowed_view() {
         "the step never takes the tail out of the old cur the binding still reads"
     );
 }
+
+mod nesting;
