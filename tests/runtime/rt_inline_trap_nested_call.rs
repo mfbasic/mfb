@@ -68,12 +68,8 @@ const PRELUDE: &str = concat!(
 );
 
 /// Scaffold an executable project with `PRELUDE + source` as `src/main.mfb` and
-/// run `mfb build` over it, returning the raw build output.
-fn build_output(root: &Path, source: &str) -> Output {
-    build_output_with(root, source, &[])
-}
-
-/// [`build_output`] with extra `mfb build` flags (an `-O` level).
+/// run `mfb build` with `flags` (an `-O` level, or none) over it, returning the
+/// raw build output.
 fn build_output_with(root: &Path, source: &str, flags: &[&str]) -> Output {
     fs::create_dir_all(root.join("src")).expect("src dir");
     fs::write(
