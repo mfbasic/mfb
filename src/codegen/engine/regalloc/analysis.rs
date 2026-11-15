@@ -643,12 +643,14 @@ pub(crate) fn effect(instruction: &CodeInstruction, model: &ClassModel) -> Effec
             }
         }
     }
-    // A pre-/post-indexed pair (plan-171-A) writes its base back, so the base
-    // is a definition as well as the address it reads.
-    if matches!(instruction.op, CodeOp::Stp | CodeOp::Ldp)
-        && instruction
-            .operand("addressing")
-            .is_some_and(|mode| mode.rendered() != "offset")
+    // A pre-/post-indexed pair (plan-171-A) or single writeback access
+    // (plan-190-A) writes its base back, so the base is a definition as well as
+    // the address it reads.
+    if instruction.op.is_single_writeback()
+        || matches!(instruction.op, CodeOp::Stp | CodeOp::Ldp)
+            && instruction
+                .operand("addressing")
+                .is_some_and(|mode| mode.rendered() != "offset")
     {
         if let Some((_, base)) = instruction.fields.iter().find(|(name, _)| *name == "base") {
             if let Some(reg) = classify(base) {
@@ -1201,6 +1203,40 @@ mod tests {
                 "{op}: taken edge, then fallthrough"
             );
         }
+    }
+
+    /// plan-190-A: a single writeback access writes its base back, so `base`
+    /// is a definition as well as a use; its data register stays a use.
+    #[test]
+    fn a_single_writeback_access_defines_its_base() {
+        let model = ClassModel {
+            class: RegClass::Int,
+            parse_vreg: |_| None,
+            physical_index: int_concrete_physical_index,
+            is_fp: false,
+            caller_saved: 0,
+        };
+        let access = CodeInstruction::new("str_u8_wb")
+            .physical_field("src", "x10")
+            .physical_field("base", "x9")
+            .field("offset", "1")
+            .field("addressing", "post");
+        let effect = effect(&access, &model);
+        let phys = |refs: &RegRefs| -> Vec<u32> {
+            refs.iter()
+                .map(|r| match *r {
+                    RegRef::Phys(index) => index,
+                    RegRef::VReg(_) => panic!("no virtual register here"),
+                })
+                .collect()
+        };
+        assert_eq!(phys(&effect.defs), vec![9]);
+        assert_eq!(phys(&effect.uses), vec![10, 9]);
+        let plain = CodeInstruction::new("str_u8")
+            .physical_field("src", "x10")
+            .physical_field("base", "x9")
+            .field("offset", "0");
+        assert!(super::effect(&plain, &model).defs.is_empty());
     }
 
     /// The fast `U32Hasher` must behave as a real `Hasher`: a `U32Map` keyed by

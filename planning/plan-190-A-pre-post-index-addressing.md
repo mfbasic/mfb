@@ -48,10 +48,10 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| The tree builds at the starting commit | `cargo build --release` → `Finished` | MET at `20cc72878e` per the brief (the planning snapshot `/tmp/p190-mfb` is that build); re-run |
-| The census tool runs on the starting compiler | `tools/ncode-census/ncode-census.sh target/release/mfb macos-aarch64 /tmp/p190a/base-mac.tsv` → `57 projects, 0 failed` | MET (2026-11-14, with `/tmp/p190-mfb`, §2.2) |
+| The tree builds at the starting commit | `cargo build --release` → `Finished` | MET 2026-11-14 at `20cc72878e` + the plan docs (`Finished release profile … in 4m 30s`); copied to `/tmp/p190a/base-mfb` |
+| The census tool runs on the starting compiler | `tools/ncode-census/ncode-census.sh target/release/mfb macos-aarch64 /tmp/p190a/base-mac.tsv` → `57 projects, 0 failed` | MET 2026-11-14 with `/tmp/p190a/base-mfb`: `ncode-census: 57 projects, 0 failed, target macos-aarch64` (`instructions` 20644443, `writeback_fold_sites` 368408) |
 | The artifact gate is clean at the starting commit (so every diff after Phase 3 is this plan's) | `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` | Checked: `bash scripts/artifact-gate.sh /tmp/opts-mm3-mfb all` → `2589 golden(s) checked, 0 diff(s)` at d48b9c21e7; main 20cc72878e differs from it only in `tests/runtime/rt_global_init_order_fold.rs` and a bug doc (`git diff --stat d48b9c21e7 20cc72878e` → 2 files) |
-| Nothing in the tree forms single writeback accesses yet | `grep -rn "_wb\"" src/arch/ops.rs` → no match | MET (2026-11-14) |
+| Nothing in the tree forms single writeback accesses yet | `grep -rn "_wb\"" src/arch/ops.rs` → no match | MET 2026-11-14 (exit 1, no match) |
 
 Everything below is written against the world where these hold.
 
@@ -534,30 +534,43 @@ Commit: —
 
 Everything of §4.1. No row emits the ops yet, so output is unchanged on every target.
 
-- [ ] `src/arch/ops.rs`: 12 variants, mnemonics, parse arms, `ALL`, `writeback_of`,
+- [x] `src/arch/ops.rs`: 12 variants, mnemonics, parse arms, `ALL`, `writeback_of`,
       `is_single_writeback`.
-- [ ] `src/codegen/engine/mir/mir.rs`: mirror group; `Backend::supports_writeback_access`
+- [x] `src/codegen/engine/mir/mir.rs`: mirror group; `Backend::supports_writeback_access`
       (default `false`); `src/arch/aarch64/backend.rs` → `true`.
-- [ ] `src/codegen/engine/builder/code_impl.rs`: field lists.
-- [ ] `src/codegen/engine/regalloc/analysis.rs:effect`: base is a def for the 12.
-- [ ] `src/arch/aarch64/encode/emitter/memory.rs:emit_writeback` + dispatch in
+- [x] `src/codegen/engine/builder/code_impl.rs`: field lists.
+- [x] `src/codegen/engine/regalloc/analysis.rs:effect`: base is a def for the 12.
+- [x] `src/arch/aarch64/encode/emitter/memory.rs:emit_writeback` + dispatch in
       `emitter/mod.rs`.
-- [ ] x86-64 and riscv64 refusal arms (§4.1).
-- [ ] `src/arch/aarch64/encode/tests/writeback.rs` (new, `mod` line in
+- [x] x86-64 and riscv64 refusal arms (§4.1).
+- [x] `src/arch/aarch64/encode/tests/writeback.rs` (new, `mod` line in
       `encode/tests/mod.rs`): every op × `pre`/`post` against the §2.4 clang words,
       imm9 boundaries −256 and 255, `xzr` stored data; refusals: offset 256 and −257,
       `addressing` `offset`, base = data (`ldr_u64_wb x2, [x2], #8`), base `xzr`, data
       `sp`; `instruction_size` = 4 for each.
-- [ ] `src/arch/aarch64/decode/tests/table.rs`: one row per new op (its clang text,
+- [x] `src/arch/aarch64/decode/tests/table.rs`: one row per new op (its clang text,
       e.g. `ldrb   w1, [x0], #0x1`, `str    x1, [x0, #-0x8]!`).
-- [ ] `src/codegen/engine/regalloc/analysis.rs` tests (its existing `tests` module):
-      `effect` of `str_u8_wb` lists `base` in defs and uses, `src` in uses.
-- [ ] `tests/common/ncode_emu.rs` arms; `tests/common/mod.rs:split_pairs` (§4.1).
+- [x] `src/codegen/engine/regalloc/analysis.rs` tests (its existing `tests` module):
+      `effect` of `str_u8_wb` lists `base` in defs and uses, `src` in uses
+      (`a_single_writeback_access_defines_its_base`).
+- [x] `tests/common/ncode_emu.rs` arms; `tests/common/mod.rs:split_pairs` (§4.1). The
+      written-back step through a non-`sp` base is `add_imm`/`sub_imm` by the sign of the
+      offset (the step the row deleted), not always `add_imm` (Correction 2).
+- [x] The x86-64/riscv64 refusals are their own arms with a plan-190-A message, not the
+      plan-171 / combine-row arms (those messages would misname the producer).
+- [x] Oracle words for the pre forms §2.4 lacked (`ldrh`/`strh` pre, `ldr q` pre,
+      `str q` post, `ldr w`/`ldr d` pre −k, `str xzr` post, `ldrb w10, [x21], #1`):
+      `clang -c -arch arm64 /tmp/p190a/asm/all.s && objdump -d` (Apple clang 17).
 
 Acceptance: the new forms encode, decode and round-trip; output is unchanged.
   Check: `cargo test --release --bin mfb -- aarch64::encode aarch64::decode arch::ops regalloc::analysis`
   → all pass (est. 4 min); `bash scripts/artifact-gate.sh target/release/mfb collections`
   → `0 diff(s)` (est. 1 min; nothing emits the ops, so any diff is a Phase-2 bug).
+  Measured: `cargo test --release --bin mfb -- aarch64::encode aarch64::decode arch::ops regalloc::analysis aarch64::backend`
+  → `test result: ok. 118 passed; 0 failed; 2 ignored`; the new tests by name
+  (`writeback every_encoded_form mnemonic_round_trips defines_its_base`) → `7 passed`;
+  `bash scripts/artifact-gate.sh target/release/mfb collections` →
+  `1 tests, 6 build(s), 7 golden(s) checked, 0 diff(s)`.
 Commit: —
 
 ### Phase 3 — the row, its tests, the fixture, the goldens (largest blast radius)
@@ -729,6 +742,10 @@ user-visible consequence), recorded with the reason:
    `_mfb_rt_abi_big_*` in `benchmark`, found by `/tmp/p190a/cmp_rules.py`, which printed
    exactly those 7 while the census rule had "pairs only": 368,401 sites instead of
    368,408). The rule (census and row) folds them for singles and pairs alike.
+2. **`split_pairs` writes a non-`sp` step back by its sign.** §4.1 said a writeback through a
+   base other than `sp` renders as `add_imm base, base, #offset`; it renders as
+   `add_imm … #k` for a non-negative offset and `sub_imm … #−k` for a negative one, which is
+   exactly the step the row deleted, so a reader sees the pre-fold stream.
 
 ## Summary
 

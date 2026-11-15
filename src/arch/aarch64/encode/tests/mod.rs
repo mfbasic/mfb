@@ -14,6 +14,7 @@ mod mov_imm;
 mod pairs;
 mod register_classes;
 mod vector_and_relax_edges;
+mod writeback;
 mod zero_bit_branches;
 
 fn fresh_encoder() -> Encoder {

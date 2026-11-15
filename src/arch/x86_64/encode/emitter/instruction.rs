@@ -1195,6 +1195,17 @@ pub(in crate::arch::x86_64::encode) fn encode_instruction(
              producer emits",
             instruction.op.mnemonic()
         )),
+        // plan-190-A: the single pre-/post-index accesses exist only on AArch64;
+        // their producer is gated on `Backend::supports_writeback_access`, which
+        // x86-64 answers `false` (no x86 memory operand updates its base).
+        "ldr_u64_wb" | "ldr_u32_wb" | "ldr_u16_wb" | "ldr_u8_wb" | "ldr_d_wb" | "ldr_q_wb"
+        | "str_u64_wb" | "str_u32_wb" | "str_u16_wb" | "str_u8_wb" | "str_d_wb" | "str_q_wb" => {
+            Err(format!(
+                "x86 encode: {} is an AArch64-only writeback access (plan-190-A) that no \
+             x86-64 producer emits",
+                instruction.op.mnemonic()
+            ))
+        }
         // plan-171-J: the x86 combine rules' forms (`CombineRules::X86`): R2's
         // scaled-index accesses, R3's `lea` shift-add, R7's memory operands.
         "ldr_u64_idx" | "ldr_u32_idx" | "ldr_u16_idx" | "ldr_u8_idx" | "ldr_d_idx"

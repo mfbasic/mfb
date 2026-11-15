@@ -440,6 +440,14 @@ impl Encoder {
                 "{} is an AArch64 or x86-64 form; the combine row never produces it here",
                 instruction.op.mnemonic()
             )),
+            // plan-190-A: the AArch64 single pre-/post-index accesses, produced only
+            // for a backend that `supports_writeback_access` (riscv64 answers
+            // `false`: RV64GC loads/stores never update their base).
+            "ldr_u64_wb" | "ldr_u32_wb" | "ldr_u16_wb" | "ldr_u8_wb" | "ldr_d_wb" | "ldr_q_wb"
+            | "str_u64_wb" | "str_u32_wb" | "str_u16_wb" | "str_u8_wb" | "str_d_wb" | "str_q_wb" => Err(format!(
+                "{} is an AArch64-only writeback access (plan-190-A); no riscv64 producer emits it",
+                instruction.op.mnemonic()
+            )),
             other => Err(format!(
                 "rv64 encoder does not yet support instruction '{other}' (deferred to a later phase)"
             )),
