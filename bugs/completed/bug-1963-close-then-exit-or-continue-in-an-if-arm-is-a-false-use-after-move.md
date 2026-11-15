@@ -5,13 +5,13 @@
 > Fix: an arm whose path ends in `ExitLoop`/`ContinueLoop` of the loop being checked is divergent for the join; the moves it made are carried to where control actually goes (the loop head's back-edge scan / the loop exit), so a close in a `CONTINUE` arm is still seen at the next iteration's read of an OUTER resource (still an error) but not at the in-iteration read after the IF. Do not special-case the repro shape.
 > Deletes: the `false` answer of `leaves_scanned_loop` outside a scan, if the new rule makes it redundant.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected)
 
-Status: Open
-Regression Test: tests/rt-behavior/resources/close-then-continue-in-branch-rt (FOR/WHILE, loop-local and outer resource, CONTINUE and EXIT; prints the reads of the iterations that did not close)
+Status: Fixed (bug-staging-50, agent A)
+Regression Test: tests/rt-behavior/resources/close-then-continue-in-branch-rt (FOR/WHILE, THEN/ELSE/MATCH arms, loop-local and outer resource, CONTINUE, EXIT and a named EXIT past an inner loop; prints the iterations that used the resource); tests/syntax/resources/close-then-jump-in-branch-invalid (the jumps' closes still reach the next pass and the code after the loop); unit tests `ir::verify::tests::loop_jump_moves` and `ir::verify::resources::tests`
 
 Found by: bug hunt 2026-11-11 (Y)
 
@@ -121,3 +121,52 @@ through, and its close is unioned into the set the code after `END IF` sees.
   `check_resource_moves` — fixed by this bug. A fix that simply adds ExitLoop/ContinueLoop
   to `diverges` would lose the move at the loop's exit: an `EXIT` arm's moves must be
   carried to the code after the loop (latent hazard of the naive fix; name it in review).
+
+## Fix
+
+The Cause note held as measured. `check_resource_moves` now tracks the loops enclosing
+the op it is at (`TypeEnv::move_loops`, new `src/ir/verify/resources/loops.rs`). An
+`EXIT`/`CONTINUE` op records the moved / alias / containment state it jumps with on the
+loop it targets (`record_loop_jump`, resolved by `jump_target`: a named one by the
+`FOR`/`FOR EACH` IR name, a bare one by the innermost loop of its kind). `diverges`
+counts a top-level `EXIT`/`CONTINUE` as not reaching the join, like `RETURN`/`FAIL`/
+`os::exit`. Each loop unions what its jumps carried in where control lands: the
+`CONTINUE` state into the code after the loop (before a `LOOP UNTIL` condition's read
+check, which a `CONTINUE` reaches), the `EXIT` state after that. The bug-852 back-edge
+scan runs the body with the scanned loop ALONE on `move_loops`, and carries the
+fall-through state (when the body does not diverge) plus its `CONTINUE` state; a jump past
+the scanned loop resolves to nothing and so reaches no back edge. This replaces
+`leaves_scanned_loop` and `scan_nested_loop`, both deleted; `back_edge_scan` is now a
+`Cell<bool>` (its loop stack is `move_loops`).
+
+`src/ir/verify/resources/tests.rs` tested the deleted `leaves_scanned_loop`. Its two tests
+(plan-180-C Phase 2, `817f7d2623`; they protect "a named EXIT/CONTINUE resolves to its loop
+by name past nested loops") now assert the same cases on `jump_target`, which is the
+resolver that replaced it; each assertion keeps its meaning (the module doc gives the
+mapping). Nothing else depends on them (`grep -rn leaves_scanned_loop src` → only that doc
+line).
+
+Spec: `mfb spec language memory-semantics` §14.9 — the divergence list gains `EXIT`/
+`CONTINUE`, and where their moves go is stated.
+
+Measured (after):
+
+- RED with the pre-fix compiler (`/tmp/main-dbg-target/release/mfb build -q`): the rt
+  fixture is rejected at all 7 uses (lines 17, 31, 47, 66, 71, 86, 103).
+- GREEN: the rt fixture builds and prints `13 1 13 .1..4 1 1`; `--debug` at -O0..-O3:
+  `arena.0.live_bytes 0`, `arena.0.double_free_skips 0`.
+- The invalid fixture reports the same 4 `TYPE_USE_AFTER_MOVE` before and after (lines
+  12, 14, 29, 43).
+- `loop-body-close-outer-resource-invalid` (bug-852): diagnostics identical to its golden.
+- Every fixture whose `build.log` golden carries `TYPE_USE_AFTER_MOVE` (17, `grep -rl
+  TYPE_USE_AFTER_MOVE tests --include=build.log`): the same error count rebuilt with the
+  fix.
+
+Tests: `cargo test --release --bin mfb -- ir::verify::tests::loop_jump_moves
+ir::verify::resources::tests move_in_` (13 passed); `bash scripts/test-fast.sh --test
+file_size_budget --accept close-then-continue-in-branch-rt --accept
+close-then-jump-in-branch-invalid` (all steps ok, after a rustfmt fix to the first run).
+
+Goldens expected to move: none. The change is in `ir::verify` only (no AST/IR/codegen
+change), and it only stops rejecting programs whose arm ends in a jump; no existing
+fixture's diagnostic count changed (measured above).

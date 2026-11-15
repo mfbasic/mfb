@@ -1,0 +1,51 @@
+IMPORT fs
+
+' bug-1963: an arm that closes a resource declared OUTSIDE the loop and then ends in
+' CONTINUE or EXIT does not fall into the code after its END IF, but its close still
+' goes where the jump goes: a CONTINUE to the next pass and past the loop, an EXIT
+' past the loop. Each read below is a use after move.
+
+' The CONTINUE brings the close to the next pass's write (and the close itself).
+FUNC continueThenNextPass() AS Nothing
+  RES f AS fs::File = fs::createTempFile()
+  FOR i = 1 TO 2
+    fs::writeAll(f, "x")
+    IF i = 1 THEN
+      fs::close(f)
+      CONTINUE FOR
+    END IF
+  NEXT
+END FUNC
+
+' The EXIT brings the close past the loop.
+FUNC exitThenAfterLoop() AS Nothing
+  RES f AS fs::File = fs::createTempFile()
+  FOR i = 1 TO 2
+    IF i = 1 THEN
+      fs::close(f)
+      EXIT FOR
+    END IF
+  NEXT
+  fs::writeAll(f, "x")
+END FUNC
+
+' A named EXIT of the outer loop brings it past that loop, not just the inner one.
+FUNC namedExitThenAfterOuter() AS Nothing
+  RES f AS fs::File = fs::createTempFile()
+  FOR i = 1 TO 2
+    FOR j = 1 TO 2
+      IF j = 2 THEN
+        fs::close(f)
+        EXIT FOR i
+      END IF
+    NEXT
+  NEXT
+  fs::writeAll(f, "x")
+END FUNC
+
+FUNC main() AS Integer
+  continueThenNextPass()
+  exitThenAfterLoop()
+  namedExitThenAfterOuter()
+  RETURN 0
+END FUNC

@@ -8,6 +8,7 @@ mod field_visibility;
 mod handler_reads_nested;
 mod literal_inference_gaps;
 mod literals_bindings_and_loops;
+mod loop_jump_moves;
 mod match_coverage_moves_and_annotations;
 mod matches_with_updates_and_money;
 mod members_captures_unions_and_operators;
