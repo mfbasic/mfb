@@ -82,3 +82,16 @@ fn constant_if_siblings_declaring_one_local_build_at_every_level() {
         "starting\nwork\ndone\n1\ntwo\n[exit 0]",
     );
 }
+
+#[test]
+fn a_spliced_arm_does_not_collide_with_a_later_nested_declaration() {
+    // Branch folding (`IF verbose`, a later `IF n > 1` and a later `FOR k`)
+    // and loop unswitching at `-O3` (`IF flag` before a nested `IF`/`WHILE`
+    // declaring the same `a`).
+    assert_every_level(
+        "bug-1861",
+        "arm_splice_vs_later_nested_scope",
+        include_str!("optimizer_levels/arm_splice_vs_later_nested_scope.mfb"),
+        "starting\ndone\nloop\n1\n2\nT1T2xT3x xx\nW1W2 \n[exit 0]",
+    );
+}
