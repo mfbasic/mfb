@@ -164,6 +164,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   (1581 waits for its owner decision; 1963 and 1964 are phase 30; the perf rows 1723, 1725, 1726 run alone at load < 4):
   A (resources): 1580 (fixed by 1515: regression test and close), 1582, 1511, 1529, 1922. B: 1814, 1925, 1762, 1781, 1802.
   Agent numbers: A 2100-2109, B 2110-2119.
+  Landed: 1580 (regression tests; fixed by 1515), 1582, 1511, 1529, 1922, 1781, 1762, 1814, 1925. Stopped: 1802 (the
+  canvas spec says a function result is not assumed to hold its arguments; owner ruling in its doc, patch measured).
+  Gate: artifact-gate all 9 diffs proven (bug-1529's owned-list drain retire and union-drop record free: http x5, app
+  mouse surface x4; main's compiler reproduces every old sum), then 0; test-accept 1883 passed, man 1146 passed,
+  check-generated ok, clippy: no warning on an added line. bug-2110 (a package with `RES f` and `LET f` in sibling
+  blocks fails in every consumer; package-format class, like 1960) filed. builder_resource_cleanup.rs was split to stay
+  under the file-size budget (pure motion, dumps byte-identical on 15 builds). Filed: 2100, 2101, 2110, 2120.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
