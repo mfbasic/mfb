@@ -5,13 +5,13 @@
 > Fix: one ctype -> accepted-MFBASIC-types table (derived from the spec's pairings, the sqlite/libsndfile fixtures are the oracle) and one check in `check_link_function`, with a located diagnostic. `CPtr` return + `AS String` copy-out and `CPtr` <-> `RESOURCE` stay legal. Both the source path and the `.mfp` path go through this verifier.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Memory-safety (a program that builds clean reads and writes arbitrary memory)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/native/native-abi-type-mismatch-invalid — each wrapper below must be rejected at build time with a located diagnostic naming the parameter/result and the slot
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/syntax/native/native-abi-type-mismatch-invalid (17 located `NATIVE_ABI_TYPE_MISMATCH`, one per mismatched parameter/result) and tests/syntax/native/native-abi-type-pairing-valid (every row of the table builds); unit tests `src/ir/verify/tests/state_bindings_and_native_links.rs` (`rejects_an_integer_parameter_bound_to_a_cptr_slot`, `rejects_a_cint32_result_returned_as_a_string`, `accepts_a_produced_resource_for_a_cptr_slot_without_a_resource_table`) on the decoded-package shape
 Found by: bug hunt 2026-11-11 (d5)
 
 The native-function checker validates each ABI ctype in isolation (is it a known name, is
@@ -151,3 +151,63 @@ reinterpreted. The source-path checker and the `.mfp` path both go through this 
 - `src/ir/verify/link.rs:check_link_function` — the new pairing rule, fixed here.
 - `.mfp` decode path (`NATIVE_MANIFEST_INVALID`) — gets the same rule through the verifier.
 - `mfb man link` / spec §17 — state the pairing table and the new diagnostic code.
+
+## Fix
+
+Measured cause (confirms the Cause note): `check_link_function` never related a
+parameter or result type to a ctype. Now:
+
+- ONE table, `src/ir/link.rs:c_abi_pairing(ctype, side)` (`side` = argument, produced
+  value, or an input slot read by `RETURN`): integer ctypes <-> `Integer`, `CByte` <->
+  `Byte`, `CBool` <-> `Boolean`, `CFloat`/`CDouble` <-> `Float`, `CString` <- `String`
+  (argument only), `CPtr` <- a native resource / -> `AS RES` a native resource or
+  `String` (copy-out); `CBuffer`/`CVoid` are `OwnRules` (the buffer and position rules
+  already pair them).
+- ONE check, `src/ir/verify/link_pairing.rs:check_link_type_pairing`, called from
+  `check_link_blocks` beside `check_link_function`: each parameter against the slot or
+  `BIND IN` field it feeds (param line / field line), the result against what
+  `RETURN` produces (FUNC line): a bare slot by its ctype and side, a comparison or
+  connective `Boolean`, arithmetic or an integer literal `Integer`. New rule
+  `NATIVE_ABI_TYPE_MISMATCH` (2-203-0154). Not re-reported: a type that is itself a C
+  type or a CSTRUCT name (`NATIVE_CPTR_ESCAPE`/`NATIVE_CSTRUCT_ESCAPE` own it), a
+  `List OF Byte` result (CBuffer rules 7/8), a struct slot (`check_struct_slots`).
+- A "native resource" is a declared `RESOURCE` (`resource_closers`) OR a type a LINK
+  function produces `AS RES` — measured: the first version keyed only on
+  `resource_closers` and rejected `native-link-import-sqlite-rt`, `libsnd-load-sound-rt`
+  and `libsnd-playback-rt` (`open` returns `RES sqlite3.Db`), because the merged
+  program's verify sees the decoded package's LINK functions but no RESOURCE table
+  (`ir/binary/mod.rs` decodes `native_resources: Vec::new()`). The produced set is the
+  thunk's own `record_native_resources` (`link_thunk::emit_link_support`).
+- Nothing is converted at run time; the thunk is unchanged. `is_c_abi_type` moved from
+  a nested fn to `ir/verify/link.rs` module scope so the new check shares it.
+
+Runs:
+
+- RED: the pre-fix compiler (452cf07cfc) builds `native-abi-type-mismatch-invalid` with
+  exit 0 and no diagnostic. GREEN: 17 diagnostics, `[exit 1]` (its new golden).
+- Byte identity, sqlite/libsndfile: `/tmp/bs46b/bytecmp.sh` builds `-ncode -ir` of
+  `native-link-sqlite-rt`, `native-link-import-sqlite-rt` and the four `libsnd-*-rt`
+  fixtures with the base and the fixed compiler -> `diff -rq` IDENTICAL (12 files).
+- Diagnostic sets: every fixture with an `ABI (` clause (79) and every fixture that
+  imports a package (124), built in place with the fixed compiler and compared with
+  its golden `build.log` (`/tmp/bs46b/diagprobe2.sh`) -> no diff.
+- `cargo test --bin mfb -- link native` -> 555 passed;
+  `cargo test --bin mfb -- verify::tests::state_bindings_and_native_links` -> 60 passed.
+
+Two unit-test rows were corrected (`link_out_widths.rs:OUT_TYPES` and
+`link_value_widths.rs:RETURNS`, the `CByte` rows' wrapper type `Integer` -> `Byte`):
+(1)-(3) as recorded in bug-1589; (4) this bug's pairing table (`CByte` <-> `Byte`) makes
+`CByte` + `AS Integer` the binding bug the rule rejects — the rows test the byte's
+widening, not the wrapper type. `tests/runtime/rt_link_narrow_int.rs` already pairs
+`CByte` with `Byte`.
+
+Found and filed (not fixed): bug-2070, a parameter read only by `BUFFER … SIZE` has no
+ctype, so this check does not see it.
+
+Goldens expected to move: none existing (the diagnostic-set probe above); the two new
+fixtures' goldens are created here.
+
+`bash scripts/test-fast.sh --accept 'native-abi-type-*'` (`CARGO_TARGET_DIR=/tmp/bs46-b-target`)
+-> fmt/check/build/skips/tests/release-mfb/accept ok: `test-fast: ok`. (A first run failed
+`no_type_strings` on a `format!("RES {}")` in the diagnostic; the RES spelling now renders
+through `ParameterType::Res(..).name()`.)

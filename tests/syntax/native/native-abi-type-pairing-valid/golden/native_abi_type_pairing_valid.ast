@@ -1,0 +1,433 @@
+{
+  "project": "native_abi_type_pairing_valid",
+  "files": [
+  {
+    "path": "src/lib.mfb",
+    "imports": [
+    ],
+    "items": [
+    { "kind": "resource", "visibility": "export", "name": "H", "closeFn": "n.release", "threadSendable": false, "line": 2 },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "line": 4,
+      "fields": [
+      { "visibility": null, "name": "id", "type": "Integer", "line": 5 },
+      { "visibility": null, "name": "name", "type": "String", "line": 6 }
+      ]
+    },
+    {
+      "kind": "link",
+      "library": "n",
+      "alias": "n",
+      "line": 9,
+      "cstructs": [
+      {
+        "kind": "cstruct",
+        "name": "CBox",
+        "mapsTo": "Box",
+        "line": 10,
+        "fields": [
+        {
+          "name": "id",
+          "ctype": "CUInt16",
+          "line": 11
+        },
+        {
+          "name": "name",
+          "ctype": "CString",
+          "line": 12
+        }
+        ]
+      }
+      ],
+      "functions": [
+      {
+        "kind": "linkFunc",
+        "name": "release",
+        "symbol": "hclose",
+        "returnResource": false,
+        "returnType": "Nothing",
+        "returnState": null,
+        "line": 15,
+        "params": [
+        { "name": "h", "type": "H", "default": null, "line": 15 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "h", "ctype": "CPtr", "out": false, "line": 17 }
+          ],
+          "returnName": "st",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "st" }, "right": { "kind": "number", "value": "0" } },
+        "result": null,
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "open",
+        "symbol": "hopen",
+        "returnResource": true,
+        "returnType": "H",
+        "returnState": null,
+        "line": 21,
+        "params": [
+        { "name": "id", "type": "Integer", "default": null, "line": 21 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "id", "ctype": "CInt32", "out": false, "line": 23 }
+          ],
+          "returnName": "h",
+          "returnCType": "CPtr"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": { "kind": "unary", "operator": "NOT", "operand": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "h" }, "right": { "kind": "identifier", "value": "NOTHING" } } },
+        "result": { "kind": "identifier", "value": "h" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "openOut",
+        "symbol": "hopen_out",
+        "returnResource": true,
+        "returnType": "H",
+        "returnState": null,
+        "line": 28,
+        "params": [
+        { "name": "path", "type": "String", "default": null, "line": 28 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "path", "ctype": "CString", "out": false, "line": 30 },
+          { "name": "h", "ctype": "CPtr", "out": true, "line": 30 }
+          ],
+          "returnName": "st",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "st" }, "right": { "kind": "number", "value": "0" } },
+        "result": { "kind": "identifier", "value": "h" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "name",
+        "symbol": "hname",
+        "returnResource": false,
+        "returnType": "String",
+        "returnState": null,
+        "line": 35,
+        "params": [
+        { "name": "h", "type": "H", "default": null, "line": 35 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "h", "ctype": "CPtr", "out": false, "line": 37 }
+          ],
+          "returnName": "text",
+          "returnCType": "CPtr"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "text" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "widths",
+        "symbol": "widths",
+        "returnResource": false,
+        "returnType": "Integer",
+        "returnState": null,
+        "line": 41,
+        "params": [
+        { "name": "a", "type": "Integer", "default": null, "line": 41 },
+        { "name": "b", "type": "Integer", "default": null, "line": 41 },
+        { "name": "c", "type": "Integer", "default": null, "line": 41 },
+        { "name": "d", "type": "Integer", "default": null, "line": 41 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "a", "ctype": "CInt8", "out": false, "line": 43 },
+          { "name": "b", "ctype": "CInt16", "out": false, "line": 43 },
+          { "name": "c", "ctype": "CUInt32", "out": false, "line": 43 },
+          { "name": "d", "ctype": "CUInt64", "out": false, "line": 43 }
+          ],
+          "returnName": "r",
+          "returnCType": "CUInt8"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "r" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "flag",
+        "symbol": "flag",
+        "returnResource": false,
+        "returnType": "Boolean",
+        "returnState": null,
+        "line": 47,
+        "params": [
+        { "name": "on", "type": "Boolean", "default": null, "line": 47 },
+        { "name": "b", "type": "Byte", "default": null, "line": 47 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "on", "ctype": "CBool", "out": false, "line": 49 },
+          { "name": "b", "ctype": "CByte", "out": false, "line": 49 }
+          ],
+          "returnName": "r",
+          "returnCType": "CBool"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "r" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "byte",
+        "symbol": "byte",
+        "returnResource": false,
+        "returnType": "Byte",
+        "returnState": null,
+        "line": 53,
+        "params": [
+        { "name": "on", "type": "Boolean", "default": null, "line": 53 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "on", "ctype": "CBool", "out": false, "line": 55 },
+          { "name": "b", "ctype": "CByte", "out": true, "line": 55 }
+          ],
+          "returnName": "st",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "b" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "scale",
+        "symbol": "scale",
+        "returnResource": false,
+        "returnType": "Float",
+        "returnState": null,
+        "line": 59,
+        "params": [
+        { "name": "x", "type": "Float", "default": null, "line": 59 },
+        { "name": "y", "type": "Float", "default": null, "line": 59 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "x", "ctype": "CFloat", "out": false, "line": 61 },
+          { "name": "y", "ctype": "CDouble", "out": false, "line": 61 }
+          ],
+          "returnName": "r",
+          "returnCType": "CFloat"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "r" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "echo",
+        "symbol": "i32id",
+        "returnResource": false,
+        "returnType": "Integer",
+        "returnState": null,
+        "line": 65,
+        "params": [
+        { "name": "a", "type": "Integer", "default": null, "line": 65 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "a", "ctype": "CInt64", "out": false, "line": 67 }
+          ],
+          "returnName": "r",
+          "returnCType": "CInt64"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "a" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "ready",
+        "symbol": "hstep",
+        "returnResource": false,
+        "returnType": "Boolean",
+        "returnState": null,
+        "line": 71,
+        "params": [
+        { "name": "h", "type": "H", "default": null, "line": 71 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "h", "ctype": "CPtr", "out": false, "line": 73 }
+          ],
+          "returnName": "st",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": { "kind": "binary", "operator": "OR", "left": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "st" }, "right": { "kind": "number", "value": "100" } }, "right": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "st" }, "right": { "kind": "number", "value": "101" } } },
+        "result": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "st" }, "right": { "kind": "number", "value": "100" } },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "next",
+        "symbol": "i32id",
+        "returnResource": false,
+        "returnType": "Integer",
+        "returnState": null,
+        "line": 78,
+        "params": [
+        { "name": "a", "type": "Integer", "default": null, "line": 78 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "a", "ctype": "CInt32", "out": false, "line": 80 }
+          ],
+          "returnName": "r",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "r" }, "right": { "kind": "number", "value": "1" } },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "put",
+        "symbol": "box_put",
+        "returnResource": false,
+        "returnType": "Integer",
+        "returnState": null,
+        "line": 84,
+        "params": [
+        { "name": "id", "type": "Integer", "default": null, "line": 84 },
+        { "name": "label", "type": "String", "default": null, "line": 84 }
+        ],
+        "abi": {
+          "slots": [
+          { "name": "b", "ctype": "CBox", "out": false, "line": 86 }
+          ],
+          "returnName": "r",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        {
+          "kind": "bindIn",
+          "slot": "b",
+          "line": 87,
+          "fields": [
+          {
+            "kind": "bindInField",
+            "name": "id",
+            "line": 88,
+            "value": { "kind": "identifier", "value": "id" }
+          },
+          {
+            "kind": "bindInField",
+            "name": "name",
+            "line": 89,
+            "value": { "kind": "identifier", "value": "label" }
+          }
+          ]
+        }
+        ],
+        "bindState": null,
+        "successOn": null,
+        "result": { "kind": "identifier", "value": "r" },
+        "free": null
+      },
+      {
+        "kind": "linkFunc",
+        "name": "get",
+        "symbol": "box_get",
+        "returnResource": false,
+        "returnType": "Box",
+        "returnState": null,
+        "line": 94,
+        "params": [
+        ],
+        "abi": {
+          "slots": [
+          { "name": "b", "ctype": "CBox", "out": true, "line": 96 }
+          ],
+          "returnName": "st",
+          "returnCType": "CInt32"
+        },
+        "consts": [
+        ],
+        "bindIn": [
+        ],
+        "bindState": null,
+        "successOn": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "st" }, "right": { "kind": "number", "value": "0" } },
+        "result": { "kind": "identifier", "value": "b" },
+        "free": null
+      }
+      ]
+    }
+    ]
+  }
+  ]
+}

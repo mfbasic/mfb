@@ -1,0 +1,8 @@
+{
+  "name": "native_abi_type_mismatch_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "A LINK wrapper's parameter and result types must be the MFBASIC types their ABI ctypes pair with; NATIVE_ABI_TYPE_MISMATCH otherwise.",
+  "sources": [ { "root": "src", "role": "package", "include": ["**/*.mfb"] } ]
+}

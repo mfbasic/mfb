@@ -83,10 +83,11 @@ pub(crate) use docs::{collect_project_docs, IrDocKind, ProjectDocs};
 pub(crate) use docs::{IrDocDecl, IrPackageDoc};
 pub(crate) use json::visibility_name;
 pub(crate) use link::{
-    abi_ctype_valid_as_argument, abi_ctype_valid_as_return, check_buffer_slots, check_cstruct,
-    check_struct_slot, compute_c_layout, link_compare_op_valid, link_expr_var_names, AbiDirection,
-    BufferSlotsView, CLayout, IrAbiSlot, IrBindIn, IrBindInField, IrBuffer, IrCStruct,
-    IrCStructField, IrFree, IrLinkExpr, IrLinkFunction, IrNativeResource, StructSlotView,
+    abi_ctype_valid_as_argument, abi_ctype_valid_as_return, c_abi_pairing, check_buffer_slots,
+    check_cstruct, check_struct_slot, compute_c_layout, is_byte_list, link_compare_op_valid,
+    link_expr_var_names, AbiDirection, BufferSlotsView, CLayout, CPairing, CValueSide, IrAbiSlot,
+    IrBindIn, IrBindInField, IrBuffer, IrCStruct, IrCStructField, IrFree, IrLinkExpr,
+    IrLinkFunction, IrNativeResource, StructSlotView,
 };
 // The byte-list spelling's last non-test reader (the former source checker's buffer-rule
 // view) moved into `ir::verify`, which reads `link::BYTE_LIST_TYPE` directly;

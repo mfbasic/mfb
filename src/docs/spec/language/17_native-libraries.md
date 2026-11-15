@@ -108,6 +108,20 @@ Native ABI types are separate from MFBASIC source types. The names below are the
 
 The fixed-width names are preferred over C spellings such as `int` or `long`, because those spellings vary by platform. Bindings should map the platform header's actual ABI to one of these types.
 
+**Wrapper types pair with ctypes.** The thunk marshals by ctype only, so each wrapper parameter's MFBASIC type must be the type its slot's (or its `BIND IN` field's) ctype pairs with, and the wrapper's result type must be the type of the value `RETURN` produces. A mismatch is a binding bug and a build error (`NATIVE_ABI_TYPE_MISMATCH`), never a run-time conversion:
+
+| ctype | parameter (argument) | produced value (ABI return, `OUT` slot) | input slot read by `RETURN` |
+|-------|----------------------|------------------------------------------|-----------------------------|
+| `CInt8` … `CInt64`, `CUInt8` … `CUInt64` | `Integer` | `Integer` | `Integer` |
+| `CByte` | `Byte` | `Byte` | `Byte` |
+| `CBool` | `Boolean` | `Boolean` | `Boolean` |
+| `CFloat`, `CDouble` | `Float` | `Float` | `Float` |
+| `CString` | `String` | — | — |
+| `CPtr` | a native resource | `AS RES <native resource>`, or `String` (copy-out) | — |
+| `CBuffer`, `CVoid`, a `CSTRUCT` | paired by their own rules (`NATIVE_BUFFER_INVALID`, the position rules, `NATIVE_STRUCT_FIELD_MISMATCH`) | | |
+
+A computed `RETURN` is `Boolean` for a comparison or `AND`/`OR`/`NOT`, and `Integer` for arithmetic or an integer literal. A *native resource* is a type a `RESOURCE … CLOSE BY` declaration names (the program's own or an import's) or a type some `LINK` function of the program produces `AS RES`; the second is what the thunk wraps and unwraps, and it is the only record a decoded package carries. A `RES`/`STATE` marker is not compared — whether one belongs is the resource rules' question. A type that is itself a C ABI type or a `CSTRUCT` name is reported by `NATIVE_CPTR_ESCAPE`/`NATIVE_CSTRUCT_ESCAPE` instead, and a `List OF Byte` result by the `CBuffer` rules. The check runs in `ir::verify`, so a decoded `.mfp` gets it too. [[src/ir/link.rs:c_abi_pairing]] [[src/ir/verify/link_pairing.rs:check_link_type_pairing]]
+
 > Implementation status: the spellings `CFloat32`/`CFloat64`, `CIntPtr`, `CUIntPtr`, and `CSize` do **not** exist — use `CFloat`/`CDouble` and an explicit fixed-width integer instead. Writing one is rejected with `NATIVE_ABI_UNKNOWN_CTYPE`. [[src/codegen/link/thunk/link_thunk/lower_thunk.rs:lower_link_thunk]]
 
 The marshaling boundary aims to validate values rather than silently corrupting them. As implemented:
@@ -323,7 +337,7 @@ Rules:
 - Linked names occupy a package-like namespace. A package-qualified name such as `sqlite::open` follows the same two-part rule as package access.
 - A native call may resolve only the symbols declared by `SYMBOL` entries in the binding package. Dynamic lookup by source strings or computed names is not available to ordinary MFBASIC code.
 - Native functions expose ordinary MFBASIC signatures. At call sites they auto-unwrap, auto-propagate, and participate in `MATCH` like any other fallible function.
-- Native functions may accept and return MFBASIC primitive values, strings, byte lists, and declared resource types through an explicit `ABI` mapping. Other conversions are implementation-defined unless specified by the binding.
+- Native functions may accept and return MFBASIC primitive values, strings, byte lists, and declared resource types through an explicit `ABI` mapping, each paired with its ctype by the table under *Wrapper types pair with ctypes*; any other pairing is `NATIVE_ABI_TYPE_MISMATCH`.
 - A value-returning native function must name its result with exactly one `RETURN <expr>`; otherwise it is rejected with `NATIVE_ABI_NO_RESULT`. A `Nothing` wrapper must not declare one (`NATIVE_ABI_RESULT_MARKER`). A slot named `return` does not parse — the name carries no meaning and is a keyword.
 - A `FREE` block must name the `CPtr`-typed ABI return — and its deallocator must declare exactly one pointer parameter and a `CVoid` return. The deallocator is called once on the success path, after the produced value is copied into the wrapper's owned MFBASIC result, with the original (possibly NULL) native pointer; it is not called on a failed call. Without a `FREE` block a `CPtr` result is copied and the source pointer is left untouched (copy-and-leave), which leaks a caller-owned buffer — `FREE` is the only way to release one.
 - `RESOURCE` is a declaration form for concrete opaque unique-handle types; it is not an inheritance base type and cannot be used as a generic catch-all type.

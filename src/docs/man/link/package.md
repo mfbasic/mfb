@@ -282,6 +282,21 @@ The ABI type names below are the C-facing types an `ABI` signature may use:
 names and are rejected with `NATIVE_ABI_UNKNOWN_CTYPE`; pick the fixed-width name
 that matches the C header.
 
+Each wrapper parameter and result must have the MFBASIC type its ABI type pairs
+with, or the build fails with `NATIVE_ABI_TYPE_MISMATCH`:
+
+| ABI type | Wrapper type |
+| --- | --- |
+| `CInt8` … `CInt64`, `CUInt8` … `CUInt64` | `Integer` |
+| `CByte` | `Byte` |
+| `CBool` | `Boolean` |
+| `CFloat`, `CDouble` | `Float` |
+| `CString` | `String`, as a parameter only |
+| `CPtr` | a resource the binding declares; as a result, `AS RES` that resource or `String` |
+
+A `RETURN` that compares (`RETURN status = 100`) gives a `Boolean`, and one that
+does arithmetic gives an `Integer`.
+
 Raw C ABI types may not appear in a wrapper's MFBASIC-facing signature. Exposing
 `CPtr`, `CString`, or fixed C integer types as ordinary source API is rejected;
 wrap native handles in `RESOURCE` types instead.
@@ -310,6 +325,7 @@ wrap native handles in `RESOURCE` types instead.
 | `2-203-0126` | `NATIVE_CSTRUCT_ESCAPE` | a `CSTRUCT` name is used outside its `LINK` block, where only its mapped record type is nameable |
 | `2-203-0127` | `NATIVE_STRUCT_FIELD_MISMATCH` | a `CSTRUCT` and the record it maps to differ by field name, type, or coverage |
 | `2-203-0128` | `NATIVE_BIND_IN_INVALID` | a `BIND IN` block names an unknown slot or field, or binds a value it cannot marshal |
+| `2-203-0154` | `NATIVE_ABI_TYPE_MISMATCH` | a wrapper parameter or result type is not the type its ABI type pairs with |
 | `2-203-0132` | `NATIVE_BUFFER_INVALID` | a `CBuffer` slot is not an `OUT` slot with exactly one `BUFFER` clause, named by `RETURN`, on a wrapper returning `List OF Byte` |
 | `2-203-0130` | `NATIVE_BIND_STATE_INVALID` | a `BIND STATE` does not name the native function's stateful resource return and an `OUT` `CSTRUCT` slot whose record is the resource's `STATE` type |
 | `2-203-0114` | `NATIVE_LIBRARY_MISSING` | a `LINK "name"` has no `libraries` entry in project.json |

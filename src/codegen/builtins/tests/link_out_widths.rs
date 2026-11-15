@@ -97,7 +97,7 @@ const OUT_TYPES: &[(&str, &str, &str)] = &[
     ("CBool", "Boolean", "_out_bool_true"),
     // Zero-extended from its low byte (the unsigned pair, fused into `ubfx`),
     // because the other seven belong to whatever was there before.
-    ("CByte", "Integer", "ubfx"),
+    ("CByte", "Byte", "ubfx"),
     // An MFBASIC `Float` is finite by construction, so an Inf or NaN the callee
     // wrote has to be refused here rather than propagated.
     ("CDouble", "Float", "_out_float_finite"),

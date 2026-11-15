@@ -126,7 +126,7 @@ const RETURNS: &[(&str, &str, &[&str], &[&str])] = &[
     // there before (bug-1589: one shift pair for every unsigned narrow width).
     (
         "CByte",
-        "Integer",
+        "Byte",
         &["ubfx"],
         &["_bool_true", "fcvt_d_from_s", "_float_finite", "sbfx"],
     ),
