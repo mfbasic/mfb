@@ -5,13 +5,13 @@
 > Fix: read the `getenv` result into a register that the following loads do not alias (move it first, or choose scratch indices that cannot alias the return register on any target), in the one hook; bug-1611's lock hold stays around read+copy. The unset case, aarch64 and riscv64 are unchanged.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (x86-64 register clobber in a hand-written platform emitter)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/fs/fs-temp-directory-honors-tmpdir-rt run under `TMPDIR=/var/tmp/x` and `TMPDIR=` (expect `/var/tmp/x` and `/tmp`), on every Linux target including linux-x86_64
+Status: Fixed (bug-staging-47)
+Regression Test: tests/rt-behavior/fs/fs-temp-directory-honors-tmpdir-rt — the program sets `TMPDIR` itself (`os::setEnv`, so the acceptance harness and `scripts/linux-runtime-proof.sh` need no environment control) to `/var/tmp`, then to `""`, and prints whether `fs::tempDirectory` returned `/var/tmp` / `/tmp` on Linux (`TRUE` on every other host, which takes its own directory)
 Found by: bug hunt 2026-11-11 (c6)
 
 `mfb man fs tempDirectory`: "On Linux the value of the TMPDIR environment variable is used when
@@ -122,3 +122,43 @@ result lives in `x0`/`a0`, which `SCRATCH[2]` does not alias.
   low `SCRATCH[i]` that maps to `rdi`/`rsi` on x86-64 — not audited (guess: same hazard class);
   `grep -n 'SCRATCH\[2\]' src/target/linux_common/code.rs` lists only this emitter's uses.
 - macOS/Windows use their own `emit_temp_directory`; unaffected.
+
+## Fix
+
+Measured cause: as the Cause note says (x86-64 pool `rbx, rsi, rdi, …`, index
+`(n-9) % 11`: `SCRATCH[2]` = `x11` → `rdi` = `abi::return_register()`; `SCRATCH[3]` =
+`x12` → `r8`, AArch64 `x12`, RISC-V `t6` — never the return register).
+
+- `src/target/linux_common/code.rs:emit_temp_directory`: at `env_ok` the `getenv`
+  result is moved into `SCRATCH[3]` FIRST, before the buffer and capacity reloads.
+  bug-1611's lock hold (lock before the read, unlock after the copy) is unchanged; the
+  unset case is unchanged (it branches to `fallback` before `env_ok`). One instruction
+  moves two places earlier on every Linux target; aarch64/riscv64 behaviour is the
+  same (their return register was never aliased).
+
+Runs:
+
+- RED/GREEN, ONE box run on 2227 (Alpine x86_64 musl), the probe `/tmp/bs47b/p1616`
+  (same source as the fixture) built `--target linux-x86_64` with the compiler before
+  (RED) and after (GREEN) this fix:
+  RED `set honored FALSE`, `empty falls back FALSE`; GREEN `set honored TRUE`,
+  `empty falls back TRUE`; also with `TMPDIR=/var/tmp/x` in the environment. rc 0 each.
+  (An amd64 Docker run was tried first and hung at `docker run`; not used.)
+- macOS host: the fixture prints `TRUE`/`TRUE` (macOS takes `confstr`'s directory).
+- `mfb build -ncode` of tests/byte-identity/fs, before vs after: linux-x86_64,
+  linux-aarch64, linux-riscv64 DIFFER (expected: the reordered instruction);
+  macos-aarch64 and windows-x86_64 identical. Every other byte-identity fixture's
+  linux-x86_64 ncode: identical (27 fixtures).
+- `bash scripts/test-fast.sh --artifact fs --accept fs-temp-directory-honors-tmpdir-rt`:
+  fmt, check, build, skips, tests, release-mfb and accept (1 fixture) ok; `artifact-fs`
+  FAILED with exactly the three expected diffs (`linux-aarch64`, `linux-riscv64`,
+  `linux-x86_64` `.ncode`, 3/7 goldens; macOS and Windows unchanged).
+- Spec: `mfb spec stdlib os` (`fs::tempDirectory` (Linux)) states the rule; renders with
+  no `[[`.
+
+Goldens expected to move (the coordinator proves and regenerates):
+`tests/byte-identity/fs/golden/fs_codegen_cover_rt.linux-x86_64.ncodesum`,
+`.linux-aarch64.ncodesum`, `.linux-riscv64.ncodesum` — `emit_temp_directory`'s
+`move SCRATCH[3], return` now precedes the two `env_ok` reloads. No other fixture with a
+Linux native golden calls `fs::tempDirectory` / `fs::createTempFile` (grep over tests,
+examples).

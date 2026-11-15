@@ -1,0 +1,35 @@
+{
+  "project": "fs_temp_directory_honors_tmpdir_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "fs", "line": 2 },
+    { "module": "os", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 8,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "onLinux", "type": null, "value": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "os.name", "arguments": [] }, "right": { "kind": "string", "value": "linux" } }, "line": 9 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TMPDIR" }, { "kind": "string", "value": "/var/tmp" }] }, "line": 10 },
+      { "kind": "binding", "mutable": false, "name": "set", "type": null, "value": { "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, "line": 11 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "set honored " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "OR", "left": { "kind": "unary", "operator": "NOT", "operand": { "kind": "identifier", "value": "onLinux" } }, "right": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "set" }, "right": { "kind": "string", "value": "/var/tmp" } } }] } }] }, "line": 12 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TMPDIR" }, { "kind": "string", "value": "" }] }, "line": 13 },
+      { "kind": "binding", "mutable": false, "name": "empty", "type": null, "value": { "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "empty falls back " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "OR", "left": { "kind": "unary", "operator": "NOT", "operand": { "kind": "identifier", "value": "onLinux" } }, "right": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "empty" }, "right": { "kind": "string", "value": "/tmp" } } }] } }] }, "line": 15 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 16 }
+      ]
+    }
+    ]
+  }
+  ]
+}
