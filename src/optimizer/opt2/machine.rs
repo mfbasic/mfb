@@ -17,9 +17,11 @@
 //! register allocator never meets what they form; so does the final-stream
 //! half of logical-immediate combining (plan-171-C), which needs every
 //! function's registers final, hand-written bodies included, and x86-64's
-//! instruction combining (plan-171-J), which needs x86 register names.
+//! instruction combining (plan-171-J), which needs x86 register names, and
+//! AArch64's bit-field inserts (plan-189-D), which need every function's
+//! final masks.
 
-use super::{cbranch, checkfuse, combine, layout, logimm, pairing, shared_exit};
+use super::{bitinsert, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -45,6 +47,10 @@ pub(crate) fn finish(
     if backend.supports_pair_access() {
         let formed = pairing::pair_adjacent_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_load_store_pairs(formed);
+        // plan-189-F: Level 2, the pairs a short non-aliasing run separates,
+        // on what the adjacent row left single.
+        let distant = pairing::pair_distant_accesses(instructions, frame_slots);
+        crate::optimizer::stats::count_distant_pairs(distant);
     }
     // plan-188-B: Level 2, after combining and pairing (their forms never
     // match the check) and before shared exits, which compare final text.
@@ -77,6 +83,11 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
     crate::optimizer::stats::count_compare_branches(
         formed.zero_branches + formed.bit_tests + formed.zero_compares,
     );
+    // plan-189-B (Level 2, x86-64): the `test` after an `and`/`or`/`xor`
+    // rewrites the flags it already wrote. After the bit tests above, which
+    // delete the `and` too, and before the two combine rows below, whose
+    // `and_imm`/`and_mem` forms write the same flags.
+    crate::optimizer::stats::count_compares_eliminated(flags::reuse_logical_flags(instructions));
     // plan-171-C: the masks the hand-written bodies apply (the builder
     // functions' were combined before allocation, `opt2::logimm::combine`).
     let combined =
@@ -84,13 +95,23 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
+    // plan-189-D: AArch64's bit-field inserts, after the logical-immediate row
+    // (a hand-written body's hole is its `and_imm`) and on every function's
+    // final stream (the combine row's `add_shift` is one of its joins).
+    let rules = backend.combine_rules();
+    if rules == CombineRules::Aarch64 {
+        let formed = bitinsert::form(instructions, backend.register_model(), compiled);
+        crate::optimizer::stats::count_bitfield_inserts(formed);
+    }
     // plan-171-J: the x86 combine rules, where every register is an x86 one —
     // last, so a reload is folded only into an `and`/`orr`/`eor` the
     // logical-immediate row left (an `and_imm` beats a 10-byte `mov_imm` and an
     // `and_mem`), and only into an `and` the bit-test row did not take.
-    let rules = backend.combine_rules();
     if rules == CombineRules::X86 {
         let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
         crate::optimizer::stats::count_combined_forms(combined.total());
     }
+    // plan-189-B (Level 2): last, a compare whose flags nothing reads — once
+    // no row is left to form or read flags.
+    crate::optimizer::stats::count_compares_eliminated(flags::drop_dead_compares(instructions));
 }

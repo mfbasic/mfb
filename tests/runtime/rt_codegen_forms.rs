@@ -43,8 +43,12 @@
 //! exit keeps its own epilogue.
 //!
 //! plan-188-B — checked-operation fusion: `rt_codegen_forms/checked_op_fusion.rs`.
+//! plan-189-B — flag reuse from arithmetic: `rt_codegen_forms/flag_reuse.rs`.
 //!
 //! plan-188-C — block layout (cold exits out of line): `rt_codegen_forms/cold_exits.rs`.
+//!
+//! plan-189-A — switch lowering strategies (sparse `MATCH`): `rt_codegen_forms/match_switch.rs`.
+//! plan-189-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
 //!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
@@ -55,10 +59,18 @@ mod common;
 use common::{build_ncode, build_ncode_opt, build_project_opt, temp_project};
 use serde_json::Value;
 
+#[path = "rt_codegen_forms/bitfield_inserts.rs"]
+mod bitfield_inserts;
 #[path = "rt_codegen_forms/checked_op_fusion.rs"]
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]
 mod cold_exits;
+#[path = "rt_codegen_forms/distant_pairs.rs"]
+mod distant_pairs;
+#[path = "rt_codegen_forms/flag_reuse.rs"]
+mod flag_reuse;
+#[path = "rt_codegen_forms/match_switch.rs"]
+mod match_switch;
 #[path = "rt_codegen_forms/x86_memory_operands.rs"]
 mod x86_memory_operands;
 
@@ -736,7 +748,8 @@ const MATCH_TABLES: &str =
 /// plan-171-F — jump tables. Every dense `MATCH` (an enum, Integer keys with
 /// holes, a negative and a far-from-zero minimum, a union, a key in two arms)
 /// dispatches through exactly one `br_table` behind its bounds check on every
-/// target; the guarded and the sparse match keep the compare chain.
+/// target; the guarded and the sparse match take no table (the sparse one is
+/// plan-189-A's search at `-O1`, `rt_codegen_forms/match_switch.rs`).
 #[test]
 fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
     let dense = ["colorName", "small", "signed", "high", "area", "firstWins"];
@@ -759,7 +772,7 @@ fn dense_matches_dispatch_through_a_jump_table_on_every_target() {
         for name in ["guarded", "sparse"] {
             assert!(
                 ops(function(&ncode, name, target)).all(|op| op != "br_table"),
-                "{target}: {name} keeps the compare chain"
+                "{target}: {name} takes no table"
             );
         }
     }
@@ -793,6 +806,9 @@ const COMBINED_OPS: &[&str] = &[
     "sbfiz",
     "csinc",
     "csneg",
+    // plan-189-D: the bit-field insert row (`opt2::bitinsert`).
+    "bfi",
+    "bfxil",
 ];
 
 /// plan-171-J: the combined forms the x86-64 rule set (`CombineRules::X86`)
@@ -806,6 +822,8 @@ const AARCH64_ONLY_OPS: &[&str] = &[
     "sbfiz",
     "csinc",
     "csneg",
+    "bfi",
+    "bfxil",
 ];
 
 /// The combined forms `target` may never carry: all of them on riscv64, the

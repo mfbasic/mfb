@@ -1,0 +1,64 @@
+IMPORT io
+
+' Each call below fails; the trap prints the error's code and where it was
+' raised, which must be the raising site's own file, line and column.
+
+FUNC report(label AS String, e AS Error) AS Nothing
+  io::print(label & " code " & toString(e.code) & " at " & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char))
+  RETURN
+END FUNC
+
+FUNC tryDivA AS Nothing
+  io::print(toString(divA(7, 0)))
+  RETURN
+  TRAP(e)
+    report("divA", e)
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC tryAddA AS Nothing
+  io::print(toString(addA(1)))
+  RETURN
+  TRAP(e)
+    report("addA", e)
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC tryDivA2 AS Nothing
+  io::print(toString(divA2(7, 0)))
+  RETURN
+  TRAP(e)
+    report("divA2", e)
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC tryDivB AS Nothing
+  io::print(toString(divB(7, 0)))
+  RETURN
+  TRAP(e)
+    report("divB", e)
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC tryAddB AS Nothing
+  io::print(toString(addB(1)))
+  RETURN
+  TRAP(e)
+    report("addB", e)
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  tryDivA()
+  tryAddA()
+  tryDivA2()
+  tryDivB()
+  tryAddB()
+  io::print(toString(divA(8, 2)) & " " & toString(divB(9, 3)))
+  RETURN 0
+END FUNC

@@ -135,10 +135,80 @@ pub(crate) fn share_exits_with(instructions: &mut Vec<CodeInstruction>, min: usi
     loop {
         let rewritten = share_round(instructions, min, &mut next_label);
         if rewritten == 0 {
+            if total > 0 {
+                thread_shared_labels(instructions);
+            }
             return total;
         }
         total += rewritten;
     }
+}
+
+/// Send every branch to a shared copy's label that labels a lone `b X` to `X`
+/// instead, and drop each such label nothing names any more. A later round can
+/// rewrite a kept copy into `b X` after earlier branches came to its label
+/// (plan-189-C: a raise's kept epilogue leaving for a success exit), which
+/// would otherwise cost those paths a second jump. Branching to `X` directly
+/// runs the same instructions minus that jump.
+fn thread_shared_labels(instructions: &mut Vec<CodeInstruction>) {
+    let mut forward: HashMap<String, String> = HashMap::new();
+    for pair in instructions.windows(2) {
+        let [label, branch] = pair else { continue };
+        if is_shared_label(label) && branch.op == CodeOp::Branch {
+            if let (Some(name), Some(target)) = (label.get("name"), branch.get("target")) {
+                forward.insert(name.to_string(), target.to_string());
+            }
+        }
+    }
+    if forward.is_empty() {
+        return;
+    }
+    // A chain of such labels resolves to its end; a cycle (never formed: each
+    // `b` is a rewritten tail's, aimed at a copy further on) is left alone.
+    let resolve = |start: &str| {
+        let mut target = start;
+        for _ in 0..=forward.len() {
+            match forward.get(target) {
+                Some(next) => target = next,
+                None => return Some(target.to_string()),
+            }
+        }
+        None
+    };
+    let resolved: HashMap<String, String> = forward
+        .keys()
+        .filter_map(|name| resolve(name).map(|end| (name.clone(), end)))
+        .collect();
+    for instruction in instructions.iter_mut() {
+        if instruction.op == CodeOp::Label {
+            continue;
+        }
+        for (name, value) in instruction.fields.iter_mut() {
+            if !is_branch_target_field(instruction.op, name) {
+                continue;
+            }
+            if let Some(end) = resolved.get(value.rendered().as_ref()) {
+                *value = Operand::from(end.as_str());
+            }
+        }
+    }
+    let named: std::collections::HashSet<String> = instructions
+        .iter()
+        .filter(|instruction| instruction.op != CodeOp::Label)
+        .flat_map(|instruction| {
+            instruction
+                .fields
+                .iter()
+                .filter(|(name, _)| is_branch_target_field(instruction.op, name))
+                .map(|(_, value)| value.rendered().into_owned())
+        })
+        .collect();
+    instructions.retain(|instruction| {
+        !(is_shared_label(instruction)
+            && instruction.get("name").is_some_and(|name| {
+                resolved.contains_key(name.as_str()) && !named.contains(name.as_str())
+            }))
+    });
 }
 
 /// One round of [`share_exits_with`]; `next_label` numbers the labels across
@@ -190,13 +260,26 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
             .count();
         tail.depth = if shared >= min { shared } else { 0 };
     }
+    // Whether each tail's shared run is a raise's: it directly follows (through
+    // earlier rounds' labels) a call to an error helper.
+    let raising: Vec<bool> = tails
+        .iter()
+        .map(|tail| tail.depth > 0 && follows_error_call(instructions, tail.end + 1 - tail.depth))
+        .collect();
     // Each shared node's canonical copy: the tail through it with the greatest
-    // (depth, end).
+    // (depth, not raising, end). Among tails of one depth a raise's never
+    // keeps the copy when another can (plan-189-C): a raise's run follows a
+    // call, so it may always leave, while another tail may be a success exit
+    // that stays, and a kept raise copy beside it would be one epilogue too
+    // many. Otherwise the later copy is kept, as before. Depth comes
+    // first, so the canonical copy of a node is still the canonical copy of
+    // its own deepest node and keeps every instruction.
+    let rank = |which: usize| (tails[which].depth, !raising[which], tails[which].end);
     let mut canonical: HashMap<usize, (usize, usize)> = HashMap::new();
     for (which, tail) in tails.iter().enumerate() {
         for &node in &tail.path[..tail.depth] {
             let best = canonical.entry(node).or_insert((tail.depth, which));
-            if (tail.depth, tail.end) > (best.0, tails[best.1].end) {
+            if rank(which) > rank(best.1) {
                 *best = (tail.depth, which);
             }
         }
@@ -361,7 +444,17 @@ fn exit_shape(
         return Some(Shape::SkippedBy(op));
     }
     let held = instructions[start..=end].iter().any(calls);
-    (held || before.is_some_and(calls)).then_some(Shape::Branch)
+    // A shared copy's label between the call and the run (an earlier round's,
+    // plan-189-C: `bl _mfb_rt_raise_1; shared_exit_2: <epilogue>`) is reached
+    // only by branches from tails this row already rewrote, each one held or
+    // followed a call, was skipped by a failed call's test or was a cold exit,
+    // so the run is as cold as it was without the label.
+    let follows_call = instructions[..start]
+        .iter()
+        .rev()
+        .find(|instruction| !is_shared_label(instruction))
+        .is_some_and(calls);
+    (held || follows_call).then_some(Shape::Branch)
 }
 
 /// The inverse of `test` when it is a conditional branch to one of the labels
@@ -422,6 +515,38 @@ fn retargeted(test: CodeInstruction, op: CodeOp, label: &str) -> CodeInstruction
     let mut branch = super::rebuilt(op, fields);
     branch.source = test.source;
     branch
+}
+
+/// The runtime helpers only a raise or a failed call's propagation calls.
+const ERROR_HELPERS: [&str; 5] = [
+    crate::codegen::error::constants::MAKE_ERROR_RESULT_SYMBOL,
+    crate::codegen::error::constants::PARK_ERROR_SYMBOL,
+    crate::codegen::error::constants::BUILD_ERROR_LOC_SYMBOL,
+    crate::codegen::error::constants::LOCATE_ERROR_SYMBOL,
+    crate::codegen::error::constants::RESTAMP_PARKED_ERROR_SYMBOL,
+];
+
+/// Whether the instruction in front of `start`, past this row's labels, calls
+/// an error helper or a shared trap stub: the run at `start` is a raise's.
+fn follows_error_call(instructions: &[CodeInstruction], start: usize) -> bool {
+    instructions[..start]
+        .iter()
+        .rev()
+        .find(|instruction| !is_shared_label(instruction))
+        .filter(|instruction| instruction.op == CodeOp::BranchLink)
+        .and_then(|call| call.get("target"))
+        .is_some_and(|target| {
+            ERROR_HELPERS.contains(&target.as_str())
+                || crate::optimizer::raise_stubs::is_stub(&target)
+        })
+}
+
+/// Whether `instruction` is a label this row placed (`shared_exit_<n>`).
+fn is_shared_label(instruction: &CodeInstruction) -> bool {
+    instruction.op == CodeOp::Label
+        && instruction
+            .get("name")
+            .is_some_and(|name| name.starts_with(LABEL_PREFIX))
 }
 
 /// Whether `instruction` ends a tail: a `ret`, or a `b` to a label (an error

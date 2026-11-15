@@ -34,6 +34,7 @@
 //!    allocator's own effect model and CFG.
 
 pub(crate) mod adce;
+pub(crate) mod bitinsert;
 pub(crate) mod branches;
 pub(crate) mod cbranch;
 pub(crate) mod checkfuse;
@@ -46,6 +47,7 @@ pub(crate) mod dce;
 pub(crate) mod divconst;
 pub(crate) mod dse;
 pub(crate) mod flags;
+pub(crate) mod framemerge;
 pub(crate) mod gvn;
 pub(crate) mod ifconv;
 pub(crate) mod indvars;

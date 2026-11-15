@@ -270,6 +270,29 @@ source's register, and the copy is deleted) also runs from `-O1`. Neither
 changes which instructions execute or in what order, only where values live.
 [[src/optimizer/opt2/promote.rs:promote]] [[src/codegen/engine/regalloc/builder_registers.rs:run_register_allocation]]
 
+Frame objects are otherwise bump-allocated in creation order and never reused,
+so the locals area is the sum of every object a function names. At `-O2` and
+above, right after promotion, **frame object merging** gives objects whose live
+ranges are disjoint one shared slot and lays the locals out again from offset
+0; an object nothing references any more (promotion emptied it) takes no bytes.
+A function qualifies only when every instruction naming the stack pointer is a
+load or store of known width inside one object, the address of a one-word
+object consumed by an owned-value drop helper alone (an access of that word at
+the call), the address of the resource scope-token slot (an identity value
+never accessed through, which keeps a word of its own), or the stack check's
+`sp` read; any other frame address, an indexed frame access, a call window, or
+an access outside or across objects keeps the whole function's layout, because
+a builder may reach several consecutive objects through one pointer. Live
+ranges are computed per 8-byte word over the control-flow graph (a load uses, a
+whole-word store kills, a narrower store does neither, the prologue's zeroing
+of a cleanup slot kills at the entry), so a slot an error exit's cleanup reads
+is live on every path to it. A slot passes to a new object only when its
+previous occupant's range ended at least 32 instructions before the new one's
+first access. An object keeps its internal layout, its size
+class, and, when accessed 16 bytes at a time, its offset modulo 16. The spill
+area then starts at the new end of the locals. Only offsets change.
+[[src/optimizer/opt2/framemerge.rs:merge]]
+
 When coloring uses an allocatable callee-saved register, it is recorded so
 the frame finalizer saves and restores it. [[src/codegen/engine/regalloc/builder_registers.rs:mark_register_used]]
 
@@ -389,8 +412,9 @@ saved with one `stp` and restored with one `ldp`. A frame of at most 496 bytes
 allocates with that pair — `stp a, b, [sp, #-total]!` in place of
 `sub sp, sp, #total` — and every return releases it with the matching
 `ldp a, b, [sp], #total`; a larger frame keeps its `sub`/`add` and pairs at
-`[sp]`. No other save or restore is a pair access, and the Level-1 pairing row
-(`./mfb spec architecture native`) leaves them single: on Apple M2 a register
+`[sp]`. No other save or restore is a pair access, and the pairing rows
+(Level 1 adjacent, Level 2 non-adjacent; `./mfb spec architecture native`)
+leave them single: on Apple M2 a register
 saved and restored through a pair access loses store-to-load forwarding, and a
 callee's save/restore round trip is on its caller's critical path whenever the
 callee returns quickly (bug-1113). The slot offsets, the layout above and the

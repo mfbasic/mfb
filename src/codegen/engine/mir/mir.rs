@@ -198,6 +198,9 @@ mir_ops!(
         // stream's `route_function_through_mir` round trip is the identity.
         LdrU64Idx, LdrU32Idx, LdrU16Idx, LdrU8Idx, LdrDIdx, StrU64Idx, StrU32Idx, StrU16Idx,
         StrU8Idx, StrDIdx, AddShift, SubShift, Madd, Ubfx, Sbfx, Ubfiz, Sbfiz, Csinc, Csneg,
+        // plan-189-D: the AArch64 bit-field inserts, formed on the final
+        // stream by `opt2::bitinsert` and mirrored for the same reason.
+        Bfi, Bfxil,
         // plan-171-J: the x86-64 memory-operand ALU forms, formed by the same
         // row (R7) and mirrored for the same reason.
         AddMem, SubMem, AndMem, OrrMem, EorMem, MulMem,
@@ -895,6 +898,13 @@ pub(crate) trait Backend: Sync {
     fn has_carry_flag(&self) -> bool {
         self.carry_set_branch().is_some()
     }
+    /// plan-189-B: whether every encoding of `and`/`orr`/`eor` (register,
+    /// immediate and memory forms) writes the flags `cmp_imm dst, 0` would —
+    /// x86-64 (`and`/`or`/`xor` set SF/ZF/PF from the result and clear CF/OF,
+    /// as `test dst, dst` does), not AArch64 (`and` writes no flags) nor
+    /// riscv64 (no flags). The flag-reuse row drops the compare after one when
+    /// this holds. No default, for the same reason as `compare_branch_forms`.
+    fn logical_ops_set_flags(&self) -> bool;
     /// plan-188-B: whether `adds_imm` can carry the unsigned immediate `imm` in
     /// one instruction: AArch64 `imm12` or `imm12 << 12`, x86-64 a value whose
     /// sign-extended imm32 is itself (`0..=i32::MAX`), riscv64 never (the op is

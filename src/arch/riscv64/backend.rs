@@ -61,6 +61,11 @@ impl Backend for Riscv64Backend {
         None
     }
 
+    /// RV64GC has no flags (plan-189-B).
+    fn logical_ops_set_flags(&self) -> bool {
+        false
+    }
+
     fn adds_imm_encodable(&self, _imm: u64) -> bool {
         false
     }

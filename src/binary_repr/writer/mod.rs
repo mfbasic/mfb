@@ -323,8 +323,14 @@ pub(super) fn lower_project_with_external_functions(
     for (name, id) in external_function_ids {
         function_ids.insert(name.clone(), *id);
     }
-    for return_type_name in external_function_returns.values() {
-        // Interning kept for table-order stability; the result is unused (bug-100).
+    // Interning kept for table-order stability; the result is unused (bug-100).
+    // The map is a `HashMap`, so walk it by function name: in its own order the
+    // imported return types entered the string and type tables in a different
+    // order on every run, and with them the package's content-hash id
+    // (`mfb spec package ir-section`) and every symbol a consumer mints from it.
+    let mut external_returns = external_function_returns.iter().collect::<Vec<_>>();
+    external_returns.sort_unstable_by_key(|(a, _)| *a);
+    for (_, return_type_name) in external_returns {
         let _ = types.type_id(
             &mut strings,
             &crate::types::ParameterType::declared(return_type_name),

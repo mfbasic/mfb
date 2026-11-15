@@ -678,3 +678,92 @@ fn a_partly_shared_cold_exit_branches() {
     assert_eq!(out[5], "mov_imm dst=x0 type=Integer value=1");
     assert_eq!(out[6], "b target=shared_exit_0");
 }
+
+/// A success exit and a raise's kept copy end in the same epilogue, the raise's
+/// behind an earlier round's label after its call (plan-189-C: `bl
+/// _mfb_rt_raise_0; shared_exit_9: <epilogue>`). The success exit stays in
+/// place whatever happens, so it keeps the copy, and the raise — still
+/// directly behind its call on every path — branches to it.
+#[test]
+fn a_raise_behind_a_shared_label_leaves_for_a_success_exit() {
+    let lines = [
+        "label name=entry",
+        "mov_imm dst=x0 type=Integer value=1",
+        EPILOGUE[0],
+        EPILOGUE[1],
+        EPILOGUE[2],
+        "label name=site_a",
+        "mov_imm dst=x1 type=Integer value=3",
+        "bl target=_mfb_rt_raise_0",
+        "label name=shared_exit_9",
+        EPILOGUE[0],
+        EPILOGUE[1],
+        EPILOGUE[2],
+    ];
+    let (rewritten, out) = shared(&lines, 2);
+    assert_eq!(rewritten, 1, "{out:#?}");
+    assert_eq!(out[2], "label name=shared_exit_0", "{out:#?}");
+    assert_eq!(out[3], EPILOGUE[0]);
+    assert_eq!(
+        out[out.len() - 1],
+        "b target=shared_exit_0",
+        "the raise leaves: {out:#?}"
+    );
+    assert_eq!(out.iter().filter(|line| *line == "ret").count(), 1);
+}
+
+/// Any other label between the call and the run may be a hot path's target,
+/// so the run behind it is not taken to follow the call: both copies stay.
+#[test]
+fn a_raise_behind_another_label_keeps_its_copy() {
+    let lines = [
+        "label name=entry",
+        "mov_imm dst=x0 type=Integer value=1",
+        EPILOGUE[0],
+        EPILOGUE[1],
+        EPILOGUE[2],
+        "label name=site_a",
+        "mov_imm dst=x1 type=Integer value=3",
+        "bl target=_mfb_rt_raise_0",
+        "label name=join",
+        EPILOGUE[0],
+        EPILOGUE[1],
+        EPILOGUE[2],
+    ];
+    let (rewritten, out) = shared(&lines, 2);
+    assert_eq!(rewritten, 0, "{out:#?}");
+    assert_eq!(out.iter().filter(|line| *line == "ret").count(), 2);
+}
+
+/// A shared label that came to label a lone `b` (a later round rewrote the
+/// copy behind it) is jumped over: its branches go to the `b`'s target, through
+/// a chain of such labels, and the label goes once nothing names it. A label
+/// in front of anything else stays.
+#[test]
+fn a_shared_label_on_a_lone_branch_is_jumped_over() {
+    let mut instructions = stream(&[
+        "label name=entry",
+        "b.eq target=shared_exit_0",
+        "b target=shared_exit_1",
+        "label name=shared_exit_2",
+        "ret",
+        "label name=shared_exit_1",
+        "b target=shared_exit_0",
+        "label name=shared_exit_0",
+        "b target=shared_exit_2",
+    ]);
+    thread_shared_labels(&mut instructions);
+    let out: Vec<String> = instructions.iter().map(show).collect();
+    assert_eq!(
+        out,
+        [
+            "label name=entry",
+            "b.eq target=shared_exit_2",
+            "b target=shared_exit_2",
+            "label name=shared_exit_2",
+            "ret",
+            "b target=shared_exit_2",
+            "b target=shared_exit_2",
+        ]
+    );
+}

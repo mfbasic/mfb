@@ -54,7 +54,21 @@ pub(super) fn alu3(instruction: &CodeInstruction, opcode: u8) -> Result<Encoded,
     }
     if dst == rhs {
         // dst holds rhs; `mov dst,lhs` would clobber it (giving `lhs OP lhs`).
-        let bytes = if opcode == 0x29 {
+        let bytes = if instruction.op == crate::arch::ops::CodeOp::Subs {
+            // plan-189-B: `subs` must leave the flags of `lhs - rhs` (its `b.vs`
+            // reads OF, a reused compare CF/ZF/SF), which `neg; add` does not:
+            // `neg MIN` already overflows, and the add's carry is not the
+            // borrow. Swap so `dst` holds lhs and `lhs` holds rhs, subtract with
+            // the exact flags, then restore `lhs = (lhs - rhs) + rhs` with a
+            // flag-free `lea`.
+            let mut b = alu_rr(0x87, dst, lhs); // xchg dst, lhs
+            b.extend_from_slice(&alu_rr(0x29, dst, lhs)); // sub dst, lhs
+            b.extend(
+                super::memory_forms::lea_add(lhs, lhs, dst)
+                    .ok_or("x86-64 subs: lhs and dst are both rsp")?,
+            );
+            b
+        } else if opcode == 0x29 {
             // sub is not commutative: dst = lhs - rhs = -(rhs) + lhs.
             let mut b = enc_neg(dst);
             b.extend_from_slice(&alu_rr(0x01, dst, lhs));

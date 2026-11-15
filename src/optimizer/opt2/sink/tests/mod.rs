@@ -328,3 +328,53 @@ fn level_two_disables_the_rows() {
     run(&mut off, 2);
     assert_eq!(ops(&off), ops(&stream()));
 }
+
+/// plan-189-B: the destination begins with a branch that reads the flags its
+/// predecessor's compare left (`opt2::flags` deleted the duplicate compare in
+/// front of it). An `add` landing there would overwrite them on x86-64, so it
+/// stays; a flag-free `mov` with the same uses still sinks.
+#[test]
+fn nothing_that_writes_flags_lands_before_an_inherited_flag_reader() {
+    let stream = |op: &str| {
+        vec![
+            ci(op, &[("dst", "%v3"), ("lhs", "%v1"), ("rhs", "%v2")]),
+            ci("cmp", &[("lhs", "%v1"), ("rhs", "%v2")]),
+            ci("b.ge", &[("target", "out")]),
+            // The fall-through block: its branch reads the `cmp` above.
+            ci("b.lt", &[("target", "used")]),
+            ci("ret", &[]),
+            ci("label", &[("name", "used")]),
+            ci("mov", &[("dst", "%v5"), ("src", "%v3")]),
+            ci("ret", &[]),
+            ci("label", &[("name", "out")]),
+            ci("ret", &[]),
+        ]
+    };
+    let mut kept = stream("add");
+    run(&mut kept, 3);
+    assert_eq!(ops(&kept), ops(&stream("add")), "the add must not move");
+    // Control: with the flags dead at the fall-through (its own compare
+    // first), the same add sinks into `used`'s side as before.
+    let mut moved = vec![
+        ci("add", &[("dst", "%v3"), ("lhs", "%v1"), ("rhs", "%v2")]),
+        ci("cmp", &[("lhs", "%v1"), ("rhs", "%v2")]),
+        ci("b.ge", &[("target", "out")]),
+        ci("mov", &[("dst", "%v5"), ("src", "%v3")]),
+        ci("ret", &[]),
+        ci("label", &[("name", "out")]),
+        ci("ret", &[]),
+    ];
+    run(&mut moved, 3);
+    assert_eq!(
+        ops(&moved),
+        vec![
+            CodeOp::Cmp,
+            CodeOp::BranchGe,
+            CodeOp::Add,
+            CodeOp::Mov,
+            CodeOp::Ret,
+            CodeOp::Label,
+            CodeOp::Ret,
+        ],
+    );
+}

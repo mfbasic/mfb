@@ -1,0 +1,24 @@
+$ mfb build -ast -ir tests/rt-behavior/arithmetic/flag-reuse-levels
+Wrote AST to tests/rt-behavior/arithmetic/flag-reuse-levels/flag_reuse_levels.ast
+Wrote IR to tests/rt-behavior/arithmetic/flag-reuse-levels/flag_reuse_levels.ir
+[exit 0]
+$ mfb build tests/rt-behavior/arithmetic/flag-reuse-levels
+Wrote executable to tests/rt-behavior/arithmetic/flag-reuse-levels/build/flag_reuse_levels.out
+[exit 0]
+$ tests/rt-behavior/arithmetic/flag-reuse-levels/build/flag_reuse_levels.out
+()=bc/O/P/0 >)!b/O/P/1 o77050010/=/P/7 o77050010/</P/7 o77050010/>/P/7 >)!b/>/FALSETRUEFALSE/9223372036854775807 >)!b/O/P/9223372036854775806 >)!b/O/P/9223372036854775805 
+<(!a/O/P/-1 ()=bc/O/P/0 o77050010/</P/7 o77050010/</P/7 >)!b/>/FALSETRUEFALSE/9223372036854775807 >)!b/>/FALSETRUEFALSE/9223372036854775806 >)!b/>/FALSETRUEFALSE/9223372036854775805 >)!b/O/P/9223372036854775804 
+o77050010/=/P/7 o77050010/</P/7 ()=bc/O/P/0 >)!b/O/P/1 <(!a/</TRUEFALSEFALSE/-1 <(!a/</TRUEFALSEFALSE/-1 <(!a/</TRUEFALSEFALSE/-1 o77050010/</P/7 
+o77050010/</P/7 o77050010/</P/7 <(!a/O/P/-1 ()=bc/O/P/0 <(!a/O/P/-1 <(!a/</TRUEFALSEFALSE/-1 o77050010/</P/7 o77050010/</P/7 
+<(!a/>/TRUETRUEFALSE/-1 <(!a/>/TRUETRUEFALSE/-1 >)!b/</FALSEFALSEFALSE/9223372036854775806 >)!b/O/P/9223372036854775807 ()=bc/</FALSEFALSETRUE/0 <(!a/</TRUEFALSEFALSE/-1 <(!a/=/TRUEFALSEFALSE/-1 <(!a/>/TRUEFALSEFALSE/-1 
+<(!a/>/TRUETRUEFALSE/-1 <(!a/>/TRUETRUEFALSE/-1 >)!b/</FALSEFALSEFALSE/9223372036854775807 o77050010/</P/7 >)!b/</FALSEFALSEFALSE/1 ()=bc/=/FALSEFALSETRUE/0 <(!a/>/TRUEFALSEFALSE/-1 <(!a/>/TRUETRUEFALSE/-1 
+<(!a/O/P/-1 <(!a/>/TRUETRUEFALSE/-1 o77050010/</P/7 o77050010/</P/7 >)!b/=/FALSEFALSEFALSE/2 >)!b/>/FALSEFALSEFALSE/1 ()=bc/>/FALSETRUETRUE/0 <(!a/>/TRUETRUEFALSE/-1 
+<(!a/O/P/-1 <(!a/O/P/-1 o77050010/</P/7 o77050010/</P/7 >)!b/>/FALSEFALSEFALSE/3 >)!b/>/FALSETRUEFALSE/2 >)!b/>/FALSETRUEFALSE/1 ()=bc/>/FALSETRUETRUE/0 
+last -1 -77050001
+last 0 -77050001
+last 1 10
+last 2 20
+last 3 30
+last 4 -77050001
+&.&^.&..&.^.&^.&^.&^.&...&.^.^.&^.&6.6.&-6.&-^6.&-^6.6.&6.6.6.6.&-^6.&-6.&-^6.6.6.6.&.&.&-^.&-^.&-..&.&.^6.^6.6.6.6.|6.^6.^6.&^6.^6.&6.6.&6.^6.&6.^6.&^.&^...&.^.^.&.
+[exit 0]

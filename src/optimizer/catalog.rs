@@ -612,6 +612,22 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::JUMP_TABLES,
         },
         Row {
+            name: "Switch lowering strategies",
+            level: 1,
+            stage: "codegen",
+            summary: "Dispatches a `MATCH` the jump table does not take — the \
+                      same unguarded literal, enum-member or union-member arms, \
+                      but keys too sparse for one table — by a binary search \
+                      over the sorted keys instead of testing each `CASE` in \
+                      turn. Inside the search, a dense run of keys gets its own \
+                      jump table, and several keys that share one or a few arms \
+                      within a 64-value window are tested at once against a bit \
+                      mask. Applies to a match with at least 4 keys, or one \
+                      whose keys form a bit test. Keys no `CASE` names go to \
+                      `CASE ELSE`.",
+            counter: &stats::SWITCH_LOWERINGS,
+        },
+        Row {
             name: "If-conversion (predication)",
             level: 3,
             stage: "MIR",
@@ -704,6 +720,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::SLOTS_PROMOTED,
         },
         Row {
+            name: "Stack allocation merging / frame compaction",
+            level: 2,
+            stage: "regalloc",
+            summary: "Lets the stack slots of locals and temporaries that are \
+                      never needed at the same time share one place in the \
+                      stack frame, and gives no room to a slot nothing uses \
+                      any more, shrinking the frame. A function that hands \
+                      out the address of one of its slots, other than to the \
+                      runtime's own cleanup helpers, keeps its layout.",
+            counter: &stats::FRAME_OBJECTS_MERGED,
+        },
+        Row {
             name: "Peephole optimization (store-to-load forwarding)",
             level: 1,
             stage: "machine",
@@ -727,9 +755,39 @@ pub(crate) fn rows() -> &'static [Row] {
             summary: "On AArch64, merges two adjacent 8-byte loads or stores through \
                       one base register, 8 bytes apart, into one `ldp`/`stp`. Only \
                       instructions already next to each other are merged; nothing \
-                      is reordered. (Function prologues and epilogues save and \
-                      restore callee-saved registers in pairs at every level.)",
+                      is reordered, and two loads stay single when one of them \
+                      reads a value stored just before (the processor passes a \
+                      stored value on to a single load faster). (Function \
+                      prologues and epilogues save and restore callee-saved \
+                      registers in pairs at every level.)",
             counter: &stats::LOAD_STORE_PAIRS,
+        },
+        Row {
+            name: "Aggregate load/store combining",
+            level: 2,
+            stage: "machine",
+            summary: "On AArch64, also merges two 8-byte loads or stores through one \
+                      base register, 8 bytes apart, that up to eight instructions \
+                      separate, by moving one access to the other: only across \
+                      register-only instructions and accesses through the same \
+                      base at other offsets, never across a call, branch or label, \
+                      and only when its register is not used in between. Stack \
+                      slots, and accesses reloaded or stored again right after, \
+                      stay single.",
+            counter: &stats::DISTANT_PAIRS,
+        },
+        Row {
+            name: "Shared out-of-line trap stubs",
+            level: 1,
+            stage: "codegen",
+            summary: "Every place that raises the same error from the same \
+                      source file calls one shared stub that fills in the \
+                      error's code, message and file name and builds the \
+                      error, instead of carrying those steps itself, making \
+                      the program smaller. Each raise still passes its own \
+                      line and column, so every error reports its own \
+                      location. A `--debug` build keeps every raise inline.",
+            counter: &stats::RAISE_STUB_SITES,
         },
         Row {
             name: "Shared function exits",
@@ -747,15 +805,35 @@ pub(crate) fn rows() -> &'static [Row] {
         Row {
             name: "Checked-operation fusion",
             level: 2,
-            stage: "machine",
-            summary: "The check that a size addition did not wrap (every list, \
-                      set, map and string growth makes one) adds, compares the \
-                      sum with an addend and branches if it is lower. The add \
-                      already reports the wrap, so on AArch64 and x86-64 the \
-                      add sets the flags itself and the compare goes, when \
-                      nothing reads those flags afterwards. An overflow still \
-                      raises the same error from the same place.",
+            stage: "MIR + machine",
+            summary: "A checked addition or subtraction already sets the \
+                      processor's condition flags to detect overflow, so a \
+                      comparison that only asks the same question again goes. \
+                      The check that a size addition did not wrap (every list, \
+                      set, map and string growth makes one) uses the add's own \
+                      carry instead of comparing the sum with an addend; and \
+                      past the overflow check, a test of the result against \
+                      zero (`n - 1 < 0`, an index guard) reads the operation's \
+                      own sign and zero flags, as does a comparison of the two \
+                      values a checked subtraction just subtracted. AArch64 and \
+                      x86-64. An overflow still raises the same error from the \
+                      same place.",
             counter: &stats::CHECKED_OPS_FUSED,
+        },
+        Row {
+            name: "Compare elimination / flag reuse",
+            level: 2,
+            stage: "MIR + machine",
+            summary: "Leaves out a comparison whose answer the condition flags \
+                      already hold, or that nothing reads. On x86-64 a bitwise \
+                      and, or or exclusive or already sets the flags a test of \
+                      its result against zero would, so the test goes; an \
+                      addition or subtraction that sets flags answers a later \
+                      equal-to-zero or sign test of its result; and a \
+                      comparison left behind when the branch it fed was \
+                      removed is deleted. AArch64 and x86-64; riscv64 has no \
+                      condition flags.",
+            counter: &stats::COMPARES_ELIMINATED,
         },
         Row {
             name: "Instruction combining (machine)",
@@ -767,9 +845,9 @@ pub(crate) fn rows() -> &'static [Row] {
                       dereferenced becomes the load or store's own offset or \
                       register index; a shift feeding an add or subtract \
                       becomes a shifted operand; a multiply feeding an add or \
-                      subtract becomes `madd`/`msub`; a shift and a mask \
-                      become a bitfield extract (`ubfx`, `sbfx`, `ubfiz`, \
-                      `sbfiz`); and a branch around one increment or negation, \
+                      subtract becomes `madd`/`msub`; a shift and a mask, in \
+                      either order, become a bitfield extract (`ubfx`, `sbfx`, \
+                      `ubfiz`, `sbfiz`); and a branch around one increment or negation, \
                       or a select of one, becomes `csinc`/`csneg`. On x86-64 \
                       the address forms are the same (any 32-bit offset, and an \
                       index scaled by the access size), a shift by 1 to 3 \
@@ -779,6 +857,22 @@ pub(crate) fn rows() -> &'static [Row] {
                       Only instructions already next to each other are \
                       combined. AArch64 and x86-64.",
             counter: &stats::COMBINED_FORMS,
+        },
+        Row {
+            name: "Bit-field insert (machine)",
+            level: 1,
+            stage: "machine",
+            summary: "On AArch64, turns a field written into a value with \
+                      separate steps (clear the field's bits, shift and mask the \
+                      new bits into place, combine the two with an or, add or \
+                      exclusive or) into one bit-field insert, `bfi` for a field \
+                      anywhere in the value or `bfxil` for one taken from \
+                      another value's bits into the bottom, when the cleared \
+                      bits are exactly the field and the steps' results are not \
+                      used again. When the result goes to a third register a \
+                      `mov` copies the value first. AArch64 only: x86-64 and \
+                      riscv64 have no such instruction.",
+            counter: &stats::BITFIELD_INSERTS,
         },
         Row {
             name: "Frame layout by use (x86)",
@@ -821,6 +915,19 @@ pub(crate) fn rows() -> &'static [Row] {
                       folds nothing, so every function keeps its own name in \
                       the debugger.",
             counter: &stats::IDENTICAL_FUNCTIONS_FOLDED,
+        },
+        Row {
+            name: "Code layout / block placement",
+            level: 2,
+            stage: "codegen",
+            summary: "Orders the program's functions so each function sits \
+                      next to the function that calls it most (a call inside \
+                      a loop counts for more than one outside), and moves the \
+                      functions that only run when something fails to the end. \
+                      Code that runs together then sits together in the \
+                      program, which the processor fetches faster. Nothing is \
+                      added or removed, so the program is the same size. A `--debug` build keeps the source order.",
+            counter: &stats::FUNCTIONS_ORDERED,
         },
     ];
     ROWS

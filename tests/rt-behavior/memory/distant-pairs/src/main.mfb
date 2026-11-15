@@ -1,0 +1,51 @@
+IMPORT io
+IMPORT collections
+
+' plan-189-F: from -O2 on AArch64 two 8-byte accesses through one base, 8 bytes
+' apart, that a few instructions separate become one `stp`/`ldp`: one access
+' moves across the instructions between. Each record below is built from
+' values computed between its field stores, and its fields are read back
+' around other loads and stores of the same record, so the checksums only come
+' out right if every moved access still reads or writes what it did.
+
+TYPE Quad
+  a AS Integer
+  b AS Integer
+  c AS Integer
+  d AS Integer
+END TYPE
+
+FUNC build(n AS Integer, seed AS Integer) AS Quad
+  RETURN Quad[a := n * 7 + seed, b := (seed MOD 13) + n + 3, c := n - seed * 2, d := (n * n) MOD 97]
+END FUNC
+
+FUNC shuffle(q AS Quad, k AS Integer) AS Quad
+  ' Each field written from the others: a store moved past a load of the
+  ' neighbouring field would change what that load reads.
+  RETURN WITH q { a := q.b + k, b := (q.a * 3) MOD 100003, c := q.d - q.a, d := (q.c + q.b) MOD 100019 }
+END FUNC
+
+FUNC score(q AS Quad) AS Integer
+  RETURN (q.a * 31 + q.b * 17 + q.c * 13 + q.d) MOD 1000003
+END FUNC
+
+FUNC main AS Integer
+  MUT total AS Integer = 0
+  MUT quads AS List OF Quad = []
+  FOR i = 0 TO 199
+    MUT q AS Quad = build(i, total MOD 1000)
+    FOR k = 1 TO 5
+      q = shuffle(q, k + i)
+    NEXT
+    total = (total + score(q)) MOD 1000003
+    quads = collections::append(quads, q)
+  NEXT
+  io::print(toString(total))
+  MUT folded AS Integer = 0
+  FOR EACH q IN quads
+    folded = (folded * 7 + q.a - q.b + q.c * 2 - q.d) MOD 1000003
+  NEXT
+  io::print(toString(folded))
+  io::print(toString(score(build(12, 34))))
+  RETURN 0
+END FUNC

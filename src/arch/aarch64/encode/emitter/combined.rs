@@ -141,8 +141,12 @@ impl Encoder {
         self.emit_word(0x9b00_0000 | (rm << 16) | (ra << 10) | (rn << 5) | rd)
     }
 
-    /// `ubfx`/`sbfx`/`ubfiz`/`sbfiz dst, src, #lsb, #width` — UBFM/SBFM with
-    /// `width` ≥ 1 and `lsb + width` ≤ 64.
+    /// `ubfx`/`sbfx`/`ubfiz`/`sbfiz dst, src, #lsb, #width` — UBFM/SBFM — and
+    /// plan-189-D's inserts `bfxil`/`bfi` — BFM, which keeps the `dst` bits
+    /// outside the field — with `width` ≥ 1 and `lsb + width` ≤ 64. The
+    /// extracts (`ubfx`, `sbfx`, `bfxil`) take `immr = lsb`, `imms = lsb +
+    /// width − 1`; the inserts (`ubfiz`, `sbfiz`, `bfi`) `immr = −lsb mod 64`,
+    /// `imms = width − 1`.
     pub(super) fn emit_bitfield(&mut self, instruction: &CodeInstruction) -> Result<(), String> {
         let mnemonic = instruction.op.mnemonic();
         let lsb = immediate(field(instruction, "lsb")?)?;
@@ -154,10 +158,11 @@ impl Encoder {
         }
         let base = match instruction.op {
             CodeOp::Ubfx | CodeOp::Ubfiz => 0xd340_0000u32,
+            CodeOp::Bfi | CodeOp::Bfxil => 0xb340_0000,
             _ => 0x9340_0000,
         };
         let (immr, imms) = match instruction.op {
-            CodeOp::Ubfx | CodeOp::Sbfx => (lsb, lsb + width - 1),
+            CodeOp::Ubfx | CodeOp::Sbfx | CodeOp::Bfxil => (lsb, lsb + width - 1),
             _ => ((64 - lsb) & 63, width - 1),
         };
         let rd = u32::from(shifted_gpr(instruction, "dst")?);
