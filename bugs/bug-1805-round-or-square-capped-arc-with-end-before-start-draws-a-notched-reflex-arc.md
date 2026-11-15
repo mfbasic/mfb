@@ -1,5 +1,10 @@
 # bug-1805: a Round- or Square-capped `canvas::Arc` whose `endAngle` is before its `startAngle` draws a notched reflex arc instead of its two ends
 
+> **Cause (coordinator, phase 31).** Rule: spec canvas Arc: a Round/Square-capped Arc with `endAngle < startAngle` draws only its two end caps (a zero-length sweep), exactly as the Butt cap draws nothing.
+> Place: `src/codegen/builtins/canvas/helper_geometry/header_kinds.rs:__canvas_arcHeader`: the empty-header return is gated on `__canvas_capTag(placed.cap) = 0` (Butt only); for Round/Square the header keeps the real sweep vectors and `helper_shapes.rs:ARC_TURN` (`__canvas_arcTurn`) maps a negative sweep to 0, which the distance function and the shaders read as a full reflex arc with a notch.
+> Fix: normalize the sweep ONCE in the header (a negative or non-positive sweep becomes the zero sweep for every cap tag, caps drawn at the end points), so `ARC_TURN` never sees a negative sweep; do not add shader-side cases. Check the CPU and GPU (Metal/Vulkan) paths read the same header fields.
+> Deletes: the Butt-only special case if the normalization makes it redundant.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

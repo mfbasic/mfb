@@ -1,5 +1,10 @@
 # bug-1964: a closure that captures a resource and outlives the resource's scope (returned, or appended to an outer list) leaks one 112-byte arena block per captured resource
 
+> **Cause (coordinator, phase 31; mechanism NOT confirmed).** Rule: a resource a closure captured and that floats to the closure's holder is closed AND its record freed when the holder's environment is dropped, like a List owned-list drain frees its nodes (`mfb spec architecture escape-analysis`, layer 1).
+> Place (hypothesis): the closure-environment float path (`CLOSURE_ENV_OP_ADOPT` in `src/codegen/cleanup/owned/builder_owned_cleanup/owned_list.rs`) and the closure drop glue (`src/codegen/**/closure*`): the resource is closed through the holder's scope but its 112-byte record (or the owned-list node) is never freed.
+> Fix: first CONFIRM by comparing the alloc/free sites of the `[f]` and `LAMBDA() -> fs::size(f)` variants in the `--debug` arena output (the doc says how); then free the record at the same drop that closes it, through the existing record-free helper (bug-1529's `emit_moved_record_retire` and `emit_resource_block_reclaim` are the shared pieces), not a second free path. Measure `live_bytes 0` for 100 closures, `double_free_skips 0`, at -O0..-O3.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

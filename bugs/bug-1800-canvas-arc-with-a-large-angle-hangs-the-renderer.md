@@ -1,5 +1,10 @@
 # bug-1800: a `canvas::Arc` whose angle is large hangs the renderer — time grows linearly with the angle and never ends past ~1e16 rad
 
+> **Cause (coordinator, phase 31).** Rule: reducing an angle to (-pi, pi] is O(1) (doc Goal); the canvas contract (`mfb man canvas`) accepts any finite angle.
+> Place: `src/codegen/builtins/canvas/helper_shapes.rs:TRIG` `__canvas_wrapAngle`: two `WHILE` loops subtracting/adding 2*pi one turn per iteration (1e10 rad: 17 s; above ~1e16 never ends, 2*pi no longer changes the value).
+> Fix: reduce with `a - 2*pi*floor((a + pi) / 2*pi)` (or the equivalent already used by the math builtins), and an angle with no finite reduction maps to a defined value (0), per the doc; results for ordinary angles (|a| < 2*pi*k, k small) must stay bit-identical so the canvas goldens do not move; record any golden you expect to move and why.
+> Deletes: the two loops.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

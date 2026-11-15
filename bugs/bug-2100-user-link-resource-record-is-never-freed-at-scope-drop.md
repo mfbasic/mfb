@@ -1,5 +1,10 @@
 # bug-2100: a user `RESOURCE … CLOSE BY` binding's record is never freed when its scope drops it (112 B per binding, `live_bytes` grows without bound)
 
+> **Cause (coordinator, phase 31; guess in the doc, NOT traced).** Rule: every `RES` binding's scope drop closes the resource AND frees its record (the reclaim step `emit_resource_block_reclaim`); a user `RESOURCE ... CLOSE BY` is a resource like `fs::File`.
+> Place (hypothesis): the bind-site cleanup registration in `src/codegen/engine/control/builder_control/bind_op.rs` and `src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_resource_block_reclaim` (`OwnedListDrop::Concrete { frees_record, .. }` answers false for a LINK leaf, so no reclaim slot).
+> Fix: confirm by the `--debug` arena report (50 `RES db = sql::open(..)` ends at `live_bytes 6400`, the `fs::open` twin at 0); then give the user-resource scope drop the same reclaim as the builtin one: the leaf's answer to "does it free its record" must come from what the close helper actually does, not from the leaf kind. Close still runs once per binding.
+> Deletes: nothing.
+
 Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED

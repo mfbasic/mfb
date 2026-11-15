@@ -1,5 +1,10 @@
 # bug-1963: closing a resource in an `IF` arm that then ends with `CONTINUE`/`EXIT` makes every later read of it in the loop body a false `TYPE_USE_AFTER_MOVE`
 
+> **Cause (coordinator, phase 31).** Rule: the use-after-move check follows control flow: an arm that ends in `CONTINUE`/`EXIT` does not fall into the code after `END IF`; its moves flow to the loop's next iteration head (CONTINUE) or past the loop (EXIT), not to the join (spec §14.9 states divergence as RETURN/FAIL/os::exit only: update it with the fix).
+> Place: `src/ir/verify/resources/mod.rs:check_resource_moves`, the `diverges` closure: `Return|Fail|ExitProgram || self.leaves_scanned_loop(op)`; `leaves_scanned_loop` is `false` outside a bug-852 back-edge scan, so an arm ending in `ExitLoop`/`ContinueLoop` counts as falling through and its close is unioned into what the code after `END IF` sees.
+> Fix: an arm whose path ends in `ExitLoop`/`ContinueLoop` of the loop being checked is divergent for the join; the moves it made are carried to where control actually goes (the loop head's back-edge scan / the loop exit), so a close in a `CONTINUE` arm is still seen at the next iteration's read of an OUTER resource (still an error) but not at the in-iteration read after the IF. Do not special-case the repro shape.
+> Deletes: the `false` answer of `leaves_scanned_loop` outside a scan, if the new rule makes it redundant.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1784: `io::input` under `term::on` writes its prompt — and the terminal echoes the typed line — straight to the terminal at the physical cursor, bypassing the surface, so the text lands at a stale position and survives `term::clear` and every later `term::sync`
 
+> **Cause (coordinator, phase 31).** Rule (the doc's Goal, and `mfb man io input`): under `term::on`, `io::input(prompt)` writes the prompt through the term surface at the term cursor and presents it before blocking; the typed echo must not survive the next `term::sync`.
+> Place: `src/codegen/builtins/io/gen_read_line_family.rs:lower_read_line_family`, the `with_prompt` branch (`prompt_loop`): it writes the prompt to fd 1 unconditionally; the TUI gate that routes `io::print`/`io::write` into `term_grid` is not consulted, and the cooked read then lets the driver echo into the alternate screen, with `src/codegen/term/grid/term_grid/present.rs`'s previous-frame baseline untouched.
+> Fix: when TUI mode is on, route the prompt through the same gate `io::print` uses (stamp at the term cursor, present), and after the read returns invalidate the presenter's baseline so the next `term::sync` re-emits every cell. Plain-console behaviour, the returned String and the timeout/EOF/encoding contracts are unchanged. Reuse the existing gate and invalidate hook; add neither a second write path nor a flag.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

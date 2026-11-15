@@ -1,5 +1,10 @@
 # bug-2101: each `thread::transfer` of a resource UNION leaves 128 bytes in the `thread_block` arena
 
+> **Cause (coordinator, phase 31; guess in the doc, NOT traced).** Rule: a `thread::transfer` leaves nothing behind in the queue (`thread_block`) arena: the sender's copy of what it queued is handed to the pending-free list the bare transfer uses once the receiver's `accept` has copied it out.
+> Place (hypothesis): `src/codegen/memory/arena/builder_arena_transfer/transfer.rs` (the transfer-copy dispatch for a resource UNION: the variant record 112 B + the 16 B union box) and `emit_thread_send_runtime_helper_call` in `builder_thread_cleanup.rs`.
+> Fix: confirm which of the two blocks (record or box) is never queued for the pending free (bug-1529's `rt_thread_transfer_tombstone_free` shows the sender-side arena; this one is the QUEUE arena); then queue it through the SAME pending-free mechanism the bare transfer uses. Measure the doc's table: the union column constant in N, main and worker stay 0.
+> Deletes: nothing.
+
 Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED

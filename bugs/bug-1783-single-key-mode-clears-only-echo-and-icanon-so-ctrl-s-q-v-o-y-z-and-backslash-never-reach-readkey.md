@@ -1,5 +1,10 @@
 # bug-1783: single-key mode clears only `ECHO` and `ICANON`, so Ctrl+S/Ctrl+Q/Ctrl+V/Ctrl+O are eaten by the line discipline, Ctrl+Z/Ctrl+Y suspend the program and Ctrl+\ kills it — none of them reaches `io::readKey` as the documented key, and Ctrl+S freezes a TUI
 
+> **Cause (coordinator, phase 31).** Rule: the key table in the spec is the contract for single-key mode (the doc: "the table is the contract and `c0_key` already implements it"): every key it lists reaches `io::readKey` as a key event; the documented Ctrl+C exception is preserved.
+> Place: `src/target/macos_aarch64/code.rs:emit_apply_raw_mode` and its Linux twin `src/target/linux_common/code.rs:emit_apply_raw_mode`: they clear only `ECHO` and `ICANON` in `c_lflag`; `ISIG`, `IEXTEN` and `IXON` stay as the shell had them, so INTR/QUIT/SUSP/DSUSP/LNEXT/DISCARD/START/STOP are interpreted by the driver. The routine is shared by `term::on` (`screen_mode.rs:emit_on`), the per-read toggle in `gen_read_key_family.rs`, and the echo-off cooked read in `gen_read_line_family.rs` (where the flags are correct to keep: do NOT change that one).
+> Fix: single-key mode also clears `ISIG`/`IEXTEN` (`c_lflag`) and `IXON` (`c_iflag`), keeping Ctrl+C as the documented exception (read the doc's table for how Ctrl+C is delivered), in the shared routine through a parameter or a separate entry so the cooked echo-off read is unchanged; all four targets that have a termios path. The doc's "if the owner prefers to keep Ctrl+Z" is settled by the table: Ctrl+Z is delivered as a key.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

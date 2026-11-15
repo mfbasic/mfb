@@ -1,5 +1,10 @@
 # bug-1803: in a spawned thread `app::getMode()` reports `Console` whatever the program's mode is, so every `canvas::` call there raises `ErrWrongMode`
 
+> **Cause (coordinator, phase 31).** Rule: the program's presentation mode (`app::getMode`) is program-wide; every thread reads the mode the program was started in (`ModeRequirement` gates read the calling thread's word).
+> Place: `src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper` zeroes the child arena-state block (mode slot = 0 = Console); only `src/codegen/engine/function/entry/mod.rs:lower_program_entry`'s `seed_presentation_mode_offset` seeds the program entry's block.
+> Fix: the thread start helper copies the parent's presentation-mode word into the child's block (one store at the one place the child block is created), so `app::getMode()` and every gate agree in a spawned thread; no per-gate change. `setMode` semantics in a thread stay what the spec says (read it first; if it says a thread cannot change mode, keep that).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

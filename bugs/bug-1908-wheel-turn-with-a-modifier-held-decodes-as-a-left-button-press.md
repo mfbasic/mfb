@@ -1,5 +1,10 @@
 # bug-1908: a wheel turn with Shift, Ctrl or Alt held is reported as a button press (`Down Left` / `Down Middle`), in `canvas::pollMouse` and `term::pollMouse`
 
+> **Cause (coordinator, phase 31).** Rule: an SGR mouse report's button code carries the wheel flag (bit 6, value 64) and the modifier bits (4 Shift, 8 Alt, 16 Ctrl) separately: the wheel/button decision is made on the code with the modifier bits masked off.
+> Place: `src/codegen/io/mouse/decode.rs:emit_parse_and_enqueue`, the "Kind and button" block: it compares the raw `b` with `SGR_WHEEL_UP` (64) / `SGR_WHEEL_DOWN` (65), so a wheel report with a modifier (68, 72, 80, ...) falls to the button path.
+> Fix: mask the modifier bits (and the motion bit if present) before the wheel compare, in that one decode step, and keep the modifiers in the event's modifier field as today; `canvas::pollMouse` and `term::pollMouse` share the decoder, so both are fixed together. Test with the byte sequences for wheel up/down with each modifier and combination.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
