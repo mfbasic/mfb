@@ -472,7 +472,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1526   | HIGH     | `MUT w = v` in a loop, where `v` is a String/collection/record bound by an inline `TRAP`, segfaults on the second iteration at `-O1`..`-O3`: placefwd forwards `LET v = $trap_valN` into the loop and `trap_analysis.rs:trap_delivery_moves` treats the one textual read as a last-use move |
 | [ ]  | 1682   | HIGH     | at the default `-O1`, two sibling `IF` blocks on a constant-true condition that each declare the same local fail the build with the unlocated internal error "NIR local 'x' is declared more than once" (`opt1::branches::simplify_body` never updates its name set) |
 | [ ]  | 1702   | HIGH     | through `IMPORT pkg AS alias`, a call omitting a defaulted parameter passes nothing in its slot (garbage for `= 10`, segfault for a String default) and a named argument is not routed by name (`call_args.rs:normalize_local_call_arguments` looks up the aliased spelling only) |
 | [ ]  | 1723   | HIGH     | last-use liveness `fixed_point` re-walks nested loops to convergence: compile time is exponential in nesting depth when each loop carries a `MUT` dead after it (depth 14: 6 s, depth 16: 27 s for ~1k instructions) |

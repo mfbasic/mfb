@@ -171,6 +171,14 @@ form, and so does an inline-trapped `thread::waitFor`.
 [[src/codegen/engine/function/function_lowering/trap_analysis.rs:unboxed_trap_result_candidates]]
 [[src/codegen/error/result/unboxed_trap.rs:unboxed_trap_shape]]
 
+The delivery slot `$trap_val` hands its block to the target (a move, the slot
+nulled) only when that delivery is the slot's last use: its only read in the
+function, executed at most once per binding of the slot. A read inside a loop
+the slot's bind is outside of — the shape `-O1` forwarding makes of
+`LET v = <x> TRAP … END TRAP` followed by a loop body's `MUT w = v` — copies, so
+every iteration gets its own value.
+[[src/codegen/engine/function/function_lowering/trap_analysis.rs:trap_delivery_moves]]
+
 A temporary that keeps the block form owns its `Result` block, whichever wrapper
 built it: a trapped fallible call, or a trapped raising expression or literal.
 The block is freed at the end of the temporary's scope, on the success path and on

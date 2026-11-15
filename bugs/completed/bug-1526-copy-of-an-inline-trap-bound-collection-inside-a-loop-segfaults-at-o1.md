@@ -5,13 +5,13 @@
 > Fix: a read inside a loop the store is outside of is not a last use: the delivery copies (the existing non-move path) instead of moving. Use the loop nesting the function analysis already has; do not special-case placefwd or -O levels. The same-scope bug-778 move keeps its saved allocation (doc non-goal).
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Memory-safety (use-after-move / double free; SIGSEGV in a program that is correct at -O0)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/control-flow/trap-bound-value-copied-in-loop-rt (the program below, built at `-O1`; golden: `1:1`, `2:1`, `3:1`, exit 0)
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/runtime/rt_inline_trap_success_alloc.rs:a_trap_bound_value_copied_inside_a_loop_is_copied_every_iteration (seven programs: the repro `List`, `String` in a `WHILE` (h8), `Map` in a `FOR EACH` (h3/t8), record (t6), the assignment form `b = a` (a6), the inner-loop copy (t5), the closure capture (t9); each at `-O0`..`-O3` under `--debug`, output equal to `-O0`, `live_bytes` 0 and `double_free_skips` 0)
 
 Found by: bug hunt 2026-11-11 (b5) — oracle fuzzer `/tmp/bughunt/oracle/gen2.py`, seed 323, minimized
 
@@ -197,3 +197,34 @@ iteration; `-O0` is unaffected.
 
 The assignment form also crashes: `b = v5` inside a loop, where `v5` is bound by an inline TRAP, segfaults at
 -O1 (move-fuzzer seed 1116, `/tmp/bughunt/hangs/mg/`). Same root cause.
+
+## Fix
+
+Measured cause: the Cause note holds (option (a), the load-bearing invariant). At HEAD
+(`/tmp/bs46-a-head-mfb`) every one of the seven shapes prints its first iteration and dies with
+SIGSEGV (rc -11) at `-O1`, `-O2` and `-O3` (the `String`/`WHILE` shape survives `-O3` only);
+all are correct at `-O0`. The `-O1` NIR shows `bind mutable w = local $trap_val1` inside the `for`
+body, as the doc says.
+
+`src/codegen/engine/function/function_lowering/trap_analysis.rs:trap_delivery_moves`: the
+census now also records, from the NIR's own loop structure, the loops enclosing the slot's
+`Bind` and the loops enclosing each store-read of it, and qualifies a slot only when its one
+store-read sits in exactly the bind's loops. A read in a loop the bind is outside of runs once
+per iteration and is not a last use, so the delivery takes the existing copy path. No
+optimizer row or `-O` level is named; a same-scope delivery (the bug-778 shape) still moves.
+placefwd's gate (option (b)) is not needed after (a): every shape is correct at every level.
+
+RED (HEAD via `MFB_TEST_EXE`): the test fails `list -O1 failed (ExitStatus(unix_wait_status(11)))`.
+GREEN with the fix (all seven shapes, four levels, balanced arenas).
+
+Audit of `is_inline_trap_delivery_slot` consumers: `trap_delivery_moves` (fixed here) and the
+bind-time default skip in `bind_op.rs` (no read count; unaffected).
+
+Spec: `mfb spec memory heap-values` (the delivery move is a last-use move).
+
+Goldens expected to move: any native dump (`.nir` unaffected; `.ncode`/`.mir`/byte-identity
+`.ncodesum`) of a function whose `$trap_valN`/`$trap_errN` delivery read sits in a loop the slot's
+bind is outside of, at the default `-O1`: the delivery gains the copy (`copy_flat_block` /
+string copy) and loses the slot-nulling store. A program that ran such a loop more than once
+crashed, so a golden can carry it only if the loop runs once or not at all (doc case m8) or the
+fixture is compile-only. None identified (not swept: a guess).
