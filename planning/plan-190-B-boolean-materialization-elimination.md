@@ -703,6 +703,13 @@ Commit: —
    (`tests/runtime/rt_global_init_order_fold.rs`, unformatted at `20cc72878e`); formatted in
    `8a9d977290`.
 
+11. **§2.3 property 7's file-size room was off by two.** `grep -cvE` counted
+   `tests/runtime/rt_codegen_forms.rs` at 999 after the new `#[path]` module, but the
+   budget's own counter put it at 1001 (`cargo test --release --test file_size_budget` →
+   `NEW test 1001 > 1000 tests/runtime/rt_codegen_forms.rs`). The plan-188-D test
+   `identical_code_folding` moved, unchanged, to `rt_codegen_forms/identical_code_folding.rs`
+   (its siblings' pattern); budget banner gone, `rt_codegen_forms` 34 passed.
+
 ## Summary
 
 The opportunity is not where the row's text points: same-block `cset; cbnz` is already
