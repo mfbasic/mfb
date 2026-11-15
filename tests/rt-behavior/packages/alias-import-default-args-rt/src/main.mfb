@@ -1,0 +1,20 @@
+IMPORT io
+IMPORT defs
+IMPORT defs AS d
+
+' bug-1702: each line is `plain alias`; the two forms must agree.
+FUNC main() AS Integer
+  io::print("exported " & toString(defs::dExported()) & " " & toString(d::dExported()))
+  io::print("hidden " & toString(defs::dHidden()) & " " & toString(d::dHidden()))
+  io::print("string " & defs::dString() & " " & d::dString())
+  io::print("callHidden " & toString(defs::dCallHidden()) & " " & toString(d::dCallHidden()))
+  io::print("callExported " & toString(defs::dCallExported()) & " " & toString(d::dCallExported()))
+  io::print("expr " & toString(defs::dExpr()) & " " & toString(d::dExpr()))
+  io::print("lit " & toString(defs::dLit()) & " " & toString(d::dLit()))
+  io::print("second " & toString(defs::second(1)) & " " & toString(d::second(1)))
+  io::print("third " & defs::third(1) & " " & d::third(1))
+  io::print("named " & defs::third(1, c := "q") & " " & d::third(1, c := "q"))
+  io::print("named all " & defs::third(c := "w", a := 2) & " " & d::third(c := "w", a := 2))
+  io::print("written " & toString(d::dLit(9)) & " " & d::third(1, 2, "r"))
+  RETURN 0
+END FUNC

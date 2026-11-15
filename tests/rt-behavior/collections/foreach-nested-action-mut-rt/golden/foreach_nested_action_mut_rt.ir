@@ -1,0 +1,213 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "foreach_nested_action_mut_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "main",
+    "line": 9,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 10, "mutable": true, "name": "m", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "5" } },
+    { "op": "eval", "line": 11, "value": { "kind": "call", "type": "Nothing", "target": "collections.forEach", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }] }, { "kind": "closure", "name": "$lambda0", "type": "FUNC(Integer) AS Nothing", "captures": [{ "kind": "localRef", "name": "m", "type": "Integer" }] }] } },
+    { "op": "eval", "line": 12, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "nested " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "m" }] } }] } },
+    { "op": "bind", "line": 14, "mutable": true, "name": "k", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "eval", "line": 15, "value": { "kind": "call", "type": "Nothing", "target": "collections.forEach", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }] }, { "kind": "closure", "name": "$lambda2", "type": "FUNC(Integer) AS Nothing", "captures": [{ "kind": "localRef", "name": "k", "type": "Integer" }] }] } },
+    { "op": "eval", "line": 16, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "direct " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "k" }] } }] } },
+    { "op": "bind", "line": 18, "mutable": false, "name": "base", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "7" } },
+    { "op": "bind", "line": 19, "mutable": true, "name": "fs", "type": "List OF FUNC() AS Integer", "value": { "kind": "list", "type": "List OF FUNC() AS Integer", "values": [] } },
+    { "op": "eval", "line": 20, "value": { "kind": "call", "type": "Nothing", "target": "collections.forEach", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }] }, { "kind": "closure", "name": "$lambda3", "type": "FUNC(Integer) AS Nothing", "captures": [{ "kind": "localRef", "name": "fs", "type": "List OF FUNC() AS Integer" }, { "kind": "local", "name": "base" }] }] } },
+    {
+      "op": "forEach",
+      "line": 21,
+      "name": "f",
+      "type": "FUNC() AS Integer",
+      "iterable": { "kind": "local", "name": "fs" },
+      "body": [
+      { "op": "eval", "line": 22, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "let " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "f", "args": [] }] } }] } }
+      ]
+    },
+    { "op": "bind", "line": 25, "mutable": true, "name": "acc", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "eval", "line": 26, "value": { "kind": "call", "type": "Nothing", "target": "collections.forEach", "args": [{ "kind": "local", "name": "acc" }, { "kind": "closure", "name": "$lambda5", "type": "FUNC(Integer) AS Nothing", "captures": [{ "kind": "localRef", "name": "acc", "type": "List OF Integer" }] }] } },
+    { "op": "eval", "line": 27, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "acc " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "acc" }] }] } }] } }
+    ]
+  },
+  {
+    "name": "$lambda1",
+    "line": 11,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "y", "line": 11, "type": "Integer", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 11, "mutable": true, "name": "m", "type": "Integer", "value": { "kind": "capture", "index": 0, "type": "Integer", "byRef": true } },
+    { "op": "assign", "line": 11, "name": "m", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "m" }, "right": { "kind": "local", "name": "y" } } },
+    { "op": "return", "line": 11, "value": null }
+    ]
+  },
+  {
+    "name": "$lambda0",
+    "line": 11,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 11, "type": "Integer", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 11, "mutable": true, "name": "m", "type": "Integer", "value": { "kind": "capture", "index": 0, "type": "Integer", "byRef": true } },
+    { "op": "return", "line": 11, "value": { "kind": "call", "type": "Nothing", "target": "collections.forEach", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "local", "name": "x" }, { "kind": "const", "type": "Integer", "value": "10" }] }, { "kind": "closure", "name": "$lambda1", "type": "FUNC(Integer) AS Nothing", "captures": [{ "kind": "localRef", "name": "m", "type": "Integer" }] }] } }
+    ]
+  },
+  {
+    "name": "$lambda2",
+    "line": 15,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 15, "type": "Integer", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 15, "mutable": true, "name": "k", "type": "Integer", "value": { "kind": "capture", "index": 0, "type": "Integer", "byRef": true } },
+    { "op": "assign", "line": 15, "name": "k", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "k" }, "right": { "kind": "local", "name": "x" } } },
+    { "op": "return", "line": 15, "value": null }
+    ]
+  },
+  {
+    "name": "$lambda4",
+    "line": 20,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 20, "mutable": false, "name": "base", "type": "Integer", "value": { "kind": "capture", "index": 0, "type": "Integer" } },
+    { "op": "bind", "line": 20, "mutable": false, "name": "x", "type": "Integer", "value": { "kind": "capture", "index": 1, "type": "Integer" } },
+    { "op": "return", "line": 20, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "base" }, "right": { "kind": "local", "name": "x" } } }
+    ]
+  },
+  {
+    "name": "$lambda3",
+    "line": 20,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 20, "type": "Integer", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 20, "mutable": true, "name": "fs", "type": "List OF FUNC() AS Integer", "value": { "kind": "capture", "index": 0, "type": "List OF FUNC() AS Integer", "byRef": true } },
+    { "op": "bind", "line": 20, "mutable": false, "name": "base", "type": "Integer", "value": { "kind": "capture", "index": 1, "type": "Integer" } },
+    { "op": "assign", "line": 20, "name": "fs", "value": { "kind": "call", "type": "List OF FUNC() AS Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "fs" }, { "kind": "closure", "name": "$lambda4", "type": "FUNC() AS Integer", "captures": [{ "kind": "local", "name": "base" }, { "kind": "local", "name": "x" }] }] } },
+    { "op": "return", "line": 20, "value": null }
+    ]
+  },
+  {
+    "name": "$lambda6",
+    "line": 26,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "w", "line": 26, "type": "Integer", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 26, "mutable": true, "name": "acc", "type": "List OF Integer", "value": { "kind": "capture", "index": 0, "type": "List OF Integer", "byRef": true } },
+    { "op": "bind", "line": 26, "mutable": false, "name": "v", "type": "Integer", "value": { "kind": "capture", "index": 1, "type": "Integer" } },
+    { "op": "assign", "line": 26, "name": "acc", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "acc" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "v" }, "right": { "kind": "const", "type": "Integer", "value": "10" } }, "right": { "kind": "local", "name": "w" } }] } },
+    { "op": "return", "line": 26, "value": null }
+    ]
+  },
+  {
+    "name": "$lambda5",
+    "line": 26,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "v", "line": 26, "type": "Integer", "default": null }
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 26, "mutable": true, "name": "acc", "type": "List OF Integer", "value": { "kind": "capture", "index": 0, "type": "List OF Integer", "byRef": true } },
+    { "op": "return", "line": 26, "value": { "kind": "call", "type": "Nothing", "target": "collections.forEach", "args": [{ "kind": "local", "name": "acc" }, { "kind": "closure", "name": "$lambda6", "type": "FUNC(Integer) AS Nothing", "captures": [{ "kind": "localRef", "name": "acc", "type": "List OF Integer" }, { "kind": "local", "name": "v" }] }] } }
+    ]
+  }
+  ]
+}

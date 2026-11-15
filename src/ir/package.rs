@@ -1,6 +1,7 @@
 use super::*;
 use crate::intern::Symbol;
 use crate::internal_name;
+use crate::ir::resource_escape::ResOwner;
 use crate::types::ParameterType;
 
 /// Namespace a decoded package's own functions and globals by its deterministic
@@ -53,6 +54,24 @@ pub fn prefix_package_symbols(
         }
         target => qualify_owned_target(target, &own_fns, &own_globals, &prefix),
     });
+    // bug-1844: a function's ownership table names the collection a resource
+    // floats to (`ResOwner::Float("cache")`). When that collection is one of the
+    // package's globals it is the same reference as a body's `Global("cache")`,
+    // so it takes the same name: codegen resolves the float target against the
+    // merged module's globals by this name, and left bare it found no
+    // `<id>.<package>.cache` and fell to the local owned-list path.
+    for function in &mut pir.functions {
+        for owner in function.resource_owners.values_mut() {
+            let (ResOwner::Float(name) | ResOwner::FloatBlocked(name)) = owner else {
+                continue;
+            };
+            if let Some(linked) = links.bindings.get(name.as_str()) {
+                *name = linked.clone();
+            } else if own_globals.contains(name.as_str()) {
+                qualify_target(name, &prefix);
+            }
+        }
+    }
     for function in &mut pir.functions {
         function.name = links
             .functions

@@ -205,8 +205,9 @@ fn a_global_read_is_never_invariant() {
         type_: ParameterType::Integer,
     };
     assert!(value_reads(&global).is_empty());
-    assert!(!invariant(&global, &Default::default()));
-    assert!(invariant(&local("n"), &Default::default()));
+    let types = Default::default();
+    assert!(!invariant(&global, &Default::default(), &types));
+    assert!(invariant(&local("n"), &Default::default(), &types));
 }
 
 /// An `EXIT FOR` inside a handler body still binds to a newly introduced

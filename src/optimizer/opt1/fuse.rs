@@ -38,6 +38,7 @@ use std::collections::HashMap;
 
 use crate::target::shared::nir::{NirModule, NirOp, NirValue};
 
+use super::plans::locals::LocalTypes;
 use super::plans::loops::{
     leaf_names, locals_survive_a_raise, pure_statement, same_stable_leaf, statement_reads,
     statement_writes,
@@ -61,7 +62,8 @@ pub(crate) fn fuse(module: &mut NirModule) {
         // variable-locality checks read it); chains converge over rounds.
         loop {
             let census = NameUses::census(&function.body);
-            if !fuse_once(&mut function.body, &census, &mut fused) {
+            let types = LocalTypes::of(function);
+            if !fuse_once(&mut function.body, &census, &types, &mut fused) {
                 break;
             }
         }
@@ -71,22 +73,25 @@ pub(crate) fn fuse(module: &mut NirModule) {
 
 /// One fusion attempt anywhere in `ops` (deepest-first). Returns true when a
 /// pair fused; the caller re-censuses and retries.
-fn fuse_once(ops: &mut Vec<NirOp>, census: &NameUses, fused: &mut u64) -> bool {
+fn fuse_once(ops: &mut Vec<NirOp>, census: &NameUses, types: &LocalTypes, fused: &mut u64) -> bool {
     for op in ops.iter_mut() {
         let fused_in_child = match op {
             NirOp::If {
                 then_body,
                 else_body,
                 ..
-            } => fuse_once(then_body, census, fused) || fuse_once(else_body, census, fused),
+            } => {
+                fuse_once(then_body, census, types, fused)
+                    || fuse_once(else_body, census, types, fused)
+            }
             NirOp::Match { cases, .. } => cases
                 .iter_mut()
-                .any(|case| fuse_once(&mut case.body, census, fused)),
+                .any(|case| fuse_once(&mut case.body, census, types, fused)),
             NirOp::While { body, .. }
             | NirOp::For { body, .. }
             | NirOp::DoUntil { body, .. }
             | NirOp::ForEach { body, .. }
-            | NirOp::Trap { body, .. } => fuse_once(body, census, fused),
+            | NirOp::Trap { body, .. } => fuse_once(body, census, types, fused),
             _ => false,
         };
         if fused_in_child {
@@ -111,7 +116,7 @@ fn fuse_once(ops: &mut Vec<NirOp>, census: &NameUses, fused: &mut u64) -> bool {
         // The run of movable pure binds after the first loop.
         let mut gap_end = index + 1;
         while gap_end < ops.len()
-            && movable_past_loop(&ops[gap_end], &ops[index])
+            && movable_past_loop(&ops[gap_end], &ops[index], types)
             && !matches!(ops[gap_end], NirOp::For { .. })
         {
             gap_end += 1;
@@ -120,7 +125,8 @@ fn fuse_once(ops: &mut Vec<NirOp>, census: &NameUses, fused: &mut u64) -> bool {
         for op in &ops[index + 1..gap_end] {
             update_env(&mut gap_env, op);
         }
-        if gap_end < ops.len() && fusible(&ops[index], &ops[gap_end], &env, &gap_env, census) {
+        if gap_end < ops.len() && fusible(&ops[index], &ops[gap_end], &env, &gap_env, census, types)
+        {
             let NirOp::For {
                 name: second_var,
                 type_: second_type,
@@ -204,7 +210,7 @@ fn update_env(env: &mut HashMap<String, NirValue>, op: &NirOp) {
 /// A pure bind that can slide leftward past `first` (a FOR loop): it reads
 /// nothing the loop writes (body writes or the loop variable) and its own
 /// name is not read by the loop.
-fn movable_past_loop(op: &NirOp, first: &NirOp) -> bool {
+fn movable_past_loop(op: &NirOp, first: &NirOp, types: &LocalTypes) -> bool {
     let NirOp::For {
         name: var,
         body: first_body,
@@ -213,7 +219,7 @@ fn movable_past_loop(op: &NirOp, first: &NirOp) -> bool {
     else {
         return false;
     };
-    if !pure_statement(op) || !matches!(op, NirOp::Bind { .. }) {
+    if !pure_statement(op, types) || !matches!(op, NirOp::Bind { .. }) {
         return false;
     }
     let NirOp::Bind { name, value, .. } = op else {
@@ -244,6 +250,7 @@ fn fusible(
     env_a: &HashMap<String, NirValue>,
     env_b: &HashMap<String, NirValue>,
     census: &NameUses,
+    types: &LocalTypes,
 ) -> bool {
     let (
         NirOp::For {
@@ -289,7 +296,9 @@ fn fusible(
     if !bounds_equal(sa, sb) || !bounds_equal(ea, eb) || !bounds_equal(pa, pb) {
         return false;
     }
-    if !ba.iter().all(pure_statement) || !bb.iter().all(pure_statement) {
+    if !ba.iter().all(|op| pure_statement(op, types))
+        || !bb.iter().all(|op| pure_statement(op, types))
+    {
         return false;
     }
     // Iteration-mirror binds: lowering gives each loop a fresh iteration temp
@@ -357,12 +366,17 @@ mod tests {
     use std::collections::HashMap;
 
     fn run(body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
+        run_with(&[], body, level)
+    }
+
+    /// [`run`] over a function whose `Integer` parameters are `params`.
+    fn run_with(params: &[&str], body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
         let function = NirFunction {
             name: "f".to_string(),
             visibility: "private".to_string(),
             kind: "function".to_string(),
             isolated: false,
-            params: vec![],
+            params: integer_params(params),
             returns: ParameterType::Integer,
             body,
             file: "main.mfb".to_string(),
@@ -396,7 +410,8 @@ mod tests {
     /// into one.
     #[test]
     fn disjoint_pure_loops_fuse_in_chains() {
-        let body = run(
+        let body = run_with(
+            &["p", "q"],
             vec![
                 for_loop(vec![assign(
                     "a",

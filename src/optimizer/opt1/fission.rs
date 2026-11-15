@@ -18,6 +18,7 @@
 
 use crate::target::shared::nir::{NirModule, NirOp, NirValue};
 
+use super::plans::locals::LocalTypes;
 use super::plans::loops::{
     freshened_clone, leaf_names, locals_survive_a_raise, pure_statement, stable_leaf,
     statement_reads, statement_writes,
@@ -36,13 +37,20 @@ pub(crate) fn split(module: &mut NirModule) {
             continue;
         }
         let census = NameUses::census(&function.body);
+        let types = LocalTypes::of(function);
         let mut salt = 0;
-        split_in_body(&mut function.body, &census, &mut salt, &mut splits);
+        split_in_body(&mut function.body, &census, &types, &mut salt, &mut splits);
     }
     crate::optimizer::stats::count_loops_split(splits);
 }
 
-fn split_in_body(ops: &mut Vec<NirOp>, census: &NameUses, salt: &mut u64, splits: &mut u64) {
+fn split_in_body(
+    ops: &mut Vec<NirOp>,
+    census: &NameUses,
+    types: &LocalTypes,
+    salt: &mut u64,
+    splits: &mut u64,
+) {
     for op in ops.iter_mut() {
         match op {
             NirOp::If {
@@ -50,19 +58,19 @@ fn split_in_body(ops: &mut Vec<NirOp>, census: &NameUses, salt: &mut u64, splits
                 else_body,
                 ..
             } => {
-                split_in_body(then_body, census, salt, splits);
-                split_in_body(else_body, census, salt, splits);
+                split_in_body(then_body, census, types, salt, splits);
+                split_in_body(else_body, census, types, salt, splits);
             }
             NirOp::Match { cases, .. } => {
                 for case in cases {
-                    split_in_body(&mut case.body, census, salt, splits);
+                    split_in_body(&mut case.body, census, types, salt, splits);
                 }
             }
             NirOp::While { body, .. }
             | NirOp::For { body, .. }
             | NirOp::DoUntil { body, .. }
             | NirOp::ForEach { body, .. }
-            | NirOp::Trap { body, .. } => split_in_body(body, census, salt, splits),
+            | NirOp::Trap { body, .. } => split_in_body(body, census, types, salt, splits),
             _ => {}
         }
     }
@@ -81,7 +89,7 @@ fn split_in_body(ops: &mut Vec<NirOp>, census: &NameUses, salt: &mut u64, splits
             index += 1;
             continue;
         };
-        let Some((point, carried)) = split_point(name, start, end, step, body) else {
+        let Some((point, carried)) = split_point(name, start, end, step, body, types) else {
             index += 1;
             continue;
         };
@@ -118,11 +126,12 @@ fn split_point(
     end: &NirValue,
     step: &NirValue,
     body: &[NirOp],
+    types: &LocalTypes,
 ) -> Option<(usize, Vec<NirOp>)> {
     if !stable_leaf(start) || !stable_leaf(end) || !stable_leaf(step) {
         return None;
     }
-    if !body.iter().all(pure_statement) {
+    if !body.iter().all(|op| pure_statement(op, types)) {
         return None;
     }
     let mirror = super::fuse::mirror_binds(body, var);

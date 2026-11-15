@@ -1,0 +1,12 @@
+exported 10 10
+hidden 20 20
+string lbl lbl
+callHidden 77 77
+callExported 88 88
+expr 21 21
+lit 5 5
+second 105 105
+third 1/5/z 1/5/z
+named 1/5/q 1/5/q
+named all 2/5/w 2/5/w
+written 9 1/2/r

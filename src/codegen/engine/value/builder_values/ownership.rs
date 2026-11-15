@@ -924,7 +924,7 @@ impl CodeBuilder<'_> {
     /// `lower_value_owned` applied to produce that value, so the environment owns
     /// exactly the blocks that call handed it: a by-value `String`, flat
     /// composite or graph-owning value (a recursive value, a function value, a
-    /// composite holding one). A by-ref capture holds the address of another
+    /// composite holding one), or a `MapEntry` (bug-1567). A by-ref capture holds the address of another
     /// binding's slot, and a scalar, resource or thread handle owns no block, so
     /// their words are copied verbatim and never freed.
     pub(crate) fn closure_env_word(
@@ -941,11 +941,24 @@ impl CodeBuilder<'_> {
         if self.resource_union_cleanup(type_).is_some() {
             return ClosureEnvWord::ResourceUnionBox;
         }
-        if self.is_freeable_flat_value(type_) || self.owns_graph(type_) {
+        // bug-1567: a `MapEntry` is a `{key, value}` aggregate whose words carry
+        // their own types' ownership; the environment owns a copy of it
+        // (`copy_map_entry_to_current_arena`) and frees it (`emit_map_entry_drop`).
+        if matches!(type_, ParameterType::MapEntryOf(..))
+            || self.is_freeable_flat_value(type_)
+            || self.owns_graph(type_)
+        {
             ClosureEnvWord::Owned(type_.clone())
         } else {
             ClosureEnvWord::Plain
         }
+    }
+
+    /// bug-1567: whether a `MapEntry`'s key or value word of `type_` owns a block
+    /// an owning copy of the entry copies and its drop frees — the class every
+    /// other owned value is in.
+    pub(crate) fn map_entry_word_is_owned(&self, type_: &ParameterType) -> bool {
+        self.is_freeable_flat_value(type_) || self.owns_graph(type_)
     }
 
     /// bug-781: note the environment layout of a `LAMBDA` this function creates,

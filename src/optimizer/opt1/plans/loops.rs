@@ -11,6 +11,7 @@ use crate::target::shared::nir::visit::{walk_op, walk_value, NirVisitor};
 use crate::target::shared::nir::{NirMatchPattern, NirOp, NirValue};
 
 use super::super::dce::{pure_non_trapping, scalar_type};
+use super::locals::LocalTypes;
 
 /// Every name a statement list can (re)define anywhere within it: `Bind` and
 /// `Assign` targets, `STATE` assigns, loop variables, `TRAP` bindings — and
@@ -125,8 +126,8 @@ pub(crate) fn value_reads(value: &NirValue) -> HashSet<String> {
 /// unobservable), reading no name the body can redefine, and reading no
 /// global (a call or `StoreGlobal` inside the body could change one between
 /// iterations; rather than model that, globals are simply not invariant).
-pub(crate) fn invariant(value: &NirValue, defined: &HashSet<String>) -> bool {
-    if !pure_non_trapping(value) {
+pub(crate) fn invariant(value: &NirValue, defined: &HashSet<String>, types: &LocalTypes) -> bool {
+    if !pure_non_trapping(value, types) {
         return false;
     }
     let mut reads = Reads::default();
@@ -192,13 +193,16 @@ pub(crate) fn op_count(ops: &[NirOp]) -> usize {
 /// resource machinery, no possible trap — so, combined with the callers'
 /// read/write disjointness checks, reordering across the other body's
 /// iterations is unobservable.
-pub(crate) fn pure_statement(op: &NirOp) -> bool {
+pub(crate) fn pure_statement(op: &NirOp, types: &LocalTypes) -> bool {
     match op {
         NirOp::Bind { type_, value, .. } => {
-            scalar_type(type_) && value.as_ref().is_none_or(pure_non_trapping)
+            scalar_type(type_)
+                && value
+                    .as_ref()
+                    .is_none_or(|value| pure_non_trapping(value, types))
         }
-        NirOp::Assign { value, .. } => pure_non_trapping(value),
-        NirOp::Eval { value } => pure_non_trapping(value),
+        NirOp::Assign { value, .. } => pure_non_trapping(value, types),
+        NirOp::Eval { value } => pure_non_trapping(value, types),
         _ => false,
     }
 }
@@ -293,10 +297,8 @@ pub(crate) fn stable_leaf(value: &NirValue) -> bool {
 }
 
 /// The names a statement list declares **at its own scope level** (top-level
-/// `Bind`s only — nested scopes keep their declarations). Splicing one scope's
-/// statements into another (branch folding's arm splice, unswitching's arm
-/// specialization) must keep these disjoint, or the flattened scope declares
-/// a name twice and NIR validation rejects the function.
+/// `Bind`s only — nested scopes keep their declarations): the names an arm
+/// moves into its parent when it is spliced there ([`arm_splice_collides`]).
 pub(crate) fn scope_bind_names(ops: &[NirOp]) -> HashSet<String> {
     ops.iter()
         .filter_map(|op| match op {
@@ -304,6 +306,27 @@ pub(crate) fn scope_bind_names(ops: &[NirOp]) -> HashSet<String> {
             _ => None,
         })
         .collect()
+}
+
+/// The one splice guard for every row that flattens an `IF` arm into the body
+/// around it (branch folding's arm splice, unswitching's arm specialization):
+/// whether splicing `arm` between `before` and `after` would make the receiving
+/// body declare one name twice, which NIR validation rejects
+/// (`validate::body::validate_ops`). Once spliced, the arm's own-level `Bind`s
+/// stay live at the receiving level until that body ends, so they must not meet
+/// a name `before` already declares at that level — `before` is the body as it
+/// stands, arms spliced a moment earlier included, so the set grows with each
+/// splice — nor a name `after` declares at ANY depth: a later nested `LET`,
+/// loop variable or `TRAP` binding would re-bind a name that is now live
+/// (bug-1682 is the same arm twice, bug-1861 a later `IF`/`WHILE` block). A
+/// declaration nested inside `before` is already out of scope by the arm.
+pub(crate) fn arm_splice_collides(arm: &[NirOp], before: &[NirOp], after: &[NirOp]) -> bool {
+    let arm_names = scope_bind_names(arm);
+    if arm_names.is_empty() {
+        return false;
+    }
+    !arm_names.is_disjoint(&scope_bind_names(before))
+        || !arm_names.is_disjoint(&declared_names(after))
 }
 
 /// Every name a statement list *declares* at any depth: `Bind`s plus

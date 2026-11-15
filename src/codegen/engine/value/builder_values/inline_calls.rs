@@ -5,6 +5,24 @@
 use super::*;
 
 impl CodeBuilder<'_> {
+    /// Deliver an inline `TRAP`'s lowered success value into the integer result
+    /// register by its register class (plan-01 float-dnative; bug-1584): a
+    /// `d`-native `Float` (`math::sqrt`'s plan-39 B2 result, a lifted `Float`
+    /// operator) moves its bit pattern across with `fmov x, d`, every other value
+    /// with a GP `mov` — the distinction `store_value_at` draws when spilling one.
+    /// The one delivery every raw-capture success path (`Checked`, conversion,
+    /// fallible and infallible member) and an ABI helper body's result take.
+    pub(crate) fn move_ok_value_to_result_register(&mut self, success: &ValueResult) {
+        if Self::float_is_dnative(success) {
+            self.emit(abi::float_move_x_from_d(
+                RESULT_VALUE_REGISTER,
+                &success.location,
+            ));
+        } else {
+            self.emit(abi::move_register(RESULT_VALUE_REGISTER, &success.location));
+        }
+    }
+
     /// Lower a `Checked` node (bug-471): run `value`'s ordinary lowering under a
     /// `raw_result_capture` so every domain error it raises joins the capture
     /// point instead of the function's error exit, then tag the success
@@ -53,18 +71,8 @@ impl CodeBuilder<'_> {
         });
         self.raw_result_capture = previous;
         let success = lowered?;
-        // Success fall-through: tag the produced value as the `Ok` result. A
-        // `d`-native `Float` still lives in its FP register (plan-01), so its bit
-        // pattern is moved across rather than pushed through a GP `mov` — the
-        // same distinction `store_value_at` draws when spilling one.
-        if Self::float_is_dnative(&success) {
-            self.emit(abi::float_move_x_from_d(
-                RESULT_VALUE_REGISTER,
-                &success.location,
-            ));
-        } else {
-            self.emit(abi::move_register(RESULT_VALUE_REGISTER, &success.location));
-        }
+        // Success fall-through: tag the produced value as the `Ok` result.
+        self.move_ok_value_to_result_register(&success);
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
@@ -127,7 +135,7 @@ impl CodeBuilder<'_> {
         self.raw_result_capture = previous;
         let success = lowered?;
         // Success fall-through: tag the converted value as the `Ok` result.
-        self.emit(abi::move_register(RESULT_VALUE_REGISTER, &success.location));
+        self.move_ok_value_to_result_register(&success);
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
@@ -386,7 +394,7 @@ impl CodeBuilder<'_> {
         if success.location == "void" {
             self.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Integer", "0"));
         } else {
-            self.emit(abi::move_register(RESULT_VALUE_REGISTER, &success.location));
+            self.move_ok_value_to_result_register(&success);
         }
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
@@ -429,7 +437,7 @@ impl CodeBuilder<'_> {
         // registration is unconditionally on the taken path.
         self.register_raw_member_result_temp(target, args, &success);
         let success_type = success.type_.clone();
-        self.emit(abi::move_register(RESULT_VALUE_REGISTER, &success.location));
+        self.move_ok_value_to_result_register(&success);
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",

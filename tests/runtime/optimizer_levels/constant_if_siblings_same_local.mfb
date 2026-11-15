@@ -1,0 +1,21 @@
+IMPORT io
+LET verbose AS Boolean = TRUE
+FUNC main() AS Nothing
+  IF verbose THEN
+    LET msg AS String = "starting"
+    io::print(msg)
+  END IF
+  io::print("work")
+  IF verbose THEN
+    LET msg AS String = "done"
+    io::print(msg)
+  END IF
+  IF TRUE THEN
+    LET k AS Integer = 1
+    io::print(toString(k))
+  END IF
+  IF TRUE THEN
+    LET k AS String = "two"
+    io::print(k)
+  END IF
+END FUNC

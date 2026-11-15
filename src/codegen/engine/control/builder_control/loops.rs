@@ -431,12 +431,7 @@ impl CodeBuilder<'_> {
         }
         self.loop_stack.pop();
         self.emit(abi::label(&continue_label));
-        let increment_node = NirValue::Binary {
-            op: BinaryOp::Add,
-            left: Box::new(iter),
-            right: Box::new(step.clone()),
-            loc,
-        };
+        let increment_node = NirOp::for_increment(iter, step, loc);
         let increment = self.lower_value(&increment_node)?;
         // Observation boundary: the incremented `Float` counter is written back
         // to its named slot, so a non-finite step must trap (plan-17).

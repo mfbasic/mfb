@@ -43,6 +43,70 @@ pub(crate) fn abi_ctype_valid_as_return(ctype: &ParameterType) -> bool {
     !matches!(ctype.c_abi(), None | Some(CAbiType::Str))
 }
 
+/// Which side of a native call a C value of an ABI ctype is on, for
+/// [`c_abi_pairing`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum CValueSide {
+    /// A wrapper parameter marshaled into an input slot or a `BIND IN` field.
+    Argument,
+    /// What the call produced — the ABI return or an `OUT` slot — named by
+    /// `RETURN` and marshaled into the wrapper's result.
+    Produced,
+    /// An input slot's value read back by a `RETURN` expression.
+    Read,
+}
+
+/// The MFBASIC type a C value of `ctype` pairs with (bug-1590).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum CPairing {
+    /// Exactly this MFBASIC type.
+    Type(ParameterType),
+    /// A declared native `RESOURCE`: a `CPtr` handle's only MFBASIC face.
+    NativeResource,
+    /// A declared native `RESOURCE` the call produced, or the `String` copied out
+    /// of a returned `char *`.
+    NativeResourceOrString,
+    /// No MFBASIC value: a `CString` is the call's own copy of a `String`, and a
+    /// `CPtr` argument is a handle no source value may hold.
+    Unrepresentable,
+    /// Paired by its own rules: `CBuffer` with `List OF Byte` by
+    /// [`check_buffer_slots`] rules 7 and 8, `CVoid` by the ABI-position rules.
+    OwnRules,
+}
+
+/// The single ctype -> MFBASIC-type table a `LINK` wrapper's parameter and
+/// result types are checked against (`mfb spec language native-libraries`, the
+/// ABI type table). The thunk marshals by ctype only, so a wrapper type this
+/// table does not pair moves the raw word across and reinterprets it — an
+/// `Integer` dereferenced as a `CPtr`, a `CInt32` read as a `String` header, an
+/// `Integer`'s bits passed as a `double`. A mismatch is a binding bug, never a
+/// run-time conversion.
+pub(crate) fn c_abi_pairing(ctype: CAbiType, side: CValueSide) -> CPairing {
+    match ctype {
+        CAbiType::Int8
+        | CAbiType::Int16
+        | CAbiType::Int32
+        | CAbiType::Int64
+        | CAbiType::UInt8
+        | CAbiType::UInt16
+        | CAbiType::UInt32
+        | CAbiType::UInt64 => CPairing::Type(ParameterType::Integer),
+        CAbiType::Byte => CPairing::Type(ParameterType::Byte),
+        CAbiType::Bool => CPairing::Type(ParameterType::Boolean),
+        CAbiType::Float | CAbiType::Double => CPairing::Type(ParameterType::Float),
+        CAbiType::Str => match side {
+            CValueSide::Argument => CPairing::Type(ParameterType::String),
+            CValueSide::Produced | CValueSide::Read => CPairing::Unrepresentable,
+        },
+        CAbiType::Ptr => match side {
+            CValueSide::Argument => CPairing::NativeResource,
+            CValueSide::Produced => CPairing::NativeResourceOrString,
+            CValueSide::Read => CPairing::Unrepresentable,
+        },
+        CAbiType::Buffer | CAbiType::Void => CPairing::OwnRules,
+    }
+}
+
 /// The largest total size a `CSTRUCT` may lay out to, in bytes (plan-50-B).
 ///
 /// The struct buffer lives in the marshaling thunk's stack frame, so an unbounded
@@ -514,7 +578,7 @@ pub(crate) const BYTE_LIST_TYPE: &str = "List OF Byte";
 
 /// Whether `type_` is the `List OF Byte` a `CBuffer` slot surfaces —
 /// [`BYTE_LIST_TYPE`] as a structure rather than a spelling (plan-111-B).
-fn is_byte_list(type_: &ParameterType) -> bool {
+pub(crate) fn is_byte_list(type_: &ParameterType) -> bool {
     matches!(type_, ParameterType::ListOf(element) if **element == ParameterType::Byte)
 }
 

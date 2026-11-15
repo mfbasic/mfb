@@ -467,3 +467,107 @@ fn operator_rooted_traps_allocate_what_the_plain_expression_does() {
         );
     }
 }
+
+/// bug-1973: `RECOVER v` inside a loop of an inline `TRAP` handler leaves the loop
+/// AND the handler with `v` (`mfb spec language error-model` §8.4: bound into the
+/// binding, then continue at the statement after `END TRAP`). The handler was
+/// normalized as if a loop could not end a path, so the `RECOVER` became an
+/// assignment that fell through: the loop kept iterating, the statements after it
+/// ran, and the handler's trailing `RECOVER` overwrote the value. Every loop form,
+/// a `RECOVER` under an `IF` in the loop, a loop nested in a loop, a loop that runs
+/// zero times (the trailing `RECOVER` is the value), and a discarded trapped
+/// statement, at every `-O` level.
+const RECOVER_IN_LOOP_MFB: &str = r#"IMPORT io
+
+FUNC main() AS Integer
+  LET k = toInteger("z") TRAP(e3)
+    FOR i = 1 TO 2
+      io::print("iter " & toString(i))
+      RECOVER i
+    NEXT
+    io::print("after loop")
+    RECOVER 9
+  END TRAP
+  io::print(toString(k))
+  MUT c = 0
+  LET w = toInteger("q") TRAP
+    WHILE c < 3
+      c = c + 1
+      io::print("w " & toString(c))
+      IF c = 2 THEN RECOVER 20
+    END WHILE
+    RECOVER 99
+  END TRAP
+  io::print(toString(w))
+  LET d = toInteger("r") TRAP
+    FOR EACH x IN [7, 8]
+      RECOVER x
+    NEXT
+    RECOVER 0
+  END TRAP
+  io::print(toString(d))
+  MUT u = 0
+  LET g = toInteger("s") TRAP
+    DO
+      u = u + 1
+      RECOVER u
+    LOOP UNTIL u >= 3
+    RECOVER 50
+  END TRAP
+  io::print(toString(g))
+  LET n = toInteger("t") TRAP
+    FOR i = 1 TO 3
+      FOR j = 1 TO 3
+        io::print("n " & toString(i) & toString(j))
+        IF j = 2 THEN RECOVER i * 10 + j
+      NEXT
+      io::print("inner done")
+    NEXT
+    io::print("outer done")
+    RECOVER 0
+  END TRAP
+  io::print(toString(n))
+  LET z = toInteger("v") TRAP
+    FOR i = 1 TO 0
+      RECOVER i
+    NEXT
+    RECOVER 5
+  END TRAP
+  io::print(toString(z))
+  toInteger("w") TRAP
+    FOR i = 1 TO 3
+      io::print("discard " & toString(i))
+      RECOVER i
+    NEXT
+    io::print("discard after")
+    RECOVER 0
+  END TRAP
+  io::print("end")
+  RETURN 0
+END FUNC
+"#;
+
+#[test]
+fn recover_inside_a_handler_loop_leaves_the_loop_and_the_handler() {
+    let project = common::temp_project("bug1973_recover_in_loop", RECOVER_IN_LOOP_MFB);
+    let expected = vec![
+        "iter 1",
+        "1",
+        "w 1",
+        "w 2",
+        "20",
+        "7",
+        "1",
+        "n 11",
+        "n 12",
+        "12",
+        "5",
+        "discard 1",
+        "end",
+    ];
+    for level in ["0", "1", "2", "3"] {
+        let executable = common::build_project_opt(&project, level);
+        let output = common::run_with_stdin(&executable, b"");
+        assert_eq!(output.lines().collect::<Vec<_>>(), expected, "-O{level}");
+    }
+}

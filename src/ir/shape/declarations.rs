@@ -151,6 +151,34 @@ impl<'a> Walker<'a> {
         let mut functions = HashMap::new();
         for file in &hir.files {
             for item in &file.items {
+                // bug-1599: a native LINK function is a declared function, called
+                // `alias::func` (`alias.func` here, the key lowering's
+                // `function_params` uses), so its calls get the same arity, type and
+                // named-argument checks as any other.
+                if let HirItem::Link(link) = item {
+                    for native in &link.functions {
+                        functions.insert(
+                            format!("{}.{}", link.alias, native.name),
+                            DeclaredFunction {
+                                params: native
+                                    .params
+                                    .iter()
+                                    .map(|param| ShapeParam {
+                                        name: param.name.clone(),
+                                        type_: param
+                                            .type_
+                                            .clone()
+                                            .unwrap_or(ParameterType::Unknown),
+                                        has_default: param.default.is_some(),
+                                    })
+                                    .collect(),
+                                visibility: Visibility::Public,
+                                owner_file: file.path.clone(),
+                                isolated: false,
+                            },
+                        );
+                    }
+                }
                 if let HirItem::Function(function) = item {
                     functions.insert(
                         function.name.clone(),
@@ -739,9 +767,33 @@ impl<'a> Walker<'a> {
     ///   ctype and the deallocator's parameter/return ctypes are gone. (The
     ///   `AS RES` producer form and the empty-symbol form are verify's — both
     ///   end the checker's FREE check, so neither doubles with this one.)
+    /// - NATIVE_LINK_EXPR_FLOAT, the literal form (bug-1592): lowering keeps only
+    ///   integer immediates, so a `0.5` in a `SUCCESS_ON`/`ERROR_ON`/`RETURN`,
+    ///   `BUFFER … SIZE` or `RETURN … LENGTH` expression is gone from the IR.
+    ///   (The float-slot form is verify's.)
     fn walk_link(&mut self, link: &crate::hir::HirLinkBlock) {
         let cstructs: Vec<&str> = link.cstructs.iter().map(|c| c.name.as_str()).collect();
         for function in &link.functions {
+            let expressions = [
+                &function.success_on,
+                &function.result,
+                &function.result_length,
+            ]
+            .into_iter()
+            .flatten()
+            .chain(function.buffers.iter().map(|buffer| &buffer.size));
+            for expression in expressions {
+                if let Some(literal) = super::link_expr_non_integer_literal(expression) {
+                    self.emit(
+                        "NATIVE_LINK_EXPR_FLOAT",
+                        format!(
+                            "Native function `{}` expression uses the literal `{literal}`; a LINK expression compares and computes integers only, so a non-integer literal has no meaning there.",
+                            function.name
+                        ),
+                        function.abi.line,
+                    );
+                }
+            }
             for pin in &function.consts {
                 if !link_const_foldable(&pin.value, &cstructs) {
                     self.emit(

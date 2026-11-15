@@ -1285,9 +1285,14 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             abi::branch_ne(&env_ok),
             abi::branch(&fallback),
             abi::label(&env_ok),
+            // bug-1616: take `getenv`'s result out of the return register BEFORE
+            // any reload. A scratch index is an arch-neutral name each backend maps
+            // onto its own pool, and x86-64 maps `SCRATCH[2]` onto `rdi`, the
+            // return register itself, so reloading the buffer first overwrote the
+            // result with the buffer (which still held "TMPDIR").
+            abi::move_register(abi::SCRATCH[3], abi::return_register()),
             abi::load_u64(abi::SCRATCH[2], abi::stack_pointer(), BUFFER_SLOT),
             abi::load_u64(abi::SCRATCH[7], abi::stack_pointer(), CAPACITY_SLOT),
-            abi::move_register(abi::SCRATCH[3], abi::return_register()),
             abi::move_register(abi::SCRATCH[4], abi::SCRATCH[3]),
             abi::move_immediate(abi::SCRATCH[5], "Integer", "0"),
             abi::label(&env_len_loop),

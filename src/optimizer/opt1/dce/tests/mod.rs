@@ -182,3 +182,43 @@ fn level_zero_disables_the_row() {
     assert_eq!(removed, 0);
     assert_eq!(body.len(), 1);
 }
+
+/// A comparison is non-trapping only over one known operand type (bug-1863):
+/// `fx < big` promotes the `Integer` into `Fixed` with a check that raises,
+/// so its unused bind stays, while the same-type `fx < fy` and a comparison
+/// of an operand of unknown type answer as their types say.
+#[test]
+fn only_a_same_type_comparison_is_removable() {
+    let fixed = ParameterType::Fixed;
+    let local_of = |name: &str| bind(name, fixed.clone(), Some(typed_const(fixed.clone(), "1")));
+    let compare = |name: &str, left: &str, right: NirValue| {
+        bind(
+            name,
+            ParameterType::Boolean,
+            Some(binary(BinaryOp::Less, local(left), right)),
+        )
+    };
+    let (body, _) = run(
+        vec![
+            local_of("fx"),
+            local_of("fy"),
+            bind("big", ParameterType::Integer, Some(int_const("7"))),
+            compare("mixed", "fx", local("big")),
+            compare("literal", "fx", int_const("7")),
+            compare("unknown", "fx", local("undeclared")),
+            compare("same", "fx", local("fy")),
+            NirOp::Return {
+                value: Some(int_const("0")),
+            },
+        ],
+        1,
+    );
+    let kept: Vec<&str> = body
+        .iter()
+        .filter_map(|op| match op {
+            NirOp::Bind { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kept, ["fx", "big", "mixed", "literal", "unknown"]);
+}

@@ -3,6 +3,7 @@
 //! `ir/lower/mod.rs`.
 
 use super::*;
+use crate::ast::LoopKind;
 
 /// Where the recovered/`Ok` value of an inline `TRAP` is delivered.
 pub(super) enum InlineTrapTarget {
@@ -293,7 +294,26 @@ pub(super) fn lower_inline_trap(
         slot: slot.clone(),
         type_: success_type.clone(),
     });
-    let normalized = treeify_handler(handler);
+    // bug-1973: a handler whose loop can `RECOVER` carries a recovered flag,
+    // bound clear ahead of the handler, so the statements after that loop run
+    // only on the path that did not recover.
+    let recovered_flag =
+        block_recovers_in_loop(handler).then(|| make_temp_local_name(context, "trap_recovered"));
+    let mut normalized = Vec::new();
+    if let Some(flag) = &recovered_flag {
+        normalized.push(HirStatement::Let {
+            mutable: true,
+            resource: false,
+            state_type: None,
+            stray_state: None,
+            name: flag.clone(),
+            type_: ParameterType::Boolean,
+            explicit_type: true,
+            value: Some(HirExpression::Boolean(false)),
+            line: stmt_loc.line as usize,
+        });
+    }
+    normalized.extend(normalize_handler(handler, recovered_flag.as_deref()));
     let handler_ops = lower_statement_block(&normalized, &handler_locals, context, Some(binding));
     context.recover_targets.pop();
     // plan-64-I: only bind the error `err` when the handler actually reads it.
@@ -806,24 +826,73 @@ pub(super) fn is_short_circuit_operator(op: BinaryOp) -> bool {
     matches!(op, BinaryOp::And | BinaryOp::Or)
 }
 
+/// How a `RECOVER` in the block being normalized leaves the handler (bug-1973).
+///
+/// `RECOVER` is lowered as an assignment that falls through, so at the handler's
+/// own level the structured continuation ends the path. Inside a handler loop it
+/// does not: the loop would iterate on. There a `RECOVER` also sets the handler's
+/// recovered flag and leaves the loop with the IR's ordinary loop exit (`EXIT`
+/// of the innermost loop's kind, exactly as the source spelling lowers); the
+/// statements after a loop that can recover run only when the flag is clear, and
+/// a loop nested in a handler loop passes the exit outward the same way.
+#[derive(Clone, Copy)]
+struct HandlerExit<'a> {
+    /// The handler's recovered flag: present when some loop of the handler can
+    /// `RECOVER` (`block_recovers_in_loop`).
+    flag: Option<&'a str>,
+    /// The kind of the innermost handler loop the block sits in; `None` at the
+    /// handler's own level.
+    loop_kind: Option<LoopKind>,
+}
+
+impl HandlerExit<'_> {
+    /// The statements that leave the current level once the flag is set: an exit
+    /// of the enclosing handler loop, or nothing at the handler's own level (the
+    /// handler's end is the post-trap continuation).
+    fn leave(&self, line: usize) -> Vec<HirStatement> {
+        self.loop_kind
+            .map(|kind| HirStatement::Exit {
+                kind,
+                target: None,
+                line,
+            })
+            .into_iter()
+            .collect()
+    }
+}
+
 /// Normalizes an inline-`TRAP` handler so that a `RECOVER` (which is lowered as
 /// an assignment that falls through to the post-trap continuation) never lets
 /// statements that follow it in a sibling position execute. Statements after a
 /// branching statement (`IF`/`MATCH`) whose branch falls through are pushed into
 /// that fall-through branch, so each leaf path ends in its own terminator and
 /// the structured lowering needs no jumps. Statements after a terminator are
-/// unreachable and dropped.
-fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
+/// unreachable and dropped. A loop whose body can `RECOVER` leaves through its
+/// loop exit and guards what follows it on the recovered flag ([`HandlerExit`]).
+///
+/// `flag` names the handler's recovered flag; the caller binds it ahead of the
+/// handler, and passes it exactly when [`block_recovers_in_loop`] holds.
+fn normalize_handler(stmts: &[HirStatement], flag: Option<&str>) -> Vec<HirStatement> {
+    treeify_handler(
+        stmts,
+        HandlerExit {
+            flag,
+            loop_kind: None,
+        },
+    )
+}
+
+fn treeify_handler(stmts: &[HirStatement], exit: HandlerExit<'_>) -> Vec<HirStatement> {
     let Some((head, tail)) = stmts.split_first() else {
         return Vec::new();
     };
 
     if tail.is_empty() {
-        return vec![treeify_statement(head)];
+        return treeify_statement(head, exit);
     }
     if statement_terminates(head) {
         // Anything after a terminator cannot run.
-        return vec![treeify_statement(head)];
+        return treeify_statement(head, exit);
     }
 
     match head {
@@ -844,15 +913,15 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
             if !block_can_terminate(then_body) && !block_can_terminate(else_body) {
                 let mut result = vec![HirStatement::If {
                     condition: condition.clone(),
-                    then_body: treeify_handler(then_body),
-                    else_body: treeify_handler(else_body),
+                    then_body: treeify_handler(then_body, exit),
+                    else_body: treeify_handler(else_body, exit),
                     line: *line,
                 }];
-                result.extend(treeify_handler(tail));
+                result.extend(treeify_handler(tail, exit));
                 result
             } else {
-                let then_body = distribute_continuation(then_body, tail);
-                let else_body = distribute_continuation(else_body, tail);
+                let then_body = distribute_continuation(then_body, tail, exit);
+                let else_body = distribute_continuation(else_body, tail, exit);
                 vec![HirStatement::If {
                     condition: condition.clone(),
                     then_body,
@@ -877,7 +946,7 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
                     .map(|case| HirMatchCase {
                         pattern: case.pattern.clone(),
                         guard: case.guard.clone(),
-                        body: treeify_handler(&case.body),
+                        body: treeify_handler(&case.body, exit),
                         line: case.line,
                     })
                     .collect();
@@ -886,7 +955,7 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
                     cases: new_cases,
                     line: *line,
                 }];
-                result.extend(treeify_handler(tail));
+                result.extend(treeify_handler(tail, exit));
                 return result;
             }
             let mut new_cases: Vec<HirMatchCase> = cases
@@ -894,7 +963,7 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
                 .map(|case| HirMatchCase {
                     pattern: case.pattern.clone(),
                     guard: case.guard.clone(),
-                    body: distribute_continuation(&case.body, tail),
+                    body: distribute_continuation(&case.body, tail, exit),
                     line: case.line,
                 })
                 .collect();
@@ -907,7 +976,7 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
                 new_cases.push(HirMatchCase {
                     pattern: HirMatchPattern::Else,
                     guard: None,
-                    body: treeify_handler(tail),
+                    body: treeify_handler(tail, exit),
                     line: *line,
                 });
             }
@@ -917,13 +986,28 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
                 line: *line,
             }]
         }
-        _ => {
+        _ => match (exit.flag, loop_line(head)) {
+            // A loop that can `RECOVER` is left through its exit with the flag
+            // set, so the continuation runs only on the flag's clear path; the
+            // set path leaves this level too. The continuation is kept once, not
+            // cloned.
+            (Some(flag), Some(line)) if loop_can_recover(head) => vec![
+                treeify_loop(head, exit),
+                HirStatement::If {
+                    condition: HirExpression::Identifier(flag.to_string()),
+                    then_body: exit.leave(line),
+                    else_body: treeify_handler(tail, exit),
+                    line,
+                },
+            ],
             // A non-branching, non-terminating statement falls through to the
             // continuation; keep it and continue normalizing the tail.
-            let mut result = vec![treeify_statement(head)];
-            result.extend(treeify_handler(tail));
-            result
-        }
+            _ => {
+                let mut result = treeify_statement(head, exit);
+                result.extend(treeify_handler(tail, exit));
+                result
+            }
+        },
     }
 }
 
@@ -931,48 +1015,101 @@ fn treeify_handler(stmts: &[HirStatement]) -> Vec<HirStatement> {
 fn distribute_continuation(
     body: &[HirStatement],
     continuation: &[HirStatement],
+    exit: HandlerExit<'_>,
 ) -> Vec<HirStatement> {
     if block_terminates(body) {
-        treeify_handler(body)
+        treeify_handler(body, exit)
     } else {
         let mut combined = body.to_vec();
         combined.extend_from_slice(continuation);
-        treeify_handler(&combined)
+        treeify_handler(&combined, exit)
     }
 }
 
 /// Recurses into a statement's nested blocks without distributing any
-/// continuation (used when there is nothing following the statement).
-fn treeify_statement(statement: &HirStatement) -> HirStatement {
+/// continuation (used when there is nothing following the statement). A
+/// `RECOVER` inside a handler loop sets the flag and leaves the loop; a loop that
+/// can `RECOVER`, nested in a handler loop, passes the exit outward.
+fn treeify_statement(statement: &HirStatement, exit: HandlerExit<'_>) -> Vec<HirStatement> {
     match statement {
         HirStatement::If {
             condition,
             then_body,
             else_body,
             line,
-        } => HirStatement::If {
+        } => vec![HirStatement::If {
             condition: condition.clone(),
-            then_body: treeify_handler(then_body),
-            else_body: treeify_handler(else_body),
+            then_body: treeify_handler(then_body, exit),
+            else_body: treeify_handler(else_body, exit),
             line: *line,
-        },
+        }],
         HirStatement::Match {
             expression,
             cases,
             line,
-        } => HirStatement::Match {
+        } => vec![HirStatement::Match {
             expression: expression.clone(),
             cases: cases
                 .iter()
                 .map(|case| HirMatchCase {
                     pattern: case.pattern.clone(),
                     guard: case.guard.clone(),
-                    body: treeify_handler(&case.body),
+                    body: treeify_handler(&case.body, exit),
                     line: case.line,
                 })
                 .collect(),
             line: *line,
+        }],
+        HirStatement::Recover { line, .. } => match (exit.flag, exit.loop_kind) {
+            (Some(flag), Some(kind)) => vec![
+                statement.clone(),
+                HirStatement::Assign {
+                    name: flag.to_string(),
+                    value: HirExpression::Boolean(true),
+                    line: *line,
+                },
+                HirStatement::Exit {
+                    kind,
+                    target: None,
+                    line: *line,
+                },
+            ],
+            _ => vec![statement.clone()],
         },
+        HirStatement::While { .. }
+        | HirStatement::DoUntil { .. }
+        | HirStatement::For { .. }
+        | HirStatement::ForEach { .. } => {
+            // Nothing follows the loop at this level. Inside a handler loop the
+            // set flag still has to leave that loop; at the handler's own level
+            // the handler's end is where a recovered path goes anyway.
+            let mut result = vec![treeify_loop(statement, exit)];
+            match (exit.flag, loop_line(statement), exit.loop_kind) {
+                (Some(flag), Some(line), Some(_)) if loop_can_recover(statement) => {
+                    result.push(HirStatement::If {
+                        condition: HirExpression::Identifier(flag.to_string()),
+                        then_body: exit.leave(line),
+                        else_body: Vec::new(),
+                        line,
+                    });
+                }
+                _ => {}
+            }
+            result
+        }
+        other => vec![other.clone()],
+    }
+}
+
+/// A loop statement with its body normalized as a handler loop of its own kind
+/// (`EXIT FOR` leaves a `FOR`/`FOR EACH`, `EXIT DO` a `DO`, and a `WHILE` its own
+/// spelling). Any other statement is returned unchanged.
+fn treeify_loop(statement: &HirStatement, exit: HandlerExit<'_>) -> HirStatement {
+    let inner = |kind: LoopKind| HandlerExit {
+        flag: exit.flag,
+        loop_kind: Some(kind),
+    };
+    match statement {
         HirStatement::While {
             kind,
             condition,
@@ -981,7 +1118,7 @@ fn treeify_statement(statement: &HirStatement) -> HirStatement {
         } => HirStatement::While {
             kind: *kind,
             condition: condition.clone(),
-            body: treeify_handler(body),
+            body: treeify_handler(body, inner(*kind)),
             line: *line,
         },
         HirStatement::DoUntil {
@@ -989,7 +1126,7 @@ fn treeify_statement(statement: &HirStatement) -> HirStatement {
             condition,
             line,
         } => HirStatement::DoUntil {
-            body: treeify_handler(body),
+            body: treeify_handler(body, inner(LoopKind::Do)),
             condition: condition.clone(),
             line: *line,
         },
@@ -1005,7 +1142,7 @@ fn treeify_statement(statement: &HirStatement) -> HirStatement {
             start: start.clone(),
             end: end.clone(),
             step: step.clone(),
-            body: treeify_handler(body),
+            body: treeify_handler(body, inner(LoopKind::For)),
             line: *line,
         },
         HirStatement::ForEach {
@@ -1016,11 +1153,67 @@ fn treeify_statement(statement: &HirStatement) -> HirStatement {
         } => HirStatement::ForEach {
             name: name.clone(),
             iterable: iterable.clone(),
-            body: treeify_handler(body),
+            body: treeify_handler(body, inner(LoopKind::For)),
             line: *line,
         },
         other => other.clone(),
     }
+}
+
+/// The source line of a loop statement; `None` for any other statement.
+fn loop_line(statement: &HirStatement) -> Option<usize> {
+    match statement {
+        HirStatement::While { line, .. }
+        | HirStatement::DoUntil { line, .. }
+        | HirStatement::For { line, .. }
+        | HirStatement::ForEach { line, .. } => Some(*line),
+        _ => None,
+    }
+}
+
+/// Whether `statement` is a loop whose body can reach a `RECOVER` (bug-1973) —
+/// the loop form of [`statement_can_terminate`]: of the terminators a handler
+/// path can end in, `RECOVER` is the one that falls through rather than
+/// transferring control, so it is the one a loop must be restructured for.
+fn loop_can_recover(statement: &HirStatement) -> bool {
+    match statement {
+        HirStatement::For { body, .. }
+        | HirStatement::ForEach { body, .. }
+        | HirStatement::While { body, .. }
+        | HirStatement::DoUntil { body, .. } => block_can_recover(body),
+        _ => false,
+    }
+}
+
+/// Whether *some* path through the block reaches a `RECOVER` of this handler.
+/// A nested inline `TRAP` is an expression, so its own `RECOVER`s are not seen.
+fn block_can_recover(stmts: &[HirStatement]) -> bool {
+    stmts.iter().any(|statement| match statement {
+        HirStatement::Recover { .. } => true,
+        HirStatement::If {
+            then_body,
+            else_body,
+            ..
+        } => block_can_recover(then_body) || block_can_recover(else_body),
+        HirStatement::Match { cases, .. } => cases.iter().any(|case| block_can_recover(&case.body)),
+        _ => loop_can_recover(statement),
+    })
+}
+
+/// Whether some loop of the handler, at any depth, can `RECOVER`: the handler
+/// then needs its recovered flag ([`HandlerExit`]).
+fn block_recovers_in_loop(stmts: &[HirStatement]) -> bool {
+    stmts.iter().any(|statement| match statement {
+        HirStatement::If {
+            then_body,
+            else_body,
+            ..
+        } => block_recovers_in_loop(then_body) || block_recovers_in_loop(else_body),
+        HirStatement::Match { cases, .. } => {
+            cases.iter().any(|case| block_recovers_in_loop(&case.body))
+        }
+        _ => loop_can_recover(statement),
+    })
 }
 
 /// Whether executing `stmts` always ends in a terminator (never reaches the end

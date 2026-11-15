@@ -1,0 +1,20 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "native_abi_type_pairing_valid",
+  "entry": null,
+  "types": [
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Box",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "id", "type": "Integer" },
+    { "visibility": null, "line": 6, "name": "name", "type": "String" }
+    ]
+  }
+  ],
+  "functions": [
+  ]
+}

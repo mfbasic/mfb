@@ -1523,6 +1523,7 @@ mod env;
 mod fixed_literal;
 mod init_order;
 mod link;
+mod link_pairing;
 mod matching;
 mod members;
 mod module_init;

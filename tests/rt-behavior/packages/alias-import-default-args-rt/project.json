@@ -1,0 +1,19 @@
+{
+  "name": "alias_import_default_args_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1702: a call through `IMPORT defs AS d` resolves to the same callee as `defs::`, so omitted defaulted arguments take the package's defaults and named arguments bind by name; each line prints the plain-import and the alias form side by side.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "defs",
+      "version": "=0.1.0",
+      "source": "file:packages/defs",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

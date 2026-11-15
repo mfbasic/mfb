@@ -205,17 +205,24 @@ fn normalize_overloaded_builtin_call_arguments<'a>(
     ordered.into_iter().flatten().collect()
 }
 
-fn normalize_local_call_arguments<'a>(
+/// A declared callee's parameters (a project FUNC, a LINK function, an imported
+/// package's export), resolved ONCE through `canonical_import_name`: a call through
+/// `IMPORT pkg AS alias` names the same callee `pkg::` does (bug-1702). Both the
+/// argument normalization and the lowering below are handed this one answer.
+pub(super) fn local_call_params<'a>(
     callee: &str,
+    context: &LowerContext<'a>,
+) -> Option<&'a [CallParam]> {
+    let table: &'a HashMap<String, Vec<CallParam>> = context.function_params;
+    table
+        .get(&canonical_import_name(callee, context))
+        .map(Vec::as_slice)
+}
+
+fn normalize_local_call_arguments<'a>(
+    params: &[CallParam],
     arguments: &'a [HirCallArg],
-    context: &LowerContext<'_>,
 ) -> Vec<Option<&'a HirExpression>> {
-    let Some(params) = context.function_params.get(callee) else {
-        return arguments
-            .iter()
-            .map(|argument| Some(call_arg_value(argument)))
-            .collect();
-    };
     let mut ordered = vec![None; params.len()];
     let mut next_positional = 0usize;
     for argument in arguments {
@@ -245,13 +252,9 @@ pub(super) fn lower_local_call_arguments(
     locals: &HashMap<String, ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> Vec<IrValue> {
-    let canonical_callee = canonical_import_name(callee, context);
-    let params = context
-        .function_params
-        .get(callee)
-        .or_else(|| context.function_params.get(&canonical_callee))
+    let params = local_call_params(callee, context)
         .expect("local call lowering requires known function parameters");
-    normalize_local_call_arguments(callee, arguments, context)
+    normalize_local_call_arguments(params, arguments)
         .into_iter()
         .enumerate()
         .filter_map(|(index, argument)| {
@@ -317,9 +320,8 @@ pub(in crate::ir) fn call_argument_expectations(
 ) -> HashMap<usize, Option<ParameterType>> {
     let address = |argument: &HirExpression| argument as *const HirExpression as usize;
     let canonical_callee = canonical_import_name(callee, context);
-    let declared = context.function_params.contains_key(callee)
-        || context.function_params.contains_key(&canonical_callee);
-    if canonical_callee == "error" && !declared {
+    let declared = local_call_params(callee, context);
+    if canonical_callee == "error" && declared.is_none() {
         return arguments
             .iter()
             .map(|argument| (address(call_arg_value(argument)), None))
@@ -336,8 +338,8 @@ pub(in crate::ir) fn call_argument_expectations(
         .into_iter()
         .collect();
     }
-    if declared {
-        return normalize_local_call_arguments(callee, arguments, context)
+    if let Some(params) = declared {
+        return normalize_local_call_arguments(params, arguments)
             .into_iter()
             .enumerate()
             .filter_map(|(index, argument)| {

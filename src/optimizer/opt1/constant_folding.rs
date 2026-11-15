@@ -58,6 +58,19 @@ pub(super) fn rewrite_value(value: &mut NirValue, _scopes: &Scopes) -> bool {
     }
 }
 
+/// Whether `value` is an operator over constants that folds — that is, whose
+/// runtime evaluation provably exists without trapping, in the same checked
+/// domain the runtime computes in. `false` for anything this row leaves alone.
+pub(in crate::optimizer::opt1) fn folds_without_trapping(value: &NirValue) -> bool {
+    match value {
+        NirValue::Binary {
+            op, left, right, ..
+        } => fold_binary(*op, left, right).is_some(),
+        NirValue::Unary { op, operand, .. } => fold_unary(*op, operand).is_some(),
+        _ => false,
+    }
+}
+
 fn fold_unary(op: UnaryOp, operand: &NirValue) -> Option<NirValue> {
     let NirValue::Const { type_, value } = operand else {
         return None;

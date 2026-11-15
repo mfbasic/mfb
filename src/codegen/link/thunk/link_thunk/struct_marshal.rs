@@ -168,22 +168,22 @@ pub(super) fn marshal_struct_in(
     Ok(())
 }
 
-/// The bit width of a signed narrow C integer, or `None` when the ctype needs no
-/// range check (64-bit, unsigned, float, or pointer).
-pub(super) fn narrow_signed_bits(ctype: CAbiType) -> Option<u32> {
+/// The bit width and signedness (`true` = signed) of a C integer narrower than
+/// the 64-bit register, or `None` for a ctype that fills it (64-bit, pointer) or
+/// is not an integer (float, `CBool`, string, buffer, void).
+pub(super) fn narrow_int_width(ctype: CAbiType) -> Option<(u32, bool)> {
     match ctype {
-        CAbiType::Int8 => Some(8),
-        CAbiType::Int16 => Some(16),
-        CAbiType::Int32 => Some(32),
+        CAbiType::Int8 => Some((8, true)),
+        CAbiType::Int16 => Some((16, true)),
+        CAbiType::Int32 => Some((32, true)),
+        CAbiType::UInt8 | CAbiType::Byte => Some((8, false)),
+        CAbiType::UInt16 => Some((16, false)),
+        CAbiType::UInt32 => Some((32, false)),
         // Exhaustive rather than a `_` arm (plan-113): a new C integer type must
-        // decide here whether it needs a range check, not silently inherit "no".
+        // decide here whether it is narrow, not silently inherit "no".
         CAbiType::Int64
-        | CAbiType::UInt8
-        | CAbiType::UInt16
-        | CAbiType::UInt32
         | CAbiType::UInt64
         | CAbiType::Bool
-        | CAbiType::Byte
         | CAbiType::Float
         | CAbiType::Double
         | CAbiType::Ptr
@@ -191,6 +191,40 @@ pub(super) fn narrow_signed_bits(ctype: CAbiType) -> Option<u32> {
         | CAbiType::Buffer
         | CAbiType::Void => None,
     }
+}
+
+/// The bit width of a signed narrow C integer, or `None` when the ctype needs no
+/// range check (64-bit, unsigned, float, or pointer).
+pub(super) fn narrow_signed_bits(ctype: CAbiType) -> Option<u32> {
+    narrow_int_width(ctype)
+        .filter(|&(_, signed)| signed)
+        .map(|(bits, _)| bits)
+}
+
+/// Extend the C integer of `ctype` in the low bits of `reg` to the 64-bit
+/// MFBASIC `Integer` it denotes: sign-extended for a signed narrow ctype,
+/// zero-extended for an unsigned one, untouched for every other ctype.
+///
+/// Every C ABI defines only the low N bits of an N-bit integer result, so a
+/// value read back from a native call — the ABI return and every `OUT` word —
+/// passes through here before anything reads it (bug-238 for `CInt32`, bug-1589
+/// for the rest). A struct field does not: its sized load already zero-extends,
+/// and `marshal_struct_out` sign-extends the signed ones.
+pub(super) fn emit_extend_c_int(
+    ctype: Option<CAbiType>,
+    reg: &VirtualRegister,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    let Some((bits, signed)) = ctype.and_then(narrow_int_width) else {
+        return;
+    };
+    let shift = (64 - bits) as u8;
+    instructions.push(abi::shift_left_immediate(reg, reg, shift));
+    instructions.push(if signed {
+        abi::arithmetic_shift_right_immediate(reg, reg, shift)
+    } else {
+        abi::shift_right_immediate(reg, reg, shift)
+    });
 }
 
 #[allow(clippy::too_many_arguments)]

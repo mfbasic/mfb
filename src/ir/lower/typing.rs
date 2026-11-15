@@ -148,60 +148,56 @@ pub(super) fn function_types(hir: &HirProject) -> HashMap<String, ParameterType>
     types
 }
 
+/// Every callable's parameters, keyed by the name a call spells: each `.mfb`
+/// FUNC by its name, and each native LINK function by `alias.func` (bug-1599).
+/// A LINK function is a declared function like any other, so a call to it is
+/// normalized by the one path, `lower_local_call_arguments`: named arguments
+/// bind by name, an omitted defaulted argument passes its default (plan-136-A),
+/// and each argument lowers against its parameter's type. (The shape pass checks
+/// the same call against the same parameters first, `ir::shape::callee_params`.)
 pub(super) fn function_params(hir: &HirProject) -> HashMap<String, Vec<CallParam>> {
     let mut params = HashMap::new();
     for file in &hir.files {
         // A default is classified against the file that DECLARES it (plan-136-A).
         let imports = file.import_bindings();
         for item in &file.items {
-            if let HirItem::Function(function) = item {
-                params.insert(
-                    function.name.clone(),
-                    function
-                        .params
-                        .iter()
-                        .enumerate()
-                        .map(|(index, param)| CallParam {
-                            name: param.name.clone(),
-                            type_: param.type_.clone(),
-                            default: param.default.as_ref().map(|default| {
-                                call_default(&function.name, index, default, &imports)
-                            }),
-                        })
-                        .collect(),
-                );
-            }
-        }
-    }
-    params
-}
-
-/// Every native LINK function's parameters, keyed `alias.func` like
-/// [`function_types`], so a LINK call that omits a defaulted argument passes its
-/// default (plan-136-A — the omitted argument used to be simply not passed).
-pub(super) fn link_params(hir: &HirProject) -> HashMap<String, Vec<CallParam>> {
-    let mut params = HashMap::new();
-    for file in &hir.files {
-        let imports = file.import_bindings();
-        for item in &file.items {
-            if let HirItem::Link(link) = item {
-                for native in &link.functions {
-                    let function = format!("{}.{}", link.alias, native.name);
-                    let call_params = native
-                        .params
-                        .iter()
-                        .enumerate()
-                        .map(|(index, param)| CallParam {
-                            name: param.name.clone(),
-                            type_: param.type_.clone().unwrap_or(ParameterType::Unknown),
-                            default: param
-                                .default
-                                .as_ref()
-                                .map(|default| call_default(&function, index, default, &imports)),
-                        })
-                        .collect();
-                    params.insert(function, call_params);
+            match item {
+                HirItem::Function(function) => {
+                    params.insert(
+                        function.name.clone(),
+                        function
+                            .params
+                            .iter()
+                            .enumerate()
+                            .map(|(index, param)| CallParam {
+                                name: param.name.clone(),
+                                type_: param.type_.clone(),
+                                default: param.default.as_ref().map(|default| {
+                                    call_default(&function.name, index, default, &imports)
+                                }),
+                            })
+                            .collect(),
+                    );
                 }
+                HirItem::Link(link) => {
+                    for native in &link.functions {
+                        let function = format!("{}.{}", link.alias, native.name);
+                        let call_params = native
+                            .params
+                            .iter()
+                            .enumerate()
+                            .map(|(index, param)| CallParam {
+                                name: param.name.clone(),
+                                type_: param.type_.clone().unwrap_or(ParameterType::Unknown),
+                                default: param.default.as_ref().map(|default| {
+                                    call_default(&function, index, default, &imports)
+                                }),
+                            })
+                            .collect();
+                        params.insert(function, call_params);
+                    }
+                }
+                _ => {}
             }
         }
     }

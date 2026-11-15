@@ -1,0 +1,17 @@
+IMPORT io
+IMPORT fs
+IMPORT os
+
+' bug-1616: on Linux fs::tempDirectory returns $TMPDIR when it is set,
+' non-empty and fits, else /tmp (linux-x86_64 returned the literal "TMPDIR").
+' Other hosts take their own directory, so each line holds on every host.
+FUNC main AS Integer
+  LET onLinux = os::name() = "linux"
+  os::setEnv("TMPDIR", "/var/tmp")
+  LET set = fs::tempDirectory()
+  io::print("set honored " & toString(NOT onLinux OR set = "/var/tmp"))
+  os::setEnv("TMPDIR", "")
+  LET empty = fs::tempDirectory()
+  io::print("empty falls back " & toString(NOT onLinux OR empty = "/tmp"))
+  RETURN 0
+END FUNC

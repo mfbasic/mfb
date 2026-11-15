@@ -1,0 +1,100 @@
+' bug-1590: each pairing of the ABI type table builds, on both sides of the call.
+EXPORT RESOURCE H CLOSE BY n::release
+
+TYPE Box
+  id AS Integer
+  name AS String
+END TYPE
+
+LINK "n" AS n
+  CSTRUCT CBox AS Box
+    id CUInt16
+    name CString
+  END CSTRUCT
+
+  FUNC release(h AS H) AS Nothing
+    SYMBOL "hclose"
+    ABI (h CPtr) AS st CInt32
+    SUCCESS_ON st = 0
+  END FUNC
+
+  FUNC open(id AS Integer) AS RES H
+    SYMBOL "hopen"
+    ABI (id CInt32) AS h CPtr
+    ERROR_ON h = NOTHING
+    RETURN h
+  END FUNC
+
+  FUNC openOut(path AS String) AS RES H
+    SYMBOL "hopen_out"
+    ABI (path CString, h OUT CPtr) AS st CInt32
+    SUCCESS_ON st = 0
+    RETURN h
+  END FUNC
+
+  FUNC name(h AS H) AS String
+    SYMBOL "hname"
+    ABI (h CPtr) AS text CPtr
+    RETURN text
+  END FUNC
+
+  FUNC widths(a AS Integer, b AS Integer, c AS Integer, d AS Integer) AS Integer
+    SYMBOL "widths"
+    ABI (a CInt8, b CInt16, c CUInt32, d CUInt64) AS r CUInt8
+    RETURN r
+  END FUNC
+
+  FUNC flag(on AS Boolean, b AS Byte) AS Boolean
+    SYMBOL "flag"
+    ABI (on CBool, b CByte) AS r CBool
+    RETURN r
+  END FUNC
+
+  FUNC byte(on AS Boolean) AS Byte
+    SYMBOL "byte"
+    ABI (on CBool, b OUT CByte) AS st CInt32
+    RETURN b
+  END FUNC
+
+  FUNC scale(x AS Float, y AS Float) AS Float
+    SYMBOL "scale"
+    ABI (x CFloat, y CDouble) AS r CFloat
+    RETURN r
+  END FUNC
+
+  FUNC echo(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt64) AS r CInt64
+    RETURN a
+  END FUNC
+
+  FUNC ready(h AS H) AS Boolean
+    SYMBOL "hstep"
+    ABI (h CPtr) AS st CInt32
+    SUCCESS_ON st = 100 OR st = 101
+    RETURN st = 100
+  END FUNC
+
+  FUNC next(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r + 1
+  END FUNC
+
+  FUNC put(id AS Integer, label AS String) AS Integer
+    SYMBOL "box_put"
+    ABI (b IN CBox) AS r CInt32
+    BIND IN b
+      id = id
+      name = label
+    END BIND
+    RETURN r
+  END FUNC
+
+  FUNC get() AS Box
+    SYMBOL "box_get"
+    ABI (b OUT CBox) AS st CInt32
+    SUCCESS_ON st = 0
+    RETURN b
+  END FUNC
+END LINK

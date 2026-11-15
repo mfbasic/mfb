@@ -271,10 +271,7 @@ fn lower_expression_unwrapped(
             // read-only `Error` record stamped with the source location of this
             // call expression. Lower it to ordinary record constructors so the
             // rest of the pipeline treats `Error`/`ErrorLoc` as plain records.
-            if canonical_callee == "error"
-                && !context.function_params.contains_key(callee)
-                && !context.function_params.contains_key(&canonical_callee)
-            {
+            if canonical_callee == "error" && local_call_params(callee, context).is_none() {
                 let mut lowered = arguments
                     .iter()
                     .map(|argument| lower_expression(call_arg_value(argument), locals, context));
@@ -317,12 +314,10 @@ fn lower_expression_unwrapped(
                     lower_expression(normalized_builtin[0], locals, context),
                     predicate_ref,
                 ]
-            } else if context.function_params.contains_key(callee)
-                || context.function_params.contains_key(&canonical_callee)
-            {
+            } else if local_call_params(callee, context).is_some() {
                 lower_local_call_arguments(callee, arguments, locals, context)
             } else {
-                let mut args = normalized_builtin
+                normalized_builtin
                     .iter()
                     .enumerate()
                     .map(|(index, argument)| {
@@ -344,23 +339,7 @@ fn lower_expression_unwrapped(
                         context.nonescaping_callback = false;
                         value
                     })
-                    .collect::<Vec<_>>();
-                // plan-136-A: a LINK call that omits trailing defaulted arguments
-                // passes their defaults. Before, the native thunk read an argument
-                // that was never passed (`absval()` → an overflow error).
-                let link_params = context.link_params;
-                if let Some(params) = link_params
-                    .get(callee)
-                    .or_else(|| link_params.get(&canonical_callee))
-                {
-                    for param in params.iter().skip(args.len()) {
-                        let Some(value) = lower_call_default(param, context) else {
-                            break;
-                        };
-                        args.push(value);
-                    }
-                }
-                args
+                    .collect::<Vec<_>>()
             };
             // Pad optional trailing arguments (`tls.connect` defaults)
             // with constants so the fixed-ABI runtime helper always receives

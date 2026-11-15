@@ -103,7 +103,16 @@ forEach(items, LAMBDA(x AS Integer) -> total = total + x)
 ```
 
 Mutating a captured `MUT List` or `MUT Map` works the same way, and the update is
-reflected in the outer binding after the call. A resource captured by such a callback follows the rule above. This is a special
+reflected in the outer binding after the call. A `forEach` call written directly as
+the body of such a lambda is itself a direct `forEach` action, so its lambda changes
+the same outer binding:
+
+```
+MUT total AS Integer = 0
+forEach(rows, LAMBDA(row AS List OF Integer) -> forEach(row, LAMBDA(x AS Integer) -> total = total + x))
+```
+
+A resource captured by such a callback follows the rule above. This is a special
 case of `collections::forEach`, not a general feature: you cannot mark a parameter
 of your own function this way, and there is no annotation for it. If you are only
 accumulating into a `MUT`, a `FOR EACH x IN items` loop does the same thing with no
@@ -115,7 +124,10 @@ when the callback has to be a function value.
 - Capturing a `MUT` binding in any ordinary (escaping) closure — assigning it to
   a `LET`, returning it, storing it in a record or collection, sending it to a
   thread, or passing it to an unknown function. Only the proven non-escaping
-  callback position above is exempt.
+  callback position above is exempt. A lambda written inside a `forEach` action
+  is an ordinary closure too: `forEach(items, LAMBDA(x AS Integer) -> fs =
+  append(fs, LAMBDA() -> total + x))` is `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` for
+  `total`.
 - Assigning a captured `LET`: `LAMBDA(a AS Integer) -> n = a` with `LET n` is
   `TYPE_ASSIGN_REQUIRES_MUT`, in a `forEach` action too. A captured binding is as
   immutable inside the lambda as outside it.

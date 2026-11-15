@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-45)
+## Phases (bug-staging-47)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -138,6 +138,28 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   main's compiler reproduces every old golden). bug-1580's repro now passes (its doc says so; still open). Linux halves
   proven by the agents on Docker and one box each (2224/2226), not re-run by the coordinator. Windows halves unmeasured.
   Filed: 2040, 2050, 2051. bug-1650 corrected one test line (the bare `Json` assertion), with proof in its doc.
+* **Phase 27 (bug-staging-46, list fixed 2026-11-14):** HIGH in table order after phase 26: 1509, 1584, 1973, 1567,
+  1589, 1590, 1592, 1599, 1961, 1526. A: 1509, 1584, 1973, 1526, 1567 (CASE values in the fallibility oracle; a
+  ValueResult moves by register class; RECOVER inside a loop leaves the handler; a move needs a once-per-store read;
+  a MapEntry capture is owned). B: 1589, 1590, 1592, 1599, 1961 (LINK narrow-int extension; wrapper types against ctypes;
+  float gate expressions refused; LINK calls checked; nested-lambda capture check). Nothing else joins it.
+  Agent numbers: A 2060-2069, B 2070-2079.
+  Landed: 1509, 1584, 1973, 1526, 1567, 1589, 1590, 1592 (gate: artifact-gate all 0 diffs, test-accept 1860 passed,
+  man 1146 passed, check-generated ok, clippy: no warning on an added line; no golden moved). Moved out: 1599 (agent
+  stopped by a T3 server restart mid-fix; its uncommitted work stays on `bs46-agent-b`) and 1961 (not started) -> phase 28.
+  Filed: 2060, 2070.
+* **Phase 28 (bug-staging-47, list fixed 2026-11-14):** HIGH after phase 27, the perf rows 1723, 1725 and 1726 held for
+  a quiet machine (perf bugs run alone, at load < 4) and 1814 and 1925 to phase 29 (ten bugs a phase): 1682 + 1861 (one
+  fix), 1860, 1862, 1863 (A, the optimizer's splice guard and its can-raise oracle); 1599, 1961, 1702, 1844, 1616 (B: LINK
+  calls checked, nested-lambda capture check, alias call normalization, package ownership tables, x86-64 scratch alias).
+  Agent numbers: A 2080-2089, B 2090-2099. 1599's partial uncommitted work (agent stopped by a server restart) is in the
+  worktree `bs46-agent-b`.
+  Landed: all ten (1682 + 1861, 1860, 1862, 1863, 1599, 1961, 1702, 1844, 1616). Gate: artifact-gate all 3 diffs proven
+  (fs Linux native sums, runtime.fs.tempDirectory only; main's compiler reproduces the old sums), then 0; test-accept 1872
+  passed, man 1146 passed, check-generated ok, clippy: no warning on an added line. bug-1599's doc expectation was corrected
+  by its agent (an Integer literal for a Float parameter is rejected like any declared function; checked against a plain FUNC).
+  bug-1862 and bug-1863 each added missing declarations/constant proofs to existing optimizer unit-test fixtures (proofs in
+  their docs). bug-1616's Linux x86_64 half measured on box 2227. No bug filed.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
@@ -204,6 +226,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 2060   | HIGH     | a map `FOR EACH` entry returned from a function (`RETURN e`) is the address of the callee's dead loop slot; the caller segfaults reading `f.key` (bug-1567 fixed only the closure capture) |
 | [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
@@ -371,9 +394,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1509   | HIGH     | a function whose only failure is in a CASE value is judged total, so an inline TRAP around a nested call to it never runs and the program dies uncaught (`ir/fallible.rs:statement_escapes` skips patterns) |
-| [ ]  | 1584   | HIGH     | `math::sqrt` of a `Float` anywhere inside an inline-`TRAP` expression fails the build with "instruction 'mov' field 'src' names the floating-point register" on all 5 targets (bug-1540 class, different emitter) |
-| [ ]  | 1973   | HIGH     | `RECOVER v` inside a FOR/FOR EACH/WHILE/DO loop in an inline TRAP handler does not leave the handler: the loop keeps running and the handler's trailing RECOVER overwrites the value (silent wrong result at -O0 and -O1) |
 | [ ]  | 1517   | MED      | an inline TRAP handler that reads `e` only in a CASE value has its binding removed as unused, and the build fails unlocated with "NIR local reference 'e' does not resolve" (`ir/lower/inline_trap.rs:ops_read_local` skips patterns) |
 | [ ]  | 1721   | MED      | every `general` predicate (`isPositive`/`isNegative`/`isZero`/`isEven`/`isOdd`/`isEmpty`/`isNotEmpty`/`isNumeric`) under an inline `TRAP` is an unlocated internal error "native runtime call 'X' has no return type" (`lower_call_result_value` lacks `lower_call`'s predicate dispatch) |
 | [ ]  | 1722   | MED      | a `vector::*` record constructor as an inline-`TRAP` value panics the compiler ("`%%vecnative:N` is not a register operand"): `lower_checked_value` uses `move_register` instead of `vector_value_as_block` first |
@@ -385,12 +405,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1567   | HIGH     | a lambda capturing a map `FOR EACH` entry (`MapEntry`) stores the per-iteration stack-slot address; calling it after the loop segfaults |
-| [ ]  | 1589   | HIGH     | `CInt8`/`CInt16`/`CUInt8`/`CUInt16`/`CUInt32` LINK results (return, `OUT` slot, gates, `RETURN` read) are not sign- or zero-extended: `int8_t -1` → `4294967295`, `OUT CInt16 -7` → `65529`, `RETURN r < 0` is always FALSE |
-| [ ]  | 1590   | HIGH     | LINK wrapper parameter/result types are never checked against the ABI ctypes they bind: `Integer`→`CPtr` forges pointers (SIGSEGV), a `CInt32` return used as a `String` gives SIGSEGV/SIGBUS, `Integer`↔`CDouble` passes raw bits |
-| [ ]  | 1592   | HIGH     | Float operands in LINK `SUCCESS_ON`/`ERROR_ON`/`RETURN` are silently wrong: a `CDouble` return is read from `x0` not `d0`, every float literal folds to 0 (also `CONST a = 0.5` pins), and `OUT CDouble` slots compare as integer bits |
-| [ ]  | 1599   | HIGH     | direct calls to `alias::func(...)` (LINK functions) are not checked by `ir::shape`: too few args pass register garbage, extras are dropped, a `String` goes in as an Integer, an Integer literal reaches a `CDouble` as raw bits, named args bind by position |
-| [ ]  | 1961   | HIGH     | a lambda nested inside a `collections::forEach` action captures an outer `MUT` by value with no `TYPE_LAMBDA_CAPTURE_UNSUPPORTED`: an escaping one keeps a frozen copy, and a nested forEach action loses every write (`m` stays 5, expected 28) |
 | [ ]  | 1510   | MED      | a lambda that captures a MUT inside a WHEN guard or a CASE value is accepted instead of `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` (`ir/verify/mod.rs:op_carries_closure`'s Match arm looks only at the scrutinee) |
 | [ ]  | 1565   | MED      | an inline TRAP on a call through a top-level `FUNC` value is an internal error "native raw result call 'g' has no return type" (the raw path lacks the globals branch) |
 | [ ]  | 1595   | MED      | the NUL-terminated copy made for every `CString` argument and `CString` `BIND IN` field is never freed: 200,000 calls with a 4,000-byte string reach 810 MB RSS |
@@ -398,6 +412,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1972   | MED      | a call through a function value (`f(1)` with `f AS FUNC…`), or an unannotated top-level LET, has no type in the monomorphizer: `take/drop/sort/distinct([f(1)])` die unlocated in native lowering or give a false `TYPE_UNKNOWN_VALUE` |
 | [ ]  | 1570   | LOW      | a user `toString(Pt)` override passed as a built-in callback (`collections::transform(pts, toString)`) is refused as "Built-in `toString` is not a value"; it works in every other value position |
 | [ ]  | 1942   | LOW      | `LAMBDA(i AS Integer) -> i = 2` is read as an assignment-bodied lambda: the common predicate shape fails with three cascading errors, root `TYPE_ASSIGN_REQUIRES_MUT` printed last, and no hint that `(i = 2)` spells equality |
+| [ ]  | 2070   | LOW      | a LINK wrapper parameter read only by `BUFFER … SIZE` is never type-checked: a `String` sizes the buffer from its pointer (build clean, run-time SIZE gate trips) |
 
 ## Diagnostics quality
 
@@ -469,16 +484,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1526   | HIGH     | `MUT w = v` in a loop, where `v` is a String/collection/record bound by an inline `TRAP`, segfaults on the second iteration at `-O1`..`-O3`: placefwd forwards `LET v = $trap_valN` into the loop and `trap_analysis.rs:trap_delivery_moves` treats the one textual read as a last-use move |
-| [ ]  | 1682   | HIGH     | at the default `-O1`, two sibling `IF` blocks on a constant-true condition that each declare the same local fail the build with the unlocated internal error "NIR local 'x' is declared more than once" (`opt1::branches::simplify_body` never updates its name set) |
-| [ ]  | 1702   | HIGH     | through `IMPORT pkg AS alias`, a call omitting a defaulted parameter passes nothing in its slot (garbage for `= 10`, segfault for a String default) and a named argument is not routed by name (`call_args.rs:normalize_local_call_arguments` looks up the aliased spelling only) |
 | [ ]  | 1723   | HIGH     | last-use liveness `fixed_point` re-walks nested loops to convergence: compile time is exponential in nesting depth when each loop carries a `MUT` dead after it (depth 14: 6 s, depth 16: 27 s for ~1k instructions) |
 | [ ]  | 1725   | HIGH     | bug-2011's `stranded::remove` calls the full `ssa::build`, bringing bug-1280's `variables × joins` overlay back at Level 1: 800 record locals take 16.5 s in `constant folding` and 1.6 GB (same-day regression) |
 | [ ]  | 1726   | HIGH     | last-use/hand-over liveness clones a `HashSet<String>` live set per op and runs about 4× per function: 2,000 Integer locals 1.3 GB / 2.9 s, 2,000 String locals 2.7 GB / 11.7 s |
-| [ ]  | 1860   | HIGH     | leaf-function inlining (`-O1`, the default) removes a `Float` helper's return check: `IF big(a) > 1.0` no longer raises `ErrFloatOverflow` (it does at `-O0`), and `sq(a) - one` is fused into one multiply-add, so `-O1`+ prints a different number than `-O0` |
-| [ ]  | 1861   | HIGH     | when an `IF` arm is spliced into its parent (constant fold at `-O1`, loop unswitching at `-O3`), a later block declaring the same name fails the build with the unlocated "NIR local 'x' is declared more than once" (a different cause from bug-1682's stale set) |
-| [ ]  | 1862   | HIGH     | `-O3` recovery-region simplification deletes a function-level `TRAP` whose body has a `FOR` loop: the loop's increment overflow (or a `Fixed` bound's out-of-range conversion) skips the handler and exits 255 |
-| [ ]  | 1863   | HIGH     | the optimizer's "pure, non-trapping" class includes every comparison, but `Fixed`-vs-`Integer`/`Float` comparisons raise: `-O1` DCE erases the raise, `-O3` unswitching raises in a loop that runs zero times, and `-O3` recovery simplification leaves the raise uncaught |
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
 | [ ]  | 1506   | MED      | a gated builtin helper (`compress::crc32`, `strings::lineBreaks`, …) called only in a MATCH guard, a CASE value, a function TRAP body or a parameter default is never injected, and the build fails unlocated ("NIR call target '#compress_crc32' does not resolve"): `registry/ast_scan.rs:item_callees` / `hir_scan.rs:hir_item_callees` skip those positions |
 | [ ]  | 1507   | MED      | a runtime call (`fs::exists`, `typeName`, `os::args`) used only in a computed CASE value fails unlocated with "NIR runtime call requires undeclared helper 'fs'": `runtime/usage.rs:push_op_helpers` never walks match patterns (owner: are computed CASE values legal?) |
@@ -524,7 +532,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1827   | SECURITY | `POST /tokens` never charset-validates the scope's package component, so `alice#../evil` (and control bytes) is issued, stored, and written permanently to the transparency log (token-scope sibling of bug-952) |
 | [ ]  | 1871   | SECURITY | a registry log rollback is reported as `PACKAGE_ATTESTATION_INVALID` once per dependency by `pkg verify --proof`, and as a bare `error: registry log ROLLBACK:` by `pkg add`/`update`; `REGISTRY_LOG_ROLLBACK` is emitted only by `repo publish` |
 | [ ]  | 1814   | HIGH     | `mfb repo link` overwrites the machine's existing ident key with no check: linking the wrong way from a stale machine destroys the only copy of the current ident, after which rotate, sign and release-state fail and only an operator re-anchor recovers |
-| [ ]  | 1844   | HIGH     | a package function that floats a fresh `RES` into the package's own module-level `MUT List OF …` builds as a `.mfp`, but every importer's build dies with the internal "floats to 'cache', which has no owned-list for it" (`prefix_package_symbols` never rewrites `ResOwner::Float(name)`); in-project it works |
 | [ ]  | 947    | MED      | `/log/publish` returns another release's entry for idents/versions that differ only in ASCII case |
 | [ ]  | 1683   | MED      | `EXPORT FUNC absval AS c::absval` (re-exporting a `LINK` function) builds into the `.mfp`, but an importer gets "Package `cbind` does not export `absval`" (`install_package_type_names` lists only close-op aliases); the sqlite example on `mfb man link` cannot be finished |
 | [ ]  | 1712   | MED      | `pkg add` of a name differing only in case (`GEO` vs `geo`) overwrites the other installed package's `packages/geo.mfp` on case-insensitive filesystems and leaves both entries in project.json |
@@ -593,7 +600,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1707   | SECURITY | `mfb info` on a crafted 1 MB ELF or PE uses 0.85–3.2 GB RSS and prints 400 MB (one PE past 7 GB): DT_NEEDED and PE import names are uncapped copies of the same NUL-less string |
-| [ ]  | 1616   | HIGH     | on linux-x86_64 `fs::tempDirectory` returns the literal "TMPDIR" whenever TMPDIR is set (even empty), so `fs::createTempFile()` fails with ErrPathNotFound: a scratch register maps onto `rdi` and overwrites the `getenv` result |
 | [ ]  | 1645   | MED      | `mfb build` and `mfb fmt` panic (exit 101, "failed printing to stdout: Broken pipe") when the output reader closes; `mfb fmt proj \| head -n1` leaves 7 of 9 files unformatted (bug-787 fixed only `spec`) |
 | [ ]  | 1711   | MED      | two packages that `LINK` the same logical library name with different locators build silently; one locator wins and the executable dies at startup with 7-703-0007 |
 | [ ]  | 1728   | MED      | an unused `IMPORT crypto` adds 134,338 instructions / +1.65 s (all 30 `always_natively_called` helpers are DCE roots); an unused `IMPORT color`/`astrings` adds 17,508 (`nameTable`/`srgbTable` initialisers) |

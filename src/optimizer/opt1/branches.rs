@@ -114,12 +114,15 @@ fn simplify_body(
     resource_owners: &HashMap<String, ResOwner>,
     folded: &mut u64,
 ) {
-    // Splicing a taken arm flattens its scope into this one: its own-level
-    // declarations must not collide with this body's, or the fold would
-    // declare a name twice (`plans::loops::scope_bind_names`).
-    let body_scope = super::plans::loops::scope_bind_names(ops);
-    let mut result: Vec<NirOp> = Vec::with_capacity(ops.len());
-    for mut op in ops.drain(..) {
+    // Splicing a taken arm flattens its scope into this one: the shared guard
+    // (`plans::loops::arm_splice_collides`) checks its declarations against
+    // `result` (this body so far, earlier splices included) and `pending` (the
+    // statements still to come), or the fold would declare a name twice.
+    // `pending` is reversed so the next statement pops off its end.
+    let mut pending: Vec<NirOp> = std::mem::take(ops);
+    pending.reverse();
+    let mut result: Vec<NirOp> = Vec::with_capacity(pending.len());
+    while let Some(mut op) = pending.pop() {
         // Children first, so a nested constant branch inside a kept arm is
         // folded before the arm is spliced up a level.
         match &mut op {
@@ -150,7 +153,7 @@ fn simplify_body(
                 else_body,
             } if constant_condition(&condition).is_some_and(|taken| {
                 let arm = if taken { &then_body } else { &else_body };
-                super::plans::loops::scope_bind_names(arm).is_disjoint(&body_scope)
+                !super::plans::loops::arm_splice_collides(arm, &result, &pending)
                     && !arm_owns_scope_cleanup(arm, resource_owners)
             }) =>
             {

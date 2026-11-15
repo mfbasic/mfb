@@ -11,11 +11,12 @@
 //!
 //! Proving "cannot raise" is the whole row, and it is deliberately blunt. The
 //! region qualifies only if every statement in it, at every depth, evaluates
-//! nothing outside [`pure_non_trapping`] — leaves, comparisons, and the
+//! nothing outside [`pure_non_trapping`] — leaves, same-type comparisons, and the
 //! Boolean connectives. That excludes, correctly:
 //!
 //! - every call, because in MFB *every* call is fallible (§8.1);
-//! - all arithmetic, which is checked and raises `ErrOverflow`;
+//! - all arithmetic, which is checked and raises `ErrOverflow` — a numeric
+//!   `FOR`'s own `counter + step` included (`NirOp::for_increment`);
 //! - `&`, which allocates and can raise `ErrOutOfMemory`;
 //! - `FAIL` itself;
 //! - a `RES` binding, whose lexical close is a cleanup that can record a
@@ -37,9 +38,11 @@
 //! an `IF` (verified by dumping the IR of an inline-trap function) — so there
 //! is no handler to route to and no region to coalesce.
 
-use crate::target::shared::nir::{NirModule, NirOp};
+use crate::target::shared::nir::{NirModule, NirOp, NirSourceLoc, NirValue};
+use crate::types::ParameterType;
 
 use super::dce::pure_non_trapping;
+use super::plans::locals::LocalTypes;
 use super::plans::shape::{match_guards, nested_bodies, own_values};
 #[cfg(test)]
 use crate::operators::BinaryOp;
@@ -54,8 +57,9 @@ pub(crate) fn simplify(module: &mut NirModule) {
         if !matches!(function.body.last(), Some(NirOp::Trap { .. })) {
             continue;
         }
+        let types = LocalTypes::of(function);
         let guarded = &function.body[..function.body.len() - 1];
-        if !region_cannot_raise(guarded) {
+        if !region_cannot_raise(guarded, &types) {
             continue;
         }
         function.body.pop();
@@ -65,11 +69,11 @@ pub(crate) fn simplify(module: &mut NirModule) {
 }
 
 /// Whether nothing in `ops` can enter the error path.
-fn region_cannot_raise(ops: &[NirOp]) -> bool {
-    ops.iter().all(op_cannot_raise)
+fn region_cannot_raise(ops: &[NirOp], types: &LocalTypes) -> bool {
+    ops.iter().all(|op| op_cannot_raise(op, types))
 }
 
-fn op_cannot_raise(op: &NirOp) -> bool {
+fn op_cannot_raise(op: &NirOp, types: &LocalTypes) -> bool {
     match op {
         // The explicit entry to the error path.
         NirOp::Fail { .. } => false,
@@ -82,14 +86,56 @@ fn op_cannot_raise(op: &NirOp) -> bool {
         {
             false
         }
+        NirOp::For {
+            type_,
+            start,
+            end,
+            step,
+            loc,
+            ..
+        } if !for_counter_cannot_raise(type_, start, end, step, *loc) => false,
         _ => {
-            own_values(op).into_iter().all(pure_non_trapping)
-                && match_guards(op).into_iter().all(pure_non_trapping)
+            own_values(op)
+                .into_iter()
+                .all(|value| pure_non_trapping(value, types))
+                && match_guards(op)
+                    .into_iter()
+                    .all(|guard| pure_non_trapping(guard, types))
                 && nested_bodies(op)
                     .into_iter()
-                    .all(|body| region_cannot_raise(body))
+                    .all(|body| region_cannot_raise(body, types))
         }
     }
+}
+
+/// Whether a numeric `FOR`'s own evaluations provably cannot raise (bug-1862).
+/// Its header raises from two places it does not spell as a value: the
+/// conversion of `start`/`end`/`step` into the counter's type (checked into
+/// `Fixed`), and the checked `counter + step` after every iteration
+/// (`NirOp::for_increment`, the node the lowering builds). The conversion is
+/// absent when all three are constants of the counter's type; the increment
+/// is safe when it folds without trapping at the counter's extreme — `end`,
+/// since the increment only runs after an iteration the bound test admitted,
+/// and only the increment writes the counter (a source assignment to it is
+/// `TYPE_ASSIGN_REQUIRES_MUT`), so it moves monotonically — computed in the
+/// runtime's own checked domain (`constant_folding`).
+fn for_counter_cannot_raise(
+    counter_type: &ParameterType,
+    start: &NirValue,
+    end: &NirValue,
+    step: &NirValue,
+    loc: NirSourceLoc,
+) -> bool {
+    let of_counter_type =
+        |value: &NirValue| matches!(value, NirValue::Const { type_, .. } if type_ == counter_type);
+    of_counter_type(start)
+        && of_counter_type(end)
+        && of_counter_type(step)
+        && super::constant_folding::folds_without_trapping(&NirOp::for_increment(
+            end.clone(),
+            step,
+            loc,
+        ))
 }
 
 #[cfg(test)]
@@ -97,8 +143,7 @@ mod tests {
     use super::super::local_rewrites::testutil::*;
     use super::*;
     use crate::optimizer::{with_opt_level, OptLevel};
-    use crate::target::shared::nir::{NirFunction, NirSourceLoc, NirValue};
-    use crate::types::ParameterType;
+    use crate::target::shared::nir::NirFunction;
 
     fn function(body: Vec<NirOp>) -> NirFunction {
         NirFunction {
@@ -216,6 +261,45 @@ mod tests {
         ])]);
         run(&mut module, 3);
         assert_eq!(module.functions[0].body.len(), 3);
+    }
+
+    fn counted(end: NirValue) -> NirFunction {
+        function(vec![
+            NirOp::For {
+                name: "i".to_string(),
+                type_: ParameterType::Integer,
+                start: int_const("1"),
+                end,
+                step: int_const("1"),
+                body: vec![NirOp::Assign {
+                    name: "last".to_string(),
+                    value: local("i"),
+                }],
+                loc: NirSourceLoc::default(),
+            },
+            NirOp::Return {
+                value: Some(int_const("0")),
+            },
+            trap(),
+        ])
+    }
+
+    /// A numeric `FOR` over pure leaves still raises from its own checked
+    /// increment (bug-1862): a bound known only at run time, or a constant
+    /// bound whose `end + step` overflows, keeps the handler; a constant
+    /// bound whose last increment provably fits drops it.
+    #[test]
+    fn a_numeric_for_keeps_the_handler_unless_its_increment_provably_fits() {
+        for (end, kept) in [
+            (local("n"), true),
+            (int_const("9223372036854775807"), true),
+            (int_const("9223372036854775806"), false),
+        ] {
+            let mut module = test_module(vec![counted(end)]);
+            run(&mut module, 3);
+            let len = module.functions[0].body.len();
+            assert_eq!(len, if kept { 3 } else { 2 }, "kept = {kept}");
+        }
     }
 
     /// The row is off below `-O3`.

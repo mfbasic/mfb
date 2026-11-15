@@ -121,13 +121,23 @@ impl CodeBuilder<'_> {
                     .get_mut(name)
                     .ok_or_else(|| format!("native code local ref '{name}' does not resolve"))?;
                 let stack_offset = local.stack_offset;
+                let by_ref = local.by_ref;
                 local.constant = None;
                 let register = self.allocate_register();
-                self.emit(abi::add_immediate(
-                    &register,
-                    abi::stack_pointer(),
-                    stack_offset,
-                ));
+                if by_ref {
+                    // bug-1961: a reference local (a by-ref capture) already
+                    // holds the address of its origin binding's slot; a
+                    // reference to it is that address, so a forEach action
+                    // nested in another reaches the live binding instead of
+                    // overwriting the enclosing action's reference.
+                    self.emit(abi::load_u64(register, abi::stack_pointer(), stack_offset));
+                } else {
+                    self.emit(abi::add_immediate(
+                        register,
+                        abi::stack_pointer(),
+                        stack_offset,
+                    ));
+                }
                 Ok(ValueResult {
                     origin: None,
                     type_: type_.clone(),

@@ -103,6 +103,11 @@ parameter must have a matching ABI slot, and every input ABI slot must be a
 wrapper parameter or a `CONST` pin. An `OUT` slot is storage the native function
 fills, so it needs neither.
 
+A call such as `alias::open(path)` is checked like a call to any function: the
+number of arguments, their types and any argument names must match the wrapper's
+parameters, named arguments bind by name, and an omitted parameter with a
+default takes its default.
+
 A value-returning wrapper names its result with exactly one
 `RETURN <expression>`. The expression may name an `OUT` slot (`RETURN db`) or
 the native return, or compute a value from the slots
@@ -125,7 +130,11 @@ unchecked. A `Float` passed to a `CFloat` slot is rounded, and raises
 `ErrFloatOverflow` when too large. A NaN or infinite `CFloat`/`CDouble` result
 raises `ErrFloatNaN` or `ErrFloatInf`. A `CPtr` return paired with an `AS String`
 wrapper is copied and checked as UTF-8 (`ErrEncoding`), and a NULL pointer
-becomes the empty `String`. A nonzero `CBool` is `TRUE`.
+becomes the empty `String`. A nonzero `CBool` is `TRUE`. A narrow integer
+result, returned or written to an `OUT` slot, is read at its declared width: a
+`CInt8`, `CInt16` or `CInt32` of `-1` is `-1`, and a `CByte`, `CUInt8`, `CUInt16`
+or `CUInt32` result is never negative and never larger than its type allows. A
+gate reads the same value.
 
 ## Result gates
 
@@ -140,6 +149,11 @@ SUCCESS_ON status = 100 OR status = 101
 
 When the gate says the call failed, the wrapper fails with
 `ErrNativeBindingCallFailed` and ordinary MFBASIC error propagation applies.
+Gates and computed `RETURN` expressions work on whole numbers: they cannot read a
+`CFloat` or `CDouble` slot or use a literal such as `0.5`
+(`NATIVE_LINK_EXPR_FLOAT`). Return a floating-point result with a plain
+`RETURN r` and test it in ordinary MFBASIC code. `CONST` and `BIND IN` values are
+whole numbers too.
 `CONST` pins provide fixed ABI slot values without exposing them as wrapper
 parameters.
 
@@ -278,6 +292,21 @@ The ABI type names below are the C-facing types an `ABI` signature may use:
 names and are rejected with `NATIVE_ABI_UNKNOWN_CTYPE`; pick the fixed-width name
 that matches the C header.
 
+Each wrapper parameter and result must have the MFBASIC type its ABI type pairs
+with, or the build fails with `NATIVE_ABI_TYPE_MISMATCH`:
+
+| ABI type | Wrapper type |
+| --- | --- |
+| `CInt8` … `CInt64`, `CUInt8` … `CUInt64` | `Integer` |
+| `CByte` | `Byte` |
+| `CBool` | `Boolean` |
+| `CFloat`, `CDouble` | `Float` |
+| `CString` | `String`, as a parameter only |
+| `CPtr` | a resource the binding declares; as a result, `AS RES` that resource or `String` |
+
+A `RETURN` that compares (`RETURN status = 100`) gives a `Boolean`, and one that
+does arithmetic gives an `Integer`.
+
 Raw C ABI types may not appear in a wrapper's MFBASIC-facing signature. Exposing
 `CPtr`, `CString`, or fixed C integer types as ordinary source API is rejected;
 wrap native handles in `RESOURCE` types instead.
@@ -306,6 +335,8 @@ wrap native handles in `RESOURCE` types instead.
 | `2-203-0126` | `NATIVE_CSTRUCT_ESCAPE` | a `CSTRUCT` name is used outside its `LINK` block, where only its mapped record type is nameable |
 | `2-203-0127` | `NATIVE_STRUCT_FIELD_MISMATCH` | a `CSTRUCT` and the record it maps to differ by field name, type, or coverage |
 | `2-203-0128` | `NATIVE_BIND_IN_INVALID` | a `BIND IN` block names an unknown slot or field, or binds a value it cannot marshal |
+| `2-203-0154` | `NATIVE_ABI_TYPE_MISMATCH` | a wrapper parameter or result type is not the type its ABI type pairs with |
+| `2-203-0155` | `NATIVE_LINK_EXPR_FLOAT` | a gate, computed `RETURN` or `LENGTH` reads a `CFloat`/`CDouble` slot or uses a non-integer literal |
 | `2-203-0132` | `NATIVE_BUFFER_INVALID` | a `CBuffer` slot is not an `OUT` slot with exactly one `BUFFER` clause, named by `RETURN`, on a wrapper returning `List OF Byte` |
 | `2-203-0130` | `NATIVE_BIND_STATE_INVALID` | a `BIND STATE` does not name the native function's stateful resource return and an `OUT` `CSTRUCT` slot whose record is the resource's `STATE` type |
 | `2-203-0114` | `NATIVE_LIBRARY_MISSING` | a `LINK "name"` has no `libraries` entry in project.json |

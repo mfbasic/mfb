@@ -1,5 +1,10 @@
 # bug-1925: `mfb dbg` on macOS kills the program with SIGTRAP, and prints `--[BP] T: - P: - F: -`, when two or more threads hit breakpoints at about the same time
 
+> **Cause (coordinator, phase 28; mechanism NOT yet measured).** Rule: every Mach exception the inferior raises is received AND replied to (or its task resumed with it handled) before the exception port is torn down; no stop prints `T: -` for a breakpoint.
+> Place (hypothesis in the doc): `src/debugger/macos/inferior.rs:<Task as Inferior>::run` (take the first exception, `task_suspend`, drain with `receive(0)`) and `src/debugger/macos/exceptions.rs:<ExceptionPort as Drop>::drop` (restores handlers and drops the receive right, so a message still queued dies and the kernel falls back to SIGTRAP).
+> Fix: first confirm by logging every exception received/answered and every thread-port set in `classify` (the doc says how); then make the drain/teardown account for every exception that was raised before the suspend completed (a second drain after suspend with a bounded wait, or reply to the remaining messages), and make `classify` resolve the thread from the exception message itself rather than a stale port list. Acceptance: the doc's p17 repro ends with Count 3000 and `--[EX] Program exit (0)` in 20 of 20 runs.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

@@ -1,0 +1,40 @@
+{
+  "project": "alias_import_default_args_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "defs", "line": 2 },
+    { "module": "defs", "alias": "d", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 6,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "exported " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.dExported", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dExported", "arguments": [] }] } }] }, "line": 7 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "hidden " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.dHidden", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dHidden", "arguments": [] }] } }] }, "line": 8 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "string " }, "right": { "kind": "call", "callee": "defs.dString", "arguments": [] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "d.dString", "arguments": [] } }] }, "line": 9 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "callHidden " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.dCallHidden", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dCallHidden", "arguments": [] }] } }] }, "line": 10 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "callExported " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.dCallExported", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dCallExported", "arguments": [] }] } }] }, "line": 11 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "expr " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.dExpr", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dExpr", "arguments": [] }] } }] }, "line": 12 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "lit " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.dLit", "arguments": [] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dLit", "arguments": [] }] } }] }, "line": 13 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "second " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "defs.second", "arguments": [{ "kind": "number", "value": "1" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.second", "arguments": [{ "kind": "number", "value": "1" }] }] } }] }, "line": 14 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "third " }, "right": { "kind": "call", "callee": "defs.third", "arguments": [{ "kind": "number", "value": "1" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "d.third", "arguments": [{ "kind": "number", "value": "1" }] } }] }, "line": 15 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "named " }, "right": { "kind": "call", "callee": "defs.third", "arguments": [{ "kind": "number", "value": "1" }, { "kind": "named", "name": "c", "value": { "kind": "string", "value": "q" } }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "d.third", "arguments": [{ "kind": "number", "value": "1" }, { "kind": "named", "name": "c", "value": { "kind": "string", "value": "q" } }] } }] }, "line": 16 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "named all " }, "right": { "kind": "call", "callee": "defs.third", "arguments": [{ "kind": "named", "name": "c", "value": { "kind": "string", "value": "w" } }, { "kind": "named", "name": "a", "value": { "kind": "number", "value": "2" } }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "d.third", "arguments": [{ "kind": "named", "name": "c", "value": { "kind": "string", "value": "w" } }, { "kind": "named", "name": "a", "value": { "kind": "number", "value": "2" } }] } }] }, "line": 17 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "written " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "d.dLit", "arguments": [{ "kind": "number", "value": "9" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "d.third", "arguments": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "string", "value": "r" }] } }] }, "line": 18 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 19 }
+      ]
+    }
+    ]
+  }
+  ]
+}
