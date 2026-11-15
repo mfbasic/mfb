@@ -1,5 +1,10 @@
 # bug-1590: a `LINK` wrapper's MFBASIC parameter and result types are never checked against the ABI ctypes they bind to — an `Integer` feeds a `CPtr` slot (forged pointer, SIGSEGV), a `CPtr` return surfaces as an `Integer`, a `CInt32` return or an input `CString` slot becomes a `String` (SIGSEGV / SIGBUS / 1.5 MB arena dump)
 
+> **Cause (coordinator, phase 27).** Rule: a `LINK` wrapper's MFBASIC parameter and result types must be the types its ABI ctype maps to (`mfb spec language native-libraries`: CInt* <-> Integer, CFloat/CDouble <-> Float, CBool <-> Boolean, CString/CPtr <-> String/RESOURCE per the documented pairings); a mismatch is a binding bug and a build error, never converted at run time (doc non-goal).
+> Place: `src/ir/verify/link.rs:check_link_function`: it checks "no raw C type in the signature", each slot ctype valid as argument/return, and binding by name, but never relates `function.params[i].1` to the bound slot's ctype nor `function.return_type` to what `RETURN` names.
+> Fix: one ctype -> accepted-MFBASIC-types table (derived from the spec's pairings, the sqlite/libsndfile fixtures are the oracle) and one check in `check_link_function`, with a located diagnostic. `CPtr` return + `AS String` copy-out and `CPtr` <-> `RESOURCE` stay legal. Both the source path and the `.mfp` path go through this verifier.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

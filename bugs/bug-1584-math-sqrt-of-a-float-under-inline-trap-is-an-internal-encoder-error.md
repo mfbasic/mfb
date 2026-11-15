@@ -1,5 +1,10 @@
 # bug-1584: `math::sqrt` of a `Float` anywhere inside an inline-`TRAP` expression fails the build with an internal encoder error on every target
 
+> **Cause (coordinator, phase 27, measured).** Rule: a value is moved/stored by its register class (plan-01 float-dnative; bug-1106 made the encoder enforce it; bug-1540's `store_value_at` is the same rule). Measured: the trapped NIR is fine (`bind $trap_res0 = callResult math.sqrt(x)`); the encoder error comes from codegen.
+> Place: `src/codegen/engine/value/builder_values/inline_calls.rs:lower_inline_builtin_raw`: the success value is delivered with `abi::move_register(RESULT_VALUE_REGISTER, &success.location)`, an integer move of a location that is a d-register for a Float (math::sqrt returns an FP-native `ValueResult`). Sweep the sibling `RESULT_VALUE_REGISTER`/payload moves of a lowered `ValueResult` in `lower_call.rs` and the other `raw_result` sites for the same shape.
+> Fix: deliver the value through the class-aware helper (a Float d-register goes out with the float-to-integer-register move, as `load_numeric_as_double`/`store_value_at` do), once, at the site(s) that take a `ValueResult` into the integer result registers. Every math member that returns an FP-register `ValueResult` gets one test under an inline `TRAP` (doc goal).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

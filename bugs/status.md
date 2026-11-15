@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-45)
+## Phases (bug-staging-46)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -138,6 +138,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   main's compiler reproduces every old golden). bug-1580's repro now passes (its doc says so; still open). Linux halves
   proven by the agents on Docker and one box each (2224/2226), not re-run by the coordinator. Windows halves unmeasured.
   Filed: 2040, 2050, 2051. bug-1650 corrected one test line (the bare `Json` assertion), with proof in its doc.
+* **Phase 27 (bug-staging-46, list fixed 2026-11-14):** HIGH in table order after phase 26: 1509, 1584, 1973, 1567,
+  1589, 1590, 1592, 1599, 1961, 1526. A: 1509, 1584, 1973, 1526, 1567 (CASE values in the fallibility oracle; a
+  ValueResult moves by register class; RECOVER inside a loop leaves the handler; a move needs a once-per-store read;
+  a MapEntry capture is owned). B: 1589, 1590, 1592, 1599, 1961 (LINK narrow-int extension; wrapper types against ctypes;
+  float gate expressions refused; LINK calls checked; nested-lambda capture check). Nothing else joins it.
+  Agent numbers: A 2060-2069, B 2070-2079.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

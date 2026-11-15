@@ -1,5 +1,10 @@
 # bug-1592: a `SUCCESS_ON`/`ERROR_ON`/`RETURN` expression over a floating-point value is silently wrong — a `CDouble`/`CFloat` ABI return reads the integer return register (`x0`), every float literal folds to `0`, and float slots compare as integer bit patterns
 
+> **Cause (coordinator, phase 27).** Rule: `mfb spec language native-libraries` "Success gating": `SUCCESS_ON`/`ERROR_ON`/`RETURN` expressions are evaluated over integer slots and literals (`IrLinkExpr` has only `Int`/`Var`, `Compare` is an integer compare); a CDouble/CFloat return lives in the FP return register, which no expression can see.
+> Place: no checker states it: `src/ir/verify/link.rs` (the LINK function checks), while `lower_link_thunk` binds the return name to the INTEGER return register regardless of `abi_return_ctype` and `src/ir/lower_link.rs:link_const_bits` folds a non-integer literal to 0 (`unwrap_or(0)`).
+> Fix: the doc's own alternative: a float slot (CFloat/CDouble return or OUT) or a float literal inside a gate/RETURN expression is a located build diagnostic from `ir/verify/link.rs`; the bare `RETURN r` float path (finiteness gate) and integer gates stay as they are. Do NOT implement float comparison; and remove the silent `unwrap_or(0)` fold so no literal can reach it unvalidated.
+> Deletes: the `unwrap_or(0)` fallback.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

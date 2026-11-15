@@ -1,5 +1,10 @@
 # bug-1973: `RECOVER v` inside a `FOR`/`FOR EACH`/`WHILE`/`DO` loop of an inline `TRAP` handler does not leave the handler — the loop keeps running and the recovered value is silently overwritten by a later `RECOVER`
 
+> **Cause (coordinator, phase 27).** Rule: spec error-model "inline TRAP": `RECOVER v` leaves the handler with `v`; nothing after it in the handler runs (the shape rule "every path ends in RECOVER or a diverging statement" already assumes it).
+> Place: `src/ir/lower/inline_trap.rs:treeify_handler`: RECOVER is lowered as an assignment that falls through, and "no jumps" is kept by pushing the continuation into IF/MATCH branches. A loop is not restructured, so a RECOVER in a loop body is a plain assignment that neither exits the loop nor skips the rest of the handler.
+> Fix: handle a loop whose body can terminate the way IF/MATCH are handled, in `treeify_handler`: the RECOVER in the loop leaves the loop and the handler through the loop-exit mechanism the IR already has (an exit plus a "recovered" guard on the continuation), not by a handler-specific jump. Find the existing early-exit op first (EXIT FOR/WHILE lowering) and reuse it; do not add a second mechanism. `block_can_terminate`/`statement_terminates` must agree with it.
+> Deletes: nothing; RECOVER outside a handler stays `TYPE_RECOVER_OUTSIDE_INLINE_TRAP`.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

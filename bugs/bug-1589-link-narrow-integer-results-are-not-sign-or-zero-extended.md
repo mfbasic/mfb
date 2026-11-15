@@ -1,5 +1,10 @@
 # bug-1589: a `LINK` result of type `CInt8`/`CInt16`/`CUInt8`/`CUInt16`/`CUInt32` is not extended from its width — `-1` comes back as `4294967295`, an `OUT CInt16` of `-7` as `65529`, and a `CUInt8` carries whatever garbage the callee left in the upper bits
 
+> **Cause (coordinator, phase 27).** Rule: a C value read back into MFBASIC is extended from its declared width and signedness (the width/signedness table already exists in `link_thunk/struct_marshal.rs`); `CInt32` already is (bug-238).
+> Place: three sites that each read a narrow integer as a bare 64-bit load: `src/codegen/link/thunk/link_thunk/value_marshal.rs:emit_return_passthrough` (`Int8|Int16|UInt8|UInt16|UInt32|UInt64` in one arm), `lower_thunk.rs:lower_link_thunk` (the `match result_out_ctype` OUT arms) and the "Derive the status value" step (extended only for `CInt32`).
+> Fix: one helper that extends a loaded C scalar by its ctype using the existing width table, used by all three sites (the CInt32 special case folds into it); no per-ctype copies at the sites. All backends share the `abi::` helpers; check a load/extend op exists per target or compose from shifts.
+> Deletes: the CInt32-only extension branch and the "already delivers low bits" arm.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

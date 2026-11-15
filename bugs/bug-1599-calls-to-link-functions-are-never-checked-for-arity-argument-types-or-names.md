@@ -1,5 +1,10 @@
 # bug-1599: a call to a `LINK` function (`alias::func(...)`) is never checked — a missing argument passes register garbage to C, extra arguments are dropped, a `String` is passed where an `Integer` is declared, an `Integer` literal reaches a `CDouble` as its bit pattern, and named arguments are bound positionally
 
+> **Cause (coordinator, phase 27).** Rule: a call to a declared function is checked for arity, argument types and names, and its defaults/named arguments are normalized (`ir/shape/calls.rs:check_call_shape` over the callee's parameter list); a LINK function is a declared function.
+> Place: `src/ir/shape/expressions.rs:callee_params`: builtins, `self.functions` and imported signatures only; a LINK alias is not an import and native functions are not in `self.functions`, so it returns `None` for `alias::func` and `check_call_shape` returns without checking. The call lowering's default filling/named-argument routing keys off the same table (confirm the site).
+> Fix: make LINK alias functions resolvable in that one table with their declared parameter lists, so the existing arity/type/name checks and the existing default/named-argument normalization apply unchanged; no LINK-specific checks.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

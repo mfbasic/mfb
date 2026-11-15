@@ -1,5 +1,10 @@
 # bug-1526: `MUT w = v` inside a loop, where `v` is a String/collection bound by an inline `TRAP`, segfaults on the second iteration at `-O1` (the default level) — the trap delivery slot is MOVED once per iteration
 
+> **Cause (coordinator, phase 27; measured by the doc).** Rule: bug-778's move of a `$trap_valN` block is valid only when the single read executes at most once per store (the read's last-use is a real last use).
+> Place: `src/codegen/engine/function/trap_analysis.rs:trap_delivery_moves`: the census counts syntactic reads (`reads.get(name) == Some(&1)`) and never asks whether that read sits inside a loop that does not contain the store; at -O1 placefwd forwards `LET v = $trap_valN` into the loop, so iteration 2 moves from the emptied slot.
+> Fix: a read inside a loop the store is outside of is not a last use: the delivery copies (the existing non-move path) instead of moving. Use the loop nesting the function analysis already has; do not special-case placefwd or -O levels. The same-scope bug-778 move keeps its saved allocation (doc non-goal).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

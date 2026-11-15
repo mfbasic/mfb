@@ -1,5 +1,10 @@
 # bug-1509: a function whose only failure is in a MATCH `CASE` value is judged total, so an inline `TRAP` around a nested call to it never catches the error — the program dies with an uncaught 7-705-0003
 
+> **Cause (coordinator, phase 27).** Rule: the fallibility oracle answers "can this function raise?" over EVERY expression the function evaluates (`ir/fallible.rs`); `ir/verify/trap_init.rs:op_may_fail` already walks CASE patterns, so the two oracles disagree (doc, measured).
+> Place: `src/ir/fallible.rs:statement_escapes`, `HirStatement::Match` arm: it judges the scrutinee, each guard and each body but never the expressions inside `HirMatchPattern::Literal(expr)` / `OneOf(exprs)`.
+> Fix: judge those pattern expressions with `expression_escapes` like every other evaluated expression, in that arm only; no new oracle, no list of shapes. Programs without a computed `CASE` value must lower byte-identically (doc non-goal).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

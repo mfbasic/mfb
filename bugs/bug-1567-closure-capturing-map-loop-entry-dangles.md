@@ -1,5 +1,10 @@
 # bug-1567: a lambda that captures a map `FOR EACH` entry variable (`MapEntry OF K TO V`) holds a pointer to the loop's per-iteration stack slot, so calling it after the loop segfaults
 
+> **Cause (coordinator, phase 27).** Rule: a closure captures its values by copy WITH ownership (`closure_env_word`): what the environment holds outlives the capturing scope and is freed with the environment.
+> Place: `src/codegen/engine/value/builder_values/ownership.rs:closure_env_word`: a captured `MapEntryOf(_, _)` is neither a freeable flat value nor an owning graph, so it is `ClosureEnvWord::Plain` (copied verbatim, never freed); the word is the address of the loop's per-iteration `for_each_map_entry` stack slot (`for_each.rs:lower_for_each`, map arm), so the closure reads a dead or aliased frame slot.
+> Fix: capture a `MapEntry` as the owned aggregate it is: copy the entry (key and value, each with their own ownership) into the environment and free it with the environment, through the same environment copy/free routines every other owned capture uses; do not special-case the loop or the map arm, and do not heap-allocate the loop's slot.
+> Deletes: the `Plain` classification for `MapEntryOf`.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH
