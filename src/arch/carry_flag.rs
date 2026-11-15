@@ -93,6 +93,28 @@ impl CarryFlag {
     pub(crate) fn writes_flag(self) -> bool {
         matches!(self, CarryFlag::Out | CarryFlag::Through)
     }
+
+    /// The field's spelling.
+    pub(crate) fn spelling(self) -> &'static str {
+        match self {
+            CarryFlag::In => "in",
+            CarryFlag::Out => "out",
+            CarryFlag::Through => "through",
+        }
+    }
+
+    /// The marker that reads the flag when `self` or `other` does, and leaves
+    /// it when either does.
+    pub(crate) fn union(self, other: CarryFlag) -> CarryFlag {
+        match (
+            self.reads_flag() || other.reads_flag(),
+            self.writes_flag() || other.writes_flag(),
+        ) {
+            (true, true) => CarryFlag::Through,
+            (true, false) => CarryFlag::In,
+            _ => CarryFlag::Out,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -135,12 +157,21 @@ mod tests {
         ] {
             let instruction = marked(add_carry(carry_out, carry_in), spelling);
             assert_eq!(CarryFlag::of(&instruction), Ok(Some(marker)), "{spelling}");
+            assert_eq!(marker.spelling(), spelling);
             let instruction = marked(sub_borrow(carry_out, carry_in), spelling);
             assert_eq!(CarryFlag::of(&instruction), Ok(Some(marker)), "{spelling}");
         }
         assert!(CarryFlag::In.reads_flag() && !CarryFlag::In.writes_flag());
         assert!(!CarryFlag::Out.reads_flag() && CarryFlag::Out.writes_flag());
         assert!(CarryFlag::Through.reads_flag() && CarryFlag::Through.writes_flag());
+    }
+
+    #[test]
+    fn union_combines_what_either_side_reads_and_leaves() {
+        assert_eq!(CarryFlag::In.union(CarryFlag::Out), CarryFlag::Through);
+        assert_eq!(CarryFlag::Out.union(CarryFlag::Out), CarryFlag::Out);
+        assert_eq!(CarryFlag::In.union(CarryFlag::In), CarryFlag::In);
+        assert_eq!(CarryFlag::Through.union(CarryFlag::In), CarryFlag::Through);
     }
 
     #[test]

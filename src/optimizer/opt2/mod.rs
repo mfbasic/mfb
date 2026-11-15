@@ -36,6 +36,7 @@
 pub(crate) mod adce;
 pub(crate) mod bitinsert;
 pub(crate) mod branches;
+pub(crate) mod carrychain;
 pub(crate) mod cbranch;
 pub(crate) mod checkfuse;
 pub(crate) mod checks;

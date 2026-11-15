@@ -300,7 +300,11 @@ The carry/borrow family (`addc`/`subc`) carries carry or borrow as explicit
 `carry_in`/`carry_out` or `borrow_in`/`borrow_out` operand **values** (0/1), never through a flags register;
 `carry_in`/`carry_out` may be `xzr` (no carry-in / carry-out discarded). Each
 backend realizes it in its own flag-local form (AArch64 `cmp; adcs; cset`,
-x86 `adc`, rv64 `add`+`sltu`). [[src/arch/ops.rs:AddCarry]]
+x86 `adc`, rv64 `add`+`sltu`). [[src/arch/ops.rs:AddCarry]] MIR stays flagless:
+only on the final stream, after the last selection, may the carry-chain row link
+adjacent steps through the hardware carry flag, recording it in a `carry_flag`
+field (`in`/`out`/`through`) that never appears in MIR.
+[[src/optimizer/opt2/carrychain.rs:form]]
 
 ### Fused-op layout
 

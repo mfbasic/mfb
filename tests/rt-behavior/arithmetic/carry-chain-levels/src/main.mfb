@@ -1,0 +1,51 @@
+' plan-190-C: from -O1 on AArch64 and x86-64 the steps of a multi-word addition
+' pass their carry through the processor's carry flag instead of a register:
+' the random number generator's 128-bit state step (math::seed, math::rand),
+' the three-word large-argument sine/cosine/tangent reduction (inlined here,
+' every angle above TRIG_MEDIUM_LIMIT), big::Int multiplication's carry into
+' the high word (multiply, pow, modPow, factorial, parse) and the clock's
+' 128-bit nanosecond sum. Every answer below must be the same at every level
+' (tests/runtime/rt_regalloc_levels_agree.rs: -O0 is the oracle). The operands
+' sit in lists so nothing folds.
+IMPORT io
+IMPORT math
+IMPORT big
+IMPORT datetime
+IMPORT collections
+
+' A Float's first 16 significant digits for |x| < 9: the default
+' conversion prints two decimals, which would hide a wrong low word.
+FUNC digits(x AS Float) AS String
+  RETURN toString(toInteger(x * 1.0e15))
+END FUNC
+
+FUNC main() AS Integer
+  math::seed(20261114)
+  FOR i = 1 TO 16
+    io::print(toString(math::rand(-1000000000, 1000000000)))
+  NEXT
+
+  LET angles AS List OF Float = [1.0e22, -7.0e150, 2.5e300, 1.0e17, 1.0e7]
+  FOR EACH angle IN angles
+    io::print(digits(math::sin(angle)))
+    io::print(digits(math::cos(angle)))
+    io::print(digits(math::tan(angle)))
+  NEXT
+
+  LET texts AS List OF String = ["340282366920938463463374607431768211455", "18446744073709551615184467440737095516151844674407370955161"]
+  LET wide AS big::Int = big::parse(collections::get(texts, 0))
+  io::print(big::toString(big::multiply(wide, wide)))
+  io::print(big::toString(big::pow(wide, 3)))
+  io::print(big::toString(big::modPow(big::fromInteger(7), big::fromInteger(65537), wide)))
+  io::print(big::toString(big::factorial(40)))
+  io::print(big::toString(big::parse(collections::get(texts, 1))))
+
+  LET first AS Integer = datetime::monotonicNanos()
+  LET second AS Integer = datetime::monotonicNanos()
+  IF second >= first THEN
+    io::print("monotonic")
+  ELSE
+    io::print("not monotonic")
+  END IF
+  RETURN 0
+END FUNC

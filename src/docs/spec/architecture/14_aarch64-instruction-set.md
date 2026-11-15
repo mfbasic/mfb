@@ -81,8 +81,8 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `Mul` | `mul` | `dst`,`lhs`,`rhs` | `0x9B007C00` | `madd` with `Ra=xzr` |
 | `SMulH` | `smulh` | `dst`,`lhs`,`rhs` | `0x9B407C00` | signed high mul |
 | `UMulH` | `umulh` | `dst`,`lhs`,`rhs` | `0x9BC07C00` | unsigned high mul |
-| `AddCarry` | `add_carry` | `dst`,`carry_out`,`lhs`,`rhs`,`carry_in` | *(compound)* | expands to `adds;cset` (or `cmp carry_in,#1;adcs;cset`) |
-| `SubBorrow` | `sub_borrow` | `dst`,`borrow_out`,`lhs`,`rhs`,`borrow_in` | *(compound)* | subtractive counterpart of `add_carry` |
+| `AddCarry` | `add_carry` | `dst`,`carry_out`,`lhs`,`rhs`,`carry_in` | *(compound)* | expands to `adds;cset` (or `cmp carry_in,#1;adcs;cset`); `carry_flag` `in` (carry-in is C): `adcs` with no `cmp`; `out` (carry-out left in C): no `cset`; `through`: both |
+| `SubBorrow` | `sub_borrow` | `dst`,`borrow_out`,`lhs`,`rhs`,`borrow_in` | *(compound)* | `subs xzr,xzr,borrow_in;sbcs;cset borrow_out,cc`; `carry_flag` `in`: no `subs` (C already holds *not borrow*); `out`: no `cset`; `through`: `sbcs` alone |
 | `Rorv` | `rorv` | `dst`,`lhs`,`rhs` | `0x9AC02C00` | variable rotate-right |
 | `SDiv` | `sdiv` | `dst`,`lhs`,`rhs` | `0x9AC00C00` | signed divide |
 | `UDiv` | `udiv` | `dst`,`lhs`,`rhs` | `0x9AC00800` | unsigned divide |

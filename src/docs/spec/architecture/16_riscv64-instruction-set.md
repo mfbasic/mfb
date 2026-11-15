@@ -219,6 +219,8 @@ RISC-V has no carry flag, so the explicit-carry ops carry the carry as a **value
 `sltu` comparisons; `sub_borrow` is the mirror using `sub`/`sltu`. Each expands to
 a fixed 7-instruction sequence (correct even when the carry operands are `zero`),
 so its size is deterministic. [[src/arch/riscv64/encode/emitter.rs:emit_add_carry]]
+With no carry flag to pass a carry through, the carry-chain row never runs here
+(`Backend::has_carry_flag` is false), so no step carries a `carry_flag` marker.
 
 ## Encoding
 
