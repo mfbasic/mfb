@@ -154,6 +154,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   calls checked, nested-lambda capture check, alias call normalization, package ownership tables, x86-64 scratch alias).
   Agent numbers: A 2080-2089, B 2090-2099. 1599's partial uncommitted work (agent stopped by a server restart) is in the
   worktree `bs46-agent-b`.
+  Landed: all ten (1682 + 1861, 1860, 1862, 1863, 1599, 1961, 1702, 1844, 1616). Gate: artifact-gate all 3 diffs proven
+  (fs Linux native sums, runtime.fs.tempDirectory only; main's compiler reproduces the old sums), then 0; test-accept 1872
+  passed, man 1146 passed, check-generated ok, clippy: no warning on an added line. bug-1599's doc expectation was corrected
+  by its agent (an Integer literal for a Float parameter is rejected like any declared function; checked against a plain FUNC).
+  bug-1862 and bug-1863 each added missing declarations/constant proofs to existing optimizer unit-test fixtures (proofs in
+  their docs). bug-1616's Linux x86_64 half measured on box 2227. No bug filed.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
