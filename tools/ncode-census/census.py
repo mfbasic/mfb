@@ -710,6 +710,10 @@ def census_function(instructions, arch=None):
     ops = [i.get("op") for i in instructions]
     for op in ops:
         counts["op:" + op] += 1
+    # plan-190-C: an add_carry/sub_borrow the carry-chain row linked through the flag.
+    for ins in instructions:
+        if ins.get("op") in ("add_carry", "sub_borrow") and ins.get("carry_flag"):
+            counts["carry_flag:" + ins["carry_flag"]] += 1
     n = len(instructions)
     dead = flags_dead_after(instructions) if "cmp_imm" in ops or "cmp" in ops else [False] * n
     for k in range(n - 1):

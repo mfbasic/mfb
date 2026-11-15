@@ -55,8 +55,8 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-189-B landed: `drop_dead_compares` is the last row of `finish_selected`, `Backend::has_carry_flag` exists | `ls planning/completed/plan-189-B-*` → `plan-189-B-arithmetic-flag-reuse.md`; `grep -n "drop_dead_compares\|fn has_carry_flag" src/optimizer/opt2/machine.rs src/codegen/engine/mir/mir.rs` → 2 hits | MET (2026-11-14) |
-| final-stream register liveness exists | `grep -n "pub(crate) fn analyze" src/optimizer/opt2/plans/reglive.rs` → 1 hit | MET (2026-11-14) |
+| plan-189-B landed: `drop_dead_compares` is the last row of `finish_selected`, `Backend::has_carry_flag` exists | `ls planning/completed/plan-189-B-*` → `plan-189-B-arithmetic-flag-reuse.md`; `grep -n "drop_dead_compares\|fn has_carry_flag" src/optimizer/opt2/machine.rs src/codegen/engine/mir/mir.rs` → 2 hits | MET (re-run 2026-11-14 at execution start: 1 file, 2 hits — `machine.rs:116`, `mir.rs:898`) |
+| final-stream register liveness exists | `grep -n "pub(crate) fn analyze" src/optimizer/opt2/plans/reglive.rs` → 1 hit | MET (re-run 2026-11-14: `reglive.rs:99`) |
 | the artifact gate is clean at this plan's starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` (release build of the start commit) → `0 diff(s)` | measured at start (Phase 2 first task) |
 
 Everything below is written against the world where these hold.
@@ -520,19 +520,21 @@ them; no program output changes). The new fixture of Phase 2 adds its own golden
 
 ### Phase 1 — the marker and the encoders (neutral: nothing produces a marker yet)
 
-- [ ] `src/arch/carry_flag.rs` (§4.1) + `pub(crate) mod carry_flag;` in `src/arch/mod.rs`;
+- [x] `src/arch/carry_flag.rs` (§4.1) + `pub(crate) mod carry_flag;` in `src/arch/mod.rs`;
       unit tests in the file's own `#[cfg(test)]` block (under 250 inline LOC):
       parse of each spelling, `Err` for an unknown spelling, for the field on another
       op, for `in` with a register `carry_in`, for `out` with a register `carry_out`.
-- [ ] `src/arch/aarch64/encode/emitter/scalar.rs` + `emitter/mod.rs`: §4.3 AArch64 table.
-- [ ] `src/arch/x86_64/encode/emitter/integer.rs`: §4.3 x86 rules, including the
-      zero-`rhs`/no-carry-in `add d, 0` fix.
-- [ ] Tests, AArch64: rows in `src/arch/aarch64/decode/tests/table.rs` (disassembly of
+      (`spelling`/`union` land with the row in Phase 2, their first caller.)
+- [x] `src/arch/aarch64/encode/emitter/scalar.rs` + `emitter/mod.rs`: §4.3 AArch64 table.
+- [x] `src/arch/x86_64/encode/emitter/integer.rs`: §4.3 x86 rules, including the
+      zero-`rhs`/no-carry-in `add d, 0` fix (the fix, and the same `sub d, 0` fix for
+      `sub_borrow`, landed first in its own RED→GREEN commit — Corrections 2).
+- [x] Tests, AArch64: rows in `src/arch/aarch64/decode/tests/table.rs` (disassembly of
       the encoded words) — `add_carry` `out` with no carry-in → `adds x0, x2, x3`;
       `in` with register `carry_out` → `adcs x0, x2, x3` + `cset x1, hs`; `through` →
       `adcs` alone; `sub_borrow` `in`/`out`/`through` → `sbcs` ± `cset x1, lo`, no
       `cmp xzr, …`; plus an encoder test that an inconsistent marker is an `Err`.
-- [ ] Tests, x86-64: `src/arch/x86_64/encode/tests/integer_edges.rs` — bytes for
+- [x] Tests, x86-64: `src/arch/x86_64/encode/tests/integer_edges.rs` — bytes for
       `add_carry` `in` (`d = l`, `d = r`, zero `rhs`), `out`, `through`; `sub_borrow`
       `in`, `out` with `d = r` (the `cmp; not; lea` form); the fixed degenerate
       `add_carry d, co, l, xzr, xzr` (`mov; add d, 0; setc; movzx`). Oracle: assemble
@@ -552,17 +554,21 @@ Acceptance: every marked form encodes as §4.3 and every unmarked one as before.
   linux-x86_64 (musl) and windows-x86_64 — and the executables embed no compiler
   commit or build date (`strings -a` finds neither), so a difference is an encoding
   change: disassemble the one function that differs.
-Commit: —
+Commit: `d8491ba1b0` (the x86-64 stale-carry fix, RED→GREEN), `cd2fab6e8f` (marker + encoders)
 
 ### Phase 2 — the row, its tests, fixture, goldens and docs (behaviour-changing)
 
-- [ ] Before any change: release-build the start commit and run
+- [x] Before any change: release-build the start commit and run
       `bash scripts/artifact-gate.sh target/release/mfb all` → `0 diff(s)` (the third
       prerequisite; a diff here is pre-existing and is classified apart from this plan).
-- [ ] `src/optimizer/opt2/carrychain.rs` (§4.2) + `src/optimizer/opt2/mod.rs`;
+      Measured with `/tmp/p190c-base/mfb` (Corrections 3): `artifact-gate [all]: 1827
+      tests, 2073 build(s), 2591 golden(s) checked, 2 diff(s)` — both diffs this
+      fixture's empty `.ast`/`.ir` placeholders, created while it ran; every committed
+      golden passed, so 0 pre-existing diffs.
+- [x] `src/optimizer/opt2/carrychain.rs` (§4.2) + `src/optimizer/opt2/mod.rs`;
       `machine::finish_selected` call last (§4.4); `stats::CARRY_CHAINS` /
       `count_carry_chains`; catalog row (§4.4).
-- [ ] Unit tests `src/optimizer/opt2/carrychain/tests.rs` (test-only file, `form_with`
+- [x] Unit tests `src/optimizer/opt2/carrychain/tests.rs` (test-only file, `form_with`
       on hand-built AArch64 and x86-64 final streams with physical registers):
       adjacent pair, carry dead → both marked, fields zeroed, count 1; pair separated
       by `ldr`/`str`/`mov`/`mov_imm` → linked; separated by `add`, `cmp`, `bl` or a
@@ -573,8 +579,9 @@ Commit: —
       `b.hs` reader) → not; carry live after the `add` → not; `sub_borrow` pair →
       linked; `sub_borrow` reader with `dst = rhs` or zero `lhs` → not; `add_carry` →
       `sub_borrow` → not; the zero register as carry-out → not a producer; `form` at
-      `-O0` (`with_opt_level`) → no change.
-- [ ] Fixture `tests/rt-behavior/arithmetic/carry-chain-levels` (`src/main.mfb`,
+      `-O0` (`with_opt_level`) → no change. (`cargo test --release --bin mfb --
+      opt2::carrychain carry_flag catalog spec` → `ok. 106 passed; 0 failed`.)
+- [x] Fixture `tests/rt-behavior/arithmetic/carry-chain-levels` (`src/main.mfb`,
       `project.json`): `math::seed(20261114)` then 16 `math::rand(-1000000000,
       1000000000)` draws printed (`_mfb_rng_seed_at`, `_mfb_rng_next`); `math::sin`,
       `math::cos`, `math::tan` of `1.0e22`, `-7.0e150`, `2.5e300`, `1.0e17` and
@@ -596,31 +603,51 @@ Commit: —
       zero-byte golden asserts nothing (`.ai/testing-gates.md`): check every file is
       non-empty before committing. The `big` lines cross-checked against
       `python3 -c 'print((2**128-1)**2, (2**128-1)**3, pow(7,65537,2**128-1), __import__("math").factorial(40))'`.
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`:
+      Done: the four `big` lines equal Python's; the angles print as
+      `toInteger(x * 1.0e15)` (Corrections 6) and all 15 equal Python's
+      `int(math.sin|cos|tan(a) * 1e15)`; `sync-goldens.sh /tmp/p190c-base/mfb
+      carry-chain-levels` → `synced 3 golden file(s)`; the five sentinels by
+      `regen-native-goldens.sh` → `5 golden(s) rewritten, 0 failure(s)`, each 65 bytes.
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`:
       `carry_chains_agree_at_every_level` — `-O0` equals the golden run output, and
       `-O1`, `-O2`, `-O3` equal `-O0` (the `arithmetic_flag_reuse_agrees_at_every_level`
-      shape).
-- [ ] `tests/runtime/rt_codegen_forms/carry_chains.rs` + its `#[path] mod` line in
+      shape). `cargo test --release --test rt_regalloc_levels_agree carry_chains` →
+      `1 passed`.
+- [x] `tests/runtime/rt_codegen_forms/carry_chains.rs` + its `#[path] mod` line in
       `tests/runtime/rt_codegen_forms.rs`: for `macos-aarch64`, `linux-aarch64`,
       `linux-x86_64`, `windows-x86_64` at `-O1`, `_mfb_rng_next` and `_mfb_fn_main`
       each hold an `add_carry` with `carry_flag` `in` or `through`, every such op has a
       zero `carry_in`, every `out`/`through` op a zero `carry_out`, and
       `_mfb_rt_abi_big_multiply` holds an `add_carry` with `carry_flag` and `rhs` `xzr`
       (the rewritten `add`); at `-O0` no instruction carries `carry_flag`; on
-      `linux-riscv64` at `-O1` none does.
-- [ ] Gate-off proof (before the new fixture's `.ncodesum` sentinels exist — they are
+      `linux-riscv64` at `-O1` none does. `cargo test --release --test rt_codegen_forms
+      -- identical_code_folding carry_chains` → `2 passed` (the module line put the
+      crate over its budget: Corrections 7).
+- [x] Gate-off proof (before the new fixture's `.ncodesum` sentinels exist — they are
       made with the row on and would read as four more diffs): in a scratch copy of the
       Phase-2 tree (never committed), make
       `carrychain::form` return 0 before any rewrite, release-build it, and run
       `bash scripts/artifact-gate.sh <scratch-mfb> all` → `0 diff(s)` against the
       **unregenerated** goldens. Then with the real build: the same gate → exactly the
       21 diffs of §5. Any other diff: build that fixture with both compilers, diff the
-      one `.ncode`, fix the cause or correct §5 in Corrections.
-- [ ] Regenerate the 21: `scripts/regen-native-goldens.sh target/release/mfb
+      one `.ncode`, fix the cause or correct §5 in Corrections. Gate-off → `2591
+      golden(s) checked, 0 diff(s)` (built in-tree with a temporary `return 0`,
+      restored and `cmp`-checked before anything else: Corrections 5); real → `21
+      diff(s)`, exactly §5's list. One localized: `byte-identity/datetime`
+      macos-aarch64, only `nowNanos` and `monotonicNanos` differ, each one
+      `add_carry` whose `carry_in` became `xzr` with `carry_flag` `through` (a live
+      pair — the producer keeps its `cset`). Before regenerating, a full
+      `scripts/test-accept.sh <phase-2 mfb> /tmp/p190c-accept-pre` → `acceptance tests
+      passed (1864 test(s) ran)`.
+- [x] Regenerate the 21: `scripts/regen-native-goldens.sh target/release/mfb
       tests/byte-identity/{audio,datetime,http,math,vector} tests/syntax/app/app-mouse-surface`;
       `git status --porcelain | wc -l` matches the 21 plus this phase's new files;
       gate again → `0 diff(s)`. Commit message cites the gate-off proof.
-- [ ] Spec (`.ai/specifications.md`; Hard Completion Gate), each with `[[…]]`
+      `regen-native-goldens.sh` → `31 golden(s) rewritten, 0 failure(s)`;
+      `git status --porcelain | grep ncodesum` → exactly the 21. Gate again (with the
+      fixture's five sentinels) → `1827 tests, 2078 build(s), 2596 golden(s) checked,
+      0 diff(s)`.
+- [x] Spec (`.ai/specifications.md`; Hard Completion Gate), each with `[[…]]`
       citations that resolve:
       - `src/docs/spec/architecture/17_mir-instruction-set.md` (the carry/borrow
         family paragraph): MIR stays flagless; the final-stream row may link adjacent
@@ -633,14 +660,14 @@ Commit: —
       - `06_native.md`: the `finish_selected` paragraph gains the row, last.
       - `16_riscv64-instruction-set.md`: one sentence — no carry flag, so steps are
         never linked.
-- [ ] `planning/optimizations.md`: the row's Imp `Y`, its text replaced by the LANDED
+- [x] `planning/optimizations.md`: the row's Imp `Y`, its text replaced by the LANDED
       description (Level 1, machine, `opt2::carrychain`, §2.1's numbers with their
       commands, the non-goals); the count sentence re-counted with its own `awk`
       command — write the four numbers it prints at landing (it printed `100 6 5 195`
       on 2026-11-14, before this row; this row adds one `Y`) — and the "re-counted …
       after plan-190-C" clause.
-- [ ] `.ai/codegen-invariants.md`: §4.5's invariant.
-- [ ] `tools/ncode-census/census.py` + `README.md`: the `carry_flag:*` metrics (§4.4).
+- [x] `.ai/codegen-invariants.md`: §4.5's invariant.
+- [x] `tools/ncode-census/census.py` + `README.md`: the `carry_flag:*` metrics (§4.4).
 
 Acceptance: at `-O1`+ the links of §4.2 form on AArch64 and x86-64, every level prints
 the oracle's output, and exactly the predicted goldens moved.
@@ -653,11 +680,15 @@ the oracle's output, and exactly the predicted goldens moved.
   sees every golden that embeds an `add_carry`); `COLUMNS=400 target/release/mfb man
   optimizations | grep -c "Carry / borrow chain formation"` → 1; each touched spec
   topic renders (`target/release/mfb spec architecture <topic>`) with 0 `[[`.
-Commit: —
+  Measured: `mfb man optimizations | grep -c …` → 1; `native`,
+  `aarch64-instruction-set`, `x86_64-instruction-set`, `riscv64-instruction-set`,
+  `mir-instruction-set` each render with 0 `[[`; `file_size_budget` → `35 passed`,
+  nothing over (after Corrections 7).
+Commit: `6b406838a2`
 
 ### Phase 3 — runtime proof on every flag ISA, census and benchmark after
 
-- [ ] Census after, the four flag targets as in §2.1 (`KEEP=… ncode-census.sh
+- [x] Census after, the four flag targets as in §2.1 (`KEEP=… ncode-census.sh
       target/release/mfb <target> <out>` for `macos-aarch64`, `linux-aarch64`,
       `linux-x86_64`, `windows-x86_64`; est. 20 min each, guess, from this plan's own
       runs on a loaded host): record `carry_flag:out`/`through`/`in` against §2.1's predictions (450 / 879 / 0
@@ -665,30 +696,64 @@ Commit: —
       windows-x86_64) and the `.ncode` op deltas (`op:add` −19 AArch64 / −20 x86-64,
       `op:add_carry` the same count up). A different count is a bug-hunt trigger:
       `census.py --top carry_flag:through 5` and read one function.
-- [ ] Linux runtime at the default level: `FILTER=carry-chain bash
+      Measured (the `* *` totals row; Phase-2 compiler; `KEEP=/tmp/p190c-after/keep-<t>
+      JOBS=4 tools/ncode-census/ncode-census.sh <mfb> <t> /tmp/p190c-after/<t>.tsv`):
+      macos-aarch64 out/through/in **450 / 879 / 0**, `op:add` 904,540 → 904,521 (−19),
+      `op:add_carry` 1,363 → 1,382; linux-aarch64 **450 / 879 / 0**, −19 / +19;
+      linux-x86_64 **479 / 880 / 0**, −20 / +20; windows-x86_64 **454 / 856 / 0**, −20 /
+      +20 (1 failed project, `link-const-pins`, as before). Every prediction exact;
+      `* * instructions` unchanged on all four (the expansion is inside the encoder).
+- [x] Linux runtime at the default level: `FILTER=carry-chain bash
       scripts/linux-runtime-proof.sh target/release/mfb 2227 linux-x86_64` (x86-64
       musl) and `… 2223 linux-aarch64` (native aarch64 glibc) → passed; then
       `FILTER=math`, `FILTER=big`, `FILTER=datetime`, `FILTER=vector` on both (the
       fixtures that run the linked helpers) → every fixture passes or fails identically
       with the start-commit compiler (est. 15 min per box, guess).
-- [ ] Windows (192.168.1.206, the only Windows box): build the new fixture and
+      Measured (`scripts/linux-runtime-proof.sh <HEAD mfb> <port> <target> <flavor>`):
+      2226 linux-aarch64/glibc — `carry-chain` 1 passed, `math` 57, `datetime` 18,
+      `vector` 14 passed, 0 failed; 2227 linux-x86_64/musl — 1, 57, 18, 14 passed, 0
+      failed. `FILTER=big` matches no fixture (0 run, Corrections 10), so the
+      `big::Int` paths were run through the acceptance app instead: `mfb test --target
+      <t> tests/acceptance` built here, shipped and run on the box → `Tests: 785
+      Pass: 785 Fail: 0` on both 2226 (glibc) and 2227 (musl). No failure, so no
+      start-compiler comparison was needed.
+- [x] Windows (192.168.1.206, the only Windows box): build the new fixture and
       `tests/byte-identity/{math,vector}` with `-target windows-x86_64` at `-O0` and
       `-O1` with the new compiler, run all four executables there → `-O1` output equals
       `-O0` and the new fixture's golden (est. 10 min, guess).
-- [ ] Benchmark A/B (evidence, not a gate): the language benchmark built `-O1` by the
+      Measured: all six ran (exit 0). `carry-chain-levels` `-O1` = `-O0` = the golden's
+      37 lines; `vector` `-O1` = `-O0` (159 lines); `math` 82 of 84 lines equal — lines
+      68–69 are `math::rand` before the program's `math::seed`, clock-seeded: the same
+      `-O0` executable printed `3 9.21`, `5 8.15`, `5 3.02`, `5 4.33` on four runs.
+- [x] Benchmark A/B (evidence, not a gate): the language benchmark built `-O1` by the
       start-commit and the new compiler in scratch copies, 3 interleaved rounds of
       `--run 10`; report min-of-mins for `math int`, `bigint pidigits`, `bigint
       factorial`, `bigint modpow`, and the geomean over every row in Corrections
       (est. 40 min, guess; host load recorded with each round).
-- [ ] Gates once: `bash scripts/test-fast.sh` → ok; `scripts/test-accept.sh
+      Measured (`benchmark.out --run 10`, 3 interleaved rounds, load 38–50; min of the
+      per-round mins): `math int` 1.131 → 1.015 ms (×0.897), `bigint pidigits` 4.167 →
+      3.995 (×0.959), `factorial` 0.792 → 0.780 (×0.985), `modpow` 0.603 → 0.588
+      (×0.975); geomean over all 511 rows ×0.9963 — noise-level overall on a loaded host.
+- [x] Gates once: `bash scripts/test-fast.sh` → ok; `scripts/test-accept.sh
       target/release/mfb /tmp/p190c-accept` → `acceptance tests passed`;
       `cargo test --release --bin mfb` → 0 failed.
+      Measured: `test-fast` → `test-fast: ok` (fmt, check, build, skips, tests; the
+      first run failed only `fmt`, on a file this plan never touched — Corrections 11);
+      `scripts/test-accept.sh <HEAD mfb> /tmp/p190c-accept` → `acceptance tests passed
+      (1864 test(s) ran)`; `cargo test --release --bin mfb` → `ok. 6769 passed; 0
+      failed; 5 ignored`; `cargo fmt --all --manifest-path repository/Cargo.toml --
+      --check` clean. The full suite (`scripts/test-full.sh`) is the parent's, before
+      merging.
 
 Acceptance: the linked forms run and print the oracle's output on AArch64 (macOS host
 via levels-agree, Linux box 2223), x86-64 SysV (2227) and Win64 (206); the census
 matches the prediction or its difference is explained in Corrections.
   Check: the commands above, each with its recorded output in Corrections.
-Commit: —
+  Met: every target ran the linked forms and printed the oracle's output (macOS host
+  via `rt_regalloc_levels_agree`, 2226, 2227, 206); the census matched the prediction
+  exactly on all four targets.
+Commit: `d8f3b80c25` (the fmt fix of Corrections 11) and the plan commit after it
+(results only, no code)
 
 ## Validation Plan
 
@@ -724,7 +789,67 @@ Commit: —
 
 ## Corrections
 
-(none yet)
+1. **Execution checkout.** Worked on the branch this checkout was handed
+   (`t3/plan-190-c-carry-borrow-chains`), not a `worktree-P-190` branch: the parent's
+   brief forbids creating branches, and merges the letters itself. The plan commit was
+   not on that branch (`ls planning | grep 190` → nothing), so it was cherry-picked
+   from `worktree-opts` (`ca891b0ad3`, the same tree letters A and D carry).
+2. **The stale carry had a `sub_borrow` twin, and two tests pinned both.** §2's
+   claim covers `add_carry d, co, l, xzr, xzr`; `enc_sub_borrow` had the same shape
+   (`[mov d, l;] setc bo` for a zero `rhs` with no borrow-in) and gets the same fix
+   (`sub d, 0`). Coverage commit `84df686d98` had pinned the stale bytes in
+   `integer_edges.rs` (one assertion each in
+   `add_carry_into_a_low_carry_out_register_…` and
+   `sub_borrow_of_a_zero_subtrahend_…`); those two lines were proven wrong (op
+   contract, AArch64 sibling, and execution on box 2227: old bytes →
+   `carry_out=1` after `stc`, new → `0`) and corrected in the fix commit, with a
+   new RED-then-GREEN test.
+3. **The start-commit compiler** is the plan's own snapshot `/tmp/p190-mfb` (release
+   build of `20cc72878e`, `shasum` `2f12bd4d…`, copied to `/tmp/p190c-base/mfb`), not a
+   fresh build: this checkout's sources were already edited when a base build would
+   have compiled them. Phase 2's first task (artifact gate → 0 diffs against the
+   goldens) is what vouches for it.
+4. **Phase 1 acceptance, measured.** `cargo test --release --bin mfb -- carry_flag
+   arch::aarch64::decode arch::aarch64::encode arch::x86_64::encode` → `ok. 301
+   passed; 0 failed`. Executable byte-identity: `byte-identity/{datetime,math,vector}`
+   built with `mfb build -q -target T` for `macos-aarch64`, `linux-x86_64`,
+   `windows-x86_64` by `/tmp/p190c-base/mfb` and the Phase-1 release compiler → all 12
+   build files (`cmp` of every file under each `build/`, the glibc and musl Linux
+   executables included) identical.
+5. **The gate-off build was made in this tree, not a scratch copy.** A copy of the
+   tree would rebuild from cold under a host load of 40–76; instead `form_with`
+   got a temporary `if true { return 0; }`, `cargo build --release`, the binary was
+   copied out (`gateoff-mfb`), and the source was restored from a saved copy and
+   `cmp`-checked before any other step. The edit was never staged. The proof is the
+   same: the shipped row, stopped before any rewrite, reproduces every golden.
+6. **"At full precision" for the angles.** `toString(Float)` prints two decimals
+   (`-0.85` for `sin(1e22)`), which would hide a wrong low word of the reduction, so
+   the fixture prints `toInteger(x * 1.0e15)` (every value is below 9 in magnitude).
+7. **`tests/runtime/rt_codegen_forms.rs` had no room for the module line.** §2's
+   "997 (+2 → 999)" was stale: with the two lines `cargo test --release --test
+   file_size_budget` printed `NEW test 1001 > 1000 tests/runtime/rt_codegen_forms.rs`.
+   Fixed by moving plan-188-D's self-contained `identical_code_folding` test (and
+   its fixture constant) into `rt_codegen_forms/identical_folding.rs`, the shape the
+   other letters' tests already have; the budget then reports nothing over, and the
+   moved test passes (`2 passed` with `carry_chains`). Other plan-190 letters adding
+   a module line here gain the same headroom.
+8. **Order in `finish_selected`.** The row is placed after `drop_dead_compares` as
+   §4.4 says, but not as the hook's last statement: plan-190-A's writeback fold must
+   stay last (parent's merge instruction), so the comment and
+   `.ai/codegen-invariants.md` say a row that neither inserts instructions nor reads
+   flag liveness may follow — plan-190-A's §246–267 says its row writes and reads no
+   flags and only deletes `add_imm`/`sub_imm`.
+9. **Linux aarch64 box.** Phase 3 names box 2223; this run used 2226 (Debian 12
+   aarch64 glibc), as the parent's brief directs.
+10. **`FILTER=big` runs nothing.** No golden-bearing fixture path contains `big`
+    (`rg -l "big::" tests --glob '*.mfb'` → the acceptance app, this fixture, and one
+    control-flow fixture), so Phase 3's `big` filter proves nothing; the acceptance
+    app's `big` suite was run on both boxes instead (`785/785`).
+11. **A pre-existing formatting failure blocked `test-fast`.** `fmt` failed on
+    `tests/runtime/rt_global_init_order_fold.rs`, last changed by the start commit
+    `20cc72878e` itself (`git show 20cc72878e:<file> | rustfmt --check` → 4 diffs);
+    the only unformatted file (`cargo fmt --all -- --check`). Fixed by `rustfmt`
+    alone in its own commit (`d8f3b80c25`); `test-fast` then `ok`.
 
 ## Summary
 

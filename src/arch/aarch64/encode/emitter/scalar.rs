@@ -197,15 +197,24 @@ impl Encoder {
     /// form register 31 in the `Rn` field is **SP**, not XZR, so `subs xzr, xzr,
     /// #1` would compute `SP - 1` (carry set) and wrongly add 1. The register-form
     /// `adds dst, lhs, rhs` reads its carry-in as 0 with no SP hazard.
+    ///
+    /// plan-190-C: a [`CarryFlag`] marker links the op to its neighbour through C.
+    /// Reading the flag, the carry-in is the C the previous step left: `adcs`
+    /// with no `cmp`. Leaving it, the carry-out stays in C: no `cset` (the
+    /// marker's own check, [`CarryFlag::of`], keeps `carry_out` the zero
+    /// register). Unmarked, the words are exactly the ones above — including
+    /// the no-op `cset xzr, cs` of a discarded carry.
     pub(super) fn emit_add_carry(
         &mut self,
-        dst: u8,
-        carry_out: u8,
-        lhs: u8,
-        rhs: u8,
-        carry_in: u8,
+        operands: [u8; 5],
+        marker: Option<CarryFlag>,
     ) -> Result<(), String> {
-        if carry_in == 31 {
+        let [dst, carry_out, lhs, rhs, carry_in] = operands;
+        let from_flag = marker.is_some_and(CarryFlag::reads_flag);
+        if from_flag {
+            // adcs dst, lhs, rhs: dst = lhs + rhs + C, C = carry-out.
+            self.emit_word(0xba00_0000 | ((rhs as u32) << 16) | ((lhs as u32) << 5) | dst as u32)?;
+        } else if carry_in == 31 {
             // No carry-in: adds dst, lhs, rhs (register form; sets C = carry-out).
             self.emit_word(0xab00_0000 | ((rhs as u32) << 16) | ((lhs as u32) << 5) | dst as u32)?;
         } else {
@@ -214,6 +223,9 @@ impl Encoder {
             self.emit_word(0xf100_0400 | ((carry_in as u32) << 5) | 31)?;
             // adcs dst, lhs, rhs: dst = lhs + rhs + C, C = carry-out.
             self.emit_word(0xba00_0000 | ((rhs as u32) << 16) | ((lhs as u32) << 5) | dst as u32)?;
+        }
+        if marker.is_some_and(CarryFlag::writes_flag) {
+            return Ok(());
         }
         // cset carry_out, cs  (csinc carry_out, xzr, xzr, cc): carry_out = C.
         self.emit_word(0x9a80_0400 | (31 << 16) | (0x3 << 12) | (31 << 5) | carry_out as u32)
@@ -224,18 +236,24 @@ impl Encoder {
     ///   `subs xzr, xzr, borrow_in` — `C = !borrow_in` (`sbc` subtracts `1 - C`)
     ///   `sbcs dst, lhs, rhs`       — `dst = lhs - rhs - (1 - C) = … - borrow_in`
     ///   `cset borrow_out, cc`      — `C` clear after a subtract means a borrow
+    ///
+    /// plan-190-C: reading the flag, C already holds *not borrow* from the
+    /// previous `sbcs`, so the `subs` goes; leaving it, the `cset` goes.
     pub(super) fn emit_sub_borrow(
         &mut self,
-        dst: u8,
-        borrow_out: u8,
-        lhs: u8,
-        rhs: u8,
-        borrow_in: u8,
+        operands: [u8; 5],
+        marker: Option<CarryFlag>,
     ) -> Result<(), String> {
-        // subs xzr, xzr, borrow_in: C = !borrow_in for {0,1}.
-        self.emit_word(0xeb00_0000 | ((borrow_in as u32) << 16) | (31 << 5) | 31)?;
+        let [dst, borrow_out, lhs, rhs, borrow_in] = operands;
+        if !marker.is_some_and(CarryFlag::reads_flag) {
+            // subs xzr, xzr, borrow_in: C = !borrow_in for {0,1}.
+            self.emit_word(0xeb00_0000 | ((borrow_in as u32) << 16) | (31 << 5) | 31)?;
+        }
         // sbcs dst, lhs, rhs: dst = lhs - rhs - (1 - C), C = !borrow-out.
         self.emit_word(0xfa00_0000 | ((rhs as u32) << 16) | ((lhs as u32) << 5) | dst as u32)?;
+        if marker.is_some_and(CarryFlag::writes_flag) {
+            return Ok(());
+        }
         // cset borrow_out, cc  (csinc borrow_out, xzr, xzr, cs): borrow_out = !C.
         self.emit_word(0x9a80_0400 | (31 << 16) | (0x2 << 12) | (31 << 5) | borrow_out as u32)
     }

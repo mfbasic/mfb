@@ -1,0 +1,88 @@
+{
+  "project": "carry_chain_levels",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 10 },
+    { "module": "math", "line": 11 },
+    { "module": "big", "line": 12 },
+    { "module": "datetime", "line": 13 },
+    { "module": "collections", "line": 14 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "digits",
+      "line": 18,
+      "params": [
+      { "name": "x", "type": "Float", "default": null, "line": 18 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "1.0e15" } }] }] }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 22,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "math.seed", "arguments": [{ "kind": "number", "value": "20261114" }] }, "line": 23 },
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "number", "value": "16" },
+        "step": null,
+        "line": 24,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "math.rand", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1000000000" } }, { "kind": "number", "value": "1000000000" }] }] }] }, "line": 25 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "angles", "type": "List OF Float", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1.0e22" }, { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7.0e150" } }, { "kind": "number", "value": "2.5e300" }, { "kind": "number", "value": "1.0e17" }, { "kind": "number", "value": "1.0e7" }] }, "line": 28 },
+      {
+        "kind": "forEach",
+        "name": "angle",
+        "iterable": { "kind": "identifier", "value": "angles" },
+        "line": 29,
+        "body": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "digits", "arguments": [{ "kind": "call", "callee": "math.sin", "arguments": [{ "kind": "identifier", "value": "angle" }] }] }] }, "line": 30 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "digits", "arguments": [{ "kind": "call", "callee": "math.cos", "arguments": [{ "kind": "identifier", "value": "angle" }] }] }] }, "line": 31 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "digits", "arguments": [{ "kind": "call", "callee": "math.tan", "arguments": [{ "kind": "identifier", "value": "angle" }] }] }] }, "line": 32 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "texts", "type": "List OF String", "value": { "kind": "list", "values": [{ "kind": "string", "value": "340282366920938463463374607431768211455" }, { "kind": "string", "value": "18446744073709551615184467440737095516151844674407370955161" }] }, "line": 35 },
+      { "kind": "binding", "mutable": false, "name": "wide", "type": "big.Int", "value": { "kind": "call", "callee": "big.parse", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "texts" }, { "kind": "number", "value": "0" }] }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "big.toString", "arguments": [{ "kind": "call", "callee": "big.multiply", "arguments": [{ "kind": "identifier", "value": "wide" }, { "kind": "identifier", "value": "wide" }] }] }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "big.toString", "arguments": [{ "kind": "call", "callee": "big.pow", "arguments": [{ "kind": "identifier", "value": "wide" }, { "kind": "number", "value": "3" }] }] }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "big.toString", "arguments": [{ "kind": "call", "callee": "big.modPow", "arguments": [{ "kind": "call", "callee": "big.fromInteger", "arguments": [{ "kind": "number", "value": "7" }] }, { "kind": "call", "callee": "big.fromInteger", "arguments": [{ "kind": "number", "value": "65537" }] }, { "kind": "identifier", "value": "wide" }] }] }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "big.toString", "arguments": [{ "kind": "call", "callee": "big.factorial", "arguments": [{ "kind": "number", "value": "40" }] }] }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "big.toString", "arguments": [{ "kind": "call", "callee": "big.parse", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "texts" }, { "kind": "number", "value": "1" }] }] }] }] }, "line": 41 },
+      { "kind": "binding", "mutable": false, "name": "first", "type": "Integer", "value": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "line": 43 },
+      { "kind": "binding", "mutable": false, "name": "second", "type": "Integer", "value": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "line": 44 },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": ">=", "left": { "kind": "identifier", "value": "second" }, "right": { "kind": "identifier", "value": "first" } },
+        "line": 45,
+        "then": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "monotonic" }] }, "line": 46 }
+        ],
+        "else": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "not monotonic" }] }, "line": 48 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 50 }
+      ]
+    }
+    ]
+  }
+  ]
+}

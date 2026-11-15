@@ -17,11 +17,15 @@
 //! register allocator never meets what they form; so does the final-stream
 //! half of logical-immediate combining (plan-171-C), which needs every
 //! function's registers final, hand-written bodies included, and x86-64's
-//! instruction combining (plan-171-J), which needs x86 register names, and
+//! instruction combining (plan-171-J), which needs x86 register names,
 //! AArch64's bit-field inserts (plan-189-D), which need every function's
-//! final masks.
+//! final masks, and — after every row that forms or reads flags — the
+//! carry-chain links (plan-190-C), which pass a multi-word addition's carry
+//! through the carry flag where nothing in between writes it.
 
-use super::{bitinsert, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit};
+use super::{
+    bitinsert, carrychain, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit,
+};
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
 
@@ -114,4 +118,14 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
     // plan-189-B (Level 2): last, a compare whose flags nothing reads — once
     // no row is left to form or read flags.
     crate::optimizer::stats::count_compares_eliminated(flags::drop_dead_compares(instructions));
+    // plan-190-C (AArch64, x86-64): after every row that forms or reads flags —
+    // `flagslive` sees a linked `add_carry`/`sub_borrow` as transparent, so no
+    // flag-liveness user or inserting row may follow this one
+    // (`.ai/codegen-invariants.md`); a row that does neither (plan-190-A's
+    // writeback fold) may.
+    crate::optimizer::stats::count_carry_chains(carrychain::form(
+        instructions,
+        backend.register_model(),
+        compiled,
+    ));
 }

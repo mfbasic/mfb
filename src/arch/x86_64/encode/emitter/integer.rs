@@ -3,6 +3,7 @@
 //! `encode/emitter/mod.rs`.
 
 use super::*;
+use crate::arch::carry_flag::CarryFlag;
 
 /// Three-operand ALU (`dst = lhs OP rhs`): `mov dst,lhs` (if needed) then the
 /// register-form ALU `dst OP= rhs`. `opcode` is the `MR` reg-form opcode.
@@ -918,7 +919,16 @@ pub(super) fn enc_conditional_set_select(instruction: &CodeInstruction) -> Resul
 /// To keep dst/lhs/rhs distinct, we move lhs into dst first; rhs is read after.
 /// If carry_in aliases dst/lhs/rhs the CF read must happen before dst is
 /// overwritten — we read carry_in into CF first.
+///
+/// plan-190-C: a [`CarryFlag`] marker that reads the flag takes the `adc` path
+/// with no `bt` (CF is the previous step's carry; `mov` writes no flag); one
+/// that leaves the carry in the flag needs CF = the carry-out after the op, so
+/// a zero `rhs` with no carry-in still emits `add dst, 0`. `setc`/`movzx` only
+/// for a register `carry_out`, which the marker's check keeps apart from
+/// leaving it in the flag.
 pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, String> {
+    let marker = CarryFlag::of(instruction)?;
+    let from_flag = marker.is_some_and(CarryFlag::reads_flag);
     let dst = gpr(instruction, "dst")?;
     let carry_out = gpr(instruction, "carry_out")?;
     let lhs = gpr(instruction, "lhs")?;
@@ -944,13 +954,20 @@ pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, St
     // high state word on x86 (bug-154). Route zero-token rhs through the immediate
     // form (add nothing / `adc dst,0`) instead.
     let rhs_zero = is_zero_token(rhs);
+    let carry_wanted = !is_zero_token(carry_out) || marker.is_some_and(CarryFlag::writes_flag);
     let mut bytes = Vec::new();
-    if is_zero_token(carry_in) {
+    if !from_flag && is_zero_token(carry_in) {
         // dst = lhs + rhs + 0
         if rhs_zero {
             // dst = lhs: a plain move (nothing to add).
             if dst != lhs {
                 bytes.extend_from_slice(&enc_mov(dst, lhs));
+            }
+            // plan-190-C: the carry of `lhs + 0` is 0, but `mov` writes no flag —
+            // without `add dst, 0` (CF = 0) the `setc` below would read the CF
+            // the previous instruction left.
+            if carry_wanted {
+                bytes.extend_from_slice(&enc_alu_imm32(0, dst, 0)); // add dst, 0
             }
         } else if dst == rhs {
             // dst already holds rhs; add lhs in place (add commutes) so the
@@ -963,8 +980,10 @@ pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, St
             bytes.extend_from_slice(&alu_rr(0x01, dst, rhs)); // add dst, rhs
         }
     } else {
-        // Set CF = carry_in (domain {0,1}) without modifying carry_in: bt carry_in, 0.
-        bytes.extend_from_slice(&enc_bt_imm0(carry_in)); // CF = bit0(carry_in)
+        if !from_flag {
+            // Set CF = carry_in (domain {0,1}) without modifying carry_in: bt carry_in, 0.
+            bytes.extend_from_slice(&enc_bt_imm0(carry_in)); // CF = bit0(carry_in)
+        }
         if rhs_zero {
             // dst = lhs + 0 + CF : mov dst,lhs ; adc dst,0 (imm form: 0x81 /2).
             if dst != lhs {
@@ -1000,7 +1019,14 @@ pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, St
 /// set CF = borrow_in via `bt borrow_in,0` (non-destructive; CF = bit0 = borrow_in
 /// for the {0,1} domain), then `mov dst,lhs ; sbb dst,rhs`. On x86 a subtract sets
 /// CF iff there was a borrow, so `setc borrow_out`.
+///
+/// plan-190-C: a [`CarryFlag`] marker that reads the flag takes the `sbb` path
+/// with no `bt`; one that leaves the borrow in the flag needs CF = the borrow,
+/// so `dst == rhs` with no borrow-in takes the `cmp; not; lea` form, never
+/// `neg; add`.
 pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, String> {
+    let marker = CarryFlag::of(instruction)?;
+    let from_flag = marker.is_some_and(CarryFlag::reads_flag);
     let dst = gpr(instruction, "dst")?;
     let borrow_out = gpr(instruction, "borrow_out")?;
     let lhs = gpr(instruction, "lhs")?;
@@ -1018,15 +1044,21 @@ pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, S
     // encode as `r8` (bug-154, symmetric with enc_add_carry). Latent today: no
     // shared caller passes `xzr` as sub_borrow's rhs.
     let rhs_zero = is_zero_token(rhs);
+    let borrow_wanted = !is_zero_token(borrow_out) || marker.is_some_and(CarryFlag::writes_flag);
     let mut bytes = Vec::new();
-    if is_zero_token(borrow_in) {
+    if !from_flag && is_zero_token(borrow_in) {
         // dst = lhs - rhs - 0
         if rhs_zero {
             // dst = lhs (nothing to subtract).
             if dst != lhs {
                 bytes.extend_from_slice(&enc_mov(dst, lhs));
             }
-        } else if dst == rhs && !is_zero_token(borrow_out) {
+            // plan-190-C: no borrow, but `mov` writes no flag — `sub dst, 0`
+            // (CF = 0) keeps the `setc` below from reading a stale CF.
+            if borrow_wanted {
+                bytes.extend_from_slice(&enc_alu_imm32(5, dst, 0)); // sub dst, 0
+            }
+        } else if dst == rhs && borrow_wanted {
             // dst holds rhs and the borrow is wanted. `neg dst; add dst, lhs`
             // gives the difference but the ADD's carry, not the subtraction's
             // borrow (plan-171-I: wrong for any lhs, rhs where neither is 0).
@@ -1057,7 +1089,9 @@ pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, S
         }
     } else if rhs_zero {
         // dst = lhs - 0 - borrow : bt borrow,0 ; mov dst,lhs ; sbb dst,0.
-        bytes.extend_from_slice(&enc_bt_imm0(borrow_in));
+        if !from_flag {
+            bytes.extend_from_slice(&enc_bt_imm0(borrow_in));
+        }
         if dst != lhs {
             bytes.extend_from_slice(&enc_mov(dst, lhs));
         }
@@ -1071,7 +1105,9 @@ pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, S
                 .to_string(),
         );
     } else {
-        bytes.extend_from_slice(&enc_bt_imm0(borrow_in)); // bt borrow_in,0 → CF=borrow_in (non-destructive)
+        if !from_flag {
+            bytes.extend_from_slice(&enc_bt_imm0(borrow_in)); // bt borrow_in,0 → CF=borrow_in (non-destructive)
+        }
         if dst != lhs {
             bytes.extend_from_slice(&enc_mov(dst, lhs));
         }

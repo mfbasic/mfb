@@ -482,13 +482,28 @@ there. On x86-64, before the logical-immediate and combine rows, a `cmp_imm d, 0
 directly after an `and`/`orr`/`eor` (register, immediate or memory form, no zero
 register) that wrote `d` is deleted: the operation already set SF, ZF and PF from
 `d` and cleared CF and OF, exactly as the `test d, d` the compare encodes as
-(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). Last in the
-hook, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
+(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). After every
+other flag row, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
 flags are dead after it on every path (`plans::flagslive`) is deleted — mostly a
 compare whose branch CFG simplification removed because it targeted the next
 label.
 [[src/optimizer/opt2/flags/final_stream.rs:reuse_logical_flags]]
 [[src/optimizer/opt2/flags/final_stream.rs:drop_dead_compares]]
+
+At `-O1` and above, on AArch64 and x86-64 (the backends with a carry flag,
+`Backend::has_carry_flag`), the carry-chain row runs after the dead-compare row:
+an `add_carry`/`sub_borrow` whose carry-out register is next named by an
+instruction that reads it as its own carry-in (the same op), or by a register
+`add` of it and a real register, with only flag-preserving instructions between
+(`plans::mark::flag_preserving`: no label, terminator, call, or flag writer),
+links to that reader through the carry flag. The reader is marked `carry_flag`
+`in` and its carry-in field becomes `xzr`; when the carry register is dead after
+the reader (`plans::reglive`), the producer is marked `out` and its carry-out
+field becomes `xzr`; an `add` reader becomes `add_carry dst, xzr, x, xzr, xzr`,
+only where the flags are dead after it (`plans::flagslive`); and an `in` step
+that discards its own carry becomes `through`. No flag-liveness user or
+inserting row runs after it: `flagslive` sees a marked op as transparent.
+[[src/optimizer/opt2/carrychain.rs:form]] [[src/arch/carry_flag.rs:CarryFlag]]
 
 Once every function of a program module is assembled and its deferred
 relocation libraries are bound, the Level-1 row "Identical code folding" runs

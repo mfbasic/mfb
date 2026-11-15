@@ -265,6 +265,10 @@ pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
 /// plan-189-D: "Bit-field insert (machine)" (final-stream machine row):
 /// AArch64 `bfi`/`bfxil` formed by `opt2::bitinsert::form`.
 pub(super) static BITFIELD_INSERTS: AtomicU64 = AtomicU64::new(0);
+/// plan-190-C: "Carry / borrow chain formation" (final-stream machine row):
+/// `add_carry`/`sub_borrow` carries passed through the carry flag by
+/// `opt2::carrychain::form`.
+pub(super) static CARRY_CHAINS: AtomicU64 = AtomicU64::new(0);
 
 /// plan-171-J: "Frame layout by use (x86)": functions whose stack objects
 /// `finalize_frame` re-laid out by use density.
@@ -527,6 +531,10 @@ pub(crate) fn count_combined_forms(fired: u64) {
 
 pub(crate) fn count_bitfield_inserts(fired: u64) {
     add(&BITFIELD_INSERTS, fired);
+}
+
+pub(crate) fn count_carry_chains(fired: u64) {
+    add(&CARRY_CHAINS, fired);
 }
 
 pub(crate) fn count_frames_ordered(fired: u64) {

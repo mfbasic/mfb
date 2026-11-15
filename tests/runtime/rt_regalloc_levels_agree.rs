@@ -929,6 +929,37 @@ fn arithmetic_flag_reuse_agrees_at_every_level() {
     );
 }
 
+/// plan-190-C: from -O1 on AArch64 and x86-64 the steps of a multi-word
+/// addition pass their carry through the carry flag (`math::rand`'s state
+/// step, the large-argument trig reduction, `big::Int` multiplication). A
+/// wrong link changes a draw, an angle's digits or a digit of a product.
+const CARRY_CHAINS: &str =
+    include_str!("../rt-behavior/arithmetic/carry-chain-levels/src/main.mfb");
+const CARRY_CHAINS_LOG: &str =
+    include_str!("../rt-behavior/arithmetic/carry-chain-levels/golden/build.log");
+
+#[test]
+fn carry_chains_agree_at_every_level() {
+    let project = common::temp_project("carry_chain_levels", CARRY_CHAINS);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(CARRY_CHAINS_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-190-C: carry chains must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
 /// plan-189-F: records built from values computed between their field stores
 /// and rewritten from their own fields — from -O2 the AArch64 non-adjacent
 /// pairing row moves those accesses — print the same at every level.

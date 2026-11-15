@@ -905,6 +905,20 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::COMPARE_BRANCHES,
         },
         Row {
+            name: "Carry / borrow chain formation",
+            level: 1,
+            stage: "machine",
+            summary: "Multi-word additions (128-bit sums in the random number \
+                      generator and the clock, the large-argument sine and cosine \
+                      reduction, big::Int multiplication) pass a carry from one \
+                      word to the next. When the next step is the only reader of \
+                      that carry and nothing in between changes the processor's \
+                      carry flag, it reads the flag directly instead of \
+                      re-deriving it, and the carry is stored as a value only \
+                      where something else still needs it. AArch64 and x86-64.",
+            counter: &stats::CARRY_CHAINS,
+        },
+        Row {
             name: "Identical code folding",
             level: 1,
             stage: "codegen",
