@@ -5,13 +5,13 @@
 > Fix: judge those pattern expressions with `expression_escapes` like every other evaluated expression, in that arm only; no new oracle, no list of shapes. Programs without a computed `CASE` value must lower byte-identically (doc non-goal).
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (inline TRAP bypassed; a handled error kills the program)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-catches-case-value-failure-rt (the program below; golden `trapped 77050003` / `9`)
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/runtime/rt_inline_trap_nested_call.rs:a_case_value_failure_in_a_nested_callee_reaches_the_handler (the program below with `CASE 1, toInteger(s)` and `CASE 0 + toInteger(s)`, each at `-O0`/`-O1`/`-O2`; expects `trapped 77050003` / `9`)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -119,3 +119,25 @@ guard and body. Keep the union-binding insertion as is.
 
 A one-arm fix; the observable is serious (a handled error kills the program) but needs a
 computed CASE value inside a callee.
+
+## Fix
+
+Measured cause: the Cause note holds. `src/ir/fallible.rs:statement_escapes`, `Match` arm,
+now judges every `CASE` value (`HirMatchPattern::Literal` / `OneOf`) with
+`expression_escapes`, before the case's guard and body, exactly as the scrutinee is judged;
+the `Union` binder insertion is unchanged and `Else`/`Union` patterns carry no value. No new
+oracle; `trap_init`'s IR census already walked the same values.
+
+RED (HEAD build `/tmp/bs46-a-head-mfb` via `MFB_TEST_EXE`):
+`cargo test --release --test rt_inline_trap_nested_call -- a_case_value_failure_in_a_nested_callee_reaches_the_handler`
+failed: exit 255, uncaught `Error: 7-705-0003` located in `f`. GREEN with the fix: 1 passed.
+
+Spec: `mfb spec language error-model` §8.6a now states that the "can fail" census covers
+every evaluated expression, a `MATCH` scrutinee, each `CASE` value and each `WHEN` guard
+included.
+
+Goldens expected to move: none known. Only a function whose sole raising operation sits in
+a computed `CASE` value changes verdict (its callers' trapped calls gain a `CallResult`
+check); a literal/negative-literal/identifier value is total under `expression_escapes`, so
+every other program lowers byte-identically. That no corpus fixture has such a function is
+a guess (not swept).

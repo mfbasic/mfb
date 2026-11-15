@@ -377,7 +377,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1509   | HIGH     | a function whose only failure is in a CASE value is judged total, so an inline TRAP around a nested call to it never runs and the program dies uncaught (`ir/fallible.rs:statement_escapes` skips patterns) |
 | [ ]  | 1584   | HIGH     | `math::sqrt` of a `Float` anywhere inside an inline-`TRAP` expression fails the build with "instruction 'mov' field 'src' names the floating-point register" on all 5 targets (bug-1540 class, different emitter) |
 | [ ]  | 1973   | HIGH     | `RECOVER v` inside a FOR/FOR EACH/WHILE/DO loop in an inline TRAP handler does not leave the handler: the loop keeps running and the handler's trailing RECOVER overwrites the value (silent wrong result at -O0 and -O1) |
 | [ ]  | 1517   | MED      | an inline TRAP handler that reads `e` only in a CASE value has its binding removed as unused, and the build fails unlocated with "NIR local reference 'e' does not resolve" (`ir/lower/inline_trap.rs:ops_read_local` skips patterns) |

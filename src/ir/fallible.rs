@@ -506,10 +506,20 @@ fn statement_escapes(statement: &HirStatement, scope: &mut EscapeScope<'_, '_>) 
                 if let crate::hir::HirMatchPattern::Union { type_, binding } = &case.pattern {
                     scope.locals.insert(binding.clone(), type_.clone());
                 }
-                if case
-                    .guard
-                    .as_ref()
-                    .is_some_and(|guard| expression_escapes(guard, scope))
+                // bug-1509: a `CASE` value is an expression the function evaluates
+                // like any other (`CASE 1, toInteger(s)`), so it is judged like one;
+                // `trap_init`'s IR census already walks the same values.
+                let values: &[HirExpression] = match &case.pattern {
+                    crate::hir::HirMatchPattern::Literal(value) => std::slice::from_ref(value),
+                    crate::hir::HirMatchPattern::OneOf(values) => values,
+                    crate::hir::HirMatchPattern::Else
+                    | crate::hir::HirMatchPattern::Union { .. } => &[],
+                };
+                if values.iter().any(|value| expression_escapes(value, scope))
+                    || case
+                        .guard
+                        .as_ref()
+                        .is_some_and(|guard| expression_escapes(guard, scope))
                     || block_escapes(&case.body, scope)
                 {
                     return true;

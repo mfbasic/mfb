@@ -212,7 +212,9 @@ type counts; see `./mfb spec language types`), a `Map` literal whose keys can
 collide at run time (two or more keys, not all constants), a counted `FOR` (its
 increment is checked), and a call, unless the callee is a built-in proven total or a
 project function proven unable to let an error out.
-[[src/ir/fallible.rs:comparison_can_raise]] An imported callee is assumed to fail. A call or operator
+[[src/ir/fallible.rs:comparison_can_raise]] The census covers every expression
+the function evaluates, a `MATCH` scrutinee, each `CASE` value and each `WHEN`
+guard included. [[src/ir/fallible.rs:statement_escapes]] An imported callee is assumed to fail. A call or operator
 under an inline `TRAP` is captured by that handler and is not an edge into this
 one. The census is applied to the IR, so a decoded package is held to the same
 rule as source. [[src/ir/verify/trap_init.rs:total_functions]]
