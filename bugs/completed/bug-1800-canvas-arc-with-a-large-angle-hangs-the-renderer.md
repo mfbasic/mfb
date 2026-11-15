@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (hang)
 
-Status: Open
-Regression Test: (proposed) tests/canvas/rt_canvas_golden.rs case `an_arc_with_a_huge_angle_draws_in_bounded_time` (endAngle 1.0e17, SYNC + DUMP, must finish and match the 2π ring)
+Status: Fixed (bs50-agent-b, bug-staging-50)
+Regression Test: tests/canvas/rt_canvas_golden/huge_angles.rs (`an_arc_with_a_huge_angle_draws_in_bounded_time`: 1e17 and 1e300 sweeps under a 20 s deadline equal the `7.0` ring exactly; `a_partial_arc_at_large_angles_draws_in_bounded_time`: a 1e10..1e10+2 arc finishes and draws)
 Found by: bug hunt 2026-11-11 (P)
 
 The canvas package's own sine and cosine (`__canvas_sin` / `__canvas_cos`) reduce their
@@ -151,3 +151,57 @@ whole-ring case is already decided by `__canvas_arcTurn` from the difference.
 One O(n) loop in the shared trig helper; a one-function fix. Risk is only golden drift
 from changed rounding in the reduction for ordinary angles — keep the fast path exact
 for `|a| <= π`.
+
+## Fix (bs50-agent-b, bug-staging-50)
+
+`helper_shapes.rs:TRIG` `__canvas_wrapAngle` no longer loops. The rule restored is the
+doc's Goal, in the one helper every caller goes through:
+
+- `|a| <= PI`: returned untouched (the loop's zero-iteration case).
+- `|a| >= 2^53`, NaN, infinity: `0.0`. Past `2^53` every Float is an even integer, so
+  no fraction of a turn is left; `0.0` is a defined direction (+X). This is the
+  "no finite reduction" case the Cause note names; the threshold is where the reduction
+  stops carrying information, not a tuning constant (the loop already never ended
+  from ~`2^55`).
+- otherwise `a - twoPi * floor((a + PI) / twoPi)`, then one step either way when the
+  rounding of the quotient put the result just outside `[-PI, PI]` (the loop's own two
+  comparisons, applied once). Output range `[-PI, PI]`, as before.
+
+Bit-identity for ordinary angles: one turn away (`PI < |a| <= 3*PI`) the loop made a
+single `a - twoPi` (or `a + twoPi`), and the floor form computes `a - twoPi * 1.0`
+(or `a - twoPi * -1.0`), the same IEEE operation on the same operands; when the
+quotient rounds up at the `3*PI` edge, the correction step `(a - 4*PI) + 2*PI` is exact
+(both steps are Sterbenz-exact there), so it is again the loop's value. Two or more
+turns away the loop rounded once per step and the floor form rounds once in total, so
+the last bit can differ (the floor form is the closer one) from `|a| > 4*PI`.
+
+The spec topic (`mfb spec app canvas`, "Coordinates and angles") now states that an angle
+may be any Float, the reduction is constant-time, and the `2^53` / non-finite rule.
+
+Measured: the regression tests above fail at the pre-fix HEAD (both `the frame did not
+finish within 20s`) and pass after (`cargo test --release --test rt_canvas_golden --
+huge_angles`).
+
+### Goldens expected to move
+
+- Every golden that embeds the canvas package's IR/NIR text, because the helper's body
+  changed: found by `grep -rl wrapAngle tests` —
+  `tests/syntax/app/app-mouse-surface/golden/app_mouse_surface.{ir,macos-aarch64.app.nir,macos-aarch64.app.nplan}`,
+  `tests/syntax/resources/canvas-append-unconsumed-valid/golden/canvas_append_unconsumed_valid.ir`,
+  `tests/syntax/resources/loop-body-resource-reference-valid/golden/loop_body_resource_reference_valid.ir`,
+  plus any per-target native/asm golden of a program that uses `canvas` (the helper's
+  emitted code changed). Reason: source text of `__canvas_wrapAngle`, not behaviour.
+  The IR carries each package line's number, and TRIG grew by six lines, so every
+  canvas package line after it renumbers (+6) too.
+  Measured: `scripts/test-fast.sh --test rt_canvas_golden` failed exactly
+  `build_replay::replay_shard_04/20/22` on the three `.ir` files above
+  (`loop_body_resource_reference_valid.ir`, `canvas_append_unconsumed_valid.ir`,
+  `app_mouse_surface.ir`); localized on `canvas-append-unconsumed-valid` by rebuilding
+  it with `mfb build -ir` and diffing with `"line": N` normalized: the only remaining
+  hunk is `__canvas_wrapAngle`'s body (62 changed lines). No `artifact-gate`
+  builtin exists for `canvas` (`artifact-gate.sh` lists none), so no byte-identity
+  golden is expected to move.
+- No canvas PIXEL golden is expected to move: no fixture under `tests/` or `examples/`
+  passes a literal angle beyond `4*PI` (`grep -rhoE "(start|end)Angle := [-0-9.e]+"`
+  over `tests examples src`, filtered to `|v| > 4*PI`: only this bug's own test), and
+  angles within one turn reduce bit-identically (above).

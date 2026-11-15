@@ -355,17 +355,33 @@ END FUNC"#;
 /// Folded, and with one more term each, the worst error over the whole circle is
 /// `5.6e-8` for `sin` and `4.6e-7` for `cos` — under `1e-4` of a pixel at radius
 /// 150, against `2.4e-2` before.
+///
+/// bug-1800: **the reduction is O(1), whatever the angle.** It used to subtract one turn
+/// per loop iteration, so an `Arc` at `1e10` rad cost seconds per call and one past
+/// `2^55` (where `a - 2*PI == a`) never finished. Now one `floor` picks the turn count,
+/// and one step either way settles the rounding at the `PI` boundary, so the result is
+/// in `[-PI, PI]` as before. An angle already there is returned untouched, and one turn
+/// away the subtraction is the one the loop made (`twoPi * 1.0` is exact), so the
+/// angles every scene uses reduce bit-identically. At or past `2^53` rad (and for a
+/// NaN or infinity) every Float is an even integer: the angle has no fractional radians
+/// left to reduce, and it maps to `0.0`, a defined direction, instead of a garbage one.
 #[rustfmt::skip]
 const TRIG: &str =
 r#"FUNC __canvas_wrapAngle(angle AS Float) AS Float
+  IF angle <= 3.141592653589793 AND angle >= 0.0 - 3.141592653589793 THEN
+    RETURN angle
+  END IF
+  IF NOT (angle > 0.0 - 9007199254740992.0 AND angle < 9007199254740992.0) THEN
+    RETURN 0.0
+  END IF
   LET twoPi AS Float = 6.283185307179586
-  MUT a AS Float = angle
-  WHILE a > 3.141592653589793
+  MUT a AS Float = angle - twoPi * toFloat(math::floor((angle + 3.141592653589793) / twoPi))
+  IF a > 3.141592653589793 THEN
     a = a - twoPi
-  END WHILE
-  WHILE a < 0.0 - 3.141592653589793
+  END IF
+  IF a < 0.0 - 3.141592653589793 THEN
     a = a + twoPi
-  END WHILE
+  END IF
   RETURN a
 END FUNC
 

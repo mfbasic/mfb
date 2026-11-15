@@ -20,6 +20,9 @@ mod common;
 #[path = "rt_canvas_golden/ellipses_gradients_polylines.rs"]
 mod ellipses_gradients_polylines;
 
+#[path = "rt_canvas_golden/huge_angles.rs"]
+mod huge_angles;
+
 use common::canvas_image::{compare_exact, compare_within_tolerance, Frame, Tolerance};
 use std::path::{Path, PathBuf};
 use std::process::Command;

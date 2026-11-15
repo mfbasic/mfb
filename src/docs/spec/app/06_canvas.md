@@ -234,6 +234,15 @@ direction that makes a `0`..`PI` arc sweep *below* its centre.
 The convention is stated because an arc is the one primitive where getting it
 wrong is silent: a smile renders as a frown rather than failing.
 
+An angle may be **any Float**, and its size costs nothing: the package's own sine and
+cosine reduce it to `[-PI, PI]` with one `floor` (bug-1800), so an arc at `1e10` rad
+draws as fast as one at `1`. An angle already in that range is used as given, and one
+a turn away loses no more than the one subtraction it needs. At or past `2^53` rad in
+magnitude, and for a NaN or an infinity, the angle names the direction `0` (+X): every
+Float there is an even integer, with no fraction of a turn left to reduce.
+[[src/codegen/builtins/canvas/helper_shapes.rs:TRIG]] A sweep is still taken from the
+two angles as given, so `endAngle - startAngle >= 2*PI` remains the whole ring.
+
 An `Ellipse` has no angle of its own. `radiusX` lies along the X axis and `radiusY`
 along the Y axis, and it is turned, like every other item, by its `transform` (below);
 header slots 39 and 40, which carried the cosine and sine of the old `angle` field,
