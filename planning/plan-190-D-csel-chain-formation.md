@@ -39,8 +39,8 @@ References:
 | Must be true | Command | Status |
 |---|---|---|
 | plan-171-E complete (the if-conversion row and `has_conditional_select`) | `ls planning/completed/plan-171-E-*` → one file; `git log --oneline -1 -S'fn has_conditional_select' -- src/codegen` → `a76ad78d6b` | MET (2026-11-14) |
-| plan-189-B complete (flag reuse runs at `-O2`, before this row) | `ls planning/completed/plan-189-B-*` → one file; `grep -n 'level_enabled(2)' src/optimizer/opt2/flags.rs` → line 112 | MET (2026-11-14) |
-| The goldens are clean at the starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` on a release build of the starting commit → `0 diff(s)` | re-run at start |
+| plan-189-B complete (flag reuse runs at `-O2`, before this row) | `ls planning/completed/plan-189-B-*` → one file; `grep -n 'level_enabled(2)' src/optimizer/opt2/flags.rs` → line 112 | MET (2026-11-14, re-run at start: one file each, `a76ad78d6b`, line 112) |
+| The goldens are clean at the starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` on a release build of the starting commit → `0 diff(s)` | MET (2026-11-14: `bash scripts/artifact-gate.sh /tmp/p190-mfb all` → `1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`) |
 
 Everything below is written against the world where these hold.
 
@@ -427,18 +427,18 @@ manifest, CLI or diagnostic changes. `mfb build -v` prints one more catalog line
 Delivers the row with unit tests; safe alone because it is off below `-O2` and on
 riscv64, and no existing golden builds at `-O2`.
 
-- [ ] `src/optimizer/opt2/ifconv.rs`: make `Labels` (and its `of`, `destination`,
+- [x] `src/optimizer/opt2/ifconv.rs`: make `Labels` (and its `of`, `destination`,
       fields `at`, `references`), `Arm`, `arm`, `Prior`, `prior_of`, `int_vreg`,
       `same_register`, `immediate_value`, `branch_condition`, `fresh_id`,
       `int_vreg_ceiling` `pub(super)`. No behavior change.
-- [ ] `src/optimizer/opt2/selchain.rs` (new, module doc in ifconv's style citing
+- [x] `src/optimizer/opt2/selchain.rs` (new, module doc in ifconv's style citing
       this plan): `convert` (candidate scan over `cmp`/`cmp_imm` + flag branch, as
       `ifconv::convert`'s filter; `resume` past each rewrite), `match_ladder`
       (§4.1), `build` (§4.3), `MAX_WAYS = 4`; a splice like `ifconv::convert`'s
       that replaces each ladder's `[start, end)` with its chain. `pub(crate) mod selchain;` in `src/optimizer/opt2/mod.rs`.
-- [ ] `src/optimizer/opt2/mod.rs:optimize_mir`: the `timed("select chains", …)` call
+- [x] `src/optimizer/opt2/mod.rs:optimize_mir`: the `timed("select chains", …)` call
       before `if-conversion` (§4.4); the pipeline-order comment gains the row.
-- [ ] `src/optimizer/stats.rs`: `SELECT_CHAINS` + `count_select_chains`;
+- [x] `src/optimizer/stats.rs`: `SELECT_CHAINS` + `count_select_chains`;
       `src/optimizer/catalog.rs`: row `"Multi-way select / CSEL-chain formation"`,
       level 2, stage `"MIR"`, placed before "If-conversion (predication)", summary in
       `mfb man` voice (`.ai/man-content.md`: no memory vocabulary) — e.g. "Turns an
@@ -446,7 +446,7 @@ riscv64, and no existing golden builds at `-O2`.
       assign one integer value to the same variable into its comparisons and a chain
       of selects with no branch: AArch64 `csel`/`cset`, x86-64 `cmovcc`/`setcc`. Only
       plain copies and constants are converted. Not on riscv64."
-- [ ] Unit tests `src/optimizer/opt2/selchain/tests.rs` (harness copied from
+- [x] Unit tests `src/optimizer/opt2/selchain/tests.rs` (harness copied from
       `ifconv/tests.rs`: `ci`/`mov`/`mov_imm`/`label`, run the row then UCE,
       CFG simplification and block merging), each asserting the exact output stream:
       3-way `IF` ladder of registers; 4-way of constants (fresh vregs before each
@@ -466,6 +466,7 @@ riscv64, and no existing golden builds at `-O2`.
 
 Acceptance: the row converts exactly the §4.1 shapes and refuses the rest.
   Check: `cargo test --bin mfb opt2::selchain` → every test passes, and `cargo test --bin mfb opt2::ifconv` → 14 passed (est. 4 min, incremental build included).
+  Result (2026-11-14): `cargo test -j 4 --bin mfb opt2::selchain` → `19 passed; 0 failed`; `cargo test -j 4 --bin mfb opt2::ifconv` → `14 passed; 0 failed`; `cargo test -j 4 --bin mfb optimizer::` (catalog/stats included) → `655 passed; 0 failed`.
 Commit: —
 
 ### Phase 2 — fixture, form test, level agreement
@@ -587,6 +588,33 @@ Commit: —
   no trees; bottom-up per-rung emission (§3 rejected alternatives).
 
 ## Corrections
+
+1. *The plan file was not on this checkout's branch* (it was committed on
+   `worktree-opts`, `ca891b0ad3`, whose parent is this branch's base
+   `20cc72878e`). Cherry-picked as-is, so the parent's merge sees identical
+   A–D plan files.
+2. *§4.1 contiguity: an unmarked hop may also lead to an arm.* The `MATCH`
+   form's `b match_next` before the `CASE ELSE` arm leads to that arm, not to
+   a rung or `J`; the rule "an unconditional `b` whose destination is `J` or
+   the next rung" refused every `MATCH` with a `CASE ELSE` (unit test
+   `a_match_chain_converts_with_its_arms_on_the_taken_edge` failed). The
+   accepted hop destinations are `J`, any rung's first instruction, or any of
+   the ladder's arms; every one is inside what the rewrite proves.
+3. *§4.1 label privacy counts every field, not only `target`.* `ifconv`'s
+   `Labels::references` counts `target` fields alone (enough for its
+   profitability use); deleting a range needs every reference, so the row
+   counts each field that renders as one of the function's labels (as
+   `uce::eliminate` does), including a `br_table`'s repeated `case`.
+4. *A rung edge that is really the join.* When the statement after a ladder
+   starts with a compare, the last rung's join edge parses as one more rung.
+   `match_ladder` tries the longest prefix first and each shorter one treating
+   its last rung edge as a way out, so such a ladder still converts; a reading
+   with two consistent joins is declined.
+5. *Refusal "a setup vreg read after the join" refuses the setup, not the
+   suffix.* A literal read again is no setup, so rung 1's ladder stops there,
+   but the rungs from that rung on may still form a 3-way chain that leaves
+   the `mov_imm` in place (exact: it is before the replaced range). The unit
+   test `a_setup_read_after_the_join_is_not_moved` pins both outcomes.
 
 ## Summary
 

@@ -628,6 +628,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::SWITCH_LOWERINGS,
         },
         Row {
+            name: "Multi-way select / CSEL-chain formation",
+            level: 2,
+            stage: "MIR",
+            summary: "Turns an `IF`/`ELSEIF` ladder or a small `MATCH` of three \
+                      or four branches that each only assign one integer value \
+                      to the same variable into its comparisons and a chain of \
+                      selects with no branch: AArch64 `csel`/`cset`, x86-64 \
+                      `cmovcc`/`setcc`. Only plain copies and constants are \
+                      converted. Not on riscv64.",
+            counter: &stats::SELECT_CHAINS,
+        },
+        Row {
             name: "If-conversion (predication)",
             level: 3,
             stage: "MIR",
