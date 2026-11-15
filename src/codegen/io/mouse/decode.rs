@@ -531,13 +531,9 @@ fn emit_parse_and_enqueue(
     let wheel_code = vregs.next();
     let not_button_bits = vregs.next();
     ctx.instructions.extend([
-        abi::move_immediate(
-            &not_button_bits,
-            "Integer",
-            &SGR_NOT_BUTTON_BITS.to_string(),
-        ),
-        abi::and_registers(&wheel_code, &b, &not_button_bits),
-        abi::subtract_registers(&wheel_code, &b, &wheel_code),
+        abi::move_immediate(not_button_bits, "Integer", &SGR_NOT_BUTTON_BITS.to_string()),
+        abi::and_registers(wheel_code, b, not_button_bits),
+        abi::subtract_registers(wheel_code, b, wheel_code),
     ]);
     let wheel_up = l("wheel_up");
     let wheel_down = l("wheel_down");
@@ -551,9 +547,9 @@ fn emit_parse_and_enqueue(
     ctx.instructions.extend([
         abi::move_immediate(&button, "Integer", &MOUSE_BUTTON_NONE.to_string()),
         abi::move_immediate(&kind, "Integer", &MOUSE_KIND_NONE.to_string()),
-        abi::compare_immediate(&wheel_code, &SGR_WHEEL_UP.to_string()),
+        abi::compare_immediate(wheel_code, &SGR_WHEEL_UP.to_string()),
         abi::branch_eq(&wheel_up),
-        abi::compare_immediate(&wheel_code, &SGR_WHEEL_DOWN.to_string()),
+        abi::compare_immediate(wheel_code, &SGR_WHEEL_DOWN.to_string()),
         abi::branch_eq(&wheel_down),
         abi::branch(&not_wheel),
         abi::label(&wheel_up),
