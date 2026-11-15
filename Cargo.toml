@@ -278,6 +278,10 @@ name = "cli_repo_governance"
 path = "tests/cli/cli_repo_governance.rs"
 
 [[test]]
+name = "cli_repo_link"
+path = "tests/cli/cli_repo_link.rs"
+
+[[test]]
 name = "cli_repo_install"
 path = "tests/cli/cli_repo_install.rs"
 

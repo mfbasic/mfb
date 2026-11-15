@@ -10,13 +10,13 @@
 > Fix: `link_start` refuses to ship an ident that is not the registry's current binding; `link_fetch` refuses to overwrite a local ident that the registry holds as current unless the incoming one is it; a re-link that does replace keys reports (or revokes) the previous auth key. Use the existing register-refusal wording style and error kind; tests against the repository client's existing local test registry.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Footgun (irreversible key loss; the account then needs the operator re-anchor ceremony)
 
-Status: Open
-Regression Test: (proposed) `repository/src/client/tests/` — `link_fetch_refuses_to_replace_a_local_ident_the_registry_holds_as_current` and `link_start_refuses_to_seal_a_past_ident`; end to end in the `tests/` cli_repo harness with two `MFB_HOME`s
+Status: Fixed (bug-staging-48, agent B)
+Regression Test: repository/src/client/tests/link_guards.rs (`link_start_refuses_to_seal_a_past_ident`, `link_fetch_refuses_to_replace_a_local_ident_the_registry_holds_as_current`, `link_fetch_refuses_a_past_ident_on_a_fresh_machine`, `link_fetch_installs_the_current_ident_over_a_past_one`); tests/cli/cli_repo_link.rs `a_link_started_on_a_machine_a_rotation_left_behind_is_refused` (two `MFB_HOME`s, real `mfb-repo`)
 
 Found by: bug hunt 2026-11-11 (h6)
 
@@ -140,3 +140,37 @@ echo '<code>' | mfb repo link alice                  # on A
 
 The client protects keys against `register` and against a failed rotation, but not
 against `link`. One reversed command irreversibly costs the account its identity.
+
+## Resolution
+
+Client side only; no server change was needed (`GET /idents/<owner>` already returns the
+current ident).
+
+- `repository/src/client/identity.rs:link_start` reads the registry's current ident and
+  refuses, before parking anything, when this machine's ident is not it: "this machine's
+  ident for '<owner>' (<fp>) is not the registry's current ident (<fp>): it was rotated
+  away; re-link this machine from one that holds the current key (…)".
+- `link_fetch` reads the current ident BEFORE the single-use pairing is spent, and after
+  opening the blob installs it only if it IS the current ident; otherwise nothing is
+  written and the refusal names the auth key the fetch registered (computed locally, not
+  server-authored) for `mfb machine revoke`. This covers the Cause note's case (a local
+  current ident is never replaced except by itself) and also never installs a retired key
+  on a fresh machine. The documented re-link (a stale machine fetching from a current one)
+  needs no flag, as before.
+- **Revoke vs report: report** (the Cause note's default). `src/cli/repo.rs` (`repo link
+  <owner>`) prints "This machine's previous auth key <fp> for owner <owner> was replaced;
+  while it stays registered, revoke it with `mfb machine revoke <owner> <fp>`." when the
+  link replaced an existing auth keypair.
+- Not done (outside the Cause note): no backup file of a replaced (retired) ident, and
+  `rotate_ident`'s "neither staged nor live" text still says to re-run rotate.
+- The existing link tests' stubs (`accounts.rs` `link_start_relays_only_a_blob_sealed_under_the_pairing_code`,
+  `link_fetch_installs_the_relayed_ident_keypair`, `link_fetch_rejects_a_blob_that_is_not_an_ident_keypair`;
+  `identity_faults.rs` `refused_attestation_link_and_revocation_requests_are_reported`)
+  now also serve `GET /idents/alice`, the request the client makes first; no assertion
+  changed.
+- Spec: `package-manager repository-protocol` (Machine Link) and `package-manager
+  key-store`.
+
+### Goldens expected to move
+
+None (prediction): no golden covers `mfb repo link`.

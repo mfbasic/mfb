@@ -156,17 +156,34 @@ fn refused_attestation_link_and_revocation_requests_are_reported() {
         "package is not owned by the session owner"
     );
 
-    let stub = refusing(
-        &registry,
-        "/machines/link",
-        "a pairing with this code is already pending; generate a new code",
-    );
+    // bug-1814: link asks the registry for the current ident before anything else.
+    let current_ident = local::read_ident_public_key(&paths, "alice").unwrap();
+    let stub = registry
+        .routes()
+        .ok("/idents/alice", current_ident_body("alice", &current_ident))
+        .reply(
+            "/machines/link",
+            403,
+            serde_json::json!({
+                "error": "a pairing with this code is already pending; generate a new code"
+            })
+            .to_string(),
+        )
+        .serve();
     assert_eq!(
         link_start(&stub.url, &paths, "alice").unwrap_err(),
         "a pairing with this code is already pending; generate a new code"
     );
 
-    let stub = refusing(&registry, "/machines/link/fetch", "pairing not found");
+    let stub = registry
+        .routes()
+        .ok("/idents/alice", current_ident_body("alice", &current_ident))
+        .reply(
+            "/machines/link/fetch",
+            403,
+            serde_json::json!({ "error": "pairing not found" }).to_string(),
+        )
+        .serve();
     let (_temp2, new_machine) = temp_paths();
     assert_eq!(
         link_fetch(&stub.url, &new_machine, "alice", "ABCD-EFGH-IJKL").unwrap_err(),
