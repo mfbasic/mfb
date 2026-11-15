@@ -1,0 +1,47 @@
+EXPORT LET Base AS Integer = 10
+LET Hidden AS Integer = 20
+EXPORT LET Label AS String = "lbl"
+
+EXPORT FUNC dExported(x AS Integer = Base) AS Integer
+  RETURN x
+END FUNC
+
+EXPORT FUNC dHidden(x AS Integer = Hidden) AS Integer
+  RETURN x
+END FUNC
+
+EXPORT FUNC dString(s AS String = Label) AS String
+  RETURN s
+END FUNC
+
+EXPORT FUNC dCallHidden(x AS Integer = helper()) AS Integer
+  RETURN x
+END FUNC
+
+EXPORT FUNC dCallExported(x AS Integer = pub()) AS Integer
+  RETURN x
+END FUNC
+
+EXPORT FUNC dExpr(x AS Integer = Base * 2 + 1) AS Integer
+  RETURN x
+END FUNC
+
+EXPORT FUNC dLit(x AS Integer = 5) AS Integer
+  RETURN x
+END FUNC
+
+FUNC helper() AS Integer
+  RETURN 77
+END FUNC
+
+EXPORT FUNC pub() AS Integer
+  RETURN 88
+END FUNC
+
+EXPORT FUNC second(a AS Integer, b AS Integer = 5) AS Integer
+  RETURN a * 100 + b
+END FUNC
+
+EXPORT FUNC third(a AS Integer, b AS Integer = 5, c AS String = "z") AS String
+  RETURN toString(a) & "/" & toString(b) & "/" & c
+END FUNC

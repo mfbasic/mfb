@@ -1,0 +1,9 @@
+{
+  "name": "defs",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1702: exported functions whose parameters default to a literal, an exported and a private global, a String global, private and exported calls, and an expression.",
+  "sources": [{ "root": "src", "role": "lib", "include": ["**/*.mfb"] }],
+  "targets": ["native"]
+}

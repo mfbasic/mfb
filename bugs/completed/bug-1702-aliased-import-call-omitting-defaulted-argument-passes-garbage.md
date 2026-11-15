@@ -5,13 +5,13 @@
 > Fix: resolve the callee once, through `canonical_import_name`, and pass the resolved signature to both functions (so the two stop resolving separately). In-project and plain-import behaviour, plan-136-A default classification and the hidden-default mechanism unchanged.
 > Deletes: the second, uncanonicalized lookup.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Memory-safety (silent wrong result / SIGSEGV from a valid program; the plain-import twin is correct)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/packages/alias-import-default-args-rt — a `file:` package exporting `dLit(x AS Integer = 5)`, `dGlobal(x AS Integer = Base)`, `dCall(x AS Integer = helper())`, `third(a AS Integer, b AS Integer = 5, c AS String = "z")`; the consumer imports it `AS d` and calls each with the defaults omitted and with `c := "q"` named; golden run output equals the plain-import fixture's
+Status: Fixed (bug-staging-47)
+Regression Test: tests/rt-behavior/packages/alias-import-default-args-rt — a `file:packages/defs` source package with the repro's exports; `main` imports it both as `defs` and `AS d` and prints each call in both forms on one line (`exported 10 10`, …, `named 1/5/q 1/5/q`, `named all 2/5/w 2/5/w`)
 
 Found by: bug hunt 2026-11-11 (K)
 
@@ -213,3 +213,43 @@ Commit: —
 ## Summary
 
 A one-line lookup asymmetry with memory-unsafe consequences; the fix is local to `call_args.rs`.
+
+## Fix
+
+Measured cause: as the Cause note says. `normalize_local_call_arguments` looked
+`function_params` up by the written `d.dLit` only and, missing, returned the written
+arguments in order; `lower_local_call_arguments` found the params through the canonical
+`defs.dLit` but only fills a `None` slot, of which there were none.
+
+- `src/ir/lower/call_args.rs`: new `local_call_params(callee, context)` resolves the
+  callee once, through `canonical_import_name`, to its `&[CallParam]`.
+  `normalize_local_call_arguments` now takes that resolved slice (its own lookup is
+  deleted); `lower_local_call_arguments` and `call_argument_expectations` (the shape
+  pass's expectation oracle) both hand it the one answer.
+- `src/ir/lower/expression.rs` (`Call` arm): the `error(...)` check and the
+  declared-call routing ask the same resolver instead of their own two-spelling
+  `contains_key`, so the route and the normalization can never disagree (the
+  normalizer's `expect` cannot be reached with a key the router saw and it did not).
+
+Not done: the doc's Fix Design "second defensive layer" (a verify rule for a short
+argument list). The Cause note settles the fix as the one resolution and lists no new
+rule; shape's arity rule already covers source calls.
+
+Runs:
+
+- RED (base compiler): the fixture's build failed at the named call with the bare
+  merged-gate line `TYPE_CALL_ARGUMENT_MISMATCH: Argument 2 for
+  `<id>.defs.third` ...`; with the two named lines removed it ran and printed
+  `exported 10 0`, `hidden 20 481059930128`, `string lbl string lbl `, `second 105 132`,
+  `third 1/5/z 1/481059995680/z`.
+- GREEN: every line agrees (`exported 10 10` ... `written 9 1/2/r`), rc 0; the same with
+  the dependency as a compiled `.mfp` (`file:packages/defs.mfp`, probe
+  `/tmp/bs47b/p1702g`).
+- Every project with an `IMPORT x AS y` line (26), `mfb build -ast -ir`, before vs after:
+  log, exit and IR identical for 25; only the new fixture differs.
+- `bash scripts/test-fast.sh --accept alias-import-default-args-rt`: ok (accept: 1 fixture).
+- Spec: `mfb spec architecture ir` (§ hidden defaults) names the one resolution; renders
+  with no leaked `[[`.
+
+Goldens expected to move: none existing (the sweep above); the new fixture's goldens are
+created here.

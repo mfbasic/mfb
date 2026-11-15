@@ -271,10 +271,7 @@ fn lower_expression_unwrapped(
             // read-only `Error` record stamped with the source location of this
             // call expression. Lower it to ordinary record constructors so the
             // rest of the pipeline treats `Error`/`ErrorLoc` as plain records.
-            if canonical_callee == "error"
-                && !context.function_params.contains_key(callee)
-                && !context.function_params.contains_key(&canonical_callee)
-            {
+            if canonical_callee == "error" && local_call_params(callee, context).is_none() {
                 let mut lowered = arguments
                     .iter()
                     .map(|argument| lower_expression(call_arg_value(argument), locals, context));
@@ -317,9 +314,7 @@ fn lower_expression_unwrapped(
                     lower_expression(normalized_builtin[0], locals, context),
                     predicate_ref,
                 ]
-            } else if context.function_params.contains_key(callee)
-                || context.function_params.contains_key(&canonical_callee)
-            {
+            } else if local_call_params(callee, context).is_some() {
                 lower_local_call_arguments(callee, arguments, locals, context)
             } else {
                 normalized_builtin
