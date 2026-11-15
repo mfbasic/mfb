@@ -508,18 +508,26 @@ transcription agree, §2.4). No user surface changes, so no invalid twin
 
 Measuring instrument only; nothing in `cargo test` runs it.
 
-- [ ] `tools/ncode-census/census.py`: `writeback_fold_sites` metric and the
+- [x] `tools/ncode-census/census.py`: `writeback_fold_sites` metric and the
       `--writeback-fold IN OUT` mode, exactly §4.2–§4.3 (port of
       `/tmp/p190a/wb_census.py` / `wb_apply.py`: the rewritten single is
       `{"op": "<op>_wb", <data>: …, "base": …, "offset": "<k>", "addressing": "<mode>"}`,
       a pair keeps its fields with `offset`/`addressing` replaced).
-- [ ] `tools/ncode-census/README.md`: rows for the metric and the mode.
+      Done (`writeback_folds`, `writeback_fold`); backward post-index also for singles
+      (Correction 1). Site-for-site equal to the prototype over the whole macOS corpus:
+      `python3 /tmp/p190a/cmp_rules.py tools/ncode-census/census.py $(find /tmp/p190a/keep-mac/projects -name '*.ncode' | sort)`
+      → no output (one-off driver comparing the two rules' fold maps per function).
+- [x] `tools/ncode-census/README.md`: rows for the metric and the mode.
 
 Acceptance: the metric reproduces §2.2.
   Check: `python3 -I tools/ncode-census/census.py $(find /tmp/p190a/keep-mac/projects -name '*.ncode' | sort) | awk -F'\t' '$1=="*" && $3=="writeback_fold_sites"'`
   → `368408` (re-census into `/tmp/p190a/keep-mac` first if `/tmp` was cleared:
   §2.2's command); and `--writeback-fold` of `hello_world.ncode` has 41 fewer
   instructions and a `writeback_fold_sites` of 0 (est. 3 min).
+  Measured: `python3 -I tools/ncode-census/census.py $(find /tmp/p190a/keep-mac/projects -name '*.ncode' | sort) | awk -F'\t' '$1=="*" && $3=="writeback_fold_sites"'`
+  → `writeback_fold_sites 368408` (after Correction 1; 368401 before it); `--writeback-fold`
+  of `examples__hello_world/hello_world.ncode` → 5,654 → 5,613 instructions (−41) and no
+  `writeback_fold_sites` row (0) in its census.
 Commit: —
 
 ### Phase 2 — ops through every layer, no producer (byte-neutral)
@@ -712,7 +720,15 @@ user-visible consequence), recorded with the reason:
 
 ## Corrections
 
-(Filled in during execution.)
+1. **Backward post-index is not pairs-only.** §4.2's table said `backward, o = −k` applies
+   to pairs only because "a single's offset is unsigned". But `k` is negative in that row
+   whenever the step is a `sub_imm`, so `o = −k` is a positive offset a single can carry:
+   `sub_imm x10, x10, #8; ldr_u32 x22, [x10, #8]` loads from the old `x10` and leaves
+   `x10 − 8` — exactly `ldr_u32_wb x22, [x10], #-8`. The prototype counted these, and §2.2's
+   "backward, post-index (pairs) 7" row is actually these 7 singles (all
+   `_mfb_rt_abi_big_*` in `benchmark`, found by `/tmp/p190a/cmp_rules.py`, which printed
+   exactly those 7 while the census rule had "pairs only": 368,401 sites instead of
+   368,408). The rule (census and row) folds them for singles and pairs alike.
 
 ## Summary
 
