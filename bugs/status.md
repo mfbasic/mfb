@@ -174,6 +174,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 30 (bug-staging-49, list fixed when its agent starts): the three performance HIGH rows, ONE agent, alone on a
   quiet machine (perf bugs run alone, measured at load < 4 against a main build from git archive):** 1723, 1726, 1725.
   Agent numbers: 2120-2129. Held for owner rulings: 1960, 1802, 1581, 2110 (package-format and ownership contracts).
+  Landed: 1723 (D=16 15.6 s -> 0.05 s), 1726 (Integer N=2000 2.4 s / 1.3 GB -> 0.47 s / 120 MB; the String probe stays
+  quadratic in logimm and emit ops: bug-2130, bug-2131). Stopped: 1725 (the Cause note's fix is in and exact, halving time and
+  memory, but the cost is the phis `build_tracking`'s semi-pruned placement puts at the chained `error_return_pad_*` labels:
+  the fix is pruned phi placement inside `ssa::build_tracking`, which the doc lists as a non-goal; owner question in its doc).
+  Gate: artifact-gate all 0 diffs (every output byte-identical: 112 sums on the byte-identity fixtures x 2 targets and 854
+  corpus projects, main vs after), test-accept 1883 passed, man 1146 passed, check-generated ok, clippy: one existing
+  too-many-arguments warning on `lower_function` (15 -> 16). Filed: 2130, 2131.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
