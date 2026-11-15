@@ -100,8 +100,39 @@ impl ExceptionPort {
     }
 }
 
+impl ExceptionPort {
+    /// bug-1925: every exception still on its way once the task is suspended.
+    /// A thread that was raising one when `task_suspend` returned delivers it a
+    /// little later; read until the port has been quiet `SETTLE_QUIET_MS`
+    /// (bounded by `SETTLE_LIMIT_MS`), so the stop accounts for it.
+    pub(super) fn settle(&self) -> Vec<Exception> {
+        let started = Instant::now();
+        let mut late = Vec::new();
+        while started.elapsed() < Duration::from_millis(SETTLE_LIMIT_MS) {
+            match self.receive(SETTLE_QUIET_MS) {
+                Some(exception) => late.push(exception),
+                None => break,
+            }
+        }
+        late
+    }
+
+    /// Answer every exception still queued, so none dies with the port: an
+    /// unanswered `mach_exception_raise` makes the kernel fall back to the
+    /// task's own handling, which for a `brk` is SIGTRAP (bug-1925). Answered
+    /// "handled", a thread on a `brk` executes it again when it next runs.
+    fn answer_pending(&self) {
+        while let Some(exception) = self.receive(0) {
+            exception.answer();
+        }
+    }
+}
+
 impl Drop for ExceptionPort {
     fn drop(&mut self) {
+        // bug-1925: drained before the handlers go back and again after, for a
+        // raise that was already on its way to this port.
+        self.answer_pending();
         // SAFETY: restores the handlers `install` replaced, then drops this
         // process's rights to them and to its own port.
         unsafe {
@@ -111,6 +142,10 @@ impl Drop for ExceptionPort {
                     mach_port_deallocate(mach_task_self_, *handler);
                 }
             }
+        }
+        self.answer_pending();
+        // SAFETY: as above.
+        unsafe {
             mach_port_deallocate(mach_task_self_, self.port);
             mach_port_mod_refs(mach_task_self_, self.port, MACH_PORT_RIGHT_RECEIVE, -1);
         }

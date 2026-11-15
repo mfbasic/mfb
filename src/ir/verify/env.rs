@@ -248,7 +248,6 @@ impl TypeEnv {
             checking_state_assign: RefCell::new(None),
             loop_stack: RefCell::new(Vec::new()),
             sound_hash_selector: Cell::new(false),
-            current_owners: RefCell::new(HashSet::new()),
             current_opaque_params: RefCell::new(HashSet::new()),
             type_homes,
             field_visibility,

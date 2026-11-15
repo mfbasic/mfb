@@ -26,6 +26,10 @@ it does not choose it:
   (`TYPE_RESOURCE_REQUIRES_RES`).
 - `RES` binds **only** resources; `RES` on copyable data is an error
   (`TYPE_RES_REQUIRES_RESOURCE`).
+- Each rule judges the keyword written on **that** binding. A `LET f` in a block
+  sibling to one declaring `RES f` (before or after it) is an ordinary `LET`: the
+  two are independent bindings that never meet (see "Nested blocks clone the
+  local set" below).
 - A resource appears only in `RES` positions — binding, parameter (`RES f AS
   File`), return (`AS RES fs::File`), a collection element or map value
   (`List OF RES fs::File`), and a record field (`handle AS RES fs::File`). In

@@ -10,13 +10,13 @@
 > Fix: first confirm by logging every exception received/answered and every thread-port set in `classify` (the doc says how); then make the drain/teardown account for every exception that was raised before the suspend completed (a second drain after suspend with a bounded wait, or reply to the remaining messages), and make `classify` resolve the thread from the exception message itself rather than a stale port list. Acceptance: the doc's p17 repro ends with Count 3000 and `--[EX] Program exit (0)` in 20 of 20 runs.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (the debugger kills the program it debugs, an attached one included)
 
-Status: Open
-Regression Test: (proposed) tests/cli/cli_dbg/threads_watch_and_run.rs: three workers that each call one function 1000 times under `bp <fn> run`; the run must end `--[EX] Program exit (0)` with the breakpoint's Count at 3000 and no `T: -` stop line
+Status: Fixed (bug-staging-48, agent B)
+Regression Test: tests/cli/cli_dbg/concurrent_breakpoints.rs `concurrent_breakpoint_hits_are_all_stops_and_never_kill_the_program` (macOS: three workers × 1000 calls under `bp step1 run`; 3000 stops, no `T: -`, `--[EX] Program exit (0)`)
 
 Found by: bug hunt 2026-11-11 (e4)
 
@@ -166,3 +166,58 @@ lost one.
   late"): the same port drop at the end of a step. It may need the same fix.
 - `finish`, `step-all` and breakerror's run-to-lr all go through `run`/`step`. Likely
   affected, not separately measured.
+
+## Resolution
+
+### Mechanism, measured (the Cause note's "confirm first")
+
+A trace build (`MFB_DBG_TRACE`, experiment worktree only, not committed) logged every
+exception `run` received, the thread ports `classify` matched against, the threads whose
+`pc` sat on a `brk` after `task_suspend`, and every message still queued when an
+`ExceptionPort` was dropped. On the p17 repro:
+
+- `TRACE drop: PENDING thread=4031 kind=6 code0=1 pc=0x102f2c8b4`: an `EXC_BREAKPOINT`
+  from a third worker at the breakpoint arrived AFTER `run` had suspended the task and
+  drained the port with `receive(0)`, and was still queued when the port was torn down.
+  Unanswered, it dies with the port and the kernel falls back to SIGTRAP. Confirmed.
+- `T: - P: - F: -` is NOT a stale-port classification: in the failing runs the hits it
+  printed for were in the `task_threads` list; the program had already died of the
+  SIGTRAP, so `stop_place`'s `threads()` came back empty. It is a symptom of the same race.
+- A second, separate loss (Count 2996–2999 with the SIGTRAP gone, the program's results
+  still correct): `run` stepped over every thread whose `pc` was on a breakpoint. A thread
+  `task_suspend` caught just BEFORE executing its `brk` looks the same, so its call was
+  stepped over unreported. Measured: reported `--[BP]` lines equalled Count, both short
+  of 3000.
+
+### Fix (`src/debugger/macos/`)
+
+- `ExceptionPort::settle` (`run`, after the `receive(0)` drain): read on until the port
+  has been quiet `SETTLE_QUIET_MS` = 1 ms (at most `SETTLE_LIMIT_MS` = 100 ms), so a late
+  exception is part of the same stop.
+- `ExceptionPort` teardown answers every exception still queued, before and again after
+  the program's handlers are put back: nothing dies with the port.
+- `Task::at_breakpoint`: the threads (by `thread_identifier_info` id) the session left
+  parked on a breakpoint — a reported hit, a step that ended on one, a register write
+  (`jump`) that put the `pc` there, or a breakpoint written where the thread was paused.
+  `run` steps only those past their breakpoint; any other thread on a `brk` executes it
+  and is reported. This keeps the spec's "does not stop on the breakpoint it is paused
+  at — nor on one `jump` has put it on".
+- `classify` resolves a message's thread by its id (`thread_id`), not only by port name.
+- 1 ms rather than 5 ms: with 5 ms the p17 run took 210 s for 20 runs, with 1 ms 51 s;
+  both 20/20.
+
+### Acceptance (machine run, macOS aarch64, this machine)
+
+`printf 'bp step1 run\nrun\nlist breakpoint\nq\n' | <signed mfb> dbg build/p17.out`,
+20 runs: Count 3000, `--[EX] Program exit (0)`, no `T: -` in **20 of 20** (final build,
+59 s). Baseline (signed main debugger) on the same machine: SIGTRAP in 5 of 5. Also: typed
+runs (`bp step1` + 3100 `run`) ended Count 3000 and exit (0); attached (`p6`, 600 runs) the
+program survived and kept running after detach.
+
+### Not done
+
+- Linux backends untouched (Non-goal); the regression test is `cfg(target_os = "macos")`.
+
+### Goldens expected to move
+
+None (prediction): no golden covers `mfb dbg`.

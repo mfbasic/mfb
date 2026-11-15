@@ -361,6 +361,7 @@ fn op_loc_returns_the_stored_location_for_every_variant() {
         value: None,
         explicit_type: false,
         loc: l,
+        resource: false,
     });
     with_loc(IrOp::Assign {
         name: "a".to_string(),

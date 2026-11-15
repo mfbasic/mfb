@@ -9,6 +9,7 @@ use std::thread;
 mod accounts;
 mod governance_faults;
 mod identity_faults;
+mod link_guards;
 mod owner_limit;
 mod transport;
 mod transport_faults;
@@ -260,6 +261,18 @@ impl Registry {
         })
         .to_string()
     }
+}
+
+/// bug-1814: the `GET /idents/<owner>` body naming `key` as `owner`'s current
+/// ident, which `link_start` and `link_fetch` ask before they touch a key.
+fn current_ident_body(owner: &str, key: &[u8]) -> String {
+    serde_json::json!({
+        "owner": owner,
+        "identKey": crypto::encode_bytes(key),
+        "identFingerprint": crypto::fingerprint(key),
+        "chain": [],
+    })
+    .to_string()
 }
 
 /// Provision `owner` on this machine the way a completed `register` +

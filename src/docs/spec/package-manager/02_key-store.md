@@ -84,7 +84,8 @@ model. `mfb repo register` writes both keypairs on the first machine;
 `mfb repo link` writes them on every later machine — the auth keypair freshly
 generated there, the ident keypair decrypted from the pairing relay blob
 (argon2id + ChaCha20-Poly1305 under the one-time pairing code; see
-*repository-protocol*). Machines are full equals afterwards.
+*repository-protocol*). It installs only the registry's current ident, so it never
+replaces a current ident with a key a rotation retired. Machines are full equals afterwards.
 [[repository/src/client/identity.rs:link_fetch]] All key file names are `format!("{owner}.{role}.ext")`; `owner` must
 already be a validated owner name before any path is built (callers run
 `validate_owner_name` first). See `./mfb spec package-manager owner-names` for

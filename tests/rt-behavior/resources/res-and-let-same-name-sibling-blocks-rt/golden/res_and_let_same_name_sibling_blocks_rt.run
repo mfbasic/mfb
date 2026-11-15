@@ -1,0 +1,4 @@
+let: 2
+res: hello
+let: 42
+res: hello

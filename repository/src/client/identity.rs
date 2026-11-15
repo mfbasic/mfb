@@ -194,6 +194,20 @@ pub fn link_start(
     let ident_private = local::read_ident_private_key(paths, owner)?;
     let ident_public = local::read_ident_public_key(paths, owner)?;
     let session_token = local::read_session(paths, owner)?;
+    // bug-1814: a link ships the account identity, so only the registry's CURRENT
+    // ident may be sealed. A machine still holding a key a rotation retired would
+    // hand the other machine a key that signs nothing, and that machine's
+    // `link_fetch` would overwrite whatever it held (possibly the current key).
+    let current = registry_current_ident(repo_url, owner)?;
+    if current != ident_public {
+        return Err(format!(
+            "this machine's ident for '{owner}' ({}) is not the registry's current ident \
+             ({}): it was rotated away; re-link this machine from one that holds the \
+             current key (`mfb repo link --start {owner}` there, `mfb repo link {owner}` here)",
+            crypto::fingerprint(&ident_public),
+            crypto::fingerprint(&current)
+        ));
+    }
 
     let code = crypto::generate_pairing_code();
     let mut plaintext = ident_private.clone();
@@ -231,6 +245,9 @@ pub fn link_fetch(
 ) -> Result<RegisterResponse, String> {
     validate_owner_name(owner)?;
     ensure_server_key(repo_url, paths)?;
+    // bug-1814: asked before the pairing is spent, so a registry that cannot answer
+    // costs nothing. Only the registry's current ident may be installed (below).
+    let current = registry_current_ident(repo_url, owner)?;
     let (auth_public, auth_private) = crypto::generate_keypair();
     let message = crypto::registration_message(crypto::ROLE_AUTH, owner, &auth_public);
     let proof = crypto::sign(&auth_private, &message)?;
@@ -263,6 +280,23 @@ pub fn link_fetch(
     let (ident_private, ident_public) = plaintext.split_at(crypto::PRIVATE_KEY_LEN);
     if crypto::public_from_private(ident_private)? != ident_public {
         return Err("pairing blob ident keypair is inconsistent".to_string());
+    }
+    // bug-1814: never install an ident the registry no longer holds as current. A
+    // reversed link (started on a machine a rotation left behind) would otherwise
+    // overwrite this machine's ident, possibly the only copy of the current key.
+    // Nothing is written; the auth key the fetch registered is named so it can be
+    // revoked, since this machine keeps no private half for it.
+    if ident_public != current.as_slice() {
+        return Err(format!(
+            "the linked machine sent an ident for '{owner}' ({}) that is not the \
+             registry's current ident ({}); nothing was installed. Start the link on a \
+             machine that holds the current key. The auth key this attempt registered \
+             ({}) is unused: revoke it with `mfb machine revoke {owner} {}`",
+            crypto::fingerprint(ident_public),
+            crypto::fingerprint(&current),
+            crypto::fingerprint(&auth_public),
+            crypto::fingerprint(&auth_public)
+        ));
     }
     local::write_auth_keypair(paths, owner, &auth_public, &auth_private)?;
     local::write_ident_keypair(paths, owner, ident_public, ident_private)?;
@@ -421,6 +455,15 @@ fn recover_pending_ident(
          machine's live key",
         crypto::fingerprint(&current)
     )))
+}
+
+/// The registry's current ident public key for `owner` (`GET /idents/<owner>`).
+fn registry_current_ident(repo_url: &str, owner: &str) -> Result<Vec<u8>, String> {
+    fetch_ident_chain(repo_url, owner)
+        .and_then(|chain| crypto::decode_bytes(&chain.ident_key, "identKey"))
+        .map_err(|err| {
+            format!("the registry could not be asked for '{owner}''s current ident: {err}")
+        })
 }
 
 /// Fetch the owner's current ident binding and the signed rotation chain.

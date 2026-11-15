@@ -576,7 +576,7 @@ fn encode_function(out: &mut Vec<u8>, f: &IrFunction) {
 }
 
 fn decode_function(r: &mut IrReader) -> Result<IrFunction, String> {
-    Ok(IrFunction {
+    let mut function = IrFunction {
         package: String::new(),
         name: r.string()?,
         visibility: r.string()?,
@@ -590,7 +590,25 @@ fn decode_function(r: &mut IrReader) -> Result<IrFunction, String> {
         resource_owners: decode_resource_owners(r)?,
         // bug-1031: the `RES` marker is a source-checker input, not encoded.
         return_resource: false,
-    })
+    };
+    restore_bind_markers(&mut function);
+    Ok(function)
+}
+
+/// bug-1781: give each decoded `Bind` its `RES` marker (`IrOp::Bind::resource`),
+/// which the encoding does not carry. The format's one record of which bindings
+/// are `RES` is the function's owner table, keyed by binding name, so a bind is
+/// marked exactly when its name owns a resource there. Name-keyed only because
+/// the format is (owner identity per declaration is bug-1960).
+pub(crate) fn restore_bind_markers(function: &mut IrFunction) {
+    let owners = &function.resource_owners;
+    for op in &mut function.body {
+        op.visit_ops_mut(&mut |op| {
+            if let IrOp::Bind { name, resource, .. } = op {
+                *resource = owners.contains_key(name.as_str());
+            }
+        });
+    }
 }
 
 fn decode_resource_owners(

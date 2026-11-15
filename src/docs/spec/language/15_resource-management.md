@@ -411,7 +411,7 @@ f.state.pos = 5                             ' write through the alias
 io::print(toString(h.handle.state.pos))     ' reads 5 -- one payload
 ```
 
-This is a language rule, not a limitation note: a `STATE` write names the resource it writes to, and a record field is a way to *reach* a resource rather than a way to *be* one.
+This is a language rule, not a limitation note: a `STATE` write names the resource it writes to, and a record field is a way to *reach* a resource rather than a way to *be* one. For the same reason a `WITH` cannot rebuild the handle to change its `STATE`: `WITH h.handle { state := … }` (and `WITH f { … }` on a `RES` binding) is `TYPE_READ_ONLY_RECORD_UPDATE`, since a resource is not a record (`./mfb spec language types`). [[src/ir/verify/values.rs:check_value_depth]]
 
 A resource element placed into a collection may be any reference to the resource — a named `RES` binding or a temporary alike. The collection holds references to resources whose cleanup placement follows the container-routing rules above.
 

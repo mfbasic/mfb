@@ -291,6 +291,8 @@ fn link_start_relays_only_a_blob_sealed_under_the_pairing_code() {
 
     let stub = registry
         .routes()
+        // bug-1814: the registry holds this machine's ident as current.
+        .ok("/idents/alice", current_ident_body("alice", &ident_public))
         .ok(
             "/machines/link",
             serde_json::json!({"owner": "alice", "expiresAt": 4242}).to_string(),
@@ -343,6 +345,8 @@ fn link_fetch_installs_the_relayed_ident_keypair() {
 
     let stub = registry
         .routes()
+        // bug-1814: the relayed ident is the registry's current one.
+        .ok("/idents/alice", current_ident_body("alice", &ident_public))
         .ok(
             "/machines/link/fetch",
             serde_json::json!({
@@ -415,8 +419,11 @@ fn link_fetch_rejects_a_blob_that_is_not_an_ident_keypair() {
 
     let serve_blob = |plaintext: &[u8]| {
         let (blob, salt) = crypto::seal_pairing_blob(code, plaintext).unwrap();
+        let (current, _) = crypto::generate_keypair();
         registry
             .routes()
+            // bug-1814: asked before the fetch; the blob is refused before it matters.
+            .ok("/idents/alice", current_ident_body("alice", &current))
             .ok(
                 "/machines/link/fetch",
                 serde_json::json!({

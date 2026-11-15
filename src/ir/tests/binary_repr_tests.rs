@@ -80,6 +80,7 @@ fn capture_index_round_trips_at_the_u32_boundary() {
             }),
             explicit_type: false,
             loc: IrSourceLoc::default(),
+            resource: false,
         },
     );
     let decoded = decode_binary_repr(&encode_binary_repr(&project)).expect("decode");
@@ -673,6 +674,7 @@ fn json_bind_with_null_value_emits_null() {
         value: None,
         loc: IrSourceLoc::default(),
         explicit_type: true,
+        resource: false,
     }];
     let json = project_named("bindnull", vec![fn_named("main", body)]).to_json();
     assert!(json.contains("\"op\": \"bind\""), "{json}");
@@ -684,4 +686,54 @@ fn visibility_name_maps_all_variants() {
     assert_eq!(visibility_name(Visibility::Private), "private");
     assert_eq!(visibility_name(Visibility::Public), "public");
     assert_eq!(visibility_name(Visibility::Export), "export");
+}
+
+/// bug-1781: the `RES` marker of a `Bind` is not on the wire; the decoder
+/// restores it from the function's owner table, nested blocks included, and
+/// leaves every bind the table does not name unmarked.
+#[test]
+fn decoded_binds_get_their_res_marker_from_the_owner_table() {
+    let mut project = corpus_project();
+    let bind = |name: &str, ty: ParameterType| IrOp::Bind {
+        mutable: false,
+        name: name.to_string(),
+        type_: ty,
+        value: None,
+        explicit_type: true,
+        loc: IrSourceLoc::default(),
+        resource: false,
+    };
+    project.functions[0].body.insert(
+        0,
+        IrOp::If {
+            condition: IrValue::Const {
+                type_: ParameterType::Boolean,
+                value: "true".to_string(),
+            },
+            then_body: vec![bind("owned", ParameterType::named("fs.File"))],
+            else_body: vec![bind("plain", ParameterType::Integer)],
+            loc: IrSourceLoc::default(),
+        },
+    );
+    project.functions[0].resource_owners.insert(
+        "owned".to_string(),
+        crate::ir::resource_escape::ResOwner::Local,
+    );
+    let decoded = decode_binary_repr(&encode_binary_repr(&project)).expect("decode");
+    let IrOp::If {
+        then_body,
+        else_body,
+        ..
+    } = &decoded.functions[0].body[0]
+    else {
+        panic!("expected the If first");
+    };
+    assert!(matches!(&then_body[0], IrOp::Bind { resource: true, .. }));
+    assert!(matches!(
+        &else_body[0],
+        IrOp::Bind {
+            resource: false,
+            ..
+        }
+    ));
 }

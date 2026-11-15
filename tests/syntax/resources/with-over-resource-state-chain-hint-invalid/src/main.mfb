@@ -1,0 +1,22 @@
+' bug-1762: a STATE write through a record field is not a form the language
+' provides. The field-assignment hint names the bind-then-write remedy and does
+' not recommend a `WITH` over the handle.
+IMPORT io
+IMPORT fs
+
+TYPE Cursor
+  pos AS Integer
+END TYPE
+
+TYPE Holder
+  name AS String
+  handle AS RES fs::File STATE Cursor
+END TYPE
+
+FUNC main AS Integer
+  RES f AS fs::File STATE Cursor = fs::open("/tmp/mfb_with_over_resource.txt", "read")
+  MUT h AS Holder = Holder["one", f]
+  h.handle.state.pos = 5
+  io::print(toString(h.handle.state.pos))
+  RETURN 0
+END FUNC

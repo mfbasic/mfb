@@ -623,7 +623,9 @@ Old machine (`repo link --start <owner>`, session-authenticated): generates
 the pairing code (25 base32 characters in five groups, ~125 bits — displayed
 to the user, never transmitted), seals `identPrv || identPub` with
 ChaCha20-Poly1305 under an argon2id key derived from the code, and posts
-`LinkStartRequest`:[[repository/src/server/accounts.rs:link_start]][[repository/src/crypto.rs:seal_pairing_blob]]
+`LinkStartRequest`. First it reads the owner's current ident (`GET /idents/<owner>`) and
+refuses, posting nothing, when this machine's ident is not it (a key a rotation retired):
+the link must be started on a machine that holds the current key.[[repository/src/server/accounts.rs:link_start]][[repository/src/crypto.rs:seal_pairing_blob]][[repository/src/client/identity.rs:link_start]]
 
 ```json
 {
@@ -689,7 +691,13 @@ destroyed as it is handed out), registers the new auth key on
 the account, and returns
 `{"owner", "blob", "salt", "authFingerprint"}`. The client decrypts with the
 typed code (a wrong code fails the AEAD tag), cross-checks the ident keypair,
-and writes all four key files. An unknown, used, or expired lookup yields
+and writes all four key files — only when the received ident is the registry's current
+one, which it read (`GET /idents/<owner>`) before spending the pairing. Any other ident
+is refused with nothing written, so a link run the wrong way round (started on a machine
+a rotation left behind) cannot overwrite a machine's current ident; the refusal names the
+auth key the fetch registered, which no machine holds, for `mfb machine revoke`. A
+re-link that replaces this machine's auth keypair names the previous auth key the same
+way. The server cannot make either check: it never sees the blob's contents. An unknown, used, or expired lookup yields
 `400 unknown, used, or expired pairing code`.[[repository/src/client/identity.rs:link_fetch]][[repository/src/store/accounts.rs:take_pairing_blob]]
 
 After a link the new machine is an equal: it opens its own sessions and runs

@@ -290,6 +290,7 @@ pub(crate) fn mfp_binding_a_resource(name: &str, resource: &str) -> Vec<u8> {
             value: None,
             loc: loc(),
             explicit_type: true,
+            resource: false,
         },
         IrOp::Return {
             value: Some(const_int("1")),

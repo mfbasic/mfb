@@ -14,6 +14,14 @@ pub(crate) enum IrOp {
         // binding's type *is* its initializer's type and cannot disagree
         // (plan-20-Z; mirrors the former source checker's `declared: Option<Type>`).
         explicit_type: bool,
+        // Whether THIS binding was declared with `RES` (bug-1781): the marker
+        // `ir::verify` holds to `TYPE_RES_REQUIRES_RESOURCE` /
+        // `TYPE_RESOURCE_REQUIRES_RES` on the source path, so a same-named
+        // binding in a sibling block is judged by its own marker, never by its
+        // name. Lowering-synthesized binds are `false`. A checker input only,
+        // exactly as `IrBinding::resource`: neither the IR JSON nor the `.mfp`
+        // encoding carries it, so a decoded bind reads `false`.
+        resource: bool,
         // Source location of the declaring statement.
         loc: IrSourceLoc,
     },
@@ -174,6 +182,47 @@ impl IrOp {
                     values.extend(case.guard.iter().map(in_case));
                 }
                 values
+            }
+        }
+    }
+
+    /// Call `f` on this op and on every op nested in it, pre-order. Exhaustive
+    /// by construction, as [`IrOp::visit_values_mut`] is.
+    pub(crate) fn visit_ops_mut(&mut self, f: &mut impl FnMut(&mut IrOp)) {
+        f(self);
+        match self {
+            IrOp::Bind { .. }
+            | IrOp::Assign { .. }
+            | IrOp::AssignGlobal { .. }
+            | IrOp::StateAssign { .. }
+            | IrOp::Return { .. }
+            | IrOp::ExitLoop { .. }
+            | IrOp::ContinueLoop { .. }
+            | IrOp::ExitProgram { .. }
+            | IrOp::Fail { .. }
+            | IrOp::Eval { .. } => {}
+            IrOp::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                for op in then_body.iter_mut().chain(else_body.iter_mut()) {
+                    op.visit_ops_mut(f);
+                }
+            }
+            IrOp::Match { cases, .. } => {
+                for op in cases.iter_mut().flat_map(|case| case.body.iter_mut()) {
+                    op.visit_ops_mut(f);
+                }
+            }
+            IrOp::While { body, .. }
+            | IrOp::DoUntil { body, .. }
+            | IrOp::For { body, .. }
+            | IrOp::ForEach { body, .. }
+            | IrOp::Trap { body, .. } => {
+                for op in body {
+                    op.visit_ops_mut(f);
+                }
             }
         }
     }

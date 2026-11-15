@@ -520,6 +520,30 @@ fn with_update_unknown_type_infers_read_only_target() {
     expect_rule(&project(vec![f], vec![]), "TYPE_READ_ONLY_RECORD_UPDATE");
 }
 
+/// bug-1762: a resource is not a record, so a `WITH` over one (here a `RES`
+/// parameter carrying a `STATE`, as a record's `RES` field reads) is refused
+/// exactly once at the update, never handed to native lowering.
+#[test]
+fn rejects_with_update_over_a_resource() {
+    let body = vec![eval(IrValue::WithUpdate {
+        type_: crate::types::ParameterType::parse("fs.File STATE Cursor"),
+        target: Box::new(IrValue::Local("f".to_string())),
+        updates: vec![],
+    })];
+    let f = func_returns(
+        "run",
+        "Nothing",
+        vec![param("f", "fs.File STATE Cursor", None)],
+        body,
+    );
+    let got = rules(&project(vec![f], vec![record("Cursor", &["pos"])]));
+    assert_eq!(
+        count_rule(&got, "TYPE_READ_ONLY_RECORD_UPDATE"),
+        1,
+        "{got:?}"
+    );
+}
+
 /// A `WITH` update of a read-only non-`Error` builtin record (a `MapEntry`)
 /// (values.rs:149-153).
 #[test]

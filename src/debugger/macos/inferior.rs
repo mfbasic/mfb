@@ -268,6 +268,14 @@ impl Inferior for Task {
                 "floating-point control registers",
             )?;
         }
+        // A thread `jump` (or a `pc` write) puts on a breakpoint is parked on it,
+        // as one a stop left there is; one moved off it is not.
+        if let Some(id) = thread_id(thread) {
+            self.at_breakpoint.remove(&id);
+            if self.breakpoints.contains_key(&general[32]) {
+                self.at_breakpoint.insert(id);
+            }
+        }
         Ok(())
     }
 
@@ -298,6 +306,18 @@ impl Inferior for Task {
             }
         }
         drop(port);
+        // bug-1925: a stepped thread is parked on a breakpoint exactly when its
+        // step ended on one; the threads it did not step keep what they had.
+        for thread in &stepping {
+            if let Some(id) = thread_id(*thread) {
+                self.at_breakpoint.remove(&id);
+                if general_state(*thread)
+                    .is_ok_and(|general| self.breakpoints.contains_key(&general[32]))
+                {
+                    self.at_breakpoint.insert(id);
+                }
+            }
+        }
         if let Ok(steps) = &steps {
             if steps.iter().any(|step| step.stop == StepStop::Exited) {
                 self.exited = Some(self.check_exit().unwrap_or(Exit::Unknown));
@@ -334,6 +354,7 @@ impl Inferior for Task {
         self.slide = None;
         self.breakpoints.clear();
         self.watchpoints.clear();
+        self.at_breakpoint.clear();
         self.exited = None;
         self.libraries.clear();
         self.library_count = 0;
@@ -352,6 +373,16 @@ impl Inferior for Task {
         let original: [u8; 4] = self.read(address, 4)?[..].try_into().expect("4 bytes");
         self.patch(address, &BREAKPOINT_INSTRUCTION)?;
         self.breakpoints.insert(address, original);
+        // A thread paused where the breakpoint is written is parked on it: the
+        // next `run` steps it past, rather than stopping it where it already is.
+        let threads = self.thread_ports()?;
+        for thread in &threads.0 {
+            if general_state(*thread).is_ok_and(|general| general[32] == address) {
+                if let Some(id) = thread_id(*thread) {
+                    self.at_breakpoint.insert(id);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -400,7 +431,11 @@ impl Inferior for Task {
         if let Some(exit) = self.check_exit() {
             return Ok(RunStop::Exited(exit));
         }
-        // A thread paused on a breakpoint runs that one instruction first.
+        // A thread this session stopped on a breakpoint runs that one
+        // instruction first. Only those (bug-1925): a thread whose pc merely
+        // sits on a breakpoint has not executed its `brk`, and stepping it over
+        // would lose the hit.
+        let parked = std::mem::take(&mut self.at_breakpoint);
         let waiting = {
             let threads = self.thread_ports()?;
             threads
@@ -410,6 +445,7 @@ impl Inferior for Task {
                 .filter(|(_, thread)| {
                     general_state(**thread)
                         .is_ok_and(|general| self.breakpoints.contains_key(&general[32]))
+                        && thread_id(**thread).is_some_and(|id| parked.contains(&id))
                 })
                 .map(|(index, _)| index)
                 .collect::<Vec<_>>()
@@ -436,7 +472,7 @@ impl Inferior for Task {
         if unsafe { task_resume(self.task) } != KERN_SUCCESS {
             return Ok(RunStop::Exited(self.check_exit().unwrap_or(Exit::Unknown)));
         }
-        loop {
+        let stop = loop {
             if let Some(first) = port.receive(RUN_POLL_MS) {
                 // SAFETY: as above.
                 let suspended = unsafe { task_suspend(self.task) } == KERN_SUCCESS;
@@ -444,24 +480,40 @@ impl Inferior for Task {
                 while let Some(more) = port.receive(0) {
                     raised.push(more);
                 }
+                // bug-1925: and those a thread was still delivering when the
+                // suspend returned, so this stop reports every one.
+                raised.extend(port.settle());
                 let stop = self.classify(&raised);
                 for exception in &raised {
+                    if exception.kind == EXC_BREAKPOINT
+                        && exception.codes[0] != EXC_ARM_DA_DEBUG
+                        && self.breakpoints.contains_key(&(exception.codes[1] as u64))
+                    {
+                        if let Some(id) = thread_id(exception.thread) {
+                            self.at_breakpoint.insert(id);
+                        }
+                    }
                     exception.answer();
                 }
                 if !suspended {
-                    return Ok(RunStop::Exited(self.check_exit().unwrap_or(Exit::Unknown)));
+                    break Ok(RunStop::Exited(self.check_exit().unwrap_or(Exit::Unknown)));
                 }
-                return stop;
+                break stop;
             }
             if INTERRUPTED.swap(false, Ordering::SeqCst) {
                 // SAFETY: as above.
                 if unsafe { task_suspend(self.task) } == KERN_SUCCESS {
-                    return Ok(RunStop::Interrupted);
+                    break Ok(RunStop::Interrupted);
                 }
             }
             if let Some(exit) = self.check_exit() {
-                return Ok(RunStop::Exited(exit));
+                break Ok(RunStop::Exited(exit));
             }
-        }
+        };
+        // bug-1925: whatever arrived after that is answered as the port goes;
+        // its thread is not parked, so it executes its `brk` again and is
+        // reported at the next `run`.
+        drop(port);
+        stop
     }
 }

@@ -225,6 +225,7 @@ fn union_converter(
                     }),
                     explicit_type: false,
                     loc,
+                    resource: false,
                 },
                 IrOp::ForEach {
                     name: entry.clone(),
@@ -415,6 +416,7 @@ fn omitted_field_default(
                         value: None,
                         explicit_type: true,
                         loc,
+                        resource: false,
                     },
                     IrOp::Return {
                         value: Some(IrValue::Local(field.name.clone())),

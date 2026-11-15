@@ -5,13 +5,13 @@
 > Fix: one rejection rule for a resource target of `WITH` (a new located code if none fits; look for the existing `TYPE_WITH_*` family first), reported once from the shape pass so the verifier never sees it; the hint stops recommending `WITH` for a resource-bearing field. Do not special-case `h.handle`.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (internal compiler error; wrong remedy in a diagnostic)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/resources/with-over-resource-invalid — `WITH f { state := … }` on a bare `RES` and `WITH h.handle { state := … }` on a record `RES` field each report one located primary diagnostic and no internal error; plus a golden pinning the `h.handle.state.pos = 5` hint
+Status: Fixed (bug-staging-48, agent B)
+Regression Test: tests/syntax/resources/with-over-resource-invalid (`WITH h.handle { … }` and `WITH g { … }` each report one located TYPE_READ_ONLY_RECORD_UPDATE; `f.state = WITH f.state { … }` stays valid), tests/syntax/resources/with-over-resource-state-chain-hint-invalid (the `h.handle.state.pos = 5` hint); unit tests `rejects_with_update_over_a_resource` (ir/verify/tests/matches_with_updates_and_money.rs), `a_state_write_through_a_field_is_hinted_to_bind_the_handle` (ast/tests/parse_errors.rs)
 
 Found by: bug hunt 2026-11-11 (N)
 
@@ -152,3 +152,39 @@ Two missing checks and one hint that does not know about resources:
   `error: native code WITH target 'Thread OF List OF Integer TO Integer STATE PState' is
   not a record while lowering bind h2 AS Holder while lowering while`. It has the same
   cause and is fixed by the same change.
+
+## Resolution
+
+- **The Cause note's place was measured and corrected.** It said to report from the shape
+  pass so the verifier never sees it. Lowering does not erase the evidence:
+  `ir/lower/expression.rs` stamps `IrValue::WithUpdate::type_` with the target's own type
+  (`fs.File STATE Cursor` for `h.handle`), and the sibling "WITH cannot update this target"
+  rules (opaque built-in, `Error`/`ErrorLoc`, read-only record) already live in
+  `ir/verify/values.rs:check_value_depth`. Per `.ai/compiler.md` (a rule whose evidence
+  survives lowering belongs in `ir::verify`) the rule is there, and it also guards
+  decoded package IR. It is still reported once: the shape pass emits nothing for it.
+- **The rule:** a `WITH` whose target is a resource (or a resource union, by `is_resource_or_resource_union`; the union case is not measured) is
+  `TYPE_READ_ONLY_RECORD_UPDATE` (the existing "cannot be updated" rule; no `TYPE_WITH_*`
+  family exists), located at the `WITH`, naming the resource type and the in-place remedy.
+  The `Thread … STATE P` field case from Blast Radius reports the same rule (measured with
+  a probe).
+- **Cascade:** `ir/shape/calls.rs:with_update_typed` counts a resource target as typed (as
+  it already does for the `Error`/`ErrorLoc` targets verify rejects), so `LET z = WITH g {…}`
+  no longer adds `TYPE_UNKNOWN_VALUE`. The binding's own `TYPE_RESOURCE_REQUIRES_RES` (a
+  `LET` of a resource-typed value) is a separate rule and remains.
+- **Hint:** `ast/stmt.rs:state_through_field_hint`. The parser has no types, and a record
+  may declare a field named `state` (measured: `TYPE R state AS Integer END TYPE` builds
+  and runs), so the hint cannot know whether `h.handle` is a resource. When a `.state`
+  member follows a field, it names both readings: bind the holder with `RES` and write
+  through it (the §15 remedy, measured: `RES handle = h.handle` / `handle.state.pos = 5`
+  prints `5` through `h.handle.state.pos`), or the nested `WITH` if it is a record. Other
+  chains keep their hint unchanged.
+- Spec: `language types` (WITH over a resource; the hint's two readings) and
+  `language resource-management` §15.
+
+### Goldens expected to move
+
+None (prediction, not measured: no gate was run). No existing fixture holds a `WITH` over a
+resource (`grep -rnE "WITH [A-Za-z_.]+ *\{ *state *:=" tests examples packages` finds only
+the new fixture), and the one golden with the field-assignment hint
+(`tests/syntax/types/types-record-field-assign-invalid`) has no `.state` chain.

@@ -1,0 +1,14 @@
+' bug-1781: a `RES f` in one IF body and a `LET f` in its sibling ELSE body are
+' two independent bindings; the `LET` is not read as `RES`-declared.
+IMPORT io
+IMPORT fs
+
+FUNC main(args AS List OF String) AS Nothing
+  IF len(args) > 5 THEN
+    RES f = fs::open("/tmp/nonexistent_mfb_probe.txt", "r")
+    io::print(fs::readAll(f))
+  ELSE
+    LET f = 42
+    io::print(toString(f))
+  END IF
+END FUNC

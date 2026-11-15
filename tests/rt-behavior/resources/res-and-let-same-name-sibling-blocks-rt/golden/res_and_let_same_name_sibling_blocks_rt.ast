@@ -1,0 +1,119 @@
+{
+  "project": "res_and_let_same_name_sibling_blocks_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "fs", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "resThenLet",
+      "line": 9,
+      "params": [
+      { "name": "path", "type": "String", "default": null, "line": 9 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      {
+        "kind": "for",
+        "name": "i",
+        "start": { "kind": "number", "value": "1" },
+        "end": { "kind": "number", "value": "3000" },
+        "step": null,
+        "line": 10,
+        "body": [
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": "=", "left": { "kind": "binary", "operator": "MOD", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "2" } }, "right": { "kind": "number", "value": "0" } },
+          "line": 11,
+          "then": [
+          { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.open", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "string", "value": "r" }] }, "line": 12 },
+          { "kind": "binding", "mutable": false, "name": "text", "type": null, "value": { "kind": "call", "callee": "fs.readAll", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 13 },
+          {
+            "kind": "if",
+            "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "2" } },
+            "line": 14,
+            "then": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "res: " }, "right": { "kind": "identifier", "value": "text" } }] }, "line": 15 }
+            ],
+            "else": [
+            ]
+          }
+          ],
+          "else": [
+          { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "list", "values": [{ "kind": "identifier", "value": "i" }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }] }, "line": 18 },
+          {
+            "kind": "if",
+            "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } },
+            "line": 19,
+            "then": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "let: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "f" }] }] } }] }, "line": 20 }
+            ],
+            "else": [
+            ]
+          }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "letThenRes",
+      "line": 26,
+      "params": [
+      { "name": "path", "type": "String", "default": null, "line": 26 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "path" }] }, "right": { "kind": "number", "value": "0" } },
+        "line": 27,
+        "then": [
+        { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "number", "value": "42" }, "line": 28 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "let: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "f" }] } }] }, "line": 29 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "path" }] }, "right": { "kind": "number", "value": "0" } },
+        "line": 31,
+        "then": [
+        { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.open", "arguments": [{ "kind": "identifier", "value": "path" }, { "kind": "string", "value": "r" }] }, "line": 32 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "res: " }, "right": { "kind": "call", "callee": "fs.readAll", "arguments": [{ "kind": "identifier", "value": "f" }] } }] }, "line": 33 }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 37,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "path", "type": "String", "value": { "kind": "string", "value": "tests/rt-behavior/resources/res-and-let-same-name-sibling-blocks-rt/data.txt" }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "resThenLet", "arguments": [{ "kind": "identifier", "value": "path" }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "letThenRes", "arguments": [{ "kind": "identifier", "value": "path" }] }, "line": 40 }
+      ]
+    }
+    ]
+  }
+  ]
+}

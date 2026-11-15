@@ -13,6 +13,8 @@ pub(super) fn encode_op(out: &mut Vec<u8>, op: &IrOp) {
             type_,
             value,
             explicit_type,
+            // Not encoded (a checker input only); see `IrOp::Bind`.
+            resource: _,
             loc,
         } => {
             put_u8(out, 0);
@@ -179,6 +181,8 @@ fn decode_op_body(r: &mut IrReader) -> Result<IrOp, String> {
             value: r.opt_value()?,
             explicit_type: r.bool()?,
             loc: get_loc(r)?,
+            // Not encoded: a decoded bind carries no `RES` marker (`IrOp::Bind`).
+            resource: false,
         },
         1 => IrOp::Assign {
             name: r.string()?,

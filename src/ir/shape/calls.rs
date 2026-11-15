@@ -681,7 +681,9 @@ impl<'a> Walker<'a> {
     }
 
     /// Whether the checker typed a `WITH target { … }`: a built-in nominal or a
-    /// map entry keeps its type (the read-only rejection is `ir::verify`'s);
+    /// map entry keeps its type (the read-only rejection is `ir::verify`'s), and
+    /// so does a resource (bug-1762: `ir::verify` reports the `WITH` over it, so
+    /// a binding of the update is not a second, `Unknown`-value report);
     /// otherwise the target must be a declared record that is not compiler-owned.
     fn with_update_typed(
         &self,
@@ -689,7 +691,9 @@ impl<'a> Walker<'a> {
         locals: &HashMap<String, ParameterType>,
     ) -> bool {
         let target_type = self.type_of(target, locals);
-        if matches!(target_type, ParameterType::MapEntryOf(..)) {
+        if matches!(target_type, ParameterType::MapEntryOf(..))
+            || self.is_resource_type(strip_res(&target_type))
+        {
             return true;
         }
         let ParameterType::Named(_) = &target_type else {

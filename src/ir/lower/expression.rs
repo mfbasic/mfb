@@ -735,6 +735,7 @@ fn lower_expression_unwrapped(
                     }),
                     loc,
                     explicit_type: false,
+                    resource: false,
                 })
                 .collect::<Vec<_>>();
             for capture in &captures {

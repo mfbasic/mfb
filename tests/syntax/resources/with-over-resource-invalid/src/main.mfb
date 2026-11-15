@@ -1,0 +1,25 @@
+' bug-1762: `WITH` updates a record; a resource is not one. A `WITH` over a
+' resource, through a record's `RES` field or on a bare `RES` binding, is one
+' located error. Writing a resource's STATE in place stays valid.
+IMPORT io
+IMPORT fs
+
+TYPE Cursor
+  pos AS Integer
+END TYPE
+
+TYPE Holder
+  name AS String
+  handle AS RES fs::File STATE Cursor
+END TYPE
+
+FUNC main AS Integer
+  RES f AS fs::File STATE Cursor = fs::open("/tmp/mfb_with_over_resource.txt", "read")
+  f.state = WITH f.state { pos := 9 }
+  MUT h AS Holder = Holder["one", f]
+  LET h2 AS Holder = WITH h { handle := WITH h.handle { state := WITH h.handle.state { pos := 5 } } }
+  io::print(toString(h2.handle.state.pos))
+  RES g AS fs::File STATE Cursor = fs::open("/tmp/mfb_with_over_resource.txt", "read")
+  LET z = WITH g { state := WITH g.state { pos := 7 } }
+  RETURN 0
+END FUNC

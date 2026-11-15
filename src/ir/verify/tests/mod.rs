@@ -1,7 +1,4 @@
-use super::{
-    check, collect_diagnostics, collect_source_diagnostics, is_thread_type, read_only_record_type,
-    resources, TypeEnv,
-};
+use super::{is_thread_type, read_only_record_type, resources, TypeEnv};
 
 mod captures_struct_slots_and_state_types;
 mod cbuffers_and_thread_messages;
@@ -32,6 +29,45 @@ use crate::ir::{
 use crate::operators::{BinaryOp, UnaryOp};
 use crate::types::ParameterType;
 use std::collections::HashMap;
+
+// bug-1781: a binding's `RES` marker is its own (`IrOp::Bind::resource`). These
+// fixtures are hand-built IR that spell `RES` as the package format does, by
+// naming the binding in its function's owner table, so every verifier entry
+// point below first restores the markers exactly as the package decoder does
+// (`restore_bind_markers`) and checks the IR a decoded package would present.
+fn as_decoded(project: &IrProject) -> IrProject {
+    let mut project = project.clone();
+    for function in &mut project.functions {
+        crate::ir::restore_bind_markers(function);
+    }
+    project
+}
+
+fn check(project: &IrProject) -> Result<(), String> {
+    super::check(&as_decoded(project))
+}
+
+fn collect_diagnostics(project: &IrProject) -> Vec<super::Diagnostic> {
+    super::collect_diagnostics(&as_decoded(project))
+}
+
+fn collect_source_diagnostics(
+    project: &IrProject,
+    project_dir: &std::path::Path,
+    imported_resources: &[super::ImportedResource],
+    imported_types: &[crate::ir::ImportedTypeDef],
+    imported_globals: &[crate::ir::ImportedGlobal],
+    link_spans: &crate::ir::LinkSpans,
+) -> Vec<crate::rules::PendingDiagnostic> {
+    super::collect_source_diagnostics(
+        &as_decoded(project),
+        project_dir,
+        imported_resources,
+        imported_types,
+        imported_globals,
+        link_spans,
+    )
+}
 
 fn project(functions: Vec<IrFunction>, types: Vec<IrType>) -> IrProject {
     crate::ir::test_support::project_fixture("t", functions, types)
@@ -123,6 +159,7 @@ fn bind(name: &str, ty: &str, value: Option<IrValue>, explicit: bool, mutable: b
         value,
         explicit_type: explicit,
         loc: IrSourceLoc::default(),
+        resource: false,
     }
 }
 
@@ -464,6 +501,7 @@ fn inline_trap_ops(scrutinee: IrValue, handler: Vec<IrOp>) -> Vec<IrOp> {
             value: Some(scrutinee),
             explicit_type: false,
             loc: IrSourceLoc::default(),
+            resource: false,
         },
         bind("$trap_val0", "Integer", None, false, true),
         IrOp::If {

@@ -59,7 +59,7 @@
 //!
 //! Everything here is in libSystem, which every macOS binary already links.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::ffi::{c_char, c_int, c_short, c_void, CStr, CString, OsString};
 use std::io;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -139,6 +139,12 @@ const MAX_PATH: usize = 1024;
 /// How often a `run` that is waiting looks for Ctrl-C and for the program's
 /// end.
 const RUN_POLL_MS: u32 = 100;
+/// bug-1925: a `task_suspend` returns while a thread that was already raising an
+/// exception can still deliver it, a little later. After a stop the port is read
+/// until it has been quiet this long (at most `SETTLE_LIMIT_MS` in all), so those
+/// arrive in the same stop rather than after the port is gone.
+const SETTLE_QUIET_MS: u32 = 1;
+const SETTLE_LIMIT_MS: u64 = 100;
 const SIGKILL: c_int = 9;
 const WNOHANG: c_int = 1;
 const EINTR: i32 = 4;
@@ -496,6 +502,12 @@ struct Task {
     breakpoints: BTreeMap<u64, [u8; 4]>,
     /// Each watchpoint's address and size; its index is its register pair.
     watchpoints: Vec<(u64, u64)>,
+    /// bug-1925: the threads (by `thread_identifier_info` id) this session left
+    /// parked on a breakpoint — a reported hit, or a step that ended on one. Only
+    /// these step past it when the program runs on. Any other thread whose pc is
+    /// on a breakpoint has not executed its `brk` yet (suspended just before it,
+    /// or answered after its stop was read): it executes it, and is reported.
+    at_breakpoint: HashSet<u64>,
     /// How the program ended, once a `run` or `step` saw it end.
     exited: Option<Exit>,
     /// The SIGINT handler this process had before the session installed its
@@ -563,6 +575,7 @@ impl Task {
             slide: None,
             breakpoints: BTreeMap::new(),
             watchpoints: Vec::new(),
+            at_breakpoint: HashSet::new(),
             exited: None,
             previous_interrupt,
             libraries: Vec::new(),

@@ -118,8 +118,15 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
                     .lock()
                     .read_line(&mut code)
                     .map_err(|err| RepoCommandError::Failed(format!("failed to read pairing code: {err}")))?;
+                let paths = paths()?;
+                // bug-1814: a re-link replaces this machine's auth keypair, and the
+                // replaced key stays registered as current. Name it, so the user can
+                // revoke a credential no machine holds any more.
+                let previous_auth = mfb_repository::local::read_auth_public_key(&paths, owner)
+                    .ok()
+                    .map(|key| mfb_repository::crypto::fingerprint(&key));
                 let response =
-                    mfb_repository::client::link_fetch(&repo_url, &paths()?, owner, code.trim())
+                    mfb_repository::client::link_fetch(&repo_url, &paths, owner, code.trim())
                         .map_err(RepoCommandError::Failed)?;
                 // bug-489: every field here is server-authored.
                 println!(
@@ -128,6 +135,13 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
                     crate::terminal_safe::safe(&response.auth_fingerprint),
                     crate::terminal_safe::safe(&response.ident_fingerprint)
                 );
+                if let Some(previous) = previous_auth {
+                    println!(
+                        "This machine's previous auth key {previous} for owner {owner} was \
+                         replaced; while it stays registered, revoke it with \
+                         `mfb machine revoke {owner} {previous}`."
+                    );
+                }
                 println!(
                     "Run `mfb repo auth {}` to open this machine's session.",
                     crate::terminal_safe::safe(&response.owner)

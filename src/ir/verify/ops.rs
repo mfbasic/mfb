@@ -115,6 +115,7 @@ impl TypeEnv {
                     type_,
                     value,
                     explicit_type,
+                    resource,
                     ..
                 } => {
                     if let Some(value) = value {
@@ -166,15 +167,15 @@ impl TypeEnv {
                     // check_resource_declaration): a resource-typed binding
                     // must be RES-declared (else its close obligation is
                     // untracked — a leak/UAF on decoded IR), and RES may only
-                    // mark a resource. RES-ness on the IR = membership in the
-                    // function's resource-owner table.
+                    // mark a resource. RES-ness is the binding's own marker
+                    // (bug-1781, below).
                     //
                     // bug-376: this deliberately does NOT gate on
                     // `explicit_type`. The gate above at check_binding_type is
                     // right to — only an `AS T` annotation can *disagree* with
                     // the initializer. But this block compares nothing: it asks
-                    // whether `type_` is a resource and whether `name` is an
-                    // owner, and `type_` is populated for inferred bindings by
+                    // whether `type_` is a resource and whether the binding is
+                    // marked `RES`, and `type_` is populated for inferred bindings by
                     // construction. Gating here silently exempted
                     // `LET f = fs::open(...)`, dropping the close obligation
                     // along with the annotation.
@@ -189,18 +190,16 @@ impl TypeEnv {
                     //     the resource itself.
                     //   - `UnionExtract`: the `CASE File(f)` match-arm binding
                     //     (lower.rs match_case_binding). There is nowhere to
-                    //     write `RES` in a case pattern, so the name is
-                    //     legitimately absent from the owner table.
+                    //     write `RES` in a case pattern, so the bind is
+                    //     legitimately unmarked.
                     //   - `ResultValue`/`ResultError`: the match-arm siblings on
                     //     the `Result OF` path, and the `TRAP(e)` handler
                     //     binding.
                     //   - `Capture`: the lambda-capture prologue, whose
-                    //     synthesized function has an empty owner table by
-                    //     construction. Exempted rather than owner-listed:
-                    //     adding every capture to `current_owners` would make
-                    //     ordinary data captures trip TYPE_RES_REQUIRES_RESOURCE
-                    //     below. This leaves no hole — a resource capture is
-                    //     a non-owning alias (bug-843, the `List` element rule),
+                    //     synthesized binds carry no `RES` marker by
+                    //     construction: unexempted, a resource capture would
+                    //     trip TYPE_RESOURCE_REQUIRES_RES below. This leaves no
+                    //     hole — a resource capture is a non-owning alias (bug-843, the `List` element rule),
                     //     so the body's binding must not own it, and the
                     //     outer binding the capture copies was already checked
                     //     at its own bind.
@@ -219,9 +218,12 @@ impl TypeEnv {
                     let base_type = resource_base_type(type_);
                     let is_resource = self.is_resource_or_resource_union(&base_type);
                     if !synthesized_bind && !compiler_default && !name.starts_with('$') {
-                        let is_res_declared = self.current_owners.borrow().contains(name.as_str());
+                        // bug-1781: the marker judged is THIS binding's own, never
+                        // its name's, so a `LET f` in a block sibling to a `RES f`
+                        // is a `LET`. Lowering sets it from the source; the
+                        // package decoder restores it (`restore_bind_markers`).
                         self.check_res_marker(
-                            is_res_declared,
+                            *resource,
                             &base_type,
                             |base| {
                                 format!(

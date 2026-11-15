@@ -21,6 +21,9 @@ use std::time::Duration;
 #[path = "../common/mod.rs"]
 mod common;
 
+#[cfg(target_os = "macos")]
+#[path = "cli_dbg/concurrent_breakpoints.rs"]
+mod concurrent_breakpoints;
 #[cfg(any(
     target_os = "macos",
     all(

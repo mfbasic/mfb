@@ -134,6 +134,7 @@ fn every_op_body() -> Vec<IrOp> {
             value: Some(call.clone()),
             loc: IrSourceLoc::default(),
             explicit_type: true,
+            resource: false,
         },
         IrOp::Assign {
             name: "a".to_string(),
@@ -396,6 +397,7 @@ fn every_plain_op_body() -> Vec<IrOp> {
             value: Some(plain_local()),
             loc: IrSourceLoc::default(),
             explicit_type: true,
+            resource: false,
         },
         IrOp::Assign {
             name: "a".to_string(),

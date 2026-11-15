@@ -199,7 +199,10 @@ by the debugger passes through the terminal sanitizer.[[src/debugger/mod.rs:show
   ordinary instruction that is merely slow (its code paging in, a loaded
   machine) is waited for, not reported as waiting. A
   `task_suspend` that fails ends every stepping thread as `Exited`. Afterwards
-  every hold is given back and the program's own exception handlers put back,
+  every hold is given back and the program's own exception handlers put back
+  (tearing down any exception port first answers every exception still queued on
+  it, before and again after the handlers go back: one that died with the port
+  would make the kernel fall back to the task's own handling, SIGTRAP for a `brk`),
   and — unless the program ended — every breakpoint is written again and the
   stepped threads' watchpoints turned back on, a step that failed included.
   [[src/debugger/macos/exceptions.rs:ExceptionPort]] [[src/debugger/macos/mod.rs:Task]]
@@ -231,12 +234,23 @@ by the debugger passes through the terminal sanitizer.[[src/debugger/mod.rs:show
   so a step can carry a thread past a watched store. Ending an attached
   session clears them before `task_resume`, so the program never meets a
   watchpoint with no debugger. [[src/debugger/macos/threads.rs:write_watchpoints]]
-- **Run.** `run` first steps every thread whose `pc` is on a breakpoint one
-  instruction (so it does not stop on the breakpoint it is paused at — nor on
-  one `jump` has put it on), then
+- **Run.** `run` first steps one instruction every thread the session left
+  parked on a breakpoint (so it does not stop on the breakpoint it is paused at —
+  nor on one `jump` has put it on): a thread is parked when a stop reported it at
+  the breakpoint, a step ended on it, a register write (`jump`) put its `pc` on it,
+  or the breakpoint was written where it was paused. A thread whose `pc` is on a
+  breakpoint for any other reason has not executed its `brk` (it was suspended just
+  before it, or its exception was answered after the stop was read), so it is not
+  stepped over: it executes the `brk` and is reported. Parked threads are kept by
+  `thread_identifier_info` id. Then `run`
   installs the exception port, clears the interrupt flag, and `task_resume`s.
   It waits in 100 ms slices for an exception, a set interrupt flag, or the end
-  of the program, then `task_suspend`s. Exceptions are classified: every
+  of the program, then `task_suspend`s, takes every exception already queued, and
+  keeps reading until the port has been quiet 1 ms (`SETTLE_QUIET_MS`, at most
+  100 ms in all): a thread that was raising one when `task_suspend` returned
+  delivers it a little later, and it belongs to the same stop. A thread is
+  resolved from the exception message by its id, not by the port name the message
+  carries. Exceptions are classified: every
   `EXC_BREAKPOINT` whose second code (the `brk`'s address) is a breakpoint's
   address is a hit (`RunStop::Breakpoints`, every such thread); else every
   thread whose `EXC_BREAKPOINT` has the first code `EXC_ARM_DA_DEBUG` (`0x102`)
