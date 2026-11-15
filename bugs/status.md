@@ -201,6 +201,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2110   | MED      | a package with `RES f` and `LET f` in sibling blocks builds (bug-1781), but every consumer rejects it with `TYPE_RES_REQUIRES_RESOURCE`: the `.mfp` carries no per-bind `RES` marker and the decoder restores it from the name-keyed owner table (bug-1960 class; package-format decision) |
 | [ ]  | 2101   | MED      | each `thread::transfer` of a resource UNION leaves 128 B in the `thread_block` (queue) arena: 200 transfers end at `live_bytes 27648`, 20 at 4608; the bare `fs::File` twin stays at 2048 |
 | [ ]  | 2140   | MED      | a record with a `RES` field and a `FUNC` field, returned by a call and consumed in the same statement, leaks its block and closure (80 B per call, `live_bytes` 800 at N = 10, 1600 at 20); either field alone leaks nothing |
+| [ ]  | 2141   | MED      | a `LINK` call's `CString` argument copy (`emit_copy_string_to_cstring`) is never freed: 50 `sql::complete("select 1;")` calls end at `live_bytes 800` (16 B each); §17 says the copy lives for the duration of the call |
 | [ ]  | 1920   | LOW      | a `Map OF K TO RES R STATE T { … }` literal does not parse (the literal's value type takes `RES` but not `STATE`), so not even an empty map of stateful resources can be written as a literal; five parse errors for one clause |
 
 ## Canvas and graphics
