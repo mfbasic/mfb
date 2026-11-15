@@ -680,11 +680,15 @@ the oracle's output, and exactly the predicted goldens moved.
   sees every golden that embeds an `add_carry`); `COLUMNS=400 target/release/mfb man
   optimizations | grep -c "Carry / borrow chain formation"` → 1; each touched spec
   topic renders (`target/release/mfb spec architecture <topic>`) with 0 `[[`.
-Commit: —
+  Measured: `mfb man optimizations | grep -c …` → 1; `native`,
+  `aarch64-instruction-set`, `x86_64-instruction-set`, `riscv64-instruction-set`,
+  `mir-instruction-set` each render with 0 `[[`; `file_size_budget` → `35 passed`,
+  nothing over (after Corrections 7).
+Commit: `6b406838a2`
 
 ### Phase 3 — runtime proof on every flag ISA, census and benchmark after
 
-- [ ] Census after, the four flag targets as in §2.1 (`KEEP=… ncode-census.sh
+- [x] Census after, the four flag targets as in §2.1 (`KEEP=… ncode-census.sh
       target/release/mfb <target> <out>` for `macos-aarch64`, `linux-aarch64`,
       `linux-x86_64`, `windows-x86_64`; est. 20 min each, guess, from this plan's own
       runs on a loaded host): record `carry_flag:out`/`through`/`in` against §2.1's predictions (450 / 879 / 0
@@ -692,30 +696,64 @@ Commit: —
       windows-x86_64) and the `.ncode` op deltas (`op:add` −19 AArch64 / −20 x86-64,
       `op:add_carry` the same count up). A different count is a bug-hunt trigger:
       `census.py --top carry_flag:through 5` and read one function.
-- [ ] Linux runtime at the default level: `FILTER=carry-chain bash
+      Measured (the `* *` totals row; Phase-2 compiler; `KEEP=/tmp/p190c-after/keep-<t>
+      JOBS=4 tools/ncode-census/ncode-census.sh <mfb> <t> /tmp/p190c-after/<t>.tsv`):
+      macos-aarch64 out/through/in **450 / 879 / 0**, `op:add` 904,540 → 904,521 (−19),
+      `op:add_carry` 1,363 → 1,382; linux-aarch64 **450 / 879 / 0**, −19 / +19;
+      linux-x86_64 **479 / 880 / 0**, −20 / +20; windows-x86_64 **454 / 856 / 0**, −20 /
+      +20 (1 failed project, `link-const-pins`, as before). Every prediction exact;
+      `* * instructions` unchanged on all four (the expansion is inside the encoder).
+- [x] Linux runtime at the default level: `FILTER=carry-chain bash
       scripts/linux-runtime-proof.sh target/release/mfb 2227 linux-x86_64` (x86-64
       musl) and `… 2223 linux-aarch64` (native aarch64 glibc) → passed; then
       `FILTER=math`, `FILTER=big`, `FILTER=datetime`, `FILTER=vector` on both (the
       fixtures that run the linked helpers) → every fixture passes or fails identically
       with the start-commit compiler (est. 15 min per box, guess).
-- [ ] Windows (192.168.1.206, the only Windows box): build the new fixture and
+      Measured (`scripts/linux-runtime-proof.sh <HEAD mfb> <port> <target> <flavor>`):
+      2226 linux-aarch64/glibc — `carry-chain` 1 passed, `math` 57, `datetime` 18,
+      `vector` 14 passed, 0 failed; 2227 linux-x86_64/musl — 1, 57, 18, 14 passed, 0
+      failed. `FILTER=big` matches no fixture (0 run, Corrections 10), so the
+      `big::Int` paths were run through the acceptance app instead: `mfb test --target
+      <t> tests/acceptance` built here, shipped and run on the box → `Tests: 785
+      Pass: 785 Fail: 0` on both 2226 (glibc) and 2227 (musl). No failure, so no
+      start-compiler comparison was needed.
+- [x] Windows (192.168.1.206, the only Windows box): build the new fixture and
       `tests/byte-identity/{math,vector}` with `-target windows-x86_64` at `-O0` and
       `-O1` with the new compiler, run all four executables there → `-O1` output equals
       `-O0` and the new fixture's golden (est. 10 min, guess).
-- [ ] Benchmark A/B (evidence, not a gate): the language benchmark built `-O1` by the
+      Measured: all six ran (exit 0). `carry-chain-levels` `-O1` = `-O0` = the golden's
+      37 lines; `vector` `-O1` = `-O0` (159 lines); `math` 82 of 84 lines equal — lines
+      68–69 are `math::rand` before the program's `math::seed`, clock-seeded: the same
+      `-O0` executable printed `3 9.21`, `5 8.15`, `5 3.02`, `5 4.33` on four runs.
+- [x] Benchmark A/B (evidence, not a gate): the language benchmark built `-O1` by the
       start-commit and the new compiler in scratch copies, 3 interleaved rounds of
       `--run 10`; report min-of-mins for `math int`, `bigint pidigits`, `bigint
       factorial`, `bigint modpow`, and the geomean over every row in Corrections
       (est. 40 min, guess; host load recorded with each round).
-- [ ] Gates once: `bash scripts/test-fast.sh` → ok; `scripts/test-accept.sh
+      Measured (`benchmark.out --run 10`, 3 interleaved rounds, load 38–50; min of the
+      per-round mins): `math int` 1.131 → 1.015 ms (×0.897), `bigint pidigits` 4.167 →
+      3.995 (×0.959), `factorial` 0.792 → 0.780 (×0.985), `modpow` 0.603 → 0.588
+      (×0.975); geomean over all 511 rows ×0.9963 — noise-level overall on a loaded host.
+- [x] Gates once: `bash scripts/test-fast.sh` → ok; `scripts/test-accept.sh
       target/release/mfb /tmp/p190c-accept` → `acceptance tests passed`;
       `cargo test --release --bin mfb` → 0 failed.
+      Measured: `test-fast` → `test-fast: ok` (fmt, check, build, skips, tests; the
+      first run failed only `fmt`, on a file this plan never touched — Corrections 11);
+      `scripts/test-accept.sh <HEAD mfb> /tmp/p190c-accept` → `acceptance tests passed
+      (1864 test(s) ran)`; `cargo test --release --bin mfb` → `ok. 6769 passed; 0
+      failed; 5 ignored`; `cargo fmt --all --manifest-path repository/Cargo.toml --
+      --check` clean. The full suite (`scripts/test-full.sh`) is the parent's, before
+      merging.
 
 Acceptance: the linked forms run and print the oracle's output on AArch64 (macOS host
 via levels-agree, Linux box 2223), x86-64 SysV (2227) and Win64 (206); the census
 matches the prediction or its difference is explained in Corrections.
   Check: the commands above, each with its recorded output in Corrections.
-Commit: —
+  Met: every target ran the linked forms and printed the oracle's output (macOS host
+  via `rt_regalloc_levels_agree`, 2226, 2227, 206); the census matched the prediction
+  exactly on all four targets.
+Commit: `d8f3b80c25` (the fmt fix of Corrections 11) and the plan commit after it
+(results only, no code)
 
 ## Validation Plan
 
@@ -803,6 +841,15 @@ Commit: —
    flags and only deletes `add_imm`/`sub_imm`.
 9. **Linux aarch64 box.** Phase 3 names box 2223; this run used 2226 (Debian 12
    aarch64 glibc), as the parent's brief directs.
+10. **`FILTER=big` runs nothing.** No golden-bearing fixture path contains `big`
+    (`rg -l "big::" tests --glob '*.mfb'` → the acceptance app, this fixture, and one
+    control-flow fixture), so Phase 3's `big` filter proves nothing; the acceptance
+    app's `big` suite was run on both boxes instead (`785/785`).
+11. **A pre-existing formatting failure blocked `test-fast`.** `fmt` failed on
+    `tests/runtime/rt_global_init_order_fold.rs`, last changed by the start commit
+    `20cc72878e` itself (`git show 20cc72878e:<file> | rustfmt --check` → 4 diffs);
+    the only unformatted file (`cargo fmt --all -- --check`). Fixed by `rustfmt`
+    alone in its own commit (`d8f3b80c25`); `test-fast` then `ok`.
 
 ## Summary
 
