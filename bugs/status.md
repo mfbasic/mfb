@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-45)
+## Phases (bug-staging-47)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -138,6 +138,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   main's compiler reproduces every old golden). bug-1580's repro now passes (its doc says so; still open). Linux halves
   proven by the agents on Docker and one box each (2224/2226), not re-run by the coordinator. Windows halves unmeasured.
   Filed: 2040, 2050, 2051. bug-1650 corrected one test line (the bare `Json` assertion), with proof in its doc.
+* **Phase 28 (bug-staging-47, list fixed when its first agent starts):** HIGH after phase 27, the perf rows 1723, 1725
+  and 1726 held for a quiet machine (perf bugs run alone, at load < 4): 1682 + 1861 (one fix), 1860, 1862, 1863, 1702,
+  1844, 1616, 1814, 1925. A (optimizer): 1682, 1861, 1860, 1862, 1863. B: 1702, 1844, 1616, 1814, 1925.
+  Agent numbers: A 2080-2089, B 2090-2099.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

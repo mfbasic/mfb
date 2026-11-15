@@ -1,5 +1,10 @@
 # bug-1844: a package function that floats a resource into the package's own module-level `List OF RES` builds as a `.mfp`, but every importer's build dies with the internal error "floats to 'cache', which has no owned-list for it"
 
+> **Cause (coordinator, phase 28).** Rule: package merging qualifies EVERY reference to a package global (`<id>.<package>.<name>`), including the ownership tables that name it.
+> Place: `src/ir/package.rs:prefix_package_symbols` rewrites references through `visit_project_targets_mut` (bodies, parameter defaults, binding initializers) but NOT `Function::resource_owners`, which carries the float target as a name (`ResOwner::Float("cache")`); codegen's `is_module_global("cache")` then misses the qualified global and falls to the "has no owned-list" internal error.
+> Fix: rewrite the collection names in `resource_owners` (every `ResOwner` variant that names a global) with the same prefixing, in that one function, so the merged package's module-owner path runs exactly as in-project; no internal-error text may reach the user.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

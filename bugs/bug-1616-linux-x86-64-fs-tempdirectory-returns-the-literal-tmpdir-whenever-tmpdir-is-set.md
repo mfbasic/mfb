@@ -1,5 +1,10 @@
 # bug-1616: on linux-x86_64, `fs::tempDirectory` returns the literal string `"TMPDIR"` whenever `$TMPDIR` is set (even to ""), so `fs::createTempFile()` fails with `ErrPathNotFound`
 
+> **Cause (coordinator, phase 28; measured by the doc and again after bug-1611).** Rule: codegen scratch registers are architecture-neutral names (`abi::SCRATCH[n]`) that the x86-64 selector maps onto its pool; a value that must survive a call or a later load must not live in a register the next load aliases (`.ai/codegen-invariants.md`, register clobbers).
+> Place: `src/target/linux_common/code.rs:emit_temp_directory`: after the null check it loads the buffer pointer into `SCRATCH[2]`, which `arch/x86_64/select.rs:map_scratch_register` maps onto `rdi` = `abi::return_register()`, clobbering the `getenv` result it copies next.
+> Fix: read the `getenv` result into a register that the following loads do not alias (move it first, or choose scratch indices that cannot alias the return register on any target), in the one hook; bug-1611's lock hold stays around read+copy. The unset case, aarch64 and riscv64 are unchanged.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

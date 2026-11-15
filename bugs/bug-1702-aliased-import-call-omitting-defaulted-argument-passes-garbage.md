@@ -1,5 +1,10 @@
 # bug-1702: through `IMPORT pkg AS alias`, a call that omits a defaulted parameter passes nothing in its place — the callee reads garbage (`481059930128` for `= 10`, `""`/segfault for a String default) — and a named argument is not routed to its parameter (`alias::third(1, c := "q")` → `TYPE_CALL_ARGUMENT_MISMATCH` on argument 2)
 
+> **Cause (coordinator, phase 28).** Rule: a call through `IMPORT pkg AS alias` resolves to the same canonical callee a plain import does (`canonical_import_name`) before ANY signature lookup; defaults and named arguments are normalized against that signature.
+> Place: `src/ir/lower/call_args.rs:normalize_local_call_arguments` looks `context.function_params` up by the written spelling (`d.dLit`), which misses the canonical key (`defs.dLit`), while its caller `lower_local_call_arguments` already falls back through the canonical name.
+> Fix: resolve the callee once, through `canonical_import_name`, and pass the resolved signature to both functions (so the two stop resolving separately). In-project and plain-import behaviour, plan-136-A default classification and the hidden-default mechanism unchanged.
+> Deletes: the second, uncanonicalized lookup.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

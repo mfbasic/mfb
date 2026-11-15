@@ -1,5 +1,10 @@
 # bug-1682: two sibling `IF` blocks on a constant-true condition that each declare the same local fail the build with the unlocated internal error "NIR local '…' is declared more than once"
 
+> **Cause (coordinator, phase 28; ONE fix with bug-1861).** Rule: the optimizer never produces a module that declares one NIR local twice in a scope (`target/shared/validate/body.rs:validate_ops`): a spliced arm's names must not collide with ANY name the receiving body declares, at any nesting depth, including names spliced a moment earlier.
+> Place: the splice guard in `src/optimizer/opt1/branches.rs:simplify_body` compares the arm's own-level binds with `body_scope`, computed once before the loop and never updated as arms are spliced into `result`; bug-1861 shows the same guard also ignores names declared in later nested bodies, and `opt1/unswitch.rs:unswitch_in_body` has a copy of it.
+> Fix: ONE shared guard (a deep declared-names set of the receiving body that grows with each splice) used by both `simplify_body` and `unswitch_in_body`; a colliding splice is declined (or its locals renamed through the existing renaming helper if one exists), never emitted. Do not enumerate the repro shapes.
+> Deletes: the two private copies of the own-level-only guard.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

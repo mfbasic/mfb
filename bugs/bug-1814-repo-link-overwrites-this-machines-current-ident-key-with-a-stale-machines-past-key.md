@@ -1,5 +1,10 @@
 # bug-1814: `mfb repo link <owner>` overwrites the machine's existing ident key with whatever the other machine sealed — linking *from* a stale machine destroys the only copy of the account's current ident key
 
+> **Cause (coordinator, phase 28).** Rule: `mfb repo register` already refuses to replace keys that exist locally ("keys for '<owner>' already exist locally"); `repo link` must never replace or ship an ident other than the registry's CURRENT one (doc "Correct behavior").
+> Place: client side only (the server cannot see the E2E blob): `repository/src/client/identity.rs:link_fetch` (writes the auth and ident keypairs unconditionally after the AEAD open) and `link_start` (seals the local ident without comparing it to `GET /idents/<owner>`).
+> Fix: `link_start` refuses to ship an ident that is not the registry's current binding; `link_fetch` refuses to overwrite a local ident that the registry holds as current unless the incoming one is it; a re-link that does replace keys reports (or revokes) the previous auth key. Use the existing register-refusal wording style and error kind; tests against the repository client's existing local test registry.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

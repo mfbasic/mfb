@@ -1,5 +1,8 @@
 # bug-1861: an `IF` arm spliced into its parent (a constant-condition fold, or loop unswitching at `-O3`) collides with a *later nested* block that declares the same local: "NIR local '…' is declared more than once"
 
+> **Cause (coordinator, phase 28; ONE fix with bug-1682).** See bug-1682's Cause note: the splice guard in `branches.rs:simplify_body` and `unswitch.rs:unswitch_in_body` sees only the parent's own-level binds, so an arm's top-level bind collides with a later NESTED declaration of the same name. The one shared deep guard fixes both bugs; commit them separately (RED tests for each repro), the second commit only adds the nested-scope coverage and test.
+> Place: as in bug-1682. Fix: as in bug-1682. Deletes: as in bug-1682.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

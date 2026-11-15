@@ -1,5 +1,10 @@
 # bug-1860: leaf-function inlining removes a `Float` helper's return boundary: at `-O1`+ an overflow to infinity no longer raises, and the helper's product gets fused into the caller's `+`/`-`
 
+> **Cause (coordinator, phase 28).** Rule: plan-17 / `.ai/codegen-invariants.md` "`Checked` is the observation boundary for a `Float`": a Float call result is checked at its boundary and is an opaque operand to the caller's arithmetic (no FMA contraction across it).
+> Place: `src/optimizer/opt1/inline.rs:leaf_of`/`inline_call`/`substitute`: a leaf with a `Float` result (`is_word_scalar` includes Float) is replaced by its bare expression, which removes the return boundary; the caller's `fuse_scalar_fma` then fuses across it.
+> Fix: restore the boundary where the call is replaced: the inlined Float result must still be observed (finiteness) and be opaque to contraction exactly like a bound local, through the existing observation node/mechanism, or (if none exists) do not inline a Float leaf whose body is more than a literal or parameter read. Measure both at -O1..-O3 on the two repros; prefer the one that keeps the inlining win for Integer/Byte/Boolean leaves untouched (doc non-goal).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

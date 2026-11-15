@@ -1,5 +1,10 @@
 # bug-1862: at `-O3`, recovery-region simplification deletes a function-level `TRAP` whose body has a `FOR` loop, so a `FOR` increment overflow (or the `Fixed`-bound conversion) skips the handler and kills the program
 
+> **Cause (coordinator, phase 28; same family as bug-1863).** Rule: the optimizer's "cannot raise" oracle may only say "cannot" for what lowering provably never raises; a `FOR` raises `ErrOverflow` on its per-iteration `counter + step` and on the bound conversion into a `Fixed` counter.
+> Place: `src/optimizer/opt1/recovery.rs:op_cannot_raise`: `NirOp::For` falls to the `_` arm which checks only the `start/end/step` leaves and the body.
+> Fix: model what `lower_numeric_for` (`codegen/engine/control/builder_control/loops.rs`) and `numeric_value_as` raise: a numeric `FOR` is not "cannot raise" unless its counter arithmetic provably cannot overflow (fold the proof into the one oracle, no per-repro cases); `WHILE`/`DO`/`IF` over pure values and `FOR EACH` stay removable (doc non-goal).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

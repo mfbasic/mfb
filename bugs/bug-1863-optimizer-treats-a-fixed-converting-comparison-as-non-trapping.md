@@ -1,5 +1,10 @@
 # bug-1863: the optimizer's "pure, non-trapping" class counts every comparison, but a `Fixed`-vs-`Integer`/`Float` comparison raises: `-O1` DCE erases the raise, and at `-O3` unswitching creates one and recovery-region simplification makes it uncaught
 
+> **Cause (coordinator, phase 28; same family as bug-1862).** Rule: `mfb spec language types`: a `Fixed`-vs-`Integer`/`Float` comparison promotes the other operand with a CHECKED conversion that raises, so it is not non-trapping.
+> Place: `src/optimizer/opt1/dce.rs:pure_non_trapping`, `NirValue::Binary` arm: `op.is_comparison() || And|Or|Xor` with pure operands, never looking at operand types. Consumers (all fixed by fixing the one predicate): `dce::remove_dead_ops`, `recovery::op_cannot_raise`, `plans::loops::invariant` (unswitch, licm), `plans::loops::pure_statement`.
+> Fix: the predicate answers conservatively with operand types: a comparison is non-trapping only when both operand types are known and identical (or provably need no checked conversion); the NIR `Binary` node has no types, so use the type information the `local_rewrites` driver's `Scopes` already tracks, or exclude a comparison unless both operands are provably the same non-`Fixed` type. One predicate, all consumers inherit it.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH
