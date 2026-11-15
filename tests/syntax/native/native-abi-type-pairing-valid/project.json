@@ -1,0 +1,8 @@
+{
+  "name": "native_abi_type_pairing_valid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "Every pairing of the ABI type table builds: integer ctypes with Integer, CByte with Byte, CBool with Boolean, CFloat/CDouble with Float, CString from String, CPtr with a declared RESOURCE or a copied-out String.",
+  "sources": [ { "root": "src", "role": "package", "include": ["**/*.mfb"] } ]
+}

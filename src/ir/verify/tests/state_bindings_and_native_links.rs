@@ -177,6 +177,63 @@ fn accepts_valid_link_function() {
     accept(&p);
 }
 
+/// bug-1590: a decoded package carries no RESOURCE table and no spans, so these
+/// pin the pairing check on the `.mfp` shape. An `Integer` fed to a `CPtr` slot
+/// would be dereferenced by C as a forged pointer.
+#[test]
+fn rejects_an_integer_parameter_bound_to_a_cptr_slot() {
+    let mut lf = link_fn();
+    lf.params = vec![("p".to_string(), crate::types::ParameterType::Integer)];
+    lf.abi_slots = vec![crate::ir::IrAbiSlot {
+        name: "p".to_string(),
+        ctype: crate::types::ParameterType::parse("CPtr"),
+        direction: crate::ir::AbiDirection::In,
+    }];
+    expect_rule(&project_with_link(lf, vec![]), "NATIVE_ABI_TYPE_MISMATCH");
+}
+
+/// A `CInt32` result surfaced `AS String` is read as a String header.
+#[test]
+fn rejects_a_cint32_result_returned_as_a_string() {
+    let mut lf = link_fn();
+    lf.return_type = crate::types::ParameterType::String;
+    expect_rule(&project_with_link(lf, vec![]), "NATIVE_ABI_TYPE_MISMATCH");
+}
+
+/// The native resources a decoded package's `CPtr` slots may take are the types
+/// its own `AS RES` producers make: `close(db AS lib.Db)` pairs with no RESOURCE
+/// table in sight.
+#[test]
+fn accepts_a_produced_resource_for_a_cptr_slot_without_a_resource_table() {
+    let db = crate::types::ParameterType::parse("lib.Db");
+    let mut open = link_fn();
+    open.return_type = db.clone();
+    open.return_resource = true;
+    open.abi_slots.push(crate::ir::IrAbiSlot {
+        name: "handle".to_string(),
+        ctype: crate::types::ParameterType::parse("CPtr"),
+        direction: crate::ir::AbiDirection::Out,
+    });
+    open.result = Some(crate::ir::IrLinkExpr::Var("handle".to_string()));
+    let mut close = link_fn();
+    close.name = "close".to_string();
+    close.params = vec![("db".to_string(), db)];
+    close.abi_slots = vec![crate::ir::IrAbiSlot {
+        name: "db".to_string(),
+        ctype: crate::types::ParameterType::parse("CPtr"),
+        direction: crate::ir::AbiDirection::In,
+    }];
+    let mut p = project_with_link(open, vec![]);
+    p.link_functions.push(close.clone());
+    expect_no_rule(&p, "NATIVE_ABI_TYPE_MISMATCH");
+    // With no producer and no RESOURCE row, `lib.Db` names no native resource,
+    // and the thunk would hand C the record pointer itself.
+    expect_rule(
+        &project_with_link(close, vec![]),
+        "NATIVE_ABI_TYPE_MISMATCH",
+    );
+}
+
 /// `IrProject::link_library_names` returns the distinct library names in
 /// declaration order, deduplicating a repeat (`ir/types.rs` loop + `contains`
 /// guard).

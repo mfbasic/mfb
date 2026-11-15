@@ -64,14 +64,19 @@ pub(super) fn emit_return_passthrough(
                 abi::move_register(RESULT_VALUE_REGISTER, t0),
             ]);
         }
-        CAbiType::Ptr | CAbiType::Int64 => {
-            instructions.push(abi::load_u64(
-                RESULT_VALUE_REGISTER,
-                abi::stack_pointer(),
-                cret_off,
-            ));
-        }
-        CAbiType::Int32 => {
+        // The status slot holds the C return extended from its declared width
+        // (`emit_extend_c_int`, bug-1589) — the same value a gate reads — and
+        // a pointer or 64-bit integer unchanged.
+        CAbiType::Ptr
+        | CAbiType::Byte
+        | CAbiType::Int8
+        | CAbiType::Int16
+        | CAbiType::Int32
+        | CAbiType::Int64
+        | CAbiType::UInt8
+        | CAbiType::UInt16
+        | CAbiType::UInt32
+        | CAbiType::UInt64 => {
             instructions.push(abi::load_u64(
                 RESULT_VALUE_REGISTER,
                 abi::stack_pointer(),
@@ -91,29 +96,6 @@ pub(super) fn emit_return_passthrough(
                 abi::move_immediate(RESULT_VALUE_REGISTER, "Integer", "1"),
                 abi::label(&end),
             ]);
-        }
-        CAbiType::Byte => {
-            instructions.extend([
-                abi::load_u64(t0, abi::stack_pointer(), cret_off),
-                abi::move_immediate(t1, "Integer", "255"),
-                abi::and_registers(RESULT_VALUE_REGISTER, t0, t1),
-            ]);
-        }
-        // The narrow integers carry no return-side normalization: the C ABI
-        // already delivers them in the low bits of the return register, and the
-        // wrapper's MFBASIC type is `Integer`. Listed explicitly (rather than
-        // left to a default arm) so an unknown ctype is a hard error — plan-50-A.
-        CAbiType::Int8
-        | CAbiType::Int16
-        | CAbiType::UInt8
-        | CAbiType::UInt16
-        | CAbiType::UInt32
-        | CAbiType::UInt64 => {
-            instructions.push(abi::load_u64(
-                RESULT_VALUE_REGISTER,
-                abi::stack_pointer(),
-                cret_off,
-            ));
         }
         // The three with no return-side meaning at all. `CString` is the
         // argument direction (a `char *` return is `CPtr` + a `String` wrapper);
