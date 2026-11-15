@@ -39,6 +39,10 @@ impl Backend for Aarch64Backend {
         true
     }
 
+    fn supports_writeback_access(&self) -> bool {
+        true
+    }
+
     fn combine_rules(&self) -> CombineRules {
         CombineRules::Aarch64
     }
@@ -108,6 +112,11 @@ mod tests {
     #[test]
     fn backend_has_pair_access() {
         assert!(AARCH64_BACKEND.supports_pair_access());
+    }
+
+    #[test]
+    fn backend_has_writeback_access() {
+        assert!(AARCH64_BACKEND.supports_writeback_access());
     }
 
     #[test]

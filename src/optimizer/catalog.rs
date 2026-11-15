@@ -632,6 +632,18 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::SWITCH_LOWERINGS,
         },
         Row {
+            name: "Multi-way select / CSEL-chain formation",
+            level: 2,
+            stage: "MIR",
+            summary: "Turns an `IF`/`ELSEIF` ladder or a small `MATCH` of three \
+                      or four branches that each only assign one integer value \
+                      to the same variable into its comparisons and a chain of \
+                      selects with no branch: AArch64 `csel`/`cset`, x86-64 \
+                      `cmovcc`/`setcc`. Only plain copies and constants are \
+                      converted. Not on riscv64.",
+            counter: &stats::SELECT_CHAINS,
+        },
+        Row {
             name: "If-conversion (predication)",
             level: 3,
             stage: "MIR",
@@ -734,6 +746,20 @@ pub(crate) fn rows() -> &'static [Row] {
                       out the address of one of its slots, other than to the \
                       runtime's own cleanup helpers, keeps its layout.",
             counter: &stats::FRAME_OBJECTS_MERGED,
+        },
+        Row {
+            name: "Boolean materialization elimination",
+            level: 1,
+            stage: "MIR",
+            summary: "Where a true/false value is tested only by the branch \
+                      that follows it, a path that already knows the value \
+                      — a constant, as at the end of a short-circuit `AND`/\
+                      `OR` or a builtin that answers yes or no, or a fresh \
+                      integer comparison — jumps straight to where the test \
+                      would send it, so the value is never put in a register \
+                      and tested again. On riscv64 the comparison becomes the \
+                      branch's own compare. All targets.",
+            counter: &stats::BOOLEANS_THREADED,
         },
         Row {
             name: "Peephole optimization (store-to-load forwarding)",
@@ -907,6 +933,31 @@ pub(crate) fn rows() -> &'static [Row] {
                       nothing else reads it. (x86-64 encodes every compare with \
                       zero as `test r, r` at every level.)",
             counter: &stats::COMPARE_BRANCHES,
+        },
+        Row {
+            name: "Carry / borrow chain formation",
+            level: 1,
+            stage: "machine",
+            summary: "Multi-word additions (128-bit sums in the random number \
+                      generator and the clock, the large-argument sine and cosine \
+                      reduction, big::Int multiplication) pass a carry from one \
+                      word to the next. When the next step is the only reader of \
+                      that carry and nothing in between changes the processor's \
+                      carry flag, it reads the flag directly instead of \
+                      re-deriving it, and the carry is stored as a value only \
+                      where something else still needs it. AArch64 and x86-64.",
+            counter: &stats::CARRY_CHAINS,
+        },
+        Row {
+            name: "Pre/post-index addressing formation",
+            level: 1,
+            stage: "machine",
+            summary: "On AArch64, folds the step that moves an address register \
+                      forward or back into the load next to it \
+                      (`ldr x1, [x9], #8`), when nothing between the two uses \
+                      that register. Copy loops are the main case. Stores keep \
+                      their separate step: on Apple M2 that runs faster.",
+            counter: &stats::WRITEBACK_ACCESSES,
         },
         Row {
             name: "Identical code folding",

@@ -7,6 +7,7 @@ use super::sizing::{
     encode_add_sub_imm, next_add_sub_chunk, MAX_ADD_SUB_CHUNKS,
 };
 use super::*;
+use crate::arch::carry_flag::CarryFlag;
 use crate::codegen::engine::types::RelocIntent;
 
 mod combined;
@@ -107,18 +108,24 @@ impl Encoder {
                 shifted_gpr(instruction, "rhs")?,
             ),
             "add_carry" => self.emit_add_carry(
-                gpr(instruction, "dst")?,
-                gpr(instruction, "carry_out")?,
-                gpr(instruction, "lhs")?,
-                gpr(instruction, "rhs")?,
-                gpr(instruction, "carry_in")?,
+                [
+                    gpr(instruction, "dst")?,
+                    gpr(instruction, "carry_out")?,
+                    gpr(instruction, "lhs")?,
+                    gpr(instruction, "rhs")?,
+                    gpr(instruction, "carry_in")?,
+                ],
+                CarryFlag::of(instruction)?,
             ),
             "sub_borrow" => self.emit_sub_borrow(
-                gpr(instruction, "dst")?,
-                gpr(instruction, "borrow_out")?,
-                gpr(instruction, "lhs")?,
-                gpr(instruction, "rhs")?,
-                gpr(instruction, "borrow_in")?,
+                [
+                    gpr(instruction, "dst")?,
+                    gpr(instruction, "borrow_out")?,
+                    gpr(instruction, "lhs")?,
+                    gpr(instruction, "rhs")?,
+                    gpr(instruction, "borrow_in")?,
+                ],
+                CarryFlag::of(instruction)?,
             ),
             "rorv" => self.emit_rorv(
                 gpr(instruction, "dst")?,
@@ -312,6 +319,13 @@ impl Encoder {
                     | u32::from(gpr(instruction, "dst")?),
             ),
             // plan-171-A: the store/load pair, X or Q, all three addressing modes.
+            // plan-190-A: the single pre-/post-index loads (`opt2::writeback`).
+            "ldr_u64_wb" => self.emit_writeback(instruction, 0xf840_0000, false),
+            "ldr_u32_wb" => self.emit_writeback(instruction, 0xb840_0000, false),
+            "ldr_u16_wb" => self.emit_writeback(instruction, 0x7840_0000, false),
+            "ldr_u8_wb" => self.emit_writeback(instruction, 0x3840_0000, false),
+            "ldr_d_wb" => self.emit_writeback(instruction, 0xfc40_0000, true),
+            "ldr_q_wb" => self.emit_writeback(instruction, 0x3cc0_0000, true),
             "stp" => self.emit_pair(instruction, false),
             "ldp" => self.emit_pair(instruction, true),
             "ldr_d" => self.emit_ldr_d(

@@ -318,8 +318,16 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   stride swaps + `bswap`), `clz` (`lzcnt`, ABM / x86-64-v2), `rev_w`/`rev_x`
   (`bswap`), variable shifts/rotate through CL, `mulhi` (`mul`/`imul` → rdx),
   `div`/`idiv` (rax/rdx + `cqo` / `xor rdx,rdx`). Explicit-carry `add_carry`/
-  `sub_borrow` set CF from the carry-in (`add carry_in,-1`), then `adc`/`sbb`, then
-  `setc`+`movzx` for the carry-out. [[src/arch/x86_64/encode/emitter/integer.rs:enc_add_carry]]
+  `sub_borrow` set CF from a register carry-in with `bt carry_in, 0` (which leaves
+  the register unchanged), then `adc`/`sbb`, then `setc`+`movzx` for a register
+  carry-out; with no carry-in it is `add`/`sub`, and a zero `rhs` with a wanted
+  carry still emits `add d, 0`/`sub d, 0` so CF is the op's own (0), never the
+  previous instruction's. A `carry_flag` marker (the carry-chain row) drops the
+  `bt` for `in` (CF is the previous step's carry) and the `setc`+`movzx` for
+  `out`, whose CF stays the carry-out: `sub_borrow` with `dst = rhs` then takes
+  `cmp lhs, rhs; not dst; lea`, never `neg; add`.
+  [[src/arch/x86_64/encode/emitter/integer.rs:enc_add_carry]]
+  [[src/arch/x86_64/encode/emitter/integer.rs:enc_sub_borrow]]
 - **`rep_stosb_zero base, src`** (plan-183-A, the arena zero fill): `rep stosb` needs
   rdi, rcx and al, which the allocator does not model. The encoder pushes rax, rcx and
   rdi, moves `base`/`src` into rdi/rcx through the stack (correct whichever registers

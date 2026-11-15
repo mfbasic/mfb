@@ -59,6 +59,15 @@
 //!
 //! plan-189-G adds `tests/rt-behavior/functions/frame-object-merging`: from -O2
 //! its frame objects share slots, and every level prints the same.
+//!
+//! plan-190-B adds `tests/rt-behavior/control-flow/boolean-branch-threading`:
+//! from -O1 its Boolean joins branch straight to the test's outcome.
+//! plan-190-D adds `tests/rt-behavior/control-flow/select-chains`: from -O2 on
+//! AArch64 and x86-64 its 3- and 4-way one-move ladders are compare-and-select
+//! chains with no branch.
+//! plan-190-A adds `tests/rt-behavior/memory/writeback-addressing`: from -O1 on
+//! AArch64 its copy loops' address steps fold into pre/post-index accesses, and
+//! every level prints the same.
 
 #![cfg(unix)]
 
@@ -929,6 +938,37 @@ fn arithmetic_flag_reuse_agrees_at_every_level() {
     );
 }
 
+/// plan-190-C: from -O1 on AArch64 and x86-64 the steps of a multi-word
+/// addition pass their carry through the carry flag (`math::rand`'s state
+/// step, the large-argument trig reduction, `big::Int` multiplication). A
+/// wrong link changes a draw, an angle's digits or a digit of a product.
+const CARRY_CHAINS: &str =
+    include_str!("../rt-behavior/arithmetic/carry-chain-levels/src/main.mfb");
+const CARRY_CHAINS_LOG: &str =
+    include_str!("../rt-behavior/arithmetic/carry-chain-levels/golden/build.log");
+
+#[test]
+fn carry_chains_agree_at_every_level() {
+    let project = common::temp_project("carry_chain_levels", CARRY_CHAINS);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(CARRY_CHAINS_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-190-C: carry chains must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
 /// plan-189-F: records built from values computed between their field stores
 /// and rewritten from their own fields — from -O2 the AArch64 non-adjacent
 /// pairing row moves those accesses — print the same at every level.
@@ -952,6 +992,35 @@ fn distant_pairs_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-189-F: distant-pairs must print {DISTANT_PAIRS_OUTPUT:?} at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-190-A: strings, list inserts and record copies whose copy loops —
+/// from -O1 on AArch64 — fold their address steps into pre/post-index
+/// accesses print the same at every level.
+const WRITEBACK_ADDRESSING: &str =
+    include_str!("../rt-behavior/memory/writeback-addressing/src/main.mfb");
+/// The program's output: the base compiler's and a Python transcription's.
+const WRITEBACK_ADDRESSING_OUTPUT: &str = "78227\n938701\n765253";
+
+#[test]
+fn writeback_addressing_agrees_at_every_level() {
+    let project = common::temp_project("writeback_addressing_levels", WRITEBACK_ADDRESSING);
+    let mut results = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        results.push((level, run_at(&project, level)));
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    let wrong: Vec<String> = results
+        .iter()
+        .filter(|(_, got)| got != WRITEBACK_ADDRESSING_OUTPUT)
+        .map(|(level, got)| format!("-O{level}: {got:?}"))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "plan-190-A: writeback-addressing must print {WRITEBACK_ADDRESSING_OUTPUT:?} at every \
+         level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
@@ -1025,5 +1094,72 @@ fn frame_object_merging_agrees_at_every_level() {
         wrong.is_empty(),
         "plan-189-G: frame-object-merging must print its output at every level; got:\n  {}",
         wrong.join("\n  ")
+    );
+}
+
+const BOOLEAN_BRANCHES_LOG: &str =
+    include_str!("../rt-behavior/control-flow/boolean-branch-threading/golden/build.log");
+
+/// plan-190-B: from -O1 a Boolean that meets its test through a join (the
+/// short-circuit `AND`/`OR` value, a builtin's yes/no result, a Float
+/// comparison) is never materialized on a path that knows it; the right
+/// operands that print show the evaluation order is unchanged, and every level
+/// prints what the base compiler's golden printed.
+#[test]
+fn boolean_branch_threading_agrees_at_every_level() {
+    let project = common::temp_project(
+        "boolean_branch_threading_levels",
+        include_str!("../rt-behavior/control-flow/boolean-branch-threading/src/main.mfb"),
+    );
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(BOOLEAN_BRANCHES_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-190-B: boolean-branch-threading must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-190-D: `IF`/`ELSEIF` ladders and small `MATCH`es whose ways each assign
+/// one integer value are, from -O2 on AArch64 and x86-64, compares and a chain
+/// of selects; every level prints the golden's output (checked by hand against
+/// the program when the fixture was written).
+const SELECT_CHAINS: &str = include_str!("../rt-behavior/control-flow/select-chains/src/main.mfb");
+const SELECT_CHAINS_LOG: &str =
+    include_str!("../rt-behavior/control-flow/select-chains/golden/build.log");
+
+#[test]
+fn select_chains_agree_at_every_level() {
+    let project = common::temp_project("select_chains_levels", SELECT_CHAINS);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(SELECT_CHAINS_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-190-D: select chains must print the same at every level; got:
+  {}",
+        wrong.join(
+            "
+  "
+        )
     );
 }

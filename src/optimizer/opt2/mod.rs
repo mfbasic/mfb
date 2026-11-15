@@ -35,7 +35,9 @@
 
 pub(crate) mod adce;
 pub(crate) mod bitinsert;
+pub(crate) mod boolbranch;
 pub(crate) mod branches;
+pub(crate) mod carrychain;
 pub(crate) mod cbranch;
 pub(crate) mod checkfuse;
 pub(crate) mod checks;
@@ -65,6 +67,7 @@ pub(crate) mod pre;
 pub(crate) mod promote;
 pub(crate) mod rle;
 pub(crate) mod sccp;
+pub(crate) mod selchain;
 pub(crate) mod shared_exit;
 pub(crate) mod simplifycfg;
 pub(crate) mod sink;
@@ -73,6 +76,7 @@ pub(crate) mod stranded;
 pub(crate) mod tailduped;
 pub(crate) mod threading;
 pub(crate) mod uce;
+pub(crate) mod writeback;
 
 #[cfg(test)]
 mod br_table_tests;
@@ -174,8 +178,9 @@ pub(crate) fn optimize_mir(
     // (L3) moves work into the branch that uses it; jump threading (L3)
     // collapses hop chains; dead-store elimination (L2/L3) removes and sinks
     // stores; DCE (L2) sweeps what everything above stranded; ADCE (L3)
-    // removes the dead control structure plain DCE keeps; if-conversion (L3)
-    // turns the one-move diamonds left into selects; unreachable-block
+    // removes the dead control structure plain DCE keeps; CSEL-chain
+    // formation (L2) turns the 3- and 4-way one-move ladders into select
+    // chains; if-conversion (L3) turns the one-move diamonds left into selects; unreachable-block
     // pruning (L2) drops what the folded branches orphaned; CFG simplification
     // (L2) tidies the leftovers and block merging (L2) fuses them back into
     // straight-line blocks.
@@ -260,6 +265,12 @@ pub(crate) fn optimize_mir(
     // propagation leave an arm's value as `mov t, a; mov m, t` until DCE drops
     // the dead `mov t`, and only a one-move arm converts. The labels it strands
     // go in UCE and CFG simplification below.
+    // CSEL-chain formation (L2, plan-190-D) runs on the same post-DCE stream
+    // and before if-conversion: a ladder's last rung is a diamond too, and
+    // converting it alone would leave the rest of the ladder branchy.
+    timed("select chains", || {
+        selchain::convert(instructions, model, backend.has_conditional_select())
+    });
     timed("if-conversion", || {
         ifconv::convert(instructions, model, backend.has_conditional_select())
     });

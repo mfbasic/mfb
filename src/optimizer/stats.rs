@@ -111,6 +111,9 @@ pub(super) static SLOTS_PROMOTED: AtomicU64 = AtomicU64::new(0);
 /// left without bytes of their own — sharing a slot with an object whose live
 /// range has ended, or referenced by nothing.
 pub(super) static FRAME_OBJECTS_MERGED: AtomicU64 = AtomicU64::new(0);
+/// "Boolean materialization elimination" (MIR, plan-190-B): predecessor edges
+/// of a Boolean's test block sent straight to the test's outcome.
+pub(super) static BOOLEANS_THREADED: AtomicU64 = AtomicU64::new(0);
 /// "Leaf function inlining" (Opt1): calls to one-expression scalar helpers
 /// replaced by the helper's expression.
 pub(super) static LEAF_CALLS_INLINED: AtomicU64 = AtomicU64::new(0);
@@ -241,6 +244,10 @@ pub(super) static CONDITIONAL_SETS: AtomicU64 = AtomicU64::new(0);
 /// triangles with one pure move per arm turned into `cset`/`csel` by
 /// `opt2::ifconv::convert`.
 pub(super) static IF_CONVERSIONS: AtomicU64 = AtomicU64::new(0);
+/// "Multi-way select / CSEL-chain formation" (Opt2, plan-190-D): 3- and
+/// 4-way one-move ladders turned into compares and a `csel`/`cset` chain by
+/// `opt2::selchain::convert`.
+pub(super) static SELECT_CHAINS: AtomicU64 = AtomicU64::new(0);
 /// "Division-by-constant lowering" (Opt2, plan-188-A): `sdiv`/`udiv` by a
 /// known constant turned into a multiply-high and shifts by
 /// `opt2::divconst::lower` and the user operator.
@@ -265,6 +272,10 @@ pub(super) static COMBINED_FORMS: AtomicU64 = AtomicU64::new(0);
 /// plan-189-D: "Bit-field insert (machine)" (final-stream machine row):
 /// AArch64 `bfi`/`bfxil` formed by `opt2::bitinsert::form`.
 pub(super) static BITFIELD_INSERTS: AtomicU64 = AtomicU64::new(0);
+/// plan-190-C: "Carry / borrow chain formation" (final-stream machine row):
+/// `add_carry`/`sub_borrow` carries passed through the carry flag by
+/// `opt2::carrychain::form`.
+pub(super) static CARRY_CHAINS: AtomicU64 = AtomicU64::new(0);
 
 /// plan-171-J: "Frame layout by use (x86)": functions whose stack objects
 /// `finalize_frame` re-laid out by use density.
@@ -272,6 +283,9 @@ pub(super) static FRAMES_ORDERED: AtomicU64 = AtomicU64::new(0);
 /// plan-189-E: "Code layout / block placement" (codegen): functions
 /// `order::order` placed at a new position in the program's function list.
 pub(super) static FUNCTIONS_ORDERED: AtomicU64 = AtomicU64::new(0);
+/// plan-190-A: "Pre/post-index addressing formation" (final-stream machine
+/// row): AArch64 loads `opt2::writeback::fold` gave their address step.
+pub(super) static WRITEBACK_ACCESSES: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -417,6 +431,10 @@ pub(crate) fn count_frame_objects_merged(fired: u64) {
     add(&FRAME_OBJECTS_MERGED, fired);
 }
 
+pub(crate) fn count_booleans_threaded(fired: u64) {
+    add(&BOOLEANS_THREADED, fired);
+}
+
 pub(crate) fn count_leaf_calls_inlined(fired: u64) {
     add(&LEAF_CALLS_INLINED, fired);
 }
@@ -501,6 +519,10 @@ pub(crate) fn count_if_conversions(fired: u64) {
     add(&IF_CONVERSIONS, fired);
 }
 
+pub(crate) fn count_select_chains(fired: u64) {
+    add(&SELECT_CHAINS, fired);
+}
+
 pub(crate) fn count_divisions_by_constant(fired: u64) {
     add(&DIVISIONS_BY_CONSTANT, fired);
 }
@@ -529,12 +551,20 @@ pub(crate) fn count_bitfield_inserts(fired: u64) {
     add(&BITFIELD_INSERTS, fired);
 }
 
+pub(crate) fn count_carry_chains(fired: u64) {
+    add(&CARRY_CHAINS, fired);
+}
+
 pub(crate) fn count_frames_ordered(fired: u64) {
     add(&FRAMES_ORDERED, fired);
 }
 
 pub(crate) fn count_functions_ordered(fired: u64) {
     add(&FUNCTIONS_ORDERED, fired);
+}
+
+pub(crate) fn count_writeback_accesses(fired: u64) {
+    add(&WRITEBACK_ACCESSES, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

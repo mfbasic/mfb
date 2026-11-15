@@ -34,7 +34,7 @@ allocator's field-based liveness works unchanged across the seam: a register fie
 (an `ldr_*_idx`/`str_*_idx` index register), `gpr` (the integer source of a riscv64 `rv.vop`:
 `vmv.v.x`, `vmv.s.x`, the `.vx` forms), `lhs`, `rhs`,
 `minuend`, `base`, `register`, `addend`, `carry_in` or `borrow_in`; a pre- or post-indexed
-pair's `base` is both. [[src/codegen/engine/regalloc/analysis.rs:effect]] These names are the
+pair's, or an `ldr_*_wb` load's, `base` is both. [[src/codegen/engine/regalloc/analysis.rs:effect]] These names are the
 whole vocabulary: a backend that gives a register operand any other field name makes it invisible
 to liveness and to the optimizer rows, so the allocator refuses a stream holding a virtual
 register in any other field, naming the op and the field, before it colors anything.
@@ -162,6 +162,24 @@ integer condition read from a `cmp`/`cmp_imm` directly before it.
 [[src/optimizer/opt2/ifconv.rs:convert]]
 [[src/arch/riscv64/backend.rs:has_conditional_select]]
 
+From `-O2`, the "Multi-way select / CSEL-chain formation" row (plan-190-D) runs
+just before it on the same stream and takes a ladder of three or four ways — an
+`IF … ELSEIF` chain, an `IF` nested in a `THEN`/`ELSE`, a small `MATCH` — whose
+every way is such a one-move arm into one register, or keeps that register's
+value. A rung is optional `mov_imm` setups (each defined once and read only by
+its compare), a `cmp`/`cmp_imm` and an integer flag branch, or a bare branch
+reading the previous rung's compare, which flag reuse leaves. The row replaces
+the whole ladder, from rung 1's first setup to the join's labels, with a chain
+emitted bottom-up one compare group at a time: the group's setups, a fresh vreg
+per constant its selects read, the compare, then a `csel` per rung of the group,
+each taking the next rung's result as one input (a `cset` for an innermost 0/1
+pair). So **several selects can read one compare**, with no other instruction
+between them; only rung 1's select writes the destination, after every compare
+has read it. Every label inside the replaced range must be named only from
+inside it, and the flags must be dead at the join. A longer ladder converts its
+last four ways; riscv64 keeps every ladder's branches.
+[[src/optimizer/opt2/selchain.rs:convert]]
+
 ### expand ops (structural)
 
 | MIR mnemonic | Meaning |
@@ -231,6 +249,7 @@ carry the same fields as the shape they rename.
 | `str_u64` `str_u32` `str_u16` `str_u8` `str_d` | `src`, `base`, `offset` | store |
 | `stp` | `src`, `src2`, `base`, `offset`, `addressing`, `width` | AArch64 only: store two registers to `[base+offset]`/`+width` (`src` lower); `addressing` `offset`/`pre`/`post`, `width` 8 or 16 (plan-171-A) |
 | `ldp` | `dst`, `dst2`, `base`, `offset`, `addressing`, `width` | AArch64 only: load pair, `dst` from the lower address; never one register twice |
+| `ldr_u64_wb` `ldr_u32_wb` `ldr_u16_wb` `ldr_u8_wb` `ldr_d_wb` `ldr_q_wb` | `dst`, `base`, `offset`, `addressing` | AArch64 only, formed last on the final stream (plan-190-A): load from `base` (`post`) or `base + offset` (`pre`), then `base += offset`; `offset` −256…255; no store form |
 | `mrs_dczid` | `dst` | AArch64 only: read `DCZID_EL0` (plan-183-A) |
 | `dc_zva` | `base` | AArch64 only: zero the `dc zva` block at `base` |
 | `rep_stosb_zero` | `base`, `src` | x86-64 only: zero `src` bytes at `base`; changes no register |
@@ -300,7 +319,11 @@ The carry/borrow family (`addc`/`subc`) carries carry or borrow as explicit
 `carry_in`/`carry_out` or `borrow_in`/`borrow_out` operand **values** (0/1), never through a flags register;
 `carry_in`/`carry_out` may be `xzr` (no carry-in / carry-out discarded). Each
 backend realizes it in its own flag-local form (AArch64 `cmp; adcs; cset`,
-x86 `adc`, rv64 `add`+`sltu`). [[src/arch/ops.rs:AddCarry]]
+x86 `adc`, rv64 `add`+`sltu`). [[src/arch/ops.rs:AddCarry]] MIR stays flagless:
+only on the final stream, after the last selection, may the carry-chain row link
+adjacent steps through the hardware carry flag, recording it in a `carry_flag`
+field (`in`/`out`/`through`) that never appears in MIR.
+[[src/optimizer/opt2/carrychain.rs:form]]
 
 ### Fused-op layout
 

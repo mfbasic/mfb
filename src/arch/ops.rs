@@ -250,6 +250,22 @@ pub(crate) enum CodeOp {
     /// read and write no flags. x86-64 and riscv64 never receive them.
     Bfi,
     Bfxil,
+    /// plan-190-A: AArch64-only single-register writeback loads
+    /// `<op>_wb dst, [base], #offset` (`addressing` `post`: load at `base`,
+    /// then `base += offset`) and `<op>_wb dst, [base, #offset]!` (`pre`:
+    /// `base += offset`, then load at the new `base`), `offset` the signed
+    /// unscaled imm9 (−256…255). Loads only: a post-indexed store measured
+    /// slower than `str` + `add` in short store loops on Apple M2 (plan-190-A
+    /// Correction 4). The base is a definition as well as a use
+    /// (`regalloc::analysis::effect`). Formed only on the final stream, last in
+    /// `machine::finish_selected`, by the Level-1 pre/post-index addressing row
+    /// (`optimizer::opt2::writeback`); x86-64 and riscv64 never receive them.
+    LdrU64Wb,
+    LdrU32Wb,
+    LdrU16Wb,
+    LdrU8Wb,
+    LdrDWb,
+    LdrQWb,
     /// plan-171-J: x86-64-only memory-operand ALU forms `op_mem dst, lhs,
     /// [base, #offset]` (`dst = lhs OP mem64`), formed after `finalize_frame`
     /// by the combine row's R7 from `ldr_u64 t, [base, #offset] ; op dst, lhs,
@@ -528,6 +544,12 @@ impl CodeOp {
             CodeOp::Sbfiz => "sbfiz",
             CodeOp::Bfi => "bfi",
             CodeOp::Bfxil => "bfxil",
+            CodeOp::LdrU64Wb => "ldr_u64_wb",
+            CodeOp::LdrU32Wb => "ldr_u32_wb",
+            CodeOp::LdrU16Wb => "ldr_u16_wb",
+            CodeOp::LdrU8Wb => "ldr_u8_wb",
+            CodeOp::LdrDWb => "ldr_d_wb",
+            CodeOp::LdrQWb => "ldr_q_wb",
             CodeOp::Csinc => "csinc",
             CodeOp::Csneg => "csneg",
             CodeOp::AddMem => "add_mem",
@@ -656,6 +678,34 @@ impl CodeOp {
         })
     }
 
+    /// plan-190-A: the writeback form of a plain single `[base, #offset]`
+    /// load (`ldr_u64` → `ldr_u64_wb`, …), or `None` for every other op.
+    pub(crate) fn writeback_of(self) -> Option<CodeOp> {
+        Some(match self {
+            CodeOp::LdrU64 => CodeOp::LdrU64Wb,
+            CodeOp::LdrU32 => CodeOp::LdrU32Wb,
+            CodeOp::LdrU16 => CodeOp::LdrU16Wb,
+            CodeOp::LdrU8 => CodeOp::LdrU8Wb,
+            CodeOp::LdrD => CodeOp::LdrDWb,
+            CodeOp::LdrQ => CodeOp::LdrQWb,
+            _ => return None,
+        })
+    }
+
+    /// plan-190-A: one of the six single writeback loads, whose `base` the
+    /// load writes as well as reads.
+    pub(crate) fn is_single_writeback(self) -> bool {
+        matches!(
+            self,
+            CodeOp::LdrU64Wb
+                | CodeOp::LdrU32Wb
+                | CodeOp::LdrU16Wb
+                | CodeOp::LdrU8Wb
+                | CodeOp::LdrDWb
+                | CodeOp::LdrQWb
+        )
+    }
+
     pub(crate) fn from_mnemonic(op: &str) -> Result<Self, String> {
         match op {
             "label" => Ok(CodeOp::Label),
@@ -772,6 +822,12 @@ impl CodeOp {
             "sbfiz" => Ok(CodeOp::Sbfiz),
             "bfi" => Ok(CodeOp::Bfi),
             "bfxil" => Ok(CodeOp::Bfxil),
+            "ldr_u64_wb" => Ok(CodeOp::LdrU64Wb),
+            "ldr_u32_wb" => Ok(CodeOp::LdrU32Wb),
+            "ldr_u16_wb" => Ok(CodeOp::LdrU16Wb),
+            "ldr_u8_wb" => Ok(CodeOp::LdrU8Wb),
+            "ldr_d_wb" => Ok(CodeOp::LdrDWb),
+            "ldr_q_wb" => Ok(CodeOp::LdrQWb),
             "csinc" => Ok(CodeOp::Csinc),
             "csneg" => Ok(CodeOp::Csneg),
             "add_mem" => Ok(CodeOp::AddMem),
@@ -1117,6 +1173,12 @@ mod tests {
             CodeOp::Csneg,
             CodeOp::Bfi,
             CodeOp::Bfxil,
+            CodeOp::LdrU64Wb,
+            CodeOp::LdrU32Wb,
+            CodeOp::LdrU16Wb,
+            CodeOp::LdrU8Wb,
+            CodeOp::LdrDWb,
+            CodeOp::LdrQWb,
             CodeOp::AddMem,
             CodeOp::SubMem,
             CodeOp::AndMem,

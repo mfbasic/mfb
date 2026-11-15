@@ -164,6 +164,22 @@ impl CodeBuilder<'_> {
                 crate::optimizer::stats::count_frame_objects_merged(compaction.merged);
             }
         }
+        // Boolean materialization elimination (Level 1,
+        // `optimizer::opt2::boolbranch`): a predecessor of a Boolean's test
+        // block that knows the value jumps where the test would send it. On
+        // the pre-selection stream (one spelling for every target), after
+        // promotion and frame merging have turned the Boolean's slot into a
+        // register, and after the `-mir` capture.
+        {
+            let _span = crate::trace::span("boolean branches");
+            let mut instructions = std::mem::take(&mut self.instructions);
+            let threaded =
+                crate::optimizer::opt2::boolbranch::thread(&mut instructions, &mut |stem| {
+                    self.label(stem)
+                });
+            self.instructions = instructions;
+            crate::optimizer::stats::count_booleans_threaded(threaded);
+        }
         let backend = mir::active_backend();
         // Move the (dropped-after) pre-selection stream through the MIR boundary
         // so each `fields` Vec is carried, not re-cloned (plan-84 Phase 2). The

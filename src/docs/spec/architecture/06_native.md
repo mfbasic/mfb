@@ -210,6 +210,46 @@ The code generator also adds:
 
 `mfb build --ncode` writes `<project>.ncode`.
 
+### MIR Boolean branch threading
+
+At `-O1` and above, the row "Boolean materialization elimination" threads a
+Boolean that meets its test through a join — the short-circuit `AND`/`OR`
+value, a builtin's yes/no result, a Float comparison diamond. It runs in
+`run_register_allocation` on the pre-selection stream, which every target
+shares: after stack slot promotion and frame object merging (so the Boolean's
+slot round trip is a register copy), after the `--mir` capture (so that dump is
+the lowering's own output), and before `lower_to_mir`. The *test* is
+`cmp_imm t, #0` then `b.eq|b.ne X` at the end of a run of blocks that fall into
+one another holding nothing else but labels and `mov` copies into `t` (a
+temporary's promoted slot, a nested join's value), where `t` and every copy's
+source are integer virtual registers read by that one instruction alone in the
+function and `X` is not one of the run's labels. Each block of the run is an
+entry, with the register the value is in there. A predecessor of an entry that
+reaches it by its own exit `b` or by falling into it is rewritten when its last
+write of that register is `mov_imm 0|1|false|true` followed only by that exit —
+the `mov_imm` goes and the predecessor ends in a `b` to where the test sends that
+value — or a `cset v, cc` right after its own `cmp`/`cmp_imm`, reaching the
+register through `mov` copies each read once and followed only by them and the
+exit: the `cset` becomes `b.cc X` in place (`cc` inverted for a `b.eq` test), the
+copies go, and the predecessor ends in a `b` to the instruction after the test's
+branch (a fresh `bool_fall_N` label when it has none). The compare stays where it
+was, adjacent to its branch, so `lower_to_mir` fuses the pair; on riscv64 it
+selects to `rv.br` on the comparison's own operands. Every other predecessor
+keeps entering; an entry is threaded only when each of them writes the entry's
+register in its own block, and no run is threaded when one of its labels is named
+by anything but a branch. Destinations are resolved through constant arms that,
+rewritten, hold only their exit, and through blocks that only jump, so an
+`OR`/`AND` chain leaves no `label; b` trampoline. The row repeats until nothing
+is threaded: threading an outer join can leave an inner one's `cmp_imm t, #0;
+cset v, eq|ne` (a `NOT`) as a new test (every round removes a `mov_imm` or a
+`cset`, so it ends). Every instruction of every predecessor but the Boolean's
+write and copies still executes, so the evaluation order of the condition is
+unchanged; the stranded test blocks and the branches to the next instruction are
+deleted by the Level-1 unreachable-code, fall-through inversion and block merging
+rows after selection.
+[[src/optimizer/opt2/boolbranch.rs:thread]]
+[[src/codegen/engine/regalloc/builder_registers.rs:run_register_allocation]]
+
 ### MIR flag reuse
 
 Two Level-2 rows of the MIR seam delete a compare whose answer the condition
@@ -280,7 +320,8 @@ sentinel `%vN`; `allocate_fp_register` mints a floating-point virtual register
 register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
 names).[[src/codegen/engine/regalloc/mod.rs:allocate]] Before selection, after
-stack slot promotion, `-O2` merges frame objects with disjoint live ranges onto
+stack slot promotion and before the Boolean branch threading row (see MIR
+Boolean branch threading above), `-O2` merges frame objects with disjoint live ranges onto
 shared slots and compacts the locals (row "Stack allocation merging / frame
 compaction"; the contract is in `./mfb spec memory native-calling-convention`),
 so the spill area and everything `finalize_frame` places start from the
@@ -482,13 +523,59 @@ there. On x86-64, before the logical-immediate and combine rows, a `cmp_imm d, 0
 directly after an `and`/`orr`/`eor` (register, immediate or memory form, no zero
 register) that wrote `d` is deleted: the operation already set SF, ZF and PF from
 `d` and cleared CF and OF, exactly as the `test d, d` the compare encodes as
-(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). Last in the
-hook, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
+(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). After every
+other flag row, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
 flags are dead after it on every path (`plans::flagslive`) is deleted — mostly a
 compare whose branch CFG simplification removed because it targeted the next
 label.
 [[src/optimizer/opt2/flags/final_stream.rs:reuse_logical_flags]]
 [[src/optimizer/opt2/flags/final_stream.rs:drop_dead_compares]]
+
+At `-O1` and above, on AArch64 and x86-64 (the backends with a carry flag,
+`Backend::has_carry_flag`), the carry-chain row runs after the dead-compare row:
+an `add_carry`/`sub_borrow` whose carry-out register is next named by an
+instruction that reads it as its own carry-in (the same op), or by a register
+`add` of it and a real register, with only flag-preserving instructions between
+(`plans::mark::flag_preserving`: no label, terminator, call, or flag writer),
+links to that reader through the carry flag. The reader is marked `carry_flag`
+`in` and its carry-in field becomes `xzr`; when the carry register is dead after
+the reader (`plans::reglive`), the producer is marked `out` and its carry-out
+field becomes `xzr`; an `add` reader becomes `add_carry dst, xzr, x, xzr, xzr`,
+only where the flags are dead after it (`plans::flagslive`); and an `in` step
+that discards its own carry becomes `through`. No flag-liveness user or
+inserting row runs after it: `flagslive` sees a marked op as transparent.
+[[src/optimizer/opt2/carrychain.rs:form]] [[src/arch/carry_flag.rs:CarryFlag]]
+
+Last in the hook, on AArch64 at `-O1` and above (`Backend::supports_writeback_access`;
+x86-64 memory operands and RV64GC loads never update their base), the row
+"Pre/post-index addressing formation" folds an in-place address step `add_imm b, b, #k`
+/ `sub_imm b, b, #k` (`k` → `−k`) into a load through `b` within eight instructions of
+it, which then writes `b` back itself:
+
+| Order | Load offset | Becomes |
+|---|---|---|
+| load, then step | 0 | post-index, `[b], #k` |
+| load, then step | `k` | pre-index, `[b, #k]!` |
+| step, then load | 0 | pre-index, `[b, #k]!` |
+| step, then load | `−k` | post-index, `[b], #k` |
+
+The load is a plain single (`ldr_u64` … `ldr_q`, which become the `ldr_*_wb` ops) or an
+`offset`-addressed `ldp` (whose `addressing` becomes `pre`/`post`); it stays where it is
+and the step is deleted. Stores are never folded: on Apple M2 a short loop of
+post-indexed stores — the allocator's zero fill, a few-byte string copy — ran slower
+than `str` + `add`. The forward scan is tried first; the first instruction
+naming `b` in a register field decides, and a label, any branch or `ret`, a call, `svc`,
+`sub_sp`/`add_sp` or an unrecognized register spelling ends the scan. `b` is `x0`–`x28`
+but never `x15`–`x17` (the encoder's implicit scratch) or `x18` (the platform register),
+so nothing between the two writes `b` without naming it; no destination is `b`
+(UNPREDICTABLE with write-back) or `x29`/`x30`; the amount fits the form (a single's
+signed imm9 −256…255, a pair's imm7 in multiples of its width). Because the loads that
+result write their base, the row is the last statement of the hook: nothing after it
+re-selects, re-allocates or reasons about registers, and a row added to the hook goes
+before it. Copy loops are the main case — `emit_block_copy_advance`'s
+`ldr; str; add; add` becomes `ldr …, #8; str; add`.
+[[src/optimizer/opt2/writeback.rs:fold]]
+[[src/codegen/engine/mir/mir.rs:supports_writeback_access]]
 
 Once every function of a program module is assembled and its deferred
 relocation libraries are bound, the Level-1 row "Identical code folding" runs

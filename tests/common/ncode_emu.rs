@@ -790,6 +790,30 @@ impl<'a> Machine<'a> {
                     };
                     self.set_reg(field(instruction, "dst"), u64::from(less));
                 }
+                // plan-190-A: AArch64 single writeback loads. `pre` moves the base
+                // before the load, `post` after it; either way the base ends
+                // `offset` further on. `ldr_d_wb`/`ldr_q_wb` stay unmodelled like
+                // `ldr_d`/`ldr_q` (the panic below names them).
+                load if load.ends_with("_wb") && load.starts_with("ldr_u") => {
+                    let width = match load {
+                        "ldr_u8_wb" => 1,
+                        "ldr_u16_wb" => 2,
+                        "ldr_u32_wb" => 4,
+                        "ldr_u64_wb" => 8,
+                        _ => panic!("{symbol}: unknown writeback load {instruction}"),
+                    };
+                    let base = field(instruction, "base");
+                    let offset = parse_int(field(instruction, "offset"));
+                    let moved = self.reg(base).wrapping_add(offset);
+                    let address = match field(instruction, "addressing") {
+                        "pre" => moved,
+                        "post" => self.reg(base),
+                        other => panic!("{symbol}: unknown writeback addressing {other}"),
+                    };
+                    let value = self.read_uint(address, width);
+                    self.set_reg(field(instruction, "dst"), value);
+                    self.set_reg(base, moved);
+                }
                 load if load.starts_with("ldr_u") => {
                     let width = match load {
                         "ldr_u8" => 1,

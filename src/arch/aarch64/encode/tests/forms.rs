@@ -112,6 +112,40 @@ fn encodes_umulh_add_carry_and_rorv() {
     assert_eq!(encoder.text, expected);
 }
 
+/// plan-190-C: a carry-flag marker the instruction contradicts — reading the
+/// flag with a register carry-in, leaving it with a register carry-out, or an
+/// unknown spelling — is refused, never encoded as one side or the other.
+#[test]
+fn an_inconsistent_carry_flag_marker_is_refused() {
+    let carry = |op: &str, carry_out: &str, carry_in: &str, marker: &str| {
+        let (out, input) = if op == "add_carry" {
+            ("carry_out", "carry_in")
+        } else {
+            ("borrow_out", "borrow_in")
+        };
+        CodeInstruction::new(op)
+            .physical_field("dst", "x0")
+            .physical_field(out, carry_out)
+            .physical_field("lhs", "x2")
+            .physical_field("rhs", "x3")
+            .physical_field(input, carry_in)
+            .physical_field("carry_flag", marker)
+    };
+    for op in ["add_carry", "sub_borrow"] {
+        for (carry_out, carry_in, marker, says) in [
+            ("xzr", "x4", "in", "names a register"),
+            ("x1", "xzr", "out", "names a register"),
+            ("x1", "x4", "through", "names a register"),
+            ("xzr", "xzr", "sideways", "expected in, out or through"),
+        ] {
+            let err = fresh_encoder()
+                .emit_instruction(&carry(op, carry_out, carry_in, marker))
+                .unwrap_err();
+            assert!(err.contains(says), "{op} {marker}: {err}");
+        }
+    }
+}
+
 #[test]
 fn encodes_fmov_d_from_d() {
     let mut encoder = fresh_encoder();

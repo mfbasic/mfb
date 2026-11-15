@@ -153,14 +153,14 @@ pub(crate) fn convert(
 
 /// One arm's value: an integer vreg (`mov d, s`) or an immediate (`mov_imm`,
 /// kept whole so its `type` and `value` fields travel with it).
-enum Arm {
+pub(super) enum Arm {
     Register(Operand),
     Immediate(CodeInstruction),
 }
 
 impl Arm {
     /// The arm's constant, when it is an immediate.
-    fn constant(&self) -> Option<u64> {
+    pub(super) fn constant(&self) -> Option<u64> {
         match self {
             Arm::Register(_) => None,
             Arm::Immediate(instruction) => immediate_value(instruction),
@@ -186,13 +186,13 @@ struct Shape {
 }
 
 /// The function's labels: where each is, and how many fields name it.
-struct Labels {
-    at: HashMap<String, usize>,
-    references: HashMap<String, usize>,
+pub(super) struct Labels {
+    pub(super) at: HashMap<String, usize>,
+    pub(super) references: HashMap<String, usize>,
 }
 
 impl Labels {
-    fn of(instructions: &[CodeInstruction]) -> Labels {
+    pub(super) fn of(instructions: &[CodeInstruction]) -> Labels {
         let mut at = HashMap::new();
         for (index, instruction) in instructions.iter().enumerate() {
             if instruction.op == CodeOp::Label {
@@ -210,7 +210,11 @@ impl Labels {
     /// The first instruction control reaches from `index` through labels and
     /// unconditional `b`s alone, or `None` for a chain this cannot follow (a
     /// branch out of the function, a spin, or one longer than a few hops).
-    fn destination(&self, instructions: &[CodeInstruction], mut index: usize) -> Option<usize> {
+    pub(super) fn destination(
+        &self,
+        instructions: &[CodeInstruction],
+        mut index: usize,
+    ) -> Option<usize> {
         for _ in 0..8 {
             while instructions.get(index)?.op == CodeOp::Label {
                 index += 1;
@@ -325,19 +329,19 @@ fn match_shape(
 }
 
 /// What a triangle's compare block says about `d` before the select.
-struct Prior {
+pub(super) struct Prior {
     /// The nearest definition's constant, when it is a `mov_imm`.
-    constant: Option<u64>,
+    pub(super) constant: Option<u64>,
     /// That definition's index, when the block holds one.
-    def: Option<usize>,
+    pub(super) def: Option<usize>,
     /// Whether anything from just after it through the compare reads `d`.
-    read: bool,
+    pub(super) read: bool,
 }
 
 /// `d`'s state before a triangle's compare at `cmp`, walking back through the
 /// compare's block (the compare included; never below `floor`). `None` when nothing there reads or
 /// defines `d`: the select would read a register that may be undefined.
-fn prior_of(
+pub(super) fn prior_of(
     instructions: &[CodeInstruction],
     cmp: usize,
     floor: usize,
@@ -450,7 +454,10 @@ fn build(
 
 /// An arm: exactly one `mov` from an integer vreg or `mov_imm` into one, and
 /// nothing else (no floating-point register on either side).
-fn arm(instruction: &CodeInstruction, models: &(ClassModel, ClassModel)) -> Option<(Operand, Arm)> {
+pub(super) fn arm(
+    instruction: &CodeInstruction,
+    models: &(ClassModel, ClassModel),
+) -> Option<(Operand, Arm)> {
     if !matches!(instruction.op, CodeOp::Mov | CodeOp::MovImm) {
         return None;
     }
@@ -469,18 +476,18 @@ fn arm(instruction: &CodeInstruction, models: &(ClassModel, ClassModel)) -> Opti
 }
 
 /// The integer vreg id an operand names, if it names one.
-fn int_vreg(operand: &Operand, int: &ClassModel) -> Option<u32> {
+pub(super) fn int_vreg(operand: &Operand, int: &ClassModel) -> Option<u32> {
     match regalloc::analysis::classify_ref(operand, int)? {
         RegRef::VReg(id) => Some(id),
         RegRef::Phys(_) => None,
     }
 }
 
-fn same_register(a: &Operand, b: &Operand, models: &(ClassModel, ClassModel)) -> bool {
+pub(super) fn same_register(a: &Operand, b: &Operand, models: &(ClassModel, ClassModel)) -> bool {
     matches!((int_vreg(a, &models.0), int_vreg(b, &models.0)), (Some(x), Some(y)) if x == y)
 }
 
-fn fresh_id(operand: &Operand) -> Option<u32> {
+pub(super) fn fresh_id(operand: &Operand) -> Option<u32> {
     match operand {
         Operand::VReg { id, .. } => Some(*id),
         _ => regalloc::parse_vreg(&operand.rendered()),
@@ -488,7 +495,7 @@ fn fresh_id(operand: &Operand) -> Option<u32> {
 }
 
 /// The highest integer vreg id in the stream (fresh vregs are minted above it).
-fn int_vreg_ceiling(instructions: &[CodeInstruction], int: &ClassModel) -> u32 {
+pub(super) fn int_vreg_ceiling(instructions: &[CodeInstruction], int: &ClassModel) -> u32 {
     let mut ceiling = 0;
     for instruction in instructions {
         let eff = effect(instruction, int);
@@ -502,13 +509,13 @@ fn int_vreg_ceiling(instructions: &[CodeInstruction], int: &ClassModel) -> u32 {
 }
 
 /// A `mov_imm`'s 64-bit value (`true`/`false` are 1/0).
-fn immediate_value(instruction: &CodeInstruction) -> Option<u64> {
+pub(super) fn immediate_value(instruction: &CodeInstruction) -> Option<u64> {
     crate::arch::encode_operand::immediate_bits(&instruction.get("value")?)
 }
 
 /// The integer condition a flag branch takes on; `None` for the overflow and
 /// sign branches (`b.vs`/`b.vc`/`b.mi`) and anything that is not one.
-fn branch_condition(op: CodeOp) -> Option<CondCode> {
+pub(super) fn branch_condition(op: CodeOp) -> Option<CondCode> {
     Some(match op {
         CodeOp::BranchEq => CondCode::Eq,
         CodeOp::BranchNe => CondCode::Ne,

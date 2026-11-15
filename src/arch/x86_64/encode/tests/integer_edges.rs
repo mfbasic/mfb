@@ -61,8 +61,9 @@ fn zero_stores_through_a_low_base_carry_no_rex_prefix() {
 }
 
 /// `add_carry` into a low carry-out register needs no REX on the `setc`/`movzx`
-/// pair, and with a zero addend, no carry-in and `dst == lhs` it is only the carry
-/// materialization: there is nothing to add and nothing to move.
+/// pair, and with a zero addend, no carry-in and `dst == lhs` there is nothing to
+/// move — but the carry is still computed: `add dst, 0` clears CF before `setc`
+/// reads it (plan-190-C Phase 1; it was the carry the previous instruction left).
 #[test]
 fn add_carry_into_a_low_carry_out_register_has_no_rex_and_adds_nothing_for_a_zero_addend() {
     // add rbx,rdi ; setb al ; movzx rax,al
@@ -79,7 +80,7 @@ fn add_carry_into_a_low_carry_out_register_has_no_rex_and_adds_nothing_for_a_zer
         ),
         [0x48, 0x01, 0xFB, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
     );
-    // setb al ; movzx rax,al
+    // add rbx,0 ; setb al ; movzx rax,al
     assert_eq!(
         bytes(
             "add_carry",
@@ -91,12 +92,53 @@ fn add_carry_into_a_low_carry_out_register_has_no_rex_and_adds_nothing_for_a_zer
                 ("carry_in", "xzr"),
             ]
         ),
-        [0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+        [0x48, 0x83, 0xC3, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
     );
 }
 
-/// `sub_borrow` with a zero subtrahend, no borrow-in and `dst == lhs` subtracts and
-/// moves nothing: only the borrow-out (always 0 here, from `setb`) is materialized.
+/// plan-190-C Phase 1: `add_carry d, co, l, xzr, xzr` with a register carry-out
+/// is `d = l` with a carry of 0. A bare `mov d, l` writes no flag, so `setc co`
+/// read the CF of whatever instruction ran before it — a stale carry (AArch64
+/// encodes the op as `adds d, l, xzr`, C = 0). `add d, 0` after the move makes
+/// CF = 0. Oracle: the expected sequence assembled by `clang -c -target
+/// x86_64-linux-gnu` (Intel syntax) and read back with `objdump -d
+/// --x86-asm-syntax=intel`.
+///
+/// mov rcx,rbx ; add rcx,0 ; setb al ; movzx rax,al.
+#[test]
+fn add_carry_of_a_zero_addend_and_no_carry_in_computes_a_zero_carry() {
+    assert_eq!(
+        bytes(
+            "add_carry",
+            &[
+                ("dst", "rcx"),
+                ("carry_out", "rax"),
+                ("lhs", "rbx"),
+                ("rhs", "xzr"),
+                ("carry_in", "xzr"),
+            ]
+        ),
+        [0x48, 0x89, 0xD9, 0x48, 0x83, 0xC1, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+    );
+    // A discarded carry needs no flag: the move alone.
+    assert_eq!(
+        bytes(
+            "add_carry",
+            &[
+                ("dst", "rcx"),
+                ("carry_out", "xzr"),
+                ("lhs", "rbx"),
+                ("rhs", "xzr"),
+                ("carry_in", "xzr"),
+            ]
+        ),
+        [0x48, 0x89, 0xD9]
+    );
+}
+
+/// `sub_borrow` with a zero subtrahend, no borrow-in and `dst == lhs` moves
+/// nothing, and `sub dst, 0` clears CF so the materialized borrow-out is 0
+/// (plan-190-C Phase 1: `setb` alone read the previous instruction's CF).
 #[test]
 fn sub_borrow_of_a_zero_subtrahend_into_its_own_lhs_only_materializes_the_borrow() {
     assert_eq!(
@@ -110,8 +152,104 @@ fn sub_borrow_of_a_zero_subtrahend_into_its_own_lhs_only_materializes_the_borrow
                 ("borrow_in", "xzr"),
             ]
         ),
-        [0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+        // sub rbx,0 ; setb al ; movzx rax,al
+        [0x48, 0x83, 0xEB, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
     );
+}
+
+/// plan-190-C: `add_carry`/`sub_borrow` with a carry-flag marker. Reading the
+/// flag drops the `bt` (CF is the carry the previous step left); leaving the carry
+/// in the flag drops `setc`/`movzx` but still computes CF — a zero `rhs` gets its
+/// `add dst, 0`, and `sub_borrow` with `dst == rhs` keeps the `cmp; not; lea`
+/// form that leaves CF = borrow. Oracle: each expected sequence assembled by
+/// `clang -c -target x86_64-linux-gnu` (Intel syntax) and read back with
+/// `objdump -d --x86-asm-syntax=intel`.
+#[test]
+fn carry_flag_markers_drop_the_bt_and_the_setc_they_replace() {
+    let carry = |op: &str, dst, out, lhs, rhs, input, marker| {
+        let (out_field, in_field) = if op == "add_carry" {
+            ("carry_out", "carry_in")
+        } else {
+            ("borrow_out", "borrow_in")
+        };
+        bytes(
+            op,
+            &[
+                ("dst", dst),
+                (out_field, out),
+                ("lhs", lhs),
+                ("rhs", rhs),
+                (in_field, input),
+                ("carry_flag", marker),
+            ],
+        )
+    };
+    // in, dst == lhs: adc rbx,rdi ; setb al ; movzx rax,al
+    assert_eq!(
+        carry("add_carry", "rbx", "rax", "rbx", "rdi", "xzr", "in"),
+        [0x48, 0x11, 0xFB, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+    );
+    // in, dst == rhs: adc rdi,rbx (adc commutes)
+    assert_eq!(
+        carry("add_carry", "rdi", "xzr", "rbx", "rdi", "xzr", "through"),
+        [0x48, 0x11, 0xDF]
+    );
+    // in, zero rhs: mov rcx,rbx ; adc rcx,0 ; setb al ; movzx rax,al
+    assert_eq!(
+        carry("add_carry", "rcx", "rax", "rbx", "xzr", "xzr", "in"),
+        [0x48, 0x89, 0xD9, 0x48, 0x83, 0xD1, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+    );
+    // out: add rbx,rdi (no setc)
+    assert_eq!(
+        carry("add_carry", "rbx", "xzr", "rbx", "rdi", "xzr", "out"),
+        [0x48, 0x01, 0xFB]
+    );
+    // out, zero rhs, no carry-in: mov rcx,rbx ; add rcx,0 (CF = 0 for the reader)
+    assert_eq!(
+        carry("add_carry", "rcx", "xzr", "rbx", "xzr", "xzr", "out"),
+        [0x48, 0x89, 0xD9, 0x48, 0x83, 0xC1, 0x00]
+    );
+    // through: adc rbx,rdi
+    assert_eq!(
+        carry("add_carry", "rbx", "xzr", "rbx", "rdi", "xzr", "through"),
+        [0x48, 0x11, 0xFB]
+    );
+    // sub_borrow in: sbb rbx,rdi ; setb al ; movzx rax,al
+    assert_eq!(
+        carry("sub_borrow", "rbx", "rax", "rbx", "rdi", "xzr", "in"),
+        [0x48, 0x19, 0xFB, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+    );
+    // sub_borrow through: sbb rbx,rdi
+    assert_eq!(
+        carry("sub_borrow", "rbx", "xzr", "rbx", "rdi", "xzr", "through"),
+        [0x48, 0x19, 0xFB]
+    );
+    // sub_borrow out, dst == rhs: cmp rbx,rdi ; not rdi ; lea rdi,[rbx+rdi+1]
+    assert_eq!(
+        carry("sub_borrow", "rdi", "xzr", "rbx", "rdi", "xzr", "out"),
+        [0x48, 0x39, 0xFB, 0x48, 0xF7, 0xD7, 0x48, 0x8D, 0x7C, 0x3B, 0x01]
+    );
+}
+
+/// plan-190-C: a marker the instruction contradicts is refused, not encoded.
+#[test]
+fn an_inconsistent_carry_flag_marker_is_refused() {
+    let ins = CodeInstruction::new("add_carry")
+        .physical_field("dst", "rbx")
+        .physical_field("carry_out", "xzr")
+        .physical_field("lhs", "rbx")
+        .physical_field("rhs", "rdi")
+        .physical_field("carry_in", "rax")
+        .physical_field("carry_flag", "in");
+    assert!(enc_err(&ins).contains("names a register"));
+    let ins = CodeInstruction::new("sub_borrow")
+        .physical_field("dst", "rbx")
+        .physical_field("borrow_out", "rax")
+        .physical_field("lhs", "rbx")
+        .physical_field("rhs", "rdi")
+        .physical_field("borrow_in", "xzr")
+        .physical_field("carry_flag", "through");
+    assert!(enc_err(&ins).contains("names a register"));
 }
 
 /// plan-171-A: `stp`/`ldp` are AArch64-only. x86-64's `supports_pair_access` is

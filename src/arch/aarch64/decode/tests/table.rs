@@ -25,6 +25,14 @@ pub(super) fn table() -> Vec<Case> {
             ("width", width),
         ]
     };
+    let writeback = |role: &'static str, data, base, offset, addressing| {
+        vec![
+            (role, data),
+            ("base", base),
+            ("offset", offset),
+            ("addressing", addressing),
+        ]
+    };
     vec![
         ("mov", two("x0", "x1"), vec!["mov    x0, x1"]),
         ("mov", two("sp", "x9"), vec!["mov    sp, x9"]),
@@ -346,6 +354,80 @@ pub(super) fn table() -> Vec<Case> {
             ],
             vec!["cmp    xzr, x4", "sbcs   x0, x2, x3", "cset   x1, lo"],
         ),
+        // plan-190-C: the carry-flag link marker. `out` leaves the carry in C
+        // (no `cset`), `in` reads it from C (no `cmp`), `through` both.
+        (
+            "add_carry",
+            vec![
+                ("dst", "x0"),
+                ("carry_out", "xzr"),
+                ("lhs", "x2"),
+                ("rhs", "x3"),
+                ("carry_in", "xzr"),
+                ("carry_flag", "out"),
+            ],
+            vec!["adds   x0, x2, x3"],
+        ),
+        (
+            "add_carry",
+            vec![
+                ("dst", "x0"),
+                ("carry_out", "x1"),
+                ("lhs", "x2"),
+                ("rhs", "x3"),
+                ("carry_in", "xzr"),
+                ("carry_flag", "in"),
+            ],
+            vec!["adcs   x0, x2, x3", "cset   x1, hs"],
+        ),
+        (
+            "add_carry",
+            vec![
+                ("dst", "x0"),
+                ("carry_out", "xzr"),
+                ("lhs", "x2"),
+                ("rhs", "x3"),
+                ("carry_in", "xzr"),
+                ("carry_flag", "through"),
+            ],
+            vec!["adcs   x0, x2, x3"],
+        ),
+        (
+            "sub_borrow",
+            vec![
+                ("dst", "x0"),
+                ("borrow_out", "x1"),
+                ("lhs", "x2"),
+                ("rhs", "x3"),
+                ("borrow_in", "xzr"),
+                ("carry_flag", "in"),
+            ],
+            vec!["sbcs   x0, x2, x3", "cset   x1, lo"],
+        ),
+        (
+            "sub_borrow",
+            vec![
+                ("dst", "x0"),
+                ("borrow_out", "xzr"),
+                ("lhs", "x2"),
+                ("rhs", "x3"),
+                ("borrow_in", "x4"),
+                ("carry_flag", "out"),
+            ],
+            vec!["cmp    xzr, x4", "sbcs   x0, x2, x3"],
+        ),
+        (
+            "sub_borrow",
+            vec![
+                ("dst", "x0"),
+                ("borrow_out", "xzr"),
+                ("lhs", "x2"),
+                ("rhs", "x3"),
+                ("borrow_in", "xzr"),
+                ("carry_flag", "through"),
+            ],
+            vec!["sbcs   x0, x2, x3"],
+        ),
         ("rorv", three("x0", "x1", "x2"), vec!["ror    x0, x1, x2"]),
         ("rorv_w", three("x0", "x1", "x2"), vec!["ror    w0, w1, w2"]),
         ("lslv", three("x0", "x1", "x2"), vec!["lsl    x0, x1, x2"]),
@@ -572,6 +654,37 @@ pub(super) fn table() -> Vec<Case> {
             "str_q",
             store("q0", "x1", "32"),
             vec!["str    q0, [x1, #0x20]"],
+        ),
+        // plan-190-A: the single pre-/post-index loads (`opt2::writeback`).
+        (
+            "ldr_u64_wb",
+            writeback("dst", "x1", "x0", "8", "post"),
+            vec!["ldr    x1, [x0], #0x8"],
+        ),
+        (
+            "ldr_u32_wb",
+            writeback("dst", "x1", "x0", "-4", "pre"),
+            vec!["ldr    w1, [x0, #-0x4]!"],
+        ),
+        (
+            "ldr_u16_wb",
+            writeback("dst", "x1", "x0", "2", "post"),
+            vec!["ldrh   w1, [x0], #0x2"],
+        ),
+        (
+            "ldr_u8_wb",
+            writeback("dst", "x1", "x0", "1", "post"),
+            vec!["ldrb   w1, [x0], #0x1"],
+        ),
+        (
+            "ldr_d_wb",
+            writeback("dst", "d1", "x0", "-8", "pre"),
+            vec!["ldr    d1, [x0, #-0x8]!"],
+        ),
+        (
+            "ldr_q_wb",
+            writeback("dst", "q1", "x0", "16", "post"),
+            vec!["ldr    q1, [x0], #0x10"],
         ),
         // plan-171-A: the store/load pairs, X and Q, in each addressing mode.
         (
