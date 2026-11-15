@@ -7,6 +7,7 @@ use super::sizing::{
     encode_add_sub_imm, next_add_sub_chunk, MAX_ADD_SUB_CHUNKS,
 };
 use super::*;
+use crate::arch::carry_flag::CarryFlag;
 use crate::codegen::engine::types::RelocIntent;
 
 mod combined;
@@ -107,18 +108,24 @@ impl Encoder {
                 shifted_gpr(instruction, "rhs")?,
             ),
             "add_carry" => self.emit_add_carry(
-                gpr(instruction, "dst")?,
-                gpr(instruction, "carry_out")?,
-                gpr(instruction, "lhs")?,
-                gpr(instruction, "rhs")?,
-                gpr(instruction, "carry_in")?,
+                [
+                    gpr(instruction, "dst")?,
+                    gpr(instruction, "carry_out")?,
+                    gpr(instruction, "lhs")?,
+                    gpr(instruction, "rhs")?,
+                    gpr(instruction, "carry_in")?,
+                ],
+                CarryFlag::of(instruction)?,
             ),
             "sub_borrow" => self.emit_sub_borrow(
-                gpr(instruction, "dst")?,
-                gpr(instruction, "borrow_out")?,
-                gpr(instruction, "lhs")?,
-                gpr(instruction, "rhs")?,
-                gpr(instruction, "borrow_in")?,
+                [
+                    gpr(instruction, "dst")?,
+                    gpr(instruction, "borrow_out")?,
+                    gpr(instruction, "lhs")?,
+                    gpr(instruction, "rhs")?,
+                    gpr(instruction, "borrow_in")?,
+                ],
+                CarryFlag::of(instruction)?,
             ),
             "rorv" => self.emit_rorv(
                 gpr(instruction, "dst")?,

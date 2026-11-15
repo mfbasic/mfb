@@ -55,8 +55,8 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-189-B landed: `drop_dead_compares` is the last row of `finish_selected`, `Backend::has_carry_flag` exists | `ls planning/completed/plan-189-B-*` → `plan-189-B-arithmetic-flag-reuse.md`; `grep -n "drop_dead_compares\|fn has_carry_flag" src/optimizer/opt2/machine.rs src/codegen/engine/mir/mir.rs` → 2 hits | MET (2026-11-14) |
-| final-stream register liveness exists | `grep -n "pub(crate) fn analyze" src/optimizer/opt2/plans/reglive.rs` → 1 hit | MET (2026-11-14) |
+| plan-189-B landed: `drop_dead_compares` is the last row of `finish_selected`, `Backend::has_carry_flag` exists | `ls planning/completed/plan-189-B-*` → `plan-189-B-arithmetic-flag-reuse.md`; `grep -n "drop_dead_compares\|fn has_carry_flag" src/optimizer/opt2/machine.rs src/codegen/engine/mir/mir.rs` → 2 hits | MET (re-run 2026-11-14 at execution start: 1 file, 2 hits — `machine.rs:116`, `mir.rs:898`) |
+| final-stream register liveness exists | `grep -n "pub(crate) fn analyze" src/optimizer/opt2/plans/reglive.rs` → 1 hit | MET (re-run 2026-11-14: `reglive.rs:99`) |
 | the artifact gate is clean at this plan's starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` (release build of the start commit) → `0 diff(s)` | measured at start (Phase 2 first task) |
 
 Everything below is written against the world where these hold.
@@ -520,19 +520,21 @@ them; no program output changes). The new fixture of Phase 2 adds its own golden
 
 ### Phase 1 — the marker and the encoders (neutral: nothing produces a marker yet)
 
-- [ ] `src/arch/carry_flag.rs` (§4.1) + `pub(crate) mod carry_flag;` in `src/arch/mod.rs`;
+- [x] `src/arch/carry_flag.rs` (§4.1) + `pub(crate) mod carry_flag;` in `src/arch/mod.rs`;
       unit tests in the file's own `#[cfg(test)]` block (under 250 inline LOC):
       parse of each spelling, `Err` for an unknown spelling, for the field on another
       op, for `in` with a register `carry_in`, for `out` with a register `carry_out`.
-- [ ] `src/arch/aarch64/encode/emitter/scalar.rs` + `emitter/mod.rs`: §4.3 AArch64 table.
-- [ ] `src/arch/x86_64/encode/emitter/integer.rs`: §4.3 x86 rules, including the
-      zero-`rhs`/no-carry-in `add d, 0` fix.
-- [ ] Tests, AArch64: rows in `src/arch/aarch64/decode/tests/table.rs` (disassembly of
+      (`spelling`/`union` land with the row in Phase 2, their first caller.)
+- [x] `src/arch/aarch64/encode/emitter/scalar.rs` + `emitter/mod.rs`: §4.3 AArch64 table.
+- [x] `src/arch/x86_64/encode/emitter/integer.rs`: §4.3 x86 rules, including the
+      zero-`rhs`/no-carry-in `add d, 0` fix (the fix, and the same `sub d, 0` fix for
+      `sub_borrow`, landed first in its own RED→GREEN commit — Corrections 2).
+- [x] Tests, AArch64: rows in `src/arch/aarch64/decode/tests/table.rs` (disassembly of
       the encoded words) — `add_carry` `out` with no carry-in → `adds x0, x2, x3`;
       `in` with register `carry_out` → `adcs x0, x2, x3` + `cset x1, hs`; `through` →
       `adcs` alone; `sub_borrow` `in`/`out`/`through` → `sbcs` ± `cset x1, lo`, no
       `cmp xzr, …`; plus an encoder test that an inconsistent marker is an `Err`.
-- [ ] Tests, x86-64: `src/arch/x86_64/encode/tests/integer_edges.rs` — bytes for
+- [x] Tests, x86-64: `src/arch/x86_64/encode/tests/integer_edges.rs` — bytes for
       `add_carry` `in` (`d = l`, `d = r`, zero `rhs`), `out`, `through`; `sub_borrow`
       `in`, `out` with `d = r` (the `cmp; not; lea` form); the fixed degenerate
       `add_carry d, co, l, xzr, xzr` (`mov; add d, 0; setc; movzx`). Oracle: assemble
@@ -724,7 +726,33 @@ Commit: —
 
 ## Corrections
 
-(none yet)
+1. **Execution checkout.** Worked on the branch this checkout was handed
+   (`t3/plan-190-c-carry-borrow-chains`), not a `worktree-P-190` branch: the parent's
+   brief forbids creating branches, and merges the letters itself. The plan commit was
+   not on that branch (`ls planning | grep 190` → nothing), so it was cherry-picked
+   from `worktree-opts` (`ca891b0ad3`, the same tree letters A and D carry).
+2. **The stale carry had a `sub_borrow` twin, and two tests pinned both.** §2's
+   claim covers `add_carry d, co, l, xzr, xzr`; `enc_sub_borrow` had the same shape
+   (`[mov d, l;] setc bo` for a zero `rhs` with no borrow-in) and gets the same fix
+   (`sub d, 0`). Coverage commit `84df686d98` had pinned the stale bytes in
+   `integer_edges.rs` (one assertion each in
+   `add_carry_into_a_low_carry_out_register_…` and
+   `sub_borrow_of_a_zero_subtrahend_…`); those two lines were proven wrong (op
+   contract, AArch64 sibling, and execution on box 2227: old bytes →
+   `carry_out=1` after `stc`, new → `0`) and corrected in the fix commit, with a
+   new RED-then-GREEN test.
+3. **The start-commit compiler** is the plan's own snapshot `/tmp/p190-mfb` (release
+   build of `20cc72878e`, `shasum` `2f12bd4d…`, copied to `/tmp/p190c-base/mfb`), not a
+   fresh build: this checkout's sources were already edited when a base build would
+   have compiled them. Phase 2's first task (artifact gate → 0 diffs against the
+   goldens) is what vouches for it.
+4. **Phase 1 acceptance, measured.** `cargo test --release --bin mfb -- carry_flag
+   arch::aarch64::decode arch::aarch64::encode arch::x86_64::encode` → `ok. 301
+   passed; 0 failed`. Executable byte-identity: `byte-identity/{datetime,math,vector}`
+   built with `mfb build -q -target T` for `macos-aarch64`, `linux-x86_64`,
+   `windows-x86_64` by `/tmp/p190c-base/mfb` and the Phase-1 release compiler → all 12
+   build files (`cmp` of every file under each `build/`, the glibc and musl Linux
+   executables included) identical.
 
 ## Summary
 

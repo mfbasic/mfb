@@ -1,4 +1,7 @@
 pub(crate) mod aarch64;
+/// The final-stream carry-flag link marker on `add_carry`/`sub_borrow`
+/// (plan-190-C), read by the AArch64 and x86-64 encoders.
+pub(crate) mod carry_flag;
 /// Operand decoding (`field`/`immediate`/`shift`) shared by every backend
 /// encoder (bug-341-B7).
 pub(crate) mod encode_operand;
