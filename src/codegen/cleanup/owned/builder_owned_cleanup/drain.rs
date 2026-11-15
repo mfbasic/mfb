@@ -334,8 +334,8 @@ impl CodeBuilder<'_> {
     ) -> Result<(), String> {
         let skip = self.label("map_entry_free_skip");
         let entry = self.allocate_register();
-        self.emit(abi::load_u64(&entry, abi::stack_pointer(), slot));
-        self.emit(abi::compare_immediate(&entry, "0"));
+        self.emit(abi::load_u64(entry, abi::stack_pointer(), slot));
+        self.emit(abi::compare_immediate(entry, "0"));
         self.emit(abi::branch_eq(&skip));
         for (index, word_type) in [key, value].into_iter().enumerate() {
             if !self.map_entry_word_is_owned(word_type) {
@@ -343,9 +343,9 @@ impl CodeBuilder<'_> {
             }
             let word_slot = self.allocate_stack_object("map_entry_word", 8);
             let word = self.allocate_register();
-            self.emit(abi::load_u64(&word, abi::stack_pointer(), slot));
-            self.emit(abi::load_u64(&word, &word, index * 8));
-            self.emit(abi::store_u64(&word, abi::stack_pointer(), word_slot));
+            self.emit(abi::load_u64(word, abi::stack_pointer(), slot));
+            self.emit(abi::load_u64(word, word, index * 8));
+            self.emit(abi::store_u64(word, abi::stack_pointer(), word_slot));
             self.emit_owned_value_drop(&OwnedValueCleanup {
                 type_: word_type.clone(),
                 stack_offset: word_slot,

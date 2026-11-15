@@ -214,19 +214,19 @@ impl CodeBuilder<'_> {
         ));
         for (index, word_type) in [key, value].into_iter().enumerate() {
             let word = self.allocate_register();
-            self.emit(abi::load_u64(&word, abi::stack_pointer(), source_slot));
-            self.emit(abi::load_u64(&word, &word, index * 8));
+            self.emit(abi::load_u64(word, abi::stack_pointer(), source_slot));
+            self.emit(abi::load_u64(word, word, index * 8));
             let stored = if self.map_entry_word_is_owned(word_type) {
-                self.copy_value_to_current_arena(word_type, &word)?
+                self.copy_value_to_current_arena(word_type, word)?
             } else {
                 word
             };
             let entry = self.allocate_register();
-            self.emit(abi::load_u64(&entry, abi::stack_pointer(), result_slot));
-            self.emit(abi::store_u64(&stored, &entry, index * 8));
+            self.emit(abi::load_u64(entry, abi::stack_pointer(), result_slot));
+            self.emit(abi::store_u64(stored, entry, index * 8));
         }
         let result = self.allocate_register();
-        self.emit(abi::load_u64(&result, abi::stack_pointer(), result_slot));
+        self.emit(abi::load_u64(result, abi::stack_pointer(), result_slot));
         Ok(result)
     }
 
