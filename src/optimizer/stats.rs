@@ -283,6 +283,9 @@ pub(super) static FRAMES_ORDERED: AtomicU64 = AtomicU64::new(0);
 /// plan-189-E: "Code layout / block placement" (codegen): functions
 /// `order::order` placed at a new position in the program's function list.
 pub(super) static FUNCTIONS_ORDERED: AtomicU64 = AtomicU64::new(0);
+/// plan-190-A: "Pre/post-index addressing formation" (final-stream machine
+/// row): AArch64 loads `opt2::writeback::fold` gave their address step.
+pub(super) static WRITEBACK_ACCESSES: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {
     add(&CONSTANT_FOLDING, fired);
@@ -558,6 +561,10 @@ pub(crate) fn count_frames_ordered(fired: u64) {
 
 pub(crate) fn count_functions_ordered(fired: u64) {
     add(&FUNCTIONS_ORDERED, fired);
+}
+
+pub(crate) fn count_writeback_accesses(fired: u64) {
+    add(&WRITEBACK_ACCESSES, fired);
 }
 
 fn add(counter: &AtomicU64, fired: u64) {

@@ -173,6 +173,13 @@ impl CodeInstruction {
             | CodeOp::StrU16Idx
             | CodeOp::StrU8Idx
             | CodeOp::StrDIdx => &["src", "base", "idx", "scaled"],
+            // plan-190-A: the AArch64 single writeback loads (`opt2::writeback`).
+            CodeOp::LdrU64Wb
+            | CodeOp::LdrU32Wb
+            | CodeOp::LdrU16Wb
+            | CodeOp::LdrU8Wb
+            | CodeOp::LdrDWb
+            | CodeOp::LdrQWb => &["dst", "base", "offset", "addressing"],
             CodeOp::BranchEq
             | CodeOp::BranchNe
             | CodeOp::BranchGe

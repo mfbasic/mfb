@@ -319,6 +319,13 @@ impl Encoder {
                     | u32::from(gpr(instruction, "dst")?),
             ),
             // plan-171-A: the store/load pair, X or Q, all three addressing modes.
+            // plan-190-A: the single pre-/post-index loads (`opt2::writeback`).
+            "ldr_u64_wb" => self.emit_writeback(instruction, 0xf840_0000, false),
+            "ldr_u32_wb" => self.emit_writeback(instruction, 0xb840_0000, false),
+            "ldr_u16_wb" => self.emit_writeback(instruction, 0x7840_0000, false),
+            "ldr_u8_wb" => self.emit_writeback(instruction, 0x3840_0000, false),
+            "ldr_d_wb" => self.emit_writeback(instruction, 0xfc40_0000, true),
+            "ldr_q_wb" => self.emit_writeback(instruction, 0x3cc0_0000, true),
             "stp" => self.emit_pair(instruction, false),
             "ldp" => self.emit_pair(instruction, true),
             "ldr_d" => self.emit_ldr_d(

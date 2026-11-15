@@ -76,6 +76,7 @@ pub(crate) mod stranded;
 pub(crate) mod tailduped;
 pub(crate) mod threading;
 pub(crate) mod uce;
+pub(crate) mod writeback;
 
 #[cfg(test)]
 mod br_table_tests;

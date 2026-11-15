@@ -990,18 +990,57 @@ impl Drop for PortGate {
 /// plan-171-A: an `-ncode` stream with every AArch64 pair (`stp`/`ldp`) written
 /// back as the single accesses it performs — `str_u64`/`ldr_u64` (or `str_q`/
 /// `ldr_q` for a 16-byte pair), lower address first, a pre-index pair preceded
-/// and a post-index pair followed by the `sub_sp`/`add_sp` its write-back is. A
-/// test that asks which words a function reads or writes reads this, so it
-/// sees the same accesses whether or not the backend paired them.
+/// and a post-index pair followed by the base move its write-back is: `sub_sp`/
+/// `add_sp` through `sp`, the `add_imm`/`sub_imm base, base, #k` step it
+/// replaced through any other base (plan-190-A). Every plan-190-A single
+/// writeback load (`ldr_u64_wb`, …) is written back the same way, as its plain
+/// load at offset 0 with that step before (`pre`) or after (`post`) it. A test
+/// that asks which words a function reads or writes reads this, so it sees the
+/// same accesses whether or not the backend paired or folded them.
 pub fn split_pairs(instructions: &[serde_json::Value]) -> Vec<serde_json::Value> {
     let mut out = Vec::with_capacity(instructions.len());
+    let step = |base: &str, by: i64| {
+        if base == "sp" {
+            if by < 0 {
+                serde_json::json!({ "op": "sub_sp", "imm": (-by).to_string() })
+            } else {
+                serde_json::json!({ "op": "add_sp", "imm": by.to_string() })
+            }
+        } else {
+            let op = if by < 0 { "sub_imm" } else { "add_imm" };
+            serde_json::json!({ "op": op, "dst": base, "src": base, "imm": by.abs().to_string() })
+        }
+    };
     for instruction in instructions {
         let op = instruction["op"].as_str().unwrap_or("");
+        let field = |name: &str| {
+            instruction[name]
+                .as_str()
+                .expect("access field")
+                .to_string()
+        };
+        if let Some(single) = op.strip_suffix("_wb") {
+            let base = field("base");
+            let offset: i64 = field("offset").parse().expect("writeback offset");
+            let mode = field("addressing");
+            if mode == "pre" {
+                out.push(step(&base, offset));
+            }
+            out.push(serde_json::json!({
+                "op": single,
+                "dst": field("dst"),
+                "base": base,
+                "offset": "0",
+            }));
+            if mode == "post" {
+                out.push(step(&base, offset));
+            }
+            continue;
+        }
         if op != "stp" && op != "ldp" {
             out.push(instruction.clone());
             continue;
         }
-        let field = |name: &str| instruction[name].as_str().expect("pair field").to_string();
         let width: i64 = field("width").parse().expect("pair width");
         let offset: i64 = field("offset").parse().expect("pair offset");
         let mode = field("addressing");
@@ -1015,7 +1054,7 @@ pub fn split_pairs(instructions: &[serde_json::Value]) -> Vec<serde_json::Value>
         let base = field("base");
         let at = if mode == "offset" { offset } else { 0 };
         if mode == "pre" {
-            out.push(serde_json::json!({ "op": "sub_sp", "imm": (-offset).to_string() }));
+            out.push(step(&base, offset));
         }
         for (half, register) in [first, second].into_iter().enumerate() {
             out.push(serde_json::json!({
@@ -1026,7 +1065,7 @@ pub fn split_pairs(instructions: &[serde_json::Value]) -> Vec<serde_json::Value>
             }));
         }
         if mode == "post" {
-            out.push(serde_json::json!({ "op": "add_sp", "imm": offset.to_string() }));
+            out.push(step(&base, offset));
         }
     }
     out

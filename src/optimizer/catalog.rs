@@ -945,6 +945,17 @@ pub(crate) fn rows() -> &'static [Row] {
             counter: &stats::CARRY_CHAINS,
         },
         Row {
+            name: "Pre/post-index addressing formation",
+            level: 1,
+            stage: "machine",
+            summary: "On AArch64, folds the step that moves an address register \
+                      forward or back into the load next to it \
+                      (`ldr x1, [x9], #8`), when nothing between the two uses \
+                      that register. Copy loops are the main case. Stores keep \
+                      their separate step: on Apple M2 that runs faster.",
+            counter: &stats::WRITEBACK_ACCESSES,
+        },
+        Row {
             name: "Identical code folding",
             level: 1,
             stage: "codegen",

@@ -34,7 +34,7 @@ allocator's field-based liveness works unchanged across the seam: a register fie
 (an `ldr_*_idx`/`str_*_idx` index register), `gpr` (the integer source of a riscv64 `rv.vop`:
 `vmv.v.x`, `vmv.s.x`, the `.vx` forms), `lhs`, `rhs`,
 `minuend`, `base`, `register`, `addend`, `carry_in` or `borrow_in`; a pre- or post-indexed
-pair's `base` is both. [[src/codegen/engine/regalloc/analysis.rs:effect]] These names are the
+pair's, or an `ldr_*_wb` load's, `base` is both. [[src/codegen/engine/regalloc/analysis.rs:effect]] These names are the
 whole vocabulary: a backend that gives a register operand any other field name makes it invisible
 to liveness and to the optimizer rows, so the allocator refuses a stream holding a virtual
 register in any other field, naming the op and the field, before it colors anything.
@@ -249,6 +249,7 @@ carry the same fields as the shape they rename.
 | `str_u64` `str_u32` `str_u16` `str_u8` `str_d` | `src`, `base`, `offset` | store |
 | `stp` | `src`, `src2`, `base`, `offset`, `addressing`, `width` | AArch64 only: store two registers to `[base+offset]`/`+width` (`src` lower); `addressing` `offset`/`pre`/`post`, `width` 8 or 16 (plan-171-A) |
 | `ldp` | `dst`, `dst2`, `base`, `offset`, `addressing`, `width` | AArch64 only: load pair, `dst` from the lower address; never one register twice |
+| `ldr_u64_wb` `ldr_u32_wb` `ldr_u16_wb` `ldr_u8_wb` `ldr_d_wb` `ldr_q_wb` | `dst`, `base`, `offset`, `addressing` | AArch64 only, formed last on the final stream (plan-190-A): load from `base` (`post`) or `base + offset` (`pre`), then `base += offset`; `offset` −256…255; no store form |
 | `mrs_dczid` | `dst` | AArch64 only: read `DCZID_EL0` (plan-183-A) |
 | `dc_zva` | `base` | AArch64 only: zero the `dc zva` block at `base` |
 | `rep_stosb_zero` | `base`, `src` | x86-64 only: zero `src` bytes at `base`; changes no register |

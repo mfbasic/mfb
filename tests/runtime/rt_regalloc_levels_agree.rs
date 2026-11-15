@@ -65,6 +65,9 @@
 //! plan-190-D adds `tests/rt-behavior/control-flow/select-chains`: from -O2 on
 //! AArch64 and x86-64 its 3- and 4-way one-move ladders are compare-and-select
 //! chains with no branch.
+//! plan-190-A adds `tests/rt-behavior/memory/writeback-addressing`: from -O1 on
+//! AArch64 its copy loops' address steps fold into pre/post-index accesses, and
+//! every level prints the same.
 
 #![cfg(unix)]
 
@@ -989,6 +992,35 @@ fn distant_pairs_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-189-F: distant-pairs must print {DISTANT_PAIRS_OUTPUT:?} at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-190-A: strings, list inserts and record copies whose copy loops —
+/// from -O1 on AArch64 — fold their address steps into pre/post-index
+/// accesses print the same at every level.
+const WRITEBACK_ADDRESSING: &str =
+    include_str!("../rt-behavior/memory/writeback-addressing/src/main.mfb");
+/// The program's output: the base compiler's and a Python transcription's.
+const WRITEBACK_ADDRESSING_OUTPUT: &str = "78227\n938701\n765253";
+
+#[test]
+fn writeback_addressing_agrees_at_every_level() {
+    let project = common::temp_project("writeback_addressing_levels", WRITEBACK_ADDRESSING);
+    let mut results = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        results.push((level, run_at(&project, level)));
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    let wrong: Vec<String> = results
+        .iter()
+        .filter(|(_, got)| got != WRITEBACK_ADDRESSING_OUTPUT)
+        .map(|(level, got)| format!("-O{level}: {got:?}"))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "plan-190-A: writeback-addressing must print {WRITEBACK_ADDRESSING_OUTPUT:?} at every \
+         level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

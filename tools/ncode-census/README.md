@@ -13,6 +13,7 @@ python3 -I tools/ncode-census/census.py --diff before.tsv after.tsv [--all-scope
 python3 -I tools/ncode-census/census.py --pairs DUMP...          # the plan-171-A §2.2 table
 python3 -I tools/ncode-census/census.py --top METRIC [N] DUMP... # the N functions highest in METRIC
 python3 -I tools/ncode-census/census.py [--label NAME] DUMP...   # TSV for given dumps
+python3 -I tools/ncode-census/census.py --writeback-fold IN OUT  # IN as plan-190-A's row would fold it
 ```
 
 - `ncode-census.sh` copies every corpus project into a scratch directory (never builds
@@ -25,6 +26,11 @@ python3 -I tools/ncode-census/census.py [--label NAME] DUMP...   # TSV for given
 - `--diff` prints `project metric before after delta` for every metric that moved, at the
   total scope (`*`), or per project with `--all-scopes`. The pair metrics and the
   `stp`/`ldp` op counts always print.
+- `--writeback-fold` rewrites an AArch64 dump exactly as `optimizer::opt2::writeback` (plan-190-A)
+  would: each `writeback_fold_sites` load becomes its `<op>_wb` single (`{"op", "dst", "base",
+  "offset": "<k>", "addressing": "pre"|"post"}`) or its pair with `offset`/`addressing` replaced, and
+  its step is deleted. A non-AArch64 dump is copied unchanged. Used to check that every moved AArch64
+  golden is the fold of its base.
 - `--pairs` reproduces the prototype that produced plan-171-A §2.2 exactly (whole-dump
   instruction count including labels; store pairs; load pairs whose first destination is
   neither the base nor the second destination; no offset-range filter).
@@ -77,6 +83,7 @@ function's stream (a label is an instruction, so nothing adjacent spans a label)
 | `combine_offset_fold` … `combine_select_increment_negate` | AArch64 only: the plan-171-G combine row's shapes (`planning/completed/plan-171-G-*` §4.2), each with its temporary dead by a straight-line scan (a call, `ret`, label or branch counts as a read): `combine_offset_fold` `add_imm`/`sub_imm t; ldr/str [t, #o]` with the folded offset in the scaled `imm12` window; `combine_register_offset` `add t, b, i; ldr/str [t, #0]`; `combine_register_offset_scaled` the same after `lsl u, i, #log2(size)`; `combine_shifted_operand` `lsl/lsr/asr_imm t; add/sub d, a, t`; `combine_multiply_add` `mul t; add/sub d, …, t`; `combine_bitfield_extract` `lsr/asr_imm t; and_imm d, t, #(2^w−1)`; `combine_bitfield_shift_pair` `lsl_imm t; lsr/asr_imm d, t`; `combine_increment_triangle`/`combine_negate_triangle` `b.cc L; add_imm d, d, #1` / `sub d, xzr, d; L:` with `L` referenced once; `combine_set_add` `cset t; add d, x, t`; `combine_select_increment_negate` `csel` choosing between `x` and an earlier `x+1`/`−x` |
 | `bitfield_insert_shape` | AArch64 only (plan-189-D): an `orr`/`add`/`eor` (or `add_shift …, lsl`) of `and_imm h, D, #~F` and a value with no bit outside the field `F` — `lsl_imm` (`F` runs to bit 63), `and_imm`+`lsl_imm`, `ubfiz`, `lsr_imm`, `lsr_imm`+`and_imm`, a low-mask `and_imm`, `ubfx` — each the last write of its register within 16 instructions of the block. Shape only (no deadness): the bound on what `opt2::bitinsert` forms as `bfi`/`bfxil` (`op:bfi`, `op:bfxil`) |
 | `carry_flag:in`, `carry_flag:out`, `carry_flag:through` | plan-190-C: an `add_carry`/`sub_borrow` with that `carry_flag` marker — `in` reads its carry-in from the processor's carry flag, `out` leaves its carry-out there, `through` both (`optimizer::opt2::carrychain`, `-O1`+, AArch64 and x86-64) |
+| `writeback_fold_sites` | AArch64 only (plan-190-A): loads the pre/post-index row folds its address step into, by the row's own rule — a plain single `[b, #o]` load with exactly its `dst`/`base`/`offset` fields, or an `offset`-addressed `ldp` (never a store: Correction 4), `b` in `x0`–`x28` minus `x15`–`x18`, no data register `b`/`x29`/`x30`; the first instruction within 8 after it (else before it) that names `b` in a register field, stopping at a label, branch, call, `svc`, `ret`, `sub_sp`/`add_sp` or an unknown register spelling, must be an in-place `add_imm`/`sub_imm b, b, #k` (fields `dst`/`src`/`imm` only, `k ≠ 0`); forward `o = 0` → post, `o = k` → pre; backward `o = 0` → pre, `o = −k` → post; `k` in the form's range (single −256…255, pair a multiple of the width in −64…63 widths); greedy left to right, each access and step used once |
 | `rsp_disp_le127`, `rsp_disp_128_255`, `rsp_disp_256_1023`, `rsp_disp_gt1023` | x86-64 only (plan-171-J): `rsp`-based loads/stores by displacement |
 | `x86_alu3_mov`, `x86_alu3_mov:<op>` | x86-64 only: `add`/`sub`/`and`/`orr`/`eor` whose `dst` is neither input (no `xzr`) — the extra `mov` before plan-171-J, a `lea` for `add` after |
 | `x86_load_fold`, `x86_load_fold:<op>` | x86-64 only: plan-171-J's R7, `ldr_u64 t, [b, #o]` then `add`/`sub`/`and`/`orr`/`eor`/`mul` reading `t` once (`sub`: as `rhs`), `o` in 0…`i32::MAX`, `dst` not the base unless also the other operand, `t` dead after |

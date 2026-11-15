@@ -219,6 +219,76 @@ impl Encoder {
         self.emit_word(word)
     }
 
+    /// plan-190-A: a single-register pre-/post-index load (`ldr_*_wb`), the
+    /// load/store register (immediate pre-/post-indexed) class
+    /// `size(2) 111 V 00 opc(2) 0 imm9 mode(2) Rn Rt`: `base_word` carries
+    /// size, `V` and `opc`, `mode` is 01 post-index (load at `base`, then
+    /// `base += offset`) and 11 pre-index (`base += offset`, then the load),
+    /// `imm9` the signed unscaled offset −256…255. One word, never a scratch:
+    /// the producer (`opt2::writeback`) checks the range, so an error here is a
+    /// compiler bug. Refused: a base of `xzr`/`wzr`, an `sp`-spelled integer
+    /// destination (31 is XZR there), and an integer destination that is the
+    /// base (UNPREDICTABLE with write-back).
+    pub(super) fn emit_writeback(
+        &mut self,
+        instruction: &CodeInstruction,
+        base_word: u32,
+        float_data: bool,
+    ) -> Result<(), String> {
+        let mnemonic = instruction.op.mnemonic();
+        let base = field(instruction, "base")?;
+        if matches!(base.as_ref(), "xzr" | "wzr") {
+            return Err(format!(
+                "AArch64 {mnemonic} base cannot be the zero register"
+            ));
+        }
+        let rn = gpr_spelled(instruction, "base", &base)?;
+        let data_field = "dst";
+        let rt = if float_data {
+            fpr(instruction, data_field)?
+        } else {
+            let spelled = field(instruction, data_field)?;
+            if is_stack_pointer(&spelled) {
+                return Err(format!(
+                    "AArch64 {mnemonic} {data_field} cannot be '{spelled}': register 31 \
+                     encodes XZR there"
+                ));
+            }
+            let rt = gpr_spelled(instruction, data_field, &spelled)?;
+            if rt == rn && rn != 31 {
+                return Err(format!(
+                    "AArch64 {mnemonic} write-back through '{base}' cannot also name it as data"
+                ));
+            }
+            rt
+        };
+        let offset_text = field(instruction, "offset")?;
+        let offset = offset_text
+            .parse::<i64>()
+            .map_err(|_| format!("invalid AArch64 {mnemonic} offset '{offset_text}'"))?;
+        if !(-256..=255).contains(&offset) {
+            return Err(format!(
+                "AArch64 {mnemonic} offset {offset} exceeds the imm9 range -256..=255"
+            ));
+        }
+        let mode: u32 = match field(instruction, "addressing")?.as_ref() {
+            "post" => 0b01,
+            "pre" => 0b11,
+            other => {
+                return Err(format!(
+                    "AArch64 {mnemonic} addressing '{other}' is not pre or post"
+                ))
+            }
+        };
+        self.emit_word(
+            base_word
+                | (((offset as u32) & 0x1ff) << 12)
+                | (mode << 10)
+                | (u32::from(rn) << 5)
+                | u32::from(rt),
+        )
+    }
+
     pub(super) fn emit_label_branch(&mut self, kind: &str, target: String) -> Result<(), String> {
         let offset = self.text.len();
         self.emit_word(0)?;

@@ -436,10 +436,16 @@ impl Encoder {
             // plan-189-D: the AArch64 bit-field inserts (`opt2::bitinsert`).
             | "bfi" | "bfxil"
             // plan-171-J: and the x86-64 memory-operand forms.
-            | "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem" => Err(format!(
-                "{} is an AArch64 or x86-64 form; the combine row never produces it here",
-                instruction.op.mnemonic()
-            )),
+            | "add_mem" | "sub_mem" | "and_mem" | "orr_mem" | "eor_mem" | "mul_mem"
+            // plan-190-A: and the AArch64 writeback loads, produced only for a
+            // backend that `supports_writeback_access` (riscv64 answers `false`:
+            // RV64GC loads never update their base).
+            | "ldr_u64_wb" | "ldr_u32_wb" | "ldr_u16_wb" | "ldr_u8_wb" | "ldr_d_wb" | "ldr_q_wb" => {
+                Err(format!(
+                    "{} is an AArch64 or x86-64 form that no riscv64 producer emits",
+                    instruction.op.mnemonic()
+                ))
+            }
             other => Err(format!(
                 "rv64 encoder does not yet support instruction '{other}' (deferred to a later phase)"
             )),

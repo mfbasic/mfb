@@ -12,6 +12,7 @@ Modes:
   census.py --top METRIC [N] DUMP...          the N functions highest in METRIC
   census.py --diff BEFORE.tsv AFTER.tsv [--all-scopes]
                                               per-metric before/after/delta
+  census.py --writeback-fold IN OUT           IN rewritten by the plan-190-A fold
 
 Python 3, stdlib only. See README.md for the metric definitions.
 """
@@ -1006,6 +1007,169 @@ def select_ladders(instructions, counts):
         i += 1
 
 
+# plan-190-A: the pre/post-index (writeback) fold of `optimizer::opt2::writeback`,
+# exactly: the same candidates, barriers, window and greedy order, so a moved
+# AArch64 golden can be checked as the fold of its base dump.
+# Loads only: a post-indexed store loop measured slower on Apple M2 (plan-190-A
+# Correction 4), so the row never folds a store or a store pair.
+WB_SINGLE = {
+    "ldr_u64": "dst", "ldr_u32": "dst", "ldr_u16": "dst", "ldr_u8": "dst",
+    "ldr_d": "dst", "ldr_q": "dst",
+}
+WB_PAIR = {"ldp": ("dst", "dst2")}
+WB_WINDOW = 8
+# `regalloc::analysis` DEF_FIELDS + USE_FIELDS: the fields `reglive::field_masks` reads.
+WB_REGISTER_FIELDS = ("dst", "dst2", "carry_out", "borrow_out", "scratch", "src", "idx",
+                      "gpr", "src2", "lhs", "rhs", "minuend", "base", "register", "addend",
+                      "carry_in", "borrow_in")
+WB_BARRIER_OPS = {"label", "b", "bl", "blr", "svc", "ret", "branch_self", "br_table", "cbz",
+                  "cbnz", "tbz", "tbnz", "sub_sp", "add_sp"}
+WB_FRAME_REGISTERS = {"x29", "x30", "fp", "lr"}
+
+
+def wb_known_spelling(name):
+    """`reglive::names_unknown_register`'s complement on an AArch64 stream."""
+    if name in ("sp", "raw_sp", "rsp", "xzr", "wzr", "x31", "lr"):
+        return True
+    for prefix, top in (("x", 30), ("d", 31), ("v", 31)):
+        if name.startswith(prefix) and name[1:].isdigit() and int(name[1:]) <= top:
+            return True
+    return name.startswith(("%fscratch", "%vscratch"))
+
+
+def wb_register_fields(ins):
+    return [(name, value) for name, value in ins.items()
+            if name in WB_REGISTER_FIELDS and not (ins["op"] == "cmp_imm" and name == "rhs")]
+
+
+def wb_barrier(ins):
+    op = ins.get("op", "")
+    if op in WB_BARRIER_OPS or op.startswith(("b.", "x86.j")):
+        return True
+    return any(not wb_known_spelling(str(value)) for _, value in wb_register_fields(ins))
+
+
+def wb_names(ins, base):
+    return any(value == base or (base == "x30" and value == "lr")
+               for _, value in wb_register_fields(ins))
+
+
+def wb_legal_base(name):
+    if not (name.startswith("x") and name[1:].isdigit()):
+        return False
+    n = int(name[1:])
+    return n <= 28 and not 15 <= n <= 18
+
+
+def wb_access(ins):
+    """(base, offset, pair width or None) of a candidate access, else None."""
+    op = ins.get("op")
+    if op in WB_SINGLE:
+        data = WB_SINGLE[op]
+        if set(ins) != {"op", data, "base", "offset"}:
+            return None
+        datas, width = [ins[data]], None
+    elif op in WB_PAIR:
+        a, b = WB_PAIR[op]
+        if set(ins) != {"op", a, b, "base", "offset", "addressing", "width"}:
+            return None
+        if ins["addressing"] != "offset":
+            return None
+        datas, width = [ins[a], ins[b]], numeric(ins["width"])
+        if width not in (8, 16):
+            return None
+    else:
+        return None
+    base, offset = ins["base"], numeric(ins["offset"])
+    if offset is None or not wb_legal_base(base):
+        return None
+    if any(d == base or d in WB_FRAME_REGISTERS for d in datas):
+        return None
+    return base, offset, width
+
+
+def wb_step(ins, base):
+    """k of an in-place `add_imm b, b, #k` (`-k` for `sub_imm`), else None."""
+    if ins.get("op") not in ("add_imm", "sub_imm") or set(ins) != {"op", "dst", "src", "imm"}:
+        return None
+    if ins["dst"] != base or ins["src"] != base:
+        return None
+    k = numeric(ins["imm"])
+    if not k:
+        return None
+    return k if ins["op"] == "add_imm" else -k
+
+
+def wb_in_range(width, k):
+    if width is None:
+        return -256 <= k <= 255
+    return k % width == 0 and -64 * width <= k <= 63 * width
+
+
+def writeback_folds(instructions):
+    """{access index: (step index, mode, k)}, the row's decisions on one stream."""
+    used, folds, n = set(), {}, len(instructions)
+    for i, ins in enumerate(instructions):
+        if i in used:
+            continue
+        access = wb_access(ins)
+        if access is None:
+            continue
+        base, offset, width = access
+        chosen = None
+        for direction, span in ((1, range(i + 1, min(n, i + 1 + WB_WINDOW))),
+                                (-1, range(i - 1, max(-1, i - 1 - WB_WINDOW), -1))):
+            for j in span:
+                other = instructions[j]
+                if wb_barrier(other):
+                    break
+                if not wb_names(other, base):
+                    continue
+                k = wb_step(other, base)
+                if k is not None and j not in used:
+                    if offset == 0:
+                        chosen = (j, "post" if direction == 1 else "pre", k)
+                    elif direction == 1 and offset == k:
+                        chosen = (j, "pre", k)
+                    elif direction == -1 and offset == -k:
+                        chosen = (j, "post", k)
+                break
+            if chosen is not None:
+                break
+        if chosen is None or not wb_in_range(width, chosen[2]):
+            continue
+        used.update((i, chosen[0]))
+        folds[i] = chosen
+    return folds
+
+
+def writeback_rewrite(ins, mode, k):
+    if ins["op"] in WB_PAIR:
+        out = dict(ins)
+        out["offset"], out["addressing"] = str(k), mode
+        return out
+    data = WB_SINGLE[ins["op"]]
+    return {"op": ins["op"] + "_wb", data: ins[data], "base": ins["base"],
+            "offset": str(k), "addressing": mode}
+
+
+def writeback_fold(source, target):
+    """`--writeback-fold`: rewrite a base AArch64 dump as the row would."""
+    with open(source, encoding="utf-8") as handle:
+        plan = json.load(handle)
+    if plan.get("arch") == "aarch64":
+        for function in plan.get("functions", []):
+            body = function.get("instructions", [])
+            folds = writeback_folds(body)
+            steps = {j for j, _, _ in folds.values()}
+            function["instructions"] = [
+                writeback_rewrite(ins, *folds[i][1:]) if i in folds else ins
+                for i, ins in enumerate(body) if i not in steps]
+    with open(target, "w", encoding="utf-8") as handle:
+        json.dump(plan, handle, indent=2)
+        handle.write("\n")
+
+
 def census_function(instructions, arch=None, symbol=""):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts;
@@ -1160,6 +1324,7 @@ def census_function(instructions, arch=None, symbol=""):
     if arch == "aarch64":
         combine_candidates(instructions, counts)
         bitfield_insert_shapes(instructions, counts)
+        counts["writeback_fold_sites"] += len(writeback_folds(instructions))
     if arch == "x86_64":
         x86_candidates(instructions, counts)
     exit_tails(instructions, counts, 3 if arch == "x86_64" else 2)
@@ -1292,6 +1457,9 @@ def main(argv):
         if rest and rest[0].isdigit():
             limit, rest = int(rest[0]), rest[1:]
         top(metric, limit, rest)
+        return 0
+    if argv[0] == "--writeback-fold":
+        writeback_fold(argv[1], argv[2])
         return 0
     if argv[0] == "--diff":
         diff(argv[1], argv[2], "--all-scopes" in argv[3:])
