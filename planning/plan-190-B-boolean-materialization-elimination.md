@@ -57,9 +57,9 @@ References:
 
 | Must be true | Command | Status |
 |---|---|---|
-| plan-171-D landed (`set_cc` fused ops; emit-time `cmp; cset` fusion) | `ls planning/completed/plan-171-D-*` → 1 file; `grep -c "fn fusable_comparison_tail" src/codegen/engine/control/builder_control/loops.rs` → 1 | MET (2026-11-14) |
-| plan-188-C landed (`layout::invert_fallthroughs` at Level 1) | `ls planning/completed/plan-188-C-*` → 1 file | MET (2026-11-14) |
-| The artifact gate is clean at the starting commit (so every diff later is this plan's) | `bash scripts/artifact-gate.sh <base release mfb> all` in a detached worktree of the starting commit → `0 diff(s)` | NOT RUN (run it first; it is the Phase 3 baseline) |
+| plan-171-D landed (`set_cc` fused ops; emit-time `cmp; cset` fusion) | `ls planning/completed/plan-171-D-*` → 1 file; `grep -c "fn fusable_comparison_tail" src/codegen/engine/control/builder_control/loops.rs` → 1 | MET (2026-11-14, re-run: 1 file, 1) |
+| plan-188-C landed (`layout::invert_fallthroughs` at Level 1) | `ls planning/completed/plan-188-C-*` → 1 file | MET (2026-11-14, re-run: 1 file) |
+| The artifact gate is clean at the starting commit (so every diff later is this plan's) | `bash scripts/artifact-gate.sh <base release mfb> all` in a detached worktree of the starting commit → `0 diff(s)` | MET (2026-11-14: `/tmp/p190b-base` at `20cc72878e`, `/tmp/p190-mfb` → `artifact-gate [all]: 1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`) |
 
 Everything below is written against the world where these hold.
 
@@ -411,26 +411,30 @@ arm `b else`.
 
 Lands alone: a measuring instrument only.
 
-- [ ] `tools/ncode-census/census.py`: metrics `bool_join` (full joins) and
+- [x] `tools/ncode-census/census.py`: metrics `bool_join` (full joins) and
       `bool_join_partial_preds` (threadable predecessors of partial joins), ported from
       `/tmp/p190b/boolmat.py`'s join classifier (block liveness, const/set/other
       predecessors as §2.1 defines), counted over compiled functions
       (`_mfb_fn_*`/`_mfb_ifn_*`) only; `tools/ncode-census/README.md` metric rows.
+      Check run: `python3 -I tools/ncode-census/census.py $(find /tmp/p190b/ma/projects
+      -name '*.ncode' | sort) > /tmp/p190b/ma.phase1.tsv; awk …` → `bool_join 9425`,
+      `bool_join_partial_preds 2879` (= `compiled:join`, `compiled:join_partial_threadable_preds`
+      of `/tmp/p190b/ma.boolmat2.txt`).
 
 Acceptance: the metric reproduces §2.1 on macos-aarch64.
   Check: `python3 -I tools/ncode-census/census.py $(find /tmp/p190b/ma/projects -name '*.ncode' | sort) | awk -F'\t' '$1=="*" && ($3=="bool_join"||$3=="bool_join_partial_preds")'`
   → `bool_join 9425`, `bool_join_partial_preds 2879` (estimate 15 min, a guess: the
   probe took that long on the 57 dumps; nothing smaller covers the whole corpus the
   numbers are quoted on).
-Commit: —
+Commit: 427f58a291
 
 ### Phase 2 — the row, unit tests, catalog
 
-- [ ] `src/optimizer/opt2/boolbranch.rs` (§4.1–4.4) and `src/optimizer/opt2/mod.rs`
+- [x] `src/optimizer/opt2/boolbranch.rs` (§4.1–4.4) and `src/optimizer/opt2/mod.rs`
       `pub(crate) mod boolbranch;`.
-- [ ] Hook in `builder_registers.rs:run_register_allocation` (§4.5); `stats.rs` counter;
+- [x] Hook in `builder_registers.rs:run_register_allocation` (§4.5); `stats.rs` counter;
       `catalog.rs` row.
-- [ ] `src/optimizer/opt2/boolbranch/tests.rs` (test-only file, ≤ 1000 lines) over
+- [x] `src/optimizer/opt2/boolbranch/tests.rs` (test-only file, ≤ 1000 lines) over
       hand-built pre-selection streams: the `AND` join (const + set) ends with no
       `cset`/Boolean `mov_imm` and `cmp; b.ge else`; an `OR` chain of three terms resolves
       every edge past both intermediate blocks (no `label; b` trampoline left); a
@@ -441,15 +445,18 @@ Commit: —
       readers, `v` with two readers, a predecessor ending in a conditional branch, a set
       arm with another instruction after the `cset`, a `D` with an extra instruction, a
       `t` that is not a virtual register, `X` equal to `D`'s label; `-O0`
-      (`with_opt_level(OptLevel(0), …)`) leaves the stream unchanged.
+      (`with_opt_level(OptLevel(0), …)`) leaves the stream unchanged. Added (Corrections
+      1, 2): a kept predecessor that inherits the value declines the join; labels before
+      the test block belong to it; a labeled fall-through reuses its label.
 
 Acceptance: `cargo test --release --bin mfb -- boolbranch catalog` → all pass, 0 failed
 (estimate 10 min with the release build, a guess).
-Commit: —
+Result: `test result: ok. 26 passed; 0 failed` (18 `boolbranch`, the rest `catalog`).
+Commit: 536dfcbac4 (row), 3a2b37692a (copy runs and rounds, Correction 5), 69a96c0518 (rustfmt)
 
 ### Phase 3 — fixture, form test, level agreement, goldens (largest blast radius)
 
-- [ ] rt fixture `tests/rt-behavior/control-flow/boolean-branch-threading` (valid; the row
+- [x] rt fixture `tests/rt-behavior/control-flow/boolean-branch-threading` (valid; the row
       has no user surface, so no invalid twin — plan-171-G/189-D precedent): `AND`, `OR`,
       `NOT`, three-term and mixed chains in `IF`, `WHILE`, `DO … UNTIL` and `ELSEIF`
       conditions; right operands that are calls printing a marker (short-circuit order
@@ -460,16 +467,22 @@ Commit: —
       from a function and stored in a list (not threaded). It defines `andChain(a, b, c)`
       (`IF a < b AND b < c`), `keyCheck(m, k)` (`IF collections::hasKey(m, k)`) and
       `floatLess(x, y)` (`IF x < y` on Float), the three functions the form test reads. Golden generated with the
-      **base** compiler at `-O1`.
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`:
+      **base** compiler at `-O1` (`scripts/sync-goldens.sh /tmp/p190-mfb boolean-branch-threading`
+      → `synced 3 golden file(s)`; the five `.ncodesum` by `/tmp/p190-mfb build -q -ncode -target <t>`
+      + `shasum -a 256`; every printed line checked by hand against the source). NaN operands
+      are not covered: a NaN needs a trapping `0.0 / 0.0`.
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`:
       `boolean_branch_threading_agrees_at_every_level` — `-O0` equals the golden's run
-      output (`golden_run_output`), `-O1`..`-O3` equal `-O0`.
-- [ ] `tests/runtime/rt_codegen_forms/boolean_branches.rs` + its `#[path]` module line and
+      output (`golden_run_output`), `-O1`..`-O3` equal `-O0`. `cargo test --release --test
+      rt_regalloc_levels_agree boolean_branch_threading` → `1 passed; 0 failed`.
+- [x] `tests/runtime/rt_codegen_forms/boolean_branches.rs` + its `#[path]` module line and
       a one-line doc entry in `rt_codegen_forms.rs`: for macos-aarch64, linux-aarch64,
       linux-x86_64, windows-x86_64 and linux-riscv64, in the fixture's `andChain`,
       `keyCheck` and `floatLess` functions: at `-O1` no `cset`, no `rv.slt`/`rv.sltu`,
-      and no `mov_imm` with `type` `Boolean`; at `-O0` each function has them.
-- [ ] Classify before regenerating (`.ai/testing-gates.md`): the base gate (Prerequisite
+      and no `mov_imm` with `type` `Boolean`; at `-O0` each function has them. `cargo test
+      --release --test rt_codegen_forms boolean_branches` → `1 passed; 0 failed`
+      (`rt_codegen_forms.rs` 999 code lines, `grep -cvE '^\s*(//.*)?$'`).
+- [x] Classify before regenerating (`.ai/testing-gates.md`): the base gate (Prerequisite
       3) is `0 diff(s)`; `bash scripts/artifact-gate.sh target/release/mfb all` → the
       diffs are the 93 `.ncodesum` files of §2.1 (all five targets), plus any extra one
       root-caused by objdumping that fixture before going on; a gate-off scratch build
@@ -477,12 +490,20 @@ Commit: —
       changed (fixture, target) an op-count delta between base and new dumps shows only
       `cset`, `mov_imm`, `mov`, `cmp_imm`, `cbz`/`cbnz`, `b`, `label` (riscv64: `rv.slt`,
       `rv.sltu`, `eor`, `eor_imm`, `rv.br`) falling and `b.cc`/`rv.br` rising.
-- [ ] Regenerate only the classified fixtures (`scripts/regen-native-goldens.sh` over
-      their directories) and record the count in Corrections.
-- [ ] Census after: `ncode-census.sh target/release/mfb <target> /tmp/p190b/after-<t>.tsv`
+      Result: base gate `0 diff(s)` (Prerequisite 3); new gate `93 diff(s)`, the predicted
+      fixtures minus `byte-identity/thread` plus the new fixture (Correction 6); gate-off
+      scratch build (`/tmp/p190b-off`, `536dfcbac4` with the call removed) →
+      `artifact-gate [all]: 1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`;
+      op deltas `/tmp/p190b/opdelta.sh` (Correction 7 for the moves outside the list).
+- [x] Regenerate only the classified fixtures (`scripts/regen-native-goldens.sh` over
+      their directories) and record the count in Corrections. `regen-native-goldens.sh
+      target/release/mfb <the 19 dirs>` → 93 `.ncodesum` changed (Correction 8); gate after
+      `2596 golden(s) checked, 0 diff(s)`; `test-accept.sh` → `acceptance tests passed (1864
+      test(s) ran)`.
+- [x] Census after: `ncode-census.sh target/release/mfb <target> /tmp/p190b/after-<t>.tsv`
       for all five targets; `census.py --diff /tmp/p190b/<t>.tsv /tmp/p190b/after-<t>.tsv`;
       record instructions before → after, `op:cset`, `bool_join`,
-      `bool_join_partial_preds` per target in Corrections.
+      `bool_join_partial_preds` per target in Corrections (Correction 8).
 
 Acceptance: `cargo test --release --test rt_regalloc_levels_agree
 boolean_branch_threading` and `cargo test --release --test rt_codegen_forms
@@ -491,34 +512,35 @@ target/release/mfb all` after the regen → `0 diff(s)` (estimate 40 min, a gues
 the only check that sees every golden on every target, and the blast radius is every
 target); census after: `bool_join` 0 on every target (the residue, if any, is listed in
 Corrections with its reason).
-Commit: —
+Commit: 9d696ded09 (fixture and tests), 04ad2f33c5 (golden re-baseline)
 
 ### Phase 4 — docs
 
-- [ ] `src/docs/spec/architecture/06_native.md`: a section "### MIR Boolean branch
+- [x] `src/docs/spec/architecture/06_native.md`: a section "### MIR Boolean branch
       threading" before "### MIR flag reuse": where the row runs (pre-selection, after
       promotion and frame merging, after the `--mir` capture), the test-block and
       predecessor rules of §4.1, the rewrite of §4.2–4.4, riscv64's `rv.br` on the
       operands, and that UCE/layout/merge remove what it strands; citations
       `[[src/optimizer/opt2/boolbranch.rs:thread]]`. The `Register Allocation` paragraph's
       "Before selection, after stack slot promotion" sentence names the row.
-- [ ] `.ai/codegen-invariants.md`: "A Boolean join is threaded before selection; the row
+- [x] `.ai/codegen-invariants.md`: "A Boolean join is threaded before selection; the row
       keys on the test block's exact shape (plan-190-B)": `D` must be labels +
       `cmp_imm t, #0` + `b.eq|b.ne`, `t` single-reader, the arm's `cset`/`mov_imm` the last
       write followed only by copies; a lowering that adds an instruction to the test block
       or a second read of the result turns it off silently (correct, slower), like the
       compare-and-branch fusion.
-- [ ] `planning/optimizations.md`: the row → `| Y   | Y   | Boolean materialization
+- [x] `planning/optimizations.md`: the row → `| Y   | Y   | Boolean materialization
       elimination | 1 | Opt2 / codegen | … **LANDED (plan-190-B) …** |` with the census
       numbers; the count sentence re-counted (`awk -F'|' '/^\| [YN~]/ {gsub(/^ +| +$/,"",$3);
       if($3=="Y") y++; else if($3=="~") p++; else if($3=="D") d++; tot++} END {print y, p,
       d, tot}' planning/optimizations.md` → today `100 6 5 195`, after `101 6 5 195` plus
       whatever sibling plan-190 letters landed first) and the "re-counted" clause.
+      Measured on this branch: `101 6 5 195`.
 
 Acceptance: `cargo test --release --bin mfb -- spec catalog` → pass;
 `target/release/mfb spec architecture native | grep -c '\[\['` → 0;
 `COLUMNS=400 target/release/mfb man optimizations | grep -c "Boolean materialization elimination"` → 1
-(estimate 10 min, a guess).
+(estimate 10 min, a guess). Result: `80 passed; 0 failed`; `0`; `1`.
 Commit: —
 
 ## Validation Plan
@@ -562,7 +584,132 @@ Commit: —
 
 ## Corrections
 
-(Filled in during execution.)
+1. **§4.1 missed an unsound case: a kept predecessor that inherits `t`.** When a `D`
+   keeps an `other` predecessor, that predecessor's value of `t` may come from an earlier
+   block — possibly a threaded arm whose write is now deleted (e.g. an arm writes `t`, a
+   path through `X` loops back to `D` through a block that does not write it). The row
+   therefore threads a `D`'s arms only when every kept predecessor writes `t` in its own
+   block (`Pred::Other { writes_register }` in `boolbranch::plan`); otherwise the whole
+   `D` is left alone. Also declined: a `D` whose label is named by any non-branch field
+   (an entry the CFG does not show). Test:
+   `a_kept_predecessor_that_inherits_the_value_declines_the_join`.
+2. **`build_cfg` makes every label a leader**, so §4.1's "labels, then `cmp_imm`" block
+   is, for a run of several labels, one-label `D` plus label-only blocks that fall into
+   it. The row takes the label run directly before the test block as `D`'s head (its
+   labels are `D`'s labels, its blocks' predecessors are `D`'s). Test:
+   `labels_before_the_test_block_belong_to_it`.
+3. **Reader counting is wider than §4.1 step 1** on purpose: every field naming the
+   register that is not a definition field (plus `dst` of a `reads_destination` op) counts
+   as a read, not only `is_use_field` names — a register in some other field can then
+   never be mistaken for one the test alone reads.
+4. The planning-time base build and dumps were reused: `/tmp/p190-mfb` (tree at
+   `20cc72878e`) and `/tmp/p190b/{ma,la,lx,wx,rv}` dumps were still present.
+5. **One pass left 2,043 of 9,425 macos-aarch64 joins** (the after-census of the
+   Phase-2 row, `bool_join 2043`). Two shapes the §4.1 test-block rule could not see,
+   localized on `benchmark/language/mfb`'s `_mfb_ifn_collections_merge$Integer$Integer`
+   (`has_key_done_15`), `_mfb_ifn_json_arrayIndex` (`cmp_string_done_142`) and
+   `_mfb_ifn_json_parseUnicodeEscape` (`bool_and_done_46`):
+   - *A `NOT` between two joins* (`IF NOT hasKey(…) OR …`): the inner join's block is
+     `cmp_imm t, #0; cset v, eq; mov u, v`, a set arm of the outer join; threading
+     it leaves `cmp_imm t, #0; b.ne X` — a new test block. The row now **repeats until
+     nothing threads** (every round removes a `mov_imm` or a `cset`, so it ends), and
+     destinations also resolve through blocks that only jump (`b T`).
+   - *Copies before the test*: an inlined `RETURN a AND b` stores the value to a
+     temporary slot (promotion makes it `mov a1, t; mov a2, a1` ahead of the
+     `cmp_imm`), and a nested join (`IF n = 1 AND first = "0"`: the string compare's
+     join block is only `mov t_and, t_str`) copies its value into the outer one. The
+     test is now `cmp_imm t, #0; b.eq|b.ne` at the end of a **fall-through run of blocks
+     holding only labels and single-reader `mov` copies** into `t`; each block of the
+     run is an entry whose predecessors are classified against the register the value
+     is in there (label-only blocks — Correction 2 — are the zero-copy case).
+   After both, `benchmark/language/mfb`'s residue (`python3 -I /tmp/p190b/residue.py`
+   on its macos-aarch64 dump) went 124 → 0. Tests:
+   `a_negated_builtin_inside_an_or_threads_in_a_second_round`,
+   `copies_in_the_test_block_are_part_of_the_test`,
+   `a_join_whose_value_is_copied_into_an_outer_join_threads_through_both`,
+   `declines_a_copy_whose_source_has_a_second_reader`,
+   `a_destination_that_only_jumps_is_followed`. The Phase-2 test
+   `a_labeled_fall_through_reuses_its_label` never tested reuse (its fall-through was
+   an unlabeled `b else`, so it expected a minted label); its stream is kept, with the
+   jump-following expectation, as `a_destination_that_only_jumps_is_followed`, and the
+   reuse test now has a labeled fall-through.
+6. **§2.1's golden prediction was miscalibrated by one fixture each way.**
+   `tests/byte-identity/thread` (4 probe sites) does not move: its joins test the ABI
+   result register (`x0` — `%ret…` before selection, not a `%v`) and the constant arm is
+   followed by `adrp`/`add_pageoff` (the error-message load), so §4.1 declines both;
+   the probe neither required a virtual register nor checked a constant arm's tail.
+   The new fixture's five `.ncodesum` (generated with the base compiler) move instead:
+   93 − 5 + 5 = 93 diffs, all `.ncode` sums of the predicted fixtures.
+7. **The op-count prediction of Phase 3 was too narrow.** Besides the predicted ops
+   falling (`mov_imm` Boolean −14,697, `cset` −2,509, `cmp_imm` −3,655, `label` −10,836,
+   `mov` −4,256, `cbz` −2,846 … summed over the 93 dumps, `/tmp/p190b/opdelta.sh` base
+   vs new), two other kinds move: (a) branch polarity swaps from the layout row's
+   inversion (`x86.ja`↔`x86.jbe` ±192, `x86.jae`↔`x86.jb` ±36, `tbz`→`tbnz`, `b.mi`→`b.pl`);
+   (b) **+186 `ret` with their epilogues** (`ldr_u64` +559, `add_sp` +172, `ldp` +42,
+   Integer `mov_imm` +271): a threaded edge now lands on a `bool_fall_N`-labeled exit
+   tail that the Level-1 shared-exit row used to fold (it shares an *unlabeled* tail
+   after a conditional branch by inverting that branch to `shared_exit_N`, and does not
+   fold a labeled one). Localized on `byte-identity/resource-xfer-slots` macos-aarch64,
+   `_mfb_fn_…xfer_tls_worker.#encoding_utf8Valid`: base `cbnz x22, shared_exit_0`; new
+   `b.lt bool_fall_44 … bool_fall_44: <RETURN FALSE epilogue>`. Correct code; a code-size
+   cost the net fall dwarfs. Teaching the shared-exit row to fold a labeled tail is
+   that row's scope, not this one's.
+
+8. **Golden moves and census, measured.** Moves: 93 `.ncodesum` (`git show --stat
+   04ad2f33c5`). Census after (`ncode-census.sh /tmp/p190b/final-mfb <target>`, the
+   final compiler; before = `census.py` over the planning dumps `/tmp/p190b/<t>`):
+
+   | Target | instructions | `op:cset` | `bool_join` | `bool_join_partial_preds` |
+   |---|---|---|---|---|
+   | macos-aarch64 | 20,644,443 → 20,575,072 | 5,341 → 1,128 | 9,425 → 0 | 2,879 → 388 |
+   | linux-aarch64 | 20,617,204 → 20,547,833 | 5,317 → 1,104 | 9,425 → 0 | 2,879 → 388 |
+   | linux-x86_64 | 21,676,673 → 21,602,423 | 5,317 → 1,104 | 9,303 → 0 | 2,855 → 364 |
+   | windows-x86_64 | 22,056,204 → 21,982,597 | 5,317 → 1,104 | 9,276 → 0 | 2,853 → 362 |
+   | linux-riscv64 | 6,925,290 → 6,906,725 | (`rv.slt` 942 → 250, `rv.sltu` 1,073 → 620) | 2,437 → 0 | 1,628 → 190 |
+
+   Builds: 57/57 on the Apple and Linux AArch64/x86-64 targets, 56 on windows-x86_64
+   (`link-const-pins`), 45 on riscv64 (12 app-mode refused), as §2.1. The macos-aarch64
+   partial residue (`/tmp/p190b/partial-res.py`): 260 an Integer count-or-zero join in the
+   case-mapping lowering (`unicode_mapping_lookup_done_N`: not a Boolean; its other arm's
+   value comes from a load), 120 constant arms ending in a conditional branch
+   (`canvas_geo_clip_shape_done_N`, declined by §4.1), 4 the ABI-register tests of
+   Correction 6, 4 brogue arms whose join keeps an un-threadable predecessor.
+9. **Validation results.** `boolean-branch-threading` `-O1` `-v` build: `Boolean
+   materialization elimination: 39` (Phase-2 row; absent at `-O0`). Runtime:
+   `linux-runtime-proof.sh` 2226 linux-aarch64 glibc (all fixtures) → `973 passed, 4
+   failed, 1 not run`, the same 5 verdicts with the base compiler on that box
+   (`FILTER=libsnd`, `FILTER=func_net_ping`: no libsndfile — 7-703-0007 — and no
+   unprivileged ICMP — 7-707-0003); 2227 linux-x86_64 musl `FILTER=control-flow` 46/46,
+   `FILTER=operators` 6/6, `FILTER=collections` 102/102; 2232 linux-riscv64
+   `FILTER=boolean-branch` 1/1, `FILTER=control-flow` 46/46 — first with the Phase-2
+   compiler, then all rerun with the final one (`/tmp/p190b/final-mfb`) with identical
+   results: 2226 `973 passed, 4 failed, 1 not run` (the same five environmental
+   verdicts), 2227 46/46, 6/6, 102/102, 2232 1/1, 46/46. Windows
+   (192.168.1.206, `/tmp/p190b/winab.sh` + `winrun.sh`, final compiler): 978 runnable
+   fixtures built `--target windows-x86_64` at `-O1` by base and new; 29 (the native
+   `LINK` fixtures) build with neither; the other 949 run with output and exit code
+   identical base vs new (969 files byte-identical, 9 differing only in the per-side root
+   directory and raw thread pointers). The runner's first pass captured no exit codes
+   (PowerShell `Start-Process` without touching `.Handle`); the second did.
+   Benchmark (`benchmark/language/mfb`, base `/tmp/p190-mfb` vs final, six interleaved
+   rounds of `--run 10`, row minimums, `/tmp/p190b/abcmp.py`): geomean new/base
+   **0.9937** over 448 rows. Rows >10 % slower in all three of a set: `recurse fib`,
+   `list (Dynamic) find`, `list (State-Dynamic) find`, `thread sum` (timed functions
+   byte-identical base vs new: placement), `float nbody_rec`, `math log10` (second set
+   only), and `encoding base64`, whose only changed code is `base64Value` (132 → 114
+   instructions, strictly fewer on every path); an isolated base64 program built by each
+   compiler times the same (base 58.2 / 57.6 / 57.8 ms, new 59.7 / 56.2 / 56.6 ms), so
+   that row is placement too (host load averages 41–75 during the runs).
+10. **`bash scripts/test-fast.sh` failed its fmt step on a file this plan did not touch**
+   (`tests/runtime/rt_global_init_order_fold.rs`, unformatted at `20cc72878e`); formatted in
+   `8a9d977290`.
+
+11. **§2.3 property 7's file-size room was off by two.** `grep -cvE` counted
+   `tests/runtime/rt_codegen_forms.rs` at 999 after the new `#[path]` module, but the
+   budget's own counter put it at 1001 (`cargo test --release --test file_size_budget` →
+   `NEW test 1001 > 1000 tests/runtime/rt_codegen_forms.rs`). The plan-188-D test
+   `identical_code_folding` moved, unchanged, to `rt_codegen_forms/identical_code_folding.rs`
+   (its siblings' pattern); budget banner gone, `rt_codegen_forms` 34 passed.
 
 ## Summary
 

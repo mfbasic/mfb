@@ -59,6 +59,9 @@
 //!
 //! plan-189-G adds `tests/rt-behavior/functions/frame-object-merging`: from -O2
 //! its frame objects share slots, and every level prints the same.
+//!
+//! plan-190-B adds `tests/rt-behavior/control-flow/boolean-branch-threading`:
+//! from -O1 its Boolean joins branch straight to the test's outcome.
 
 #![cfg(unix)]
 
@@ -1055,6 +1058,39 @@ fn frame_object_merging_agrees_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-189-G: frame-object-merging must print its output at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+const BOOLEAN_BRANCHES_LOG: &str =
+    include_str!("../rt-behavior/control-flow/boolean-branch-threading/golden/build.log");
+
+/// plan-190-B: from -O1 a Boolean that meets its test through a join (the
+/// short-circuit `AND`/`OR` value, a builtin's yes/no result, a Float
+/// comparison) is never materialized on a path that knows it; the right
+/// operands that print show the evaluation order is unchanged, and every level
+/// prints what the base compiler's golden printed.
+#[test]
+fn boolean_branch_threading_agrees_at_every_level() {
+    let project = common::temp_project(
+        "boolean_branch_threading_levels",
+        include_str!("../rt-behavior/control-flow/boolean-branch-threading/src/main.mfb"),
+    );
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(BOOLEAN_BRANCHES_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-190-B: boolean-branch-threading must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

@@ -111,6 +111,9 @@ pub(super) static SLOTS_PROMOTED: AtomicU64 = AtomicU64::new(0);
 /// left without bytes of their own — sharing a slot with an object whose live
 /// range has ended, or referenced by nothing.
 pub(super) static FRAME_OBJECTS_MERGED: AtomicU64 = AtomicU64::new(0);
+/// "Boolean materialization elimination" (MIR, plan-190-B): predecessor edges
+/// of a Boolean's test block sent straight to the test's outcome.
+pub(super) static BOOLEANS_THREADED: AtomicU64 = AtomicU64::new(0);
 /// "Leaf function inlining" (Opt1): calls to one-expression scalar helpers
 /// replaced by the helper's expression.
 pub(super) static LEAF_CALLS_INLINED: AtomicU64 = AtomicU64::new(0);
@@ -419,6 +422,10 @@ pub(crate) fn count_slots_promoted(fired: u64) {
 
 pub(crate) fn count_frame_objects_merged(fired: u64) {
     add(&FRAME_OBJECTS_MERGED, fired);
+}
+
+pub(crate) fn count_booleans_threaded(fired: u64) {
+    add(&BOOLEANS_THREADED, fired);
 }
 
 pub(crate) fn count_leaf_calls_inlined(fired: u64) {
