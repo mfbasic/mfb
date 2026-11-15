@@ -57,29 +57,29 @@ impl CodeBuilder<'_> {
         };
         let done = self.label("resource_moved_record_done");
         let ptr = self.allocate_register();
-        self.emit(abi::load_u64(&ptr, abi::stack_pointer(), offset));
-        self.emit(abi::compare_immediate(&ptr, "0"));
+        self.emit(abi::load_u64(ptr, abi::stack_pointer(), offset));
+        self.emit(abi::compare_immediate(ptr, "0"));
         self.emit(abi::branch_eq(&done));
         self.emit_owner_flag_skip(cleanup.owner_flag_slot, &done);
         // bug-755: only the owner's scope frees the tombstone; a reference that
         // transferred a resource owned further out leaves it to that owner.
-        self.emit_skip_unless_owned(&abi::Reg::from(ptr.clone()), cleanup.scope_depth, &done)?;
+        self.emit_skip_unless_owned(&abi::Reg::from(ptr), cleanup.scope_depth, &done)?;
         if let Some(escaping) = self.escaping_value_slot {
             let escaping_ptr = self.allocate_register();
-            self.emit(abi::load_u64(&escaping_ptr, abi::stack_pointer(), escaping));
-            self.emit(abi::compare_registers(&ptr, &escaping_ptr));
+            self.emit(abi::load_u64(escaping_ptr, abi::stack_pointer(), escaping));
+            self.emit(abi::compare_registers(ptr, escaping_ptr));
             self.emit(abi::branch_eq(&done));
         }
         let flags = self.allocate_register();
-        self.emit(abi::load_u64(&flags, &ptr, FILE_OFFSET_CLOSED));
+        self.emit(abi::load_u64(flags, ptr, FILE_OFFSET_CLOSED));
         let moved_mask = self.allocate_register();
         self.emit(abi::move_immediate(
-            &moved_mask,
+            moved_mask,
             "Integer",
             &(1u64 << RESOURCE_MOVED_BIT).to_string(),
         ));
-        self.emit(abi::and_registers(&moved_mask, &flags, &moved_mask));
-        self.emit(abi::compare_immediate(&moved_mask, "0"));
+        self.emit(abi::and_registers(moved_mask, flags, moved_mask));
+        self.emit(abi::compare_immediate(moved_mask, "0"));
         self.emit(abi::branch_eq(&done));
         self.emit_free_moved_tombstone(offset, &cleanup.name)?;
         self.emit(abi::label(&done));
@@ -137,8 +137,8 @@ impl CodeBuilder<'_> {
             self.emit_free_resource_state_block(offset, state_type)?;
         }
         let record = self.allocate_register();
-        self.emit(abi::load_u64(&record, abi::stack_pointer(), offset));
-        self.emit(abi::move_register(abi::c_arg(0), &record));
+        self.emit(abi::load_u64(record, abi::stack_pointer(), offset));
+        self.emit(abi::move_register(abi::c_arg(0), record));
         self.emit(abi::move_immediate(
             abi::c_arg(1),
             "Integer",
