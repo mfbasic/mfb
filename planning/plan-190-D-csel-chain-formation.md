@@ -560,7 +560,7 @@ Commit: `82bcf1e5c3` (fix after the census: `9961ea52ac`, Correction 6)
 Acceptance: the docs render and cite real symbols.
   Check: `cargo test --bin mfb spec` → pass; `target/release/mfb man optimizations | grep -c 'Multi-way select'` → 1; `target/release/mfb spec architecture mir-instruction-set | grep -c '\[\['` → 0 (est. 5 min).
   Result (2026-11-14): `cargo test -j 4 --bin mfb spec` → `73 passed; 0 failed`; `man optimizations | grep -c 'Multi-way select'` → 1; `spec architecture mir-instruction-set | grep -c '\[\['` → 0 (release build of `9961ea52ac`); the optimizations count re-run → `101 6 5 195`.
-Commit: —
+Commit: `aa62fd5f56` (Corrections 9–10 and the validation results: the commit after it)
 
 ## Validation Plan
 
@@ -589,6 +589,15 @@ Commit: —
   `-O2`); `bash scripts/test-accept.sh target/release/mfb /tmp/p190d/accept` →
   passed; the two `MFB_OPT` runs above (est. 90 min together; each covers a different
   level or artifact family, so none subsumes another).
+
+### Validation results (2026-11-14, release build of `9961ea52ac`; the full suite is the parent's)
+
+- `bash scripts/artifact-gate.sh target/release/mfb all` → `1827 tests, 2078 build(s), 2596 golden(s) checked, 0 diff(s)` (base `20cc72878e`: 1826 / 2072 / 2589 / 0 — the difference is the new fixture alone).
+- `bash scripts/test-accept.sh target/release/mfb /tmp/p190d/accept` → `acceptance tests passed (1864 test(s) ran)`; `MFB_OPT=2 …/accept-O2` and `MFB_OPT=3 …/accept-O3` → `acceptance tests passed (1864 test(s) ran, 74 level-variant golden(s) skipped at -O2|-O3)`.
+- `bash scripts/test-fast.sh --test rt_codegen_forms --test rt_regalloc_levels_agree --test file_size_budget` → `test-fast: ok`.
+- `cargo test -j 6 --bin mfb` → `6764 passed; 0 failed; 5 ignored`.
+- Linux at `-O2` (`/tmp/p190d/mfb-O2` inserts `-O 2` after `build`): box 2226 aarch64 glibc, full: `bash scripts/linux-runtime-proof.sh /tmp/p190d/mfb-O2 2226 linux-aarch64 glibc` → `973 passed, 4 failed, 1 not run`; the 4 (`native/libsnd-read-samples-rt`, `native/libsnd-load-sound-rt`, `net/func_net_ping_valid`, `rt-error/net/func_net_ping_range_invalid`) fail identically with the base compiler at `-O2` (`FILTER=libsnd` / `FILTER=ping` with `/tmp/p190d/mfb-base-O2` → `0 passed, 2 failed` each). Box 2227 x86-64 musl: `FILTER=control-flow … 2227 linux-x86_64 musl` → `46 passed, 0 failed, 0 not run`.
+- Windows at `-O2` (box 206, a one-off harness, not in `scripts/`: build each `tests/rt-behavior/**control-flow**` `.run` fixture with `-O 2 -target windows-x86_64`, `scp` the `.exe`, run it through PowerShell, compare stdout and exit code with the golden `build.log`): 32 of 38 pass; the 6 others (`inline-trap-positions-rt`, the four `control-flow-resource-*-runtime`, `trap/control-flow-inline-trap-resource-rt`) open repo-relative files the harness does not ship and fail identically with `/tmp/p190-mfb`. `select-chains` itself passes.
 
 ## Decisions
 
@@ -675,6 +684,38 @@ Commit: —
    59,684 on linux-x86_64, copy propagation 29,493 / 58,986, and this row 4 / 8.
    The x86-64 build runs each compiled function's MIR seam twice; that predates
    this plan, and the per-function result is the same.
+9. *One `_mfb_rt_*` helper does pass `optimize_mir`.* §1 ("hand-written runtime
+   helpers are not seen") and §2 ("in `_mfb_rt_*` helpers, which never pass
+   through `optimize_mir`") are false for `_mfb_rt_scalar_to_string`: the
+   macos-aarch64 census's non-compiled ladders went 196 → 191, and
+   `census.py --top select_ladder` over the base and new dumps localizes all five
+   to `_mfb_rt_scalar_to_string` (5 → 0). It is a builder-emitted vreg body
+   (`codegen/string/format/to_string_helpers.rs`) that goes through
+   `builder_registers.rs`'s `lower_to_mir_owned` → `select` → `optimize_mir` like
+   a compiled function, so the row's structural proof (§4.2) covers it unchanged;
+   every `toString` of a scalar runs it, so the runtime proofs exercise it. The
+   other `_mfb_rt_*` ladders (`canvas_geoBuild`, `cell_cluster`) are untouched.
+10. *Benchmark A/B (recorded, not gated: Decisions).* `benchmark/language/mfb`
+    built at `-O2` by `/tmp/p190-mfb` (base) and the release build of
+    `9961ea52ac` (new), 3 interleaved rounds of `--run 10` each
+    (`/tmp/p190d/bench.sh`), row min-of-mins (`/tmp/p190d/benchcmp.py`): 511
+    rows, **geomean new/base 1.0013**; checksums (`.sums`) identical in all
+    three rounds. Host load average 31.7–67.4 at round starts (other sessions
+    running) — noisy. 52 rows were slower in every round; probed by `-ncode`
+    dumps of both builds: 23 of 2,177 functions differ — `test_scalar_*`,
+    `test_strbuild_clean`, `test_string_*` (and their `$own2` copies), one
+    lambda, the regex/datetime/encoding/compress inline helpers, and
+    `_mfb_rt_scalar_to_string` (each change one ladder, e.g. +3 `csel`, −3
+    `b.ge`, −3 `b`). `scalarbench/transform` (+2.4 %, 0.084 → 0.086 ms) runs a
+    changed function. The 40 `list`/`map`/`set`/`record`/`elem`/`closure`/
+    `interp` rows among the 52 (`list (Record-Fixed)/take` 2.0×, the
+    `reduce`/`chunks`/`sort` rows, …) run test functions and collection
+    helpers that are byte-identical in the two builds (none of them is among
+    the 23), so, unless a timed loop calls `toString`, their slowdown is
+    placement and host load; the rest (`serialize/csv`, `crypto/churn`,
+    `io/buf_on`, `width/mixed`, `listchurn`/`mapchurn`, `scalarbench/listchurn`)
+    may reach `_mfb_rt_scalar_to_string` through `toString` and were not
+    separated further.
 
 ## Summary
 
