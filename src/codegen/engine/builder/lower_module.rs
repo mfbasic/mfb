@@ -362,6 +362,9 @@ fn lower_module_functions(
     // bug-781: every capturing `LAMBDA`'s environment layout, as the functions that
     // create one record it.
     let mut closure_env_layouts: Vec<ClosureEnvLayout> = Vec::new();
+    // bug-1726: each function's liveness, computed once for the module and shared by
+    // its base lowering, its variants' lowerings and the variant demand.
+    let liveness = crate::codegen::engine::analysis::last_use::LivenessCache::default();
     for function in &module.functions {
         // `-vv` (`crate::trace`): the per-function codegen cost, recorded twice —
         // aggregated into the span tree (so its sub-stages nest underneath) and
@@ -389,6 +392,7 @@ fn lower_module_functions(
                     &module.project,
                     None,
                     &mut closure_env_layouts,
+                    &liveness,
                 )
             },
         )?);
@@ -413,6 +417,7 @@ fn lower_module_functions(
             functions,
             type_model,
             &callback_referenced_functions,
+            &liveness,
         );
         // Highest `(name, mask)` first: the order the variants are emitted in.
         for &(function, mask) in demand.iter().rev() {
@@ -455,6 +460,7 @@ fn lower_module_functions(
                 &module.project,
                 Some(&variant),
                 &mut closure_env_layouts,
+                &liveness,
             )?);
         }
         crate::trace::count("owned variants", demand.len() as u64);
@@ -513,6 +519,7 @@ fn lower_module_functions(
                 &module.project,
                 Some(&variant),
                 &mut closure_env_layouts,
+                &liveness,
             )?);
         }
         crate::trace::count("destination variants", demand.len() as u64);
@@ -563,10 +570,11 @@ pub(crate) fn lower_module_mir_for_platform(
 /// a caller emits is a variant this loop actually lowers; a mismatch would be an
 /// undefined symbol at link time.
 fn variant_demand<'f>(
-    module: &NirModule,
+    module: &'f NirModule,
     functions: &HashMap<String, &'f NirFunction>,
     type_model: &TypeModel,
     callback_referenced: &HashSet<String>,
+    liveness: &crate::codegen::engine::analysis::last_use::LivenessCache<'f>,
 ) -> Vec<(&'f NirFunction, u64)> {
     // A FIXPOINT over `(function, mask)`: a variant's body owns parameters the base
     // does not, so it can approve hand-overs the base cannot and ask for further
@@ -581,10 +589,11 @@ fn variant_demand<'f>(
     let empty = crate::codegen::engine::analysis::handover::ParamSet::new();
     let mut demand: std::collections::BTreeSet<(String, u64)> = Default::default();
     let mut found: Vec<(&'f NirFunction, u64)> = Vec::new();
-    let mut ask = |function: &NirFunction,
+    let mut ask = |function: &'f NirFunction,
                    owned: &crate::codegen::engine::analysis::handover::ParamSet,
                    found: &mut Vec<(&'f NirFunction, u64)>| {
         for (name, mask) in crate::codegen::engine::analysis::handover::collect_handover_args(
+            liveness,
             function,
             type_model,
             functions,

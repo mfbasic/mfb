@@ -20,6 +20,14 @@
 //! reads is live everywhere. A `MATCH` whose cases cover every variant of its scrutinee's
 //! union (or that has an unguarded `CASE ELSE`) has no fall-through edge.
 //!
+//! **One walk, kept small (bug-1726).** A pass is a function of the function and the
+//! [`Canon`] that names its reads, so [`FunctionLiveness`] walks each distinct canon once
+//! and every consumer — this analysis, the hand-over analysis for each lowering and the
+//! module's variant demand, a caller asking about its callee — reads that walk
+//! ([`LivenessCache`] holds one per function of the module). A walk keeps, for each simple
+//! statement, only the live places whose root a consumer can ask about there: the roots
+//! the statement reads, as written and as charged, and the MATCH views and aliases.
+//!
 //! **A site is `(op, place)`** where the op is a simple statement (`Bind`, `Assign`,
 //! `StoreGlobal`, `StateAssign`, `Eval`, `Return`, `Fail`, `ExitProgram`), it reads the
 //! place exactly once, and the place is not live after the op. Compound statements
@@ -81,7 +89,10 @@ use crate::codegen::engine::function::function_lowering::collect_address_taken_l
 use crate::target::shared::nir::visit::{walk_op, walk_value, NirVisitor};
 use crate::target::shared::nir::{NirFunction, NirMatchCase, NirMatchPattern, NirOp, NirValue};
 use crate::types::ParameterType;
+use live_set::{LiveSet, PlaceIndex};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// A place an op reads: a whole local, or one field of a local.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -139,7 +150,7 @@ pub(crate) fn op_key(op: &NirOp) -> usize {
 
 /// How reads are named: each local as itself, except a view or alias, which is charged to
 /// the local its reads really observe (module doc, "MATCH views").
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 struct Canon {
     /// View or alias -> the place a read through it observes.
     to: HashMap<String, Place>,
@@ -204,10 +215,6 @@ impl Canon {
         reads.visit_value(value);
         reads.out
     }
-
-    fn add(&self, live: &mut Places, value: &NirValue) {
-        live.extend(self.reads(value));
-    }
 }
 
 /// The places `value` reads, each local named as itself.
@@ -243,8 +250,9 @@ struct LoopFrame {
     kind: LoopKind,
     /// The IR name of a `FOR`/`FOR EACH` (`None` for `DO`/`WHILE`); a named exit finds it.
     name: Option<String>,
-    exit: Places,
-    continue_: Places,
+    /// Shared with the loop arm and every iteration's frame, not copied per iteration.
+    exit: Rc<LiveSet>,
+    continue_: Rc<LiveSet>,
 }
 
 #[cfg(test)]
@@ -253,19 +261,29 @@ thread_local! {
     /// pins the walk's cost in nesting depth as this count: a timing budget cannot tell
     /// polynomial from exponential reliably on a loaded host.
     static OP_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many liveness passes ([`live_after`]) each function, by name, has had on this
+    /// thread: the bug-1726 test pins that a module's lowering walks each one once.
+    static LIVENESS_WALKS: RefCell<HashMap<String, usize>> = RefCell::new(HashMap::new());
 }
 
-struct Liveness<'f> {
+struct Liveness<'f, 'a> {
+    /// The places this pass has met, numbered; every set below is over these numbers.
+    index: PlaceIndex,
     /// What any `TRAP` handler in the function reads: live after every op.
-    trap_live: Places,
+    trap_live: LiveSet,
     /// Every place read anywhere — the fail-closed answer for a jump with no target.
-    universe: Places,
+    universe: LiveSet,
     loops: Vec<LoopFrame>,
-    /// Each op's live-out, keyed by address, with the op itself.
+    /// Each simple statement's live-out, keyed by address, with the op itself — only
+    /// the places whose root a consumer can ask about there ([`Self::record`]).
     after: HashMap<usize, (&'f NirOp, Places)>,
-    canon: Canon,
+    canon: &'a Canon,
     /// The `MATCH` ops with no fall-through edge.
-    exhaustive: HashSet<usize>,
+    exhaustive: &'a HashSet<usize>,
+    /// The MATCH views and their aliases: [`ViewShape::may_borrow`] and `analyze`'s
+    /// bug-855 check ask whether one of them is live after a statement that need not
+    /// read it.
+    holders: &'a [String],
     /// Each loop's header as its last [`Self::fixed_point`] reached it, keyed by the loop
     /// op's [`op_key`] (bug-1723). An enclosing loop re-walks this loop once per
     /// iteration of its own, and each time in a context no smaller than the last (every
@@ -274,15 +292,66 @@ struct Liveness<'f> {
     /// same least fixed point, in one iteration when nothing new reaches it. Starting
     /// from the seed every time instead re-ran each nested loop's own iteration to
     /// convergence, which is exponential in the nesting depth.
-    headers: HashMap<usize, Places>,
+    headers: HashMap<usize, LiveSet>,
 }
 
-impl<'f> Liveness<'f> {
-    fn ops_in(&mut self, ops: &'f [NirOp], out: Places) -> Places {
+impl<'f> Liveness<'f, '_> {
+    /// Add every place `value` reads to `live`.
+    fn add(&mut self, live: &mut LiveSet, value: &NirValue) {
+        for place in self.canon.reads(value) {
+            live.insert(self.index.number(place));
+        }
+    }
+
+    /// Remove `name` and every field of it from `live`.
+    fn kill(&self, live: &mut LiveSet, name: &str) {
+        for &number in self.index.of_root(name) {
+            live.remove(number);
+        }
+    }
+
+    /// bug-1726: keep what is live after the simple statement `op` — but only the places
+    /// a consumer can ask about there. Every question asked of a statement's live-out
+    /// (`analyze`, `collect_handover_args`, [`RawLiveness`]) names a place the statement
+    /// itself reads, as written or as charged, or a MATCH view or alias ([`Self::holders`]);
+    /// and `kill`, `place_live` and the handlers' reads answer per root. So the live-out
+    /// restricted to those roots gives every consumer the answer the whole set gave,
+    /// without a copy of every live place at every op.
+    fn record(&mut self, op: &'f NirOp, out: &LiveSet) {
+        let values: Vec<&NirValue> = match op {
+            NirOp::Bind { value, .. }
+            | NirOp::StoreGlobal { value, .. }
+            | NirOp::Return { value } => value.iter().collect(),
+            NirOp::Assign { value, .. }
+            | NirOp::StateAssign { value, .. }
+            | NirOp::Eval { value } => vec![value],
+            NirOp::Fail { error } => vec![error],
+            NirOp::ExitProgram { code } => vec![code],
+            NirOp::ExitLoop { .. }
+            | NirOp::ContinueLoop { .. }
+            | NirOp::If { .. }
+            | NirOp::Match { .. }
+            | NirOp::While { .. }
+            | NirOp::For { .. }
+            | NirOp::DoUntil { .. }
+            | NirOp::ForEach { .. }
+            | NirOp::Trap { .. } => return,
+        };
+        let mut roots: HashSet<String> = self.holders.iter().cloned().collect();
+        for value in values {
+            for place in reads_of(value).into_iter().chain(self.canon.reads(value)) {
+                roots.insert(place.root().to_string());
+            }
+        }
+        let kept = self.index.places_of(out, roots.iter().map(String::as_str));
+        self.after.insert(op_key(op), (op, kept));
+    }
+
+    fn ops_in(&mut self, ops: &'f [NirOp], out: LiveSet) -> LiveSet {
         let mut live = out;
         for op in ops.iter().rev() {
             let mut op_out = live;
-            op_out.extend(self.trap_live.iter().cloned());
+            op_out.union_with(&self.trap_live);
             live = self.op_in(op, op_out);
         }
         live
@@ -290,100 +359,107 @@ impl<'f> Liveness<'f> {
 
     /// The live set an EXIT (`exit`) or CONTINUE reaches: the frame a named target
     /// names, else the innermost frame of the bare kind.
-    fn loop_target(&self, kind: LoopKind, target: &Option<String>, exit: bool) -> Places {
+    fn loop_target(&self, kind: LoopKind, target: &Option<String>, exit: bool) -> LiveSet {
         let frame = self.loops.iter().rev().find(|frame| match target {
             Some(name) => frame.name.as_deref() == Some(name.as_str()),
             None => frame.kind == kind,
         });
         match frame {
-            Some(frame) if exit => frame.exit.clone(),
-            Some(frame) => frame.continue_.clone(),
+            Some(frame) if exit => (*frame.exit).clone(),
+            Some(frame) => (*frame.continue_).clone(),
             None => self.universe.clone(),
         }
     }
 
     /// The loop `op`, whose back edge reaches `header`: iterate `step` to its least fixed
     /// point, starting from `seed` and the header this loop last reached ([`Self::headers`]).
+    /// `step` answers the header's next value for the one it is handed; every iteration's
+    /// frame shares `exit` and the header it is running against instead of copying them.
     fn fixed_point(
         &mut self,
         op: &NirOp,
         kind: LoopKind,
         name: Option<String>,
-        exit: &Places,
-        seed: Places,
-        mut step: impl FnMut(&mut Self, &Places) -> Places,
-    ) -> Places {
-        let mut header = seed;
+        exit: &Rc<LiveSet>,
+        seed: &LiveSet,
+        mut step: impl FnMut(&mut Self, &LiveSet) -> LiveSet,
+    ) -> LiveSet {
+        let mut start = seed.clone();
         if let Some(reached) = self.headers.get(&op_key(op)) {
-            header.extend(reached.iter().cloned());
+            start.union_with(reached);
         }
+        let mut header = Rc::new(start);
         loop {
             self.loops.push(LoopFrame {
                 kind,
                 name: name.clone(),
-                exit: exit.clone(),
-                continue_: header.clone(),
+                exit: Rc::clone(exit),
+                continue_: Rc::clone(&header),
             });
             let next = step(self, &header);
             self.loops.pop();
-            if next == header {
-                self.headers.insert(op_key(op), header.clone());
-                return header;
+            if next == *header {
+                self.headers.insert(op_key(op), next.clone());
+                return next;
             }
-            header = next;
+            header = Rc::new(next);
         }
     }
 
-    fn op_in(&mut self, op: &'f NirOp, out: Places) -> Places {
+    fn op_in(&mut self, op: &'f NirOp, out: LiveSet) -> LiveSet {
         #[cfg(test)]
         OP_VISITS.with(|visits| visits.set(visits.get() + 1));
-        self.after.insert(op_key(op), (op, out.clone()));
+        self.record(op, &out);
         match op {
             NirOp::Bind { name, value, .. } => {
                 let mut live = out;
-                kill(&mut live, name);
+                self.kill(&mut live, name);
                 if let Some(value) = value {
-                    self.canon.add(&mut live, value);
+                    self.add(&mut live, value);
                 }
                 live
             }
             NirOp::StoreGlobal { value, .. } => {
                 let mut live = out;
                 if let Some(value) = value {
-                    self.canon.add(&mut live, value);
+                    self.add(&mut live, value);
                 }
                 live
             }
             NirOp::Assign { name, value } => {
                 let mut live = out;
-                kill(&mut live, name);
-                self.canon.add(&mut live, value);
+                self.kill(&mut live, name);
+                self.add(&mut live, value);
                 live
             }
             NirOp::StateAssign { resource, value } => {
                 let mut live = out;
-                live.insert(Place::Local(resource.clone()));
-                self.canon.add(&mut live, value);
+                live.insert(self.index.number(Place::Local(resource.clone())));
+                self.add(&mut live, value);
                 live
             }
             NirOp::Return { value } => {
                 let mut live = self.trap_live.clone();
                 if let Some(value) = value {
-                    self.canon.add(&mut live, value);
+                    self.add(&mut live, value);
                 }
                 live
             }
             NirOp::ExitLoop { kind, target } => self.loop_target(*kind, target, true),
             NirOp::ContinueLoop { kind, target } => self.loop_target(*kind, target, false),
-            NirOp::ExitProgram { code } => self.canon.reads(code).into_iter().collect(),
+            NirOp::ExitProgram { code } => {
+                let mut live = LiveSet::default();
+                self.add(&mut live, code);
+                live
+            }
             NirOp::Fail { error } => {
                 let mut live = self.trap_live.clone();
-                self.canon.add(&mut live, error);
+                self.add(&mut live, error);
                 live
             }
             NirOp::Eval { value } => {
                 let mut live = out;
-                self.canon.add(&mut live, value);
+                self.add(&mut live, value);
                 live
             }
             NirOp::If {
@@ -392,34 +468,34 @@ impl<'f> Liveness<'f> {
                 else_body,
             } => {
                 let mut live = self.ops_in(then_body, out.clone());
-                live.extend(self.ops_in(else_body, out));
-                self.canon.add(&mut live, condition);
+                live.union_with(&self.ops_in(else_body, out));
+                self.add(&mut live, condition);
                 live
             }
             NirOp::Match { value, cases } => {
                 // A scrutinee no case matches falls through — unless the cases are
                 // exhaustive.
                 let mut live = if self.exhaustive.contains(&op_key(op)) {
-                    Places::new()
+                    LiveSet::default()
                 } else {
                     out.clone()
                 };
                 for case in cases {
-                    live.extend(self.ops_in(&case.body, out.clone()));
+                    live.union_with(&self.ops_in(&case.body, out.clone()));
                     match &case.pattern {
                         NirMatchPattern::Else => {}
-                        NirMatchPattern::Value(pattern) => self.canon.add(&mut live, pattern),
+                        NirMatchPattern::Value(pattern) => self.add(&mut live, pattern),
                         NirMatchPattern::OneOf(patterns) => {
                             for pattern in patterns {
-                                self.canon.add(&mut live, pattern);
+                                self.add(&mut live, pattern);
                             }
                         }
                     }
                     if let Some(guard) = &case.guard {
-                        self.canon.add(&mut live, guard);
+                        self.add(&mut live, guard);
                     }
                 }
-                self.canon.add(&mut live, value);
+                self.add(&mut live, value);
                 live
             }
             NirOp::While {
@@ -429,11 +505,11 @@ impl<'f> Liveness<'f> {
             } => {
                 // Condition first; the body falls back to it.
                 let mut seed = out.clone();
-                self.canon.add(&mut seed, condition);
-                self.fixed_point(op, *kind, None, &out, seed, |this, header| {
-                    let mut next = out.clone();
-                    this.canon.add(&mut next, condition);
-                    next.extend(this.ops_in(body, header.clone()));
+                self.add(&mut seed, condition);
+                let exit = Rc::new(out);
+                self.fixed_point(op, *kind, None, &exit, &seed, |this, header| {
+                    let mut next = this.ops_in(body, header.clone());
+                    next.union_with(&seed);
                     next
                 })
             }
@@ -442,20 +518,22 @@ impl<'f> Liveness<'f> {
                 // fixed point is over the condition's live-in; the body's live-in
                 // against it is the statement's.
                 let mut seed = out.clone();
-                self.canon.add(&mut seed, condition);
-                let check = self.fixed_point(op, LoopKind::Do, None, &out, seed, |this, check| {
-                    let mut next = out.clone();
-                    this.canon.add(&mut next, condition);
-                    next.extend(this.ops_in(body, check.clone()));
-                    next
-                });
+                self.add(&mut seed, condition);
+                let exit = Rc::new(out);
+                let check =
+                    self.fixed_point(op, LoopKind::Do, None, &exit, &seed, |this, check| {
+                        let mut next = this.ops_in(body, check.clone());
+                        next.union_with(&seed);
+                        next
+                    });
+                let check = Rc::new(check);
                 self.loops.push(LoopFrame {
                     kind: LoopKind::Do,
                     name: None,
-                    exit: out.clone(),
-                    continue_: check.clone(),
+                    exit,
+                    continue_: Rc::clone(&check),
                 });
-                let live = self.ops_in(body, check);
+                let live = self.ops_in(body, (*check).clone());
                 self.loops.pop();
                 live
             }
@@ -470,26 +548,26 @@ impl<'f> Liveness<'f> {
                 // `end` and `step` are re-read at every test and increment; the
                 // variable is read by the increment.
                 let mut seed = out.clone();
-                self.canon.add(&mut seed, end);
-                self.canon.add(&mut seed, step);
-                seed.insert(Place::Local(name.clone()));
-                let header = self.fixed_point(
+                self.add(&mut seed, end);
+                self.add(&mut seed, step);
+                seed.insert(self.index.number(Place::Local(name.clone())));
+                let exit = Rc::new(out);
+                let mut live = self.fixed_point(
                     op,
                     LoopKind::For,
                     Some(name.clone()),
-                    &out,
-                    seed.clone(),
+                    &exit,
+                    &seed,
                     |this, header| {
-                        let mut next = seed.clone();
-                        next.extend(this.ops_in(body, header.clone()));
+                        let mut next = this.ops_in(body, header.clone());
+                        next.union_with(&seed);
                         next
                     },
                 );
-                let mut live = header;
-                kill(&mut live, name);
-                self.canon.add(&mut live, start);
-                self.canon.add(&mut live, end);
-                self.canon.add(&mut live, step);
+                self.kill(&mut live, name);
+                self.add(&mut live, start);
+                self.add(&mut live, end);
+                self.add(&mut live, step);
                 live
             }
             NirOp::ForEach {
@@ -501,22 +579,22 @@ impl<'f> Liveness<'f> {
                 // The iterable is walked for the whole loop, so what it reads stays live
                 // through the body.
                 let mut seed = out.clone();
-                self.canon.add(&mut seed, iterable);
-                let header = self.fixed_point(
+                self.add(&mut seed, iterable);
+                let exit = Rc::new(out);
+                let mut live = self.fixed_point(
                     op,
                     LoopKind::For,
                     Some(name.clone()),
-                    &out,
-                    seed.clone(),
+                    &exit,
+                    &seed,
                     |this, header| {
-                        let mut next = seed.clone();
-                        next.extend(this.ops_in(body, header.clone()));
+                        let mut next = this.ops_in(body, header.clone());
+                        next.union_with(&seed);
                         next
                     },
                 );
-                let mut live = header;
-                kill(&mut live, name);
-                self.canon.add(&mut live, iterable);
+                self.kill(&mut live, name);
+                self.add(&mut live, iterable);
                 live
             }
             // Normal flow never enters a handler; what it reads is in `trap_live`.
@@ -525,48 +603,74 @@ impl<'f> Liveness<'f> {
     }
 }
 
-/// Each op's live-out (keyed by [`op_key`]) and what the `TRAP` handlers read, with
-/// reads named by `canon`.
+/// One liveness pass over a function, with reads named by one [`Canon`]: what is live
+/// after each simple statement (as [`Liveness::record`] keeps it) and what the `TRAP`
+/// handlers read.
+pub(crate) struct LiveTable<'f> {
+    /// Each simple statement's live-out, keyed by [`op_key`], with the op itself,
+    /// restricted to the roots a consumer can ask about there ([`Liveness::record`]).
+    pub(crate) after: HashMap<usize, (&'f NirOp, Places)>,
+    /// What any `TRAP` handler reads: live after every op.
+    pub(crate) trap_live: Places,
+}
+
+/// The [`LiveTable`] of `function` with reads named by `canon`.
 fn live_after<'f>(
     function: &'f NirFunction,
     canon: &Canon,
     exhaustive: &HashSet<usize>,
-) -> (HashMap<usize, (&'f NirOp, Places)>, Places) {
+    holders: &[String],
+) -> LiveTable<'f> {
+    #[cfg(test)]
+    LIVENESS_WALKS.with(|walks| {
+        *walks.borrow_mut().entry(function.name.clone()).or_default() += 1;
+    });
     // Every place read anywhere: the fail-closed live set for a jump with no target.
     struct AllReads<'c> {
         canon: &'c Canon,
-        places: Places,
+        index: PlaceIndex,
+        places: LiveSet,
     }
     impl NirVisitor for AllReads<'_> {
         fn visit_value(&mut self, value: &NirValue) {
-            self.places.extend(self.canon.reads(value));
+            for place in self.canon.reads(value) {
+                let number = self.index.number(place);
+                self.places.insert(number);
+            }
         }
     }
     let mut all = AllReads {
         canon,
-        places: Places::new(),
+        index: PlaceIndex::default(),
+        places: LiveSet::default(),
     };
     all.visit_ops(&function.body);
 
     let mut liveness = Liveness {
-        trap_live: Places::new(),
+        index: all.index,
+        trap_live: LiveSet::default(),
         universe: all.places,
         loops: Vec::new(),
         after: HashMap::new(),
-        canon: canon.clone(),
-        exhaustive: exhaustive.clone(),
+        canon,
+        exhaustive,
+        holders,
         headers: HashMap::new(),
     };
     // A handler runs to the end of the function; what it reads, it reads after any op.
-    let mut handler_live = Places::new();
+    let mut handler_live = LiveSet::default();
     collect_trap_handlers(&function.body, &mut |body| {
-        handler_live.extend(liveness.ops_in(body, Places::new()));
+        let live = liveness.ops_in(body, LiveSet::default());
+        handler_live.union_with(&live);
     });
     liveness.trap_live = handler_live;
     liveness.after.clear();
     liveness.headers.clear();
-    liveness.ops_in(&function.body, Places::new());
-    (liveness.after, liveness.trap_live)
+    liveness.ops_in(&function.body, LiveSet::default());
+    LiveTable {
+        trap_live: liveness.index.places(&liveness.trap_live),
+        after: liveness.after,
+    }
 }
 
 /// The local a simple statement rebinds: what is live after it under that name is a NEW
@@ -594,37 +698,35 @@ fn rebound(op: &NirOp) -> Option<&str> {
 
 /// What is live after each op with every local named as itself — a view or alias as its
 /// own name, not charged to its source — for the bug-855 check in [`analyze`].
-struct RawLiveness {
-    after: HashMap<usize, Places>,
-    trap_live: Places,
+struct RawLiveness<'f> {
+    table: Rc<LiveTable<'f>>,
     /// Every op that rebinds a local, with that local ([`rebound`]).
     rebinds: Vec<(usize, String)>,
 }
 
-impl RawLiveness {
-    fn of(function: &NirFunction, exhaustive: &HashSet<usize>) -> Self {
-        let (after, trap_live) = live_after(function, &Canon::default(), exhaustive);
-        let rebinds = after
+impl<'f> RawLiveness<'f> {
+    fn of(liveness: &FunctionLiveness<'f>) -> Self {
+        let table = liveness.table(&Canon::default());
+        let rebinds = table
+            .after
             .iter()
             .filter_map(|(key, (op, _))| rebound(op).map(|name| (*key, name.to_string())))
             .collect();
-        RawLiveness {
-            after: after
-                .into_iter()
-                .map(|(key, (_, out))| (key, out))
-                .collect(),
-            trap_live,
-            rebinds,
-        }
+        RawLiveness { table, rebinds }
     }
 
     /// Whether any of `names` is read after the op `key`, which rebinds `killed`.
     fn any_live_after(&self, key: usize, killed: Option<&str>, names: &[String]) -> bool {
-        let mut after = self.after.get(&key).cloned().unwrap_or_default();
+        let mut after = self
+            .table
+            .after
+            .get(&key)
+            .map(|(_, out)| out.clone())
+            .unwrap_or_default();
         if let Some(name) = killed {
             kill(&mut after, name);
         }
-        after.extend(self.trap_live.iter().cloned());
+        after.extend(self.table.trap_live.iter().cloned());
         names
             .iter()
             .any(|name| after.iter().any(|place| place.root() == name))
@@ -633,13 +735,12 @@ impl RawLiveness {
 
 /// The sites of `function` for one `owning` set of views, each with its charged place.
 fn analyze(
-    function: &NirFunction,
-    shape: &ViewShape,
-    base_excluded: &HashSet<String>,
-    exhaustive: &HashSet<usize>,
-    raw: &RawLiveness,
+    liveness: &FunctionLiveness<'_>,
+    raw: &RawLiveness<'_>,
     owning: &HashSet<String>,
 ) -> HashMap<(usize, Place), Place> {
+    let shape = &liveness.shape;
+    let base_excluded = &liveness.excluded;
     let canon = shape.canon(owning);
     // An owning view reads its aliases' reads as its own, so an alias no site may name
     // takes the view with it (a view that may not borrow owns whatever its aliases are).
@@ -665,10 +766,10 @@ fn analyze(
             .to_string();
         borrowed_into.entry(root).or_default().push(name.clone());
     }
-    let (after_ops, trap_live) = live_after(function, &canon, exhaustive);
+    let table = liveness.table(&canon);
 
     let mut sites = HashMap::new();
-    for (key, (op, out)) in &after_ops {
+    for (key, (op, out)) in &table.after {
         let killed = rebound(op);
         let values: Vec<&NirValue> = match op {
             NirOp::Bind { value, .. }
@@ -702,7 +803,7 @@ fn analyze(
         if let Some(name) = killed {
             kill(&mut after, name);
         }
-        after.extend(trap_live.iter().cloned());
+        after.extend(table.trap_live.iter().cloned());
         for (place, observed) in written.iter().zip(&charged) {
             if excluded.contains(place.root())
                 || excluded.contains(observed.root())
@@ -725,78 +826,117 @@ fn analyze(
     sites
 }
 
-/// plan-147-C: the liveness `collect_last_use_moves` computes, for an analysis that
-/// asks a DIFFERENT question of the same facts — "may this call argument be handed
-/// to the callee?" rather than "may this store move?".
-///
-/// Deliberately conservative in one place: every `MATCH` view is treated as
-/// **borrowed**, so a read through a view is charged to the view's source and keeps
-/// that source live. `collect_last_use_moves` narrows to a fixed point to find which
-/// views may own; hand-over has no need of that extra reach, and borrowing only ever
-/// adds liveness, so it can only refuse a hand-over, never license a wrong one.
-pub(crate) struct LiveOut<'f> {
-    /// Each op's live-out set, keyed by [`op_key`], with the op itself.
-    pub(crate) after: HashMap<usize, (&'f NirOp, Places)>,
-    /// What any `TRAP` handler reads: live after every op.
-    pub(crate) trap_live: Places,
+/// bug-1726: one function's liveness, computed once and shared by every consumer: the
+/// move analysis ([`collect_last_use_moves`]), the hand-over analysis
+/// (`handover::collect_handover_args`, for the base lowering, every owned variant and
+/// `lower_module`'s variant demand) and a caller's question about it as a callee
+/// (`handover::consumable_params`). Each pass names reads by one [`Canon`], and a pass
+/// is a function of the function and that canon alone, so each distinct canon is walked
+/// once ([`Self::table`]): a function with no MATCH view has a single canon, and every
+/// consumer reads the same table.
+pub(crate) struct FunctionLiveness<'f> {
+    function: &'f NirFunction,
+    shape: ViewShape,
     /// The roots no site may name (module doc, "Fail closed").
-    pub(crate) excluded: HashSet<String>,
+    excluded: HashSet<String>,
+    exhaustive: HashSet<usize>,
+    /// The MATCH views and their aliases ([`Liveness::holders`]).
+    holders: Vec<String>,
+    tables: RefCell<Vec<(Canon, Rc<LiveTable<'f>>)>>,
 }
 
-/// [`LiveOut`] for `function`.
-pub(crate) fn live_out_of<'f>(function: &'f NirFunction, model: &TypeModel) -> LiveOut<'f> {
-    let shape = ViewShape::of(function);
-    let excluded = excluded_roots(function, model, &shape);
-    let exhaustive = exhaustive_matches(function, model, &shape);
-    // No view owns: the conservative choice documented above.
-    let canon = shape.canon(&HashSet::new());
-
-    struct AllReads<'c> {
-        canon: &'c Canon,
-        places: Places,
-    }
-    impl NirVisitor for AllReads<'_> {
-        fn visit_value(&mut self, value: &NirValue) {
-            self.places.extend(self.canon.reads(value));
+impl<'f> FunctionLiveness<'f> {
+    pub(crate) fn of(function: &'f NirFunction, model: &TypeModel) -> Self {
+        let shape = ViewShape::of(function);
+        let excluded = excluded_roots(function, model, &shape);
+        let exhaustive = exhaustive_matches(function, model, &shape);
+        let holders = shape
+            .views
+            .keys()
+            .chain(shape.aliases.keys())
+            .cloned()
+            .collect();
+        FunctionLiveness {
+            function,
+            shape,
+            excluded,
+            exhaustive,
+            holders,
+            tables: RefCell::new(Vec::new()),
         }
     }
-    let mut all = AllReads {
-        canon: &canon,
-        places: Places::new(),
-    };
-    all.visit_ops(&function.body);
 
-    let mut liveness = Liveness {
-        trap_live: Places::new(),
-        universe: all.places,
-        loops: Vec::new(),
-        after: HashMap::new(),
-        canon,
-        exhaustive,
-        headers: HashMap::new(),
-    };
-    let mut handler_live = Places::new();
-    collect_trap_handlers(&function.body, &mut |body| {
-        handler_live.extend(liveness.ops_in(body, Places::new()));
-    });
-    liveness.trap_live = handler_live;
-    liveness.after.clear();
-    liveness.headers.clear();
-    liveness.ops_in(&function.body, Places::new());
+    pub(crate) fn function(&self) -> &'f NirFunction {
+        self.function
+    }
 
-    LiveOut {
-        after: liveness.after,
-        trap_live: liveness.trap_live,
-        excluded,
+    /// The roots no site may name (module doc, "Fail closed").
+    pub(crate) fn excluded(&self) -> &HashSet<String> {
+        &self.excluded
+    }
+
+    /// The pass with reads named by `canon`, walked the first time it is asked for.
+    fn table(&self, canon: &Canon) -> Rc<LiveTable<'f>> {
+        if let Some((_, table)) = self.tables.borrow().iter().find(|(seen, _)| seen == canon) {
+            return Rc::clone(table);
+        }
+        let table = Rc::new(live_after(
+            self.function,
+            canon,
+            &self.exhaustive,
+            &self.holders,
+        ));
+        self.tables
+            .borrow_mut()
+            .push((canon.clone(), Rc::clone(&table)));
+        table
+    }
+
+    /// plan-147-C: the liveness `collect_last_use_moves` computes, for an analysis that
+    /// asks a DIFFERENT question of the same facts — "may this call argument be handed
+    /// to the callee?" rather than "may this store move?".
+    ///
+    /// Deliberately conservative in one place: every `MATCH` view is treated as
+    /// **borrowed**, so a read through a view is charged to the view's source and keeps
+    /// that source live. `collect_last_use_moves` narrows to a fixed point to find which
+    /// views may own; hand-over has no need of that extra reach, and borrowing only ever
+    /// adds liveness, so it can only refuse a hand-over, never license a wrong one.
+    pub(crate) fn live_out(&self) -> Rc<LiveTable<'f>> {
+        // No view owns: the conservative choice documented above.
+        self.table(&self.shape.canon(&HashSet::new()))
     }
 }
 
-/// The move sites and borrowed views of `function` (module doc).
-pub(crate) fn collect_last_use_moves(function: &NirFunction, model: &TypeModel) -> MoveSites {
-    let shape = ViewShape::of(function);
-    let base_excluded = excluded_roots(function, model, &shape);
-    let exhaustive = exhaustive_matches(function, model, &shape);
-    let raw = RawLiveness::of(function, &exhaustive);
+/// bug-1726: the [`FunctionLiveness`] of each function of one module, for one type
+/// model, computed the first time any consumer asks for it.
+#[derive(Default)]
+pub(crate) struct LivenessCache<'f> {
+    functions: RefCell<HashMap<usize, Rc<FunctionLiveness<'f>>>>,
+}
+
+impl<'f> LivenessCache<'f> {
+    pub(crate) fn of(
+        &self,
+        function: &'f NirFunction,
+        model: &TypeModel,
+    ) -> Rc<FunctionLiveness<'f>> {
+        let key = function as *const NirFunction as usize;
+        if let Some(liveness) = self.functions.borrow().get(&key) {
+            return Rc::clone(liveness);
+        }
+        let liveness = Rc::new(FunctionLiveness::of(function, model));
+        self.functions
+            .borrow_mut()
+            .insert(key, Rc::clone(&liveness));
+        liveness
+    }
+}
+
+/// The move sites and borrowed views of the function `liveness` describes (module doc).
+pub(crate) fn collect_last_use_moves(liveness: &FunctionLiveness<'_>) -> MoveSites {
+    let shape = &liveness.shape;
+    let base_excluded = &liveness.excluded;
+    let raw = RawLiveness::of(liveness);
     // Every view starts owning; one whose bind is not a move, or one of whose aliases is
     // excluded, borrows instead — unless it may not borrow (bug-1440), when its bind
     // copies. Narrowing only adds liveness and exclusions.
@@ -807,7 +947,7 @@ pub(crate) fn collect_last_use_moves(function: &NirFunction, model: &TypeModel) 
         .collect();
     let mut owning: HashSet<String> = shape.views.keys().cloned().collect();
     loop {
-        let mut sites = analyze(function, &shape, &base_excluded, &exhaustive, &raw, &owning);
+        let mut sites = analyze(liveness, &raw, &owning);
         let still_owning: HashSet<String> = owning
             .iter()
             .filter(|view| {
@@ -874,6 +1014,7 @@ fn collect_trap_handlers<'f>(ops: &'f [NirOp], visit: &mut impl FnMut(&'f [NirOp
     }
 }
 
+mod live_set;
 mod view_shape;
 use view_shape::{excluded_roots, exhaustive_matches, ViewShape};
 

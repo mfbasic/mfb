@@ -495,7 +495,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1725   | HIGH     | bug-2011's `stranded::remove` calls the full `ssa::build`, bringing bug-1280's `variables × joins` overlay back at Level 1: 800 record locals take 16.5 s in `constant folding` and 1.6 GB (same-day regression) |
-| [ ]  | 1726   | HIGH     | last-use/hand-over liveness clones a `HashSet<String>` live set per op and runs about 4× per function: 2,000 Integer locals 1.3 GB / 2.9 s, 2,000 String locals 2.7 GB / 11.7 s |
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
 | [ ]  | 1506   | MED      | a gated builtin helper (`compress::crc32`, `strings::lineBreaks`, …) called only in a MATCH guard, a CASE value, a function TRAP body or a parameter default is never injected, and the build fails unlocated ("NIR call target '#compress_crc32' does not resolve"): `registry/ast_scan.rs:item_callees` / `hir_scan.rs:hir_item_callees` skip those positions |
 | [ ]  | 1507   | MED      | a runtime call (`fs::exists`, `typeName`, `os::args`) used only in a computed CASE value fails unlocated with "NIR runtime call requires undeclared helper 'fs'": `runtime/usage.rs:push_op_helpers` never walks match patterns (owner: are computed CASE values legal?) |

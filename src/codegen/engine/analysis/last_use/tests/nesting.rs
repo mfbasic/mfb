@@ -26,8 +26,9 @@ fn visits(depth: usize) -> usize {
     let model = TypeModel::from_module(&module).expect("the probe's type model builds");
     let main = function(&module, "main");
     OP_VISITS.with(|visits| visits.set(0));
-    collect_last_use_moves(main, &model);
-    live_out_of(main, &model);
+    // Two analyses, each with its own liveness, as two separate consumers would walk it.
+    collect_last_use_moves(&FunctionLiveness::of(main, &model));
+    FunctionLiveness::of(main, &model).live_out();
     OP_VISITS.with(|visits| visits.get())
 }
 

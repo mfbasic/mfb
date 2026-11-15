@@ -81,10 +81,10 @@ impl OwnedVariant {
     }
 }
 
-pub(crate) fn lower_function(
-    function: &NirFunction,
+pub(crate) fn lower_function<'f>(
+    function: &'f NirFunction,
     function_symbols: &HashMap<String, String>,
-    functions: &HashMap<String, &NirFunction>,
+    functions: &HashMap<String, &'f NirFunction>,
     package_return_types: &HashMap<String, ParameterType>,
     platform_imports: &HashMap<String, String>,
     platform: &dyn crate::codegen::engine::types::CodegenPlatform,
@@ -101,6 +101,8 @@ pub(crate) fn lower_function(
     // bug-781: receives the environment layout of every capturing `LAMBDA` the
     // function creates, for the module to emit each one's environment routine.
     closure_env_layouts: &mut Vec<ClosureEnvLayout>,
+    // bug-1726: the module's liveness, shared by every lowering of a function.
+    liveness: &crate::codegen::engine::analysis::last_use::LivenessCache<'f>,
 ) -> Result<CodeFunction, String> {
     let params = function
         .params
@@ -357,8 +359,7 @@ pub(crate) fn lower_function(
     // (plan-134-C), so a recursive value's store can move instead of copying.
     builder.move_sites = Some(
         crate::codegen::engine::analysis::last_use::collect_last_use_moves(
-            function,
-            &builder.type_model,
+            &liveness.of(function, &builder.type_model),
         ),
     );
     // plan-147-D: which call arguments this function may hand to the callee instead
@@ -373,6 +374,7 @@ pub(crate) fn lower_function(
         .collect();
     builder.handover = Some(
         crate::codegen::engine::analysis::handover::collect_handover_args(
+            liveness,
             function,
             &builder.type_model,
             functions,

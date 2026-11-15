@@ -75,7 +75,15 @@ fn approved_owning(source: &str, name: &str, owned: &[&str]) -> usize {
     let map = callees(&module);
     let owned: ParamSet = owned.iter().map(|n| (*n).to_string()).collect();
     let callbacks = collect_function_ref_names(&module);
-    collect_handover_args(function(&module, name), &model, &map, &owned, &callbacks).len()
+    collect_handover_args(
+        &LivenessCache::default(),
+        function(&module, name),
+        &model,
+        &map,
+        &owned,
+        &callbacks,
+    )
+    .len()
 }
 
 /// How many argument positions of `name`'s body are built by an IN-PLACE
@@ -86,20 +94,30 @@ fn arg_updates(source: &str, name: &str, owned: &[&str]) -> usize {
     let map = callees(&module);
     let owned: ParamSet = owned.iter().map(|n| (*n).to_string()).collect();
     let callbacks = collect_function_ref_names(&module);
-    collect_handover_args(function(&module, name), &model, &map, &owned, &callbacks)
-        .sites
-        .values()
-        .map(|site| site.arg_update_mask.count_ones() as usize)
-        .sum()
+    collect_handover_args(
+        &LivenessCache::default(),
+        function(&module, name),
+        &model,
+        &map,
+        &owned,
+        &callbacks,
+    )
+    .sites
+    .values()
+    .map(|site| site.arg_update_mask.count_ones() as usize)
+    .sum()
 }
 
 /// `consumable_params` of `name`, as a sorted list for comparison.
 fn consumable_of(source: &str, name: &str) -> Vec<String> {
     let module = lower(source);
     let model = TypeModel::from_module(&module).expect("the probe's type model builds");
-    let mut names: Vec<String> = consumable_params(function(&module, name), &model)
-        .into_iter()
-        .collect();
+    let mut names: Vec<String> = consumable_params(
+        &FunctionLiveness::of(function(&module, name), &model),
+        &model,
+    )
+    .into_iter()
+    .collect();
     names.sort();
     names
 }
