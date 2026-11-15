@@ -386,7 +386,7 @@ fn collect_last_use_moves_follows_the_hand_derived_table() {
     ];
     for (shape, name, wanted, place, expected) in rows {
         let f = function(&module, name);
-        let sites = collect_last_use_moves(f, &model);
+        let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
         let found = ops(f, wanted.as_ref());
         assert!(
             !found.is_empty(),
@@ -413,7 +413,7 @@ fn collect_last_use_moves_views_of_a_match_scrutinee() {
     let model = TypeModel::from_module(&module).expect("the probe's type model builds");
 
     let f = function(&module, "isLink");
-    let sites = collect_last_use_moves(f, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
     let views = ops(f, &binds_from_local("ch"));
     assert_eq!(views.len(), 1, "isLink binds one scrutinee view");
     assert!(
@@ -423,7 +423,7 @@ fn collect_last_use_moves_views_of_a_match_scrutinee() {
     assert!(!sites.is_last_use(op_key(views[0]), &local("ch")));
 
     let f = function(&module, "sumChain");
-    let sites = collect_last_use_moves(f, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
     let views = ops(f, &binds_from_local("cur"));
     assert_eq!(views.len(), 1, "sumChain binds one scrutinee view");
     assert!(
@@ -439,7 +439,7 @@ fn collect_last_use_moves_views_of_a_match_scrutinee() {
     );
 
     let f = function(&module, "sumChainOpen");
-    let sites = collect_last_use_moves(f, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
     let views = ops(f, &binds_from_local("cur"));
     assert_eq!(views.len(), 1, "sumChainOpen binds one scrutinee view");
     // bug-1440: `l.v` is read after `cur = l.rest` rebinds the source, so a borrowed
@@ -511,7 +511,8 @@ fn collect_last_use_moves_never_moves_a_by_ref_capture() {
         copy_out.clone(),
         zero(),
     ]);
-    let sites = collect_last_use_moves(&by_ref, TypeModel::builtin_records());
+    let sites =
+        collect_last_use_moves(&FunctionLiveness::of(&by_ref, TypeModel::builtin_records()));
     assert!(!sites.is_last_use(op_key(&by_ref.body[1]), &local("r")));
 
     let owned = hand_built(vec![
@@ -522,7 +523,7 @@ fn collect_last_use_moves_never_moves_a_by_ref_capture() {
         copy_out,
         zero(),
     ]);
-    let sites = collect_last_use_moves(&owned, TypeModel::builtin_records());
+    let sites = collect_last_use_moves(&FunctionLiveness::of(&owned, TypeModel::builtin_records()));
     assert!(sites.is_last_use(op_key(&owned.body[1]), &local("r")));
 }
 
@@ -550,7 +551,8 @@ fn collect_last_use_moves_never_moves_a_resource_bearing_value() {
             },
             zero(),
         ]);
-        collect_last_use_moves(&f, model).is_last_use(op_key(&f.body[1]), &local("a"))
+        collect_last_use_moves(&FunctionLiveness::of(&f, model))
+            .is_last_use(op_key(&f.body[1]), &local("a"))
     };
     // The builtin resource table is keyed by the qualified name.
     let file = ParameterType::declared("fs.File");
@@ -589,7 +591,7 @@ fn collect_last_use_moves_finds_the_five_decoder_append_sites() {
     let model = TypeModel::from_module(&module).expect("the probe's type model builds");
     let expect = |name: &str, wanted: &dyn Fn(&NirOp) -> bool, place: Place, count: usize| {
         let f = function(&module, name);
-        let sites = collect_last_use_moves(f, &model);
+        let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
         let found = ops(f, wanted);
         assert_eq!(found.len(), count, "`{name}`: expected {count} such op(s)");
         for op in found {
@@ -738,7 +740,7 @@ fn collect_last_use_moves_covers_the_chain_backtracker_views() {
     let model = TypeModel::from_module(&module).expect("the probe's type model builds");
 
     let run = function(&module, "walkChains");
-    let sites = collect_last_use_moves(run, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(run, &model));
     let pops = ops(run, &assigns_field("stack", "c", "nxt"));
     assert!(!pops.is_empty(), "walkChains pops its choice stack");
     for op in pops {
@@ -757,7 +759,7 @@ fn collect_last_use_moves_covers_the_chain_backtracker_views() {
     }
 
     let simple = function(&module, "isDone");
-    let sites = collect_last_use_moves(simple, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(simple, &model));
     let views = ops(simple, &binds_from_local("node"));
     assert_eq!(views.len(), 1, "isDone binds one scrutinee view");
     assert!(
@@ -833,7 +835,7 @@ fn collect_last_use_moves_a_self_narrowing_step_through_a_borrowed_view() {
     let model = TypeModel::from_module(&module).expect("the probe's type model builds");
 
     let f = function(&module, "walk");
-    let sites = collect_last_use_moves(f, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
     let views = ops(f, &binds_from_local("cur"));
     assert_eq!(views.len(), 1, "walk binds one scrutinee view");
     assert!(
@@ -851,7 +853,7 @@ fn collect_last_use_moves_a_self_narrowing_step_through_a_borrowed_view() {
     // bug-1440: `c.v` is read after the step rebinds `cur`, so the view may not borrow
     // the old value; it owns a copy, and the step takes the tail out of that copy.
     let f = function(&module, "walkReadAfter");
-    let sites = collect_last_use_moves(f, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(f, &model));
     let views = ops(f, &binds_from_local("cur"));
     assert_eq!(views.len(), 1, "walkReadAfter binds one scrutinee view");
     assert!(
@@ -866,3 +868,6 @@ fn collect_last_use_moves_a_self_narrowing_step_through_a_borrowed_view() {
         "the step never takes the tail out of the old cur the binding still reads"
     );
 }
+
+mod nesting;
+mod sharing;

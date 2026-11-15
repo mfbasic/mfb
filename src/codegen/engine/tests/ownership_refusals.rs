@@ -10,7 +10,9 @@
 //! binding still reads.
 
 use crate::arch::ops::CodeOp;
-use crate::codegen::engine::analysis::last_use::{collect_last_use_moves, op_key, Place};
+use crate::codegen::engine::analysis::last_use::{
+    collect_last_use_moves, op_key, FunctionLiveness, Place,
+};
 use crate::codegen::engine::builder::{
     ActiveCleanup, ClosureEnvLayout, ClosureEnvWord, CodeBuilder, LocalValue, OwnedValueCleanup,
     TypeModel,
@@ -246,7 +248,7 @@ fn a_last_read_moves_only_from_an_owning_local() {
                 if name == "b" && source == "a")
         })
         .expect("`MUT b = a` is a plain bind");
-    let sites = collect_last_use_moves(main, &model);
+    let sites = collect_last_use_moves(&FunctionLiveness::of(main, &model));
     assert!(
         sites.is_last_use(op_key(read_of_a), &Place::Local("a".to_string())),
         "the premise: `MUT b = a` is `a`'s last read"

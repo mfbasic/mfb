@@ -28,7 +28,8 @@ use std::collections::{HashMap, HashSet};
 use crate::codegen::collection::assign::self_update::returned_self_update_local;
 use crate::codegen::collection::layout::type_contains_resource;
 use crate::codegen::engine::analysis::last_use::{
-    kill, live_out_of, op_key, place_live, read_count, reads_of, Place,
+    kill, op_key, place_live, read_count, reads_of, FunctionLiveness, LiveTable, LivenessCache,
+    Place,
 };
 use crate::codegen::engine::builder::TypeModel;
 use crate::target::shared::nir::visit::{walk_value, NirVisitor};
@@ -287,10 +288,13 @@ fn local_types(function: &NirFunction) -> HashMap<String, ParameterType> {
 /// `callees` resolves a call target to the user function it names — the merged
 /// module's functions, packages included. A target it does not know is a builtin, a
 /// `LINK` function, or a call through a function value, and is refused (H5).
-pub(crate) fn collect_handover_args(
-    function: &NirFunction,
+/// `liveness` holds the module's liveness, `function`'s and each callee's (bug-1726: every
+/// lowering of a function and the variant demand ask the same facts of it).
+pub(crate) fn collect_handover_args<'f>(
+    liveness: &LivenessCache<'f>,
+    function: &'f NirFunction,
     model: &TypeModel,
-    callees: &HashMap<String, &NirFunction>,
+    callees: &HashMap<String, &'f NirFunction>,
     // plan-147-E: the parameters THIS lowering owns. Empty for a base lowering, where
     // the caller keeps every argument's block; the variant's mask for an owned
     // variant, where a parameter is an ordinary owned local and may be handed on.
@@ -300,7 +304,9 @@ pub(crate) fn collect_handover_args(
     // callee's own lowering and every caller's classification of its result do.
     callback_referenced: &HashSet<String>,
 ) -> HandOverArgs {
-    let live = live_out_of(function, model);
+    let function_liveness = liveness.of(function, model);
+    let live = function_liveness.live_out();
+    let excluded = function_liveness.excluded();
     let types = local_types(function);
     // H6 asks the same question of a callee once per call target, not once per call.
     let mut consumable: HashMap<String, ParamSet> = HashMap::new();
@@ -383,7 +389,7 @@ pub(crate) fn collect_handover_args(
                 }
                 let wanted = consumable
                     .entry(target.to_string())
-                    .or_insert_with(|| consumable_params(callee, model));
+                    .or_insert_with(|| consumable_params(&liveness.of(callee, model), model));
                 for (index, arg) in call_args.iter().enumerate() {
                     // H6: handing over a parameter the callee only reads would move a
                     // free from caller to callee and nothing else.
@@ -443,7 +449,7 @@ pub(crate) fn collect_handover_args(
                                     returned_field_self_update_local(arg)
                             })
                             .is_some_and(|name| {
-                                (!live.excluded.contains(name) || owned_params.contains(name))
+                                (!excluded.contains(name) || owned_params.contains(name))
                                     && types
                                         .get(name)
                                         .is_some_and(|type_| handover_type(model, type_))
@@ -473,9 +479,7 @@ pub(crate) fn collect_handover_args(
                     // every parameter, because in the BASE lowering the caller owns
                     // the block; in an owned variant this lowering owns it, so the
                     // exclusion is lifted for exactly those names.
-                    if live.excluded.contains(name.as_str())
-                        && !owned_params.contains(name.as_str())
-                    {
+                    if excluded.contains(name.as_str()) && !owned_params.contains(name.as_str()) {
                         continue;
                     }
                     // H2: the type.
@@ -512,8 +516,9 @@ pub(crate) fn collect_handover_args(
 /// This decides only whether a variant is *worth* emitting. Correctness does not
 /// depend on it: an owned variant frees any owned parameter it does not consume
 /// (letter D).
-pub(crate) fn consumable_params(function: &NirFunction, model: &TypeModel) -> ParamSet {
-    let live = live_out_of(function, model);
+pub(crate) fn consumable_params(liveness: &FunctionLiveness<'_>, model: &TypeModel) -> ParamSet {
+    let function = liveness.function();
+    let live = liveness.live_out();
     let mut consumable = ParamSet::new();
 
     for param in &function.params {
@@ -590,7 +595,7 @@ fn is_captured_or_address_taken(function: &NirFunction, name: &str) -> bool {
 fn consuming_use(
     function: &NirFunction,
     model: &TypeModel,
-    live: &crate::codegen::engine::analysis::last_use::LiveOut<'_>,
+    live: &LiveTable<'_>,
     name: &str,
 ) -> bool {
     let place = Place::Local(name.to_string());

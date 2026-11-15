@@ -171,6 +171,16 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   check-generated ok, clippy: no warning on an added line. bug-2110 (a package with `RES f` and `LET f` in sibling
   blocks fails in every consumer; package-format class, like 1960) filed. builder_resource_cleanup.rs was split to stay
   under the file-size budget (pure motion, dumps byte-identical on 15 builds). Filed: 2100, 2101, 2110, 2120.
+* **Phase 30 (bug-staging-49, list fixed when its agent starts): the three performance HIGH rows, ONE agent, alone on a
+  quiet machine (perf bugs run alone, measured at load < 4 against a main build from git archive):** 1723, 1726, 1725.
+  Agent numbers: 2120-2129. Held for owner rulings: 1960, 1802, 1581, 2110 (package-format and ownership contracts).
+  Landed: 1723 (D=16 15.6 s -> 0.05 s), 1726 (Integer N=2000 2.4 s / 1.3 GB -> 0.47 s / 120 MB; the String probe stays
+  quadratic in logimm and emit ops: bug-2130, bug-2131). Stopped: 1725 (the Cause note's fix is in and exact, halving time and
+  memory, but the cost is the phis `build_tracking`'s semi-pruned placement puts at the chained `error_return_pad_*` labels:
+  the fix is pruned phi placement inside `ssa::build_tracking`, which the doc lists as a non-goal; owner question in its doc).
+  Gate: artifact-gate all 0 diffs (every output byte-identical: 112 sums on the byte-identity fixtures x 2 targets and 854
+  corpus projects, main vs after), test-accept 1883 passed, man 1146 passed, check-generated ok, clippy: one existing
+  too-many-arguments warning on `lower_function` (15 -> 16). Filed: 2130, 2131.
 * **Phase 31 (bug-staging-50, list fixed when its first agent starts):** MED in table order after the held rows (1581, 1802,
   2110: owner; 1082: hardware; 1729: perf, run alone; 1865: Windows box): A (resources): 1963, 1964, 2100, 2101, 1803.
   B (canvas, term): 1800, 1805, 1908, 1783, 1784. Agent numbers: A 2140-2149, B 2150-2159.
@@ -494,9 +504,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1723   | HIGH     | last-use liveness `fixed_point` re-walks nested loops to convergence: compile time is exponential in nesting depth when each loop carries a `MUT` dead after it (depth 14: 6 s, depth 16: 27 s for ~1k instructions) |
 | [ ]  | 1725   | HIGH     | bug-2011's `stranded::remove` calls the full `ssa::build`, bringing bug-1280's `variables × joins` overlay back at Level 1: 800 record locals take 16.5 s in `constant folding` and 1.6 GB (same-day regression) |
-| [ ]  | 1726   | HIGH     | last-use/hand-over liveness clones a `HashSet<String>` live set per op and runs about 4× per function: 2,000 Integer locals 1.3 GB / 2.9 s, 2,000 String locals 2.7 GB / 11.7 s |
 | [ ]  | 946    | MED      | `Operand::Raw` keeps operands as untyped strings — remove the arm and give every operand kind a typed variant (together with 930; do after the behaviour fixes so its diffs are measured on a stable tree) |
 | [ ]  | 1506   | MED      | a gated builtin helper (`compress::crc32`, `strings::lineBreaks`, …) called only in a MATCH guard, a CASE value, a function TRAP body or a parameter default is never injected, and the build fails unlocated ("NIR call target '#compress_crc32' does not resolve"): `registry/ast_scan.rs:item_callees` / `hir_scan.rs:hir_item_callees` skip those positions |
 | [ ]  | 1507   | MED      | a runtime call (`fs::exists`, `typeName`, `os::args`) used only in a computed CASE value fails unlocated with "NIR runtime call requires undeclared helper 'fs'": `runtime/usage.rs:push_op_helpers` never walks match patterns (owner: are computed CASE values legal?) |
@@ -506,6 +514,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1649   | MED      | `relax branches` (`arch/aarch64/encode/relax.rs:relax_function`, same loop on x86_64) splices one veneer per out-of-range branch into the instruction `Vec`, O(k·n) per round: a `main` of 2000 five-call statements builds in 32 s (relax 16.9 s, 4.75× per doubling) |
 | [ ]  | 1724   | MED      | `TypeModel::variants_for_union` rescans and sorts (String key allocation) per query: an N-arm MATCH over an N-member union takes 7.7 s, and N union locals 29.8 s / 1.5 GB at N=800 (quadratic, linear code) |
 | [ ]  | 1730   | MED      | `regalloc::linear_scan::run` is superlinear in the statements of one function: 16,000 `x = x + i` → `coloring` ×2.4 per doubling, 3.4 s, 382 MB; 4,000 `s = s & "lit"` → 7.9 s / 793 MB |
+| [ ]  | 2130   | MED      | `opt2::logimm::combine` (logical-immediate combining) is quadratic in one function's `String` locals: its tracked `ssa::build_tracking` overlay grows with them, 2,000 `LET vi AS String` → 5.9 s of a 7.7 s build, ×4.1–×4.5 per doubling |
+| [ ]  | 2131   | MED      | `emit ops` is quadratic in one function's `String` locals: each owned bind's error exit (`emit_error_return_through_pad`) costs time growing with the owned locals before it, 74 / 275 / 1,030 ms at 500 / 1000 / 2000 |
 | [ ]  | 1768   | MED      | a HOF result fed by a capturing lambda is untyped by the module-analysis census (`static_nir_value_type` → `Closure` = None): `RETURN sum(transform(xs, LAMBDA -> y))`, `1.0F + get(…)`, `-get(…)` fail the `-O0` build unlocated ("string literal … has no data object"); `-O1` builds |
 | [ ]  | 1789   | MED      | N lambdas in one function compile in O(N²): each Lambda arm clones the enclosing function's whole locals map (`ir/shape` walk_expecting, `ir/lower/typing`, monomorph body lowering); 4,000 lambdas take 51 s / 665 MB against 2 s for 4,000 locals |
 | [ ]  | 1907   | MED      | in one statement every call's error exit inlines a drop of each earlier record/`DrawItem` temporary, so code and compile time grow quadratically (a 32-item `List OF canvas::DrawItem` literal: 646k instructions, 11 s); this makes `examples/canvas-demo` take 84 s and 2.7 GB (`emit_call_error_exit` → `emit_pending_temp_free`) |

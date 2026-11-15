@@ -1,11 +1,16 @@
 # bug-1725: constant folding's stranded-feeder removal (`opt2::stranded::remove`, bug-2011) builds the FULL SSA overlay of the function — the `variables × joins` blow-up bug-1280 removed from logical-immediate combining is back at Level 1 (800 record locals: 16.5 s, 1.6 GB)
 
-Last updated: 2026-11-11
+> **Cause (coordinator, phase 30; perf, after bug-1726; shares nothing with the liveness code).** Rule: bug-1280's: an SSA overlay is built only for the variables a consumer asks about (`ssa::build_tracking(.., &|(_, id)| tracked.contains(&id))`), never for every variable.
+> Place: `src/optimizer/opt2/stranded.rs:remove`: it calls `ssa::build(instructions, &blocks, &models)` (= `build_tracking` with `|_| true`) although the overlay is consulted only for `candidates` (the vregs the folded instructions read) and the feeders it discovers; the overlay is N^2 phis for N long-lived record pointers.
+> Fix: build with `build_tracking` over the candidates plus the transitive pure-definition feeders (track the union up front, or rebuild once when the loop adds candidates); same removal results (every golden byte-identical). Measure the doc's N=800 probe: `constant folding` < 5% of the build, peak RSS < 300 MB.
+> Deletes: the full `ssa::build` call here.
+
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Other (compile-time performance; regression of the bug-1280 contract)
 
-Status: Open
+Status: Open — STOPPED (bs49 agent A): the Cause note's fix is in (commit below) and exact, but the Goal is not reachable at this place; see "Stopped"
 Regression Test: (proposed) tests/codegen/stranded_removal_tracked_overlay.rs — build a `main` binding N record locals (`TYPE Ti: a AS Integer, b AS String`; `LET ri AS Ti = Ti[a := i, b := "q"]` then `x = x + ri.a`) for N = 200 and 800 at the default `-O1`; assert the `constant folding` span (or `user`) grows ≤ ~5× for the 4× step (today 13.6×) and peak RSS stays under ~300 MB
 
 Found by: bug hunt 2026-11-11 (d6)
@@ -172,3 +177,60 @@ A one-line call-site change (`build` → `build_tracking`) plus the tracked-set
 computation; the risk is only in missing a transitive feeder, which bug-2011's tests and
 the goldens cover. This is a same-day regression of a fixed bug's lesson and should land
 before bug-2011 ships in a release.
+
+## Stopped (bs49 agent A, 2026-11-15)
+
+**Done, as the Cause note says.** `src/optimizer/opt2/stranded.rs:remove` builds the overlay
+with `ssa::build_tracking` over `removal_reach`: the candidates and, transitively, the
+registers each pure definition (`removable_op`, one virtual def) of an asked register
+reads — a superset of every candidate the `while changed` loop can add — kept to the
+registers that have such a definition (the only ones the loop asks about). A tracked
+register's values are the full overlay's (`build_tracking`'s doc) and the loop compares
+values of candidates only, so the removals are the same. The full `ssa::build` call here is
+deleted. Audit (`grep -rn "ssa::build(" src/optimizer`): sccp, indvars, checks, adce, sink,
+licm are Level 3; flags, constprop Level 2 — no full-overlay caller is left at Level 1.
+
+Test: `src/optimizer/opt2/stranded/tests.rs:the_stranded_removal_overlay_tracks_only_what_a_removal_asks_about`
+(a fold next to 40 unrelated registers redefined on one arm of a branch and read after the
+join): with the full overlay the removal's overlays held 123 values (FAILED); tracked, at
+most 10 (ok). bug-2011's five `stranded::tests` pass.
+
+Measured (`/usr/bin/time -l mfb build <probe>`, 3 runs each, before = main as
+`/tmp/bs49-base-target/release/mfb`, after = this worktree, back to back; load 8.6–12.6):
+
+| N | before `user` | before RSS | after `user` | after RSS | after `constant folding` span |
+| --- | --- | --- | --- | --- | --- |
+| 200 | 0.50–0.51 s | 144–147 MB | 0.38–0.41 s | 89–99 MB | 111 ms |
+| 400 | 1.61–1.75 s | 475–486 MB | 0.99–1.05 s | 229–237 MB | 451 ms |
+| 800 | 6.32–6.96 s | 1,625–1,638 MB | 3.58–3.72 s | 687–747 MB | 1,883 ms (45 % of `codegen+link`) |
+
+The N = 800 program prints `319600`. Identical results: `-ncode` and `-nir` of every
+`tests/byte-identity/*` fixture (28) for `macos-aarch64` and `linux-x86_64` (112 sums) and
+`-ncode` of 854 `tests/rt-behavior/*/*` / `examples/*` / `benchmark/language/mfb` projects,
+main vs after: zero differences. `bash scripts/test-fast.sh --artifact collections
+--artifact strings`: all steps ok.
+
+**Why the Goal is not met: the Cause note's premise is wrong for this probe.** The overlay
+is not big because it tracks unasked variables: in the N = 50 / 100 versions of the probe
+(the test's `code_for_nir` lowering, instrumented once, not committed) `remove` runs once,
+with 100 / 200 candidates, 750 / 1,500 tracked registers (all of them asked about: each has a
+removable definition), and 18,262 / 69,037 overlay values — 15,925 / 64,350 of them phis.
+The phis sit at the `error_return_pad_*` labels: 49 / 99 phi blocks, each pad holding a phi
+for nearly every tracked register (`error_return_pad_7`: 637 / 1,287). The tracked registers
+are short-lived scratch vregs of one record's bind (2–6 definitions each), dead at every pad,
+but `ssa::build_tracking` places phis semi-pruned (module doc: "only for variables with an
+upward-exposed use in some block", at the iterated dominance frontier), and the chained
+error-return pads (one per owned local, bug-1035) are in the iterated frontier of every
+block that can fail. So each asked register costs O(pads) = O(N) phis, and the overlay is
+`asked registers × pads` — quadratic with the overlay already restricted as the Cause note
+asks (values per tracked register: 24 at N = 50, 46 at N = 100).
+
+The fix that would reach the Goal is in `ssa::build_tracking`'s phi placement (pruned: a phi
+only where the variable is live-in; or not placing phis at a join no use of the variable
+reaches), which is shared by every overlay consumer and is this doc's Non-goal ("`ssa::build`
+itself"); no rule at `stranded.rs` removes the term. The same placement likely drives
+bug-2130's `logical-immediate combining` term (guess: same pads, same row family). Owner
+question: may `build_tracking` place phis pruned by liveness (same `value_of_use` for every
+use; fewer dead phis), for every consumer or only for the tracking callers?
+
+Goldens expected to move: none (measured above).
