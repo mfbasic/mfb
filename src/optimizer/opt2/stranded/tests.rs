@@ -200,3 +200,49 @@ fn a_folded_write_overwritten_before_any_read_goes() {
         .unwrap();
     assert_eq!(v3.get("value").as_deref(), Some("1024"));
 }
+
+/// bug-1725: the overlay `remove` builds tracks only the registers a removal can
+/// ask about — what the folded `and` read, and what their pure definitions read —
+/// not the 40 unrelated registers that are redefined on one arm of a branch and
+/// read after the join (each of which the full overlay gives two definitions and
+/// a phi). The fold's result is the one `a_folded_op_leaves_no_dead_feeder` pins.
+#[test]
+fn the_stranded_removal_overlay_tracks_only_what_a_removal_asks_about() {
+    let unrelated: Vec<String> = (100..140).map(|id| format!("%v{id}")).collect();
+    let load = |dst: &str| ci("ldr_u64", &[("dst", dst), ("base", "x19"), ("offset", "8")]);
+    let mut stream: Vec<CodeInstruction> = unrelated.iter().map(|dst| load(dst)).collect();
+    stream.extend([
+        mov_imm("%v7", "Integer", "0"),
+        mov_imm("%v9", "Integer", "1"),
+        ci("and", &[("dst", "%v8"), ("lhs", "%v7"), ("rhs", "%v9")]),
+        ci(
+            "str_u64",
+            &[("src", "%v8"), ("base", "x19"), ("offset", "56")],
+        ),
+        ci("cmp_imm", &[("lhs", "%v100"), ("rhs", "0")]),
+        ci("b.eq", &[("target", "join")]),
+    ]);
+    stream.extend(unrelated.iter().map(|dst| load(dst)));
+    stream.push(ci("label", &[("name", "join")]));
+    stream.extend(unrelated.iter().map(|src| {
+        ci(
+            "str_u64",
+            &[("src", src), ("base", "x19"), ("offset", "64")],
+        )
+    }));
+    stream.push(ci("ret", &[]));
+    super::OVERLAY_VALUES.with(|values| values.set(0));
+    let stream = at_o1(stream);
+    let values = super::OVERLAY_VALUES.with(|values| values.get());
+    assert!(
+        (1..=10).contains(&values),
+        "the stranded-removal overlays held {values} values"
+    );
+    assert!(
+        !stream
+            .iter()
+            .any(|inst| matches!(inst.get("dst").as_deref(), Some("%v7" | "%v9"))),
+        "{:?}",
+        ops(&stream)
+    );
+}

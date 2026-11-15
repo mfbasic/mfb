@@ -17,8 +17,13 @@
 //! definitions only that one read. Reads are the allocator's own effect model
 //! (`regalloc::analysis::effect`). A physical register is never a candidate:
 //! a call or `ret` can read one no operand names.
+//!
+//! The overlay tracks only the registers a removal can ask about (bug-1725,
+//! bug-1280's rule): the candidates and, transitively, what their pure
+//! definitions read ([`removal_reach`]). The full overlay gives every
+//! long-lived register a phi at nearly every join, `variables × joins`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::arch::ops::CodeOp;
 use crate::codegen::engine::regalloc;
@@ -94,7 +99,12 @@ pub(super) fn remove(
     }
     if !candidates.is_empty() {
         let blocks = build_cfg(instructions);
-        let overlay = ssa::build(instructions, &blocks, &models);
+        let tracked = removal_reach(instructions, &candidates, int);
+        let overlay = ssa::build_tracking(instructions, &blocks, &models, &|(is_fp, id)| {
+            !is_fp && tracked.contains(&id)
+        });
+        #[cfg(test)]
+        OVERLAY_VALUES.with(|values| values.set(values.get() + overlay.values.len()));
         let mut changed = true;
         while changed {
             changed = false;
@@ -126,6 +136,50 @@ pub(super) fn remove(
         keep
     });
     (before - instructions.len()) as u64
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many SSA values the overlays [`remove`] built on this thread hold: the
+    /// bug-1725 test pins the overlay's size, which a timing budget cannot pin on a
+    /// loaded host.
+    static OVERLAY_VALUES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Every register [`remove`] can ask the overlay about: `candidates`, and the
+/// registers each pure definition (`removable_op`, one virtual def) of an asked
+/// register reads, transitively — the loop there adds exactly those reads of the
+/// definitions it removes, so this covers every candidate it can reach. A
+/// tracked register's values are the full overlay's (`ssa::build_tracking`), and
+/// the removal compares values of candidates only, so the result is the full
+/// overlay's.
+fn removal_reach(
+    instructions: &[CodeInstruction],
+    candidates: &HashSet<u32>,
+    int: &ClassModel,
+) -> HashSet<u32> {
+    let mut definitions: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (index, instruction) in instructions.iter().enumerate() {
+        if !removable_op(instruction.op) {
+            continue;
+        }
+        if let [RegRef::VReg(id)] = &effect(instruction, int).defs[..] {
+            definitions.entry(*id).or_default().push(index);
+        }
+    }
+    let mut reach = candidates.clone();
+    let mut pending: Vec<u32> = candidates.iter().copied().collect();
+    while let Some(id) = pending.pop() {
+        for &index in definitions.get(&id).map_or(&[][..], Vec::as_slice) {
+            for read in vreg_uses(&instructions[index], int) {
+                if reach.insert(read) {
+                    pending.push(read);
+                }
+            }
+        }
+    }
+    reach.retain(|id| definitions.contains_key(id));
+    reach
 }
 
 /// Every SSA value a remaining instruction reads, closed over the joins that
