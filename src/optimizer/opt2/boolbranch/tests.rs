@@ -28,12 +28,20 @@ fn parse(text: &str) -> Vec<CodeInstruction> {
                 "cset" => ("cset", vec![reg("dst", words[1]), reg("cc", words[2])]),
                 "movi" => (
                     "mov_imm",
-                    vec![reg("dst", words[1]), reg("type", "Boolean"), reg("value", words[2])],
+                    vec![
+                        reg("dst", words[1]),
+                        reg("type", "Boolean"),
+                        reg("value", words[2]),
+                    ],
                 ),
                 "mov" => ("mov", vec![reg("dst", words[1]), reg("src", words[2])]),
                 "add" => (
                     "add",
-                    vec![reg("dst", words[1]), reg("lhs", words[2]), reg("rhs", words[3])],
+                    vec![
+                        reg("dst", words[1]),
+                        reg("lhs", words[2]),
+                        reg("rhs", words[3]),
+                    ],
                 ),
                 "fcmp" => ("fcmp_d", vec![reg("lhs", words[1]), reg("rhs", words[2])]),
                 "ret" => ("ret", vec![]),
@@ -495,15 +503,16 @@ fn declines_a_predecessor_ending_in_a_conditional_branch() {
         {TAIL}"
     ));
     assert_eq!(threaded, 1);
-    assert!(out.starts_with("movi %v5 true\ncmpi %v1 1\nb.lt done\nb else\n"), "{out}");
+    assert!(
+        out.starts_with("movi %v5 true\ncmpi %v1 1\nb.lt done\nb else\n"),
+        "{out}"
+    );
 }
 
 #[test]
 fn declines_a_set_arm_with_another_instruction_after_the_cset() {
-    let text = format!("{AND_JOIN}{TAIL}").replace(
-        "cset %v11 lt\n",
-        "cset %v11 lt\n    add %v40 %v41 %v42\n",
-    );
+    let text = format!("{AND_JOIN}{TAIL}")
+        .replace("cset %v11 lt\n", "cset %v11 lt\n    add %v40 %v41 %v42\n");
     let (out, threaded) = run(&text);
     assert_eq!(threaded, 1);
     assert!(out.contains("cset %v11 lt"), "{out}");
@@ -511,10 +520,7 @@ fn declines_a_set_arm_with_another_instruction_after_the_cset() {
 
 #[test]
 fn declines_a_test_block_with_an_extra_instruction() {
-    unchanged(&format!("{AND_JOIN}{TAIL}").replace(
-        "done:\n",
-        "done:\n    add %v40 %v41 %v42\n",
-    ));
+    unchanged(&format!("{AND_JOIN}{TAIL}").replace("done:\n", "done:\n    add %v40 %v41 %v42\n"));
 }
 
 #[test]
@@ -565,7 +571,10 @@ fn a_negated_builtin_inside_an_or_threads_in_a_second_round() {
     assert!(!out.contains("cset") && !out.contains("movi"), "{out}");
     // The true arm skips both tests straight to the then-block; the false one
     // goes there too (`NOT FALSE`), while a found key goes to `else`.
-    assert!(out.contains("cmpi %v1 0\nb.eq not_found\nb else\n"), "{out}");
+    assert!(
+        out.contains("cmpi %v1 0\nb.eq not_found\nb else\n"),
+        "{out}"
+    );
     assert!(out.contains("not_found:\nb bool_fall_0\n"), "{out}");
 }
 
@@ -614,7 +623,10 @@ fn a_join_whose_value_is_copied_into_an_outer_join_threads_through_both() {
 fn declines_a_copy_whose_source_has_a_second_reader() {
     unchanged(
         &format!("{AND_JOIN}{TAIL}")
-            .replace("done:\n    cmpi %v10 0\n", "done:\n    mov %v12 %v10\n    cmpi %v12 0\n")
+            .replace(
+                "done:\n    cmpi %v10 0\n",
+                "done:\n    mov %v12 %v10\n    cmpi %v12 0\n",
+            )
             .replace("ret", "mov %v40 %v10\nret"),
     );
 }

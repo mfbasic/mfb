@@ -393,7 +393,11 @@ fn classify(
     else {
         return other;
     };
-    let cc = if test.taken_when_true { cc } else { cc.invert() };
+    let cc = if test.taken_when_true {
+        cc
+    } else {
+        cc.invert()
+    };
     copies.sort_unstable();
     Pred::Arm(Arm {
         last,
@@ -407,7 +411,10 @@ fn classify(
 }
 
 fn plan(instructions: &[CodeInstruction]) -> Option<Plan> {
-    if !instructions.iter().any(|i| i.op == CodeOp::Cset || i.op == CodeOp::MovImm) {
+    if !instructions
+        .iter()
+        .any(|i| i.op == CodeOp::Cset || i.op == CodeOp::MovImm)
+    {
         return None;
     }
     let readers = reader_counts(instructions);
@@ -543,7 +550,9 @@ fn resolve(
         let next = empty_arms.get(&at).copied().or_else(|| {
             let jump = instructions.get(at).filter(|i| i.op == CodeOp::Branch)?;
             let target = jump.operand("target")?.rendered();
-            label_at.get(target.as_ref()).map(|&label| Dest::Label(label))
+            label_at
+                .get(target.as_ref())
+                .map(|&label| Dest::Label(label))
         });
         match next {
             Some(next) if seen.insert(at) => current = next,
@@ -618,8 +627,7 @@ fn apply(
             conditional.source = instructions[set].source;
             replaced.insert(set, conditional);
         }
-        let mut jump =
-            CodeInstruction::new("b").field("target", names[&exit.position()].as_str());
+        let mut jump = CodeInstruction::new("b").field("target", names[&exit.position()].as_str());
         jump.source = instructions[arm.last].source;
         if arm.ends_in_branch {
             replaced.insert(arm.last, jump);

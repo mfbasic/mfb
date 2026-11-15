@@ -173,10 +173,10 @@ impl CodeBuilder<'_> {
         {
             let _span = crate::trace::span("boolean branches");
             let mut instructions = std::mem::take(&mut self.instructions);
-            let threaded = crate::optimizer::opt2::boolbranch::thread(
-                &mut instructions,
-                &mut |stem| self.label(stem),
-            );
+            let threaded =
+                crate::optimizer::opt2::boolbranch::thread(&mut instructions, &mut |stem| {
+                    self.label(stem)
+                });
             self.instructions = instructions;
             crate::optimizer::stats::count_booleans_threaded(threaded);
         }
