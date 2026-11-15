@@ -144,6 +144,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   a MapEntry capture is owned). B: 1589, 1590, 1592, 1599, 1961 (LINK narrow-int extension; wrapper types against ctypes;
   float gate expressions refused; LINK calls checked; nested-lambda capture check). Nothing else joins it.
   Agent numbers: A 2060-2069, B 2070-2079.
+  Landed: 1509, 1584, 1973, 1526, 1567, 1589, 1590, 1592 (gate: artifact-gate all 0 diffs, test-accept 1860 passed,
+  man 1146 passed, check-generated ok, clippy: no warning on an added line; no golden moved). Moved out: 1599 (agent
+  stopped by a T3 server restart mid-fix; its uncommitted work stays on `bs46-agent-b`) and 1961 (not started) -> phase 28.
+  Filed: 2060, 2070.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
