@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-47)
+## Phases (bug-staging-48)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -160,6 +160,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   by its agent (an Integer literal for a Float parameter is rejected like any declared function; checked against a plain FUNC).
   bug-1862 and bug-1863 each added missing declarations/constant proofs to existing optimizer unit-test fixtures (proofs in
   their docs). bug-1616's Linux x86_64 half measured on box 2227. No bug filed.
+* **Phase 29 (bug-staging-48, list fixed 2026-11-15):** the last non-perf HIGH rows (1814, 1925), then MED in table order
+  (1581 waits for its owner decision; 1963 and 1964 are phase 30; the perf rows 1723, 1725, 1726 run alone at load < 4):
+  A (resources): 1580 (fixed by 1515: regression test and close), 1582, 1511, 1529, 1922. B: 1814, 1925, 1762, 1781, 1802.
+  Agent numbers: A 2100-2109, B 2110-2119.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

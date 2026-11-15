@@ -1,5 +1,10 @@
 # bug-1922: `collections::append`/`insert`/`prepend`/`set` of a resource whose `STATE` disagrees with the collection's element `STATE` passes every check and dies in native lowering
 
+> **Cause (coordinator, phase 29).** Rule: a resource's STATE must agree with the element type's STATE wherever it is stored (list literals and constructors already refuse a mismatch with the STATE agreement check); `collections::append/insert/prepend/set` store one too.
+> Place: `src/ir/verify/calls.rs:check_argument_state_agreement` (gated by `state_agreement_applies`) runs for a user function's declared parameter types only; for a generic collection builtin the element parameter is the template `T`, bound through an assignability that peels `RES`/`STATE` (spec architecture type-inference "Structural Assignability"), so `File STATE P` fits `T = File STATE Q`.
+> Fix: run the same agreement check on the builtin's BOUND element type (after `T` is bound from the collection argument) for the insertion builtins, in the verify counterpart of the collections arm (or `ir/shape/expressions.rs:check_builtin_call` if that is where `T` is bound), reusing `check_argument_state_agreement`; no builtin-name list beyond what `is_insertion_builtin` already is. Matching states keep building and keep the payload.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

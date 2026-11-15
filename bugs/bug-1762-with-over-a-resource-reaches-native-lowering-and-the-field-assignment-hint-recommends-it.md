@@ -1,5 +1,10 @@
 # bug-1762: `WITH` over a resource handle has no diagnostic. Through a record's `RES` field it reaches native lowering as an internal error, and the `MFB_PARSE_RECORD_FIELD_ASSIGNMENT` hint tells users to write exactly that
 
+> **Cause (coordinator, phase 29).** Rule: `WITH` updates a RECORD; a resource handle is not a record (spec records/resources): a `WITH` over a resource is a located build error, and no hint may recommend it.
+> Place: three places in the doc: `src/ir/verify/values.rs:check_value_depth` (`IrValue::WithUpdate` arm rejects opaque built-ins, Error/ErrorLoc and read-only records but not a resource base), `src/ir/shape/calls.rs:with_update_typed` (returns false for a bare resource target, leaving `Unknown` and only a cascade), and the `MFB_PARSE_RECORD_FIELD_ASSIGNMENT` hint text that recommends exactly that `WITH`.
+> Fix: one rejection rule for a resource target of `WITH` (a new located code if none fits; look for the existing `TYPE_WITH_*` family first), reported once from the shape pass so the verifier never sees it; the hint stops recommending `WITH` for a resource-bearing field. Do not special-case `h.handle`.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1582: a returned record/list binding whose initializer opens a resource inline is rejected with `TYPE_RESOURCE_RETURN_ORDER` naming the internal `$res_tmp0`
 
+> **Cause (coordinator, phase 29).** Rule: spec §15.6/§15 and bug-291's order check: `TYPE_RESOURCE_RETURN_ORDER` means "the collection has no runtime owned-list at the point the resource is produced"; a compiler temporary produced by the container's OWN initializer statement is not such a case, and no diagnostic may name a `$` temporary.
+> Place: `src/ir/resource_escape.rs` (routing: it sees the hoisted `$res_tmpN` declared before the container binding and resolves `ResOwner::FloatBlocked(container)` for a returned container) and `src/ir/verify/mod.rs:collect_diagnostics_with` (reports it).
+> Fix: a hoisted temporary (bug-695's `$res_tmpN`, made by `resource_hoist.rs`) is declared BY its consumer statement, so for the order check it counts as declared at that statement's position, not before it: float it into the container (`ResOwner::Float`), as the unhoisted element would. One change at the point the hoisted temporary's declaration order is recorded, no `$`-name test in the verifier. Both doc repros compile and run with one close by the caller.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

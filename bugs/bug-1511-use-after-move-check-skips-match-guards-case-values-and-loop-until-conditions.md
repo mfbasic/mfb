@@ -1,5 +1,10 @@
 # bug-1511: reading a closed (moved) resource in a MATCH `WHEN` guard, a `CASE` value or a `LOOP UNTIL` condition is not `TYPE_USE_AFTER_MOVE` — it builds and fails at run time with 7-703-0004
 
+> **Cause (coordinator, phase 29).** Rule: a read of a closed (moved) resource is `TYPE_USE_AFTER_MOVE` wherever the read occurs; `check_resource_moves` collects every op's reads through `collect_local_reads_op`.
+> Place: `src/ir/verify/mod.rs:collect_local_reads_op` lists an op's own values by hand and misses `IrOp::Match` guards and `Literal`/`OneOf` pattern values and `IrOp::DoUntil`'s condition.
+> Fix: make `collect_local_reads_op` complete for every op (the guard and pattern values of each case, the `DoUntil` condition), and add a test that walks the op kinds so a future op without reads fails there; do not special-case the three repros. (bug-1509 did the same for the fallibility oracle's pattern values in `ir/fallible.rs`: reuse its way of enumerating pattern expressions if one exists.)
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

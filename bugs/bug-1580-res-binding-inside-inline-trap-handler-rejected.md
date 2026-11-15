@@ -1,5 +1,9 @@
 # bug-1580: a `RES` binding inside an inline `TRAP` handler is rejected as `TYPE_RESOURCE_REQUIRES_RES` ("bind it with `RES`")
 
+> **Cause (coordinator, phase 29; measured).** Already fixed by bug-1515's shared nested-block traversal (`src/hir/blocks.rs`): the repro builds on main (b55b878f29), prints `0`, `t2.txt` holds `hello`, the handler-local `RES` is closed when the handler ends.
+> Work left: prove it. Add a regression fixture (the doc's two repros: fs::open and a user `RESOURCE ... CLOSE BY`) asserting one close and the flushed bytes at -O0..-O3, then move the doc to `bugs/completed/` with `Status: Fixed (by bug-1515; regression test added)`. No source change unless a measurement shows the user-`RESOURCE` form still fails: then restore the same rule in the same place and say so.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1529: `thread::transfer` of a resource-union binding, or of a `List OF RES` element, leaks the sender's 112-byte tombstone record on every successful transfer (a bare `RES` binding's transfer frees it)
 
+> **Cause (coordinator, phase 29; the doc's hypothesis is NOT confirmed).** Rule: a transferred resource's sender record is freed exactly once by the sender's cleanup (bug-623 D: `moved_record_only` -> `emit_moved_resource_record_free`), for every binding shape.
+> Place: `src/codegen/resource/cleanup/builder_resource_cleanup.rs:deactivate_resource_arguments_with` -> `retire_moved_resource_cleanup` is the only path that switches a binding to `moved_record_only`; the resource-union binding and `List OF RES` element shapes never reach it (the doc lists the ordered hypotheses).
+> Fix: first CONFIRM by reading the NIR of `thread::transfer` of a union binding and of a list element (the doc says how, `live_bytes 22400` after 200 transfers is the measurement); then route those shapes through the same retire step (extend what `deactivate_resource_arguments_with` accepts as a transferred resource to the union/element forms), never a second free path. Measure `live_bytes 0` and no double free (`double_free_skips 0`) at -O0..-O3.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

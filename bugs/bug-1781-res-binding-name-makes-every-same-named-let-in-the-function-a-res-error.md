@@ -1,5 +1,10 @@
 # bug-1781: a `RES f` anywhere in a function makes every other binding named `f` in that function — in a sibling `IF` block, before or after — fail with `TYPE_RES_REQUIRES_RESOURCE`
 
+> **Cause (coordinator, phase 29).** Rule: whether a binding is declared `RES` is that binding's own marker, not a property of its NAME in the function.
+> Place: `src/ir/verify/ops.rs`, the `IrOp::Bind` arm: `is_res_declared = self.current_owners.borrow().contains(name)` where `current_owners` is `function.resource_owners.keys()` seeded in `ir/verify/mod.rs:collect_diagnostics_with`; so any `RES f` in the function makes every `LET f` look marked. The lowered binding already carries its marker (`IrBinding::resource`, `ir/types.rs`; the local `Bind` path just does not consult it).
+> Fix: `check_res_marker` receives the Bind's OWN marker. Do NOT attempt declaration identity for `resource_owners` itself (bug-1960 is the stopped, package-format-level version of that); only the marker check changes here. If the Bind op carries no marker, add it where the Bind is lowered, not a name lookup.
+> Deletes: the name-keyed `is_res_declared` lookup for locals.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

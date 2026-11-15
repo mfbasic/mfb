@@ -1,5 +1,10 @@
 # bug-1802: `canvas::setGroup` does not take over an image that reaches it through a function's result — the caller's scope closes it and the group silently draws nothing
 
+> **Cause (coordinator, phase 29).** Rule: spec §15 plan-116-J: a CONSUMING parameter consumes every resource reachable from its argument; `canvas::setGroup` takes the images its items draw.
+> Place: `src/ir/verify/resources/mod.rs`, the consuming-parameter block: it moves `consumed_contained(op, locals, contains)` over `contains_closure`, and `contains` is built only from container constructions the verifier sees locally (list/record literals); a call result (`pic(img)`) gets no `contains` edge to its resource arguments.
+> Fix: a call whose result type can hold a resource gets a `contains` edge from the result to each resource-bearing argument it was passed (what the callee could have placed in it), through the same `contains` table, so the consuming parameter finds and moves the image; no callee-name test. Confirm the existing rule in spec §15/§14.9 before coding; if the spec says a function result owns nothing it was passed, STOP and report (owner ruling). Moved image: the scope-drop close is removed and later use is flagged `TYPE_USE_AFTER_MOVE`.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
