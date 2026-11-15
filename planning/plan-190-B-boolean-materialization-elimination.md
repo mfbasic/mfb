@@ -681,9 +681,10 @@ Commit: —
    (`FILTER=libsnd`, `FILTER=func_net_ping`: no libsndfile — 7-703-0007 — and no
    unprivileged ICMP — 7-707-0003); 2227 linux-x86_64 musl `FILTER=control-flow` 46/46,
    `FILTER=operators` 6/6, `FILTER=collections` 102/102; 2232 linux-riscv64
-   `FILTER=boolean-branch` 1/1, `FILTER=control-flow` 46/46 (these used the Phase-2
-   compiler `/tmp/p190b/new-mfb`; Correction 5's change is covered by the Windows run,
-   the level-agreement and form tests, artifact-gate and test-accept). Windows
+   `FILTER=boolean-branch` 1/1, `FILTER=control-flow` 46/46 — first with the Phase-2
+   compiler, then all rerun with the final one (`/tmp/p190b/final-mfb`) with identical
+   results: 2226 `973 passed, 4 failed, 1 not run` (the same five environmental
+   verdicts), 2227 46/46, 6/6, 102/102, 2232 1/1, 46/46. Windows
    (192.168.1.206, `/tmp/p190b/winab.sh` + `winrun.sh`, final compiler): 978 runnable
    fixtures built `--target windows-x86_64` at `-O1` by base and new; 29 (the native
    `LINK` fixtures) build with neither; the other 949 run with output and exit code
