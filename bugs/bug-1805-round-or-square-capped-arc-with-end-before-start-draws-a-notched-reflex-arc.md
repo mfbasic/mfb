@@ -107,3 +107,33 @@ band as empty (e.g. a sweep flag meaning "no band") and keep only the cap shapes
 
 bug-1088 finished the Butt half of the zero-sweep rule; the Round/Square half is only
 right at exactly zero. Small fix, but it touches all three renderers' arc flag.
+
+## Stopped (bs50-agent-b, bug-staging-50): the header has no field that means "no band" on the GPU
+
+The Cause note's fix (normalize the sweep once in `__canvas_arcHeader`, no shader-side
+case) cannot be met with the current header/item layout, because the CPU and the GPU
+take the band's sweep from DIFFERENT header fields:
+
+- CPU (`helper_items/draw_geometry.rs` `__canvas_drawGeometry`, and the hit test
+  `helper_hit.rs:__canvas_hitDistance`): the sweep vectors are `__canvas_cos/sin` of
+  header slots 20/21 (`startAngle`, `endAngle`); the caps come from
+  `__CANVAS_GEO_CAPSTARTX..CAPENDY` (35..38).
+- GPU (Metal `shaders/mfb_canvas.metal:shapeDistance`, Vulkan
+  `shaders/mfb_canvas.frag:shapeDistance`, kind 3): the sweep vectors `s`, `t` ARE the
+  cap points, `item.arcCaps` (copied from header 35..38 by `scene_layout.rs`, the
+  `(HEADER_CAP_START_X, ITEM_OFFSET_ARC_CAPS)` table); only the turn (`arc.y`) comes
+  from slots 20/21 (`emit_item_arc_flags`).
+
+So "zero sweep, caps at the two real end points" is expressible on the CPU (slot 21 :=
+slot 20, caps unchanged) but not on the GPU: there `s != t` with turn 0 still draws a
+band between the two caps. Any fix needs one of (owner decision):
+
+1. a turn value meaning "no band" (`__canvas_arcTurn` and `emit_item_arc_flags`) with
+   the matching `arc.y` case in both shaders (+ SPIR-V regeneration) — the doc's own
+   Root Cause suggestion, which the Cause note forbids ("do not add shader-side cases");
+2. separate sweep-vector words in the item block so the GPU reads the band's sweep
+   from the same header fields as the CPU (a layout change, `ITEM_BLOCK_SIZE` and the
+   six things `.ai/canvas-threading.md` lists);
+3. something else the owner prefers.
+
+Measured by reading the code only (symbols above); no fix attempted.
