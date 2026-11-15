@@ -24,8 +24,9 @@
 
 use crate::target::shared::nir::{NirModule, NirOp};
 
+use super::plans::locals::LocalTypes;
 use super::plans::loops::{
-    freshened_clone, invariant, loop_body_defined, op_count, scope_bind_names,
+    arm_splice_collides, freshened_clone, invariant, loop_body_defined, op_count,
 };
 use super::plans::reads::NameUses;
 #[cfg(test)]
@@ -43,10 +44,12 @@ pub(crate) fn unswitch(module: &mut NirModule) {
     let mut split = 0;
     for function in &mut module.functions {
         let census = NameUses::census(&function.body);
+        let types = LocalTypes::of(function);
         let mut salt = 0;
         unswitch_in_body(
             &mut function.body,
             &census,
+            &types,
             &function.resource_owners,
             &mut salt,
             &mut split,
@@ -70,6 +73,7 @@ fn loop_body_mut(op: &mut NirOp) -> Option<&mut Vec<NirOp>> {
 fn unswitch_in_body(
     ops: &mut Vec<NirOp>,
     census: &NameUses,
+    types: &LocalTypes,
     resource_owners: &ResourceOwners,
     salt: &mut u64,
     split: &mut u64,
@@ -81,20 +85,20 @@ fn unswitch_in_body(
                 else_body,
                 ..
             } => {
-                unswitch_in_body(then_body, census, resource_owners, salt, split);
-                unswitch_in_body(else_body, census, resource_owners, salt, split);
+                unswitch_in_body(then_body, census, types, resource_owners, salt, split);
+                unswitch_in_body(else_body, census, types, resource_owners, salt, split);
             }
             NirOp::Match { cases, .. } => {
                 for case in cases {
-                    unswitch_in_body(&mut case.body, census, resource_owners, salt, split);
+                    unswitch_in_body(&mut case.body, census, types, resource_owners, salt, split);
                 }
             }
             NirOp::Trap { body, .. } => {
-                unswitch_in_body(body, census, resource_owners, salt, split)
+                unswitch_in_body(body, census, types, resource_owners, salt, split)
             }
             _ => {
                 if let Some(body) = loop_body_mut(op) {
-                    unswitch_in_body(body, census, resource_owners, salt, split);
+                    unswitch_in_body(body, census, types, resource_owners, salt, split);
                 }
             }
         }
@@ -116,7 +120,6 @@ fn unswitch_in_body(
         {
             continue;
         }
-        let body_scope = scope_bind_names(body);
         let Some((position, condition)) =
             body.iter().enumerate().find_map(|(position, statement)| {
                 let NirOp::If {
@@ -128,11 +131,13 @@ fn unswitch_in_body(
                     return None;
                 };
                 // Splicing an arm into the body flattens the arm's scope into
-                // the body's: their own-level declarations must not collide, or
-                // the specialized copy declares a name twice.
-                (invariant(condition, &defined)
-                    && scope_bind_names(then_body).is_disjoint(&body_scope)
-                    && scope_bind_names(else_body).is_disjoint(&body_scope))
+                // the body's: the shared guard keeps the specialized copy from
+                // declaring a name twice.
+                let (before, rest) = body.split_at(position);
+                let after = &rest[1..];
+                (invariant(condition, &defined, types)
+                    && !arm_splice_collides(then_body, before, after)
+                    && !arm_splice_collides(else_body, before, after))
                 .then(|| (position, condition.clone()))
             })
         else {

@@ -6,12 +6,17 @@ use crate::types::ParameterType;
 use std::collections::HashMap;
 
 fn run(body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
+    run_with(&[], body, level)
+}
+
+/// [`run`] over a function whose `Integer` parameters are `params`.
+fn run_with(params: &[&str], body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
     let function = NirFunction {
         name: "f".to_string(),
         visibility: "private".to_string(),
         kind: "function".to_string(),
         isolated: false,
-        params: vec![],
+        params: integer_params(params),
         returns: ParameterType::Integer,
         body,
         file: "main.mfb".to_string(),
@@ -56,7 +61,8 @@ fn while_with_if(cond: NirValue) -> Vec<NirOp> {
 /// inside each same-kind copy.
 #[test]
 fn invariant_if_splits_the_loop() {
-    let body = run(
+    let body = run_with(
+        &["p", "q"],
         while_with_if(binary(BinaryOp::Less, local("p"), local("q"))),
         3,
     );

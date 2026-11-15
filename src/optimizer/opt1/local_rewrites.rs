@@ -360,6 +360,22 @@ pub(super) mod testutil {
         NirValue::Local(name.to_string())
     }
 
+    /// Integer parameters named `names`, for a fixture that reads a local it
+    /// never binds: valid NIR declares every local it reads, and a row that
+    /// asks a local's type (`plans::locals::LocalTypes`) sees `Integer`.
+    pub(in crate::optimizer::opt1) fn integer_params(
+        names: &[&str],
+    ) -> Vec<crate::target::shared::nir::NirParam> {
+        names
+            .iter()
+            .map(|name| crate::target::shared::nir::NirParam {
+                name: name.to_string(),
+                type_: ParameterType::Integer,
+                default: None,
+            })
+            .collect()
+    }
+
     pub(in crate::optimizer::opt1) fn binary(
         op: BinaryOp,
         left: NirValue,

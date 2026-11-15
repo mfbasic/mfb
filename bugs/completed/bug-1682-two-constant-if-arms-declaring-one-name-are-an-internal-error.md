@@ -5,13 +5,13 @@
 > Fix: ONE shared guard (a deep declared-names set of the receiving body that grows with each splice) used by both `simplify_body` and `unswitch_in_body`; a colliding splice is declined (or its locals renamed through the existing renaming helper if one exists), never emitted. Do not enumerate the repro shapes.
 > Deletes: the two private copies of the own-level-only guard.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (valid program rejected at the default optimization level; internal error reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/optimizer/constant-if-siblings-same-local — the repro below must build at -O1/-O2 and print `starting`, `work`, `done`
+Status: Fixed (bug-staging-47, phase 28)
+Regression Test: tests/runtime/rt_optimizer_levels_agree.rs:constant_if_siblings_declaring_one_local_build_at_every_level (the repro plus an `IF TRUE` pair binding `k` at two types; built at `-O0`..`-O3`, output and exit status exact)
 Found by: bug hunt 2026-11-11 (J)
 
 A common configuration idiom — a top-level `LET verbose AS Boolean = TRUE` tested
@@ -104,3 +104,40 @@ error string is printed bare.
 - Other passes that splice a nested body into its parent with a once-computed
   scope set (`super::plans::loops::scope_bind_names` callers, e.g. peel/unswitch/
   fuse) — latent, same pattern; not measured here, worth checking in the fix.
+
+## Fix
+
+Measured cause: the Cause note holds, with one correction to the commit split it planned.
+Growing the set alone does not fix this repro: with `result`'s own-level names as the set, the
+first `IF verbose` arm is spliced (nothing at the top level is called `msg` yet) and the second is
+declined, which leaves `LET msg` live at the top level and a nested `LET msg` after it, the
+bug-1861 shape, and the build fails with the same error (measured with that version of the
+guard). So the deep half of the guard is needed by this bug's own repro and lands here; the
+bug-1861 commit adds its repros and test.
+
+- `plans::loops::arm_splice_collides(arm, before, after)` is the one guard: the arm's own-level
+  `Bind`s must not meet a name `before` declares at its own level (the body as it stands, earlier
+  splices included, so the set grows with each splice) nor a name `after` declares at any depth
+  (`declared_names`: `Bind`s, `FOR`/`FOR EACH` variables, `TRAP` bindings). A declaration nested
+  inside `before` is out of scope by the arm, so it does not decline the fold (the validator gives
+  each nested body its own copy of the scope, `validate::body::validate_ops`).
+- `branches::simplify_body` walks a pending list and asks the guard with `result` and the
+  statements still to come; the once-computed `body_scope` is gone.
+- `unswitch::unswitch_in_body` asks the same guard with the statements before and after the `IF`
+  in the loop body; its private `scope_bind_names` comparison is gone.
+- A colliding splice is declined (the `IF` stays). No renaming: a renamed local would change the
+  name the debugger shows for it.
+
+Measured: the repro at `-O0`..`-O3` prints `starting`, `work`, `done` (`mfb build -q -O<N>` on a
+copy of the repro, fixed compiler); the main compiler `/tmp/main-dbg-target/release/mfb` fails
+`-O1`..`-O3` with `NIR local 'msg' is declared more than once`. Folds that do not collide keep
+firing: `optimizer-loop-shapes-rt` at `-O3 -v` reports `Loop unswitching: 1`, `Branch
+simplification / folding: 0` with both compilers.
+
+Spec: no topic changes. The contract (`mfb spec tooling cli-reference`, the `-O` row) is restored,
+not altered.
+
+Goldens expected to move: none expected. A fold that the old guard took and the new one declines
+needs an arm whose own `LET` name is also a LATER loop variable, `FOR EACH` variable or `TRAP`
+binding (a later nested `LET` of the name failed the build before); no fixture is known to have
+that shape (guess, not measured).

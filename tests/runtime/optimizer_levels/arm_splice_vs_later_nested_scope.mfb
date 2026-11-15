@@ -1,0 +1,53 @@
+IMPORT io
+LET verbose AS Boolean = TRUE
+
+FUNC u1(n AS Integer, flag AS Boolean) AS String
+  MUT acc AS String = ""
+  FOR i = 1 TO n
+    IF flag THEN
+      LET a AS String = "T" & toString(i)
+      acc = acc & a
+    END IF
+    IF i > 1 THEN
+      LET a AS String = "x"
+      acc = acc & a
+    END IF
+  NEXT
+  RETURN acc
+END FUNC
+
+FUNC w1(n AS Integer, flag AS Boolean) AS String
+  MUT acc AS String = ""
+  FOR i = 1 TO n
+    IF flag THEN
+      LET a AS String = "W" & toString(i)
+      acc = acc & a
+    END IF
+    WHILE acc = "zz"
+      LET a AS String = "y"
+      acc = acc & a
+    END WHILE
+  NEXT
+  RETURN acc
+END FUNC
+
+FUNC main() AS Nothing
+  MUT n AS Integer = 2
+  IF verbose THEN
+    LET msg AS String = "starting"
+    io::print(msg)
+  END IF
+  IF n > 1 THEN
+    LET msg AS String = "done"
+    io::print(msg)
+  END IF
+  IF verbose THEN
+    LET k AS String = "loop"
+    io::print(k)
+  END IF
+  FOR k = 1 TO 2
+    io::print(toString(k))
+  NEXT
+  io::print(u1(3, TRUE) & " " & u1(3, FALSE))
+  io::print(w1(2, TRUE) & " " & w1(2, FALSE))
+END FUNC

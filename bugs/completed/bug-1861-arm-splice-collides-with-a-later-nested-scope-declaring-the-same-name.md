@@ -3,13 +3,13 @@
 > **Cause (coordinator, phase 28; ONE fix with bug-1682).** See bug-1682's Cause note: the splice guard in `branches.rs:simplify_body` and `unswitch.rs:unswitch_in_body` sees only the parent's own-level binds, so an arm's top-level bind collides with a later NESTED declaration of the same name. The one shared deep guard fixes both bugs; commit them separately (RED tests for each repro), the second commit only adds the nested-scope coverage and test.
 > Place: as in bug-1682. Fix: as in bug-1682. Deletes: as in bug-1682.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (a valid program is rejected at `-O1`+; an internal error reaches the user with no location)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/optimizer/arm-splice-vs-later-nested-scope — both repros below must build at `-O0`..`-O3` and print the `-O0` output
+Status: Fixed (bug-staging-47, phase 28)
+Regression Test: tests/runtime/rt_optimizer_levels_agree.rs:a_spliced_arm_does_not_collide_with_a_later_nested_declaration (repro 1, the later `FOR k` contrast, repro 2's `u1` and its `WHILE` twin `w1`; built at `-O0`..`-O3`, output and exit status exact)
 Found by: bug hunt 2026-11-11 (S)
 
 Two Opt1 rows take the statements of one `IF` arm and splice them into the enclosing
@@ -148,3 +148,23 @@ declaration, which now shadows a live local.
   `freshened_clone`, which renames every declared name, so they are unaffected
   (inspected; peel measured clean on the probes above).
 - `opt1::rotate`: wraps the loop in a new `If` without flattening, so it is unaffected.
+
+## Fix
+
+Landed with bug-1682 (its commit holds the code): the one guard
+`plans::loops::arm_splice_collides`, asked by `branches::simplify_body` and
+`unswitch::unswitch_in_body`, checks the arm's own-level `Bind`s against every name the
+statements after the arm declare at any depth (`plans::loops::declared_names`), so a later
+nested `LET`, `FOR`/`FOR EACH` variable or `TRAP` binding of the name declines the splice.
+bug-1682's own repro needed this half (see its Fix), so this commit adds only the coverage.
+
+Measured: the regression program fails at HEAD's main compiler
+(`/tmp/main-dbg-target/release/mfb`, via `MFB_TEST_EXE`): `-O1`/`-O2` `NIR local 'msg' is
+declared more than once`, `-O3` `NIR local 'a' ...`; with the fix every level prints
+`starting`, `done`, `loop`, `1`, `2`, `T1T2xT3x xx`, `W1W2 `. Unswitching that does not collide
+keeps firing: `u1` with the nested local renamed `b` reports `Loop unswitching: 1` at `-O3 -v`
+and prints `T1T2xT3x xx`; `optimizer-loop-shapes-rt` still reports `Loop unswitching: 1`.
+
+Spec: no topic changes (the `-O` row's contract is restored, not altered).
+
+Goldens expected to move: none expected (as bug-1682).

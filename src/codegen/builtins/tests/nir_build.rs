@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use crate::operators::BinaryOp;
-use crate::target::shared::nir::{NirFunction, NirModule, NirOp, NirSourceLoc, NirValue};
+use crate::target::shared::nir::{NirFunction, NirModule, NirOp, NirParam, NirSourceLoc, NirValue};
 use crate::types::ParameterType;
 
 pub(super) fn int_const(value: &str) -> NirValue {
@@ -112,7 +112,34 @@ pub(super) fn module(functions: Vec<NirFunction>) -> NirModule {
 /// Run `row` over a one-function module holding `body` at dial `level`,
 /// returning the rewritten body.
 pub(super) fn run_row(level: u8, body: Vec<NirOp>, row: impl FnOnce(&mut NirModule)) -> Vec<NirOp> {
-    let mut module = module(vec![function("f", body)]);
+    run_row_with_params(level, Vec::new(), body, row)
+}
+
+/// Integer parameters named `names`: a fixture that reads a local it never
+/// binds declares it here, as valid NIR must (`validate::body` rejects a read
+/// of an undeclared local), and a row that asks a local's type
+/// (`plans::locals::LocalTypes`) sees the `Integer` every helper here uses.
+pub(super) fn integer_params(names: &[&str]) -> Vec<NirParam> {
+    names
+        .iter()
+        .map(|name| NirParam {
+            name: name.to_string(),
+            type_: ParameterType::Integer,
+            default: None,
+        })
+        .collect()
+}
+
+/// [`run_row`] over a function that declares `params`.
+pub(super) fn run_row_with_params(
+    level: u8,
+    params: Vec<NirParam>,
+    body: Vec<NirOp>,
+    row: impl FnOnce(&mut NirModule),
+) -> Vec<NirOp> {
+    let mut function = function("f", body);
+    function.params = params;
+    let mut module = module(vec![function]);
     crate::optimizer::with_opt_level(crate::optimizer::OptLevel(level), || row(&mut module));
     module.functions.remove(0).body
 }

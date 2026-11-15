@@ -1,0 +1,12 @@
+IMPORT io
+
+FUNC big(x AS Float) AS Float
+  RETURN x * 1.0e308
+END FUNC
+
+FUNC main() AS Nothing
+  LET a AS Float = 10.0
+  IF big(a) > 1.0 THEN
+    io::print("compared")
+  END IF
+END FUNC

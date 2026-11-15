@@ -1,0 +1,62 @@
+IMPORT io
+
+FUNC cmpUnused(fx AS Fixed, big AS Integer) AS Integer
+  LET unused AS Boolean = fx < big
+  RETURN 1
+END FUNC
+
+FUNC cmpTrap(fx AS Fixed, big AS Integer) AS Integer
+  LET b AS Boolean = fx < big
+  IF b THEN
+    RETURN 1
+  END IF
+  RETURN 0
+TRAP(e)
+  io::print("handler: " & toString(e.code))
+  RETURN -1
+END TRAP
+END FUNC
+
+FUNC cmpFloat(fx AS Fixed, f AS Float) AS Integer
+  LET unused AS Boolean = fx = f
+  RETURN 2
+END FUNC
+
+FUNC loopy(fx AS Fixed, big AS Integer, n AS Integer) AS Integer
+  MUT t AS Integer = 0
+  FOR i = 1 TO n
+    IF fx < big THEN
+      t = t + 1
+    ELSE
+      t = t + 2
+    END IF
+  NEXT
+  RETURN t
+END FUNC
+
+FUNC same(a AS Integer, b AS Integer) AS Integer
+  LET unused AS Boolean = a < b
+  RETURN 3
+END FUNC
+
+FUNC main() AS Nothing
+  LET fx AS Fixed = 1F
+  LET big AS Integer = 9223372036854775807
+  LET r1 AS Integer = cmpUnused(fx, big) TRAP(e)
+    io::print("r1 caught " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("r1 = " & toString(r1))
+  io::print("r2 = " & toString(cmpTrap(fx, big)))
+  LET r3 AS Integer = cmpFloat(fx, 1.0e300) TRAP(e)
+    io::print("r3 caught " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("r3 = " & toString(r3))
+  LET r AS Integer = loopy(fx, 9223372036854775807, 0) TRAP(e)
+    io::print("caught " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("zero-trip = " & toString(r))
+  io::print("same = " & toString(same(1, 2)))
+END FUNC

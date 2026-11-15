@@ -7,7 +7,7 @@
 //! trap-free/proven ops": a hoisted initializer is evaluated once *before*
 //! the loop, including when the loop would have run zero times, so it must be
 //! in the pure, non-trapping class (`dce::pure_non_trapping` — leaves,
-//! comparisons, Boolean connectives; **no arithmetic**, which can raise
+//! same-type comparisons, Boolean connectives; **no arithmetic**, which can raise
 //! `ErrOverflow`, and note a bind of a Float *leaf* is fine because the leaf
 //! already passed its own §4.1 observation boundary). Invariance is
 //! conservative ([`plans::loops::invariant`]): the initializer reads no name
@@ -23,6 +23,7 @@
 
 use crate::target::shared::nir::{NirModule, NirOp};
 
+use super::plans::locals::LocalTypes;
 use super::plans::loops::{invariant, loop_body_defined, ref_taken_names};
 use super::plans::reads::NameUses;
 #[cfg(test)]
@@ -39,8 +40,9 @@ pub(crate) fn hoist(module: &mut NirModule) {
     for function in &mut module.functions {
         loop {
             let uses = NameUses::census(&function.body);
+            let types = LocalTypes::of(function);
             let before = hoisted;
-            hoist_in_body(&mut function.body, &uses, &mut hoisted);
+            hoist_in_body(&mut function.body, &uses, &types, &mut hoisted);
             if hoisted == before {
                 break;
             }
@@ -59,7 +61,7 @@ fn loop_body_mut(op: &mut NirOp) -> Option<&mut Vec<NirOp>> {
     }
 }
 
-fn hoist_in_body(ops: &mut Vec<NirOp>, uses: &NameUses, hoisted: &mut u64) {
+fn hoist_in_body(ops: &mut Vec<NirOp>, uses: &NameUses, types: &LocalTypes, hoisted: &mut u64) {
     // Children first: an inner loop's hoist lands in this level's loop body,
     // where the next fixpoint round can lift it further out.
     for op in ops.iter_mut() {
@@ -69,18 +71,18 @@ fn hoist_in_body(ops: &mut Vec<NirOp>, uses: &NameUses, hoisted: &mut u64) {
                 else_body,
                 ..
             } => {
-                hoist_in_body(then_body, uses, hoisted);
-                hoist_in_body(else_body, uses, hoisted);
+                hoist_in_body(then_body, uses, types, hoisted);
+                hoist_in_body(else_body, uses, types, hoisted);
             }
             NirOp::Match { cases, .. } => {
                 for case in cases {
-                    hoist_in_body(&mut case.body, uses, hoisted);
+                    hoist_in_body(&mut case.body, uses, types, hoisted);
                 }
             }
-            NirOp::Trap { body, .. } => hoist_in_body(body, uses, hoisted),
+            NirOp::Trap { body, .. } => hoist_in_body(body, uses, types, hoisted),
             _ => {
                 if let Some(body) = loop_body_mut(op) {
-                    hoist_in_body(body, uses, hoisted);
+                    hoist_in_body(body, uses, types, hoisted);
                 }
             }
         }
@@ -92,7 +94,7 @@ fn hoist_in_body(ops: &mut Vec<NirOp>, uses: &NameUses, hoisted: &mut u64) {
             continue;
         };
         let body = loop_body_mut(&mut ops[index]).expect("loop_body_defined matched a loop");
-        match hoistable_bind(body, uses, &defined) {
+        match hoistable_bind(body, uses, &defined, types) {
             Some(position) => {
                 let bind = body.remove(position);
                 ops.insert(index, bind);
@@ -112,6 +114,7 @@ fn hoistable_bind(
     body: &[NirOp],
     function_uses: &NameUses,
     defined: &HashSet<String>,
+    types: &LocalTypes,
 ) -> Option<usize> {
     let body_uses = NameUses::census(body);
     let ref_taken = ref_taken_names(body);
@@ -144,7 +147,7 @@ fn hoistable_bind(
         }
         let mut defs = 0;
         count_defs(body, name, &mut defs);
-        defs <= 1 && invariant(value, defined)
+        defs <= 1 && invariant(value, defined, types)
     })
 }
 
@@ -220,12 +223,17 @@ mod tests {
     }
 
     fn run(body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
+        run_with(&[], body, level)
+    }
+
+    /// [`run`] over a function whose `Integer` parameters are `params`.
+    fn run_with(params: &[&str], body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
         let function = NirFunction {
             name: "f".to_string(),
             visibility: "private".to_string(),
             kind: "function".to_string(),
             isolated: false,
-            params: vec![],
+            params: integer_params(params),
             returns: ParameterType::Integer,
             body,
             file: "main.mfb".to_string(),
@@ -240,7 +248,8 @@ mod tests {
     /// arithmetic bind and the variant bind stay.
     #[test]
     fn invariant_pure_binds_hoist() {
-        let body = run(
+        let body = run_with(
+            &["a", "b"],
             vec![while_loop(vec![
                 bind("inv", binary(BinaryOp::Less, local("a"), local("b"))),
                 bind("arith", binary(BinaryOp::Add, local("a"), local("b"))),

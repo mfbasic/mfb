@@ -481,6 +481,21 @@ impl NirOp {
             _ => None,
         }
     }
+
+    /// The `counter + step` a numeric `FOR` evaluates after every iteration,
+    /// located at its header `loc`: a checked add that raises `ErrOverflow`
+    /// when the counter steps past its type's range. The one construction both
+    /// the lowering (`lower_numeric_for`, over the counter's read) and the
+    /// optimizer's can-raise oracle (`opt1::recovery`, over the counter's
+    /// extreme value) use, so the two reason about the same node.
+    pub(crate) fn for_increment(counter: NirValue, step: &NirValue, loc: NirSourceLoc) -> NirValue {
+        NirValue::Binary {
+            op: BinaryOp::Add,
+            left: Box::new(counter),
+            right: Box::new(step.clone()),
+            loc,
+        }
+    }
 }
 
 /// Process-wide interned source paths for [`NirSourceLoc::file`]. Ids start at
