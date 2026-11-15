@@ -180,6 +180,19 @@ impl TypeEnv {
                         "TYPE_READ_ONLY_RECORD_UPDATE",
                         format!("TYPE `{base_name}` is read-only and cannot be updated."),
                     );
+                } else if self.is_resource_or_resource_union(&base) {
+                    // bug-1762: a resource is not a record, so `WITH` has nothing
+                    // to copy and rebuild (spec resource-management §15); a
+                    // handle's STATE is written in place through a `RES`
+                    // binding. Lowering stamps the update with its target's
+                    // type, so the evidence survives into the IR and the rule
+                    // lives here, beside the other targets `WITH` cannot update.
+                    self.emit(
+                        "TYPE_READ_ONLY_RECORD_UPDATE",
+                        format!(
+                            "`{base_name}` is a resource, not a record, and cannot be updated with `WITH`; write its `STATE` in place through a `RES` binding (`x.state.field = value` or `x.state = WITH x.state {{ … }}`)."
+                        ),
+                    );
                 }
                 // Each WITH update must match its field's declared type —
                 // the former source checker's WITH arm of TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH.

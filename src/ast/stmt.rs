@@ -345,11 +345,17 @@ impl<'a> FileParser<'a> {
             {
                 let field = segments.last().expect("chain has at least two segments");
                 let update = record_field_update_hint(&segments);
+                let remedy = match state_through_field_hint(&segments) {
+                    Some((holder, write)) => format!(
+                        "If `{holder}` is a resource, its `STATE` is written through a `RES` binding: {write}; if it is a record, update it with `{update}`."
+                    ),
+                    None => format!("Update the record with `{update}`."),
+                };
                 let token = self.tokens[cursor].clone();
                 self.report(
                     "MFB_PARSE_RECORD_FIELD_ASSIGNMENT",
                     &format!(
-                        "Cannot assign to record field `{field}` — `=` in statement position is the equality operator, so this is a discarded comparison, not a write. Update the record with `{update}`."
+                        "Cannot assign to record field `{field}` — `=` in statement position is the equality operator, so this is a discarded comparison, not a write. {remedy}"
                     ),
                     &token,
                 );
@@ -937,6 +943,32 @@ impl<'a> FileParser<'a> {
 /// has to be assigned back to the root binding; a bare `WITH a { … }` statement
 /// compiles and discards the copy, losing the write just as the comparison did.
 /// `path` is the whole member chain, root first and field last (≥ 2 segments).
+/// bug-1762: the remedy for a chain that reaches a `STATE` through a field,
+/// `h.handle.state.pos = <value>` (spec resource-management §15: not a form the
+/// language provides). `.state` is the one member that reaches a resource's
+/// `STATE`, but a record may also declare a field named `state`, and the parser
+/// has no types, so the hint names both readings: for a resource, bind the
+/// holder with `RES` (an alias) and write through it, never a `WITH` over the
+/// handle, which cannot update a resource. Returns the holder's spelling and the
+/// bind-then-write statements, or `None` when no `state` member follows a field.
+fn state_through_field_hint(path: &[String]) -> Option<(String, String)> {
+    let at = (2..path.len()).find(|&index| path[index] == "state")?;
+    let holder = path[..at].join(".");
+    let alias = &path[at - 1];
+    let tail = &path[at + 1..];
+    let write = if tail.len() <= 1 {
+        format!("{alias}.{} = <value>", path[at..].join("."))
+    } else {
+        let mut state_path = vec![format!("{alias}.state")];
+        state_path.extend(tail.iter().cloned());
+        record_field_update_hint(&state_path)
+    };
+    Some((
+        holder.clone(),
+        format!("`RES {alias} = {holder}`, then `{write}`"),
+    ))
+}
+
 fn record_field_update_hint(path: &[String]) -> String {
     let mut update = "<value>".to_string();
     for depth in (1..path.len()).rev() {

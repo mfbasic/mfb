@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/resources/with-over-resource-state-chain-hint-invalid
+  17 |   RES f AS fs::File STATE Cursor = fs::open("/tmp/mfb_with_over_resource.txt", "read")
+  18 |   MUT h AS Holder = Holder["one", f]
+  19 |   h.handle.state.pos = 5
+     |                      ^
+tests/syntax/resources/with-over-resource-state-chain-hint-invalid/src/main.mfb:19 error[1-102-0013 MFB_PARSE_RECORD_FIELD_ASSIGNMENT]: record field assignment is not supported
+               Cannot assign to record field `pos` — `=` in statement position is the equality operator, so this is a discarded comparison, not a write. If `h.handle` is a resource, its `STATE` is written through a `RES` binding: `RES handle = h.handle`, then `handle.state.pos = <value>`; if it is a record, update it with `h = WITH h { handle := WITH h.handle { state := WITH h.handle.state { pos := <value> } } }`.
+[exit 1]

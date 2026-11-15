@@ -998,3 +998,35 @@ fn a_field_write_is_refused_with_an_assign_back_hint() {
         hints[1]
     );
 }
+
+/// bug-1762: a write that reaches a `STATE` through a record field
+/// (`h.handle.state.pos = 5`) is not recommended a `WITH` over the handle, which
+/// cannot update a resource: the hint names the bind-then-write remedy, and the
+/// record reading (a field that happens to be named `state`) only as the other
+/// case.
+#[test]
+fn a_state_write_through_a_field_is_hinted_to_bind_the_handle() {
+    let src = "FUNC main AS Integer\n  h.handle.state.pos = 5\n  h.handle.state.a.b = 6\n  RETURN 0\nEND FUNC\n";
+    let (parsed, collected) = crate::rules::collecting_diagnostics(|| try_parse(src));
+    assert!(parsed.is_err());
+    let hints: Vec<&str> = collected
+        .iter()
+        .filter(|(rule, _)| rule == "MFB_PARSE_RECORD_FIELD_ASSIGNMENT")
+        .map(|(_, detail)| detail.as_str())
+        .collect();
+    assert_eq!(hints.len(), 2, "{collected:?}");
+    assert!(
+        hints[0].ends_with(
+            "If `h.handle` is a resource, its `STATE` is written through a `RES` binding: `RES handle = h.handle`, then `handle.state.pos = <value>`; if it is a record, update it with `h = WITH h { handle := WITH h.handle { state := WITH h.handle.state { pos := <value> } } }`."
+        ),
+        "{}",
+        hints[0]
+    );
+    assert!(
+        hints[1].contains(
+            "`RES handle = h.handle`, then `handle.state = WITH handle.state { a := WITH handle.state.a { b := <value> } }`"
+        ),
+        "{}",
+        hints[1]
+    );
+}
