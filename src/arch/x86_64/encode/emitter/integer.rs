@@ -952,6 +952,12 @@ pub(super) fn enc_add_carry(instruction: &CodeInstruction) -> Result<Encoded, St
             if dst != lhs {
                 bytes.extend_from_slice(&enc_mov(dst, lhs));
             }
+            // plan-190-C: the carry of `lhs + 0` is 0, but `mov` writes no flag —
+            // without `add dst, 0` (CF = 0) the `setc` below would read the CF
+            // the previous instruction left.
+            if !is_zero_token(carry_out) {
+                bytes.extend_from_slice(&enc_alu_imm32(0, dst, 0)); // add dst, 0
+            }
         } else if dst == rhs {
             // dst already holds rhs; add lhs in place (add commutes) so the
             // `mov dst,lhs` cannot clobber rhs before it is read (mirrors alu3).
@@ -1025,6 +1031,11 @@ pub(super) fn enc_sub_borrow(instruction: &CodeInstruction) -> Result<Encoded, S
             // dst = lhs (nothing to subtract).
             if dst != lhs {
                 bytes.extend_from_slice(&enc_mov(dst, lhs));
+            }
+            // plan-190-C: no borrow, but `mov` writes no flag — `sub dst, 0`
+            // (CF = 0) keeps the `setc` below from reading a stale CF.
+            if !is_zero_token(borrow_out) {
+                bytes.extend_from_slice(&enc_alu_imm32(5, dst, 0)); // sub dst, 0
             }
         } else if dst == rhs && !is_zero_token(borrow_out) {
             // dst holds rhs and the borrow is wanted. `neg dst; add dst, lhs`

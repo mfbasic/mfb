@@ -61,8 +61,9 @@ fn zero_stores_through_a_low_base_carry_no_rex_prefix() {
 }
 
 /// `add_carry` into a low carry-out register needs no REX on the `setc`/`movzx`
-/// pair, and with a zero addend, no carry-in and `dst == lhs` it is only the carry
-/// materialization: there is nothing to add and nothing to move.
+/// pair, and with a zero addend, no carry-in and `dst == lhs` there is nothing to
+/// move — but the carry is still computed: `add dst, 0` clears CF before `setc`
+/// reads it (plan-190-C Phase 1; it was the carry the previous instruction left).
 #[test]
 fn add_carry_into_a_low_carry_out_register_has_no_rex_and_adds_nothing_for_a_zero_addend() {
     // add rbx,rdi ; setb al ; movzx rax,al
@@ -79,7 +80,7 @@ fn add_carry_into_a_low_carry_out_register_has_no_rex_and_adds_nothing_for_a_zer
         ),
         [0x48, 0x01, 0xFB, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
     );
-    // setb al ; movzx rax,al
+    // add rbx,0 ; setb al ; movzx rax,al
     assert_eq!(
         bytes(
             "add_carry",
@@ -91,12 +92,53 @@ fn add_carry_into_a_low_carry_out_register_has_no_rex_and_adds_nothing_for_a_zer
                 ("carry_in", "xzr"),
             ]
         ),
-        [0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+        [0x48, 0x83, 0xC3, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
     );
 }
 
-/// `sub_borrow` with a zero subtrahend, no borrow-in and `dst == lhs` subtracts and
-/// moves nothing: only the borrow-out (always 0 here, from `setb`) is materialized.
+/// plan-190-C Phase 1: `add_carry d, co, l, xzr, xzr` with a register carry-out
+/// is `d = l` with a carry of 0. A bare `mov d, l` writes no flag, so `setc co`
+/// read the CF of whatever instruction ran before it — a stale carry (AArch64
+/// encodes the op as `adds d, l, xzr`, C = 0). `add d, 0` after the move makes
+/// CF = 0. Oracle: the expected sequence assembled by `clang -c -target
+/// x86_64-linux-gnu` (Intel syntax) and read back with `objdump -d
+/// --x86-asm-syntax=intel`.
+///
+/// mov rcx,rbx ; add rcx,0 ; setb al ; movzx rax,al.
+#[test]
+fn add_carry_of_a_zero_addend_and_no_carry_in_computes_a_zero_carry() {
+    assert_eq!(
+        bytes(
+            "add_carry",
+            &[
+                ("dst", "rcx"),
+                ("carry_out", "rax"),
+                ("lhs", "rbx"),
+                ("rhs", "xzr"),
+                ("carry_in", "xzr"),
+            ]
+        ),
+        [0x48, 0x89, 0xD9, 0x48, 0x83, 0xC1, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+    );
+    // A discarded carry needs no flag: the move alone.
+    assert_eq!(
+        bytes(
+            "add_carry",
+            &[
+                ("dst", "rcx"),
+                ("carry_out", "xzr"),
+                ("lhs", "rbx"),
+                ("rhs", "xzr"),
+                ("carry_in", "xzr"),
+            ]
+        ),
+        [0x48, 0x89, 0xD9]
+    );
+}
+
+/// `sub_borrow` with a zero subtrahend, no borrow-in and `dst == lhs` moves
+/// nothing, and `sub dst, 0` clears CF so the materialized borrow-out is 0
+/// (plan-190-C Phase 1: `setb` alone read the previous instruction's CF).
 #[test]
 fn sub_borrow_of_a_zero_subtrahend_into_its_own_lhs_only_materializes_the_borrow() {
     assert_eq!(
@@ -110,7 +152,8 @@ fn sub_borrow_of_a_zero_subtrahend_into_its_own_lhs_only_materializes_the_borrow
                 ("borrow_in", "xzr"),
             ]
         ),
-        [0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
+        // sub rbx,0 ; setb al ; movzx rax,al
+        [0x48, 0x83, 0xEB, 0x00, 0x0F, 0x92, 0xC0, 0x48, 0x0F, 0xB6, 0xC0]
     );
 }
 
