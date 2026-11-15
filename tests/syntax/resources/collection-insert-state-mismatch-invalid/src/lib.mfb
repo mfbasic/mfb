@@ -1,0 +1,70 @@
+' bug-1922: `collections::append`/`prepend`/`insert`/`set` store their resource
+' argument as an element of the collection, and a resource's STATE is fixed at
+' its owning binding (spec resource-management 15.5), so the element type and
+' the stored resource must name the same STATE. Each call below disagrees and is
+' one located TYPE_STATE_MISMATCH; it used to pass every check and fail native
+' lowering with an unlocated internal error. `matching` is the control.
+IMPORT fs
+IMPORT thread
+IMPORT collections
+
+TYPE P
+  n AS Integer
+END TYPE
+
+TYPE Q
+  n AS Integer
+END TYPE
+
+ISOLATED FUNC work(w AS ThreadWorker OF Integer TO Integer, n AS Integer) AS Integer
+  RETURN n * 2
+END FUNC
+
+PUBLIC FUNC otherState(path AS String) AS Integer
+  RES f AS fs::File STATE P = fs::openFile(path)
+  MUT fl AS List OF RES fs::File STATE Q = []
+  fl = collections::append(fl, f)
+  fl = collections::prepend(fl, f)
+  fl = collections::insert(fl, 0, f)
+  RETURN len(fl)
+END FUNC
+
+PUBLIC FUNC bareIntoStateful(path AS String) AS Integer
+  RES f AS fs::File = fs::openFile(path)
+  MUT fl AS List OF RES fs::File STATE P = []
+  fl = collections::append(fl, f)
+  RETURN len(fl)
+END FUNC
+
+PUBLIC FUNC statefulIntoBare(path AS String) AS Integer
+  RES f AS fs::File STATE P = fs::openFile(path)
+  MUT fl AS List OF RES fs::File = []
+  fl = collections::append(fl, f)
+  RETURN len(fl)
+END FUNC
+
+PUBLIC FUNC listSet(path AS String) AS Integer
+  RES f AS fs::File STATE P = fs::openFile(path)
+  RES g AS fs::File STATE Q = fs::openFile(path)
+  MUT fl AS List OF RES fs::File STATE Q = [g]
+  fl = collections::set(fl, 0, f)
+  RETURN len(fl)
+END FUNC
+
+PUBLIC FUNC mapSet(m AS Map OF String TO RES fs::File STATE Q, f AS fs::File STATE P) AS Map OF String TO RES fs::File STATE Q
+  RETURN collections::set(m, "a", f)
+END FUNC
+
+PUBLIC FUNC threadView() AS Integer
+  MUT tl AS List OF RES Thread OF Integer TO Integer STATE P = []
+  tl = collections::append(tl, thread::start(work, 8))
+  RETURN len(tl)
+END FUNC
+
+PUBLIC FUNC matching(path AS String) AS Integer
+  RES f AS fs::File STATE P = fs::openFile(path)
+  f.state.n = 4
+  MUT fl AS List OF RES fs::File STATE P = []
+  fl = collections::append(fl, f)
+  RETURN collections::get(fl, 0).state.n
+END FUNC

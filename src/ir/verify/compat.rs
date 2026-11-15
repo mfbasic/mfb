@@ -369,6 +369,9 @@ impl TypeEnv {
                 ));
                 return;
             }
+            if crate::ir::resource_escape::is_insertion_builtin(target) {
+                self.check_inserted_state_agreement(target, args, locals);
+            }
             self.check_builtin_comparability(target, member, &arg_types);
             return;
         }

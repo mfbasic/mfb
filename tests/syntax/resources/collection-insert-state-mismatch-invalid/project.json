@@ -1,0 +1,16 @@
+{
+  "name": "collection_insert_state_mismatch_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1922: a collection insertion stores its resource argument as an element, so the resource's STATE must agree with the element type's STATE (TYPE_STATE_MISMATCH), in every direction and for every insertion builtin.",
+  "sources": [
+    {
+      "root": "src",
+      "role": "package",
+      "include": [
+        "**/*.mfb"
+      ]
+    }
+  ]
+}

@@ -5,13 +5,13 @@
 > Fix: run the same agreement check on the builtin's BOUND element type (after `T` is bound from the collection argument) for the insertion builtins, in the verify counterpart of the collections arm (or `ir/shape/expressions.rs:check_builtin_call` if that is where `T` is bound), reusing `check_argument_state_agreement`; no builtin-name list beyond what `is_insertion_builtin` already is. Matching states keep building and keep the payload.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted; unlocated internal compiler error)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/resources/collection-insert-state-mismatch-invalid — one call per builtin (`append`, `insert`, `prepend`, `set`) per direction (bare into `STATE Q`, `STATE P` into bare, `STATE P` into `STATE Q`), each one located `TYPE_STATE_MISMATCH`
+Status: Fixed
+Regression Test: tests/syntax/resources/collection-insert-state-mismatch-invalid (append/prepend/insert/list set/map set, three directions, a `Thread` view, and a matching-state control)
 Found by: bug hunt 2026-11-11 (V)
 
 A resource collection's element can carry a uniform `STATE T`
@@ -137,3 +137,43 @@ the user-call path runs, on the builtin's bound element type, in the collections
   list form of `append` with a stateful element list is a guess, not measured.
 - The `STATE`-plane `thread::transfer` check (`TYPE_STATE_MISMATCH` at the transfer)
   already does this agreement for threads. It is the model to follow.
+
+## Resolution (bs48 agent A, 2026-11-15)
+
+`ir::verify`'s collections arm (`compat.rs:check_builtin_call_args`), after the call
+resolves, runs `check_inserted_state_agreement` (`calls.rs`) for an insertion builtin
+(`resource_escape::is_insertion_builtin`, the existing set, no new name list): the element
+type is read off the collection argument (`List`/`Set` element, `Map` value, `RES`
+peeled), and every argument that is a resource that element accepts
+(`state_agreement_applies`, the gate the parameter rule uses) is judged by the same
+agreement table as a parameter, `check_state_agreement_at`, which
+`check_argument_state_agreement` now calls with `StatePosition::Parameter` (its messages
+byte-identical).
+
+One deviation from "reuse `check_argument_state_agreement`" as written: that check treats
+a BARE parameter as the opt-out (any state or none), which would leave the doc's row
+"`STATE P` into a bare list" passing and still dying in native lowering. An element is not a
+parameter — it outlives the call, like a thread plane's resource — so the shared table has a
+second position, `Element`, where bare accepts only bare (`check_thread_transfer_state`'s
+rule). The doc's Goal settles that row as a mismatch, so no contract beyond the doc moves.
+
+Measured (worktree release compiler, `mfb build -q`), each one located
+`TYPE_STATE_MISMATCH` at the call line and no internal error: `append` P into Q, bare into
+P, P into bare; `insert` and `prepend` P into Q; list `set` and map `set` P into Q; a bare
+`Thread OF Integer TO Integer` into a `STATE P` list. Matching states (`STATE P` into
+`STATE P`) build and read the owner's write back (`4`). RED: the same probes on the
+worktree compiler at 3edbc03b76 pass `-ast -ir` and fail the full build with the doc's
+`native collection … item must be …` messages. GREEN: the fixture's golden (8 diagnostics,
+the control clean).
+
+The 17 fixtures/examples whose sources hold a `STATE` and a collection insertion
+(`grep -rlE STATE tests examples repository --include='*.mfb' | xargs grep -lE
+'collections::(append|prepend|insert|set)|\bappend\(|\bset\('`) report the same
+`TYPE_STATE_MISMATCH` count under `mfb build -ast -ir` as their goldens (none), including
+the union-with-STATE lists (`bug427_list_union_state_rt`, `bug429_owned_list_union_drain_rt`).
+
+Spec: `mfb spec language resource-management` §15.6.
+
+Goldens expected to move: none. Only programs that failed native lowering now fail earlier,
+and no golden pins one (a golden pinning a compiler error outside `tests/syntax` is refused by
+`only_syntax_goldens_may_pin_a_compiler_diagnostic`).

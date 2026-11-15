@@ -392,32 +392,96 @@ impl TypeEnv {
         param_type: &ParameterType,
         actual: &ParameterType,
     ) {
-        let Some(param_state) = param_type.state() else {
-            return; // bare parameter: the opt-out — any state or none.
+        self.check_state_agreement_at(target, index, param_type, actual, StatePosition::Parameter);
+    }
+
+    /// bug-1922: the collection insertion builtins (`append`, `prepend`, `insert`,
+    /// `set`, … — `resource_escape::is_insertion_builtin`) store a resource argument
+    /// as an element of their collection argument, so its `STATE` must agree with
+    /// the element type's, the type `T` is bound to from the collection. The generic
+    /// signature cannot ask: binding `T` peels `RES` and `STATE` (spec
+    /// type-inference, "Structural Assignability"). Every argument that is a
+    /// resource the element type accepts is the stored element — an index or a map
+    /// key never is.
+    pub(super) fn check_inserted_state_agreement(
+        &self,
+        target: &str,
+        args: &[IrValue],
+        locals: &HashMap<String, ParameterType>,
+    ) {
+        let Some(collection) = args.first().and_then(|arg| self.infer_type(arg, locals)) else {
+            return;
         };
+        let element = match strip_res(&collection) {
+            ParameterType::ListOf(element)
+            | ParameterType::SetOf(element)
+            | ParameterType::MapOf(_, element) => strip_res(element),
+            _ => return,
+        };
+        for (index, arg) in args.iter().enumerate().skip(1) {
+            let Some(actual) = self.infer_type(arg, locals) else {
+                continue;
+            };
+            if self.state_agreement_applies(element, &actual, arg) {
+                self.check_state_agreement_at(
+                    target,
+                    index,
+                    element,
+                    &actual,
+                    StatePosition::Element,
+                );
+            }
+        }
+    }
+
+    /// The one STATE agreement table (`mfb spec language resource-management`
+    /// §15.5), at a declared parameter or at a collection element. A bare
+    /// parameter is the opt-out — it observes, and a pointer that cannot escape the
+    /// frame may hold any state — but a bare ELEMENT is not: the element outlives
+    /// the call, so, as on a thread's resource plane, a stored resource and the
+    /// element must name the same state, both bare included.
+    fn check_state_agreement_at(
+        &self,
+        target: &str,
+        index: usize,
+        expected: &ParameterType,
+        actual: &ParameterType,
+        position: StatePosition,
+    ) {
+        let expected_state = expected.state();
         let arg_state = actual.state();
-        if arg_state.as_ref() == Some(&param_state) {
+        if arg_state == expected_state {
             return;
         }
-        let (param_state, arg_state) = (param_state.name(), arg_state.map(|s| s.name()));
-        let detail = match arg_state {
-            Some(arg_state) => format!(
-                "carries STATE `{arg_state}`; a parameter observes a resource's state, it cannot re-type it"
-            ),
-            None => format!(
-                "carries no STATE; a parameter cannot attach one — declare `STATE {param_state}` on the owning binding"
-            ),
-        };
         // A call lowering rewrote to a builtin's source-companion body
         // (`#http_pump`) names the builtin the source wrote (bug-936).
         let shown = builtin_call_target(target).unwrap_or_else(|| target.to_string());
-        self.emit(
-            "TYPE_STATE_MISMATCH",
-            format!(
-                "Argument {} for `{shown}` is declared `STATE {param_state}` but {detail}.",
-                index + 1
-            ),
+        let argument = index + 1;
+        let (expected_state, arg_state) = (
+            expected_state.map(|s| s.name().into_owned()),
+            arg_state.map(|s| s.name().into_owned()),
         );
+        let message = match (position, expected_state, arg_state) {
+            (StatePosition::Parameter, None, _) => return, // the opt-out
+            (StatePosition::Parameter, Some(param_state), Some(arg_state)) => format!(
+                "Argument {argument} for `{shown}` is declared `STATE {param_state}` but carries STATE `{arg_state}`; a parameter observes a resource's state, it cannot re-type it."
+            ),
+            (StatePosition::Parameter, Some(param_state), None) => format!(
+                "Argument {argument} for `{shown}` is declared `STATE {param_state}` but carries no STATE; a parameter cannot attach one — declare `STATE {param_state}` on the owning binding."
+            ),
+            (StatePosition::Element, Some(element_state), Some(arg_state)) => format!(
+                "Argument {argument} for `{shown}` is stored as an element of `STATE {element_state}` but carries STATE `{arg_state}`; a resource's state is fixed at its owning binding, so the element and the resource must name the same state."
+            ),
+            (StatePosition::Element, Some(element_state), None) => format!(
+                "Argument {argument} for `{shown}` is stored as an element of `STATE {element_state}` but carries no STATE; storing a resource cannot attach one — declare `STATE {element_state}` on the owning binding."
+            ),
+            (StatePosition::Element, None, Some(arg_state)) => format!(
+                "Argument {argument} for `{shown}` carries STATE `{arg_state}` but the element is bare; declare the element `STATE {arg_state}`."
+            ),
+            // Equal (both bare) returned above.
+            (StatePosition::Element, None, None) => return,
+        };
+        self.emit("TYPE_STATE_MISMATCH", message);
     }
 
     /// Apply the STATE clause rule to a **declared return**: the clause must name
@@ -539,4 +603,12 @@ impl TypeEnv {
     }
 
     // ===========================================================================
+}
+
+/// Where a resource argument's `STATE` is judged (bug-1922): at a declared
+/// parameter, which only observes it, or as a collection element, which keeps it.
+#[derive(Clone, Copy)]
+enum StatePosition {
+    Parameter,
+    Element,
 }
