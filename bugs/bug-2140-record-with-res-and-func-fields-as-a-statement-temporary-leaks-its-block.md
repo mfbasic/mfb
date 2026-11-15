@@ -1,0 +1,67 @@
+# bug-2140: a record holding a `RES` field and a `FUNC` field, returned by a call and consumed in one statement, leaks its block and its closure (80 B per call)
+
+Last updated: 2026-11-15
+Effort: unknown
+Severity: MED
+Class: Memory-safety (leak; unbounded in a loop)
+
+Status: Open
+Regression Test: (proposed) `tests/runtime/rt_resource_drop_reclaims.rs`, the program below under `--debug` at N = 10 and 20: `alloc_calls = free_calls`, `live_bytes 0`
+Found by: bs50 agent A while measuring bug-1964 (2026-11-15)
+
+A call result that is a record with both a resource field and a function-value field, used
+as a statement temporary (passed straight to another call), is never freed: 80 B per call
+(five blocks: the record, the closure object, its environment, the captured `String` copy,
+…). The resource record itself IS closed and freed (since bug-1964). The same record with
+no `FUNC` field leaks nothing, and the same record with a `FUNC` field but no `RES` field
+leaks nothing, so it is the combination: a statement temporary that reaches both a
+resource (`adopt_statement_temp`'s per-kind lists) and a closure leaf (its dynamic list).
+
+**Correct behavior:** the statement's temporary block is freed at the statement's end like
+every other flat temporary (`emit_statement_temp_drop`: "The result's own block is a flat
+temporary with its own free"), so `live_bytes` is 0 at exit.
+
+## Failing Reproduction
+
+mfb at bs50-agent-a after bug-1964 and at main (`/tmp/main-dbg-target/release/mfb`) alike,
+`mfb build -q --debug -O0 .`, macOS aarch64:
+
+```
+IMPORT io
+IMPORT fs
+
+TYPE Kit
+  f AS RES fs::File
+  g AS FUNC(String) AS Integer
+END TYPE
+
+FUNC mkKit(seed AS String) AS Kit
+  RES f AS fs::File = fs::createTempFile()
+  RETURN Kit[f := f, g := LAMBDA(s AS String) -> len(s & seed)]
+END FUNC
+
+FUNC useKit(k AS Kit) AS Integer
+  RETURN fs::size(k.f)
+END FUNC
+
+FUNC main() AS Integer
+  MUT t = 0
+  FOR i = 1 TO 10
+    t = t + useKit(mkKit("y"))
+  NEXT
+  io::print(toString(t))
+  RETURN 0
+END FUNC
+```
+
+- Observed: prints `0`; `arena.0.alloc_calls 101 free_calls 51 live_bytes 800` (N = 10),
+  `201 / 101 / 1600` (N = 20).
+- Expected: `alloc_calls = free_calls`, `live_bytes 0`.
+- Contrasts (main's compiler): `n AS Integer` in place of the `FUNC` field → `61 / 61 / 0`;
+  `n AS Integer` in place of the `RES` field (closure kept) → `81 / 81 / 0`.
+
+## Root Cause
+
+Not traced. Start at `adopt_statement_temp` / `emit_statement_temp_drop`
+(`src/codegen/engine/value/builder_values/pending_temps.rs`): which free the result block
+gets when the temporary has both kinds of list.
