@@ -26,8 +26,8 @@
 //! before it.
 
 use super::{
-    bitinsert, carrychain, cbranch, checkfuse, combine, flags, layout, logimm, pairing, shared_exit,
-    writeback,
+    bitinsert, carrychain, cbranch, checkfuse, combine, flags, layout, logimm, pairing,
+    shared_exit, writeback,
 };
 use crate::codegen::engine::mir::CombineRules;
 use crate::codegen::engine::types::CodeInstruction;
