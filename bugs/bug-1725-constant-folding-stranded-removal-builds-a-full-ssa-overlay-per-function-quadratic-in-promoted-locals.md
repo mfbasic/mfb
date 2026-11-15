@@ -1,5 +1,10 @@
 # bug-1725: constant folding's stranded-feeder removal (`opt2::stranded::remove`, bug-2011) builds the FULL SSA overlay of the function — the `variables × joins` blow-up bug-1280 removed from logical-immediate combining is back at Level 1 (800 record locals: 16.5 s, 1.6 GB)
 
+> **Cause (coordinator, phase 30; perf, after bug-1726; shares nothing with the liveness code).** Rule: bug-1280's: an SSA overlay is built only for the variables a consumer asks about (`ssa::build_tracking(.., &|(_, id)| tracked.contains(&id))`), never for every variable.
+> Place: `src/optimizer/opt2/stranded.rs:remove`: it calls `ssa::build(instructions, &blocks, &models)` (= `build_tracking` with `|_| true`) although the overlay is consulted only for `candidates` (the vregs the folded instructions read) and the feeders it discovers; the overlay is N^2 phis for N long-lived record pointers.
+> Fix: build with `build_tracking` over the candidates plus the transitive pure-definition feeders (track the union up front, or rebuild once when the loop adds candidates); same removal results (every golden byte-identical). Measure the doc's N=800 probe: `constant folding` < 5% of the build, peak RSS < 300 MB.
+> Deletes: the full `ssa::build` call here.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH

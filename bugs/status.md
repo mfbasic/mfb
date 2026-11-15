@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-48)
+## Phases (bug-staging-49)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -171,6 +171,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   check-generated ok, clippy: no warning on an added line. bug-2110 (a package with `RES f` and `LET f` in sibling
   blocks fails in every consumer; package-format class, like 1960) filed. builder_resource_cleanup.rs was split to stay
   under the file-size budget (pure motion, dumps byte-identical on 15 builds). Filed: 2100, 2101, 2110, 2120.
+* **Phase 30 (bug-staging-49, list fixed when its agent starts): the three performance HIGH rows, ONE agent, alone on a
+  quiet machine (perf bugs run alone, measured at load < 4 against a main build from git archive):** 1723, 1726, 1725.
+  Agent numbers: 2120-2129. Held for owner rulings: 1960, 1802, 1581, 2110 (package-format and ownership contracts).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

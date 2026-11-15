@@ -1,5 +1,10 @@
 # bug-1726: last-use / handover liveness materialises a full live set at every op and is recomputed ~4× per function, so compile time and memory are quadratic in the number of live locals (2,000 `Integer` locals: 2.9 s, 1.3 GB; 2,000 `String` locals: 11.7 s, 2.7 GB)
 
+> **Cause (coordinator, phase 30; perf, after bug-1723).** Rule: liveness for one function is computed ONCE and each consumer reads only what it needs: last-use moves need the live-out membership of their own operands, handover needs it for a simple statement's argument places; none needs a full set per op.
+> Place: `src/codegen/engine/analysis/last_use.rs:Liveness::op_in` (stores a full `Places` clone per op), `RawLiveness::of`, and the repeated callers `collect_last_use_moves`, `collect_handover_args` (from `function_lowering`, AGAIN from `lower_module::variant_demand`), `consumable_params`: each runs its own `live_out_of`.
+> Fix: (1) share the per-function liveness result between the callers (compute once, reuse), (2) stop materializing a full owned set per op (persistent/shared sets, or record only the membership queries consumers make), (3) stop cloning `header`/`exit`/`seed` per fixed-point iteration. Identical move sites, borrows and handover sites (`.ncode` byte-identical on every fixture). Measure the doc's Integer N=2000 and String N=2000 probes: < 0.5 s user and < 200 MB, growth <= 2.5x per doubling.
+> Deletes: the per-caller recomputation.
+
 Last updated: 2026-11-11
 Effort: large (3h–1d)
 Severity: HIGH

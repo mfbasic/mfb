@@ -1,5 +1,10 @@
 # bug-1723: last-use liveness is exponential in loop nesting depth — 14 nested `FOR` loops each updating their own `MUT` take 6 s, 16 take 27 s, for a 1,000-instruction function
 
+> **Cause (coordinator, phase 30; perf phase, ONE agent runs 1723 -> 1726 -> 1725 alone).** Rule: liveness is a fixed point whose result must not depend on the iteration strategy (doc goal: the same `after` sets as today on every fixture); one iteration of an outer loop costs ONE pass over its body, not a re-run of every nested loop's own fixed point to convergence.
+> Place: `src/codegen/engine/analysis/last_use.rs:Liveness::fixed_point`: `step` for `NirOp::For` runs a full `ops_in(body, header)`, which for a nested loop runs that loop's `fixed_point` again from its seed, so nested depth D costs ~k^D passes whenever the body's live-in differs from the seed (a loop-carried `MUT` dead after the loop).
+> Fix: make an inner loop's fixed point start from its previously reached header (monotone: live-in only grows) instead of from the seed, or memoize the inner header per (loop, outer header) so an outer iteration re-checks the inner loop in one pass; keep the result identical. Measure: the doc's D = 8/16 'depth_carried' probe, `user` growth <= 4x from D=8 to D=16 and D=16 < 0.5 s.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: HIGH
