@@ -752,7 +752,7 @@ Acceptance: specs render, citations resolve, the man page lists the row.
       folded"), `14_aarch64` (six rows, *Pre-/post-index single load*, worked word
       `ldr_u64_wb x1, [x0, #-8]!` = `0xF85F8C01`, clang's word), `17_mir` (one row, the
       def/use sentence), the invariant, the catalog summary, the optimizations row.
-Commit: —
+Commit: `3570f10f7b`
 
 ## Validation Plan
 
@@ -783,6 +783,19 @@ Commit: —
   target/release/mfb all` → `0 diff(s)`; `bash scripts/test-accept.sh target/release/mfb
   /tmp/p190a/accept` → `acceptance tests passed` (est. 45 min together; the gate and
   acceptance are the only checks that cover every golden and every runnable fixture).
+
+**Recorded results (2026-11-14, final tree `24f2b37bab`; the full suite is the parent's):**
+`bash scripts/test-fast.sh` → `test-fast: ok` (fmt, check, build, skips, tests all ok; an
+earlier run on `3570f10f7b` failed one test, Correction 5); `cargo test --release --no-fail-fast
+--test rt_codegen_forms --test rt_regalloc_levels_agree --test file_size_budget` → `34 passed`,
+`22 passed`, `35 passed`; the thirteen `-ncode`-reading targets above → all `ok` (5, 38, 3, 2, 6,
+2, 6, 3, 9, 6, 5, 3, 4 passed); `bash scripts/artifact-gate.sh target/release/mfb all` →
+`2591 golden(s) checked, 0 diff(s)`; `bash scripts/test-accept.sh target/release/mfb
+/tmp/p190a/accept-final` → `acceptance tests passed (1864 test(s) ran)`; Linux aarch64 on
+2226 → 105 PASS, 4 FAIL identical to the base compiler; benchmark → Correction 4 (loads-only
+geomean 0.9959 over 511 rows; its benchmark binary's `-ncode` equals the final compiler's,
+0 of 2,177 functions differ). `cargo test --release --bin mfb` as a whole and
+`scripts/test-full.sh` were not run here (the parent runs the full suite).
 
 ## Decisions
 
@@ -855,6 +868,12 @@ user-visible consequence), recorded with the reason:
    producer, and the census rule (`writeback_fold_sites`, `--writeback-fold`) counts
    loads only. This trades about half the static sites for no measured slowdown; the
    design's soundness argument is unchanged (it never depended on the access kind).
+5. **riscv64's refusal joins the combined-forms arm, as §4.1 said.** A separate one-line arm
+   made `arch::riscv64::decode::round_trip::decodes_every_form_the_encoder_emits` (which
+   reads the emitter's one-line `"name" =>` arms as encodable forms) report the six names
+   as forms with no case (`test-fast`: `6747 passed; 1 failed`). Moved into the existing
+   multi-line refusal arm with a message naming either producer (`24f2b37bab`);
+   `cargo test --release --bin mfb -- riscv64` → `221 passed`.
 
 ## Summary
 
