@@ -283,18 +283,16 @@ impl TypeEnv {
                         }
                     }
                     locals.insert(name.clone(), type_.clone());
-                    // A capture bind's `mutable` is its source binding's (bug-877).
-                    // A captured `LET` is immutable here, so assigning it is
-                    // TYPE_ASSIGN_REQUIRES_MUT like any immutable binding. A
-                    // captured `MUT` stays unknown: whether the body may write it is
-                    // the lambda site's judgement (`check_closure_captures` rejects
-                    // an escaping by-value copy as TYPE_LAMBDA_CAPTURE_UNSUPPORTED),
-                    // and recording it here would report that same capture twice.
-                    let mutable_capture =
-                        *mutable && matches!(value, Some(IrValue::Capture { .. }));
-                    if !mutable_capture {
-                        muts.insert(name.clone(), *mutable);
-                    }
+                    // A capture bind's `mutable` is its source binding's (bug-877),
+                    // so an environment-slot binding is entered with its origin's
+                    // mutability. A captured `LET` is immutable here, so assigning
+                    // it is TYPE_ASSIGN_REQUIRES_MUT like any immutable binding. A
+                    // captured `MUT` is a `MUT` here too (bug-1961): a lambda
+                    // nested in the body that captures it by value is the same
+                    // TYPE_LAMBDA_CAPTURE_UNSUPPORTED (`check_closure_captures`)
+                    // it is outside, and a directly nested forEach action's
+                    // by-reference capture of it stays legal.
+                    muts.insert(name.clone(), *mutable);
                     if name.starts_with('$') {
                         if let Some(value) = value {
                             temp_consts.insert(name.as_str(), value);

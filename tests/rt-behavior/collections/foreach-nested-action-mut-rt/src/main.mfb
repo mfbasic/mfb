@@ -1,0 +1,28 @@
+IMPORT io
+IMPORT collections
+
+' bug-1961: a `forEach` action nested directly in another `forEach` action is
+' itself a direct action, so its by-reference capture of an outer `MUT` reaches
+' the live binding: 5 + (1 + 10) + (2 + 10) = 28. The single-level action and an
+' outer `LET` captured inside an action stay legal.
+
+FUNC main() AS Nothing
+  MUT m = 5
+  collections::forEach([1, 2], LAMBDA(x AS Integer) -> collections::forEach([x, 10], LAMBDA(y AS Integer) -> m = m + y))
+  io::print("nested " & toString(m))
+
+  MUT k = 0
+  collections::forEach([1, 2], LAMBDA(x AS Integer) -> k = k + x)
+  io::print("direct " & toString(k))
+
+  LET base = 7
+  MUT fs AS List OF FUNC() AS Integer = []
+  collections::forEach([1, 2], LAMBDA(x AS Integer) -> fs = collections::append(fs, LAMBDA() -> base + x))
+  FOR EACH f IN fs
+    io::print("let " & toString(f()))
+  NEXT
+
+  MUT acc AS List OF Integer = [1, 2]
+  collections::forEach(acc, LAMBDA(v AS Integer) -> collections::forEach(acc, LAMBDA(w AS Integer) -> acc = collections::append(acc, v * 10 + w)))
+  io::print("acc " & toString(len(acc)))
+END FUNC

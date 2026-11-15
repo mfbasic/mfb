@@ -1,0 +1,20 @@
+IMPORT io
+IMPORT collections
+
+' bug-1961: a lambda written INSIDE a `forEach` action is an ordinary closure,
+' not the direct action. Inside the action an outer `MUT` is a by-reference
+' capture of its origin binding, still a `MUT`, so the inner lambda capturing
+' it is the same TYPE_LAMBDA_CAPTURE_UNSUPPORTED as outside the action.
+
+FUNC main() AS Nothing
+  MUT m = 5
+  MUT fs AS List OF FUNC() AS Integer = []
+  ' Escapes into a list: rejected.
+  collections::forEach([1, 2], LAMBDA(x AS Integer) -> fs = collections::append(fs, LAMBDA() -> m + x))
+  ' A `reduce` callback is not a non-escaping position: rejected.
+  collections::forEach([1, 2], LAMBDA(x AS Integer) -> m = m + collections::reduce([x], 0, LAMBDA(a AS Integer, b AS Integer) -> a + b + m))
+  m = 100
+  FOR EACH f IN fs
+    io::print(toString(f()))
+  NEXT
+END FUNC

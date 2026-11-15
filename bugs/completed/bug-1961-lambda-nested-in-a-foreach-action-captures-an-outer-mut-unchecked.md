@@ -5,13 +5,13 @@
 > Fix: confirm by dumping the inner `Closure`'s capture list for the repro; then resolve an environment-slot capture back to the binding it came from and apply the same rule to it. The direct forEach action's by-reference capture and capture of an outer `LET` stay legal.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (invalid program accepted; nested forEach writes to a MUT silently lost)
 
-Status: Open
-Regression Test: tests/syntax/lambda-capture/nested-lambda-in-foreach-captures-mut (expects TYPE_LAMBDA_CAPTURE_UNSUPPORTED at the inner lambda)
+Status: Fixed (bug-staging-47)
+Regression Test: tests/syntax/functions/lambda-nested-in-foreach-captures-mut-invalid (both repro lambdas: TYPE_LAMBDA_CAPTURE_UNSUPPORTED for `m`, lines 13 and 15) and tests/rt-behavior/collections/foreach-nested-action-mut-rt (nested action `28`, direct action `3`, outer LET inside an action `8`/`9`, nested append over `acc` `8`)
 
 Found by: bug hunt 2026-11-11 (Y)
 
@@ -119,3 +119,56 @@ The nested-forEach capture also double frees:
 `collections::forEach(acc, LAMBDA(v) -> collections::forEach(acc, LAMBDA(w) -> acc = collections::append(acc, …)))`
 reports `arena.0.double_free_skips 2` and `live_bytes 160` under `--debug` (one double free per outer
 iteration; same at -O0). Repro probes: `/tmp/bughunt/alias2/`.
+
+## Fix
+
+**Hypothesis measured, and corrected.** The inner `Closure`'s capture list for the repro
+(`mfb build -ir`, base compiler) is `[{ "kind": "local", "name": "m" }, { "kind": "local",
+"name": "x" }]` — a plain `Local`, not an environment-slot value, so
+`check_closure_captures` does NOT skip it at its `_ => continue`. The environment slot is
+one step back: in the action's body `m` is bound by `bind mutable:true m = capture[1]
+byRef`, and `check_ops` deliberately left a mutable capture bind OUT of `muts`
+(bug-877's "would report that same capture twice"). `muts.get("m")` was therefore `None`
+→ not mutable → no diagnostic. Same rule, same place one level back: the environment-slot
+binding is now entered with its origin binding's mutability (the bind's `mutable` is the
+origin's since bug-877), so the inner by-value `Local(m)` capture is the ordinary
+TYPE_LAMBDA_CAPTURE_UNSUPPORTED. The "twice" never happens: a by-value MUT capture is
+already rejected at its own lambda, and a by-ref one (the forEach action) is legal, so
+the only new report is the inner lambda's own capture.
+
+- `src/ir/verify/ops.rs:check_ops` (`Bind` arm): `muts.insert(name, mutable)` for every
+  bind, capture binds included.
+
+**Second symptom (nested forEach action loses its writes, then double frees).** Not the
+same mechanism. Each nested lambda IS a direct forEach action (legal by-ref), and the
+inner closure's env value is `LocalRef(m)` of the outer action's `m` — itself a reference
+local (its slot holds the pointer to `main`'s slot). Codegen's `LocalRef` took the
+address of that reference slot, so the inner action wrote its sum over the outer
+action's pointer instead of through it (`m` stayed 5; with a `List` the overwritten
+reference was freed twice: `double_free_skips 2`, `live_bytes 160`). Rule: a reference to
+a reference local is the reference it holds (resolved to the origin binding).
+
+- `src/codegen/engine/value/builder_values/lower_inner.rs:lower_value_inner`
+  (`NirValue::LocalRef`): a `by_ref` local loads its slot (the origin address) instead
+  of taking the slot's address. Every target (the `abi::` ops are arch-neutral).
+
+Runs:
+
+- RED (base compiler): the invalid fixture built and printed `6`/`7`; the rt fixture
+  printed `nested 5`. `--debug -O0` probe `/tmp/bs47b/p1961d` (nested append over `acc`):
+  `acc 2`, `double_free_skips 2`, `live_bytes 160`.
+- GREEN: the invalid fixture gives two TYPE_LAMBDA_CAPTURE_UNSUPPORTED (lines 13, 15);
+  the rt fixture prints `nested 28`, `direct 3`, `let 8`, `let 9`, `acc 8`; the probe
+  prints `acc 8` = `1 2 11 12 21 22 31 32`, `double_free_skips 0`, `live_bytes 0`.
+- Every project whose source calls `forEach(` (15 with a project.json), `mfb build
+  -ncode -ir`, before vs after this bug: log, exit, IR and ncode identical for 13
+  (incl. tests/byte-identity/collections); only the two new fixtures differ. No other
+  source nests a lambda in a forEach action (`grep -rnE
+  'forEach\(.*LAMBDA.*(forEach|LAMBDA)'` over tests, examples, packages, repository,
+  benchmark, src: no other hit).
+- `bash scripts/test-fast.sh --accept lambda-nested-in-foreach-captures-mut-invalid --accept
+  foreach-nested-action-mut-rt`: ok (accept: 2 fixtures). The man example (nested forEach
+  over `[[1, 2], [3]]`) builds and prints `6`.
+
+Goldens expected to move: none existing (the sweep above); the two new fixtures' goldens
+are created here.
