@@ -5,13 +5,13 @@
 > Fix: make LINK alias functions resolvable in that one table with their declared parameter lists, so the existing arity/type/name checks and the existing default/named-argument normalization apply unchanged; no LINK-specific checks.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness / Memory-safety (invalid programs build and pass garbage or pointers to native code)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/native/native-link-call-shape-invalid — repro lines 1–3 must each give `TYPE_CALL_ARITY_MISMATCH` / `TYPE_CALL_ARGUMENT_MISMATCH`; tests/rt-behavior/native/native-link-call-named-args-rt — `n::sub2(b := 3, a := 10)` prints `7` and `n::half(3)` prints `1.50`
+Status: Fixed (bug-staging-47)
+Regression Test: tests/syntax/native/native-link-call-shape-invalid (too few, too many, String for Integer, unknown name `c :=`, Integer for Float: each rejected by the existing call rules) and tests/runtime/rt_link_call_args.rs (`a_link_call_binds_named_arguments_and_fills_defaults_like_a_declared_call`: `n::sub2(b := 3, a := 10)` -> 7, `n::half(3.0)` -> 1.50, `n::dflt(10)` -> 6, `n::dflt(b := 1, a := 10)` -> 9)
 Found by: bug hunt 2026-11-11 (d5)
 
 The source-path call checker (`ir::shape`) finds a callee's parameter list among declared
@@ -132,3 +132,46 @@ same declared-function table).
 - Call lowering of LINK targets (named-argument binding, literal coercion) — fixed here.
 - Binding packages: every `alias::func(…)` inside a package's own wrappers is unchecked
   today for the same reason (same source path) — guess, not run.
+
+## Fix
+
+Measured cause (confirms the Cause note, both halves): shape's `callee_params` found no
+table entry for `n.sub2`, and lowering routed a LINK call through the builtin-argument
+path with a separate `link_params` table that only padded trailing defaults (positional
+only), so named arguments bound by position.
+
+- Shape: `ir/shape/declarations.rs` (`Walker::new`) puts every LINK function into the one
+  declared-function table, keyed `alias.func`, with its MFBASIC parameters and defaults;
+  `check_call_shape` then applies the existing arity / argument-type / argument-name rules
+  unchanged. No LINK-specific check.
+- Lowering: `ir/lower/typing.rs:function_params` includes LINK functions under the same
+  key, so a LINK call goes through `lower_local_call_arguments` (named binding, default
+  filling, per-parameter expected types) like any declared call. The separate
+  `link_params` table, its `LowerContext`/`LowerFacts` fields and the default-padding
+  block in `lower/expression.rs` are deleted (their default filling is the shared path's).
+
+(Started from the stopped bs46 agent's uncommitted diff, re-verified against the Cause
+note: both halves land in the one table each pass already consults.)
+
+Measured correction to the doc: its Goal said `n::half(3)` should print `1.50` by
+"literal coercion". An ordinary `FUNC half(a AS Float)` REJECTS `half(3)` with
+`TYPE_CALL_ARGUMENT_MISMATCH` ("Argument 1 for `half` has type Integer, expected Float";
+`/tmp/bs47-b-base-mfb build -q /tmp/bs47b/p1599c`). Under the Cause note's rule (the
+existing checks apply unchanged) `n::half(3)` is rejected the same way (in the invalid
+fixture); the runtime test passes `3.0`.
+
+Runs:
+
+- RED (base compiler, this tree before the fix): the runtime test failed with
+  `["named -7", "half 1.50", "default 6", "named default -9"]`; the invalid fixture built
+  clean (`mfb build -ast -ir tests/syntax/native/native-link-call-shape-invalid`, exit 0).
+- GREEN: the runtime test passes; the invalid fixture reports 6 diagnostics (arity x2,
+  argument type x2, unknown name + its arity), exit 1.
+- Every project holding a `LINK` block (86: `grep -rlE '^\s*LINK "'` over packages,
+  repository, examples, tests), `mfb build -ast -ir`, base vs fixed: build log, exit
+  code and IR identical for 85; only the new fixture differs.
+- `bash scripts/test-fast.sh --test rt_link_call_args --accept native-link-call-shape-invalid`: ok
+  (fmt, check, build, skips, tests, release-mfb, accept: 1 fixture).
+
+Goldens expected to move: none existing (the sweep above shows identical IR and
+diagnostics for every LINK project); the new fixture's golden is created here.

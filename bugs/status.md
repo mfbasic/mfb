@@ -399,7 +399,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1599   | HIGH     | direct calls to `alias::func(...)` (LINK functions) are not checked by `ir::shape`: too few args pass register garbage, extras are dropped, a `String` goes in as an Integer, an Integer literal reaches a `CDouble` as raw bits, named args bind by position |
 | [ ]  | 1961   | HIGH     | a lambda nested inside a `collections::forEach` action captures an outer `MUT` by value with no `TYPE_LAMBDA_CAPTURE_UNSUPPORTED`: an escaping one keeps a frozen copy, and a nested forEach action loses every write (`m` stays 5, expected 28) |
 | [ ]  | 1510   | MED      | a lambda that captures a MUT inside a WHEN guard or a CASE value is accepted instead of `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` (`ir/verify/mod.rs:op_carries_closure`'s Match arm looks only at the scrutinee) |
 | [ ]  | 1565   | MED      | an inline TRAP on a call through a top-level `FUNC` value is an internal error "native raw result call 'g' has no return type" (the raw path lacks the globals branch) |

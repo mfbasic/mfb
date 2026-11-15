@@ -1,0 +1,36 @@
+' bug-1599: `n::sub2(...)` is a call to a declared function, so too few or too
+' many arguments, a String for an Integer, and a name no parameter has are each
+' rejected exactly as they are for an ordinary FUNC — `n::half(3)` too: an
+' Integer argument for a Float parameter is a mismatch there as well.
+LINK "n" AS n
+  FUNC sub2(a AS Integer, b AS Integer) AS Integer
+    SYMBOL "sub2"
+    ABI (a CInt64, b CInt64) AS r CInt64
+    RETURN r
+  END FUNC
+  FUNC half(a AS Float) AS Float
+    SYMBOL "half"
+    ABI (a CDouble) AS r CDouble
+    RETURN r
+  END FUNC
+END LINK
+
+EXPORT FUNC tooFew() AS Integer
+  RETURN n::sub2(10)
+END FUNC
+
+EXPORT FUNC tooMany() AS Integer
+  RETURN n::sub2(10, 3, 99)
+END FUNC
+
+EXPORT FUNC wrongType() AS Integer
+  RETURN n::sub2("ten", 3)
+END FUNC
+
+EXPORT FUNC unknownName() AS Integer
+  RETURN n::sub2(10, c := 3)
+END FUNC
+
+EXPORT FUNC integerForFloat() AS Float
+  RETURN n::half(3)
+END FUNC

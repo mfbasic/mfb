@@ -322,7 +322,7 @@ fn lower_expression_unwrapped(
             {
                 lower_local_call_arguments(callee, arguments, locals, context)
             } else {
-                let mut args = normalized_builtin
+                normalized_builtin
                     .iter()
                     .enumerate()
                     .map(|(index, argument)| {
@@ -344,23 +344,7 @@ fn lower_expression_unwrapped(
                         context.nonescaping_callback = false;
                         value
                     })
-                    .collect::<Vec<_>>();
-                // plan-136-A: a LINK call that omits trailing defaulted arguments
-                // passes their defaults. Before, the native thunk read an argument
-                // that was never passed (`absval()` → an overflow error).
-                let link_params = context.link_params;
-                if let Some(params) = link_params
-                    .get(callee)
-                    .or_else(|| link_params.get(&canonical_callee))
-                {
-                    for param in params.iter().skip(args.len()) {
-                        let Some(value) = lower_call_default(param, context) else {
-                            break;
-                        };
-                        args.push(value);
-                    }
-                }
-                args
+                    .collect::<Vec<_>>()
             };
             // Pad optional trailing arguments (`tls.connect` defaults)
             // with constants so the fixed-ABI runtime helper always receives

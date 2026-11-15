@@ -103,6 +103,11 @@ parameter must have a matching ABI slot, and every input ABI slot must be a
 wrapper parameter or a `CONST` pin. An `OUT` slot is storage the native function
 fills, so it needs neither.
 
+A call such as `alias::open(path)` is checked like a call to any function: the
+number of arguments, their types and any argument names must match the wrapper's
+parameters, named arguments bind by name, and an omitted parameter with a
+default takes its default.
+
 A value-returning wrapper names its result with exactly one
 `RETURN <expression>`. The expression may name an `OUT` slot (`RETURN db`) or
 the native return, or compute a value from the slots

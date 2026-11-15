@@ -151,6 +151,34 @@ impl<'a> Walker<'a> {
         let mut functions = HashMap::new();
         for file in &hir.files {
             for item in &file.items {
+                // bug-1599: a native LINK function is a declared function, called
+                // `alias::func` (`alias.func` here, the key lowering's
+                // `function_params` uses), so its calls get the same arity, type and
+                // named-argument checks as any other.
+                if let HirItem::Link(link) = item {
+                    for native in &link.functions {
+                        functions.insert(
+                            format!("{}.{}", link.alias, native.name),
+                            DeclaredFunction {
+                                params: native
+                                    .params
+                                    .iter()
+                                    .map(|param| ShapeParam {
+                                        name: param.name.clone(),
+                                        type_: param
+                                            .type_
+                                            .clone()
+                                            .unwrap_or(ParameterType::Unknown),
+                                        has_default: param.default.is_some(),
+                                    })
+                                    .collect(),
+                                visibility: Visibility::Public,
+                                owner_file: file.path.clone(),
+                                isolated: false,
+                            },
+                        );
+                    }
+                }
                 if let HirItem::Function(function) = item {
                     functions.insert(
                         function.name.clone(),

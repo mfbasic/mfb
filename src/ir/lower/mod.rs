@@ -68,9 +68,6 @@ pub(super) struct LowerContext<'a> {
     function_returns: &'a HashMap<String, ParameterType>,
     function_types: &'a HashMap<String, ParameterType>,
     function_params: &'a HashMap<String, Vec<CallParam>>,
-    /// Native LINK functions' parameters, keyed `alias.func` (plan-136-A), so a
-    /// LINK call that omits a defaulted argument is filled.
-    link_params: &'a HashMap<String, Vec<CallParam>>,
     /// plan-121-G: reducers whose body is exactly `RETURN acc & rhs`, so a
     /// `collections::reduce` over one can be rewritten into the loop it is sugar
     /// for. Only the MATCHED shape is carried, never an arbitrary body.
@@ -398,7 +395,6 @@ pub(super) struct LowerFacts {
     function_returns: HashMap<String, ParameterType>,
     function_types: HashMap<String, ParameterType>,
     function_params: HashMap<String, Vec<CallParam>>,
-    link_params: HashMap<String, Vec<CallParam>>,
     /// plan-121-G: reducers recognized as `RETURN acc & rhs`.
     concat_reducers: HashMap<String, ConcatReducer>,
     binding_types: HashMap<String, ParameterType>,
@@ -472,7 +468,6 @@ impl LowerFacts {
             function_returns: &self.function_returns,
             function_types: &self.function_types,
             function_params: &self.function_params,
-            link_params: &self.link_params,
             concat_reducers: self.concat_reducers.clone(),
             binding_types: self.binding_types.clone(),
             type_index: &self.type_index,
@@ -557,7 +552,6 @@ pub(super) fn lower_facts(
         function_returns,
         function_types,
         function_params,
-        link_params: link_params(hir),
         concat_reducers: concat_reducers(hir),
         binding_types,
         type_index,

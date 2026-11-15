@@ -351,7 +351,8 @@ fn lower_parameter_default(
 
 /// Synthesize the hidden default function of every computed parameter default in
 /// a LINK block (plan-136-A). A LINK function has no IR body, so its defaults are
-/// used only by the calls `link_params` fills.
+/// used only by the calls `lower_local_call_arguments` fills (bug-1599: LINK
+/// functions share `function_params` with `.mfb` functions).
 pub(super) fn lower_link_defaults(link: &crate::hir::HirLinkBlock, context: &mut LowerContext<'_>) {
     for native in &link.functions {
         let function = format!("{}.{}", link.alias, native.name);

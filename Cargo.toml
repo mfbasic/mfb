@@ -1158,6 +1158,10 @@ name = "rt_link_narrow_int"
 path = "tests/runtime/rt_link_narrow_int.rs"
 
 [[test]]
+name = "rt_link_call_args"
+path = "tests/runtime/rt_link_call_args.rs"
+
+[[test]]
 name = "rt_io_set_buffered_drain_failure"
 path = "tests/runtime/rt_io_set_buffered_drain_failure.rs"
 
