@@ -273,7 +273,7 @@ pub(super) static FRAMES_ORDERED: AtomicU64 = AtomicU64::new(0);
 /// `order::order` placed at a new position in the program's function list.
 pub(super) static FUNCTIONS_ORDERED: AtomicU64 = AtomicU64::new(0);
 /// plan-190-A: "Pre/post-index addressing formation" (final-stream machine
-/// row): AArch64 accesses `opt2::writeback::fold` gave their address step.
+/// row): AArch64 loads `opt2::writeback::fold` gave their address step.
 pub(super) static WRITEBACK_ACCESSES: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn count_constant_folds(fired: u64) {

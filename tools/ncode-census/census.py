@@ -706,12 +706,13 @@ def layout_shapes(instructions, counts):
 # plan-190-A: the pre/post-index (writeback) fold of `optimizer::opt2::writeback`,
 # exactly: the same candidates, barriers, window and greedy order, so a moved
 # AArch64 golden can be checked as the fold of its base dump.
+# Loads only: a post-indexed store loop measured slower on Apple M2 (plan-190-A
+# Correction 4), so the row never folds a store or a store pair.
 WB_SINGLE = {
-    "ldr_u64": "dst", "str_u64": "src", "ldr_u32": "dst", "str_u32": "src",
-    "ldr_u16": "dst", "str_u16": "src", "ldr_u8": "dst", "str_u8": "src",
-    "ldr_d": "dst", "str_d": "src", "ldr_q": "dst", "str_q": "src",
+    "ldr_u64": "dst", "ldr_u32": "dst", "ldr_u16": "dst", "ldr_u8": "dst",
+    "ldr_d": "dst", "ldr_q": "dst",
 }
-WB_PAIR = {"ldp": ("dst", "dst2"), "stp": ("src", "src2")}
+WB_PAIR = {"ldp": ("dst", "dst2")}
 WB_WINDOW = 8
 # `regalloc::analysis` DEF_FIELDS + USE_FIELDS: the fields `reglive::field_masks` reads.
 WB_REGISTER_FIELDS = ("dst", "dst2", "carry_out", "borrow_out", "scratch", "src", "idx",

@@ -581,7 +581,7 @@ pub(super) fn table() -> Vec<Case> {
             store("q0", "x1", "32"),
             vec!["str    q0, [x1, #0x20]"],
         ),
-        // plan-190-A: the single pre-/post-index accesses (`opt2::writeback`).
+        // plan-190-A: the single pre-/post-index loads (`opt2::writeback`).
         (
             "ldr_u64_wb",
             writeback("dst", "x1", "x0", "8", "post"),
@@ -611,36 +611,6 @@ pub(super) fn table() -> Vec<Case> {
             "ldr_q_wb",
             writeback("dst", "q1", "x0", "16", "post"),
             vec!["ldr    q1, [x0], #0x10"],
-        ),
-        (
-            "str_u64_wb",
-            writeback("src", "x1", "x0", "-8", "pre"),
-            vec!["str    x1, [x0, #-0x8]!"],
-        ),
-        (
-            "str_u32_wb",
-            writeback("src", "x1", "x0", "4", "post"),
-            vec!["str    w1, [x0], #0x4"],
-        ),
-        (
-            "str_u16_wb",
-            writeback("src", "x1", "x0", "-2", "pre"),
-            vec!["strh   w1, [x0, #-0x2]!"],
-        ),
-        (
-            "str_u8_wb",
-            writeback("src", "x1", "x0", "-1", "pre"),
-            vec!["strb   w1, [x0, #-0x1]!"],
-        ),
-        (
-            "str_d_wb",
-            writeback("src", "d1", "x0", "8", "post"),
-            vec!["str    d1, [x0], #0x8"],
-        ),
-        (
-            "str_q_wb",
-            writeback("src", "q1", "x0", "-16", "pre"),
-            vec!["str    q1, [x0, #-0x10]!"],
         ),
         // plan-171-A: the store/load pairs, X and Q, in each addressing mode.
         (

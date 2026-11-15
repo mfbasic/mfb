@@ -250,11 +250,13 @@ pub(crate) enum CodeOp {
     /// read and write no flags. x86-64 and riscv64 never receive them.
     Bfi,
     Bfxil,
-    /// plan-190-A: AArch64-only single-register writeback accesses
-    /// `<op>_wb data, [base], #offset` (`addressing` `post`: access at `base`,
-    /// then `base += offset`) and `<op>_wb data, [base, #offset]!` (`pre`:
-    /// `base += offset`, then access at the new `base`), `offset` the signed
-    /// unscaled imm9 (−256…255). The base is a definition as well as a use
+    /// plan-190-A: AArch64-only single-register writeback loads
+    /// `<op>_wb dst, [base], #offset` (`addressing` `post`: load at `base`,
+    /// then `base += offset`) and `<op>_wb dst, [base, #offset]!` (`pre`:
+    /// `base += offset`, then load at the new `base`), `offset` the signed
+    /// unscaled imm9 (−256…255). Loads only: a post-indexed store measured
+    /// slower than `str` + `add` in short store loops on Apple M2 (plan-190-A
+    /// Correction 4). The base is a definition as well as a use
     /// (`regalloc::analysis::effect`). Formed only on the final stream, last in
     /// `machine::finish_selected`, by the Level-1 pre/post-index addressing row
     /// (`optimizer::opt2::writeback`); x86-64 and riscv64 never receive them.
@@ -264,12 +266,6 @@ pub(crate) enum CodeOp {
     LdrU8Wb,
     LdrDWb,
     LdrQWb,
-    StrU64Wb,
-    StrU32Wb,
-    StrU16Wb,
-    StrU8Wb,
-    StrDWb,
-    StrQWb,
     /// plan-171-J: x86-64-only memory-operand ALU forms `op_mem dst, lhs,
     /// [base, #offset]` (`dst = lhs OP mem64`), formed after `finalize_frame`
     /// by the combine row's R7 from `ldr_u64 t, [base, #offset] ; op dst, lhs,
@@ -554,12 +550,6 @@ impl CodeOp {
             CodeOp::LdrU8Wb => "ldr_u8_wb",
             CodeOp::LdrDWb => "ldr_d_wb",
             CodeOp::LdrQWb => "ldr_q_wb",
-            CodeOp::StrU64Wb => "str_u64_wb",
-            CodeOp::StrU32Wb => "str_u32_wb",
-            CodeOp::StrU16Wb => "str_u16_wb",
-            CodeOp::StrU8Wb => "str_u8_wb",
-            CodeOp::StrDWb => "str_d_wb",
-            CodeOp::StrQWb => "str_q_wb",
             CodeOp::Csinc => "csinc",
             CodeOp::Csneg => "csneg",
             CodeOp::AddMem => "add_mem",
@@ -689,7 +679,7 @@ impl CodeOp {
     }
 
     /// plan-190-A: the writeback form of a plain single `[base, #offset]`
-    /// access (`ldr_u64` → `ldr_u64_wb`, …), or `None` for every other op.
+    /// load (`ldr_u64` → `ldr_u64_wb`, …), or `None` for every other op.
     pub(crate) fn writeback_of(self) -> Option<CodeOp> {
         Some(match self {
             CodeOp::LdrU64 => CodeOp::LdrU64Wb,
@@ -698,18 +688,12 @@ impl CodeOp {
             CodeOp::LdrU8 => CodeOp::LdrU8Wb,
             CodeOp::LdrD => CodeOp::LdrDWb,
             CodeOp::LdrQ => CodeOp::LdrQWb,
-            CodeOp::StrU64 => CodeOp::StrU64Wb,
-            CodeOp::StrU32 => CodeOp::StrU32Wb,
-            CodeOp::StrU16 => CodeOp::StrU16Wb,
-            CodeOp::StrU8 => CodeOp::StrU8Wb,
-            CodeOp::StrD => CodeOp::StrDWb,
-            CodeOp::StrQ => CodeOp::StrQWb,
             _ => return None,
         })
     }
 
-    /// plan-190-A: one of the twelve single writeback accesses, whose `base`
-    /// the access writes as well as reads.
+    /// plan-190-A: one of the six single writeback loads, whose `base` the
+    /// load writes as well as reads.
     pub(crate) fn is_single_writeback(self) -> bool {
         matches!(
             self,
@@ -719,12 +703,6 @@ impl CodeOp {
                 | CodeOp::LdrU8Wb
                 | CodeOp::LdrDWb
                 | CodeOp::LdrQWb
-                | CodeOp::StrU64Wb
-                | CodeOp::StrU32Wb
-                | CodeOp::StrU16Wb
-                | CodeOp::StrU8Wb
-                | CodeOp::StrDWb
-                | CodeOp::StrQWb
         )
     }
 
@@ -850,12 +828,6 @@ impl CodeOp {
             "ldr_u8_wb" => Ok(CodeOp::LdrU8Wb),
             "ldr_d_wb" => Ok(CodeOp::LdrDWb),
             "ldr_q_wb" => Ok(CodeOp::LdrQWb),
-            "str_u64_wb" => Ok(CodeOp::StrU64Wb),
-            "str_u32_wb" => Ok(CodeOp::StrU32Wb),
-            "str_u16_wb" => Ok(CodeOp::StrU16Wb),
-            "str_u8_wb" => Ok(CodeOp::StrU8Wb),
-            "str_d_wb" => Ok(CodeOp::StrDWb),
-            "str_q_wb" => Ok(CodeOp::StrQWb),
             "csinc" => Ok(CodeOp::Csinc),
             "csneg" => Ok(CodeOp::Csneg),
             "add_mem" => Ok(CodeOp::AddMem),
@@ -1207,12 +1179,6 @@ mod tests {
             CodeOp::LdrU8Wb,
             CodeOp::LdrDWb,
             CodeOp::LdrQWb,
-            CodeOp::StrU64Wb,
-            CodeOp::StrU32Wb,
-            CodeOp::StrU16Wb,
-            CodeOp::StrU8Wb,
-            CodeOp::StrDWb,
-            CodeOp::StrQWb,
             CodeOp::AddMem,
             CodeOp::SubMem,
             CodeOp::AndMem,

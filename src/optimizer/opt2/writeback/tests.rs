@@ -1,5 +1,6 @@
 //! plan-190-A: the pre/post-index addressing row — each line of the mode table
-//! (plan §4.2), every op it folds, and one refusal per condition (§4.3).
+//! (plan §4.2), every op it folds, stores never, and one refusal per condition
+//! (§4.3).
 
 use super::fold;
 use crate::codegen::engine::operand::Operand;
@@ -84,7 +85,8 @@ fn forward_post_index_at_distance_one_and_two() {
     let (count, out) = run(vec![access("ldr_u8", "x10", "x21", 0), add("x21", 1)]);
     assert_eq!(count, 1);
     assert_eq!(out, ["ldr_u8_wb dst=x10 base=x21 offset=1 addressing=post"]);
-    // The copy loop: two accesses, then their two steps.
+    // The copy loop: a load and a store, then their two steps. Only the
+    // load takes its step.
     let (count, out) = run(vec![
         access("ldr_u64", "x10", "x21", 0),
         access("str_u64", "x10", "x9", 0),
@@ -92,12 +94,13 @@ fn forward_post_index_at_distance_one_and_two() {
         add("x9", 8),
         sub("x22", 1),
     ]);
-    assert_eq!(count, 2);
+    assert_eq!(count, 1);
     assert_eq!(
         out,
         [
             "ldr_u64_wb dst=x10 base=x21 offset=8 addressing=post",
-            "str_u64_wb src=x10 base=x9 offset=8 addressing=post",
+            "str_u64 src=x10 base=x9 offset=0",
+            "add_imm dst=x9 src=x9 imm=8",
             "sub_imm dst=x22 src=x22 imm=1",
         ]
     );
@@ -105,15 +108,15 @@ fn forward_post_index_at_distance_one_and_two() {
 
 #[test]
 fn forward_pre_index_when_the_offset_is_the_step() {
-    let (count, out) = run(vec![access("str_u32", "x1", "x2", 4), add("x2", 4)]);
+    let (count, out) = run(vec![access("ldr_u32", "x1", "x2", 4), add("x2", 4)]);
     assert_eq!(count, 1);
-    assert_eq!(out, ["str_u32_wb src=x1 base=x2 offset=4 addressing=pre"]);
+    assert_eq!(out, ["ldr_u32_wb dst=x1 base=x2 offset=4 addressing=pre"]);
 }
 
 #[test]
 fn backward_pre_index_takes_a_sub_as_a_negative_step() {
     let (count, out) = run(vec![
-        sub("x13", 8),
+        sub("x9", 8),
         access("ldr_u64", "x12", "x9", 0),
         access("str_u64", "x12", "x13", 0),
     ]);
@@ -121,8 +124,8 @@ fn backward_pre_index_takes_a_sub_as_a_negative_step() {
     assert_eq!(
         out,
         [
-            "ldr_u64 dst=x12 base=x9 offset=0",
-            "str_u64_wb src=x12 base=x13 offset=-8 addressing=pre",
+            "ldr_u64_wb dst=x12 base=x9 offset=-8 addressing=pre",
+            "str_u64 src=x12 base=x13 offset=0",
         ]
     );
 }
@@ -137,32 +140,32 @@ fn backward_post_index_when_the_offset_undoes_the_step() {
         ["ldr_u32_wb dst=x22 base=x10 offset=-8 addressing=post"]
     );
     // A pair.
-    let (count, out) = run(vec![add("x3", 16), pair("stp", "x1", "x2", "x3", -16, 8)]);
+    let (count, out) = run(vec![add("x3", 16), pair("ldp", "x1", "x2", "x3", -16, 8)]);
     assert_eq!(count, 1);
     assert_eq!(
         out,
-        ["stp src=x1 src2=x2 base=x3 offset=16 addressing=post width=8"]
+        ["ldp dst=x1 dst2=x2 base=x3 offset=16 addressing=post width=8"]
     );
 }
 
 #[test]
-fn pairs_of_both_widths_fold() {
+fn load_pairs_of_both_widths_fold() {
     let (count, out) = run(vec![pair("ldp", "x1", "x2", "x3", 0, 8), add("x3", 16)]);
     assert_eq!(count, 1);
     assert_eq!(
         out,
         ["ldp dst=x1 dst2=x2 base=x3 offset=16 addressing=post width=8"]
     );
-    let (count, out) = run(vec![add("x4", 32), pair("stp", "d8", "d9", "x4", 0, 16)]);
+    let (count, out) = run(vec![add("x4", 32), pair("ldp", "d8", "d9", "x4", 0, 16)]);
     assert_eq!(count, 1);
     assert_eq!(
         out,
-        ["stp src=d8 src2=d9 base=x4 offset=32 addressing=pre width=16"]
+        ["ldp dst=d8 dst2=d9 base=x4 offset=32 addressing=pre width=16"]
     );
 }
 
 #[test]
-fn every_plain_single_has_its_writeback_form() {
+fn every_plain_single_load_has_its_writeback_form() {
     let cases = [
         ("ldr_u64", "x1"),
         ("ldr_u32", "x1"),
@@ -170,25 +173,40 @@ fn every_plain_single_has_its_writeback_form() {
         ("ldr_u8", "x1"),
         ("ldr_d", "d1"),
         ("ldr_q", "d1"),
+    ];
+    for (op, data) in cases {
+        let (count, out) = run(vec![access(op, data, "x5", 0), add("x5", 16)]);
+        assert_eq!(count, 1, "{op}");
+        assert_eq!(
+            out,
+            [format!(
+                "{op}_wb dst={data} base=x5 offset=16 addressing=post"
+            )],
+            "{op}"
+        );
+    }
+}
+
+/// Correction 4: a post-indexed store loop ran slower than `str` + `add` on
+/// Apple M2, so no store or store pair ever takes its step, in any shape.
+#[test]
+fn stores_and_store_pairs_never_fold() {
+    for (op, data) in [
         ("str_u64", "x1"),
         ("str_u32", "x1"),
         ("str_u16", "x1"),
         ("str_u8", "x1"),
         ("str_d", "d1"),
         ("str_q", "d1"),
-    ];
-    for (op, data) in cases {
-        let (count, out) = run(vec![access(op, data, "x5", 0), add("x5", 16)]);
-        assert_eq!(count, 1, "{op}");
-        let role = if op.starts_with("ldr") { "dst" } else { "src" };
-        assert_eq!(
-            out,
-            [format!(
-                "{op}_wb {role}={data} base=x5 offset=16 addressing=post"
-            )],
-            "{op}"
-        );
+    ] {
+        unchanged(vec![access(op, data, "x5", 0), add("x5", 8)]);
+        unchanged(vec![access(op, data, "x5", 8), add("x5", 8)]);
+        unchanged(vec![sub("x5", 8), access(op, data, "x5", 0)]);
     }
+    // The allocator's zero fill, the measured case.
+    unchanged(vec![access("str_u64", "xzr", "x8", 0), add("x8", 8)]);
+    unchanged(vec![pair("stp", "x1", "x2", "x3", 0, 8), add("x3", 16)]);
+    unchanged(vec![add("x3", 16), pair("stp", "x1", "x2", "x3", -16, 8)]);
 }
 
 #[test]
@@ -199,25 +217,26 @@ fn refuses_bases_the_row_may_not_write_back() {
 }
 
 #[test]
-fn refuses_a_data_register_that_is_the_base_or_the_frame() {
+fn refuses_a_destination_that_is_the_base_or_the_frame() {
     unchanged(vec![access("ldr_u64", "x2", "x2", 0), add("x2", 8)]);
-    unchanged(vec![access("str_u64", "lr", "x2", 0), add("x2", 8)]);
-    unchanged(vec![pair("stp", "x29", "x1", "x2", 0, 8), add("x2", 16)]);
+    unchanged(vec![access("ldr_u64", "lr", "x2", 0), add("x2", 8)]);
+    unchanged(vec![pair("ldp", "x29", "x1", "x2", 0, 8), add("x2", 16)]);
+    unchanged(vec![pair("ldp", "x1", "x2", "x2", 0, 8), add("x2", 16)]);
 }
 
 #[test]
 fn refuses_an_amount_outside_the_form() {
-    unchanged(vec![access("str_u8", "x1", "x2", 0), add("x2", 256)]);
-    unchanged(vec![pair("stp", "x1", "x3", "x2", 0, 8), add("x2", 520)]);
-    unchanged(vec![pair("stp", "x1", "x3", "x2", 0, 8), add("x2", 12)]);
-    unchanged(vec![pair("stp", "d1", "d3", "x2", 0, 16), add("x2", 1040)]);
+    unchanged(vec![access("ldr_u8", "x1", "x2", 0), add("x2", 256)]);
+    unchanged(vec![pair("ldp", "x1", "x3", "x2", 0, 8), add("x2", 520)]);
+    unchanged(vec![pair("ldp", "x1", "x3", "x2", 0, 8), add("x2", 12)]);
+    unchanged(vec![pair("ldp", "d1", "d3", "x2", 0, 16), add("x2", 1040)]);
     // The boundaries fit.
     assert_eq!(
-        run(vec![access("str_u8", "x1", "x2", 0), sub("x2", 256)]).0,
+        run(vec![access("ldr_u8", "x1", "x2", 0), sub("x2", 256)]).0,
         1
     );
     assert_eq!(
-        run(vec![access("str_u8", "x1", "x2", 0), add("x2", 255)]).0,
+        run(vec![access("ldr_u8", "x1", "x2", 0), add("x2", 255)]).0,
         1
     );
 }
@@ -245,7 +264,7 @@ fn refuses_an_access_with_an_extra_field_or_already_written_back() {
         access("ldr_u64", "x1", "x2", 0).field("extra", "1"),
         add("x2", 8),
     ]);
-    let mut written_back = pair("stp", "x1", "x3", "x2", 0, 8);
+    let mut written_back = pair("ldp", "x1", "x3", "x2", 0, 8);
     for (name, value) in &mut written_back.fields {
         if *name == "addressing" {
             *value = "post".into();

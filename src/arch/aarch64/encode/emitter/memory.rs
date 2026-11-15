@@ -219,16 +219,16 @@ impl Encoder {
         self.emit_word(word)
     }
 
-    /// plan-190-A: a single-register pre-/post-index access (`*_wb`), the
+    /// plan-190-A: a single-register pre-/post-index load (`ldr_*_wb`), the
     /// load/store register (immediate pre-/post-indexed) class
     /// `size(2) 111 V 00 opc(2) 0 imm9 mode(2) Rn Rt`: `base_word` carries
-    /// size, `V` and `opc`, `mode` is 01 post-index (access at `base`, then
-    /// `base += offset`) and 11 pre-index (`base += offset`, then the access),
+    /// size, `V` and `opc`, `mode` is 01 post-index (load at `base`, then
+    /// `base += offset`) and 11 pre-index (`base += offset`, then the load),
     /// `imm9` the signed unscaled offset −256…255. One word, never a scratch:
     /// the producer (`opt2::writeback`) checks the range, so an error here is a
     /// compiler bug. Refused: a base of `xzr`/`wzr`, an `sp`-spelled integer
-    /// data register (31 is XZR there), and an integer data register that is
-    /// the base (UNPREDICTABLE with write-back).
+    /// destination (31 is XZR there), and an integer destination that is the
+    /// base (UNPREDICTABLE with write-back).
     pub(super) fn emit_writeback(
         &mut self,
         instruction: &CodeInstruction,
@@ -243,11 +243,7 @@ impl Encoder {
             ));
         }
         let rn = gpr_spelled(instruction, "base", &base)?;
-        let data_field = if instruction.op.mnemonic().starts_with("ldr") {
-            "dst"
-        } else {
-            "src"
-        };
+        let data_field = "dst";
         let rt = if float_data {
             fpr(instruction, data_field)?
         } else {

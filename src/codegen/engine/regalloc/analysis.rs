@@ -643,7 +643,7 @@ pub(crate) fn effect(instruction: &CodeInstruction, model: &ClassModel) -> Effec
             }
         }
     }
-    // A pre-/post-indexed pair (plan-171-A) or single writeback access
+    // A pre-/post-indexed pair (plan-171-A) or single writeback load
     // (plan-190-A) writes its base back, so the base is a definition as well as
     // the address it reads.
     if instruction.op.is_single_writeback()
@@ -1205,8 +1205,8 @@ mod tests {
         }
     }
 
-    /// plan-190-A: a single writeback access writes its base back, so `base`
-    /// is a definition as well as a use; its data register stays a use.
+    /// plan-190-A: a single writeback load writes its base back, so `base`
+    /// is a definition as well as a use, beside the loaded `dst`.
     #[test]
     fn a_single_writeback_access_defines_its_base() {
         let model = ClassModel {
@@ -1216,8 +1216,8 @@ mod tests {
             is_fp: false,
             caller_saved: 0,
         };
-        let access = CodeInstruction::new("str_u8_wb")
-            .physical_field("src", "x10")
+        let access = CodeInstruction::new("ldr_u8_wb")
+            .physical_field("dst", "x10")
             .physical_field("base", "x9")
             .field("offset", "1")
             .field("addressing", "post");
@@ -1230,13 +1230,13 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(phys(&effect.defs), vec![9]);
-        assert_eq!(phys(&effect.uses), vec![10, 9]);
-        let plain = CodeInstruction::new("str_u8")
-            .physical_field("src", "x10")
+        assert_eq!(phys(&effect.defs), vec![10, 9]);
+        assert_eq!(phys(&effect.uses), vec![9]);
+        let plain = CodeInstruction::new("ldr_u8")
+            .physical_field("dst", "x10")
             .physical_field("base", "x9")
             .field("offset", "0");
-        assert!(super::effect(&plain, &model).defs.is_empty());
+        assert_eq!(phys(&super::effect(&plain, &model).defs), vec![10]);
     }
 
     /// The fast `U32Hasher` must behave as a real `Hasher`: a `U32Map` keyed by

@@ -993,8 +993,8 @@ impl Drop for PortGate {
 /// and a post-index pair followed by the base move its write-back is: `sub_sp`/
 /// `add_sp` through `sp`, the `add_imm`/`sub_imm base, base, #k` step it
 /// replaced through any other base (plan-190-A). Every plan-190-A single
-/// writeback access (`ldr_u64_wb`, …) is written back the same way, as its plain
-/// access at offset 0 with that step before (`pre`) or after (`post`) it. A test
+/// writeback load (`ldr_u64_wb`, …) is written back the same way, as its plain
+/// load at offset 0 with that step before (`pre`) or after (`post`) it. A test
 /// that asks which words a function reads or writes reads this, so it sees the
 /// same accesses whether or not the backend paired or folded them.
 pub fn split_pairs(instructions: &[serde_json::Value]) -> Vec<serde_json::Value> {
@@ -1020,11 +1020,6 @@ pub fn split_pairs(instructions: &[serde_json::Value]) -> Vec<serde_json::Value>
                 .to_string()
         };
         if let Some(single) = op.strip_suffix("_wb") {
-            let role = if single.starts_with("ldr") {
-                "dst"
-            } else {
-                "src"
-            };
             let base = field("base");
             let offset: i64 = field("offset").parse().expect("writeback offset");
             let mode = field("addressing");
@@ -1033,7 +1028,7 @@ pub fn split_pairs(instructions: &[serde_json::Value]) -> Vec<serde_json::Value>
             }
             out.push(serde_json::json!({
                 "op": single,
-                role: field(role),
+                "dst": field("dst"),
                 "base": base,
                 "offset": "0",
             }));

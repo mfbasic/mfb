@@ -3,24 +3,31 @@
 //! the same name, on AArch64 only (`Backend::supports_writeback_access`).
 //!
 //! An in-place address step `add_imm b, b, #k` / `sub_imm b, b, #k` (`k` →
-//! `−k`) on the same straight line as an access through `b`, with nothing
-//! between them naming `b`, becomes that access's own writeback form:
+//! `−k`) on the same straight line as a load through `b`, with nothing between
+//! them naming `b`, becomes that load's own writeback form:
 //!
 //! ```text
-//!   acc [b, #0] ; … ; add b, #k     → acc_wb [b], #k       (post)
-//!   acc [b, #k] ; … ; add b, #k     → acc_wb [b, #k]!      (pre)
-//!   add b, #k ; … ; acc [b, #0]     → acc_wb [b, #k]!      (pre)
-//!   add b, #k ; … ; acc [b, #−k]    → acc_wb [b], #k       (post)
+//!   ldr [b, #0] ; … ; add b, #k     → ldr_wb [b], #k       (post)
+//!   ldr [b, #k] ; … ; add b, #k     → ldr_wb [b, #k]!      (pre)
+//!   add b, #k ; … ; ldr [b, #0]     → ldr_wb [b, #k]!      (pre)
+//!   add b, #k ; … ; ldr [b, #−k]    → ldr_wb [b], #k       (post)
 //! ```
 //!
-//! `acc` is a plain single access (`ldr_u64` … `str_q`, the twelve ops
-//! `CodeOp::writeback_of` maps) or an `offset`-addressed `stp`/`ldp`, whose
-//! `addressing` becomes `pre`/`post`. The access stays where it is and the step
-//! is deleted. The copy loops of `emit_block_copy_advance` are the main case:
-//! `ldr; str; add; add` becomes `ldr …, #8; str …, #8`.
+//! The load is a plain single (`ldr_u64` … `ldr_q`, the six ops
+//! `CodeOp::writeback_of` maps) or an `offset`-addressed `ldp`, whose
+//! `addressing` becomes `pre`/`post`. The load stays where it is and the step is
+//! deleted. The copy loops of `emit_block_copy_advance` are the main case:
+//! `ldr; str; add; add` becomes `ldr …, #8; str; add`.
 //!
-//! **Why it is exact.** The rewritten access performs the same access, at the
-//! same address, with the same data register, and leaves the base with the
+//! **Loads only.** Folding a store's step too was measured slower on Apple M2:
+//! in the short store loops the compiler emits (the allocator's zero fill, a
+//! few-byte string copy), a post-indexed store loop ran behind `str` + `add`,
+//! and the language benchmark's `list filter` rows lost 23 % at every code
+//! placement tried (plan-190-A Correction 4). A writeback load showed no such
+//! cost.
+//!
+//! **Why it is exact.** The rewritten load performs the same load, at the
+//! same address, into the same register, and leaves the base with the
 //! same value; only *when* the base takes its new value moves, and only across
 //! instructions that name the base in no register field (`reglive::field_masks`)
 //! and cannot write it implicitly: the base is never `x15`–`x17` (the encoder's
@@ -32,15 +39,15 @@
 //! instructions names its base nowhere, so two folds on one base have
 //! disjoint runs, and a fold on another base neither reads nor writes this
 //! one. `add_imm`/`sub_imm` write no flags and neither does a writeback
-//! access. A fault still happens at the same access, and an MFBASIC program
-//! has no handler that could observe the base's value at the fault (the
-//! pairing row's argument). No access moves, changes width or becomes or stops
-//! being a pair, so memory order and the bug-1113 store-forwarding rules the
-//! pairing rows enforced are untouched.
+//! load. A fault still happens at the same load, and an MFBASIC program has no
+//! handler that could observe the base's value at the fault (the pairing
+//! row's argument). No access moves, changes width or becomes or stops being a
+//! pair, so memory order and the bug-1113 store-forwarding rules the pairing
+//! rows enforced are untouched.
 //!
 //! **What it never forms.** A base other than `x0`–`x28` minus `x15`–`x18`
-//! (never `sp`, a stack-argument sentinel, `xzr`, `x29`, `x30`); a data
-//! register that is the base (UNPREDICTABLE with write-back) or `x29`/`x30`
+//! (never `sp`, a stack-argument sentinel, `xzr`, `x29`, `x30`); a destination
+//! that is the base (UNPREDICTABLE with write-back) or `x29`/`x30`
 //! (keeps `mfb dbg`'s frame walk exact); a writeback amount outside the form's
 //! field (a single's signed imm9 −256…255, a pair's imm7 in multiples of its
 //! width).
@@ -48,9 +55,9 @@
 //! It is the **last** row of [`super::machine::finish_selected`]: every
 //! function reaches it, hand-written helpers included, and nothing after it
 //! re-selects, re-allocates or reads register effects, so no other row ever
-//! meets an access that writes its base. A row added to `finish_selected`
+//! meets a load that writes its base. A row added to `finish_selected`
 //! later goes before it. x86-64 memory operands never update their base, and
-//! RV64GC loads and stores are `rs1 + imm12` only, so neither backend answers
+//! RV64GC loads are `rs1 + imm12` only, so neither backend answers
 //! `supports_writeback_access`.
 
 use crate::arch::ops::CodeOp;
@@ -61,7 +68,7 @@ use crate::codegen::engine::types::CodeInstruction;
 use super::plans::reglive;
 
 /// How far from the access the step may be, each way (the distant-pairing
-/// row's window; plan-190-A §2.2: 8 takes 368,408 of the 368,430 sites 16 does).
+/// row's window; plan-190-A §2.2: 8 takes all but 22 of the sites 16 does).
 const WINDOW: usize = 8;
 
 /// One candidate access: its base register's number, its offset, and its pair
@@ -189,17 +196,13 @@ fn is_barrier(op: CodeOp) -> bool {
     ) || is_block_terminator(op)
 }
 
-/// `instruction` as a candidate access: a plain single with exactly its data,
-/// `base` and `offset` fields, or an `offset`-addressed X or Q pair with
-/// exactly its six; a legal base and data registers.
+/// `instruction` as a candidate load: a plain single load with exactly `dst`,
+/// `base` and `offset`, or an `offset`-addressed X or Q `ldp` with exactly its
+/// six fields; a legal base and destinations.
 fn candidate(instruction: &CodeInstruction) -> Option<Access> {
     let (data, width): (&[&str], Option<i64>) = match instruction.op {
-        CodeOp::Stp | CodeOp::Ldp => {
-            let data: &[&str] = if instruction.op == CodeOp::Ldp {
-                &["dst", "dst2"]
-            } else {
-                &["src", "src2"]
-            };
+        CodeOp::Ldp => {
+            let data: &[&str] = &["dst", "dst2"];
             let named = ["base", "offset", "addressing", "width"];
             if !has_exactly(instruction, data, &named) || instruction.get("addressing")? != "offset"
             {
@@ -213,11 +216,7 @@ fn candidate(instruction: &CodeInstruction) -> Option<Access> {
         }
         op => {
             op.writeback_of()?;
-            let data: &[&str] = if op.mnemonic().starts_with("ldr") {
-                &["dst"]
-            } else {
-                &["src"]
-            };
+            let data: &[&str] = &["dst"];
             if !has_exactly(instruction, data, &["base", "offset"]) {
                 return None;
             }
@@ -293,7 +292,7 @@ fn rewrite(instruction: &CodeInstruction, fold: &Fold) -> CodeInstruction {
     let amount = Operand::from(fold.amount.to_string().as_str());
     let mode = Operand::from(fold.mode);
     let mut rewritten = match instruction.op {
-        CodeOp::Stp | CodeOp::Ldp => {
+        CodeOp::Ldp => {
             let mut pair = instruction.clone();
             for (name, value) in &mut pair.fields {
                 match *name {
@@ -305,22 +304,17 @@ fn rewrite(instruction: &CodeInstruction, fold: &Fold) -> CodeInstruction {
             pair
         }
         op => {
-            let data = if op.mnemonic().starts_with("ldr") {
-                "dst"
-            } else {
-                "src"
-            };
             let operand = |name: &str| {
                 instruction
                     .operand(name)
                     .cloned()
-                    .expect("a candidate access carries its fields")
+                    .expect("a candidate load carries its fields")
             };
             super::rebuilt(
                 op.writeback_of()
                     .expect("a candidate single has a writeback form"),
                 vec![
-                    (data, operand(data)),
+                    ("dst", operand("dst")),
                     ("base", operand("base")),
                     ("offset", amount),
                     ("addressing", mode),

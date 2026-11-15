@@ -201,12 +201,11 @@ mir_ops!(
         // plan-189-D: the AArch64 bit-field inserts, formed on the final
         // stream by `opt2::bitinsert` and mirrored for the same reason.
         Bfi, Bfxil,
-        // plan-190-A: the AArch64 single writeback accesses, formed last on
-        // the final stream by `opt2::writeback` (only for a backend that
+        // plan-190-A: the AArch64 single writeback loads, formed last on the
+        // final stream by `opt2::writeback` (only for a backend that
         // `supports_writeback_access`), mirrored for `from_code`/`to_code` and
         // the `-mir` dump.
-        LdrU64Wb, LdrU32Wb, LdrU16Wb, LdrU8Wb, LdrDWb, LdrQWb, StrU64Wb, StrU32Wb, StrU16Wb,
-        StrU8Wb, StrDWb, StrQWb,
+        LdrU64Wb, LdrU32Wb, LdrU16Wb, LdrU8Wb, LdrDWb, LdrQWb,
         // plan-171-J: the x86-64 memory-operand ALU forms, formed by the same
         // row (R7) and mirrored for the same reason.
         AddMem, SubMem, AndMem, OrrMem, EorMem, MulMem,
@@ -851,11 +850,11 @@ pub(crate) trait Backend: Sync {
     fn supports_pair_access(&self) -> bool {
         false
     }
-    /// Whether this ISA has single loads/stores that write their address
-    /// register back (pre-/post-index), so the Level-1 pre/post-index
-    /// addressing row (`optimizer::opt2::writeback`) may fold an address step
-    /// into an access (plan-190-A). Default `false`: x86-64 memory operands and
-    /// RV64GC loads/stores never update their base. Only AArch64 overrides it.
+    /// Whether this ISA has loads that write their address register back
+    /// (pre-/post-index), so the Level-1 pre/post-index addressing row
+    /// (`optimizer::opt2::writeback`) may fold an address step into a load
+    /// (plan-190-A). Default `false`: x86-64 memory operands and RV64GC loads
+    /// never update their base. Only AArch64 overrides it.
     fn supports_writeback_access(&self) -> bool {
         false
     }

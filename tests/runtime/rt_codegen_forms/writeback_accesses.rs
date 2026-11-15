@@ -1,7 +1,7 @@
 //! plan-190-A — pre/post-index addressing. From `-O1` on AArch64 the row
 //! "Pre/post-index addressing formation" folds a copy loop's address step into
-//! the load or store beside it; at `-O0` it is off, and x86-64, riscv64 and
-//! Windows never receive a writeback access. The fixture's output at every
+//! the load beside it, never into a store (Correction 4); at `-O0` it is off,
+//! and x86-64, riscv64 and Windows never receive a writeback access. The fixture's output at every
 //! level is `rt_regalloc_levels_agree`'s.
 
 use super::common::{mfb_exe, temp_project};
@@ -84,18 +84,26 @@ fn copy_steps_fold_into_their_accesses_on_aarch64_only() {
             })
         };
         assert!(
-            has("str_u8_wb", "post", &|o| o == 1),
-            "{target}: the byte copy's store is post-indexed"
+            has("ldr_u8_wb", "post", &|o| o == 1),
+            "{target}: the byte copy's load is post-indexed"
         );
         assert!(
             has("ldr_u64_wb", "post", &|o| o == 8),
             "{target}: the word copy's load is post-indexed"
         );
         assert!(
-            ["ldr_u64_wb", "str_u64_wb", "ldr_u8_wb", "str_u8_wb"]
+            ["ldr_u64_wb", "ldr_u8_wb"]
                 .iter()
                 .any(|op| has(op, "pre", &|o| o < 0)),
-            "{target}: the backward copy's accesses are pre-indexed downwards"
+            "{target}: the backward copy's loads are pre-indexed downwards"
+        );
+        assert!(
+            !main.iter().any(|i| {
+                let op = text(i, "op");
+                (op.starts_with("str") && op.ends_with("_wb"))
+                    || (op == "stp" && text(i, "base") != "sp" && text(i, "addressing") != "offset")
+            }),
+            "{target}: no store writes its base back (Correction 4)"
         );
         let (fired, _, all) = build(target, "0");
         assert_eq!(fired, 0, "{target} -O0: the row is Level 1");

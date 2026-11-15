@@ -909,9 +909,10 @@ pub(crate) fn rows() -> &'static [Row] {
             level: 1,
             stage: "machine",
             summary: "On AArch64, folds the step that moves an address register \
-                      forward or back into the load or store next to it \
+                      forward or back into the load next to it \
                       (`ldr x1, [x9], #8`), when nothing between the two uses \
-                      that register. Copy loops are the main case.",
+                      that register. Copy loops are the main case. Stores keep \
+                      their separate step: on Apple M2 that runs faster.",
             counter: &stats::WRITEBACK_ACCESSES,
         },
         Row {

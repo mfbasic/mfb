@@ -21,6 +21,11 @@ census of §2.2 counts is one writeback access (368,408 fewer instructions on th
 macOS corpus, 368,668 on Linux), x86-64, riscv64 and Windows output is byte-identical,
 and every program prints what it printed before.
 
+> **Corrected (Correction 4): loads only.** Folding stores was measured slower on Apple
+> M2, so the row folds the load sites only, and the six `str_*_wb` ops are not built.
+> The numbers in this plan written before Correction 4 count loads and stores; the
+> loads-only numbers are in Phase 3's measured lines and in Correction 4.
+
 References:
 
 - `planning/optimizations.md` rows "Pre/post-index addressing formation" and
@@ -63,18 +68,18 @@ Everything below is written against the world where these hold.
 
 ## 1. Goal
 
-- Twelve AArch64-only ops, the single-register writeback accesses
+- ~~Twelve~~ Six AArch64-only ops (Correction 4), the single-register writeback loads
   `ldr_u64_wb` `ldr_u32_wb` `ldr_u16_wb` `ldr_u8_wb` `ldr_d_wb` `ldr_q_wb`
-  `str_u64_wb` `str_u32_wb` `str_u16_wb` `str_u8_wb` `str_d_wb` `str_q_wb`, fields
-  `dst`|`src`, `base`, `offset` (the signed writeback amount, −256…255), `addressing`
+  ~~`str_u64_wb` `str_u32_wb` `str_u16_wb` `str_u8_wb` `str_d_wb` `str_q_wb`~~, fields
+  `dst`, `base`, `offset` (the signed writeback amount, −256…255), `addressing`
   (`pre`|`post`), through every layer (§4.1); their `base` is a definition as well as
   a use.
 - One Level-1 machine row, "Pre/post-index addressing formation",
   `src/optimizer/opt2/writeback.rs:fold`, the last statement of
   `machine::finish_selected`, gated on a new `Backend::supports_writeback_access`
   (AArch64 `true`, default `false`), counter `stats::WRITEBACK_ACCESSES`.
-  It folds into the twelve single ops and into the existing `ldp`/`stp`
-  (`addressing` `offset` → `pre`/`post`).
+  It folds into the six single loads and into the existing `ldp`
+  (`addressing` `offset` → `pre`/`post`); never a store or `stp` (Correction 4).
 - A census metric and a reference fold in `tools/ncode-census/census.py`, used to
   classify every moved golden exactly.
 - `planning/optimizations.md` row → `Y`; spec topics, catalog row, codegen invariant.
@@ -601,9 +606,9 @@ Commit: `9d3167e05b`
       `build.log` run output is the three §5 lines.
       Done: `src/main.mfb` equals the §5 block (`diff` → no output); `wc -c golden/*` →
       `build.log` 514, `.ast` 8188, `.ir` 12157, `.run` 0; the log ends `78227`, `938701`,
-      `765253`, `[exit 0]`. `_mfb_fn_main` of its macos-aarch64 `-ncode` holds 71 `_wb`
-      accesses (59 post, 12 pre), as §2.4 predicted; `-v`: `Pre/post-index addressing
-      formation: 125`.
+      `765253`, `[exit 0]`. `_mfb_fn_main` of its macos-aarch64 `-ncode` holds 37
+      `ldr_*_wb` loads (31 post, 6 pre; 71 accesses before Correction 4, as §2.4
+      predicted); `-v`: `Pre/post-index addressing formation: 54` (125 before).
 - [x] `tests/runtime/rt_regalloc_levels_agree.rs`:
       `writeback_addressing_agrees_at_every_level` (`-O0`…`-O3` print
       `78227\n938701\n765253`; the `DISTANT_PAIRS` test's shape).
@@ -624,8 +629,10 @@ Commit: `9d3167e05b`
       `bash scripts/artifact-gate.sh /tmp/p190a/gateoff/target/release/mfb all` →
       `0 diff(s)` against the unregenerated goldens (proves Phases 2–3 change nothing
       but the row's output). Remove the worktree after.
-      Measured: `artifact-gate [all]: 1827 tests, 2073 build(s), 2591 golden(s) checked,
-      0 diff(s)` (the two extra goldens are the new fixture's `.ast`/`.ir`); worktree removed.
+      Measured (loads-only tree, `/tmp/p190a/gateoff2`): `artifact-gate [all]: 1827 tests,
+      2073 build(s), 2591 golden(s) checked, 0 diff(s)` (the two extra goldens are the new
+      fixture's `.ast`/`.ir`); the all-sites tree before Correction 4 gave the same line;
+      worktree removed.
 - [x] Classified golden diff: `bash scripts/artifact-gate.sh target/release/mfb all` →
       exactly the 99 files of §2.3, all `macos-aarch64`/`linux-aarch64`
       `.ncode`/`.ncodesum`/`.app.ncode`/`.app.ncodesum`/`.mir`, no `MISSING`. Then for
@@ -636,32 +643,41 @@ Commit: `9d3167e05b`
       JSON with the new dump → identical for all (a one-off driver in `/tmp/p190a/`).
       A `.mir` comparison applies the fold to the hand-written functions only (the
       builder functions appear as captured before allocation).
-      Measured: `bash scripts/artifact-gate.sh /tmp/p190a/new-mfb all` → `2591 golden(s)
-      checked, 99 diff(s)`, no `MISSING`, and the DIFF list equals the `find` list of §2.3
-      (`diff` → no output). `python3 /tmp/p190a/classify.py <repo> /tmp/p190a/base-mfb
-      /tmp/p190a/new-mfb <the 99>` → `classified: 99 goldens, 0 mismatched` (each dump
+      Measured (loads-only compiler `/tmp/p190a/new2-mfb`, goldens restored to base):
+      `bash scripts/artifact-gate.sh /tmp/p190a/new2-mfb all` → `2591 golden(s) checked,
+      99 diff(s)`, no `MISSING`, and the DIFF list equals the `find` list of §2.3 (`diff`
+      → no output). `python3 /tmp/p190a/classify.py <repo> /tmp/p190a/base-mfb
+      /tmp/p190a/new2-mfb <the 99>` → `classified: 99 goldens, 0 mismatched` (each dump
       built by both compilers in-tree, the base folded by `census.py`'s rule, compared as
       parsed JSON; for `.mir`, the MIR spellings `v128.load`/`v128.store` and the fused
       branches/calls are mapped first, and a function the new compiler left unchanged must
-      carry no site). Before re-baselining, `bash scripts/test-accept.sh /tmp/p190a/new-mfb
-      /tmp/p190a/accept-pre` → `9 mismatch(es) (1864 test(s) ran)`, exactly the 9 raw
-      `.ncode`/`.app.ncode`/`.mir` AArch64 goldens among the 99; no `build.log`.
+      carry no site). Before re-baselining, `bash scripts/test-accept.sh /tmp/p190a/new2-mfb
+      /tmp/p190a/accept-pre2` → `9 mismatch(es) (1864 test(s) ran)`, exactly the 9 raw
+      `.ncode`/`.app.ncode`/`.mir` AArch64 goldens among the 99; no `build.log`. (The
+      all-sites build before Correction 4 gave the same 99 / 0 mismatched / 9.)
 - [x] Regenerate: `bash scripts/regen-native-goldens.sh target/release/mfb` over the
       fixture directories holding the 99, then `artifact-gate.sh … all` → `0 diff(s)`.
-      Measured: 52 fixture directories, `regen-native-goldens: 229 build(s), 250 golden(s)
-      rewritten, 0 failure(s)`; `git status` lists exactly the 99 (`diff` against the §2.3
-      list → no output); `bash scripts/artifact-gate.sh target/release/mfb all` →
+      Measured (loads-only): 52 fixture directories, `regen-native-goldens: 229 build(s),
+      250 golden(s) rewritten, 0 failure(s)`; the goldens that differ from the base commit
+      are exactly the 99 (`git diff --name-only 9d3167e05b -- tests` against the §2.3 list
+      → no output); `bash scripts/artifact-gate.sh target/release/mfb all` →
       `2591 golden(s) checked, 0 diff(s)`.
 - [x] Runtime on Linux aarch64: `scripts/linux-runtime-proof.sh target/release/mfb 2226 linux-aarch64 glibc`
       — box 2226 (Debian 12 aarch64 glibc), the only Linux target whose bytes change;
       every failure must reproduce with the base compiler on the same box
       (`FILTER=<name>`), as in plan-189-D/F.
-      Measured with the new compiler (`/tmp/p190a/new-mfb`): 105 `PASS`, 4 `FAIL`
+      Measured with the loads-only compiler (`/tmp/p190a/new2-mfb`; the all-sites one gave
+      the same): 105 `PASS`, 4 `FAIL`
       (`rt-behavior/native/libsnd-load-sound-rt`, `libsnd-read-samples-rt` — the box has no
       `libsnd`, `dlopen` fails; `rt-behavior/net/func_net_ping_valid`,
       `rt-error/net/func_net_ping_range_invalid`). All four fail identically with the base
       compiler: `FILTER=libsnd` and `FILTER=ping` runs of `/tmp/p190a/base-mfb` → the same
       4 `FAIL` lines.
+
+- [x] Benchmark-driven fix (Correction 4): bisected the all-sites build's `list filter`
+      slowdown to post-indexed stores, made the row, the census rule and every layer
+      loads-only (the six `str_*_wb` ops removed), re-ran every Phase-3 check above on the
+      loads-only compiler (the measured lines above are its results).
 
 Acceptance: the row folds exactly the census sites, every program still prints what it
 did, and every moved golden is the reference fold of its base.
@@ -673,54 +689,65 @@ did, and every moved golden is the reference fold of its base.
   down by 368,408 together, `writeback_fold_sites` 368,408 → 0; the same on
   `linux-aarch64` → 20,617,204 → 20,248,536 (est. 25 min for both censuses; the
   census is the only check that sees the whole population).
-  Measured: `cargo test --release --bin mfb -- writeback catalog` → `30 passed; 0 failed`;
-  the two integration tests → `1 passed` each; macos-aarch64 (`KEEP=/tmp/p190a/keep-new
-  …`, `57 projects, 0 failed`; base `/tmp/p190a/base-mac.tsv` re-censused with the
-  Phase-1 tool) `--diff` → `instructions 20644443 20276035 -368408`, `op:add_imm −354431`,
-  `op:sub_imm −13977` (−368,408 together), `writeback_fold_sites 368408 0`, per op exactly
-  §2.2's (`str_u8_wb` 96,320, `ldr_u8_wb` 93,739, `ldr_u64_wb` 89,320, `str_u64_wb`
-  88,311, `str_u32_wb` 407, `ldr_u32_wb` 132, `str_q_wb` 57, `ldr_q_wb` 35, `ldr_d_wb` 12;
-  `stp`/`ldp` counts unchanged); linux-aarch64 (both censuses `57 projects, 0 failed`) →
-  `instructions 20617204 20248536 -368668`, `writeback_fold_sites 368668 0`,
-  `add_imm`+`sub_imm` −368,668.
-Commit: —
+  Measured (loads-only, Correction 4 — the census counts load sites now, 183,238 on the
+  base macOS corpus and 183,443 on Linux): `cargo test --release --bin mfb -- writeback
+  aarch64::encode aarch64::decode arch::ops regalloc::analysis catalog aarch64::backend` →
+  `145 passed; 0 failed`; `cargo test --release --test rt_regalloc_levels_agree --test
+  rt_codegen_forms` → `22 passed` / `34 passed` (the two `writeback` tests among them);
+  base totals `census.py` over the base dumps (`/tmp/p190a/keep-mac`, `keep-linux`),
+  post-change `KEEP=/tmp/p190a/keep-new2 tools/ncode-census/ncode-census.sh
+  /tmp/p190a/new2-mfb <target> …` (`57 projects, 0 failed` each), `--diff` →
+  macos-aarch64 `instructions 20644443 20461205 -183238`, `op:add_imm −176759`,
+  `op:sub_imm −6479` (−183,238 together), `writeback_fold_sites 183238 0`
+  (`ldr_u8_wb` 93,739, `ldr_u64_wb` 89,320, `ldr_u32_wb` 132, `ldr_q_wb` 35,
+  `ldr_d_wb` 12; `stp`/`ldp` counts unchanged); linux-aarch64 `instructions 20617204
+  20433761 -183443`, `writeback_fold_sites 183443 0`, `add_imm`+`sub_imm` −183,443.
+  (All-sites before Correction 4: −368,408 / −368,668, exactly §2.2.)
+Commit: `82b78b9e69`
 
 ### Phase 4 — docs
 
-- [ ] `src/docs/spec/architecture/06_native.md`: in the final-stream hook paragraph, a
+- [x] `src/docs/spec/architecture/06_native.md`: in the final-stream hook paragraph, a
       last sentence group after the `-O2` dead-compare row: the row's shape table,
       the barriers, the base/data exclusions, the window, "last in the hook; nothing
       after it reasons about registers", citations
       `[[src/optimizer/opt2/writeback.rs:fold]]`
       `[[src/codegen/engine/mir/mir.rs:supports_writeback_access]]`.
-- [ ] `src/docs/spec/architecture/14_aarch64-instruction-set.md`: 12 table rows after
+- [x] `src/docs/spec/architecture/14_aarch64-instruction-set.md`: 12 table rows after
       `StrU8`/`Ldp`; a `### Pre-/post-index single access` section (the word layout,
       range, refusals, the worked word `str_u64_wb x1, [x0, #-8]!` = `0xF8000000 |
       (0x1F8 << 12) | (0b11 << 10) | (0 << 5) | 1 = 0xF81F8C01`); the pair section's
       "produced only by …" sentence gains the writeback row (pre/post pairs through
       non-`sp` bases), citing `[[src/arch/aarch64/encode/emitter/memory.rs:emit_writeback]]`.
-- [ ] `src/docs/spec/architecture/17_mir-instruction-set.md`: rows for the 12 ops
+- [x] `src/docs/spec/architecture/17_mir-instruction-set.md`: rows for the 12 ops
       ("AArch64 only, formed last on the final stream (plan-190-A): access at `base`
       (`post`) or `base + offset` (`pre`), then `base += offset`"); the def/use
       paragraph: "a pre- or post-indexed pair's, or a `*_wb` access's, `base` is both".
-- [ ] `src/docs/spec/memory/06_native-calling-convention.md`: after the save-area pair
+- [x] `src/docs/spec/memory/06_native-calling-convention.md`: after the save-area pair
       paragraph, one sentence: the only writeback through `sp` is that pair; the
       pre/post-index row never addresses through `sp`.
-- [ ] `.ai/codegen-invariants.md`: new section "AArch64 single writeback accesses exist
+- [x] `.ai/codegen-invariants.md`: new section "AArch64 single writeback accesses exist
       only after `finish_selected`, and their base is written (plan-190-A)": formed last;
       a row added to `finish_selected` goes before it; any `-ncode` reader must treat
       `*_wb` and pre/post pairs through any base as moving the base
       (`ncode_emu.rs`, `split_pairs` do); never `sp`/`x15`–`x18`/`x29`/`x30`.
-- [ ] `planning/optimizations.md`: the row → `Y` with the measured numbers, commands and
+- [x] `planning/optimizations.md`: the row → `Y` with the measured numbers, commands and
       targets (AArch64 only, why not x86-64/riscv64); the "Load/store pair formation"
       row gains one clause (writeback pairs through non-`sp` bases come from this row);
       the count sentence re-counted with its own `awk` — its first number exactly one
       higher than just before this commit (`100 6 5 195` at `20cc72878e`).
+      Re-counted: the sentence's `awk` → `101 6 5 195`.
+- [x] `06_native.md`: the dead-compare row's "Last in the hook" became "Then": the new row
+      is last now.
 
 Acceptance: specs render, citations resolve, the man page lists the row.
   Check: `cargo test --release --bin mfb spec` → pass; `target/release/mfb spec
   architecture native | grep -c '\[\['` → 0; `target/release/mfb man optimizations |
   grep -c "Pre/post-index addressing formation"` → 1 (est. 4 min).
+  Measured: `cargo test --release --bin mfb spec` → `73 passed; 0 failed`;
+  `target/release/mfb spec architecture native | grep -c '\[\['` → `0`;
+  `COLUMNS=400 target/release/mfb man optimizations | grep -c "Pre/post-index addressing formation"`
+  → `1` (Correction 3).
 Commit: —
 
 ## Validation Plan
@@ -785,6 +812,45 @@ user-visible consequence), recorded with the reason:
    base other than `sp` renders as `add_imm base, base, #offset`; it renders as
    `add_imm … #k` for a non-negative offset and `sub_imm … #−k` for a negative one, which is
    exactly the step the row deleted, so a reader sees the pre-fold stream.
+3. **The man check needs a wide terminal.** `mfb man optimizations` renders the catalog as a
+   box table wrapped to the terminal width, so at the default width the row name breaks
+   across two lines (`│ Pre/post-index       │ 1 │ machine │ …`) and the plain `grep -c`
+   finds 0. With `COLUMNS=400` the name is on one line and the count is 1.
+4. **Loads only: folding stores is slower on Apple M2 (the §2.4 microbenchmark missed it).**
+   The first build folded every census site (Phase 3 as written, commit `82b78b9e69`:
+   368,408 macOS sites, the classified 99 goldens, Linux 2226 clean). Its benchmark A/B
+   (`/tmp/p190a/bench/ab.sh 3`, `--run 10`, `-O1`, load average 81–102) had geomean
+   new/base 0.9874 over 511 rows, but `list (Dynamic|Record-Dynamic) filter` +24–29 %,
+   `list (State-Dynamic) forEach` +14 % and `convert int` +15 % slower in every round.
+   Localized:
+   - **Not placement.** A probe with the filter row's exact loop and K = 0…7 padding
+     `IF`s ahead of it (`/tmp/p190a/pad/gen.py`, `sweep.sh`, two interleaved rounds):
+     base 3.54–3.58 ms, all-sites 4.26–4.42 ms at **every** K.
+   - **Stores, specifically post-indexed 64-bit ones.** An experiment compiler restricting
+     the row by kind (`MFB_WB_ONLY`, a scratch worktree, never committed) on the same
+     probe, two rounds: none 3.56–3.60, all 4.32–4.41, loads only 3.54–3.70, stores only
+     4.27–4.47, u64 only 4.37–4.38, post only 4.37–4.38, pre only 3.70–3.72, u8 only
+     3.71–3.85 ms.
+   - **Mostly the allocator's zero fill.** Skipping only `_mfb_arena_fill_zero`
+     (`MFB_WB_SKIP_SYM`; its word loop becomes `str xzr, [x8], #8; b tail`) took filter
+     from 4.23–4.37 to 3.74–3.77 ms; a few-byte string copy's `str_u8_wb` accounts for
+     the rest. The §2.4 microbenchmark measured 64- and 4,096-byte copies; a
+     standalone loop of 1–4 post-indexed stores (`/tmp/p190a/ub3`) ran 1.4–3× slower
+     per word than `str` + `add` in most runs, though the load-80 host made the
+     standalone numbers unstable; the in-program probe above is the evidence.
+   - **Loads alone cost nothing.** A three-way A/B (`/tmp/p190a/bench/ab3.sh 3`: base,
+     all-sites, loads-only, load average 83–113): geomean all-sites/base 0.9967,
+     loads-only/base 0.9959 over 511 rows; loads-only puts filter at 3.57–3.70 ms (base
+     3.57–3.81), forEach 3.93–4.04 (base 4.06–4.17), convert int 2.68–2.71 (base
+     2.61–2.73). Its one consistently slower row, `list (Fixed) window` (+75 %), is
+     placement: its padding probe (`/tmp/p190a/padw`, K = 0…7, two rounds) puts
+     loads-only at base (0.67–0.70 ms) at every K, and the all-sites build — whose loop
+     differs — hits the same 1.2 ms cliff at K = 5 only.
+   So the row folds loads only: the six single loads and `ldp`; the six `str_*_wb` ops,
+   their encoder words, decode rows and emulator arm are removed rather than left with no
+   producer, and the census rule (`writeback_fold_sites`, `--writeback-fold`) counts
+   loads only. This trades about half the static sites for no measured slowdown; the
+   design's soundness argument is unchanged (it never depended on the access kind).
 
 ## Summary
 
