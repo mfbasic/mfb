@@ -456,7 +456,7 @@ Commit: —
 
 ### Phase 3 — fixture, form test, level agreement, goldens (largest blast radius)
 
-- [ ] rt fixture `tests/rt-behavior/control-flow/boolean-branch-threading` (valid; the row
+- [x] rt fixture `tests/rt-behavior/control-flow/boolean-branch-threading` (valid; the row
       has no user surface, so no invalid twin — plan-171-G/189-D precedent): `AND`, `OR`,
       `NOT`, three-term and mixed chains in `IF`, `WHILE`, `DO … UNTIL` and `ELSEIF`
       conditions; right operands that are calls printing a marker (short-circuit order
@@ -467,15 +467,21 @@ Commit: —
       from a function and stored in a list (not threaded). It defines `andChain(a, b, c)`
       (`IF a < b AND b < c`), `keyCheck(m, k)` (`IF collections::hasKey(m, k)`) and
       `floatLess(x, y)` (`IF x < y` on Float), the three functions the form test reads. Golden generated with the
-      **base** compiler at `-O1`.
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`:
+      **base** compiler at `-O1` (`scripts/sync-goldens.sh /tmp/p190-mfb boolean-branch-threading`
+      → `synced 3 golden file(s)`; the five `.ncodesum` by `/tmp/p190-mfb build -q -ncode -target <t>`
+      + `shasum -a 256`; every printed line checked by hand against the source). NaN operands
+      are not covered: a NaN needs a trapping `0.0 / 0.0`.
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`:
       `boolean_branch_threading_agrees_at_every_level` — `-O0` equals the golden's run
-      output (`golden_run_output`), `-O1`..`-O3` equal `-O0`.
-- [ ] `tests/runtime/rt_codegen_forms/boolean_branches.rs` + its `#[path]` module line and
+      output (`golden_run_output`), `-O1`..`-O3` equal `-O0`. `cargo test --release --test
+      rt_regalloc_levels_agree boolean_branch_threading` → `1 passed; 0 failed`.
+- [x] `tests/runtime/rt_codegen_forms/boolean_branches.rs` + its `#[path]` module line and
       a one-line doc entry in `rt_codegen_forms.rs`: for macos-aarch64, linux-aarch64,
       linux-x86_64, windows-x86_64 and linux-riscv64, in the fixture's `andChain`,
       `keyCheck` and `floatLess` functions: at `-O1` no `cset`, no `rv.slt`/`rv.sltu`,
-      and no `mov_imm` with `type` `Boolean`; at `-O0` each function has them.
+      and no `mov_imm` with `type` `Boolean`; at `-O0` each function has them. `cargo test
+      --release --test rt_codegen_forms boolean_branches` → `1 passed; 0 failed`
+      (`rt_codegen_forms.rs` 999 code lines, `grep -cvE '^\s*(//.*)?$'`).
 - [ ] Classify before regenerating (`.ai/testing-gates.md`): the base gate (Prerequisite
       3) is `0 diff(s)`; `bash scripts/artifact-gate.sh target/release/mfb all` → the
       diffs are the 93 `.ncodesum` files of §2.1 (all five targets), plus any extra one

@@ -1,0 +1,198 @@
+IMPORT collections
+IMPORT io
+IMPORT strings
+
+' plan-190-B: a Boolean that reaches its test through a join — the
+' short-circuit AND/OR value, a builtin's yes/no result, a Float comparison —
+' is threaded at -O1: each path that knows the value jumps where the test
+' sends it (tests/runtime/rt_codegen_forms/boolean_branches.rs pins the
+' shapes of `andChain`, `keyCheck` and `floatLess`; rt_regalloc_levels_agree.rs
+' that every level prints this). Right operands that print a marker show the
+' short-circuit order is unchanged.
+
+FUNC mark(tag AS String, value AS Boolean) AS Boolean
+  io::print("  " & tag)
+  RETURN value
+END FUNC
+
+FUNC andChain(a AS Integer, b AS Integer, c AS Integer) AS Integer
+  IF a < b AND b < c THEN
+    RETURN 1
+  END IF
+  RETURN 2
+END FUNC
+
+FUNC keyCheck(m AS Map OF String TO Integer, k AS String) AS Integer
+  IF collections::hasKey(m, k) THEN
+    RETURN 10
+  END IF
+  RETURN 20
+END FUNC
+
+FUNC floatLess(x AS Float, y AS Float) AS Integer
+  IF x < y THEN
+    RETURN 3
+  END IF
+  RETURN 4
+END FUNC
+
+FUNC floatAtMost(x AS Float, y AS Float) AS Integer
+  IF x <= y THEN
+    RETURN 5
+  END IF
+  RETURN 6
+END FUNC
+
+FUNC floatSame(x AS Float, y AS Float) AS Integer
+  IF x = y THEN
+    RETURN 7
+  END IF
+  RETURN 8
+END FUNC
+
+FUNC floatDiffer(x AS Float, y AS Float) AS Integer
+  IF x <> y THEN
+    RETURN 9
+  END IF
+  RETURN 10
+END FUNC
+
+FUNC orChain(a AS Integer, b AS Integer, c AS Integer) AS String
+  IF a = 1 OR b = 2 OR c = 3 THEN
+    RETURN "any"
+  END IF
+  RETURN "none"
+END FUNC
+
+FUNC mixed(a AS Integer, b AS Integer, c AS Integer) AS String
+  IF (a < b OR b < c) AND NOT (a = c) THEN
+    RETURN "yes"
+  ELSEIF a > b AND b > c THEN
+    RETURN "down"
+  ELSEIF NOT (a < b) OR c >= 10 THEN
+    RETURN "other"
+  END IF
+  RETURN "no"
+END FUNC
+
+FUNC unsignedish(a AS Byte, b AS Byte) AS String
+  IF a < b OR a >= 200b THEN
+    RETURN "lo-or-high"
+  END IF
+  RETURN "mid"
+END FUNC
+
+FUNC marked(a AS Boolean, b AS Boolean) AS String
+  MUT out AS String = ""
+  IF mark("andL", a) AND mark("andR", b) THEN
+    out = out & "A"
+  END IF
+  IF mark("orL", a) OR mark("orR", b) THEN
+    out = out & "O"
+  END IF
+  IF NOT (mark("notL", a) AND mark("notR", b)) THEN
+    out = out & "N"
+  END IF
+  RETURN out
+END FUNC
+
+FUNC whileCount(limit AS Integer, stop AS Integer) AS Integer
+  MUT i AS Integer = 0
+  WHILE i < limit AND i <> stop
+    i = i + 1
+  END WHILE
+  RETURN i
+END FUNC
+
+FUNC untilCount(limit AS Integer, stop AS Integer) AS Integer
+  MUT i AS Integer = 0
+  DO
+    i = i + 1
+  LOOP UNTIL i >= limit OR i = stop
+  RETURN i
+END FUNC
+
+FUNC textChecks(s AS String) AS String
+  MUT out AS String = ""
+  IF strings::startsWith(s, "ab") THEN
+    out = out & "starts "
+  END IF
+  IF strings::contains(s, "z") OR strings::endsWith(s, "c") THEN
+    out = out & "z-or-c "
+  END IF
+  RETURN out & "."
+END FUNC
+
+FUNC setCheck(xs AS List OF Integer, v AS Integer) AS String
+  IF collections::contains(xs, v) AND v > 0 THEN
+    RETURN "has"
+  END IF
+  RETURN "lacks"
+END FUNC
+
+' A Boolean local tested twice (two readers: not threaded) and one tested once.
+FUNC twice(a AS Integer, b AS Integer) AS Integer
+  LET small AS Boolean = a < b AND b < 100
+  MUT r AS Integer = 0
+  IF small THEN
+    r = r + 1
+  END IF
+  IF small THEN
+    r = r + 10
+  END IF
+  RETURN r
+END FUNC
+
+FUNC once(a AS Integer, b AS Integer) AS Integer
+  LET small AS Boolean = a < b OR b < 0
+  IF small THEN
+    RETURN 1
+  END IF
+  RETURN 0
+END FUNC
+
+' An OR whose right operand is a Boolean local: a partial join.
+FUNC orLocal(a AS Integer, flag AS Boolean) AS String
+  IF a = 0 OR flag THEN
+    RETURN "hit"
+  END IF
+  RETURN "miss"
+END FUNC
+
+' Booleans that are returned and stored: not threaded.
+FUNC inOrder(a AS Integer, b AS Integer, c AS Integer) AS Boolean
+  RETURN a <= b AND b <= c
+END FUNC
+
+FUNC main() AS Integer
+  io::print("andChain " & toString(andChain(1, 2, 3)) & toString(andChain(2, 1, 3)) & toString(andChain(1, 3, 2)) & toString(andChain(1, 1, 1)))
+  LET m AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1, "b" := 2 }
+  io::print("keyCheck " & toString(keyCheck(m, "a")) & " " & toString(keyCheck(m, "z")))
+  LET nz AS Float = 0.0 * -1.0
+  io::print("floatLess " & toString(floatLess(1.0, 2.0)) & toString(floatLess(2.0, 1.0)) & toString(floatLess(1.5, 1.5)) & toString(floatLess(nz, 0.0)))
+  io::print("floatAtMost " & toString(floatAtMost(1.0, 2.0)) & toString(floatAtMost(2.0, 1.0)) & toString(floatAtMost(1.5, 1.5)) & toString(floatAtMost(0.0, nz)))
+  io::print("floatSame " & toString(floatSame(1.0, 2.0)) & toString(floatSame(1.5, 1.5)) & toString(floatSame(nz, 0.0)))
+  io::print("floatDiffer " & toString(floatDiffer(1.0, 2.0)) & toString(floatDiffer(1.5, 1.5)) & toString(floatDiffer(nz, 0.0)))
+  io::print("orChain " & orChain(1, 0, 0) & " " & orChain(0, 2, 0) & " " & orChain(0, 0, 3) & " " & orChain(0, 0, 0))
+  io::print("mixed " & mixed(1, 2, 3) & " " & mixed(3, 2, 1) & " " & mixed(2, 2, 2) & " " & mixed(1, 1, 1) & " " & mixed(5, 1, 10) & " " & mixed(1, 2, 1))
+  io::print("unsignedish " & unsignedish(1b, 2b) & " " & unsignedish(250b, 3b) & " " & unsignedish(100b, 50b))
+  io::print("marked TT")
+  io::print("  = " & marked(TRUE, TRUE))
+  io::print("marked TF")
+  io::print("  = " & marked(TRUE, FALSE))
+  io::print("marked FT")
+  io::print("  = " & marked(FALSE, TRUE))
+  io::print("marked FF")
+  io::print("  = " & marked(FALSE, FALSE))
+  io::print("whileCount " & toString(whileCount(5, 99)) & " " & toString(whileCount(5, 3)) & " " & toString(whileCount(0, 3)))
+  io::print("untilCount " & toString(untilCount(5, 99)) & " " & toString(untilCount(5, 3)) & " " & toString(untilCount(0, 3)))
+  io::print("textChecks " & textChecks("abc") & " " & textChecks("xyz") & " " & textChecks("qq"))
+  LET xs AS List OF Integer = [3, -4, 5]
+  io::print("setCheck " & setCheck(xs, 3) & " " & setCheck(xs, -4) & " " & setCheck(xs, 6))
+  io::print("twice " & toString(twice(1, 2)) & " " & toString(twice(2, 1)) & " " & toString(twice(1, 200)))
+  io::print("once " & toString(once(1, 2)) & " " & toString(once(2, -1)) & " " & toString(once(2, 1)))
+  io::print("orLocal " & orLocal(0, FALSE) & " " & orLocal(1, TRUE) & " " & orLocal(1, FALSE))
+  LET flags AS List OF Boolean = [inOrder(1, 2, 3), inOrder(3, 2, 1), inOrder(2, 2, 2)]
+  io::print("inOrder " & toString(collections::get(flags, 0)) & " " & toString(collections::get(flags, 1)) & " " & toString(collections::get(flags, 2)))
+  RETURN 0
+END FUNC

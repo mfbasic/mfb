@@ -49,6 +49,7 @@
 //!
 //! plan-189-A — switch lowering strategies (sparse `MATCH`): `rt_codegen_forms/match_switch.rs`.
 //! plan-189-F — non-adjacent load/store pairs: `rt_codegen_forms/distant_pairs.rs`.
+//! plan-190-B — Boolean materialization elimination: `rt_codegen_forms/boolean_branches.rs`.
 //!
 //! plan-188-D — identical code folding. At `-O1` two functions with identical
 //! finished code are one symbol in the dump on every target, and the program
@@ -61,6 +62,8 @@ use serde_json::Value;
 
 #[path = "rt_codegen_forms/bitfield_inserts.rs"]
 mod bitfield_inserts;
+#[path = "rt_codegen_forms/boolean_branches.rs"]
+mod boolean_branches;
 #[path = "rt_codegen_forms/checked_op_fusion.rs"]
 mod checked_op_fusion;
 #[path = "rt_codegen_forms/cold_exits.rs"]

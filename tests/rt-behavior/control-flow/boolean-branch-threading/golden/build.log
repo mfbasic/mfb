@@ -1,0 +1,52 @@
+$ mfb build -ast -ir tests/rt-behavior/control-flow/boolean-branch-threading
+Wrote AST to tests/rt-behavior/control-flow/boolean-branch-threading/boolean_branch_threading.ast
+Wrote IR to tests/rt-behavior/control-flow/boolean-branch-threading/boolean_branch_threading.ir
+[exit 0]
+$ mfb build tests/rt-behavior/control-flow/boolean-branch-threading
+Wrote executable to tests/rt-behavior/control-flow/boolean-branch-threading/build/boolean_branch_threading.out
+[exit 0]
+$ tests/rt-behavior/control-flow/boolean-branch-threading/build/boolean_branch_threading.out
+andChain 1222
+keyCheck 10 20
+floatLess 3444
+floatAtMost 5655
+floatSame 877
+floatDiffer 91010
+orChain any any any none
+mixed yes down other other yes no
+unsignedish lo-or-high lo-or-high mid
+marked TT
+  andL
+  andR
+  orL
+  notL
+  notR
+  = AO
+marked TF
+  andL
+  andR
+  orL
+  notL
+  notR
+  = ON
+marked FT
+  andL
+  orL
+  orR
+  notL
+  = ON
+marked FF
+  andL
+  orL
+  orR
+  notL
+  = N
+whileCount 5 3 0
+untilCount 5 3 1
+textChecks starts z-or-c . z-or-c . .
+setCheck has lacks lacks
+twice 11 0 0
+once 1 1 0
+orLocal hit hit miss
+inOrder TRUE FALSE TRUE
+[exit 0]
