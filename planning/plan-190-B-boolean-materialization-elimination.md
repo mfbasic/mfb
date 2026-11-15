@@ -452,7 +452,7 @@ Commit: 427f58a291
 Acceptance: `cargo test --release --bin mfb -- boolbranch catalog` → all pass, 0 failed
 (estimate 10 min with the release build, a guess).
 Result: `test result: ok. 26 passed; 0 failed` (18 `boolbranch`, the rest `catalog`).
-Commit: —
+Commit: 536dfcbac4 (row), 3a2b37692a (copy runs and rounds, Correction 5), 69a96c0518 (rustfmt)
 
 ### Phase 3 — fixture, form test, level agreement, goldens (largest blast radius)
 
@@ -482,7 +482,7 @@ Commit: —
       and no `mov_imm` with `type` `Boolean`; at `-O0` each function has them. `cargo test
       --release --test rt_codegen_forms boolean_branches` → `1 passed; 0 failed`
       (`rt_codegen_forms.rs` 999 code lines, `grep -cvE '^\s*(//.*)?$'`).
-- [ ] Classify before regenerating (`.ai/testing-gates.md`): the base gate (Prerequisite
+- [x] Classify before regenerating (`.ai/testing-gates.md`): the base gate (Prerequisite
       3) is `0 diff(s)`; `bash scripts/artifact-gate.sh target/release/mfb all` → the
       diffs are the 93 `.ncodesum` files of §2.1 (all five targets), plus any extra one
       root-caused by objdumping that fixture before going on; a gate-off scratch build
@@ -490,12 +490,20 @@ Commit: —
       changed (fixture, target) an op-count delta between base and new dumps shows only
       `cset`, `mov_imm`, `mov`, `cmp_imm`, `cbz`/`cbnz`, `b`, `label` (riscv64: `rv.slt`,
       `rv.sltu`, `eor`, `eor_imm`, `rv.br`) falling and `b.cc`/`rv.br` rising.
-- [ ] Regenerate only the classified fixtures (`scripts/regen-native-goldens.sh` over
-      their directories) and record the count in Corrections.
-- [ ] Census after: `ncode-census.sh target/release/mfb <target> /tmp/p190b/after-<t>.tsv`
+      Result: base gate `0 diff(s)` (Prerequisite 3); new gate `93 diff(s)`, the predicted
+      fixtures minus `byte-identity/thread` plus the new fixture (Correction 6); gate-off
+      scratch build (`/tmp/p190b-off`, `536dfcbac4` with the call removed) →
+      `artifact-gate [all]: 1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`;
+      op deltas `/tmp/p190b/opdelta.sh` (Correction 7 for the moves outside the list).
+- [x] Regenerate only the classified fixtures (`scripts/regen-native-goldens.sh` over
+      their directories) and record the count in Corrections. `regen-native-goldens.sh
+      target/release/mfb <the 19 dirs>` → 93 `.ncodesum` changed (Correction 8); gate after
+      `2596 golden(s) checked, 0 diff(s)`; `test-accept.sh` → `acceptance tests passed (1864
+      test(s) ran)`.
+- [x] Census after: `ncode-census.sh target/release/mfb <target> /tmp/p190b/after-<t>.tsv`
       for all five targets; `census.py --diff /tmp/p190b/<t>.tsv /tmp/p190b/after-<t>.tsv`;
       record instructions before → after, `op:cset`, `bool_join`,
-      `bool_join_partial_preds` per target in Corrections.
+      `bool_join_partial_preds` per target in Corrections (Correction 8).
 
 Acceptance: `cargo test --release --test rt_regalloc_levels_agree
 boolean_branch_threading` and `cargo test --release --test rt_codegen_forms
@@ -504,34 +512,35 @@ target/release/mfb all` after the regen → `0 diff(s)` (estimate 40 min, a gues
 the only check that sees every golden on every target, and the blast radius is every
 target); census after: `bool_join` 0 on every target (the residue, if any, is listed in
 Corrections with its reason).
-Commit: —
+Commit: 9d696ded09 (fixture and tests), 04ad2f33c5 (golden re-baseline)
 
 ### Phase 4 — docs
 
-- [ ] `src/docs/spec/architecture/06_native.md`: a section "### MIR Boolean branch
+- [x] `src/docs/spec/architecture/06_native.md`: a section "### MIR Boolean branch
       threading" before "### MIR flag reuse": where the row runs (pre-selection, after
       promotion and frame merging, after the `--mir` capture), the test-block and
       predecessor rules of §4.1, the rewrite of §4.2–4.4, riscv64's `rv.br` on the
       operands, and that UCE/layout/merge remove what it strands; citations
       `[[src/optimizer/opt2/boolbranch.rs:thread]]`. The `Register Allocation` paragraph's
       "Before selection, after stack slot promotion" sentence names the row.
-- [ ] `.ai/codegen-invariants.md`: "A Boolean join is threaded before selection; the row
+- [x] `.ai/codegen-invariants.md`: "A Boolean join is threaded before selection; the row
       keys on the test block's exact shape (plan-190-B)": `D` must be labels +
       `cmp_imm t, #0` + `b.eq|b.ne`, `t` single-reader, the arm's `cset`/`mov_imm` the last
       write followed only by copies; a lowering that adds an instruction to the test block
       or a second read of the result turns it off silently (correct, slower), like the
       compare-and-branch fusion.
-- [ ] `planning/optimizations.md`: the row → `| Y   | Y   | Boolean materialization
+- [x] `planning/optimizations.md`: the row → `| Y   | Y   | Boolean materialization
       elimination | 1 | Opt2 / codegen | … **LANDED (plan-190-B) …** |` with the census
       numbers; the count sentence re-counted (`awk -F'|' '/^\| [YN~]/ {gsub(/^ +| +$/,"",$3);
       if($3=="Y") y++; else if($3=="~") p++; else if($3=="D") d++; tot++} END {print y, p,
       d, tot}' planning/optimizations.md` → today `100 6 5 195`, after `101 6 5 195` plus
       whatever sibling plan-190 letters landed first) and the "re-counted" clause.
+      Measured on this branch: `101 6 5 195`.
 
 Acceptance: `cargo test --release --bin mfb -- spec catalog` → pass;
 `target/release/mfb spec architecture native | grep -c '\[\['` → 0;
 `COLUMNS=400 target/release/mfb man optimizations | grep -c "Boolean materialization elimination"` → 1
-(estimate 10 min, a guess).
+(estimate 10 min, a guess). Result: `80 passed; 0 failed`; `0`; `1`.
 Commit: —
 
 ## Validation Plan
@@ -645,6 +654,54 @@ Commit: —
    `b.lt bool_fall_44 … bool_fall_44: <RETURN FALSE epilogue>`. Correct code; a code-size
    cost the net fall dwarfs. Teaching the shared-exit row to fold a labeled tail is
    that row's scope, not this one's.
+
+8. **Golden moves and census, measured.** Moves: 93 `.ncodesum` (`git show --stat
+   04ad2f33c5`). Census after (`ncode-census.sh /tmp/p190b/final-mfb <target>`, the
+   final compiler; before = `census.py` over the planning dumps `/tmp/p190b/<t>`):
+
+   | Target | instructions | `op:cset` | `bool_join` | `bool_join_partial_preds` |
+   |---|---|---|---|---|
+   | macos-aarch64 | 20,644,443 → 20,575,072 | 5,341 → 1,128 | 9,425 → 0 | 2,879 → 388 |
+   | linux-aarch64 | 20,617,204 → 20,547,833 | 5,317 → 1,104 | 9,425 → 0 | 2,879 → 388 |
+   | linux-x86_64 | 21,676,673 → 21,602,423 | 5,317 → 1,104 | 9,303 → 0 | 2,855 → 364 |
+   | windows-x86_64 | 22,056,204 → 21,982,597 | 5,317 → 1,104 | 9,276 → 0 | 2,853 → 362 |
+   | linux-riscv64 | 6,925,290 → 6,906,725 | (`rv.slt` 942 → 250, `rv.sltu` 1,073 → 620) | 2,437 → 0 | 1,628 → 190 |
+
+   Builds: 57/57 on the Apple and Linux AArch64/x86-64 targets, 56 on windows-x86_64
+   (`link-const-pins`), 45 on riscv64 (12 app-mode refused), as §2.1. The macos-aarch64
+   partial residue (`/tmp/p190b/partial-res.py`): 260 an Integer count-or-zero join in the
+   case-mapping lowering (`unicode_mapping_lookup_done_N`: not a Boolean; its other arm's
+   value comes from a load), 120 constant arms ending in a conditional branch
+   (`canvas_geo_clip_shape_done_N`, declined by §4.1), 4 the ABI-register tests of
+   Correction 6, 4 brogue arms whose join keeps an un-threadable predecessor.
+9. **Validation results.** `boolean-branch-threading` `-O1` `-v` build: `Boolean
+   materialization elimination: 39` (Phase-2 row; absent at `-O0`). Runtime:
+   `linux-runtime-proof.sh` 2226 linux-aarch64 glibc (all fixtures) → `973 passed, 4
+   failed, 1 not run`, the same 5 verdicts with the base compiler on that box
+   (`FILTER=libsnd`, `FILTER=func_net_ping`: no libsndfile — 7-703-0007 — and no
+   unprivileged ICMP — 7-707-0003); 2227 linux-x86_64 musl `FILTER=control-flow` 46/46,
+   `FILTER=operators` 6/6, `FILTER=collections` 102/102; 2232 linux-riscv64
+   `FILTER=boolean-branch` 1/1, `FILTER=control-flow` 46/46 (these used the Phase-2
+   compiler `/tmp/p190b/new-mfb`; Correction 5's change is covered by the Windows run,
+   the level-agreement and form tests, artifact-gate and test-accept). Windows
+   (192.168.1.206, `/tmp/p190b/winab.sh` + `winrun.sh`, final compiler): 978 runnable
+   fixtures built `--target windows-x86_64` at `-O1` by base and new; 29 (the native
+   `LINK` fixtures) build with neither; the other 949 run with output and exit code
+   identical base vs new (969 files byte-identical, 9 differing only in the per-side root
+   directory and raw thread pointers). The runner's first pass captured no exit codes
+   (PowerShell `Start-Process` without touching `.Handle`); the second did.
+   Benchmark (`benchmark/language/mfb`, base `/tmp/p190-mfb` vs final, six interleaved
+   rounds of `--run 10`, row minimums, `/tmp/p190b/abcmp.py`): geomean new/base
+   **0.9937** over 448 rows. Rows >10 % slower in all three of a set: `recurse fib`,
+   `list (Dynamic) find`, `list (State-Dynamic) find`, `thread sum` (timed functions
+   byte-identical base vs new: placement), `float nbody_rec`, `math log10` (second set
+   only), and `encoding base64`, whose only changed code is `base64Value` (132 → 114
+   instructions, strictly fewer on every path); an isolated base64 program built by each
+   compiler times the same (base 58.2 / 57.6 / 57.8 ms, new 59.7 / 56.2 / 56.6 ms), so
+   that row is placement too (host load averages 41–75 during the runs).
+10. **`bash scripts/test-fast.sh` failed its fmt step on a file this plan did not touch**
+   (`tests/runtime/rt_global_init_order_fold.rs`, unformatted at `20cc72878e`); formatted in
+   `8a9d977290`.
 
 ## Summary
 

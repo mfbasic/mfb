@@ -210,6 +210,46 @@ The code generator also adds:
 
 `mfb build --ncode` writes `<project>.ncode`.
 
+### MIR Boolean branch threading
+
+At `-O1` and above, the row "Boolean materialization elimination" threads a
+Boolean that meets its test through a join — the short-circuit `AND`/`OR`
+value, a builtin's yes/no result, a Float comparison diamond. It runs in
+`run_register_allocation` on the pre-selection stream, which every target
+shares: after stack slot promotion and frame object merging (so the Boolean's
+slot round trip is a register copy), after the `--mir` capture (so that dump is
+the lowering's own output), and before `lower_to_mir`. The *test* is
+`cmp_imm t, #0` then `b.eq|b.ne X` at the end of a run of blocks that fall into
+one another holding nothing else but labels and `mov` copies into `t` (a
+temporary's promoted slot, a nested join's value), where `t` and every copy's
+source are integer virtual registers read by that one instruction alone in the
+function and `X` is not one of the run's labels. Each block of the run is an
+entry, with the register the value is in there. A predecessor of an entry that
+reaches it by its own exit `b` or by falling into it is rewritten when its last
+write of that register is `mov_imm 0|1|false|true` followed only by that exit —
+the `mov_imm` goes and the predecessor ends in a `b` to where the test sends that
+value — or a `cset v, cc` right after its own `cmp`/`cmp_imm`, reaching the
+register through `mov` copies each read once and followed only by them and the
+exit: the `cset` becomes `b.cc X` in place (`cc` inverted for a `b.eq` test), the
+copies go, and the predecessor ends in a `b` to the instruction after the test's
+branch (a fresh `bool_fall_N` label when it has none). The compare stays where it
+was, adjacent to its branch, so `lower_to_mir` fuses the pair; on riscv64 it
+selects to `rv.br` on the comparison's own operands. Every other predecessor
+keeps entering; an entry is threaded only when each of them writes the entry's
+register in its own block, and no run is threaded when one of its labels is named
+by anything but a branch. Destinations are resolved through constant arms that,
+rewritten, hold only their exit, and through blocks that only jump, so an
+`OR`/`AND` chain leaves no `label; b` trampoline. The row repeats until nothing
+is threaded: threading an outer join can leave an inner one's `cmp_imm t, #0;
+cset v, eq|ne` (a `NOT`) as a new test (every round removes a `mov_imm` or a
+`cset`, so it ends). Every instruction of every predecessor but the Boolean's
+write and copies still executes, so the evaluation order of the condition is
+unchanged; the stranded test blocks and the branches to the next instruction are
+deleted by the Level-1 unreachable-code, fall-through inversion and block merging
+rows after selection.
+[[src/optimizer/opt2/boolbranch.rs:thread]]
+[[src/codegen/engine/regalloc/builder_registers.rs:run_register_allocation]]
+
 ### MIR flag reuse
 
 Two Level-2 rows of the MIR seam delete a compare whose answer the condition
@@ -280,7 +320,8 @@ sentinel `%vN`; `allocate_fp_register` mints a floating-point virtual register
 register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
 names).[[src/codegen/engine/regalloc/mod.rs:allocate]] Before selection, after
-stack slot promotion, `-O2` merges frame objects with disjoint live ranges onto
+stack slot promotion and before the Boolean branch threading row (see MIR
+Boolean branch threading above), `-O2` merges frame objects with disjoint live ranges onto
 shared slots and compacts the locals (row "Stack allocation merging / frame
 compaction"; the contract is in `./mfb spec memory native-calling-convention`),
 so the spill area and everything `finalize_frame` places start from the
