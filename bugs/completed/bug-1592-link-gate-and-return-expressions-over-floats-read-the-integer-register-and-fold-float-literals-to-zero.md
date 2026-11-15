@@ -5,13 +5,13 @@
 > Fix: the doc's own alternative: a float slot (CFloat/CDouble return or OUT) or a float literal inside a gate/RETURN expression is a located build diagnostic from `ir/verify/link.rs`; the bare `RETURN r` float path (finiteness gate) and integer gates stay as they are. Do NOT implement float comparison; and remove the silent `unwrap_or(0)` fold so no literal can reach it unvalidated.
 > Deletes: the `unwrap_or(0)` fallback.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (error gates that never fire / fire at random; wrong Boolean results)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/native/native-link-float-gate-rt — the asm repro below; must print `TRUE`, `FALSE`, `FALSE`, `FALSE`, then `2.00`
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/syntax/native/native-link-expr-float-invalid (a CDouble ABI return in a computed RETURN and in ERROR_ON, a CFloat return in SUCCESS_ON, an OUT CDouble, an input CDouble, the literal `0.5`: each NATIVE_LINK_EXPR_FLOAT; `CONST a = 0.5` NATIVE_CONST_UNKNOWN_SLOT; a `2.5` BIND IN literal NATIVE_BIND_IN_INVALID; the bare `RETURN r` of a CDouble stays valid)
 Found by: bug hunt 2026-11-11 (d5)
 
 The LINK expression language (`SUCCESS_ON`, `ERROR_ON`, computed `RETURN`) is
@@ -159,3 +159,42 @@ dedicated float path; integer gates (`SUCCESS_ON status = 0`) are correct.
   print `C dbl 0` and the wrapper return `0.00` (`CONST a = 3` correctly gives `6.00`).
   Fixed here (a float literal either keeps its value or is rejected).
 - `link_expr.rs:emit_link_expr` — float compare support, or a verifier rejection.
+
+## Fix
+
+Took the doc's own alternative (the Cause note's ruling): a float operand is a build
+error; no float comparison was implemented.
+
+- Float SLOTS (`ir/verify/link.rs:check_link_function`, at the ABI line): a name in
+  `SUCCESS_ON`/`ERROR_ON`, in a computed `RETURN`, or in `RETURN … LENGTH` whose ctype
+  is `CFloat`/`CDouble` — the ABI return, an `OUT` slot or an input slot — is
+  `NATIVE_LINK_EXPR_FLOAT` (new, 2-203-0155). A bare `RETURN` of the ABI return or an
+  `OUT` slot is the marshaled passthrough and is not checked; integer gates unchanged.
+- Float LITERALS: `lower_link.rs:link_const_bits` now returns `Option<i64>` (the
+  `unwrap_or(0)` is deleted). Placement differs from the Cause note's "from
+  ir/verify/link.rs" for this half, by `.ai/compiler.md`'s checking topology: lowering
+  keeps only integer immediates, so a literal's spelling is evidence lowering erases,
+  which is the shape pass's (the same reason `CONST` foldability already lives there).
+  `ir/shape/declarations.rs:walk_link` reports a non-integer literal in any LINK
+  expression (`NATIVE_LINK_EXPR_FLOAT`); `ir/shape/mod.rs:link_const_foldable` asks
+  `link_const_bits` too, so `CONST a = 0.5` is the existing `NATIVE_CONST_UNKNOWN_SLOT`;
+  a `BIND IN` literal lowers to "neither param nor literal", which verify already
+  rejects (`NATIVE_BIND_IN_INVALID`). `lower_link_expr` keeps a total arm for the
+  rejected literal (`unwrap_or_default`, beside its existing operator tail), reached
+  only on a build the shape diagnostic has already failed.
+- A decoded `.mfp` cannot carry a float literal (IR holds `i64` only); the slot rule
+  runs in `ir::verify`, so it covers packages.
+
+Runs:
+
+- RED: the pre-fix compiler (tree at 25be459d17 + nothing) built the fixture clean,
+  exit 0. GREEN: 8 located diagnostics, `ok` (bare `RETURN r` of a CDouble) clean.
+- Diagnostic sets of the 79 ABI fixtures and 124 importer fixtures against their goldens
+  (`/tmp/bs46b/diagprobe2.sh`): no diff.
+
+Goldens expected to move: none existing; the new fixture's golden is created here.
+No emitted code moves: the only lowering change is for literals that now fail the build.
+
+`bash scripts/test-fast.sh --accept 'native-link-expr-float-invalid'`
+(`CARGO_TARGET_DIR=/tmp/bs46-b-target`) -> fmt/check/build/skips/tests/release-mfb/accept ok:
+`test-fast: ok`.

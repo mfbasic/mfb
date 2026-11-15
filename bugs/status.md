@@ -392,7 +392,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1567   | HIGH     | a lambda capturing a map `FOR EACH` entry (`MapEntry`) stores the per-iteration stack-slot address; calling it after the loop segfaults |
-| [ ]  | 1592   | HIGH     | Float operands in LINK `SUCCESS_ON`/`ERROR_ON`/`RETURN` are silently wrong: a `CDouble` return is read from `x0` not `d0`, every float literal folds to 0 (also `CONST a = 0.5` pins), and `OUT CDouble` slots compare as integer bits |
 | [ ]  | 1599   | HIGH     | direct calls to `alias::func(...)` (LINK functions) are not checked by `ir::shape`: too few args pass register garbage, extras are dropped, a `String` goes in as an Integer, an Integer literal reaches a `CDouble` as raw bits, named args bind by position |
 | [ ]  | 1961   | HIGH     | a lambda nested inside a `collections::forEach` action captures an outer `MUT` by value with no `TYPE_LAMBDA_CAPTURE_UNSUPPORTED`: an escaping one keeps a frozen copy, and a nested forEach action loses every write (`m` stays 5, expected 28) |
 | [ ]  | 1510   | MED      | a lambda that captures a MUT inside a WHEN guard or a CASE value is accepted instead of `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` (`ir/verify/mod.rs:op_carries_closure`'s Match arm looks only at the scrutinee) |

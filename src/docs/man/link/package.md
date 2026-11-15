@@ -144,6 +144,11 @@ SUCCESS_ON status = 100 OR status = 101
 
 When the gate says the call failed, the wrapper fails with
 `ErrNativeBindingCallFailed` and ordinary MFBASIC error propagation applies.
+Gates and computed `RETURN` expressions work on whole numbers: they cannot read a
+`CFloat` or `CDouble` slot or use a literal such as `0.5`
+(`NATIVE_LINK_EXPR_FLOAT`). Return a floating-point result with a plain
+`RETURN r` and test it in ordinary MFBASIC code. `CONST` and `BIND IN` values are
+whole numbers too.
 `CONST` pins provide fixed ABI slot values without exposing them as wrapper
 parameters.
 
@@ -326,6 +331,7 @@ wrap native handles in `RESOURCE` types instead.
 | `2-203-0127` | `NATIVE_STRUCT_FIELD_MISMATCH` | a `CSTRUCT` and the record it maps to differ by field name, type, or coverage |
 | `2-203-0128` | `NATIVE_BIND_IN_INVALID` | a `BIND IN` block names an unknown slot or field, or binds a value it cannot marshal |
 | `2-203-0154` | `NATIVE_ABI_TYPE_MISMATCH` | a wrapper parameter or result type is not the type its ABI type pairs with |
+| `2-203-0155` | `NATIVE_LINK_EXPR_FLOAT` | a gate, computed `RETURN` or `LENGTH` reads a `CFloat`/`CDouble` slot or uses a non-integer literal |
 | `2-203-0132` | `NATIVE_BUFFER_INVALID` | a `CBuffer` slot is not an `OUT` slot with exactly one `BUFFER` clause, named by `RETURN`, on a wrapper returning `List OF Byte` |
 | `2-203-0130` | `NATIVE_BIND_STATE_INVALID` | a `BIND STATE` does not name the native function's stateful resource return and an `OUT` `CSTRUCT` slot whose record is the resource's `STATE` type |
 | `2-203-0114` | `NATIVE_LIBRARY_MISSING` | a `LINK "name"` has no `libraries` entry in project.json |

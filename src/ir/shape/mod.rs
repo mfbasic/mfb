@@ -658,7 +658,9 @@ fn read_only_record(type_: &ParameterType) -> bool {
 fn link_const_foldable(expression: &crate::ast::Expression, cstructs: &[&str]) -> bool {
     use crate::ast::Expression;
     match expression {
-        Expression::Number(_) | Expression::Boolean(_) => true,
+        // bug-1592: an integer literal only; `0.5` used to fold to `0`.
+        Expression::Number(text) => crate::ir::link_const_bits(text).is_some(),
+        Expression::Boolean(_) => true,
         Expression::Identifier(name) => name == "NOTHING",
         Expression::Unary {
             operator, operand, ..
@@ -672,6 +674,24 @@ fn link_const_foldable(expression: &crate::ast::Expression, cstructs: &[&str]) -
             UnaryOp::Not => false,
         },
         _ => false,
+    }
+}
+
+/// The first literal in a `LINK` expression that denotes no integer (`0.5`,
+/// `1.0`), as written. The expression language is integer-only and lowering
+/// keeps only integer immediates (`lower_link::link_const_bits`), so this is
+/// the last place the spelling survives (bug-1592).
+fn link_expr_non_integer_literal(expression: &crate::ast::Expression) -> Option<&str> {
+    use crate::ast::Expression;
+    match expression {
+        Expression::Number(text) => crate::ir::link_const_bits(text)
+            .is_none()
+            .then_some(text.as_str()),
+        Expression::Unary { operand, .. } => link_expr_non_integer_literal(operand),
+        Expression::Binary { left, right, .. } => {
+            link_expr_non_integer_literal(left).or_else(|| link_expr_non_integer_literal(right))
+        }
+        _ => None,
     }
 }
 

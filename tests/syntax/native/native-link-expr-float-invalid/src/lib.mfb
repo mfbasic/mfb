@@ -1,0 +1,75 @@
+' bug-1592: a LINK expression compares and computes integers. A CDouble/CFloat
+' slot holds IEEE bits (a double ABI return is not even in the integer return
+' register) and a non-integer literal used to fold to 0, so each gate below
+' tested garbage. Every one is a build error; the bare `RETURN r` passthrough of
+' a produced float (`ok`) is not an expression and stays valid.
+TYPE Halves
+  d AS Float
+END TYPE
+
+LINK "n" AS n
+  CSTRUCT CHalves AS Halves
+    d CDouble
+  END CSTRUCT
+
+  FUNC gtReturn() AS Boolean
+    SYMBOL "two"
+    ABI () AS r CDouble
+    RETURN r > 1
+  END FUNC
+
+  FUNC gateReturn() AS Float
+    SYMBOL "two"
+    ABI () AS r CDouble
+    ERROR_ON r < 0
+    RETURN r
+  END FUNC
+
+  FUNC gateFloat() AS Float
+    SYMBOL "twof"
+    ABI () AS r CFloat
+    SUCCESS_ON r = 2
+    RETURN r
+  END FUNC
+
+  FUNC gtOut() AS Boolean
+    SYMBOL "outdbl"
+    ABI (o OUT CDouble) AS st CInt32
+    RETURN o > 100
+  END FUNC
+
+  FUNC gtInput(x AS Float) AS Integer
+    SYMBOL "dbl_status"
+    ABI (x CDouble) AS st CInt32
+    SUCCESS_ON x > 0
+    RETURN st
+  END FUNC
+
+  FUNC half(a AS Integer) AS Boolean
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r = 0.5
+  END FUNC
+
+  FUNC pin() AS Float
+    SYMBOL "dbl"
+    ABI (a CDouble) AS r CDouble
+    CONST a = 0.5
+    RETURN r
+  END FUNC
+
+  FUNC bind() AS Integer
+    SYMBOL "pair_in"
+    ABI (p IN CHalves) AS r CInt32
+    BIND IN p
+      d = 2.5
+    END BIND
+    RETURN r
+  END FUNC
+
+  FUNC ok() AS Float
+    SYMBOL "two"
+    ABI () AS r CDouble
+    RETURN r
+  END FUNC
+END LINK

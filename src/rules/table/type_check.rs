@@ -979,6 +979,12 @@ pub(super) const RULES: &[Rule] = &[
         message: "a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with",
     },
     Rule {
+        code: "2-203-0155",
+        name: "NATIVE_LINK_EXPR_FLOAT",
+        severity: Severity::Error,
+        message: "a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only",
+    },
+    Rule {
         code: "2-203-0132",
         name: "NATIVE_BUFFER_INVALID",
         severity: Severity::Error,

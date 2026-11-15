@@ -1,0 +1,50 @@
+$ mfb build -ast -ir tests/syntax/native/native-link-expr-float-invalid
+  48 |   FUNC half(a AS Integer) AS Boolean
+  49 |     SYMBOL "i32id"
+  50 |     ABI (a CInt32) AS r CInt32
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:50 error[2-203-0155 NATIVE_LINK_EXPR_FLOAT]: a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only
+               Native function `half` expression uses the literal `0.5`; a LINK expression compares and computes integers only, so a non-integer literal has no meaning there.
+  55 |     SYMBOL "dbl"
+  56 |     ABI (a CDouble) AS r CDouble
+  57 |     CONST a = 0.5
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:57 error[2-203-0098 NATIVE_CONST_UNKNOWN_SLOT]: a CONST pin names an unknown ABI slot
+               Native function `pin` CONST pin `a` is not a constant the compiler can fold: it must be an integer or boolean literal, NOTHING, or SIZEOF <CStruct>.
+  15 |   FUNC gtReturn() AS Boolean
+  16 |     SYMBOL "two"
+  17 |     ABI () AS r CDouble
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:17 error[2-203-0155 NATIVE_LINK_EXPR_FLOAT]: a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only
+               Native function `gtReturn` expression reads `r`, a `CDouble` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.
+  21 |   FUNC gateReturn() AS Float
+  22 |     SYMBOL "two"
+  23 |     ABI () AS r CDouble
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:23 error[2-203-0155 NATIVE_LINK_EXPR_FLOAT]: a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only
+               Native function `gateReturn` expression reads `r`, a `CDouble` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.
+  28 |   FUNC gateFloat() AS Float
+  29 |     SYMBOL "twof"
+  30 |     ABI () AS r CFloat
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:30 error[2-203-0155 NATIVE_LINK_EXPR_FLOAT]: a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only
+               Native function `gateFloat` expression reads `r`, a `CFloat` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.
+  35 |   FUNC gtOut() AS Boolean
+  36 |     SYMBOL "outdbl"
+  37 |     ABI (o OUT CDouble) AS st CInt32
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:37 error[2-203-0155 NATIVE_LINK_EXPR_FLOAT]: a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only
+               Native function `gtOut` expression reads `o`, a `CDouble` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.
+  41 |   FUNC gtInput(x AS Float) AS Integer
+  42 |     SYMBOL "dbl_status"
+  43 |     ABI (x CDouble) AS st CInt32
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:43 error[2-203-0155 NATIVE_LINK_EXPR_FLOAT]: a LINK SUCCESS_ON/ERROR_ON/RETURN, BUFFER SIZE or LENGTH expression reads a floating-point slot or a non-integer literal; the expression language is integer-only
+               Native function `gtInput` expression reads `x`, a `CDouble` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.
+  63 |     ABI (p IN CHalves) AS r CInt32
+  64 |     BIND IN p
+  65 |       d = 2.5
+     | ^
+tests/syntax/native/native-link-expr-float-invalid/src/lib.mfb:65 error[2-203-0128 NATIVE_BIND_IN_INVALID]: a BIND IN block names an unknown slot or field, or binds a value it cannot marshal
+               Native function `bind` BIND IN sets `d` from a value that is neither a wrapper parameter nor an integer literal.
+[exit 1]

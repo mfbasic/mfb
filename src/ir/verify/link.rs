@@ -345,6 +345,70 @@ impl TypeEnv {
             }
         }
 
+        // bug-1592: the expression language is integer-only — `IrLinkExpr` has
+        // `Int`/`Var`, `Compare` is an integer compare, and a name reads its
+        // slot's integer word. A `CDouble`/`CFloat` slot holds IEEE bits (the ABI
+        // return's double is not even in the status word: it arrives in the FP
+        // return register), so naming one in a gate, a computed `RETURN` or a
+        // `LENGTH` compares and computes on garbage. A bare `RETURN <slot>` of a
+        // produced value is not an expression: it is the marshaled passthrough,
+        // with its own finiteness gate. (The literal form is the shape pass's.)
+        {
+            let produced = |name: &str| {
+                name == function.abi_return_name
+                    || function
+                        .abi_slots
+                        .iter()
+                        .any(|slot| slot.name == name && slot.direction.writes_back())
+            };
+            let computed_result = match &function.result {
+                Some(crate::ir::IrLinkExpr::Var(name)) if produced(name) => None,
+                other => other.as_ref(),
+            };
+            let mut names = Vec::new();
+            for expr in [
+                function.success_on.as_ref(),
+                computed_result,
+                function.result_length.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                crate::ir::link_expr_var_names(expr, &mut names);
+            }
+            let mut reported: Vec<&str> = Vec::new();
+            for name in names {
+                let ctype = if name == function.abi_return_name {
+                    Some(&function.abi_return_ctype)
+                } else {
+                    function
+                        .abi_slots
+                        .iter()
+                        .find(|slot| slot.name == name)
+                        .map(|slot| &slot.ctype)
+                };
+                let Some(ctype) = ctype.and_then(|c| c.c_abi()) else {
+                    continue;
+                };
+                if matches!(
+                    ctype,
+                    crate::types::CAbiType::Float | crate::types::CAbiType::Double
+                ) && !reported.contains(&name)
+                {
+                    reported.push(name);
+                    self.locate(file, spans.abi_line);
+                    self.emit(
+                        "NATIVE_LINK_EXPR_FLOAT",
+                        format!(
+                            "Native function `{}` expression reads `{name}`, a `{}` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.",
+                            function.name,
+                            ctype.name()
+                        ),
+                    );
+                }
+            }
+        }
+
         // plan-50-H: the result is whatever `RETURN <expr>` names. A producer
         // (`AS RES X`) and any non-Nothing wrapper must surface exactly one
         // result; a `Nothing` wrapper surfaces none.
