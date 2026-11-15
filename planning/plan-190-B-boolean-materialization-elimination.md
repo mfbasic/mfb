@@ -411,11 +411,15 @@ arm `b else`.
 
 Lands alone: a measuring instrument only.
 
-- [ ] `tools/ncode-census/census.py`: metrics `bool_join` (full joins) and
+- [x] `tools/ncode-census/census.py`: metrics `bool_join` (full joins) and
       `bool_join_partial_preds` (threadable predecessors of partial joins), ported from
       `/tmp/p190b/boolmat.py`'s join classifier (block liveness, const/set/other
       predecessors as §2.1 defines), counted over compiled functions
       (`_mfb_fn_*`/`_mfb_ifn_*`) only; `tools/ncode-census/README.md` metric rows.
+      Check run: `python3 -I tools/ncode-census/census.py $(find /tmp/p190b/ma/projects
+      -name '*.ncode' | sort) > /tmp/p190b/ma.phase1.tsv; awk …` → `bool_join 9425`,
+      `bool_join_partial_preds 2879` (= `compiled:join`, `compiled:join_partial_threadable_preds`
+      of `/tmp/p190b/ma.boolmat2.txt`).
 
 Acceptance: the metric reproduces §2.1 on macos-aarch64.
   Check: `python3 -I tools/ncode-census/census.py $(find /tmp/p190b/ma/projects -name '*.ncode' | sort) | awk -F'\t' '$1=="*" && ($3=="bool_join"||$3=="bool_join_partial_preds")'`

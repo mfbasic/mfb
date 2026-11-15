@@ -297,6 +297,223 @@ def set_then_branch(instructions, counts):
                 counts["set_then_branch_dead"] += 1
 
 
+# plan-190-B: Boolean joins on the final stream — a block that starts (after its
+# label) with a zero test of R that branches, R dead after the test, whose
+# predecessors' last write of R is a 0/1 constant or a 0/1 set. Ported from the
+# plan's planning probe so the metric reproduces its §2.1 numbers exactly; the
+# register liveness is a whole-function dataflow over physical names.
+JOIN_NONREG = {"target", "name", "type", "value", "imm", "cc", "cond", "reason",
+               "symbol", "kind", "shift", "lsb", "width", "addressing", "offset",
+               "bit", "index", "scaled", "case", "cmp"}
+JOIN_DEFS = {"dst", "dst2", "carry_out"}
+JOIN_READS_DST = {"bfi", "bfxil", "fmla_v", "fmls_v", "bit_v", "bsl_v"}
+JOIN_COND_BRANCHES = BRANCH_OPS | {"cbz", "cbnz", "tbz", "tbnz", "rv.br"}
+JOIN_ARGS = {
+    "aarch64": [f"x{i}" for i in range(8)],
+    "x86_64": ["rdi", "rsi", "rdx", "rcx", "r8", "r9", "rax"],
+    "riscv64": [f"a{i}" for i in range(8)],
+}
+JOIN_FLAG_WRITERS = {"cmp", "cmp_imm", "adds", "subs", "adds_imm", "subs_imm", "fcmp_d",
+                     "fcmp_zero_d", "add_carry", "sub_borrow", "bl", "blr", "svc"}
+
+
+def join_is_reg(value):
+    return isinstance(value, str) and value != "" and not (
+        value in ("true", "false") or value.lstrip("-").isdigit())
+
+
+def join_uses_defs(ins, arch):
+    op = ins["op"]
+    if op in ("bl", "blr", "call", "call_indirect"):
+        uses = set(JOIN_ARGS.get(arch, []))
+        if ins.get("register"):
+            uses.add(ins["register"])
+        return uses, {"*call*"}
+    if op == "ret":
+        return set(JOIN_ARGS.get(arch, [])), set()
+    uses, defs = set(), set()
+    for key, value in ins.items():
+        if key == "op" or key in JOIN_NONREG or not join_is_reg(value):
+            continue
+        if key in JOIN_DEFS:
+            defs.add(value)
+            if op in JOIN_READS_DST:
+                uses.add(value)
+        else:
+            uses.add(value)
+    return uses, defs
+
+
+def join_is_branch(op):
+    return op in JOIN_COND_BRANCHES or op.startswith("x86.j")
+
+
+def join_blocks(ins):
+    starts = {0}
+    for k, i in enumerate(ins):
+        if i["op"] == "label":
+            starts.add(k)
+        if join_is_branch(i["op"]) or i["op"] in ("b", "ret", "branch_self", "br_table"):
+            starts.add(k + 1)
+    starts = sorted(s for s in starts if s < len(ins))
+    blocks = [(s, starts[n + 1] if n + 1 < len(starts) else len(ins))
+              for n, s in enumerate(starts)]
+    label_block = {ins[s]["name"]: n for n, (s, _) in enumerate(blocks) if ins[s]["op"] == "label"}
+    return blocks, label_block
+
+
+def join_successors(ins, blocks, label_block, n):
+    last = ins[blocks[n][1] - 1]
+    op = last["op"]
+    succ, exits, targets = [], False, []
+    if op == "br_table":
+        # The dump's JSON object keeps one `case`; the edge set is unknown.
+        targets, exits = [last.get("case")], True
+    elif join_is_branch(op) or op == "b":
+        targets = [last.get("target")]
+    for target in targets:
+        if target in label_block:
+            succ.append(label_block[target])
+        else:
+            exits = True
+    if op not in ("b", "ret", "branch_self", "br_table") and n + 1 < len(blocks):
+        succ.append(n + 1)
+    return succ, exits
+
+
+def join_caller_saved(reg, arch):
+    if arch == "aarch64":
+        return reg.startswith("x") and reg[1:].isdigit() and int(reg[1:]) <= 17
+    if arch == "x86_64":
+        return reg in {"rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"}
+    return len(reg) > 1 and reg[0] in "at" and reg[1:].isdigit()
+
+
+class JoinLiveness:
+    def __init__(self, ins, arch):
+        self.ins, self.arch = ins, arch
+        self.blocks, self.label_block = join_blocks(ins)
+        self.succ, self.exits, gen, kill = [], [], [], []
+        for n, (s, e) in enumerate(self.blocks):
+            succ, exits = join_successors(ins, self.blocks, self.label_block, n)
+            self.succ.append(succ)
+            self.exits.append(exits)
+            g, kl = set(), set()
+            for i in ins[s:e]:
+                u, d = join_uses_defs(i, arch)
+                g |= u - kl
+                kl |= d
+            gen.append(g)
+            kill.append(kl)
+        self.block_of = [0] * len(ins)
+        for n, (s, e) in enumerate(self.blocks):
+            for k in range(s, e):
+                self.block_of[k] = n
+        self.live_in = [set() for _ in self.blocks]
+        changed = True
+        while changed:
+            changed = False
+            for n in reversed(range(len(self.blocks))):
+                out = set()
+                for m in self.succ[n]:
+                    out |= self.live_in[m]
+                if self.exits[n]:
+                    out.add("*all*")
+                new = gen[n] | (out - kill[n])
+                if new != self.live_in[n]:
+                    self.live_in[n] = new
+                    changed = True
+
+    def live_after(self, k, reg):
+        """Whether `reg` is read on some path after instruction k before a write."""
+        n = self.block_of[k]
+        for i in self.ins[k + 1:self.blocks[n][1]]:
+            u, d = join_uses_defs(i, self.arch)
+            if reg in u or "*all*" in u:
+                return True
+            if reg in d or ("*call*" in d and join_caller_saved(reg, self.arch)):
+                return False
+        if self.exits[n]:
+            return True
+        return any(reg in self.live_in[m] or "*all*" in self.live_in[m] for m in self.succ[n])
+
+
+def join_set_at(ins, k, arch):
+    """The register a 0/1 set ending at k writes (`cset`; riscv64 `slt`/`sltu`
+    [+ `xori R, R, 1`], `xor; sltu R, zero, R`), or None."""
+    i = ins[k]
+    if i["op"] == "cset":
+        return i.get("dst")
+    if arch != "riscv64":
+        return None
+    d = i.get("dst")
+    if (i["op"] == "eor_imm" and i.get("imm") == "1" and i.get("src") == d and k > 0
+            and ins[k - 1]["op"] in ("rv.slt", "rv.sltu") and ins[k - 1].get("dst") == d):
+        return join_set_at(ins, k - 1, arch)
+    if i["op"] in ("rv.slt", "rv.sltu"):
+        if (k + 1 < len(ins) and ins[k + 1]["op"] == "eor_imm" and ins[k + 1].get("dst") == d
+                and ins[k + 1].get("src") == d):
+            return None
+        return d
+    return None
+
+
+def bool_joins(instructions, arch, counts):
+    """`bool_join` / `bool_join_partial_preds` (plan-190-B §2.1) over one function."""
+    ins = instructions
+    if not any(i["op"] in ("cbz", "cbnz", "cmp_imm", "rv.br") for i in ins):
+        return
+    live = JoinLiveness(ins, arch)
+    preds = [[] for _ in live.blocks]
+    for n, succ in enumerate(live.succ):
+        for m in succ:
+            preds[m].append(n)
+    for n, (s, e) in enumerate(live.blocks):
+        k = s + 1
+        if ins[s]["op"] != "label" or k >= len(ins) or not preds[n]:
+            continue
+        i = ins[k]
+        cand = None
+        if i["op"] in ("cbz", "cbnz"):
+            cand = i.get("register")
+        elif (i["op"] == "cmp_imm" and i.get("rhs") == "0" and k + 1 < len(ins)
+              and ins[k + 1]["op"] in ("b.eq", "b.ne")):
+            cand = i.get("lhs")
+        elif i["op"] == "rv.br" and i.get("cond") in ("eq", "ne") and i.get("rhs") == "zero":
+            cand = i.get("lhs")
+        if cand is None:
+            continue
+        kinds = []
+        for p in preds[n]:
+            ps, pe = live.blocks[p]
+            kind = "other"
+            for q in range(pe - 1, ps - 1, -1):
+                _, d = join_uses_defs(ins[q], arch)
+                if cand not in d:
+                    continue
+                if ins[q]["op"] == "mov_imm" and ins[q].get("value") in ("0", "1", "true", "false"):
+                    kind = "const"
+                elif join_set_at(ins, q, arch):
+                    kind = "set"
+                elif (ins[q]["op"] == "mov" and q > ps and join_set_at(ins, q - 1, arch)
+                      == ins[q].get("src")):
+                    kind = "set"
+                if kind == "set" and any(x["op"] not in ("mov", "b", "label")
+                                         for x in ins[q + 1:pe]):
+                    kind = "set_dirty"
+                if kind in ("const", "set") and join_is_branch(ins[pe - 1]["op"]):
+                    kind = "condpred"
+                break
+            kinds.append(kind)
+        good = [x for x in kinds if x in ("const", "set")]
+        if good and len(good) < len(kinds):
+            counts["bool_join_partial_preds"] += len(good)
+        if len(good) == len(kinds):
+            test_end = k + 1 if i["op"] == "cmp_imm" else k
+            if not live.live_after(test_end, cand):
+                counts["bool_join"] += 1
+
+
 # plan-171-E: the if-conversion row's shapes as they survive allocation. A
 # compare-fed branch (the `cbz`/`tbz` family included: the final-stream row
 # forms them from `cmp_imm #0` + `b.cc`, after if-conversion has run) whose arms
@@ -702,9 +919,10 @@ def layout_shapes(instructions, counts):
         k = end
 
 
-def census_function(instructions, arch=None):
+def census_function(instructions, arch=None, symbol=""):
     """Pattern counts for one function's instruction stream (`arch` from the
-    dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
+    dump selects the logical-immediate rule and the AArch64 `mov_imm` counts;
+    the Boolean-join metrics count compiled MFBASIC functions, by `symbol`)."""
     counts = Counter()
     counts["instructions"] = len(instructions)
     ops = [i.get("op") for i in instructions]
@@ -843,6 +1061,8 @@ def census_function(instructions, arch=None):
         elif m0["op"] == "mov":
             counts["move_diamond"] += 1
     set_then_branch(instructions, counts)
+    if symbol.startswith("_mfb_fn_") or symbol.startswith("_mfb_ifn_"):
+        bool_joins(instructions, arch, counts)
     layout_shapes(instructions, counts)
     select_shapes(instructions, counts)
     if arch == "aarch64":
@@ -896,7 +1116,8 @@ def census(paths, labels):
             plan = json.load(handle)
         arch = plan.get("arch")
         for function in plan.get("functions", []):
-            project += census_function(function.get("instructions", []), arch)
+            project += census_function(function.get("instructions", []), arch,
+                                       function.get("symbol") or function.get("name") or "")
             project += frame_counts(function)
             project["functions"] += 1
         total += project
@@ -927,7 +1148,7 @@ def top(metric, limit, paths):
     for path in paths:
         arch, functions = load_with_arch(path)
         for name, instructions in functions:
-            value = census_function(instructions, arch)[metric]
+            value = census_function(instructions, arch, name or "")[metric]
             if value:
                 scored.append((value, path, name))
     scored.sort(key=lambda row: (-row[0], row[1], row[2]))
