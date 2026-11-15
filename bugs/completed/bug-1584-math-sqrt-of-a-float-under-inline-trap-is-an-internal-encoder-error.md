@@ -5,13 +5,13 @@
 > Fix: deliver the value through the class-aware helper (a Float d-register goes out with the float-to-integer-register move, as `load_numeric_as_double`/`store_value_at` do), once, at the site(s) that take a `ValueResult` into the integer result registers. Every math member that returns an FP-register `ValueResult` gets one test under an inline `TRAP` (doc goal).
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (valid program rejected; internal error with no location reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-math-sqrt-float-rt — `LET y = math::sqrt(x) TRAP ... RECOVER 0.0 END TRAP` with `x` = 4.0 (prints 2) and -1.0 (handler runs, `ErrFloatDomain`)
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/runtime/rt_inline_trap_float_observation.rs:math_sqrt_of_a_float_under_an_inline_trap_builds_and_traps (`math::sqrt` of `4.0` and `-1.0` as the trapped root, inside `toString(...)` and as `... + 1.0`, at `-O0`..`-O3`; then build-only for linux-aarch64, linux-x86_64, linux-riscv64, windows-x86_64)
 Found by: bug hunt 2026-11-11 (E)
 
 `LET y = math::sqrt(x) TRAP ... END TRAP`, with `x` any `Float` (a binding or a literal), aborts the
@@ -87,3 +87,38 @@ through a float-aware path, which is why it is immune.
 
 - Regression test: the repro at `x = 4.0` and `x = -1.0`, built for each cross target (build-only off-host).
 - Doc sync: none expected.
+
+## Fix
+
+Measured cause: the Cause note holds. The trapped NIR is `bind $trap_res0 = callResult
+math.sqrt(x)`; codegen reaches `inline_calls.rs:lower_inline_builtin_raw`, whose success
+fall-through moved `success.location` (a `%fN` FP vreg from `lower_math_sqrt`'s plan-39 B2
+path) into `RESULT_VALUE_REGISTER` with an integer `mov`.
+
+One delivery rule, one place: `CodeBuilder::move_ok_value_to_result_register`
+(`inline_calls.rs`) moves a `d`-native `Float` across with `fmov x, d` and every other value
+with a GP `mov` (`float_is_dnative`, the test `store_value_at` uses). Every site that takes a
+lowered `ValueResult` into the integer result register calls it: `lower_checked_value`
+(which had its own open-coded copy of the rule, now deleted), `lower_inline_conversion_raw_with`,
+`lower_inline_builtin_raw`, `lower_inline_infallible_raw`, and an ABI helper body's result
+(`helper_lowering.rs:lower_abi_function_helper`). `lower_call.rs`'s `RESULT_VALUE_REGISTER`
+uses store the callee's ABI result registers, not a lowered `ValueResult`; the builtin
+wrapper at `helper_lowering.rs:75` returns only `Boolean`; the return path already
+materializes through `materialize_value`.
+
+Which math members return an FP-register `ValueResult` (measured at HEAD,
+`/tmp/bs46-a-head-mfb build` of `LET y = math::<m>(...) TRAP(e) RECOVER 0.0 END TRAP` for every
+`Float`-returning member): only `sqrt` failed; `abs acos asin atan atan2 clamp cos exp log log10
+max min pow sin tan` built and ran; `ceil`/`floor`/`round` return `Integer` and `rand` has no
+`Float` overload. So the regression test covers `sqrt`, in the three positions the doc names.
+
+RED (HEAD via `MFB_TEST_EXE`): the test fails with `instruction 'mov' field 'src' names the
+floating-point register 'd0'`. GREEN with the fix: 1 passed (the four cross-target builds
+included).
+
+Spec: `mfb spec memory fallible-call-abi` states that a `Float` success travels in `x1` as its
+bit pattern whatever register class produced it.
+
+Goldens expected to move: none. For a GP-native value the helper emits the same `mov`; a
+`d`-native value reached only the inline-`TRAP` `Checked` path (whose `fmov` is unchanged) or
+failed the build.

@@ -315,7 +315,7 @@ pub(crate) fn lower_abi_function_helper(
     // can't express through the auto-epilogue). A body that returns a real value
     // gets the convenient epilogue: move it into the result register, tag OK, return.
     if result.location.render() != "void" {
-        builder.emit(abi::move_register(RESULT_VALUE_REGISTER, &result.location));
+        builder.move_ok_value_to_result_register(&result);
         builder.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
