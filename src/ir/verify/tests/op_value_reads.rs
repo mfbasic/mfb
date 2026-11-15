@@ -67,6 +67,7 @@ fn samples() -> Vec<(IrOp, Vec<(u32, &'static str)>)> {
                 type_: int.clone(),
                 value: Some(read("bind")),
                 explicit_type: false,
+                resource: false,
                 loc: at(1),
             },
             vec![(1, "bind")],
