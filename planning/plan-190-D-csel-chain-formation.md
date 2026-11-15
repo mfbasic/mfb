@@ -523,37 +523,43 @@ Pins the row end to end on the real code generators.
 Acceptance: real ladders become chains at `-O2`/`-O3` on AArch64 and x86-64 only, and every level prints the same.
   Check: `cargo test --release --test rt_codegen_forms select_chains` → 2 passed; `cargo test --release --test rt_regalloc_levels_agree select_chains` → 1 passed; `bash scripts/test-accept.sh target/release/mfb /tmp/p190d/accept-fixture select-chains` → passed (est. 12 min with the release build).
   Result (2026-11-14): `rt_codegen_forms select_chains` → `2 passed; 0 failed`; `rt_regalloc_levels_agree select_chains` → `1 passed; 0 failed`; `test-accept.sh … select-chains` → `acceptance tests passed (1 test(s) ran)`.
-Commit: —
+Commit: `82bcf1e5c3` (fix after the census: `9961ea52ac`, Correction 6)
 
 ### Phase 3 — measurement and documentation
 
-- [ ] `tools/ncode-census/census.py`: metrics `select_ladder` and
+- [x] `tools/ncode-census/census.py`: metrics `select_ladder` and
       `select_ladder:<N>` (the `/tmp/p190d/ladders.py` shape: one-move ladders of
       N ≥ 3 on the final stream, every function) and a row in
       `tools/ncode-census/README.md`'s metric table.
-- [ ] Census after, `-O2`, both targets:
+- [x] Census after, `-O2`, both targets:
       `tools/ncode-census/ncode-census.sh target/release/mfb <t> /tmp/p190d/<t>-new.tsv -O2`
       and the base `/tmp/p190-mfb` with the new `census.py` (re-run `census.py` over
       the `KEEP` dumps), `census.py --diff`; record instructions, `op:csel`,
       `op:cset`, `select_ladder`, `ldr_u64`/`str_u64` (x86-64 spill traffic,
       plan-171-E Correction 7) in Corrections. Expected direction: `select_ladder`
       in compiled functions falls from 493/407 toward 0, instructions fall.
-- [ ] `examples/ai_chat` `mfb build -O2 -v` on both targets: the row's fire line.
-- [ ] `planning/optimizations.md`: the row's Imp `Y` with a landing note (file,
+      Done (Corrections 6–7 hold the numbers): `select_ladder_compiled` 493 → 0 /
+      407 → 0; the new `census.py` over the base `KEEP` dumps reproduces §2
+      exactly (689 `{3: 439, 4: 250}` / 532 `{3: 282, 4: 250}`).
+- [x] `examples/ai_chat` `mfb build -O2 -v` on both targets: the row's fire line.
+      `Multi-way select / CSEL-chain formation: 4` (macos-aarch64), `: 8`
+      (linux-x86_64; every MIR row counts double there — Correction 8).
+- [x] `planning/optimizations.md`: the row's Imp `Y` with a landing note (file,
       level, shapes, refusals, measured numbers, commands); the count sentence
       re-counted with the file's own `awk` (`100 6 5 195` → `101 6 5 195`), with this
       plan named in the re-count history.
-- [ ] `src/docs/spec/architecture/17_mir-instruction-set.md`: after the
+- [x] `src/docs/spec/architecture/17_mir-instruction-set.md`: after the
       if-conversion paragraph, the chain row — from `-O2`, ladders of 3–4 one-move
       ways, bottom-up selects, several selects reading one compare, the riscv64
       exclusion — citing `[[src/optimizer/opt2/selchain.rs:convert]]`.
-- [ ] `.ai/codegen-invariants.md`, section "`cset`/`csel` exist only fused with
+- [x] `.ai/codegen-invariants.md`, section "`cset`/`csel` exist only fused with
       their compare": one sentence that from `-O2` `opt2::selchain` emits several
       selects reading one compare, with `mov_imm`s between, so a pass that moves a
       `cmp` must check for every reader after it, not only the next one.
 
 Acceptance: the docs render and cite real symbols.
   Check: `cargo test --bin mfb spec` → pass; `target/release/mfb man optimizations | grep -c 'Multi-way select'` → 1; `target/release/mfb spec architecture mir-instruction-set | grep -c '\[\['` → 0 (est. 5 min).
+  Result (2026-11-14): `cargo test -j 4 --bin mfb spec` → `73 passed; 0 failed`; `man optimizations | grep -c 'Multi-way select'` → 1; `spec architecture mir-instruction-set | grep -c '\[\['` → 0 (release build of `9961ea52ac`); the optimizations count re-run → `101 6 5 195`.
 Commit: —
 
 ## Validation Plan
@@ -643,6 +649,32 @@ Commit: —
    `THEN`s plus one arm, also two ways). The ladder census never counted these
    (its arms must be `mov`s before a `b J`), which is why §2 did not predict
    them.
+7. *Census after (§2's prediction vs measured).* `-O2`, 57 projects, 0 build
+   failures each (`ncode-census.sh /tmp/p190d/mfb-new <t> … -O2`, release build
+   of `9961ea52ac`; `census.py --diff /tmp/p190d/<t>-base.tsv /tmp/p190d/<t>-new.tsv`):
+
+   | | macos-aarch64 | linux-x86_64 |
+   |---|---|---|
+   | instructions | 18,647,981 → 18,644,544 (−3,437, −0.018 %) | 20,020,498 → 20,016,763 (−3,735, −0.019 %) |
+   | `op:csel` | 183 → 1,528 (+1,345) | 199 → 1,544 (+1,345) |
+   | `op:cset` | 5,341 → 5,341 | 5,317 → 5,317 |
+   | conditional branches | `b.ge` −751, `b.ne` −581, `b.le` −5, `tbz` −5, `cbz`/`cbnz` −3 | `b.ge` −756, `b.ne` −583, `b.le` −5, `b.eq` −1 |
+   | `op:b` | −1,334 | −1,334 |
+   | `select_ladder` / `_compiled` | 689 → 191 / 493 → 0 | 532 → 120 / 407 → 0 |
+   | `ldr_u64` / `str_u64` | 0 / −96 | −247 / −267 |
+
+   The instruction saving is 2.8× §2's −1,222 / −1,052 prediction: the census
+   shape does not see `MATCH` chains (taken-edge arms) or ladders whose arms the
+   allocator coalesced into a `b`, which the row converts too (+1,345 selects
+   against +1,231 / +1,059 predicted, and the `b` hops go with them). x86-64
+   spill traffic falls rather than rising (plan-171-E Correction 7 did not
+   recur). The 191 / 120 ladders left are all in `_mfb_rt_*` helpers, which
+   never pass `optimize_mir` (§2).
+8. *`-v` counts on x86-64 are doubled for every MIR row,* not this one alone:
+   `examples/ai_chat` at `-O2 -v` prints DCE (MIR) 29,847 on macos-aarch64 and
+   59,684 on linux-x86_64, copy propagation 29,493 / 58,986, and this row 4 / 8.
+   The x86-64 build runs each compiled function's MIR seam twice; that predates
+   this plan, and the per-function result is the same.
 
 ## Summary
 

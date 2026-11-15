@@ -162,6 +162,24 @@ integer condition read from a `cmp`/`cmp_imm` directly before it.
 [[src/optimizer/opt2/ifconv.rs:convert]]
 [[src/arch/riscv64/backend.rs:has_conditional_select]]
 
+From `-O2`, the "Multi-way select / CSEL-chain formation" row (plan-190-D) runs
+just before it on the same stream and takes a ladder of three or four ways — an
+`IF … ELSEIF` chain, an `IF` nested in a `THEN`/`ELSE`, a small `MATCH` — whose
+every way is such a one-move arm into one register, or keeps that register's
+value. A rung is optional `mov_imm` setups (each defined once and read only by
+its compare), a `cmp`/`cmp_imm` and an integer flag branch, or a bare branch
+reading the previous rung's compare, which flag reuse leaves. The row replaces
+the whole ladder, from rung 1's first setup to the join's labels, with a chain
+emitted bottom-up one compare group at a time: the group's setups, a fresh vreg
+per constant its selects read, the compare, then a `csel` per rung of the group,
+each taking the next rung's result as one input (a `cset` for an innermost 0/1
+pair). So **several selects can read one compare**, with no other instruction
+between them; only rung 1's select writes the destination, after every compare
+has read it. Every label inside the replaced range must be named only from
+inside it, and the flags must be dead at the join. A longer ladder converts its
+last four ways; riscv64 keeps every ladder's branches.
+[[src/optimizer/opt2/selchain.rs:convert]]
+
 ### expand ops (structural)
 
 | MIR mnemonic | Meaning |

@@ -702,6 +702,93 @@ def layout_shapes(instructions, counts):
         k = end
 
 
+# plan-190-D: the tests a value ladder's rung may end in on the final stream.
+LADDER_TESTS = (BRANCH_OPS - {"b.vc", "b.vs", "b.mi", "b.pl"}) | {
+    "cbz", "cbnz", "tbz", "tbnz",
+    "x86.jae", "x86.jb", "x86.ja", "x86.jbe", "x86.je", "x86.jne",
+}
+
+
+def ladder_labels(instructions, i):
+    names = []
+    while i < len(instructions) and instructions[i]["op"] == "label":
+        names.append(instructions[i].get("name"))
+        i += 1
+    return names, i
+
+
+def ladder_rung(instructions, i):
+    """The branch index of a rung starting at `i` (`[mov_imm…] [cmp|cmp_imm]
+    test`) and whether it owns a compare, or None."""
+    j = i
+    while j < len(instructions) and instructions[j]["op"] == "mov_imm":
+        j += 1
+    compare = j < len(instructions) and instructions[j]["op"] in ("cmp", "cmp_imm")
+    if compare:
+        j += 1
+    if j < len(instructions) and instructions[j]["op"] in LADDER_TESTS:
+        return j, compare or instructions[j]["op"] in ("cbz", "cbnz", "tbz", "tbnz")
+    return None
+
+
+def ladder_at(instructions, i):
+    """The ways and last index of a one-move value ladder whose first rung
+    starts at `i`, or None (README: `select_ladder`)."""
+    n = len(instructions)
+    arm = lambda ins: ins["op"] in ("mov", "mov_imm") and ins.get("dst") is not None
+    rungs, join, dst, k = 0, None, None, i
+    while True:
+        rung = ladder_rung(instructions, k)
+        if rung is None or (rungs == 0 and not rung[1]):
+            return None
+        b = rung[0]
+        target, nxt = instructions[b].get("target"), b + 1
+        if nxt >= n:
+            return None
+        here = instructions[nxt]
+        if arm(here) and nxt + 2 < n and instructions[nxt + 1]["op"] == "b":
+            names, after = ladder_labels(instructions, nxt + 2)
+            j = instructions[nxt + 1].get("target")
+            if target not in names or (join is not None and j != join) \
+                    or (dst is not None and here.get("dst") != dst):
+                return None
+            join, dst, k = j, here.get("dst"), after
+        elif (arm(here) and nxt + 1 < n and instructions[nxt + 1]["op"] == "label"
+              and target in ladder_labels(instructions, nxt + 1)[0]
+              and (join is None or target == join)
+              and (dst is None or here.get("dst") == dst)):
+            return rungs + 2, nxt  # no ELSE: the last rung keeps the old value
+        elif here["op"] == "label":
+            names, after = ladder_labels(instructions, nxt)
+            if target in names or (join is not None and target != join):
+                return None
+            join, k = target, after  # an empty arm (coalesced or inverted)
+        else:
+            return None
+        rungs += 1
+        if k < n and arm(instructions[k]) and k + 1 < n \
+                and instructions[k + 1]["op"] == "label" \
+                and join in ladder_labels(instructions, k + 1)[0] \
+                and (dst is None or instructions[k].get("dst") == dst):
+            return rungs + 1, k
+        if k < n and instructions[k]["op"] == "label" and join in ladder_labels(instructions, k)[0]:
+            return rungs + 1, k  # the ELSE arm coalesced away
+
+
+def select_ladders(instructions, counts):
+    """plan-190-D: one-move value ladders of three or more ways left on the
+    final stream (what `opt2::selchain` turns into select chains)."""
+    i = 0
+    while i < len(instructions):
+        ladder = ladder_at(instructions, i)
+        if ladder is not None and ladder[0] >= 3:
+            counts["select_ladder"] += 1
+            counts[f"select_ladder:{ladder[0]}"] += 1
+            i = ladder[1] + 1
+            continue
+        i += 1
+
+
 def census_function(instructions, arch=None):
     """Pattern counts for one function's instruction stream (`arch` from the
     dump selects the logical-immediate rule and the AArch64 `mov_imm` counts)."""
@@ -845,6 +932,7 @@ def census_function(instructions, arch=None):
     set_then_branch(instructions, counts)
     layout_shapes(instructions, counts)
     select_shapes(instructions, counts)
+    select_ladders(instructions, counts)
     if arch == "aarch64":
         combine_candidates(instructions, counts)
         bitfield_insert_shapes(instructions, counts)
@@ -885,6 +973,10 @@ def frame_counts(function):
     counts["frame_bytes"] = size
     if symbol.startswith("_mfb_fn_") or symbol.startswith("_mfb_ifn_"):
         counts["frame_bytes_compiled"] = size
+        # plan-190-D: the ladders the MIR seam sees (helpers never pass it).
+        ladders = Counter()
+        select_ladders(function.get("instructions", []), ladders)
+        counts["select_ladder_compiled"] = ladders["select_ladder"]
     return counts
 
 
