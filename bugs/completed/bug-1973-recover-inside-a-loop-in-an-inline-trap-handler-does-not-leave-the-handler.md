@@ -5,13 +5,13 @@
 > Fix: handle a loop whose body can terminate the way IF/MATCH are handled, in `treeify_handler`: the RECOVER in the loop leaves the loop and the handler through the loop-exit mechanism the IR already has (an exit plus a "recovered" guard on the continuation), not by a handler-specific jump. Find the existing early-exit op first (EXIT FOR/WHILE lowering) and reuse it; do not add a second mechanism. `block_can_terminate`/`statement_terminates` must agree with it.
 > Deletes: nothing; RECOVER outside a handler stays `TYPE_RECOVER_OUTSIDE_INLINE_TRAP`.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (silent wrong result)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/control-flow/recover-inside-handler-loop-rt (the program below; golden: the Expected column)
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/runtime/rt_inline_trap_expression_boundary.rs:recover_inside_a_handler_loop_leaves_the_loop_and_the_handler (the program below plus the `DO` form, a loop nested in a loop with the `RECOVER` under an `IF`, a zero-iteration loop and a discarded trapped statement, at `-O0`..`-O3`)
 
 Found by: bug hunt 2026-11-11 (g4)
 
@@ -112,3 +112,39 @@ demands the trailing `RECOVER`, which then wins.
   `RECOVER 50` prints `50` (expected `1`; `/tmp/bughunt/gfuzz/n/rc3.mfb`).
 - Without the trailing `RECOVER`, the handler is rejected with
   `TYPE_INLINE_TRAP_FALLS_THROUGH` (`rc4.mfb`) — so the user is forced into the overwriting form.
+
+## Fix
+
+Measured cause: the Cause note holds (HEAD prints the Observed column; see RED below).
+
+`src/ir/lower/inline_trap.rs`: the handler is normalized by `normalize_handler` (the old
+`treeify_handler` entry), which threads a `HandlerExit` through `treeify_handler` /
+`distribute_continuation` / `treeify_statement`. The exit mechanism is the IR's existing
+loop exit: a `RECOVER` inside a handler loop becomes `RECOVER v` + `$trap_recoveredN = TRUE`
++ `EXIT <innermost loop's kind>` (an `HirStatement::Exit` with no target, lowered by the
+ordinary `IrOp::ExitLoop` path, exactly what a source `EXIT FOR`/`EXIT WHILE`/`EXIT DO`
+lowers to). The statements after a loop that can recover are wrapped in
+`IF $trap_recoveredN THEN <leave> ELSE <rest>`, where `<leave>` is an exit of the enclosing
+handler loop (or nothing at the handler's own level, whose end is the post-trap
+continuation); so a nested loop passes the exit outward, and the continuation is kept once,
+never cloned (bug-401). The flag is a `MUT $trap_recoveredN AS Boolean = FALSE` bound ahead of
+the handler, and only when some handler loop can `RECOVER` (`block_recovers_in_loop`), so
+every other handler lowers exactly as before.
+
+Agreement: `loop_can_recover` is the loop form of `statement_can_terminate` (a loop can
+terminate a handler path iff its body can), and `statement_terminates` still answers false for
+every loop, which is what the shape rule (`ir/shape/statements.rs:walk_handler`,
+`TYPE_INLINE_TRAP_FALLS_THROUGH`) also assumes: a loop never ends a path by itself, so the
+trailing `RECOVER` is still required, and it is the value only on the path that did not recover
+in the loop (the zero-iteration row of the test prints `5`).
+
+RED (HEAD via `MFB_TEST_EXE`): the test fails with HEAD's output `iter 1, iter 2, after loop,
+9, w 1, w 2, w 3, 99, 0, 50, ...`. GREEN with the fix: 1 passed (`-O0`..`-O3`).
+
+Spec: `mfb spec language error-model` §8.6 rule 12; man: `mfb man errors` (the inline-TRAP
+paragraph).
+
+Goldens expected to move: none. A heuristic scan of every `.mfb` in the tree for a `RECOVER`
+inside a loop inside an inline handler (`/tmp/bs46a/scan1973.py`, validated on the regression
+program: 7 of 7 found) reports 0 hits, and a handler with no recovering loop allocates no flag
+and lowers byte-identically.

@@ -377,7 +377,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1973   | HIGH     | `RECOVER v` inside a FOR/FOR EACH/WHILE/DO loop in an inline TRAP handler does not leave the handler: the loop keeps running and the handler's trailing RECOVER overwrites the value (silent wrong result at -O0 and -O1) |
 | [ ]  | 1517   | MED      | an inline TRAP handler that reads `e` only in a CASE value has its binding removed as unused, and the build fails unlocated with "NIR local reference 'e' does not resolve" (`ir/lower/inline_trap.rs:ops_read_local` skips patterns) |
 | [ ]  | 1721   | MED      | every `general` predicate (`isPositive`/`isNegative`/`isZero`/`isEven`/`isOdd`/`isEmpty`/`isNotEmpty`/`isNumeric`) under an inline `TRAP` is an unlocated internal error "native runtime call 'X' has no return type" (`lower_call_result_value` lacks `lower_call`'s predicate dispatch) |
 | [ ]  | 1722   | MED      | a `vector::*` record constructor as an inline-`TRAP` value panics the compiler ("`%%vecnative:N` is not a register operand"): `lower_checked_value` uses `move_register` instead of `vector_value_as_block` first |
