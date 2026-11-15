@@ -131,3 +131,15 @@ This was one wrong assumption: "never written" does not mean "always holds its
 initializer", because the initializer runs partway through a sequence the
 program can observe. The fix limits the rewrite to code that can only run after
 that sequence has finished.
+
+## Later: bug-1560 made the zero read a diagnostic
+
+The language question this bug left open was answered by bug-1560: a top-level
+initializer that reads a later binding, directly or through a function it runs,
+is `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE`, so the `0 1 5` program no longer
+builds at any level. `tests/runtime/rt_global_init_order_fold.rs` now pins the
+dial contract in the two shapes left: that program is rejected at `-O0` through
+`-O3` with the same diagnostics, and the same program with `B` declared first
+prints `-O0`'s `10 6 5` at every level. The optimizer-side guard
+(`optimizer::opt1::globals::tests::reads_that_can_run_during_initialization_are_kept`)
+is unchanged.
