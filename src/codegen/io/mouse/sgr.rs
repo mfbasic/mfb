@@ -143,7 +143,8 @@ fn emit_literal(
 pub(crate) struct SgrReport {
     /// The SGR button/motion/modifier code — the `b` field. The caller composes
     /// it from the native event: low two bits the button, bit 5 motion, bits 2/3/4
-    /// shift/alt/ctrl, or 64/65 for the wheel.
+    /// shift/alt/ctrl, or 64/65 for the wheel — with the modifier bits ORed in too,
+    /// which the decoder clears before its wheel test (bug-1908).
     pub(crate) button_code: Operand,
     /// The **one-based** horizontal coordinate: a column in cells, or an x in
     /// pixels.

@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) tests/canvas/rt_canvas_hit.rs (or a `term::` sibling in tests/runtime/rt_native_term_runtime.rs) — inject `ESC[<68;141;131M`, `ESC[<80;141;131M`, `ESC[<73;141;131M` with `MFB_MOUSE_INJECT`; expect `ScrollUp`/`ScrollUp`/`ScrollDown`, `button` None, with shift / ctrl / alt set respectively
+Status: Fixed (bs50-agent-b, bug-staging-50)
+Regression Test: tests/runtime/rt_native_term_runtime.rs `native_term_mouse_decodes_a_wheel_turn_under_every_modifier` (all 8 Shift/Alt/Ctrl combinations x up/down, each also with the motion bit set: 32 reports through `MFB_MOUSE_INJECT`)
 
 Found by: bug hunt 2026-11-11 (d4)
 
@@ -141,3 +141,32 @@ is read" — right, but the test must be on `b` with the modifier bits (4|8|16) 
   `src/target/linux_gtk/mouse.rs` — encode wheel + modifiers correctly; unaffected.
 - `src/codegen/io/mouse/sgr.rs` (the documented encoding: "shift/alt/ctrl, or 64/65 for the
   wheel") — check its comment is not read as "a wheel code is exactly 64/65".
+
+## Fix (bs50-agent-b, bug-staging-50)
+
+`src/codegen/io/mouse/decode.rs:emit_parse_and_enqueue`: the wheel compare now reads
+`b - (b & SGR_NOT_BUTTON_BITS)`, `SGR_NOT_BUTTON_BITS = Shift 4 | Alt 8 | Ctrl 16 |
+motion 32`, instead of the raw `b`. The modifiers are still extracted from the raw `b`
+just above, so they reach `shift`/`alt`/`ctrl` unchanged; the button path below still
+reads the raw `b`'s low pair and motion bit, so button, drag and motion decoding and
+bug-971's rejection are untouched. One decoder serves both packages.
+
+Measured:
+
+- RED at the pre-fix build: `cargo test --release --test rt_native_term_runtime --
+  native_term_mouse_decodes_a_wheel_turn_under_every_modifier` failed "a wheel turn
+  decoded as a button"; GREEN after, together with the existing
+  `native_term_mouse_decodes_every_kind_and_modifier`.
+- `canvas::pollMouse`: the doc's injection (`64`, `68`, `80`, `73` at 141;131) on a
+  headless `--app --debug` build prints `ScrollUp None` (no mods), `ScrollUp None
+  s=TRUE`, `ScrollUp None c=TRUE`, `ScrollDown None a=TRUE` (probe in /tmp).
+- Spec: `mfb spec app term-backend`, "The mouse decoder and the read path", gains the
+  `b` bit layout and the masked wheel test.
+
+### Goldens expected to move
+
+Any golden of the emitted code of a program that polls the mouse (the decoder is
+emitted only for those): three more instructions (`mov`, `and`, `sub`) before the
+wheel compare, and the compare reads the new register. No IR golden (the decoder is
+codegen, not package source). No `artifact-gate` byte-identity fixture: none uses the
+mouse (`grep -rln enableMouse tests/byte-identity` finds nothing).

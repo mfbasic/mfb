@@ -218,6 +218,49 @@ fn native_term_mouse_decodes_every_kind_and_modifier() {
 }
 
 #[test]
+fn native_term_mouse_decodes_a_wheel_turn_under_every_modifier() {
+    // bug-1908: SGR carries the modifiers (Shift 4, Alt 8, Ctrl 16) and the motion bit
+    // (32) in the same code as the wheel flag (64), so a Ctrl+wheel is 80. The decoder
+    // compared the raw code with 64/65 and reported it as a Left press. Every
+    // combination of the three modifiers, both directions, and the motion bit set.
+    let project = temp_project("native_term_mouse_wheel_mods", &mouse_decoder_source(0));
+    let executable = build_project(&project);
+
+    let mut feed = String::new();
+    let mut expected = Vec::new();
+    for mods in 0..8u32 {
+        let (shift, alt, ctrl) = (mods & 1 != 0, mods & 2 != 0, mods & 4 != 0);
+        let bits = u32::from(shift) * 4 + u32::from(alt) * 8 + u32::from(ctrl) * 16;
+        let flags = format!(
+            "{}{}{}",
+            if shift { "TRUE" } else { "FALSE" },
+            if ctrl { "TRUE" } else { "FALSE" },
+            if alt { "TRUE" } else { "FALSE" },
+        );
+        // Each event at its own cell, so a line names the code it came from.
+        for (down, kind) in [(0u32, "ScrollUp"), (1, "ScrollDown")] {
+            let column = mods * 2 + down + 1;
+            feed.push_str(&format!("\x1b[<{};{column};1M", 64 + down + bits));
+            expected.push(format!("EVENT {kind} None 0,{} {flags}", column - 1));
+            // The same turn with the motion bit set: still the wheel.
+            feed.push_str(&format!("\x1b[<{};{column};2M", 96 + down + bits));
+            expected.push(format!("EVENT {kind} None 1,{} {flags}", column - 1));
+        }
+    }
+    let out = run_with_env(&executable, &[("MFB_MOUSE_INJECT", feed.as_str())]);
+    assert!(
+        !out.contains("EVENT Down") && !out.contains("EVENT Drag"),
+        "a wheel turn decoded as a button:\n{out}"
+    );
+    for line in &expected {
+        assert!(
+            out.contains(line.as_str()),
+            "missing {line:?} in mouse decode output:\n{out}"
+        );
+    }
+}
+
+#[test]
 fn native_term_mouse_leaves_other_input_untouched() {
     // The negative property, and the one that matters most: the decoder sits on
     // the path EVERY keystroke takes, so a byte that is not part of a recognised

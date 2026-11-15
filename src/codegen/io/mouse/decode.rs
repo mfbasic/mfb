@@ -71,6 +71,9 @@ const SGR_ALT_BIT: u64 = 8;
 const SGR_CTRL_BIT: u64 = 16;
 const SGR_WHEEL_UP: u64 = 64;
 const SGR_WHEEL_DOWN: u64 = 65;
+/// The bits of `b` that are not part of the button or wheel identity: the three
+/// modifiers and motion. Cleared before the wheel compare (bug-1908).
+const SGR_NOT_BUTTON_BITS: u64 = SGR_SHIFT_BIT | SGR_ALT_BIT | SGR_CTRL_BIT | SGR_MOTION_BIT;
 /// The low-two-bits value meaning "no button" — what a bare motion report carries.
 const SGR_BUTTON_NONE: u64 = 3;
 
@@ -517,8 +520,25 @@ fn emit_parse_and_enqueue(
     // otherwise name a button, so the wheel is tested BEFORE the button is read.
     // Then bit 5 (motion) separates Move from Drag by whether a button is held;
     // only if it is clear does the terminator decide Down vs Up.
+    //
+    // bug-1908: the wheel test reads the code with the modifier and motion bits
+    // cleared (`b - (b & SGR_NOT_BUTTON_BITS)`), because SGR carries them in the same
+    // number: a Ctrl+wheel is 64|16 = 80, and compared raw it missed both wheel codes
+    // and fell to the button path as a Left press. The modifiers were already taken
+    // out above, so they still reach the event.
     let kind = vregs.next();
     let button = vregs.next();
+    let wheel_code = vregs.next();
+    let not_button_bits = vregs.next();
+    ctx.instructions.extend([
+        abi::move_immediate(
+            &not_button_bits,
+            "Integer",
+            &SGR_NOT_BUTTON_BITS.to_string(),
+        ),
+        abi::and_registers(&wheel_code, &b, &not_button_bits),
+        abi::subtract_registers(&wheel_code, &b, &wheel_code),
+    ]);
     let wheel_up = l("wheel_up");
     let wheel_down = l("wheel_down");
     let not_wheel = l("not_wheel");
@@ -531,9 +551,9 @@ fn emit_parse_and_enqueue(
     ctx.instructions.extend([
         abi::move_immediate(&button, "Integer", &MOUSE_BUTTON_NONE.to_string()),
         abi::move_immediate(&kind, "Integer", &MOUSE_KIND_NONE.to_string()),
-        abi::compare_immediate(&b, &SGR_WHEEL_UP.to_string()),
+        abi::compare_immediate(&wheel_code, &SGR_WHEEL_UP.to_string()),
         abi::branch_eq(&wheel_up),
-        abi::compare_immediate(&b, &SGR_WHEEL_DOWN.to_string()),
+        abi::compare_immediate(&wheel_code, &SGR_WHEEL_DOWN.to_string()),
         abi::branch_eq(&wheel_down),
         abi::branch(&not_wheel),
         abi::label(&wheel_up),

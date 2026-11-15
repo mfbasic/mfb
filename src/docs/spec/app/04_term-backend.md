@@ -264,6 +264,16 @@ field reach the program byte for byte, never as an event at row or column `-1`.
 [[src/codegen/io/mouse/decode.rs:emit_parse_decimal]]
 [[src/codegen/io/input/mod.rs:CSI_PARAM_MAX]]
 
+**The button code `b` carries four things in one number**: the button in its low two
+bits (3: none), Shift 4, Alt 8 and Ctrl 16, motion 32, and the wheel flag 64. The
+modifiers are taken out first, into the event's `shift`/`alt`/`ctrl`; the wheel
+decision is then made on `b` with the modifier and motion bits cleared, so 64 is
+`ScrollUp` and 65 `ScrollDown` whatever was held — a Ctrl+wheel (80), a Shift+wheel
+(68), an Alt+wheel down (73) — with `button` None (bug-1908). Only after that is the
+low pair read as a button, and motion and the terminator decide Move, Drag, Down or Up.
+`term::pollMouse` and `canvas::pollMouse` share this decoder.
+[[src/codegen/io/mouse/decode.rs:emit_parse_and_enqueue]]
+
 **A held prefix is settled by silence or by end of input** (bug-669). Only the
 *next* byte can show that an `ESC` is not a report, and the Esc key sends no next
 byte. So while a prefix is held with nothing owed, the read path waits at most
