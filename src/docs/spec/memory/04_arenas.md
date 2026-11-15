@@ -528,9 +528,13 @@ frees the box.
 [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:remember_trap_default_record]]
 The assigned scope's eligible cleanup also frees the resource record for `fs.File`,
 `tcp.Socket`, `tcp.Listener`, `udp.Socket`, `tls.Socket`, `tls.Listener`,
-`audio.AudioInput`, `audio.AudioOutput`, and the parent `Thread` view. It frees
-the record last, after close and block reclamation, and zeroes the slot. Other
-kinds retain the record as a closed tombstone until arena teardown. The
+`audio.AudioInput`, `audio.AudioOutput`, the parent `Thread` view, and every
+user `RESOURCE … CLOSE BY` resource — its close op is a native `LINK` close thunk,
+which only sets the closed bit, and each producer (the `LINK` wrapper's `AS RES T`
+record, the closed default, a transfer's copy) allocates the record in the current
+thread's arena. It frees the record last, after close and block reclamation, and
+zeroes the slot. Other built-in kinds retain the record as a closed tombstone until
+arena teardown. The
 owner, not `close`, frees it, because a `close` through a resource parameter leaves the
 owner still reading the closed flag. Reclamation relies on every valid view being
 bounded by the cleanup scope; the module-store gap is documented in

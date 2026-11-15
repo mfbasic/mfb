@@ -483,7 +483,7 @@ impl CodeBuilder<'_> {
                 leaf_slot,
                 leaf.state().as_ref(),
                 Self::resource_uses_io_buffers(leaf),
-                Self::resource_record_freed_at_drop(leaf),
+                builder.resource_record_freed_at_drop(leaf),
             )?;
             builder.emit(abi::label(&done));
             Ok(())
@@ -610,7 +610,7 @@ impl CodeBuilder<'_> {
             slot,
             type_.state().as_ref(),
             Self::resource_uses_io_buffers(type_),
-            Self::resource_record_freed_at_drop(type_),
+            self.resource_record_freed_at_drop(type_),
         )?;
         self.emit(abi::label(&done));
         Ok(())

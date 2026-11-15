@@ -1162,6 +1162,10 @@ name = "rt_link_narrow_int"
 path = "tests/runtime/rt_link_narrow_int.rs"
 
 [[test]]
+name = "rt_link_resource_record_free"
+path = "tests/runtime/rt_link_resource_record_free.rs"
+
+[[test]]
 name = "rt_link_call_args"
 path = "tests/runtime/rt_link_call_args.rs"
 
