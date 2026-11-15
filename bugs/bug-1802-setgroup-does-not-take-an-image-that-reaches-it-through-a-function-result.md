@@ -5,12 +5,12 @@
 > Fix: a call whose result type can hold a resource gets a `contains` edge from the result to each resource-bearing argument it was passed (what the callee could have placed in it), through the same `contains` table, so the consuming parameter finds and moves the image; no callee-name test. Confirm the existing rule in spec §15/§14.9 before coding; if the spec says a function result owns nothing it was passed, STOP and report (owner ruling). Moved image: the scope-drop close is removed and later use is flagged `TYPE_USE_AFTER_MOVE`.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (silent wrong output; resource ownership)
 
-Status: Open
+Status: Open — STOPPED in phase 29 (bug-staging-48, agent B): the spec says the opposite; owner ruling needed
 Regression Test: (proposed) tests/canvas/rt_canvas_group_ownership.rs case `an_image_built_into_an_item_by_a_helper_is_the_groups` (SYNC + DUMP, 10×10 green square expected)
 Found by: bug hunt 2026-11-11 (P)
 
@@ -144,3 +144,51 @@ restrict the edge to result types that can structurally hold the argument's reso
 The ownership transfer is correct when visible and silently absent when the item is built
 by a function — which is how most programs build items. The verifier needs the
 conservative edge; the runtime side is already right.
+
+## Phase 29 stop (agent B, 2026-11-15)
+
+The Cause note said: confirm the rule in the spec first, and STOP if the spec says a
+function result owns nothing it was passed. `mfb spec app canvas`, "A named group is the
+exception", says (`src/docs/spec/app/06_canvas.md`):
+
+> "Naming" is structural: … Any other call is opaque: a function's result is not assumed
+> to hold its arguments, so `collections::filter(items, keep)` neither moves nor hands over
+> what `items` named.
+
+The code says the same in both twins (`ir/verify/link.rs:held_resources` doc: "An opaque
+**call** does not … recording that it might would move bindings the program still owns";
+`codegen/resource/cleanup/builder_resource_cleanup.rs:collect_consumed_locals` doc: a
+deactivation for a local that merely fed a call "would leave a resource this scope still
+owns unclosed — a leak"). `mfb spec language resource-management` §15 allows a returned
+value to reach a caller-passed handle (which keeps its owner), but says nothing about a
+consuming parameter treating a call result as holding its arguments. The fix therefore
+changes a stated contract and needs the owner's ruling.
+
+Measured, so the ruling has data:
+
+- The repro shape reproduces with a `Font` in a `Text` built by a helper (`label(face) AS
+  canvas::DrawItem`, then `canvas::setGroup("held", [label(face)])` in a function that
+  returns): `glyphs=0` in the stats line, and naming `face` after the `setGroup` builds.
+- A candidate fix exists (not committed): a call to a project FUNCTION (not a registry
+  builtin, whose placements stay `builtin_placing_operand_indices`) whose declared result
+  can reach a resource holds every argument, in both twins: `ir/verify/link.rs:collect_held`
+  (`self.functions` + `contains_resource_or_thread`) and
+  `codegen/resource/cleanup/builder_resource_cleanup.rs:collect_consumed_locals` (a
+  `holds_arguments` predicate, `CodeBuilder::call_result_may_hold_arguments` =
+  `self.functions` + `model_type_reaches_resource`), threaded through
+  `codegen::resource_containment`. With it, two new cases in
+  `tests/canvas/rt_canvas_group_ownership.rs` pass (`an_item_built_by_a_helper_is_the_groups`:
+  glyphs > 0; `a_font_handed_over_through_a_helper_is_moved`: one `TYPE_USE_AFTER_MOVE`)
+  and both fail without it (`cargo test --release --test rt_canvas_group_ownership --
+  an_item_built_by_a_helper a_font_handed_over_through_a_helper`, with and without
+  `MFB_TEST_EXE` set to the pre-fix binary). The patch is kept at
+  `/tmp/bs48b-1802-stopped.patch` (applies to bs48-agent-b at the bug-1814 parent).
+- Its cost, which is what the spec sentence protects: a helper that takes an image or font
+  and returns a `DrawItem` that does NOT hold it makes `setGroup` move the caller's binding
+  (a false `TYPE_USE_AFTER_MOVE` on a later use) and drop its scope close (a leak, since the
+  group never names it). Restricting the edge to result types that can hold the argument's
+  own resource type narrows this but does not remove it.
+
+Owner question: may a project function's result be assumed to hold the resources its
+arguments hold, for a consuming parameter only (and the canvas spec sentence change to
+say so)? Or does the helper form stay unsupported, with a diagnostic instead?
