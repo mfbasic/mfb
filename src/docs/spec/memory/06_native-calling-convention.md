@@ -419,7 +419,9 @@ saved and restored through a pair access loses store-to-load forwarding, and a
 callee's save/restore round trip is on its caller's critical path whenever the
 callee returns quickly (bug-1113). The slot offsets, the layout above and the
 recorded frame size are the same either way; restores run in reverse order.
-x86-64 and riscv64 keep one access per register.
+x86-64 and riscv64 keep one access per register. That pair is the only access
+that writes back through `sp`: the pre/post-index addressing row
+(`./mfb spec architecture native`) never addresses through `sp`.
 [[src/codegen/engine/util/vreg_frame.rs:BottomPair]]
 [[src/optimizer/opt2/pairing.rs:is_frame_slot]]
 [[src/codegen/engine/mir/mir.rs:supports_pair_access]]

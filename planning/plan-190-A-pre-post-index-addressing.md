@@ -703,7 +703,7 @@ did, and every moved golden is the reference fold of its base.
   `ldr_d_wb` 12; `stp`/`ldp` counts unchanged); linux-aarch64 `instructions 20617204
   20433761 -183443`, `writeback_fold_sites 183443 0`, `add_imm`+`sub_imm` −183,443.
   (All-sites before Correction 4: −368,408 / −368,668, exactly §2.2.)
-Commit: `82b78b9e69`
+Commit: `82b78b9e69` (all sites), `00ba749abd` (Correction 4, loads only)
 
 ### Phase 4 — docs
 
@@ -744,10 +744,14 @@ Acceptance: specs render, citations resolve, the man page lists the row.
   Check: `cargo test --release --bin mfb spec` → pass; `target/release/mfb spec
   architecture native | grep -c '\[\['` → 0; `target/release/mfb man optimizations |
   grep -c "Pre/post-index addressing formation"` → 1 (est. 4 min).
-  Measured: `cargo test --release --bin mfb spec` → `73 passed; 0 failed`;
-  `target/release/mfb spec architecture native | grep -c '\[\['` → `0`;
-  `COLUMNS=400 target/release/mfb man optimizations | grep -c "Pre/post-index addressing formation"`
+  Measured (after Correction 4's doc changes): `cargo test --release --bin mfb spec` →
+  `73 passed; 0 failed`; `target/release/mfb spec architecture native | grep -c '\[\['` →
+  `0`; `COLUMNS=400 target/release/mfb man optimizations | grep -c "Pre/post-index addressing formation"`
   → `1` (Correction 3).
+- [x] The docs say loads only (Correction 4): `06_native.md` (table, "Stores are never
+      folded"), `14_aarch64` (six rows, *Pre-/post-index single load*, worked word
+      `ldr_u64_wb x1, [x0, #-8]!` = `0xF85F8C01`, clang's word), `17_mir` (one row, the
+      def/use sentence), the invariant, the catalog summary, the optimizations row.
 Commit: —
 
 ## Validation Plan

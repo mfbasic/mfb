@@ -145,6 +145,12 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `StrU8` | `str_u8` | `src`,`base`,`offset` | `0x39000000` | scale 1 |
 | `Stp` | `stp` | `src`,`src2`,`base`,`offset`,`addressing`,`width` | `0xA9000000` X / `0xAD000000` Q | store pair; `src=Rt` (lower address), `src2=Rt2=bits[14:10]`; see *Worked encodings* |
 | `Ldp` | `ldp` | `dst`,`dst2`,`base`,`offset`,`addressing`,`width` | `0xA9400000` X / `0xAD400000` Q | load pair; `dst=Rt` (lower address), `dst2=Rt2` |
+| `LdrU64Wb` | `ldr_u64_wb` | `dst`,`base`,`offset`,`addressing` | `0xF8400000` | pre/post-index, signed imm9 unscaled (plan-190-A); see *Pre-/post-index single load* |
+| `LdrU32Wb` | `ldr_u32_wb` | `dst`,`base`,`offset`,`addressing` | `0xB8400000` | as `ldr_u64_wb`; `Wt` |
+| `LdrU16Wb` | `ldr_u16_wb` | `dst`,`base`,`offset`,`addressing` | `0x78400000` | as `ldr_u64_wb`; `ldrh Wt` |
+| `LdrU8Wb` | `ldr_u8_wb` | `dst`,`base`,`offset`,`addressing` | `0x38400000` | as `ldr_u64_wb`; `ldrb Wt` |
+| `LdrDWb` | `ldr_d_wb` | `dst`,`base`,`offset`,`addressing` | `0xFC400000` | as `ldr_u64_wb`; `Dt` |
+| `LdrQWb` | `ldr_q_wb` | `dst`,`base`,`offset`,`addressing` | `0x3CC00000` | as `ldr_u64_wb`; `Qt` |
 | `LdrU64Idx` … `LdrDIdx` | `ldr_u64_idx` `ldr_u32_idx` `ldr_u16_idx` `ldr_u8_idx` `ldr_d_idx` | `dst`,`base`,`idx`,`scaled` | `0xF8606800` `0xB8606800` `0x78606800` `0x38606800` `0xFC606800` | register offset `[Xn, Xm{, lsl #log2(size)}]` (`option=011`, `S=scaled`=bit12); `Rn` may be `sp`, `idx` may not; no scaled byte form (plan-171-G) |
 | `StrU64Idx` … `StrDIdx` | `str_u64_idx` `str_u32_idx` `str_u16_idx` `str_u8_idx` `str_d_idx` | `src`,`base`,`idx`,`scaled` | `0xF8206800` `0xB8206800` `0x78206800` `0x38206800` `0xFC206800` | as the loads |
 | `MrsDczid` | `mrs_dczid` | `dst` | `0xD53B00E0` | `mrs Xt, DCZID_EL0`; the program entry's `dc zva` block-size probe (plan-183-A) |
@@ -379,11 +385,40 @@ stp x21, x30, [sp, #-32]!   ; src=21 src2=30 base=sp offset=-32 pre width 8
 
 The pair forms are produced only after register allocation — by the frame's
 save area, the Level-1 pairing row and the Level-2 non-adjacent pairing row
-(`./mfb spec architecture native`) — and only on a backend that answers
-`supports_pair_access` (AArch64); the x86-64 and riscv64 encoders refuse them by
-name. [[src/codegen/engine/mir/mir.rs:supports_pair_access]]
+(`./mfb spec architecture native`), and a pre/post `ldp` through a base other than
+`sp` only by the Level-1 pre/post-index addressing row, last on the final stream —
+and only on a backend that answers `supports_pair_access` (AArch64); the x86-64 and
+riscv64 encoders refuse them by name. [[src/codegen/engine/mir/mir.rs:supports_pair_access]]
 Each form's exact word is pinned against Apple clang's assembler.
 [[src/arch/aarch64/encode/tests/pairs.rs:encodes_every_pair_form]]
+
+### Pre-/post-index single load
+
+`emit_writeback` encodes the six `ldr_*_wb` ops in the load/store register
+(immediate pre-/post-indexed) class `size(2) 111 V 00 opc(2) 0 imm9 mode(2) Rn
+Rt`: the op's base word carries `size`, `V` and `opc`, `mode` is `01` for
+`addressing` `post` (`[Rn], #off`: load at `Rn`, then `Rn += off`) and `11` for
+`pre` (`[Rn, #off]!`: `Rn += off`, then the load), and `imm9` is the signed,
+unscaled byte offset −256…255 (any value; `offset` outside it, or any other
+`addressing`, is an encode error — the producer checks, so there is no scratch
+fallback). Refused as UNPREDICTABLE or meaningless: an integer destination that
+is the base (other than `sp`), a base of `xzr`/`wzr`, and an `sp`-spelled
+integer destination (31 is XZR there). One word; `sp` as the base encodes,
+though nothing produces it. There is no store form: the row folds loads only.
+[[src/arch/aarch64/encode/emitter/memory.rs:emit_writeback]]
+
+```text
+ldr_u64_wb x1, [x0, #-8]!   ; dst=1 base=0 offset=-8 pre
+
+  0xF8400000 | ((-8 & 0x1ff) = 0x1F8) << 12 = 0x001F8000
+  | (0b11 << 10) | (0 << 5) | 1             = 0xF85F8C01
+```
+
+Only the Level-1 pre/post-index addressing row produces them, last on the final
+stream (`./mfb spec architecture native`), on a backend that answers
+`supports_writeback_access` (AArch64); the x86-64 and riscv64 encoders refuse them
+by name. Each form's word is pinned against Apple clang's assembler.
+[[src/arch/aarch64/encode/tests/writeback.rs:encodes_every_writeback_form]]
 
 ### `cbz`/`tbz` — compare-and-branch
 

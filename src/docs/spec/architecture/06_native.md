@@ -482,13 +482,44 @@ there. On x86-64, before the logical-immediate and combine rows, a `cmp_imm d, 0
 directly after an `and`/`orr`/`eor` (register, immediate or memory form, no zero
 register) that wrote `d` is deleted: the operation already set SF, ZF and PF from
 `d` and cleared CF and OF, exactly as the `test d, d` the compare encodes as
-(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). Last in the
-hook, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
+(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). Then, on
+AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
 flags are dead after it on every path (`plans::flagslive`) is deleted — mostly a
 compare whose branch CFG simplification removed because it targeted the next
 label.
 [[src/optimizer/opt2/flags/final_stream.rs:reuse_logical_flags]]
 [[src/optimizer/opt2/flags/final_stream.rs:drop_dead_compares]]
+
+Last in the hook, on AArch64 at `-O1` and above (`Backend::supports_writeback_access`;
+x86-64 memory operands and RV64GC loads never update their base), the row
+"Pre/post-index addressing formation" folds an in-place address step `add_imm b, b, #k`
+/ `sub_imm b, b, #k` (`k` → `−k`) into a load through `b` within eight instructions of
+it, which then writes `b` back itself:
+
+| Order | Load offset | Becomes |
+|---|---|---|
+| load, then step | 0 | post-index, `[b], #k` |
+| load, then step | `k` | pre-index, `[b, #k]!` |
+| step, then load | 0 | pre-index, `[b, #k]!` |
+| step, then load | `−k` | post-index, `[b], #k` |
+
+The load is a plain single (`ldr_u64` … `ldr_q`, which become the `ldr_*_wb` ops) or an
+`offset`-addressed `ldp` (whose `addressing` becomes `pre`/`post`); it stays where it is
+and the step is deleted. Stores are never folded: on Apple M2 a short loop of
+post-indexed stores — the allocator's zero fill, a few-byte string copy — ran slower
+than `str` + `add`. The forward scan is tried first; the first instruction
+naming `b` in a register field decides, and a label, any branch or `ret`, a call, `svc`,
+`sub_sp`/`add_sp` or an unrecognized register spelling ends the scan. `b` is `x0`–`x28`
+but never `x15`–`x17` (the encoder's implicit scratch) or `x18` (the platform register),
+so nothing between the two writes `b` without naming it; no destination is `b`
+(UNPREDICTABLE with write-back) or `x29`/`x30`; the amount fits the form (a single's
+signed imm9 −256…255, a pair's imm7 in multiples of its width). Because the loads that
+result write their base, the row is the last statement of the hook: nothing after it
+re-selects, re-allocates or reasons about registers, and a row added to the hook goes
+before it. Copy loops are the main case — `emit_block_copy_advance`'s
+`ldr; str; add; add` becomes `ldr …, #8; str; add`.
+[[src/optimizer/opt2/writeback.rs:fold]]
+[[src/codegen/engine/mir/mir.rs:supports_writeback_access]]
 
 Once every function of a program module is assembled and its deferred
 relocation libraries are bound, the Level-1 row "Identical code folding" runs
