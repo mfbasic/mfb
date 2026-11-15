@@ -613,7 +613,7 @@ impl<'a> Machine<'a> {
                     };
                     self.set_reg(field(instruction, "dst"), value);
                 }
-                // plan-189-D: BFM — the field of `src` replaces the same-width
+                // plan-191-D: BFM — the field of `src` replaces the same-width
                 // field of `dst`; every other `dst` bit stays.
                 "bfi" | "bfxil" => {
                     let src = self.reg(field(instruction, "src"));

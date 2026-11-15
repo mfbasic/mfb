@@ -61,7 +61,7 @@ impl Backend for Riscv64Backend {
         None
     }
 
-    /// RV64GC has no flags (plan-189-B).
+    /// RV64GC has no flags (plan-191-B).
     fn logical_ops_set_flags(&self) -> bool {
         false
     }

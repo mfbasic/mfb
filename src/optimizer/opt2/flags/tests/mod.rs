@@ -139,7 +139,7 @@ fn level_one_disables_the_row() {
     assert_eq!(ops(&off), ops(&stream()));
 }
 
-// ---- plan-189-B: flags left by arithmetic --------------------------------
+// ---- plan-191-B: flags left by arithmetic --------------------------------
 
 /// `fuse_with` on AArch64 register names, arithmetic facts on or off.
 fn run_arith(stream: &mut Vec<CodeInstruction>, arith: bool) {
@@ -336,7 +336,7 @@ fn no_arithmetic_facts_without_flags() {
     assert_eq!(ops(&off), ops(&stream()));
 }
 
-// ---- plan-189-B: the final-stream rules ----------------------------------
+// ---- plan-191-B: the final-stream rules ----------------------------------
 
 /// x86-64: `and`/`or`/`xor` leave the flags of `test d, d`.
 #[test]

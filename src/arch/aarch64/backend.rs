@@ -67,7 +67,7 @@ impl Backend for Aarch64Backend {
         Some(crate::arch::ops::CodeOp::BranchHs)
     }
 
-    /// AArch64 `and` writes no flags (plan-189-B); only `ands` would.
+    /// AArch64 `and` writes no flags (plan-191-B); only `ands` would.
     fn logical_ops_set_flags(&self) -> bool {
         false
     }

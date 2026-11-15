@@ -49,8 +49,8 @@ References:
   their compare", "Rows that rewrite terminators run on the final stream",
   "A pass belongs on the `-O` dial only if it can't change a value or a trap"),
   `.ai/testing-gates.md` ("Classify before you regenerate").
-- Precedents: `planning/completed/plan-189-B-arithmetic-flag-reuse.md`,
-  `planning/completed/plan-189-D-bitfield-insert.md`,
+- Precedents: `planning/completed/plan-191-B-arithmetic-flag-reuse.md`,
+  `planning/completed/plan-191-D-bitfield-insert.md`,
   `planning/completed/plan-171-D-conditional-set-and-select.md` (Correction 11).
 
 ## Prerequisites
@@ -296,7 +296,7 @@ worktree of the branch with the `boolbranch::thread` call removed from
   riscv64 `slt`/`xor; sltu`/`xori`), and x86-64's Float diamond is already the two-branch
   `x86.jp; x86.jb` there.
 - *On the final stream.* Physical register names cannot tell a reload of another value
-  from the Boolean (plan-189-B §2.1's 608 false sites), the zero test is already
+  from the Boolean (plan-191-B §2.1's 608 false sites), the zero test is already
   `cbz`/`tbz`, and nothing after it removes the dead blocks.
 - *Keep the flags instead of the compare* (branch at the predecessor's end on the
   `cset`'s flags). The pre-selection stream is flagless by contract and x86-64 ALU ops

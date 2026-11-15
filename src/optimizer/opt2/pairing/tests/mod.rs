@@ -176,7 +176,7 @@ fn a_save_area_access_is_never_merged() {
     });
 }
 
-/// plan-189-G: a load pair never reads a word a single store wrote just before
+/// plan-191-G: a load pair never reads a word a single store wrote just before
 /// on the same straight line (M2 cannot forward a single store into a pair) —
 /// also past a conditional branch's fall-through — while a label, an
 /// unconditional branch, a store through another base, or a store further back

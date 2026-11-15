@@ -1,4 +1,4 @@
-//! plan-189-F — non-adjacent load/store pairs. From `-O2` on AArch64 the row
+//! plan-191-F — non-adjacent load/store pairs. From `-O2` on AArch64 the row
 //! "Aggregate load/store combining" pairs 8-byte accesses a short run
 //! separates; at `-O1` it is off, and x86-64 and riscv64 never receive a pair.
 //! The fixture's output at every level is `rt_regalloc_levels_agree`'s.

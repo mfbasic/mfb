@@ -241,7 +241,7 @@ pub(crate) enum CodeOp {
     Sbfiz,
     Csinc,
     Csneg,
-    /// plan-189-D: AArch64-only bit-field inserts `bfi dst, src, #lsb, #width`
+    /// plan-191-D: AArch64-only bit-field inserts `bfi dst, src, #lsb, #width`
     /// (`dst<lsb+width-1:lsb> = src<width-1:0>`) and `bfxil dst, src, #lsb,
     /// #width` (`dst<width-1:0> = src<lsb+width-1:lsb>`), every other bit of
     /// `dst` kept: both READ `dst` (`regalloc::analysis::reads_destination`).

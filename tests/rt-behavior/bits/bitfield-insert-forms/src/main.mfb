@@ -1,7 +1,7 @@
 IMPORT io
 IMPORT bits
 
-' plan-189-D: on AArch64 a field written into a value in separate steps
+' plan-191-D: on AArch64 a field written into a value in separate steps
 ' (clear the field, shift or mask the new bits into place, combine with an
 ' or, add or exclusive or) is one bit-field insert (`bfi`/`bfxil`). Each
 ' insert below writes a field of width 8, 16, 32 or 62 at the bottom, the

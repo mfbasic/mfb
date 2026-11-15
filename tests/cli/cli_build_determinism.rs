@@ -121,7 +121,7 @@ fn native_code_plan_is_byte_identical_across_repeated_builds() {
     }
 }
 
-/// plan-189-E: at `-O2` the row "Code layout / block placement" reorders the
+/// plan-191-E: at `-O2` the row "Code layout / block placement" reorders the
 /// program's functions; the order must depend on the plan alone, never on hash
 /// order or addresses.
 #[test]

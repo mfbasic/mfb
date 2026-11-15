@@ -376,7 +376,7 @@ fn dead_edge_raises(
         if target.contains(ERROR_ASSEMBLY_SYMBOL) {
             return Some(saw_index_code);
         }
-        // plan-189-C: a raise through a shared stub loads its code in the stub.
+        // plan-191-C: a raise through a shared stub loads its code in the stub.
         // A stub taking the code in a register is the inline case.
         match crate::optimizer::raise_stubs::raised_code(&target) {
             Some(Some(code)) => return Some(index_code == Some(code.as_str())),

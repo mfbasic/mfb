@@ -115,7 +115,7 @@ pub(crate) fn sink(instructions: &mut Vec<CodeInstruction>, model: &dyn Register
             else {
                 continue;
             };
-            // plan-189-B: the destination may begin with a branch that reads
+            // plan-191-B: the destination may begin with a branch that reads
             // the flags `B` left (`opt2::flags` deleted its compare); an
             // instruction that can write them (every x86-64 ALU op) must not
             // land in front of it.

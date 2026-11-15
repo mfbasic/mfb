@@ -1,4 +1,4 @@
-//! plan-189-E: "Code layout / block placement" orders a program's functions
+//! plan-191-E: "Code layout / block placement" orders a program's functions
 //! by its static call graph at `-O2` and above. Only whole functions move, so
 //! every level must print the same literal output — through hot helpers
 //! called in loops, a callback, mutual recursion and an error path whose

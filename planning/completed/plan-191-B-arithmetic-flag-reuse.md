@@ -1,4 +1,4 @@
-# plan-189-B: Arithmetic flag reuse — checked operations, logical ops, dead compares
+# plan-191-B: Arithmetic flag reuse — checked operations, logical ops, dead compares
 
 Last updated: 2026-11-11
 Effort: large (3h–1d)

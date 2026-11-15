@@ -18,7 +18,7 @@
 //! half of logical-immediate combining (plan-171-C), which needs every
 //! function's registers final, hand-written bodies included, and x86-64's
 //! instruction combining (plan-171-J), which needs x86 register names,
-//! AArch64's bit-field inserts (plan-189-D), which need every function's
+//! AArch64's bit-field inserts (plan-191-D), which need every function's
 //! final masks, the carry-chain links (plan-190-C), which pass a multi-word
 //! addition's carry through the carry flag where nothing in between writes
 //! it, and last AArch64's pre/post-index addressing (plan-190-A,
@@ -54,7 +54,7 @@ pub(crate) fn finish(
     if backend.supports_pair_access() {
         let formed = pairing::pair_adjacent_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_load_store_pairs(formed);
-        // plan-189-F: Level 2, the pairs a short non-aliasing run separates,
+        // plan-191-F: Level 2, the pairs a short non-aliasing run separates,
         // on what the adjacent row left single.
         let distant = pairing::pair_distant_accesses(instructions, frame_slots);
         crate::optimizer::stats::count_distant_pairs(distant);
@@ -90,7 +90,7 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
     crate::optimizer::stats::count_compare_branches(
         formed.zero_branches + formed.bit_tests + formed.zero_compares,
     );
-    // plan-189-B (Level 2, x86-64): the `test` after an `and`/`or`/`xor`
+    // plan-191-B (Level 2, x86-64): the `test` after an `and`/`or`/`xor`
     // rewrites the flags it already wrote. After the bit tests above, which
     // delete the `and` too, and before the two combine rows below, whose
     // `and_imm`/`and_mem` forms write the same flags.
@@ -102,7 +102,7 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
             backend.logical_immediate_encodable(value)
         });
     crate::optimizer::stats::count_logical_immediates(combined);
-    // plan-189-D: AArch64's bit-field inserts, after the logical-immediate row
+    // plan-191-D: AArch64's bit-field inserts, after the logical-immediate row
     // (a hand-written body's hole is its `and_imm`) and on every function's
     // final stream (the combine row's `add_shift` is one of its joins).
     let rules = backend.combine_rules();
@@ -118,7 +118,7 @@ pub(crate) fn finish_selected(instructions: &mut Vec<CodeInstruction>, symbol: &
         let combined = combine::combine(instructions, backend.register_model(), compiled, rules);
         crate::optimizer::stats::count_combined_forms(combined.total());
     }
-    // plan-189-B (Level 2): a compare whose flags nothing reads — once no
+    // plan-191-B (Level 2): a compare whose flags nothing reads — once no
     // row is left to form or read flags.
     crate::optimizer::stats::count_compares_eliminated(flags::drop_dead_compares(instructions));
     // plan-190-C (AArch64, x86-64): after every row that forms or reads flags —

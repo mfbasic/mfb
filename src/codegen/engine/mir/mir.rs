@@ -198,7 +198,7 @@ mir_ops!(
         // stream's `route_function_through_mir` round trip is the identity.
         LdrU64Idx, LdrU32Idx, LdrU16Idx, LdrU8Idx, LdrDIdx, StrU64Idx, StrU32Idx, StrU16Idx,
         StrU8Idx, StrDIdx, AddShift, SubShift, Madd, Ubfx, Sbfx, Ubfiz, Sbfiz, Csinc, Csneg,
-        // plan-189-D: the AArch64 bit-field inserts, formed on the final
+        // plan-191-D: the AArch64 bit-field inserts, formed on the final
         // stream by `opt2::bitinsert` and mirrored for the same reason.
         Bfi, Bfxil,
         // plan-190-A: the AArch64 single writeback loads, formed last on the
@@ -911,7 +911,7 @@ pub(crate) trait Backend: Sync {
     fn has_carry_flag(&self) -> bool {
         self.carry_set_branch().is_some()
     }
-    /// plan-189-B: whether every encoding of `and`/`orr`/`eor` (register,
+    /// plan-191-B: whether every encoding of `and`/`orr`/`eor` (register,
     /// immediate and memory forms) writes the flags `cmp_imm dst, 0` would —
     /// x86-64 (`and`/`or`/`xor` set SF/ZF/PF from the result and clear CF/OF,
     /// as `test dst, dst` does), not AArch64 (`and` writes no flags) nor

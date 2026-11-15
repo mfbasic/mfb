@@ -147,7 +147,7 @@ pub(crate) fn share_exits_with(instructions: &mut Vec<CodeInstruction>, min: usi
 /// Send every branch to a shared copy's label that labels a lone `b X` to `X`
 /// instead, and drop each such label nothing names any more. A later round can
 /// rewrite a kept copy into `b X` after earlier branches came to its label
-/// (plan-189-C: a raise's kept epilogue leaving for a success exit), which
+/// (plan-191-C: a raise's kept epilogue leaving for a success exit), which
 /// would otherwise cost those paths a second jump. Branching to `X` directly
 /// runs the same instructions minus that jump.
 fn thread_shared_labels(instructions: &mut Vec<CodeInstruction>) {
@@ -268,7 +268,7 @@ fn share_round(instructions: &mut Vec<CodeInstruction>, min: usize, next_label: 
         .collect();
     // Each shared node's canonical copy: the tail through it with the greatest
     // (depth, not raising, end). Among tails of one depth a raise's never
-    // keeps the copy when another can (plan-189-C): a raise's run follows a
+    // keeps the copy when another can (plan-191-C): a raise's run follows a
     // call, so it may always leave, while another tail may be a success exit
     // that stays, and a kept raise copy beside it would be one epilogue too
     // many. Otherwise the later copy is kept, as before. Depth comes
@@ -445,7 +445,7 @@ fn exit_shape(
     }
     let held = instructions[start..=end].iter().any(calls);
     // A shared copy's label between the call and the run (an earlier round's,
-    // plan-189-C: `bl _mfb_rt_raise_1; shared_exit_2: <epilogue>`) is reached
+    // plan-191-C: `bl _mfb_rt_raise_1; shared_exit_2: <epilogue>`) is reached
     // only by branches from tails this row already rewrote, each one held or
     // followed a call, was skipped by a failed call's test or was a cold exit,
     // so the run is as cold as it was without the label.

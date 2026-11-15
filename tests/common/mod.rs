@@ -811,7 +811,7 @@ pub fn is_stack_register(name: &str) -> bool {
 /// skipped:
 ///
 /// * a raise site's exit: from the `_mfb_rt_park_error` call that directly follows
-///   `_mfb_make_error_result` — or, from `-O1` (plan-189-C), from a call to a
+///   `_mfb_make_error_result` — or, from `-O1` (plan-191-C), from a call to a
 ///   shared trap stub of `plan` that parks (`_mfb_rt_raise_<n>`, which makes both
 ///   calls itself) — up to and including the first `ret` or unconditional `b`
 ///   (stopping at the FIRST one can only keep too much, so a count errs high and
@@ -853,7 +853,7 @@ pub fn outside_inline_error_exits<'a>(
     kept
 }
 
-/// The shared trap stubs of `plan` (`_mfb_rt_raise_<n>`, plan-189-C) that park
+/// The shared trap stubs of `plan` (`_mfb_rt_raise_<n>`, plan-191-C) that park
 /// the error they build: a call to one is a raise site's
 /// `bl _mfb_make_error_result; bl _mfb_rt_park_error`.
 fn parking_raise_stubs(plan: &serde_json::Value) -> std::collections::HashSet<&str> {

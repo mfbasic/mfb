@@ -30,7 +30,7 @@
 //! one, and a back edge contributes nothing, so a loop header always starts
 //! flagless.
 //!
-//! **Flags left by arithmetic (plan-189-B).** On an ISA with flags
+//! **Flags left by arithmetic (plan-191-B).** On an ISA with flags
 //! (`Backend::has_carry_flag`: AArch64 and x86-64; riscv64 selects its
 //! compares into `rv.br` before this seam, so there is nothing to reuse) an
 //! `adds d, a, b` / `subs d, a, b` is a fact too:

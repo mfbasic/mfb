@@ -1,4 +1,4 @@
-# plan-189-C: Shared out-of-line trap stubs — the cross-function remainder
+# plan-191-C: Shared out-of-line trap stubs — the cross-function remainder
 
 Last updated: 2026-11-11
 Effort: medium (1–3h)

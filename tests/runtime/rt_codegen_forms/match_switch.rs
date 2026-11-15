@@ -1,4 +1,4 @@
-//! plan-189-A — switch lowering strategies. At `-O1` a sparse `MATCH` on every
+//! plan-191-A — switch lowering strategies. At `-O1` a sparse `MATCH` on every
 //! target dispatches by a binary search over key clusters: the dense run inside
 //! `escape`'s eighteen keys takes one `br_table`, and each match whose keys
 //! share an arm inside one 64-value window tests them with one shift (`lslv`)

@@ -1,10 +1,10 @@
-# plan-189-F: Aggregate load/store combining — non-adjacent pairs (and the vector half, measured)
+# plan-191-F: Aggregate load/store combining — non-adjacent pairs (and the vector half, measured)
 
 Last updated: 2026-11-11
 Effort: medium (1h–3h)
 Depends on: nothing (see Prerequisites)
 
-**plan-189 overall.** The owner's direction: "Finish the 8 partial" — the Level 0–2
+**plan-191 overall.** The owner's direction: "Finish the 8 partial" — the Level 0–2
 rows of `planning/optimizations.md` still marked `~`. Each letter owns one row.
 
 **This sub-plan** owns "Aggregate load/store combining" (Level 2). plan-171-A
@@ -293,7 +293,7 @@ Commit: 01af2462da, 41bca16100, (this plan's commit)
    --release --test rt_codegen_forms fib_keeps` → FAILED at
    `rt_codegen_forms.rs:1159` ("the second call's failure test"): since bug-838
    (`1339b1cd95`) each call's failure test branches to its own located
-   `cold_exit_N`, not to a `shared_exit_`. Sibling plan-189 branches each carry
+   `cold_exit_N`, not to a `shared_exit_`. Sibling plan-191 branches each carry
    a fix (`bd89e8398f`, `608bf6e9da`, `6d76c3a55f`, `1c9ad0cfab`); a fifth copy
    here would only conflict, so it is left to the merge. Also
    `cargo test --test file_size_budget` reports `src/codegen/engine/analysis/last_use.rs`

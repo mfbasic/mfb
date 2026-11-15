@@ -1,5 +1,5 @@
 //! "Code layout / block placement" — the function-order half (Level 2, stage
-//! `codegen`; plan-189-E). The block half is plan-188-C's Level-1 rows in
+//! `codegen`; plan-191-E). The block half is plan-188-C's Level-1 rows in
 //! `opt2::layout`.
 //!
 //! Functions reach the image in lowering order (`encode_plan` lays the text out
@@ -61,7 +61,7 @@ const MAX_LOOP_DEPTH: u32 = 3;
 const FREQUENCY_CAP: f64 = 1e30;
 
 /// C3's cluster cap, in instructions: 16 KiB at 4 bytes an instruction, the
-/// Apple Silicon page (plan-189-E Open Decision 1).
+/// Apple Silicon page (plan-191-E Open Decision 1).
 const MAX_CLUSTER_INSTRUCTIONS: usize = 4096;
 
 /// C3's density bound (lld's `MAX_DENSITY_DEGRADATION`): a merge may not leave
@@ -94,7 +94,7 @@ impl Site {
     }
 }
 
-/// Reorder `functions` (plan-189-E §4). Returns the number of functions placed
+/// Reorder `functions` (plan-191-E §4). Returns the number of functions placed
 /// at a new index. A no-op unless [`enabled`]`(debug)` and the module has a
 /// program entry that is one of its functions.
 pub(crate) fn order(

@@ -1,4 +1,4 @@
-//! plan-189-D — bit-field inserts. At `-O1` on AArch64 each insert function of
+//! plan-191-D — bit-field inserts. At `-O1` on AArch64 each insert function of
 //! `tests/rt-behavior/bits/bitfield-insert-forms` is one `bfi`/`bfxil` (with
 //! at most a copy), and so is the arena's size-class computation in every
 //! program; at `-O0`, and on x86-64 and riscv64 at any level, neither op

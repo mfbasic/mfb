@@ -105,7 +105,7 @@ fn sequential_temporaries_share_a_slot() {
 
 /// A slot is not handed to a new object until its last occupant's range ended
 /// [`REUSE_DISTANCE`] instructions before (the M2 cost of reusing a word right
-/// after its last access, plan-189-G Correction 4).
+/// after its last access, plan-191-G Correction 4).
 #[test]
 fn a_slot_is_reused_only_after_the_reuse_distance() {
     let stream_with = |distance: usize| {

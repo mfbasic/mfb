@@ -259,7 +259,7 @@ carry the same fields as the shape they rename.
 | `add_shift` `sub_shift` | `dst`, `lhs`, `rhs`, `kind`, `shift` | AArch64 only: `dst = lhs ± (rhs <kind> #shift)`, `kind` `lsl`/`lsr`/`asr`, `shift` 1–63; no `sp` operand |
 | `madd` | `dst`, `lhs`, `rhs`, `addend` | AArch64 only: `dst = addend + lhs*rhs` (`msub`'s counterpart) |
 | `ubfx` `sbfx` `ubfiz` `sbfiz` | `dst`, `src`, `lsb`, `width` | AArch64 only: extract `width` bits of `src` from `lsb` (zero- / sign-extended), or insert the low `width` bits at `lsb` in zero; `lsb + width` ≤ 64 |
-| `bfi` `bfxil` | `dst`, `src`, `lsb`, `width` | AArch64 only, formed on the final stream (plan-189-D): `bfi` replaces bits `[lsb, lsb+width)` of `dst` with `src`'s low `width`, `bfxil` bits `[0, width)` with `src`'s `[lsb, lsb+width)`; every other `dst` bit stays, so `dst` is read too (`reads_destination`); no flags |
+| `bfi` `bfxil` | `dst`, `src`, `lsb`, `width` | AArch64 only, formed on the final stream (plan-191-D): `bfi` replaces bits `[lsb, lsb+width)` of `dst` with `src`'s low `width`, `bfxil` bits `[0, width)` with `src`'s `[lsb, lsb+width)`; every other `dst` bit stays, so `dst` is read too (`reads_destination`); no flags |
 | `csinc` `csneg` | `dst`, `lhs`, `rhs`, `cc` | AArch64 only: `dst = cc ? lhs : rhs + 1` / `cc ? lhs : −rhs`, reading the flags like `csel` (never fused; formed on the allocated stream only) |
 | `tbz` `tbnz` | `register`, `bit`, `target` (+ `scratch` on riscv64) | branch if bit `bit` of `register` is clear / set; x86-64 and riscv64 encode it as a bit test plus a branch |
 | `fadd_d` `fsub_d` `fmul_d` `fdiv_d` `fminnm_d` `fmaxnm_d` | `dst`, `lhs`, `rhs` | binary f64 op (`fminnm_d`/`fmaxnm_d` = IEEE-number min/max: a finite operand wins over a NaN) |

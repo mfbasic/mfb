@@ -230,7 +230,7 @@ impl Encoder {
             "add_shift" | "sub_shift" => self.emit_shifted_operand(instruction),
             "madd" => self.emit_madd(instruction),
             "ubfx" | "sbfx" | "ubfiz" | "sbfiz" => self.emit_bitfield(instruction),
-            // plan-189-D: the bit-field inserts (`opt2::bitinsert`).
+            // plan-191-D: the bit-field inserts (`opt2::bitinsert`).
             "bfi" | "bfxil" => self.emit_bitfield(instruction),
             "ldr_u64_idx" | "ldr_u32_idx" | "ldr_u16_idx" | "ldr_u8_idx" | "ldr_d_idx"
             | "str_u64_idx" | "str_u32_idx" | "str_u16_idx" | "str_u8_idx" | "str_d_idx" => {

@@ -83,7 +83,7 @@ use crate::target::shared::abi;
 /// next occupant's first access. Handing a word to a new object right after the
 /// old one's last access costs on Apple M2: the `io format` benchmark row ran
 /// 14 % slower with reuse at any distance up to 16 and at the base compiler's
-/// speed from 32 up (`plan-189-G` Correction 4; its `main` frame 912 → 256
+/// speed from 32 up (`plan-191-G` Correction 4; its `main` frame 912 → 256
 /// bytes at 0, 288 at 32). The store into the reused word waits on the older
 /// accesses to it; a gap of this size lets them drain first.
 const REUSE_DISTANCE: usize = 32;

@@ -43,9 +43,9 @@ References:
   `src/arch/aarch64/decode/memory.rs:single`, `src/arch/aarch64/decode/tests/table.rs`.
 - `tests/common/ncode_emu.rs`, `tests/common/mod.rs:split_pairs`.
 - `tools/ncode-census/` (README).
-- `planning/completed/plan-189-D-bitfield-insert.md`, `planning/completed/plan-189-F-aggregate-load-store-combining.md`,
+- `planning/completed/plan-191-D-bitfield-insert.md`, `planning/completed/plan-191-F-aggregate-load-store-combining.md`,
   `planning/completed/plan-171-A-aarch64-load-store-pairs.md`, `bugs/completed/bug-1113-stp-ldp-callee-save-pair-slows-dispatch-union.md`.
-- `.ai/compiler.md`, `.ai/codegen-invariants.md` (plan-171-A, plan-189-F sections), `.ai/testing-gates.md`.
+- `.ai/compiler.md`, `.ai/codegen-invariants.md` (plan-171-A, plan-191-F sections), `.ai/testing-gates.md`.
 - `mfb spec architecture native`, `aarch64-instruction-set`, `mir-instruction-set`;
   `mfb spec memory native-calling-convention`; `mfb man optimizations`.
 
@@ -214,7 +214,7 @@ The row uses 8 (the distant-pairing row's `WINDOW`).
 `.ncodesum` 42 + 42, `.app.ncodesum` 3 + 3, `.ncode` 5, `.app.ncode` 2, `.mir` 2
 (macOS + Linux); `.nir` 19 + 5 app, `.nplan` 18 + 5 app, `.nobj` 18 (macOS only).
 The `.nir`/`.nplan`/`.nobj` goldens are the plan stage (`"status": "planOnly"`,
-`plannedSize` from the native plan) and do not see the final stream (plan-189-D's
+`plannedSize` from the native plan) and do not see the final stream (plan-191-D's
 final-stream row moved none of them, its Correction 3). Every program carries sites,
 and each committed raw aarch64 golden has them
 (`python3 -I /tmp/p190a/wb_census.py 8 <golden>`): `parser_hello_world` `.ncode` 41 /
@@ -339,7 +339,7 @@ register that is the base; a base of `xzr`/`wzr`; an `sp`-spelled data register 
 XZR there). `sp` as the base encodes (the architecture allows it) though the row never
 produces it. One word, so `sizing.rs:instruction_size` needs nothing.
 
-Layers, each one place (the plan-189-D list):
+Layers, each one place (the plan-191-D list):
 
 - `src/arch/ops.rs`: the 12 variants, `mnemonic`, `from_mnemonic`, the inline test's
   `ALL` list; `CodeOp::writeback_of(self) -> Option<CodeOp>` (the plain access → its
@@ -495,7 +495,7 @@ END FUNC
 
 Expected output `78227\n938701\n765253`, exit 0 (base compiler and a Python
 transcription agree, §2.4). No user surface changes, so no invalid twin
-(plan-171-G / plan-189-D precedent).
+(plan-171-G / plan-191-D precedent).
 
 ## Compatibility / Format Impact
 
@@ -665,7 +665,7 @@ Commit: `9d3167e05b`
 - [x] Runtime on Linux aarch64: `scripts/linux-runtime-proof.sh target/release/mfb 2226 linux-aarch64 glibc`
       — box 2226 (Debian 12 aarch64 glibc), the only Linux target whose bytes change;
       every failure must reproduce with the base compiler on the same box
-      (`FILTER=<name>`), as in plan-189-D/F.
+      (`FILTER=<name>`), as in plan-191-D/F.
       Measured with the loads-only compiler (`/tmp/p190a/new2-mfb`; the all-sites one gave
       the same): 105 `PASS`, 4 `FAIL`
       (`rt-behavior/native/libsnd-load-sound-rt`, `libsnd-read-samples-rt` — the box has no
@@ -773,7 +773,7 @@ Commit: `3570f10f7b`
 - Benchmark: `benchmark/language` at `-O1`, base (`20cc72878e`) and new compilers,
   interleaved, 3 rounds × `--run 10`, row min of mins, geomean new/base recorded; every
   row > 10 % slower explained by an `-ncode` diff of its function and, where the
-  function is unchanged, a padding proof (plan-189-F Correction 2's method). The §2.4
+  function is unchanged, a padding proof (plan-191-F Correction 2's method). The §2.4
   microbenchmark predicts a neutral geomean on M2; the result is recorded, not a gate.
 - Doc sync: Phase 4.
 - Final gate (once, after Phase 4): `bash scripts/test-fast.sh` → `test-fast: ok`;

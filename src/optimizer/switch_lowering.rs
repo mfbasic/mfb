@@ -1,4 +1,4 @@
-//! plan-189-A: "Switch lowering strategies" (Level 1, codegen stage). The
+//! plan-191-A: "Switch lowering strategies" (Level 1, codegen stage). The
 //! cluster planner behind a sparse `MATCH`: the distinct `(key, arm)` pairs of a
 //! match the dense jump table (plan-171-F, `builder_control/match_table.rs`)
 //! does not take whole are partitioned, in key order, into
@@ -16,7 +16,7 @@
 //! caller gates the row with `level_enabled(1)`.
 
 /// At most this many clusters are tested in turn; more split by a binary
-/// search (Open Decision 2 of plan-189-A: LLVM's leaf size).
+/// search (Open Decision 2 of plan-191-A: LLVM's leaf size).
 pub(crate) const LEAF_CLUSTERS: usize = 3;
 
 /// Bits in a machine word: the widest bit-test cluster span.

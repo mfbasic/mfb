@@ -1,4 +1,4 @@
-//! Bit-field insert recognition (plan-189-D) — the Level-1 machine row
+//! Bit-field insert recognition (plan-191-D) — the Level-1 machine row
 //! `optimizations.md` "Bit-field extract/insert recognition", catalog row
 //! "Bit-field insert (machine)", on AArch64 only.
 //!

@@ -233,7 +233,7 @@ fn r5b_turns_a_shift_pair_into_an_extract_or_insert_in_zero() {
     .is_none());
 }
 
-/// plan-189-D: the mask before the shift.
+/// plan-191-D: the mask before the shift.
 #[test]
 fn r5c_r5d_turn_a_mask_then_a_shift_into_an_insert_in_zero_or_an_extract() {
     let pair = |mask: i64, second: &str, k: i64| {

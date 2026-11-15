@@ -2,7 +2,7 @@
 
 Last updated: 2026-11-14
 Effort: large (3h–1d)
-Depends on: plan-171-E (`opt2::ifconv`, `Backend::has_conditional_select`), plan-189-B (`-O2` flag reuse, which leaves later rungs without their own compare)
+Depends on: plan-171-E (`opt2::ifconv`, `Backend::has_conditional_select`), plan-191-B (`-O2` flag reuse, which leaves later rungs without their own compare)
 
 At `-O2` an `IF … ELSEIF … ELSE` ladder, an `IF` nested in an `ELSE`/`THEN`, a
 `MATCH` of two or three keys, and the compiler's own inline value ladders (UTF-8
@@ -22,8 +22,8 @@ emitted code is unchanged; every program prints the same at every level.
 References:
 
 - `planning/completed/plan-171-E-if-conversion.md` (the row this extends; its
-  Corrections 4, 5, 7 are load-bearing here), `planning/completed/plan-189-B-arithmetic-flag-reuse.md`,
-  `planning/completed/plan-189-A-switch-lowering.md`.
+  Corrections 4, 5, 7 are load-bearing here), `planning/completed/plan-191-B-arithmetic-flag-reuse.md`,
+  `planning/completed/plan-191-A-switch-lowering.md`.
 - `src/optimizer/opt2/ifconv.rs` (`convert`, `Labels::destination`, `match_shape`,
   `prior_of`, `build`, `arm`), `src/optimizer/opt2/mod.rs:optimize_mir` (pipeline order).
 - `src/optimizer/opt2/plans/flagslive.rs:live_before`, `src/optimizer/opt2/plans/mark.rs:flag_preserving`.
@@ -32,14 +32,14 @@ References:
   (`MIN_CASES`, `sparse_switch`).
 - `.ai/codegen-invariants.md` sections "`cset`/`csel` exist only fused with their
   compare" (plan-171-D) and "From `-O2` a flag reader need not follow a compare"
-  (plan-189-B); `.ai/testing-gates.md` "`MFB_OPT`"; `src/docs/spec/architecture/17_mir-instruction-set.md`.
+  (plan-191-B); `.ai/testing-gates.md` "`MFB_OPT`"; `src/docs/spec/architecture/17_mir-instruction-set.md`.
 
 ## Prerequisites
 
 | Must be true | Command | Status |
 |---|---|---|
 | plan-171-E complete (the if-conversion row and `has_conditional_select`) | `ls planning/completed/plan-171-E-*` → one file; `git log --oneline -1 -S'fn has_conditional_select' -- src/codegen` → `a76ad78d6b` | MET (2026-11-14) |
-| plan-189-B complete (flag reuse runs at `-O2`, before this row) | `ls planning/completed/plan-189-B-*` → one file; `grep -n 'level_enabled(2)' src/optimizer/opt2/flags.rs` → line 112 | MET (2026-11-14, re-run at start: one file each, `a76ad78d6b`, line 112) |
+| plan-191-B complete (flag reuse runs at `-O2`, before this row) | `ls planning/completed/plan-191-B-*` → one file; `grep -n 'level_enabled(2)' src/optimizer/opt2/flags.rs` → line 112 | MET (2026-11-14, re-run at start: one file each, `a76ad78d6b`, line 112) |
 | The goldens are clean at the starting commit | `bash scripts/artifact-gate.sh target/release/mfb all` on a release build of the starting commit → `0 diff(s)` | MET (2026-11-14: `bash scripts/artifact-gate.sh /tmp/p190-mfb all` → `1826 tests, 2072 build(s), 2589 golden(s) checked, 0 diff(s)`) |
 
 Everything below is written against the world where these hold.
@@ -76,7 +76,7 @@ Everything below is written against the world where these hold.
   forms chains.
 - 2-way diamonds stay Level 3 (`opt2::ifconv`); this plan does not re-level it.
 - No change to `MATCH` dispatch: the jump table (plan-171-F) and the sparse switch
-  (plan-189-A) decide first, at code generation, at `-O1`; a match they take never
+  (plan-191-A) decide first, at code generation, at `-O1`; a match they take never
   reaches this row as a ladder (§5).
 - riscv64 excluded (§6). `-O0`/`-O1` byte-identical. Hand-written runtime helpers
   are not seen (the row runs only in `optimize_mir`, as ifconv does).
@@ -195,7 +195,7 @@ benchmark in the Validation Plan records it.
   flag-preserving (x86-64 `xor`), so the row never emits one.
 - *Several selects may read one compare at `-O2`.* `flags::fuse` (L2) already
   deletes a compare before a `cset`/`csel`/`csinc`/`csneg` whose flags are held
-  (`flags.rs`, `readers_qualify` lists them); `.ai/codegen-invariants.md` plan-189-B
+  (`flags.rs`, `readers_qualify` lists them); `.ai/codegen-invariants.md` plan-191-B
   section: "a `b.cc`/`cset`/`csel` can read flags set several instructions, or
   blocks, earlier". `assert_flag_readers_fused` runs before selection, so it never
   sees this row's output (`builder_registers.rs`: `lower_to_mir_owned` →
@@ -574,7 +574,7 @@ Commit: `aa62fd5f56` (Corrections 9–10 and the validation results: the commit 
   to the default run's (macOS, aarch64; native dumps skipped by design, `.run`/build.log
   compared). x86-64 at runtime: box 2227 (Alpine x86_64 musl; x86-64 needs an x86 box),
   `FILTER=control-flow bash scripts/linux-runtime-proof.sh /tmp/p190d/mfb-O2 2227 linux-x86_64`
-  where `/tmp/p190d/mfb-O2` is a wrapper inserting `-O 2` after `build` (the plan-189-B
+  where `/tmp/p190d/mfb-O2` is a wrapper inserting `-O 2` after `build` (the plan-191-B
   Correction 8 method) → every failure also fails with the base compiler at `-O2`.
 - Benchmark (macOS host): `benchmark/language/mfb` built at `-O2` by the base and the new
   compiler, 3 interleaved rounds of `--run 10` each, row min-of-mins, geomean new/base

@@ -1,4 +1,4 @@
-//! plan-189-B — flag reuse from arithmetic. At `-O2` on AArch64 and x86-64 the
+//! plan-191-B — flag reuse from arithmetic. At `-O2` on AArch64 and x86-64 the
 //! zero test of a checked difference reads the subtraction's own flags past its
 //! overflow branch (`subs; b.vs; cset`, no `cmp_imm`), and on x86-64 the
 //! `test` after an `and`/`or`/`xor` of the same register is gone (the op set

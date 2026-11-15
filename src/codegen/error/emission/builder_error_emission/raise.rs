@@ -18,7 +18,7 @@ impl CodeBuilder<'_> {
         // x86-64), the code goes straight to its argument register, after the
         // location (`emit_error_return`).
         //
-        // plan-189-C: where the raise goes through a shared stub, the constant
+        // plan-191-C: where the raise goes through a shared stub, the constant
         // is the stub's own, on every backend.
         if (crate::optimizer::level_enabled(1)
             && crate::optimizer::opt2::shared_exit::min_length().is_some())
@@ -123,7 +123,7 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
-    /// The shared stub (`optimizer::raise_stubs`, plan-189-C) that does this
+    /// The shared stub (`optimizer::raise_stubs`, plan-191-C) that does this
     /// raise's work after its location, when the row is on for the module.
     fn raise_stub(
         &self,

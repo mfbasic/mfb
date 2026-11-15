@@ -1,4 +1,4 @@
-# plan-189-E: Function ordering by a static call graph
+# plan-191-E: Function ordering by a static call graph
 
 Last updated: 2026-11-11
 Effort: medium (1h–2h)

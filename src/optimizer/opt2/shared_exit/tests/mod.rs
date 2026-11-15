@@ -680,7 +680,7 @@ fn a_partly_shared_cold_exit_branches() {
 }
 
 /// A success exit and a raise's kept copy end in the same epilogue, the raise's
-/// behind an earlier round's label after its call (plan-189-C: `bl
+/// behind an earlier round's label after its call (plan-191-C: `bl
 /// _mfb_rt_raise_0; shared_exit_9: <epilogue>`). The success exit stays in
 /// place whatever happens, so it keeps the copy, and the raise — still
 /// directly behind its call on every path — branches to it.

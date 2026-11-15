@@ -32,7 +32,7 @@ pub(crate) fn lower_module_for_platform(
     crate::codegen::runtime::thread::value_functions::reset();
     // bug-806: likewise the module-owned resource kinds its stores list.
     crate::codegen::resource::module_owner::reset_requested_kinds();
-    // plan-189-C: the shared trap stubs this module's raises call are collected
+    // plan-191-C: the shared trap stubs this module's raises call are collected
     // while its functions lower, and lowered with the relocation-gated helpers.
     crate::optimizer::raise_stubs::begin_module(module.debug.enabled);
     // Imported packages are now decoded and merged into the project IR upstream
@@ -291,7 +291,7 @@ pub(crate) fn lower_module_for_platform(
             module.debug.enabled,
         )
     });
-    // plan-189-E: order the folded functions by the static call graph — hot
+    // plan-191-E: order the folded functions by the static call graph — hot
     // callees behind their heaviest caller, cold functions last. After ICF, so
     // its survivor (the earliest in lowering order) is unchanged. `-O0`/`-O1`
     // and `--debug` keep lowering order.
