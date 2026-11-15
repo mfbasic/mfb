@@ -26,7 +26,8 @@ use crate::testutil::{try_code_for_linking_src, CodeTarget};
 ///
 /// `getpid` is the symbol — it takes no arguments and exists everywhere, and
 /// nothing is executed. What is under test is the thunk the compiler builds
-/// around the call.
+/// around the call. The ABI return is `CInt64`, which fills the register and is
+/// never extended, so the only narrowing in the thunk is the `OUT` slot's.
 fn program(ctype: &str, mfb_type: &str) -> String {
     format!(
         "IMPORT io\n\
@@ -34,7 +35,7 @@ fn program(ctype: &str, mfb_type: &str) -> String {
          LINK \"c\" AS libc\n\
          \x20 FUNC fetch() AS {mfb_type}\n\
          \x20   SYMBOL \"getpid\"\n\
-         \x20   ABI (slot OUT {ctype}) AS status CInt32\n\
+         \x20   ABI (slot OUT {ctype}) AS status CInt64\n\
          \x20   RETURN slot\n\
          \x20 END FUNC\n\
          END LINK\n\
@@ -87,14 +88,16 @@ fn thunk_operands(plan: &crate::codegen::engine::types::NativeCodePlan) -> Vec<S
 /// turns four presence checks into a statement about which arm ran.
 const OUT_TYPES: &[(&str, &str, &str)] = &[
     // The whole point: a C `int` of -1 is 0xFFFFFFFF in the slot, and reading it
-    // as a word without sign-extending gives 4294967295.
-    ("CInt32", "Integer", "sxtw"),
+    // as a word without sign-extending gives 4294967295 (bug-1589: the word is
+    // extended in place by one shift pair, which the AArch64 combiner fuses into
+    // a signed bitfield extract, `sbfx`).
+    ("CInt32", "Integer", "sbfx"),
     // Normalized to 0 or 1 through a branch, so any non-zero byte pattern in the
     // slot -- including one the callee never wrote -- becomes exactly TRUE.
     ("CBool", "Boolean", "_out_bool_true"),
-    // Masked to its low byte, because the other seven belong to whatever was
-    // there before.
-    ("CByte", "Integer", "255"),
+    // Zero-extended from its low byte (the unsigned pair, fused into `ubfx`),
+    // because the other seven belong to whatever was there before.
+    ("CByte", "Integer", "ubfx"),
     // An MFBASIC `Float` is finite by construction, so an Inf or NaN the callee
     // wrote has to be refused here rather than propagated.
     ("CDouble", "Float", "_out_float_finite"),

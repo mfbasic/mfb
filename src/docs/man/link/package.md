@@ -125,7 +125,11 @@ unchecked. A `Float` passed to a `CFloat` slot is rounded, and raises
 `ErrFloatOverflow` when too large. A NaN or infinite `CFloat`/`CDouble` result
 raises `ErrFloatNaN` or `ErrFloatInf`. A `CPtr` return paired with an `AS String`
 wrapper is copied and checked as UTF-8 (`ErrEncoding`), and a NULL pointer
-becomes the empty `String`. A nonzero `CBool` is `TRUE`.
+becomes the empty `String`. A nonzero `CBool` is `TRUE`. A narrow integer
+result, returned or written to an `OUT` slot, is read at its declared width: a
+`CInt8`, `CInt16` or `CInt32` of `-1` is `-1`, and a `CByte`, `CUInt8`, `CUInt16`
+or `CUInt32` result is never negative and never larger than its type allows. A
+gate reads the same value.
 
 ## Result gates
 

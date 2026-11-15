@@ -392,7 +392,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1567   | HIGH     | a lambda capturing a map `FOR EACH` entry (`MapEntry`) stores the per-iteration stack-slot address; calling it after the loop segfaults |
-| [ ]  | 1589   | HIGH     | `CInt8`/`CInt16`/`CUInt8`/`CUInt16`/`CUInt32` LINK results (return, `OUT` slot, gates, `RETURN` read) are not sign- or zero-extended: `int8_t -1` → `4294967295`, `OUT CInt16 -7` → `65529`, `RETURN r < 0` is always FALSE |
 | [ ]  | 1590   | HIGH     | LINK wrapper parameter/result types are never checked against the ABI ctypes they bind: `Integer`→`CPtr` forges pointers (SIGSEGV), a `CInt32` return used as a `String` gives SIGSEGV/SIGBUS, `Integer`↔`CDouble` passes raw bits |
 | [ ]  | 1592   | HIGH     | Float operands in LINK `SUCCESS_ON`/`ERROR_ON`/`RETURN` are silently wrong: a `CDouble` return is read from `x0` not `d0`, every float literal folds to 0 (also `CONST a = 0.5` pins), and `OUT CDouble` slots compare as integer bits |
 | [ ]  | 1599   | HIGH     | direct calls to `alias::func(...)` (LINK functions) are not checked by `ir::shape`: too few args pass register garbage, extras are dropped, a `String` goes in as an Integer, an Integer literal reaches a `CDouble` as raw bits, named args bind by position |

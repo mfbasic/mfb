@@ -5,13 +5,13 @@
 > Fix: one helper that extends a loaded C scalar by its ctype using the existing width table, used by all three sites (the CInt32 special case folds into it); no per-ctype copies at the sites. All backends share the `abi::` helpers; check a load/extend op exists per target or compose from shifts.
 > Deletes: the CInt32-only extension branch and the "already delivers low bits" arm.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: small (<1h)
 Severity: HIGH
 Class: Correctness (silent wrong values across the native boundary)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/native/native-link-narrow-int-results-rt — a vendored dylib returning `int8_t`/`int16_t` negatives (direct return and `OUT` slot) plus an asm `uint8_t` function that leaves bits 8..63 dirty; must print `-1`, `TRUE`, `-5`, `-7`, `255`
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/runtime/rt_link_narrow_int.rs (`narrow_link_integer_results_extend_from_their_declared_width`): a C library compiled by the test (the `rt_link_cfloat` pattern, not a vendored binary); a `uint64_t` function declared narrower on the MFBASIC side stands in for the asm callee with dirty upper bits, so it runs on every Unix host
 Found by: bug hunt 2026-11-11 (d5)
 
 A native `LINK` function whose ABI return, or whose `RETURN`-named `OUT` slot, is one of
@@ -153,3 +153,69 @@ table (`CAbiType::Int8 => Some(8)`, …) that the scalar paths need.
 - `mfb spec language native-libraries` §17 "other return types load the raw 64-bit value"
   — update in the same change.
 - Struct fields (`struct_marshal.rs:marshal_struct_out`) — unaffected, already correct.
+
+## Fix
+
+Measured cause (confirms the Cause note): the three sites read the C value as a bare
+64-bit word. Now one width table and one helper in
+`src/codegen/link/thunk/link_thunk/struct_marshal.rs`:
+
+- `narrow_int_width(ctype) -> Option<(bits, signed)>` — the struct-field table
+  (`Int8`/`Int16`/`Int32` signed, `UInt8`/`Byte`/`UInt16`/`UInt32` unsigned);
+  `narrow_signed_bits` (the `BIND IN` range check) is now derived from it.
+- `emit_extend_c_int(ctype, reg, ..)` — shift left by `64 - bits`, then arithmetic
+  (signed) or logical (unsigned) shift right; nothing for every other ctype. Pure
+  `abi::` shifts, so every backend lowers it.
+
+Sites (`lower_thunk.rs:lower_link_thunk`): the "Derive the status value" step extends
+the C return into `STATUS_OFF` (the CInt32-only branch is gone; for `CInt32` the
+emitted `lsl 32`/`asr 32` is unchanged), and every narrow-integer `OUT` word is
+extended in place, once, in the loop that maps expression names to frame slots — so
+a gate, a `RETURN` expression and a bare `RETURN <slot>` all read the extended value.
+The readers then just load: `emit_return_passthrough`'s integer ctypes are one arm
+loading `STATUS_OFF` (the CInt32 arm, the `CByte` mask arm and the "already delivers
+low bits" arm are deleted), and the OUT-result match lost its `CInt32` (`sxtw`) and
+`CByte` arms to the plain-load arm. `CBool`, floats, `CPtr`-as-`String`, `CBuffer`,
+struct slots and arguments are unchanged.
+
+Runs:
+
+- RED at HEAD (94608b1ebe, `target/release/mfb` before the edit) on the test's own
+  program: `i8id 4294967295`, `isNeg8 FALSE`, `i16id 4294967291`, the `ERROR_ON r = -1`
+  line missing (the gate never fired), `out16 65529`, then the `SUCCESS_ON o = -3`
+  gate on an `OUT CInt8` failed (`7-703-0008`).
+- GREEN: `cargo test --release --test rt_link_narrow_int --
+  narrow_link_integer_results_extend_from_their_declared_width` -> 1 passed (all 15
+  lines, incl. `u8g 255`, `u16g 511`, `i8g -1`, `byteg 255`, `u32g 4294967294`).
+- The same program builds for `linux-x86_64`, `linux-riscv64`, `linux-aarch64` and
+  `windows-x86_64` (`mfb build -q -target <t> .`, system locators); not run there
+  (the helper is target-neutral `abi::` shifts).
+
+Goldens expected to move: none. The only native-code golden with a `LINK` thunk is
+`tests/byte-identity/link-const-pins` (a `CInt64` return and `OUT CBuffer`, neither
+narrow), checked with `--artifact link-const-pins`. Emitted code that does move,
+with no golden over it: a bare `RETURN` of a `CPtr`/`CInt64`/`CUInt64` ABI return now
+loads `STATUS_OFF` instead of `CRET_OFF` (same value); an `OUT CInt32` result is
+extended by `lsl`/`asr` after the call instead of `sxtw` at the read (libsnd
+`getMajorCount`/`getSubtypeCount`); a `CByte` return or `OUT` uses the shift pair
+instead of `and 255`.
+
+Two unit tests pinned the deleted arms by marker and were corrected, only on the
+disproved lines (`src/codegen/builtins/tests/link_value_widths.rs:RETURNS`,
+`link_out_widths.rs:OUT_TYPES`):
+(1) written as coverage for the thunk arms (`git log` 1a8c2bb3f6 2026-09-06, 7bf02e0dde
+2026-10-21); (2) they protect "each C width converts through its own arm, and only
+that arm"; (3) nothing else reads them (`grep -rln link_value_widths src tests` -> the
+file and its `mod.rs`); (4) the disproved lines are the `CInt32` OUT `sxtw` marker and
+the `CByte` `255` marker (the arms this Cause note deletes) and the narrow-integer
+rows' "carry no return-side normalization" premise, which is this bug (RED above).
+The markers are now the AArch64 combiner's fused extracts, `sbfx` for a signed narrow
+width and `ubfx` for an unsigned one, asserted absent from the other signedness and
+from `CInt64`/`CUInt64`; the OUT program's ABI return became `CInt64` so its own
+(unextended) status is not mistaken for the OUT slot's narrowing.
+`cargo test --bin mfb -- builtins_codegen::link_out_widths
+builtins_codegen::link_value_widths` -> 11 passed.
+
+`bash scripts/test-fast.sh --test rt_link_narrow_int --artifact link-const-pins`
+(`CARGO_TARGET_DIR=/tmp/bs46-b-target`) -> fmt/check/build/skips/tests/release-mfb ok,
+`artifact-link-const-pins` ok (0 diffs): `test-fast: ok`.
