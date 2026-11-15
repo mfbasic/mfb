@@ -138,6 +138,31 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
                 abi::store_u8(word, base_register, cc_offset + 16),
                 abi::store_u8(abi::ZERO, base_register, cc_offset + 17),
             ]);
+            // bug-1783: single-key mode hands every key in `mfb man io readKey`'s
+            // table to the reader, so the line discipline keeps none of them but
+            // Ctrl+C. `IEXTEN` (0x400, `c_lflag`) owns LNEXT/DISCARD/REPRINT/
+            // WERASE and DSUSP, `IXON` (0x200, `c_iflag`) START/STOP; both go.
+            // `ISIG` stays, so Ctrl+C still raises SIGINT at once (the documented
+            // exception, `mfb man term on` step 5), and the signal characters it
+            // must NOT take are disabled instead: QUIT (index 9), SUSP (10), DSUSP
+            // (11) and STATUS (18) set to `_POSIX_VDISABLE` (0xff). INTR (8) is
+            // left as the user's terminal had it.
+            instructions.extend([
+                abi::load_u64(word, base_register, modified_offset + 24),
+                abi::move_immediate(mask, "Integer", "1024"),
+                abi::bitwise_not(mask, mask),
+                abi::and_registers(word, word, mask),
+                abi::store_u64(word, base_register, modified_offset + 24),
+                abi::load_u64(word, base_register, modified_offset),
+                abi::move_immediate(mask, "Integer", "512"),
+                abi::bitwise_not(mask, mask),
+                abi::and_registers(word, word, mask),
+                abi::store_u64(word, base_register, modified_offset),
+                abi::move_immediate(word, "Integer", "255"),
+            ]);
+            for index in [9, 10, 11, 18] {
+                instructions.push(abi::store_u8(word, base_register, cc_offset + index));
+            }
         }
     }
 

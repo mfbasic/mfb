@@ -1490,6 +1490,10 @@ name = "rt_io_key_readers"
 path = "tests/runtime/rt_io_key_readers.rs"
 
 [[test]]
+name = "rt_readkey_ctrl_keys_under_pty"
+path = "tests/runtime/rt_readkey_ctrl_keys_under_pty.rs"
+
+[[test]]
 name = "rt_term_on_reentry"
 path = "tests/runtime/rt_term_on_reentry.rs"
 

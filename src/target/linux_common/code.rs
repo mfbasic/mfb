@@ -498,6 +498,30 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
                 abi::store_u8(word, base_register, cc_offset + 6),
                 abi::store_u8(abi::ZERO, base_register, cc_offset + 5),
             ]);
+            // bug-1783: single-key mode hands every key in `mfb man io readKey`'s
+            // table to the reader, so the line discipline keeps none of them but
+            // Ctrl+C. `IEXTEN` (0o100000 = 0x8000, `c_lflag`) owns LNEXT/DISCARD/
+            // REPRINT/WERASE, `IXON` (0o2000 = 0x400, `c_iflag`) START/STOP; both
+            // go. `ISIG` stays, so Ctrl+C still raises SIGINT at once (the
+            // documented exception, `mfb man term on` step 5), and the signal
+            // characters it must NOT take are disabled instead: QUIT (index 1) and
+            // SUSP (10) set to `_POSIX_VDISABLE`, which is 0 on Linux. INTR (0) is
+            // left as the user's terminal had it.
+            instructions.extend([
+                abi::load_u32(word, base_register, modified_offset + 12),
+                abi::move_immediate(mask, "Integer", "32768"),
+                abi::bitwise_not(mask, mask),
+                abi::and_registers(word, word, mask),
+                abi::store_u32(word, base_register, modified_offset + 12),
+                abi::load_u32(word, base_register, modified_offset),
+                abi::move_immediate(mask, "Integer", "1024"),
+                abi::bitwise_not(mask, mask),
+                abi::and_registers(word, word, mask),
+                abi::store_u32(word, base_register, modified_offset),
+            ]);
+            for index in [1, 10] {
+                instructions.push(abi::store_u8(abi::ZERO, base_register, cc_offset + index));
+            }
         }
     }
 

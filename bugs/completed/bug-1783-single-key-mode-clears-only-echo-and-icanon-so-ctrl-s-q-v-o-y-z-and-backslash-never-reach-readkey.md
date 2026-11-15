@@ -10,8 +10,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (documented key table not honoured; terminal left in single-key mode after Ctrl+\ / Ctrl+Z)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_readkey_ctrl_keys_under_pty.rs — run the repro under a pty (python3 `pty`), write `\x13 \x11 \x16 \x0f \x1c` to the master, assert each comes back as `Unicode` with `ctrl` set and the process is still alive; a second case asserts that after `\x1a` the process is not stopped (`waitpid(WUNTRACED)` reports no stop) and the key is delivered
+Status: Fixed (bs50-agent-b, bug-staging-50)
+Regression Test: tests/runtime/rt_readkey_ctrl_keys_under_pty.rs (`every_documented_ctrl_key_reaches_read_key`, `..._under_term_on`, `ctrl_c_in_single_key_mode_still_stops_the_program_at_once`), on a pty that is the program's controlling terminal with the program in the foreground process group, as under a shell
 Found by: bug hunt 2026-11-11 (g6)
 
 `mfb man io readKey` documents, for a plain terminal: "Ctrl+letter, Ctrl+Space, Ctrl+\,
@@ -244,3 +244,60 @@ Commit: —
 Single-key mode is `~ECHO ~ICANON` only; the driver keeps STOP/START/LNEXT/DISCARD/
 SUSP/DSUSP/QUIT, so seven documented Ctrl keys are lost or fatal and two of them leave
 the terminal raw. Clear `ISIG|IEXTEN|IXON` too and synthesise SIGINT for 0x03.
+
+## Fix (bs50-agent-b, bug-staging-50)
+
+`emit_apply_raw_mode`, macOS (`src/target/macos_aarch64/code.rs`) and Linux
+(`src/target/linux_common/code.rs`, all three Linux targets), in its
+`disable_canonical` branch only — the single-key mode `term::on` and the keystroke
+readers install. The line readers' cooked read passes `disable_canonical = false` and
+is byte-identical.
+
+- `IEXTEN` cleared (`c_lflag`; macOS 0x400, Linux 0x8000): LNEXT, DISCARD, REPRINT,
+  WERASE, and macOS DSUSP.
+- `IXON` cleared (`c_iflag`; macOS 0x200, Linux 0x400): START/STOP.
+- QUIT and SUSP (and on macOS DSUSP and STATUS) set to `_POSIX_VDISABLE` (macOS 0xff
+  at `c_cc` 9/10/11/18; Linux 0 at `c_cc` 1/10). `ISIG` and INTR are left alone.
+
+**Deviation from the Cause note, and why.** The note says to clear `ISIG` and keep
+Ctrl+C by having the reader synthesise SIGINT for a bare 0x03. That changes a contract
+this doc does not settle: `mfb man term on` step 5 says Ctrl+C "still stops the program
+either way, but on a terminal using full key reporting it arrives as a key, so it takes
+effect the next time the program reads ... rather than at once" — i.e. on a plain
+terminal it stops the program AT ONCE, even while the program is not reading. With
+`ISIG` off, a `term::on` program busy drawing would ignore Ctrl+C until its next read.
+Keeping `ISIG` and disabling only the signal characters the key table hands to the
+program meets the rule (every table key reaches `io::readKey`; Ctrl+C is the one
+exception, unchanged) without that change, and needs no reader change. The guard
+`ctrl_c_in_single_key_mode_still_stops_the_program_at_once` pins it: a `term::on`
+program that never reads exits 130 within a second of Ctrl+C, terminal restored. If
+the owner prefers the `~ISIG` design, that test and `mfb man term on` step 5 are what
+change.
+
+Measured:
+
+- macOS, RED at the pre-fix build: `cargo test --release --test
+  rt_readkey_ctrl_keys_under_pty`: both key tests FAILED with no keys printed,
+  `STATUS -3` (SIGQUIT from Ctrl+\) and `RESTORED 0` (terminal left raw); the Ctrl+C
+  guard passed. GREEN after: 3 passed.
+- Linux aarch64 glibc (box 2226), the same three programs cross-built with `mfb build
+  --target linux-aarch64` and the same pty driver: all ten keys in order, `STATUS 0`,
+  `RESTORED 1`, with and without `term::on`; Ctrl+C: `STATUS 130`, `RESTORED 1`, 1 s.
+- Spec: `mfb spec stdlib io-input`, "The readers", gains the single-key flag set.
+  The man table needed no change: it is now true.
+
+### Goldens expected to move
+
+The emitted code of every program whose `term::on` or keystroke reader runs on a
+terminal, on macOS and Linux: the single-key branch of `emit_apply_raw_mode` adds two
+flag-word read-modify-writes and four (macOS) or two (Linux) `c_cc` byte stores. That
+includes `artifact-gate` byte-identity fixtures under `term/` and `io/` that use
+`term::on` or `io::readKey`/`readRaw`/`readScalar`/`readGrapheme`, and any native/asm
+golden of such a program. Not IR goldens (codegen only). Windows untouched.
+Measured: `scripts/test-fast.sh --test rt_readkey_ctrl_keys_under_pty --artifact term
+--artifact io`: the new binary 3/3 ok; `artifact-gate` DIFF on exactly the four POSIX
+`.ncode` goldens of each cover fixture —
+`tests/byte-identity/term/term_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64}.ncode`
+and `tests/byte-identity/io/io_codegen_cover_rt.{same four}.ncode` (the Windows ones
+and the IR/NIR goldens unchanged). The run's other failures are bug-1800's three
+expected `build_replay` IR goldens.

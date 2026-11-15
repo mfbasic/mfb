@@ -140,6 +140,18 @@ engine. Each switches a terminal to single-key, no-echo mode for the call (and
 restores it), and an `--app` window to raw input, for the wait as well as the
 read. [[src/codegen/builtins/io/gen_read_key_family.rs:lower_key_reader]]
 
+**Single-key mode leaves the line discipline no key but Ctrl+C** (bug-1783), so every
+control key in `mfb man io readKey`'s table reaches the decoder (`keys.rs:c0_key`).
+Beyond `ECHO` and `ICANON` it clears `IEXTEN` (LNEXT, DISCARD, REPRINT, WERASE; DSUSP
+on macOS) and `IXON` (START/STOP: Ctrl+S would otherwise freeze the output), and it
+disables the QUIT and SUSP characters (and on macOS DSUSP and STATUS) by setting them
+to `_POSIX_VDISABLE` (0xff on macOS, 0 on Linux). `ISIG` stays on with INTR as the
+terminal had it: Ctrl+C is the documented exception, and still raises SIGINT the moment
+it is typed, read or not. `term::on` and the per-call keystroke readers share this
+mode; the line readers' cooked read (`disable_canonical` false) keeps every flag.
+[[src/target/macos_aarch64/code.rs:emit_apply_raw_mode]]
+[[src/target/linux_common/code.rs:emit_apply_raw_mode]]
+
 | Reader | Engine mode | Takes | Skips |
 |---|---|---|---|
 | `readRaw` | byte | the next byte as delivered | nothing |
