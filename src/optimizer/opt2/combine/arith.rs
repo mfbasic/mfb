@@ -119,6 +119,58 @@ pub(super) fn multiply_add(context: &Context, at: usize) -> Option<Rewrite> {
     })
 }
 
+/// R5 (c)/(d), the mask applied before the shift: `and_imm t, s, #M ;
+/// lsl_imm|lsr_imm d, t, #k` with `M` a run of ones that the shift moves to or
+/// from bit 0 — `(s & (2^w−1)) << k` is `ubfiz d, s, #k, #min(w, 64−k)` and
+/// `(s & ((2^w−1) << k)) >> k` (logical) is `ubfx d, s, #k, #w`.
+fn masked_bitfield(context: &Context, at: usize) -> Option<Rewrite> {
+    let first = context.at(at)?;
+    let second = context.at(at + 1)?;
+    if !has_only(first, &["dst", "src", "imm"])
+        || !matches!(second.op, CodeOp::LslImm | CodeOp::LsrImm)
+        || !has_only(second, &["dst", "src", "shift"])
+    {
+        return None;
+    }
+    let t = context.bit(first, "dst")?;
+    let k = number(second, "shift")?;
+    if !(1..=63).contains(&k)
+        || context.bit(second, "src") != Some(t)
+        || !context.gone_after(at + 1, t)
+    {
+        return None;
+    }
+    let mask: u64 = first.get("imm")?.parse().ok()?;
+    let (op, width) = if second.op == CodeOp::LslImm {
+        (CodeOp::Ubfiz, low_mask_width(mask)?.min(64 - k))
+    } else {
+        if mask.trailing_zeros() != k as u32 {
+            return None;
+        }
+        (CodeOp::Ubfx, low_mask_width(mask >> k)?)
+    };
+    let (dst, src) = (second.operand("dst")?, first.operand("src")?);
+    if is_stack_pointer(dst) || is_stack_pointer(src) {
+        return None;
+    }
+    let combined = built(
+        op,
+        vec![
+            ("dst", dst.clone()),
+            ("src", src.clone()),
+            ("lsb", text(k)),
+            ("width", text(width)),
+        ],
+        second,
+    );
+    Some(Rewrite {
+        replace_at: at + 1,
+        delete: vec![at],
+        combined,
+        family: Family::Bitfield,
+    })
+}
+
 /// The width `w` of a low mask `2^w − 1` (`w` in 1–63).
 fn low_mask_width(value: u64) -> Option<i64> {
     (value != 0 && value & value.wrapping_add(1) == 0 && value != u64::MAX)
@@ -129,10 +181,16 @@ fn low_mask_width(value: u64) -> Option<i64> {
 /// #k, #w` when `k + w ≤ 64` (the mask keeps only bits `asr` and `lsr`
 /// agree on); (b) `lsl_imm t, s, #a ; lsr_imm d, t, #b` → `ubfx d, s, #(b−a),
 /// #(64−b)` when `b ≥ a`, else `ubfiz d, s, #(a−b), #(64−a)`; with `asr_imm`,
-/// `sbfx`/`sbfiz` likewise.
+/// `sbfx`/`sbfiz` likewise. plan-189-D adds the mask-first orders: (c)
+/// `and_imm t, s, #(2^w−1) ; lsl_imm d, t, #k` → `ubfiz d, s, #k, #min(w,
+/// 64−k)`; (d) `and_imm t, s, #((2^w−1) << k) ; lsr_imm d, t, #k` → `ubfx d,
+/// s, #k, #w`.
 pub(super) fn bitfield(context: &Context, at: usize) -> Option<Rewrite> {
     let first = context.at(at)?;
     let second = context.at(at + 1)?;
+    if first.op == CodeOp::AndImm {
+        return masked_bitfield(context, at);
+    }
     if !matches!(first.op, CodeOp::LslImm | CodeOp::LsrImm | CodeOp::AsrImm)
         || !has_only(first, &["dst", "src", "shift"])
     {

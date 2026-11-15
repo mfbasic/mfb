@@ -248,10 +248,17 @@ pub(super) fn unboxed_trap_result_candidates(ops: &[NirOp]) -> HashMap<String, U
 /// chain's error in `$trap_errN`) and delivers it with `Bind y = $trap_valN` (or
 /// `Assign`). When that store is the slot's ONLY read in the function — checked
 /// here, not assumed, so an optimizer rewrite that reads it again keeps the copy
-/// — the read is its last use, and copying the block only to drop the original at
-/// scope end is a wasted allocation on every evaluation. Address-taken slots are
-/// excluded (`LocalRef`), and so is a slot read anywhere but a store's whole
-/// value.
+/// — and it runs at most once per binding of the slot, the read is its last use,
+/// and copying the block only to drop the original at scope end is a wasted
+/// allocation on every evaluation. Address-taken slots are excluded (`LocalRef`),
+/// and so is a slot read anywhere but a store's whole value.
+///
+/// bug-1526: one textual read is one dynamic read only when it sits in no loop
+/// the slot's bind is outside of. `-O1`'s place forwarding repoints a loop body's
+/// `MUT w = v` at the slot itself (`LET v = $trap_valN` sits before the loop), so
+/// the single read runs once per iteration while the slot is stored once; moving
+/// it emptied the slot for the second iteration. The loops enclosing the bind and
+/// the read are compared, and a read nested deeper than its bind copies.
 pub(super) fn trap_delivery_moves(ops: &[NirOp]) -> HashSet<String> {
     use nir::visit::{walk_op, walk_value, NirVisitor};
     #[derive(Default)]
@@ -259,6 +266,15 @@ pub(super) fn trap_delivery_moves(ops: &[NirOp]) -> HashSet<String> {
         stored: HashMap<String, usize>,
         reads: HashMap<String, usize>,
         address_taken: HashSet<String>,
+        /// The loops enclosing the op being visited, outermost first, each named
+        /// by its visit order.
+        loops: Vec<usize>,
+        next_loop: usize,
+        /// The enclosing loops of each local's bind.
+        bound_in: HashMap<String, Vec<usize>>,
+        /// The enclosing loops of each local's store-reads (a `Bind`/`Assign`
+        /// whose whole value reads it).
+        stored_in: HashMap<String, Vec<Vec<usize>>>,
     }
     impl NirVisitor for Collector {
         fn visit_op(&mut self, op: &NirOp) {
@@ -271,8 +287,29 @@ pub(super) fn trap_delivery_moves(ops: &[NirOp]) -> HashSet<String> {
             };
             if let Some(NirValue::Local(name)) = stored {
                 *self.stored.entry(name.clone()).or_default() += 1;
+                self.stored_in
+                    .entry(name.clone())
+                    .or_default()
+                    .push(self.loops.clone());
+            }
+            if let NirOp::Bind { name, .. } = op {
+                self.bound_in.insert(name.clone(), self.loops.clone());
+            }
+            let is_loop = matches!(
+                op,
+                NirOp::While { .. }
+                    | NirOp::For { .. }
+                    | NirOp::DoUntil { .. }
+                    | NirOp::ForEach { .. }
+            );
+            if is_loop {
+                self.loops.push(self.next_loop);
+                self.next_loop += 1;
             }
             walk_op(self, op);
+            if is_loop {
+                self.loops.pop();
+            }
         }
         fn visit_value(&mut self, value: &NirValue) {
             match value {
@@ -295,6 +332,11 @@ pub(super) fn trap_delivery_moves(ops: &[NirOp]) -> HashSet<String> {
                 && **stored == 1
                 && collector.reads.get(*name) == Some(&1)
                 && !collector.address_taken.contains(*name)
+                && collector.stored_in.get(*name).is_some_and(|reads| {
+                    reads
+                        .iter()
+                        .all(|read| collector.bound_in.get(*name) == Some(read))
+                })
         })
         .map(|(name, _)| name.clone())
         .collect()

@@ -109,7 +109,7 @@ impl CodeBuilder<'_> {
         let remaining_slot = self.allocate_stack_object("for_each_remaining", 8);
         let local_slot = self.allocate_stack_object(name, 8);
         let entry_payload_slot = if map_entry_types.is_some() {
-            Some(self.allocate_stack_object("for_each_map_entry", 16))
+            Some(self.allocate_stack_object("for_each_map_entry", MAP_ENTRY_BLOCK_SIZE))
         } else {
             None
         };

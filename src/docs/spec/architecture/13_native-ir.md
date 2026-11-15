@@ -144,19 +144,40 @@ A `Match` case is a `NirMatchPattern` (`Else`, `Value(v)`, or `OneOf([v…])`),
 an optional guard value, and a body. Patterns serialize with `"kind"` of
 `else` / `value` / `oneOf`. [[src/target/shared/nir/mod.rs:NirMatchPattern]]
 
-The code generator lowers a `Match` one of two ways. When every arm is unguarded
-and each pattern is a literal `Integer`/`Byte`, an enum member (its ordinal) or a
-union member (its tag word), with at least 4 distinct keys filling at least 40 % of
-a span of at most 1024 (and `|min| ≤ 2047`), it computes the key once, rebases it
-by the smallest key, branches unsigned-above to the default — the `CASE ELSE` arm,
-or the match end — and dispatches through one `br_table` whose holes also name
-the default; each arm then follows under its own label (plan-171-F). A key named
-by two arms belongs to the first, as in source order. Every other `Match` — any
-guard, a `String`/`Float`/`Fixed`/`Money`/record scrutinee, fewer or sparser keys
-— is a chain: the scrutinee stored once, then per arm a reload, the compare and a
-branch to the next arm. Both run the same arm bodies (binds, guard, body).
+The code generator lowers a `Match` one of three ways. When every arm is
+unguarded and each pattern is a literal `Integer`/`Byte`, an enum member (its
+ordinal) or a union member (its tag word) — `CASE ELSE`, if present, last — the
+match is *key-literal*: its key is computed once (a union's tag word loaded once)
+and dispatched before any arm. With at least 4 distinct keys filling at least
+40 % of a span of at most 1024 (and `|min| ≤ 2047`), it rebases the key by the
+smallest key, branches unsigned-above to the default — the `CASE ELSE` arm, or the
+match end — and dispatches through one `br_table` whose holes also name the
+default (plan-171-F, every level). A key-literal match the table does not take
+whole is, at `-O1` and above, a *sparse switch* (plan-189-A, the "Switch lowering
+strategies" row) when it has at least 4 distinct keys or its keys form a bit test:
+`optimizer::switch_lowering::plan_clusters` partitions the sorted keys into the
+fewest clusters, each a single key, a sub-range that passes the table rule above
+(its own bounded `br_table`), or a *bit test* — keys within 64 consecutive values
+going to at most three arms (at least 3 keys for one arm, 5 for two, 6 for three),
+dispatched as `1 << (key - base)` (`lslv`) and-ed with one mask per arm, `base` 0
+when every key is already in `0..=63`. The clusters are searched by a balanced
+binary search on their lower bounds (a signed `key >= pivot` takes the right
+half) down to leaves of at most 3 clusters, tested in key order; a leaf ends in a
+branch to the default. A cluster whose bounds the search has already established
+drops its bounds compare, and a single key the search has pinned is a plain
+branch. A key outside `0..=2047` is compared through a register (`mov_imm` of its
+two's-complement bits), never as a `cmp_imm`. Each arm then follows under its own
+label in source order. A key named by two arms belongs to the first, as in source
+order. Every other `Match` — any guard, a `String`/`Float`/`Fixed`/`Money`/record
+scrutinee, a key-literal match with fewer than 4 keys and no bit test, and every
+non-table key-literal match at `-O0` — is a chain: the scrutinee stored once, then
+per arm a reload, the compare and a branch to the next arm. All three run the same
+arm bodies (binds, guard, body).
 [[src/codegen/engine/control/builder_control/match_table.rs:classify_match_table]]
+[[src/codegen/engine/control/builder_control/match_table.rs:sparse_switch]]
 [[src/codegen/engine/control/builder_control/match_table.rs:lower_match_table]]
+[[src/codegen/engine/control/builder_control/match_switch.rs:emit_switch]]
+[[src/optimizer/switch_lowering.rs:plan_clusters]]
 [[src/codegen/engine/control/builder_control/match_table.rs:lower_match_arm]]
 
 ## Value taxonomy

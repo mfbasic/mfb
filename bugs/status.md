@@ -138,10 +138,22 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   main's compiler reproduces every old golden). bug-1580's repro now passes (its doc says so; still open). Linux halves
   proven by the agents on Docker and one box each (2224/2226), not re-run by the coordinator. Windows halves unmeasured.
   Filed: 2040, 2050, 2051. bug-1650 corrected one test line (the bare `Json` assertion), with proof in its doc.
-* **Phase 28 (bug-staging-47, list fixed when its first agent starts):** HIGH after phase 27, the perf rows 1723, 1725
-  and 1726 held for a quiet machine (perf bugs run alone, at load < 4): 1682 + 1861 (one fix), 1860, 1862, 1863, 1702,
-  1844, 1616, 1814, 1925. A (optimizer): 1682, 1861, 1860, 1862, 1863. B: 1702, 1844, 1616, 1814, 1925.
-  Agent numbers: A 2080-2089, B 2090-2099.
+* **Phase 27 (bug-staging-46, list fixed 2026-11-14):** HIGH in table order after phase 26: 1509, 1584, 1973, 1567,
+  1589, 1590, 1592, 1599, 1961, 1526. A: 1509, 1584, 1973, 1526, 1567 (CASE values in the fallibility oracle; a
+  ValueResult moves by register class; RECOVER inside a loop leaves the handler; a move needs a once-per-store read;
+  a MapEntry capture is owned). B: 1589, 1590, 1592, 1599, 1961 (LINK narrow-int extension; wrapper types against ctypes;
+  float gate expressions refused; LINK calls checked; nested-lambda capture check). Nothing else joins it.
+  Agent numbers: A 2060-2069, B 2070-2079.
+  Landed: 1509, 1584, 1973, 1526, 1567, 1589, 1590, 1592 (gate: artifact-gate all 0 diffs, test-accept 1860 passed,
+  man 1146 passed, check-generated ok, clippy: no warning on an added line; no golden moved). Moved out: 1599 (agent
+  stopped by a T3 server restart mid-fix; its uncommitted work stays on `bs46-agent-b`) and 1961 (not started) -> phase 28.
+  Filed: 2060, 2070.
+* **Phase 28 (bug-staging-47, list fixed 2026-11-14):** HIGH after phase 27, the perf rows 1723, 1725 and 1726 held for
+  a quiet machine (perf bugs run alone, at load < 4) and 1814 and 1925 to phase 29 (ten bugs a phase): 1682 + 1861 (one
+  fix), 1860, 1862, 1863 (A, the optimizer's splice guard and its can-raise oracle); 1599, 1961, 1702, 1844, 1616 (B: LINK
+  calls checked, nested-lambda capture check, alias call normalization, package ownership tables, x86-64 scratch alias).
+  Agent numbers: A 2080-2089, B 2090-2099. 1599's partial uncommitted work (agent stopped by a server restart) is in the
+  worktree `bs46-agent-b`.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
@@ -208,6 +220,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 2060   | HIGH     | a map `FOR EACH` entry returned from a function (`RETURN e`) is the address of the callee's dead loop slot; the caller segfaults reading `f.key` (bug-1567 fixed only the closure capture) |
 | [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
@@ -375,9 +388,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1509   | HIGH     | a function whose only failure is in a CASE value is judged total, so an inline TRAP around a nested call to it never runs and the program dies uncaught (`ir/fallible.rs:statement_escapes` skips patterns) |
-| [ ]  | 1584   | HIGH     | `math::sqrt` of a `Float` anywhere inside an inline-`TRAP` expression fails the build with "instruction 'mov' field 'src' names the floating-point register" on all 5 targets (bug-1540 class, different emitter) |
-| [ ]  | 1973   | HIGH     | `RECOVER v` inside a FOR/FOR EACH/WHILE/DO loop in an inline TRAP handler does not leave the handler: the loop keeps running and the handler's trailing RECOVER overwrites the value (silent wrong result at -O0 and -O1) |
 | [ ]  | 1517   | MED      | an inline TRAP handler that reads `e` only in a CASE value has its binding removed as unused, and the build fails unlocated with "NIR local reference 'e' does not resolve" (`ir/lower/inline_trap.rs:ops_read_local` skips patterns) |
 | [ ]  | 1721   | MED      | every `general` predicate (`isPositive`/`isNegative`/`isZero`/`isEven`/`isOdd`/`isEmpty`/`isNotEmpty`/`isNumeric`) under an inline `TRAP` is an unlocated internal error "native runtime call 'X' has no return type" (`lower_call_result_value` lacks `lower_call`'s predicate dispatch) |
 | [ ]  | 1722   | MED      | a `vector::*` record constructor as an inline-`TRAP` value panics the compiler ("`%%vecnative:N` is not a register operand"): `lower_checked_value` uses `move_register` instead of `vector_value_as_block` first |
@@ -389,10 +399,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1567   | HIGH     | a lambda capturing a map `FOR EACH` entry (`MapEntry`) stores the per-iteration stack-slot address; calling it after the loop segfaults |
-| [ ]  | 1589   | HIGH     | `CInt8`/`CInt16`/`CUInt8`/`CUInt16`/`CUInt32` LINK results (return, `OUT` slot, gates, `RETURN` read) are not sign- or zero-extended: `int8_t -1` → `4294967295`, `OUT CInt16 -7` → `65529`, `RETURN r < 0` is always FALSE |
-| [ ]  | 1590   | HIGH     | LINK wrapper parameter/result types are never checked against the ABI ctypes they bind: `Integer`→`CPtr` forges pointers (SIGSEGV), a `CInt32` return used as a `String` gives SIGSEGV/SIGBUS, `Integer`↔`CDouble` passes raw bits |
-| [ ]  | 1592   | HIGH     | Float operands in LINK `SUCCESS_ON`/`ERROR_ON`/`RETURN` are silently wrong: a `CDouble` return is read from `x0` not `d0`, every float literal folds to 0 (also `CONST a = 0.5` pins), and `OUT CDouble` slots compare as integer bits |
 | [ ]  | 1599   | HIGH     | direct calls to `alias::func(...)` (LINK functions) are not checked by `ir::shape`: too few args pass register garbage, extras are dropped, a `String` goes in as an Integer, an Integer literal reaches a `CDouble` as raw bits, named args bind by position |
 | [ ]  | 1961   | HIGH     | a lambda nested inside a `collections::forEach` action captures an outer `MUT` by value with no `TYPE_LAMBDA_CAPTURE_UNSUPPORTED`: an escaping one keeps a frozen copy, and a nested forEach action loses every write (`m` stays 5, expected 28) |
 | [ ]  | 1510   | MED      | a lambda that captures a MUT inside a WHEN guard or a CASE value is accepted instead of `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` (`ir/verify/mod.rs:op_carries_closure`'s Match arm looks only at the scrutinee) |
@@ -402,6 +408,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1972   | MED      | a call through a function value (`f(1)` with `f AS FUNC…`), or an unannotated top-level LET, has no type in the monomorphizer: `take/drop/sort/distinct([f(1)])` die unlocated in native lowering or give a false `TYPE_UNKNOWN_VALUE` |
 | [ ]  | 1570   | LOW      | a user `toString(Pt)` override passed as a built-in callback (`collections::transform(pts, toString)`) is refused as "Built-in `toString` is not a value"; it works in every other value position |
 | [ ]  | 1942   | LOW      | `LAMBDA(i AS Integer) -> i = 2` is read as an assignment-bodied lambda: the common predicate shape fails with three cascading errors, root `TYPE_ASSIGN_REQUIRES_MUT` printed last, and no hint that `(i = 2)` spells equality |
+| [ ]  | 2070   | LOW      | a LINK wrapper parameter read only by `BUFFER … SIZE` is never type-checked: a `String` sizes the buffer from its pointer (build clean, run-time SIZE gate trips) |
 
 ## Diagnostics quality
 
@@ -473,7 +480,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1526   | HIGH     | `MUT w = v` in a loop, where `v` is a String/collection/record bound by an inline `TRAP`, segfaults on the second iteration at `-O1`..`-O3`: placefwd forwards `LET v = $trap_valN` into the loop and `trap_analysis.rs:trap_delivery_moves` treats the one textual read as a last-use move |
 | [ ]  | 1682   | HIGH     | at the default `-O1`, two sibling `IF` blocks on a constant-true condition that each declare the same local fail the build with the unlocated internal error "NIR local 'x' is declared more than once" (`opt1::branches::simplify_body` never updates its name set) |
 | [ ]  | 1702   | HIGH     | through `IMPORT pkg AS alias`, a call omitting a defaulted parameter passes nothing in its slot (garbage for `= 10`, segfault for a String default) and a named argument is not routed by name (`call_args.rs:normalize_local_call_arguments` looks up the aliased spelling only) |
 | [ ]  | 1723   | HIGH     | last-use liveness `fixed_point` re-walks nested loops to convergence: compile time is exponential in nesting depth when each loop carries a `MUT` dead after it (depth 14: 6 s, depth 16: 27 s for ~1k instructions) |

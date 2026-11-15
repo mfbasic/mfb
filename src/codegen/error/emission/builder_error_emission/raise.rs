@@ -17,8 +17,12 @@ impl CodeBuilder<'_> {
         // plan-171-H: where the shared-exit row runs (Level 1, AArch64 and
         // x86-64), the code goes straight to its argument register, after the
         // location (`emit_error_return`).
-        if crate::optimizer::level_enabled(1)
-            && crate::optimizer::opt2::shared_exit::min_length().is_some()
+        //
+        // plan-189-C: where the raise goes through a shared stub, the constant
+        // is the stub's own, on every backend.
+        if (crate::optimizer::level_enabled(1)
+            && crate::optimizer::opt2::shared_exit::min_length().is_some())
+            || crate::optimizer::raise_stubs::active()
         {
             return self.emit_error_return(RaisedCode::Immediate(code), message);
         }
@@ -52,6 +56,22 @@ impl CodeBuilder<'_> {
                 return Ok(());
             }
         }
+        let parks = !self.building_error_block && !self.emitting_error_route;
+        match self.raise_stub(&code, message, parks)? {
+            Some(stub) => self.emit_stub_raise(&code, &stub),
+            None => self.emit_inline_raise(code, message, parks)?,
+        }
+        self.emit_raise_route()
+    }
+
+    /// The raise's arguments, its `_mfb_make_error_result` call and its park,
+    /// all at the site.
+    fn emit_inline_raise(
+        &mut self,
+        code: RaisedCode<'_>,
+        message: &str,
+        parks: bool,
+    ) -> Result<(), String> {
         // The whole error-Result assembly (build the ErrorLoc, then land
         // tag/value/message/source in the return registers) is out-of-line in
         // `_mfb_make_error_result` (plan-16): each trap site just loads the five
@@ -68,16 +88,7 @@ impl CodeBuilder<'_> {
         if let RaisedCode::Register(code_register) = &code {
             self.emit(abi::move_register(abi::c_arg(3), code_register.clone()));
         }
-        self.emit(abi::move_immediate(
-            abi::c_arg(1),
-            "Integer",
-            &self.current_loc.line.to_string(),
-        ));
-        self.emit(abi::move_immediate(
-            abi::c_arg(2),
-            "Integer",
-            &self.current_loc.column.to_string(),
-        ));
+        self.emit_raise_location();
         if let RaisedCode::Immediate(code) = code {
             self.emit(abi::move_immediate(abi::c_arg(3), "Integer", code));
         }
@@ -106,9 +117,76 @@ impl CodeBuilder<'_> {
         // `emitting_error_route` = the trap-route rebuild's own OOM fallback): there
         // is no memory to park a block, so those stay the loose `RESULT_ERR_TAG`
         // legacy path that the catcher rebuilds.
-        if !self.building_error_block && !self.emitting_error_route {
+        if parks {
             self.emit_park_error_call(ParkedErrorSource::MakeErrorResult);
         }
+        Ok(())
+    }
+
+    /// The shared stub (`optimizer::raise_stubs`, plan-189-C) that does this
+    /// raise's work after its location, when the row is on for the module.
+    fn raise_stub(
+        &self,
+        code: &RaisedCode<'_>,
+        message: &str,
+        parks: bool,
+    ) -> Result<Option<String>, String> {
+        if !crate::optimizer::raise_stubs::active() {
+            return Ok(None);
+        }
+        let symbol_of = |value: &str| {
+            self.string_symbols
+                .get(value)
+                .cloned()
+                .ok_or_else(|| format!("native code string literal '{value}' has no data object"))
+        };
+        let filename = self.error_filename();
+        let file = if filename.is_empty() {
+            EMPTY_STRING_SYMBOL.to_string()
+        } else {
+            symbol_of(&filename)?
+        };
+        let stub = crate::optimizer::raise_stubs::RaiseStub {
+            code: match code {
+                RaisedCode::Immediate(code) => Some(code.to_string()),
+                RaisedCode::Register(_) => None,
+            },
+            message: symbol_of(message)?,
+            file,
+            parks,
+        };
+        Ok(crate::optimizer::raise_stubs::intern(stub))
+    }
+
+    /// The site's half of a stub raise: a computed code to its argument
+    /// register first (as the inline raise moves it), then the location, then
+    /// the call. Everything else is the stub's.
+    fn emit_stub_raise(&mut self, code: &RaisedCode<'_>, stub: &str) {
+        if let RaisedCode::Register(code_register) = code {
+            self.emit(abi::move_register(abi::c_arg(3), code_register.clone()));
+        }
+        self.emit_raise_location();
+        self.emit(abi::branch_link(stub));
+        self.push_internal_call_relocation(stub);
+    }
+
+    /// The raising site's line and column, in `_mfb_make_error_result`'s
+    /// argument registers 1 and 2.
+    fn emit_raise_location(&mut self) {
+        self.emit(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            &self.current_loc.line.to_string(),
+        ));
+        self.emit(abi::move_immediate(
+            abi::c_arg(2),
+            "Integer",
+            &self.current_loc.column.to_string(),
+        ));
+    }
+
+    /// Where the assembled error goes once it is in the result registers.
+    fn emit_raise_route(&mut self) -> Result<(), String> {
         // Inside a raw-capture region (inline `TRAP` on an inline built-in) the
         // error is not propagated: leave the raw `Result` in the standard
         // registers and join the capture point so it can be materialized. That

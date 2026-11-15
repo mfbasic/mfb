@@ -205,7 +205,15 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
   `lower_to_mir`, so the stream is a fixed point on re-lowering. Integer `b.cc`
   map to `jcc` directly. [[src/arch/x86_64/select.rs:x86_float_branch]]
 - **Flags are implicit.** x86 `add`/`sub` always set EFLAGS, so the flag-setting
-  `adds`/`subs` share the same encoding as `add`/`sub`. [[src/arch/x86_64/encode/emitter/integer.rs:alu3]]
+  `adds`/`subs` share the same encoding as `add`/`sub` — except `subs d, a, d`
+  (plan-189-B): `neg d; add d, a` would leave the add's CF and OF, so it is
+  `xchg d, a; sub d, a; lea a, [a + d]`, whose flags are exactly `cmp a, d`'s
+  and whose `lea` restores `a` without writing any. `and`/`or`/`xor` (every
+  form) set SF, ZF and PF from the result and clear CF and OF, the flags of
+  `test d, d`, so the Level-2 flag-reuse row drops the `cmp_imm d, 0` after one
+  (`Backend::logical_ops_set_flags`); a zero-register `orr`/`eor` is a bare
+  `mov` and is not one. [[src/arch/x86_64/encode/emitter/integer.rs:alu3]]
+  [[src/arch/x86_64/encode/tests/checked_fusion.rs:subs_into_its_rhs_subtracts_with_the_exact_flags]]
 - **A compare with zero is `test r, r`** (REX.W 85 /r, 3 bytes), for `cmp_imm r, 0`
   and `cmp r, xzr`, at every level (plan-171-B). It sets ZF, SF and PF from `r` and
   clears CF and OF exactly as `cmp r, 0` does — only AF, which nothing reads,
@@ -302,7 +310,7 @@ applies to **app (GTK) mode only**, not console mode. [[src/target/linux_common/
 - **Three-operand → two-operand.** The neutral `CodeOp` set is three-operand
   (`dst,lhs,rhs`); x86 ALU is two-operand (`dst OP= src`). `alu3` synthesizes the
   three-operand form with `dst==lhs` in place, `dst==rhs` by commutative swap (or,
-  for `sub`, negate-then-add), else a `mov dst,lhs` first. It also handles a
+  for `sub`, negate-then-add; for `subs`, the exchange above), else a `mov dst,lhs` first. It also handles a
   zero-token `lhs` (AArch64 freely sources `xzr`). `dst==src1` aliasing hazards are
   handled per op (mul/imul commutativity, `msub` minuend capture, SSE staging in
   `xmm15`, div staging the divisor when it aliases rax/rdx). [[src/arch/x86_64/encode/emitter/integer.rs:alu3]]

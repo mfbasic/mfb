@@ -109,7 +109,9 @@ just as a failure of `divide` would. The right operand of `AND` or `OR` still
 runs only when the left side does not already decide the result: in
 `LET n = count(ready AND load(path)) TRAP(e)`, `load` is called only when
 `ready` is true, and if it fails the handler runs and `count` is skipped. Every path through the handler must `RECOVER` or diverge; falling through to
-`END TRAP` is a compile error. For a value-less trapped call (a function
+`END TRAP` is a compile error. A `RECOVER` ends the handler wherever it is, even
+inside a loop in the handler: the loop stops, nothing after it in the handler
+runs, and the program continues after `END TRAP`. For a value-less trapped call (a function
 declared `AS Nothing`, yours or a built-in) `RECOVER` takes no operand. Use it for ordinary
 absence too — `RECOVER` the recoverable case and bail on the rest:
 

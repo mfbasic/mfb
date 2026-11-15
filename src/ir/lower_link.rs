@@ -281,7 +281,7 @@ pub(super) fn link_aliases(hir: &crate::hir::HirProject) -> Vec<(String, String)
 /// is already known-good.
 fn eval_link_const_opt(expr: &Expression, cstructs: &[crate::hir::HirCStructDecl]) -> Option<i64> {
     match expr {
-        Expression::Number(text) => Some(link_const_bits(text)),
+        Expression::Number(text) => link_const_bits(text),
         Expression::Boolean(value) => Some(i64::from(*value)),
         Expression::Identifier(name) if name == "NOTHING" => Some(0),
         Expression::Unary {
@@ -330,12 +330,20 @@ fn eval_link_const(expr: &Expression, cstructs: &[crate::hir::HirCStructDecl]) -
 /// parse alone would default it to `0` — a NULL where the mask belongs, with no
 /// diagnostic. The ABI cares about the bits, not the sign, so fall back to `u64`
 /// and keep the exact pattern.
-fn link_const_bits(text: &str) -> i64 {
+///
+/// `None` for a literal that denotes no integer (`0.5`, `1.0`): the LINK
+/// expression language, `CONST` pins and `BIND IN` literals are integer-only
+/// (bug-1592), and a non-integer used to fold silently to `0` here. Every caller
+/// keeps `None` representable as invalid, and the checkers reject it: the shape
+/// pass for a `CONST` pin and an expression literal (`link_const_foldable`,
+/// `NATIVE_LINK_EXPR_FLOAT`), `ir::verify` for a `BIND IN` field
+/// (`NATIVE_BIND_IN_INVALID`).
+pub(crate) fn link_const_bits(text: &str) -> Option<i64> {
     let decimal = numeric::expand_scientific_notation(&numeric::classify_literal(text).0);
     decimal
         .parse::<i64>()
         .or_else(|_| decimal.parse::<u64>().map(|bits| bits as i64))
-        .unwrap_or(0)
+        .ok()
 }
 
 /// Lower one `BIND IN` field binding (plan-50-E).
@@ -353,13 +361,13 @@ fn lower_bind_in_field(
         Expression::Identifier(name) if params.iter().any(|p| p.name == *name) => {
             (Some(name.clone()), None)
         }
-        Expression::Number(text) => (None, Some(link_const_bits(text))),
+        Expression::Number(text) => (None, link_const_bits(text)),
         Expression::Boolean(value) => (None, Some(i64::from(*value))),
         Expression::Unary {
             operator, operand, ..
         } => match (operator, operand.as_ref()) {
             (UnaryOp::Negate, Expression::Number(text)) => {
-                (None, Some(link_const_bits(text).wrapping_neg()))
+                (None, link_const_bits(text).map(i64::wrapping_neg))
             }
             _ => (None, None),
         },
@@ -385,7 +393,10 @@ fn lower_bind_in_field(
 /// otherwise declare a slot named `NOTHING` and change what it means.
 fn lower_link_expr(expr: &Expression) -> IrLinkExpr {
     match expr {
-        Expression::Number(text) => IrLinkExpr::Int(link_const_bits(text)),
+        // A non-integer literal is the shape pass's `NATIVE_LINK_EXPR_FLOAT`, so
+        // the build fails before this value is read; like the operator tail
+        // below, this arm only keeps the lowering total.
+        Expression::Number(text) => IrLinkExpr::Int(link_const_bits(text).unwrap_or_default()),
         Expression::Boolean(value) => IrLinkExpr::Int(i64::from(*value)),
         Expression::Identifier(name) if name == "NOTHING" => IrLinkExpr::Int(0),
         Expression::Identifier(name) => IrLinkExpr::Var(name.clone()),

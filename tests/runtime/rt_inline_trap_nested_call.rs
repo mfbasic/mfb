@@ -70,6 +70,11 @@ const PRELUDE: &str = concat!(
 /// Scaffold an executable project with `PRELUDE + source` as `src/main.mfb` and
 /// run `mfb build` over it, returning the raw build output.
 fn build_output(root: &Path, source: &str) -> Output {
+    build_output_with(root, source, &[])
+}
+
+/// [`build_output`] with extra `mfb build` flags (an `-O` level).
+fn build_output_with(root: &Path, source: &str, flags: &[&str]) -> Output {
     fs::create_dir_all(root.join("src")).expect("src dir");
     fs::write(
         root.join("project.json"),
@@ -81,6 +86,7 @@ fn build_output(root: &Path, source: &str) -> Output {
     fs::write(root.join("src/main.mfb"), format!("{PRELUDE}{source}")).expect("write source");
     mfb()
         .arg("build")
+        .args(flags)
         .arg(root)
         .output()
         .expect("run mfb build")
@@ -89,7 +95,12 @@ fn build_output(root: &Path, source: &str) -> Output {
 /// Build the project and return the built executable, panicking with the build
 /// output when it does not compile.
 fn build(root: &Path, source: &str) -> PathBuf {
-    let out = build_output(root, source);
+    build_with(root, source, &[])
+}
+
+/// [`build`] with extra `mfb build` flags (an `-O` level).
+fn build_with(root: &Path, source: &str, flags: &[&str]) -> PathBuf {
+    let out = build_output_with(root, source, flags);
     let combined = format!(
         "{}{}",
         String::from_utf8_lossy(&out.stdout),
@@ -629,4 +640,48 @@ fn a_decode_wrapping_a_fallible_read_reaches_the_handler() {
         stdout.starts_with("caught read code=") && stdout.ends_with("text=fallback\n"),
         "the read's error must reach the handler, not escape it:\n{stdout}"
     );
+}
+
+/// bug-1509: a callee whose only failure is in a `MATCH` `CASE` value
+/// (`CASE 1, toInteger(s)`) can raise, so the inline `TRAP` around a nested call
+/// to it must run its handler. The fallibility oracle (`ir/fallible.rs`) judged
+/// the scrutinee, guards and bodies but never the `CASE` values, proved `f`
+/// total, and the nested `f("x")` stayed an unchecked `Call` whose
+/// `ErrParse` killed the program. Both the single-value and the `OneOf` form,
+/// at every `-O` level.
+#[test]
+fn a_case_value_failure_in_a_nested_callee_reaches_the_handler() {
+    for (form, pattern) in [("oneof", "1, toInteger(s)"), ("single", "0 + toInteger(s)")] {
+        for opt in ["-O0", "-O1", "-O2"] {
+            let root = unique_root(&format!("case_value_{form}_{}", &opt[1..]));
+            let exe = build_with(
+                &root,
+                &format!(
+                    concat!(
+                        "FUNC f(s AS String) AS Integer\n",
+                        "  LET n = 3\n",
+                        "  MATCH n\n",
+                        "    CASE {} : RETURN 1\n",
+                        "    CASE ELSE : RETURN 0\n",
+                        "  END MATCH\n",
+                        "END FUNC\n\n",
+                        "FUNC main() AS Nothing\n",
+                        "  LET v = toString(f(\"x\") + 1) TRAP(e)\n",
+                        "    io::print(\"trapped \" & toString(e.code))\n",
+                        "    RECOVER \"9\"\n",
+                        "  END TRAP\n",
+                        "  io::print(v)\n",
+                        "END FUNC\n",
+                    ),
+                    pattern
+                ),
+                &[opt],
+            );
+            assert_eq!(
+                run(&exe),
+                "trapped 77050003\n9\n",
+                "CASE {pattern} at {opt}: the callee's error must reach the handler"
+            );
+        }
+    }
 }

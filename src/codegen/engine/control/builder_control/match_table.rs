@@ -3,11 +3,14 @@
 //! least [`MIN_CASES`] distinct keys at least [`DENSITY_PERCENT`] dense over
 //! their span, lowers to one key computation, an unsigned bounds check to the
 //! default (`CASE ELSE`, or the match end) and a `br_table` whose holes point at
-//! the default. Every other match keeps the compare chain in
-//! `statement_dispatch.rs`. The arms are lowered by [`CodeBuilder::lower_match_arm`],
-//! which both paths share.
+//! the default. An eligible match the table does not take whole is a sparse
+//! switch (plan-189-A, Level 1, `match_switch.rs`): its keys are clustered by
+//! `optimizer::switch_lowering` and dispatched by a binary search. Every other
+//! match keeps the compare chain in `statement_dispatch.rs`. The arms are
+//! lowered by [`CodeBuilder::lower_match_arm`], which every path shares.
 
 use super::*;
+use crate::optimizer::switch_lowering::{plan_clusters, Cluster};
 
 /// Fewest distinct keys a table is worth: below it the chain's compares are as
 /// cheap as the dispatch (Open Decision 1).
@@ -22,11 +25,21 @@ pub(crate) const MAX_SPAN: u64 = 1024;
 /// 12-bit range, the narrowest backend).
 const MAX_REBASE: i64 = 2047;
 
-/// How a dense match dispatches: rebase by `min`, bounds-check against `span`,
-/// then index `entries` (an arm index, or `None` for a hole).
+/// How an eligible match dispatches.
+pub(crate) enum Dispatch {
+    /// Dense: rebase by `min`, bounds-check against the span, then index
+    /// `entries` (an arm index, or `None` for a hole).
+    Table {
+        min: i64,
+        entries: Vec<Option<usize>>,
+    },
+    /// Sparse (plan-189-A): a binary search over these clusters, ascending.
+    Switch(Vec<Cluster>),
+}
+
+/// A match whose arms are all literal keys, and how it dispatches.
 pub(crate) struct MatchTable {
-    min: i64,
-    entries: Vec<Option<usize>>,
+    dispatch: Dispatch,
     /// The `CASE ELSE` arm's index (always the last arm), if any.
     else_arm: Option<usize>,
     /// A union scrutinee: the key is its tag word, not the value itself.
@@ -41,28 +54,48 @@ enum KeyKind {
     Union,
 }
 
-/// The table for distinct `(key, arm)` pairs: its `min` and one entry per key
-/// of the span (`Some(arm)`, or `None` for a hole), when there are at least
+/// Whether `count` distinct keys spanning `min..=max` take a table: at least
 /// [`MIN_CASES`] keys filling at least [`DENSITY_PERCENT`] of a span no wider
-/// than [`MAX_SPAN`] and the rebase fits an immediate.
+/// than [`MAX_SPAN`], with a rebase that fits an immediate. The one rule both
+/// the whole-match table and a sparse switch's table clusters (plan-189-A) use.
+pub(crate) fn table_range_fits(count: usize, min: i64, max: i64) -> bool {
+    let Ok(span) = u64::try_from(i128::from(max) - i128::from(min) + 1) else {
+        return false;
+    };
+    count >= MIN_CASES
+        && span <= MAX_SPAN
+        && (count as u64) * 100 >= span * DENSITY_PERCENT
+        && min.unsigned_abs() <= MAX_REBASE as u64
+}
+
+/// The table for distinct `(key, arm)` pairs: its `min` and one entry per key
+/// of the span (`Some(arm)`, or `None` for a hole), when [`table_range_fits`].
 fn table_layout(keys: &[(i64, usize)]) -> Option<(i64, Vec<Option<usize>>)> {
-    if keys.len() < MIN_CASES {
-        return None;
-    }
     let min = keys.iter().map(|(key, _)| *key).min()?;
     let max = keys.iter().map(|(key, _)| *key).max()?;
-    let span = u64::try_from(i128::from(max) - i128::from(min) + 1).ok()?;
-    if span > MAX_SPAN
-        || (keys.len() as u64) * 100 < span * DENSITY_PERCENT
-        || min.unsigned_abs() > MAX_REBASE as u64
-    {
+    if !table_range_fits(keys.len(), min, max) {
         return None;
     }
-    let mut entries = vec![None; span as usize];
+    let span = (i128::from(max) - i128::from(min) + 1) as usize;
+    let mut entries = vec![None; span];
     for &(key, arm) in keys {
         entries[(key - min) as usize] = Some(arm);
     }
     Some((min, entries))
+}
+
+/// plan-189-A: the clusters a sparse match dispatches over, when the
+/// "Switch lowering strategies" row (Level 1) runs and they beat the compare
+/// chain: at least [`MIN_CASES`] keys (a binary search's depth is below the
+/// chain's length), or a bit-test cluster (several keys in one test). A match
+/// with fewer keys and no bit test keeps the chain (Open Decision 1).
+fn sparse_switch(keys: &[(i64, usize)]) -> Option<Vec<Cluster>> {
+    if !crate::optimizer::level_enabled(1) {
+        return None;
+    }
+    let clusters = plan_clusters(keys, table_range_fits, MAX_SPAN);
+    let bit_test = clusters.iter().any(|c| matches!(c, Cluster::Bits { .. }));
+    (keys.len() >= MIN_CASES || bit_test).then_some(clusters)
 }
 
 /// plan-171-F Phase 4: whether a hand-written dispatch over these distinct
@@ -102,7 +135,8 @@ impl CodeBuilder<'_> {
         }
     }
 
-    /// The table for `cases`, when the match is eligible (see the module doc).
+    /// The dispatch for `cases`, when the match is eligible (see the module
+    /// doc): a table, or at Level 1 and above a sparse switch.
     pub(super) fn classify_match_table(
         &self,
         matched: &ValueResult,
@@ -144,10 +178,12 @@ impl CodeBuilder<'_> {
             }
         }
         let kind = kind?;
-        let (min, entries) = table_layout(&keys)?;
+        let dispatch = match table_layout(&keys) {
+            Some((min, entries)) => Dispatch::Table { min, entries },
+            None => Dispatch::Switch(sparse_switch(&keys)?),
+        };
         Some(MatchTable {
-            min,
-            entries,
+            dispatch,
             else_arm,
             union_tag: kind == KeyKind::Union,
         })
@@ -157,7 +193,16 @@ impl CodeBuilder<'_> {
     /// `min`, nothing for 0), `cmp_imm idx, len - 1; b.hi default` (unsigned, so
     /// a key below `min` wraps above the range too), then `br_table idx` over
     /// `entries`.
-    fn emit_bounded_table(&mut self, key: Operand, min: i64, entries: &[String], default: &str) {
+    /// `out_of_range` is where a key outside the span goes; `None` when the
+    /// key is already known to be inside it (a switch's search narrowed it,
+    /// plan-189-A), which drops the compare.
+    pub(super) fn emit_bounded_table(
+        &mut self,
+        key: Operand,
+        min: i64,
+        entries: &[String],
+        out_of_range: Option<&str>,
+    ) {
         let index = if min == 0 {
             key
         } else {
@@ -173,11 +218,13 @@ impl CodeBuilder<'_> {
             }
             Operand::from(rebased)
         };
-        self.emit(abi::compare_immediate(
-            &index,
-            &(entries.len() - 1).to_string(),
-        ));
-        self.emit(abi::branch_hi(default).field("reason", "matchTableBounds"));
+        if let Some(out_of_range) = out_of_range {
+            self.emit(abi::compare_immediate(
+                &index,
+                &(entries.len() - 1).to_string(),
+            ));
+            self.emit(abi::branch_hi(out_of_range).field("reason", "matchTableBounds"));
+        }
         let scratch = self.allocate_register();
         let scratch2 = self.allocate_register();
         self.emit(abi::branch_table(&index, &scratch, &scratch2, entries));
@@ -209,7 +256,7 @@ impl CodeBuilder<'_> {
             .iter()
             .map(|entry| entry.map_or_else(|| default.to_string(), |arm| arms[arm].1.clone()))
             .collect();
-        self.emit_bounded_table(key.clone(), min, &entries, default);
+        self.emit_bounded_table(key.clone(), min, &entries, Some(default));
         true
     }
 
@@ -233,9 +280,10 @@ impl CodeBuilder<'_> {
         self.emit(abi::branch(default));
     }
 
-    /// Lower an eligible match: the key once, `idx = key - min`, an unsigned
-    /// `idx > span - 1` branch to the default, the `br_table`, then every arm
-    /// under its own label in source order.
+    /// Lower an eligible match: the key once, then its dispatch — a table
+    /// (`idx = key - min`, an unsigned `idx > span - 1` branch to the default,
+    /// the `br_table`) or a sparse switch's search — then every arm under its
+    /// own label in source order.
     pub(super) fn lower_match_table(
         &mut self,
         matched: &ValueResult,
@@ -255,12 +303,20 @@ impl CodeBuilder<'_> {
             Some(arm) => arm_labels[arm].clone(),
             None => end_label.to_string(),
         };
-        let entries: Vec<String> = table
-            .entries
-            .iter()
-            .map(|entry| entry.map_or_else(|| default.clone(), |arm| arm_labels[arm].clone()))
-            .collect();
-        self.emit_bounded_table(key, table.min, &entries, &default);
+        match &table.dispatch {
+            Dispatch::Table { min, entries } => {
+                let entries: Vec<String> = entries
+                    .iter()
+                    .map(|entry| {
+                        entry.map_or_else(|| default.clone(), |arm| arm_labels[arm].clone())
+                    })
+                    .collect();
+                self.emit_bounded_table(key, *min, &entries, Some(&default));
+            }
+            Dispatch::Switch(clusters) => {
+                self.emit_switch(&key, clusters, &arm_labels, &default);
+            }
+        }
         for (case, label) in cases.iter().zip(&arm_labels) {
             self.emit(abi::label(label));
             self.lower_match_arm(case, None, end_label)?;

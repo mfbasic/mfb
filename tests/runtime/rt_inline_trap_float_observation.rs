@@ -128,3 +128,84 @@ fn inline_trap_preserves_float_observation_boundaries() {
         assert_eq!(output.lines().collect::<Vec<_>>(), expected, "-O{level}");
     }
 }
+
+/// bug-1584: `math::sqrt` keeps its `Float` path FP-register-native (plan-39 B2),
+/// so the value an inline `TRAP` delivers into the integer result registers is a
+/// `d`-register. The raw-capture success path moved it with an integer `mov` and
+/// the encoder rejected the build ("names the floating-point register"), whether
+/// `sqrt` was the trapped root, an argument (`toString(math::sqrt(x))`) or an
+/// operand (`math::sqrt(x) + 1.0`). `sqrt` is the one math member whose `Float`
+/// result is FP-register-native (every other `Float` member builds under an inline
+/// `TRAP` at HEAD); the success and the `ErrFloatDomain` paths both run, at every
+/// `-O` level, and the program builds for every cross target.
+const SQRT_MFB: &str = r#"IMPORT io
+IMPORT math
+
+FUNC main() AS Integer
+  LET x = 4.0
+  LET n = -1.0
+  LET a = math::sqrt(x) TRAP(e)
+    io::print("a trapped " & toString(e.code))
+    RECOVER 0.0
+  END TRAP
+  io::print("a " & toString(a))
+  LET b = math::sqrt(n) TRAP(e)
+    io::print("b trapped " & toString(e.code))
+    RECOVER 0.0
+  END TRAP
+  io::print("b " & toString(b))
+  LET c = toString(math::sqrt(x)) TRAP(e)
+    RECOVER "r"
+  END TRAP
+  io::print("c " & c)
+  LET d = math::sqrt(x) + 1.0 TRAP(e)
+    RECOVER -1.0
+  END TRAP
+  io::print("d " & toString(d))
+  LET f = math::sqrt(n) + 1.0 TRAP(e)
+    io::print("f trapped " & toString(e.code))
+    RECOVER -1.0
+  END TRAP
+  io::print("f " & toString(f))
+  RETURN 0
+END FUNC
+"#;
+
+#[test]
+fn math_sqrt_of_a_float_under_an_inline_trap_builds_and_traps() {
+    let project = common::temp_project("bug1584_sqrt_inline_trap", SQRT_MFB);
+    let expected = vec![
+        "a 2.00",
+        "b trapped 77050012",
+        "b 0.00",
+        "c 2.00",
+        "d 3.00",
+        "f trapped 77050012",
+        "f -1.00",
+    ];
+    for level in ["0", "1", "2", "3"] {
+        let executable = common::build_project_opt(&project, level);
+        let output = common::run_with_stdin(&executable, b"");
+        assert_eq!(output.lines().collect::<Vec<_>>(), expected, "-O{level}");
+    }
+    for target in [
+        "linux-aarch64",
+        "linux-x86_64",
+        "linux-riscv64",
+        "windows-x86_64",
+    ] {
+        let output = std::process::Command::new(common::mfb_exe())
+            .arg("build")
+            .arg("-target")
+            .arg(target)
+            .arg(&project)
+            .output()
+            .expect("run mfb build -target");
+        assert!(
+            output.status.success(),
+            "mfb build -target {target} failed:\n{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+    }
+}

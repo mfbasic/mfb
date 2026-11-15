@@ -1,0 +1,108 @@
+$ mfb build -ast -ir tests/rt-behavior/control-flow/match-sparse-switch
+Wrote AST to tests/rt-behavior/control-flow/match-sparse-switch/match_sparse_switch.ast
+Wrote IR to tests/rt-behavior/control-flow/match-sparse-switch/match_sparse_switch.ir
+[exit 0]
+$ mfb build tests/rt-behavior/control-flow/match-sparse-switch
+Wrote executable to tests/rt-behavior/control-flow/match-sparse-switch/build/match_sparse_switch.out
+[exit 0]
+$ tests/rt-behavior/control-flow/match-sparse-switch/build/match_sparse_switch.out
+-9223372036854775808 f-else - other u none miss min other
+-7001 f-else - other u none miss mid other
+-7000 f-else neg other u none miss mid other
+-6999 f-else - other u none miss mid other
+-21 f-else - other u none miss mid other
+-20 f-else - other u even-ten miss mid other
+-16 f-else - other u none miss mid other
+-15 f-else - other u odd-five miss mid other
+-11 f-else - other u none miss mid other
+-10 f-else - other u even-ten miss mid other
+-1 f-else - other u none miss m1 other
+0 f0 - other u even-ten miss z other
+1 f-else - vowel u none miss mid first
+2 f-else - other t none miss mid other
+3 f-else - other u three miss mid other
+4 f-else - other u none miss mid other
+5 f-else - vowel u odd-five miss mid other
+6 f-else - other u none miss mid other
+7 f-else - other t none miss mid other
+8 f-else - other u none miss mid other
+9 f-else tab vowel u none miss mid other
+10 f10 - other u none miss mid other
+11 f-else - other u none miss mid other
+13 f-else - other u three miss mid other
+14 f-else - other u none miss mid other
+15 f-else - vowel u none miss mid other
+16 f-else - other u none miss mid other
+20 f-else - other u even-ten miss mid other
+21 f-else - vowel u none miss mid other
+22 f-else - other u none miss mid other
+25 f-else - other u odd-five miss mid other
+30 f-else - other u none miss mid first
+31 f-else - other u none miss mid other
+32 f-else space other u none miss mid other
+33 f-else - other u three miss mid other
+34 f-else quote other u none miss mid other
+35 f-else - other u odd-five miss mid other
+39 f-else - other u none miss mid other
+40 f-else - other t even-ten miss mid other
+41 f-else - other u none miss mid other
+47 f-else slash other u none miss mid other
+48 f-else zero other u none miss mid other
+49 f-else - other u none miss mid other
+50 f-else - other u none miss mid first
+62 f-else - other u none miss mid other
+63 f-else - vowel u none miss mid other
+64 f-else - other u none miss mid other
+76 f-else L other u none miss mid other
+77 f-else - other u none miss mid other
+78 f-else N other u none miss mid other
+80 f-else P other u none miss mid other
+91 f-else - other u none miss mid other
+92 f-else backslash other u none miss mid other
+93 f-else - other u none miss mid other
+95 f-else underscore other u none miss mid other
+96 f-else - other u none miss mid other
+97 f-else a other u none miss mid other
+98 f-else b other u none miss mid other
+99 f-else - other u none miss mid other
+101 f-else e other u none miss mid other
+102 f-else f other u none miss mid other
+103 f-else - other u none miss mid other
+110 f-else n other u none miss mid other
+111 f-else - other u none miss mid other
+199 f-else - other u none miss mid other
+200 f-else - far u none miss mid other
+201 f-else - other u none miss mid other
+499 f-else - other u none miss mid other
+500 f500 - other u none miss mid other
+501 f-else - other u none miss mid other
+900 f-else - other u none miss mid second
+998 f-else - other u none miss mid other
+999 f999 - other u none miss mid other
+1000 f-else - other u none miss mid other
+2000 f-else - other u none miss mid third
+4999 f-else - other u none miss mid other
+5000 f-else big other u none miss mid other
+5001 f-else - other u none miss mid other
+99999 f-else - other u none miss mid other
+100000 f-else - other u none hit mid other
+100001 f-else - other u none miss mid other
+100003 f-else - other u none hit mid other
+100010 f-else - other u none hit mid other
+100059 f-else - other u none miss mid other
+100060 f-else - other u none hit mid other
+100061 f-else - other u none miss mid other
+100064 f-else - other u none miss mid other
+9223372036854775806 f-else - other u none miss mid other
+9223372036854775807 f-else max other u none miss max other
+a
+.
+.
+f
+.
+.
+l
+.
+.
+t
+[exit 0]

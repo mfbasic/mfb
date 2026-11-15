@@ -20,7 +20,10 @@ impl TypeEnv {
     // struct offsets and sizes, because they are never transported — they are
     // recomputed from the field ctypes, so a package has no offset to forge.
 
-    fn function_spans(&self, function: &crate::ir::IrLinkFunction) -> crate::ir::LinkFunctionSpans {
+    pub(super) fn function_spans(
+        &self,
+        function: &crate::ir::IrLinkFunction,
+    ) -> crate::ir::LinkFunctionSpans {
         self.link_spans
             .functions
             .get(&(function.alias.clone(), function.name.clone()))
@@ -37,7 +40,7 @@ impl TypeEnv {
     }
 
     /// Point the next emissions at `line` of `file` (`""`/0 = unlocated).
-    fn locate(&self, file: &str, line: u32) {
+    pub(super) fn locate(&self, file: &str, line: u32) {
         self.current_file.replace(file.to_string());
         self.current_line.set(line);
     }
@@ -61,6 +64,7 @@ impl TypeEnv {
             self.check_cstruct_escape(project, alias);
             for function in project.link_functions.iter().filter(|f| f.alias == alias) {
                 self.check_link_function(project, function);
+                self.check_link_type_pairing(project, function);
                 self.check_struct_slots(project, function);
                 self.check_buffer_faults(function);
             }
@@ -170,45 +174,6 @@ impl TypeEnv {
     /// does not, every parameter is consumed, CONST pins name real slots, FREE
     /// and BIND STATE are well formed.
     fn check_link_function(&self, project: &IrProject, function: &crate::ir::IrLinkFunction) {
-        // bug-342 A2: this is a *reject* predicate — a raw C ABI type appearing as
-        // a wrapper's MFB-facing parameter or return type is a `NATIVE_CPTR_ESCAPE`
-        // (C types belong only in `ABI` slots). It deliberately INCLUDES `CVoid`,
-        // making it a defensive superset of the spec's ABI-slot allow-list
-        // (the former source checker's `helpers::is_c_abi_type`, which omits `CVoid` per
-        // `17_native-libraries.md:92`). The two are NOT contradictory: they serve
-        // different purposes — an allow-list for what may sit in an ABI slot vs. a
-        // reject-list for what must never leak into an MFB signature — and on the
-        // package (`.mfp`) path a crafted `return_type: "CVoid"` SHOULD be rejected.
-        // So they are kept separate on purpose; do not "unify" by dropping `CVoid`.
-        fn is_c_abi_type(t: &ParameterType) -> bool {
-            use crate::types::CAbiType;
-            // plan-113: every C ABI spelling is now a `ParameterType::C`, so
-            // this asks the variant instead of the interned `Symbol` a `Named`
-            // used to hold.
-            //
-            // **13 of the 16, and must NOT become `t.c_abi().is_some()`.** It
-            // deliberately includes `CVoid` (see the block comment above) but
-            // excludes `CBool`, `CByte` and `CBuffer`; widening it changes what
-            // `NATIVE_CPTR_ESCAPE` rejects on the `.mfp` path.
-            matches!(
-                t.c_abi(),
-                Some(
-                    CAbiType::Ptr
-                        | CAbiType::Str
-                        | CAbiType::Int8
-                        | CAbiType::Int16
-                        | CAbiType::Int32
-                        | CAbiType::Int64
-                        | CAbiType::UInt8
-                        | CAbiType::UInt16
-                        | CAbiType::UInt32
-                        | CAbiType::UInt64
-                        | CAbiType::Float
-                        | CAbiType::Double
-                        | CAbiType::Void
-                )
-            )
-        }
         let spans = self.function_spans(function);
         let file = spans.file.as_str();
         let slot_line = |i: usize| spans.slots.get(i).copied().unwrap_or(0);
@@ -377,6 +342,70 @@ impl TypeEnv {
                         function.name
                     ),
                 );
+            }
+        }
+
+        // bug-1592: the expression language is integer-only — `IrLinkExpr` has
+        // `Int`/`Var`, `Compare` is an integer compare, and a name reads its
+        // slot's integer word. A `CDouble`/`CFloat` slot holds IEEE bits (the ABI
+        // return's double is not even in the status word: it arrives in the FP
+        // return register), so naming one in a gate, a computed `RETURN` or a
+        // `LENGTH` compares and computes on garbage. A bare `RETURN <slot>` of a
+        // produced value is not an expression: it is the marshaled passthrough,
+        // with its own finiteness gate. (The literal form is the shape pass's.)
+        {
+            let produced = |name: &str| {
+                name == function.abi_return_name
+                    || function
+                        .abi_slots
+                        .iter()
+                        .any(|slot| slot.name == name && slot.direction.writes_back())
+            };
+            let computed_result = match &function.result {
+                Some(crate::ir::IrLinkExpr::Var(name)) if produced(name) => None,
+                other => other.as_ref(),
+            };
+            let mut names = Vec::new();
+            for expr in [
+                function.success_on.as_ref(),
+                computed_result,
+                function.result_length.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                crate::ir::link_expr_var_names(expr, &mut names);
+            }
+            let mut reported: Vec<&str> = Vec::new();
+            for name in names {
+                let ctype = if name == function.abi_return_name {
+                    Some(&function.abi_return_ctype)
+                } else {
+                    function
+                        .abi_slots
+                        .iter()
+                        .find(|slot| slot.name == name)
+                        .map(|slot| &slot.ctype)
+                };
+                let Some(ctype) = ctype.and_then(|c| c.c_abi()) else {
+                    continue;
+                };
+                if matches!(
+                    ctype,
+                    crate::types::CAbiType::Float | crate::types::CAbiType::Double
+                ) && !reported.contains(&name)
+                {
+                    reported.push(name);
+                    self.locate(file, spans.abi_line);
+                    self.emit(
+                        "NATIVE_LINK_EXPR_FLOAT",
+                        format!(
+                            "Native function `{}` expression reads `{name}`, a `{}` slot; a LINK expression compares and computes integers only, so a floating-point value reaches the result only as a bare `RETURN` of the ABI return or an OUT slot.",
+                            function.name,
+                            ctype.name()
+                        ),
+                    );
+                }
             }
         }
 
@@ -1253,4 +1282,44 @@ impl TypeEnv {
     }
 
     // ===========================================================================
+}
+
+/// bug-342 A2: this is a *reject* predicate — a raw C ABI type appearing as
+/// a wrapper's MFB-facing parameter or return type is a `NATIVE_CPTR_ESCAPE`
+/// (C types belong only in `ABI` slots). It deliberately INCLUDES `CVoid`,
+/// making it a defensive superset of the spec's ABI-slot allow-list
+/// (the former source checker's `helpers::is_c_abi_type`, which omits `CVoid` per
+/// `17_native-libraries.md:92`). The two are NOT contradictory: they serve
+/// different purposes — an allow-list for what may sit in an ABI slot vs. a
+/// reject-list for what must never leak into an MFB signature — and on the
+/// package (`.mfp`) path a crafted `return_type: "CVoid"` SHOULD be rejected.
+/// So they are kept separate on purpose; do not "unify" by dropping `CVoid`.
+pub(super) fn is_c_abi_type(t: &ParameterType) -> bool {
+    use crate::types::CAbiType;
+    // plan-113: every C ABI spelling is now a `ParameterType::C`, so
+    // this asks the variant instead of the interned `Symbol` a `Named`
+    // used to hold.
+    //
+    // **13 of the 16, and must NOT become `t.c_abi().is_some()`.** It
+    // deliberately includes `CVoid` (see the block comment above) but
+    // excludes `CBool`, `CByte` and `CBuffer`; widening it changes what
+    // `NATIVE_CPTR_ESCAPE` rejects on the `.mfp` path.
+    matches!(
+        t.c_abi(),
+        Some(
+            CAbiType::Ptr
+                | CAbiType::Str
+                | CAbiType::Int8
+                | CAbiType::Int16
+                | CAbiType::Int32
+                | CAbiType::Int64
+                | CAbiType::UInt8
+                | CAbiType::UInt16
+                | CAbiType::UInt32
+                | CAbiType::UInt64
+                | CAbiType::Float
+                | CAbiType::Double
+                | CAbiType::Void
+        )
+    )
 }

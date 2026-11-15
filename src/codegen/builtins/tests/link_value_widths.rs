@@ -122,12 +122,13 @@ const RETURNS: &[(&str, &str, &[&str], &[&str])] = &[
         &["_bool_true"],
         &["fcvt_d_from_s", "_float_finite"],
     ),
-    // Masked to its low byte: the other seven belong to whatever was there before.
+    // Zero-extended from its low byte: the other seven belong to whatever was
+    // there before (bug-1589: one shift pair for every unsigned narrow width).
     (
         "CByte",
-        "Integer",
-        &["255"],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite"],
+        "Byte",
+        &["ubfx"],
+        &["_bool_true", "fcvt_d_from_s", "_float_finite", "sbfx"],
     ),
     // Widened from 32 bits and checked finite: an Inf or NaN is refused.
     (
@@ -142,49 +143,63 @@ const RETURNS: &[(&str, &str, &[&str], &[&str])] = &[
         &["_float_finite"],
         &["fcvt_d_from_s", "_bool_true"],
     ),
-    // The integers carry no return-side normalization: the C ABI already delivers
-    // them in the low bits and the wrapper type is Integer.
+    // bug-1589: every C ABI defines only the low N bits of an N-bit integer, so a
+    // narrow integer is extended from its width by one shift pair, which the
+    // AArch64 combiner fuses into a bitfield extract -- `sbfx` when signed, `ubfx`
+    // when unsigned -- and a 64-bit one fills the register and is left alone.
     (
         "CInt8",
         "Integer",
-        &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &["sbfx"],
+        &["_bool_true", "fcvt_d_from_s", "_float_finite", "ubfx"],
     ),
     (
         "CInt16",
         "Integer",
-        &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &["sbfx"],
+        &["_bool_true", "fcvt_d_from_s", "_float_finite", "ubfx"],
     ),
     (
         "CInt64",
         "Integer",
         &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &[
+            "_bool_true",
+            "fcvt_d_from_s",
+            "_float_finite",
+            "sbfx",
+            "ubfx",
+        ],
     ),
     (
         "CUInt8",
         "Integer",
-        &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &["ubfx"],
+        &["_bool_true", "fcvt_d_from_s", "_float_finite", "sbfx"],
     ),
     (
         "CUInt16",
         "Integer",
-        &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &["ubfx"],
+        &["_bool_true", "fcvt_d_from_s", "_float_finite", "sbfx"],
     ),
     (
         "CUInt32",
         "Integer",
-        &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &["ubfx"],
+        &["_bool_true", "fcvt_d_from_s", "_float_finite", "sbfx"],
     ),
     (
         "CUInt64",
         "Integer",
         &[],
-        &["_bool_true", "fcvt_d_from_s", "_float_finite", "255"],
+        &[
+            "_bool_true",
+            "fcvt_d_from_s",
+            "_float_finite",
+            "sbfx",
+            "ubfx",
+        ],
     ),
 ];
 

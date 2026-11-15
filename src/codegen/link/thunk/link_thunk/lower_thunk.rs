@@ -813,19 +813,15 @@ pub(super) fn lower_link_thunk(
         ]);
     }
 
-    // Derive the status value (sign-extending a 32-bit native return).
+    // Derive the status value: the C return extended from its declared width
+    // (bug-1589), which every reader of the ABI return then loads.
     instructions.push(abi::load_u64(t0, abi::stack_pointer(), CRET_OFF));
-    if function.abi_return_ctype.is_c_abi(CAbiType::Int32) {
-        instructions.extend([
-            abi::shift_left_immediate(t0, t0, 32),
-            abi::arithmetic_shift_right_immediate(t0, t0, 32),
-        ]);
-    }
+    emit_extend_c_int(function.abi_return_ctype.c_abi(), t0, &mut instructions);
     instructions.push(abi::store_u64(t0, abi::stack_pointer(), STATUS_OFF));
 
     // plan-50-I: every name a `Var` may hold, mapped to the frame slot holding
     // its value. The ABI return maps to STATUS_OFF, NOT CRET_OFF — STATUS_OFF
-    // holds the sign-extended value, which is what `SUCCESS_ON status = -1` must
+    // holds the extended value, which is what `SUCCESS_ON status = -1` must
     // compare against.
     let mut expr_offsets: HashMap<&str, usize> = HashMap::new();
     expr_offsets.insert(function.abi_return_name.as_str(), STATUS_OFF);
@@ -840,6 +836,14 @@ pub(super) fn lower_link_thunk(
             let off = if slot.direction.writes_back() {
                 let o = out_base + seq * 8;
                 seq += 1;
+                // bug-1589: the callee wrote only the C width of this word, so it
+                // is extended in place, once, before a gate, a `RETURN`
+                // expression or a bare `RETURN <slot>` reads it.
+                if slot.ctype.c_abi().and_then(narrow_int_width).is_some() {
+                    instructions.push(abi::load_u64(t0, abi::stack_pointer(), o));
+                    emit_extend_c_int(slot.ctype.c_abi(), t0, &mut instructions);
+                    instructions.push(abi::store_u64(t0, abi::stack_pointer(), o));
+                }
                 o
             } else {
                 cslot_base + slot_idx * 8
@@ -896,16 +900,10 @@ pub(super) fn lower_link_thunk(
     } else if let Some(out_off) = result_out_off {
         // bug-238: an OUT-slot result carries the same C value shapes as a direct
         // return, so apply the same ctype-driven marshalling instead of a bare
-        // 8-byte load — otherwise a `CInt32` OUT writing -1 surfaced as
-        // 4294967295 (zero-extended) and a `CDouble` OUT bypassed the finiteness
-        // rejection an MFBASIC `Float` requires.
+        // 8-byte load — otherwise a `CDouble` OUT bypassed the finiteness
+        // rejection an MFBASIC `Float` requires. An integer OUT word was already
+        // extended from its width in place after the call (bug-1589).
         match result_out_ctype {
-            Some(CAbiType::Int32) => {
-                instructions.extend([
-                    abi::load_u64(t0, abi::stack_pointer(), out_off),
-                    abi::sign_extend_word(RESULT_VALUE_REGISTER, t0),
-                ]);
-            }
             Some(CAbiType::Bool) => {
                 let set = format!("{symbol}_out_bool_true");
                 let end = format!("{symbol}_out_bool_end");
@@ -918,13 +916,6 @@ pub(super) fn lower_link_thunk(
                     abi::label(&set),
                     abi::move_immediate(RESULT_VALUE_REGISTER, "Integer", "1"),
                     abi::label(&end),
-                ]);
-            }
-            Some(CAbiType::Byte) => {
-                instructions.extend([
-                    abi::load_u64(t0, abi::stack_pointer(), out_off),
-                    abi::move_immediate(t1, "Integer", "255"),
-                    abi::and_registers(RESULT_VALUE_REGISTER, t0, t1),
                 ]);
             }
             Some(ctype @ (CAbiType::Double | CAbiType::Float)) => {
@@ -1025,16 +1016,19 @@ pub(super) fn lower_link_thunk(
                     abi::move_register(RESULT_VALUE_REGISTER, t1),
                 ]);
             }
-            // Everything else is a plain 8-byte load of the OUT word. Enumerated
-            // rather than left to a `_` (plan-113): that silent default is
-            // exactly how bug-238 shipped — a `CInt32` OUT fell through it and
-            // surfaced `-1` as `4294967295`. `None` is a CSTRUCT-named slot,
-            // whose ctype is a `Named` and whose result is the buffer address.
+            // Everything else is a plain 8-byte load of the OUT word: the integers
+            // were extended in place by `emit_extend_c_int`, and a pointer fills
+            // the word. Enumerated rather than left to a `_` (plan-113): that
+            // silent default is exactly how bug-238 shipped. `None` is a
+            // CSTRUCT-named slot, whose ctype is a `Named` and whose result is
+            // the buffer address.
             Some(
                 CAbiType::Ptr
                 | CAbiType::Str
+                | CAbiType::Byte
                 | CAbiType::Int8
                 | CAbiType::Int16
+                | CAbiType::Int32
                 | CAbiType::Int64
                 | CAbiType::UInt8
                 | CAbiType::UInt16

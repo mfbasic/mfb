@@ -63,6 +63,11 @@ impl Backend for Aarch64Backend {
         Some(crate::arch::ops::CodeOp::BranchHs)
     }
 
+    /// AArch64 `and` writes no flags (plan-189-B); only `ands` would.
+    fn logical_ops_set_flags(&self) -> bool {
+        false
+    }
+
     fn adds_imm_encodable(&self, imm: u64) -> bool {
         crate::arch::aarch64::encode::add_sub_immediate_encodable(imm)
     }

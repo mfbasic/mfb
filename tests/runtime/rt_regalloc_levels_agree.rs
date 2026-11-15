@@ -45,6 +45,20 @@
 //! plan-188-C adds `tests/rt-behavior/control-flow/control-flow-if` and
 //! `tests/rt-behavior/control-flow/optimizer-loop-shapes-rt`: from -O1 their
 //! cold exits sit in the function's tail and their branches are inverted.
+//!
+//! plan-189-A adds `tests/rt-behavior/control-flow/match-sparse-switch`: from
+//! -O1 its sparse matches dispatch by a cluster search, at -O0 by the chain.
+//!
+//! plan-189-B adds `tests/rt-behavior/arithmetic/flag-reuse-levels`: from -O2
+//! its zero tests and compares read the flags a checked add/sub or a bitwise
+//! op already set.
+//!
+//! plan-189-F adds `tests/rt-behavior/memory/distant-pairs`: from -O2 on
+//! AArch64 its field accesses pair across the instructions between them, and
+//! every level prints what Python computes for the same program.
+//!
+//! plan-189-G adds `tests/rt-behavior/functions/frame-object-merging`: from -O2
+//! its frame objects share slots, and every level prints the same.
 
 #![cfg(unix)]
 
@@ -426,6 +440,43 @@ fn match_jump_tables_agree_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-171-F: the match tables must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-A: the sparse-switch fixture — binary searches over single keys,
+/// sub-range tables and bit tests from -O1, the compare chain at -O0. Its
+/// committed `golden/build.log` run output is the base compiler's
+/// (`330d3ed748`, chains everywhere) byte for byte.
+const MATCH_SPARSE_SWITCH: &str =
+    include_str!("../rt-behavior/control-flow/match-sparse-switch/src/main.mfb");
+const MATCH_SPARSE_SWITCH_LOG: &str =
+    include_str!("../rt-behavior/control-flow/match-sparse-switch/golden/build.log");
+
+#[test]
+fn sparse_switches_agree_at_every_level() {
+    // The program's output: the lines after the `$ …/match_sparse_switch.out`
+    // command, up to its `[exit 0]`.
+    let expected: Vec<&str> = MATCH_SPARSE_SWITCH_LOG
+        .lines()
+        .skip_while(|line| !line.ends_with("/match_sparse_switch.out") || !line.starts_with("$ "))
+        .skip(1)
+        .take_while(|line| *line != "[exit 0]")
+        .collect();
+    assert!(expected.len() > 90, "the golden carries the run output");
+    let expected = expected.join("\n");
+    let project = common::temp_project("match_sparse_switch_levels", MATCH_SPARSE_SWITCH);
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != expected {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-A: the sparse switches must print the same at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }
@@ -841,6 +892,138 @@ fn block_layout_agrees_at_every_level() {
     assert!(
         wrong.is_empty(),
         "plan-188-C: the layout fixtures must print their goldens at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-B: from -O2 on AArch64 and x86-64 a zero test of a checked sum or
+/// difference reads the operation's own flags past its overflow branch, a
+/// compare of a checked subtraction's operands reads the subtraction's flags,
+/// the x86-64 test after a bitwise op reads that op's flags, and a compare
+/// nothing reads is gone. The fixture's operands straddle the overflow
+/// boundary; -O0 is the oracle and must print what the golden (produced by the
+/// compiler before plan-189-B, `330d3ed748`) printed.
+const FLAG_REUSE: &str = include_str!("../rt-behavior/arithmetic/flag-reuse-levels/src/main.mfb");
+const FLAG_REUSE_LOG: &str =
+    include_str!("../rt-behavior/arithmetic/flag-reuse-levels/golden/build.log");
+
+#[test]
+fn arithmetic_flag_reuse_agrees_at_every_level() {
+    let project = common::temp_project("flag_reuse_levels", FLAG_REUSE);
+    let oracle = run_at(&project, "0");
+    let mut wrong = Vec::new();
+    if oracle != golden_run_output(FLAG_REUSE_LOG) {
+        wrong.push(format!("-O0 differs from the golden: {oracle:?}"));
+    }
+    for level in ["1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != oracle {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-B: flag reuse must print the same at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-F: records built from values computed between their field stores
+/// and rewritten from their own fields — from -O2 the AArch64 non-adjacent
+/// pairing row moves those accesses — print the same at every level.
+const DISTANT_PAIRS: &str = include_str!("../rt-behavior/memory/distant-pairs/src/main.mfb");
+/// The program's output: Python's, for the same arithmetic (truncating `MOD`).
+const DISTANT_PAIRS_OUTPUT: &str = "421703\n-903784\n3368";
+
+#[test]
+fn distant_pairs_agree_at_every_level() {
+    let project = common::temp_project("distant_pairs_levels", DISTANT_PAIRS);
+    let mut results = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        results.push((level, run_at(&project, level)));
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    let wrong: Vec<String> = results
+        .iter()
+        .filter(|(_, got)| got != DISTANT_PAIRS_OUTPUT)
+        .map(|(level, got)| format!("-O{level}: {got:?}"))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "plan-189-F: distant-pairs must print {DISTANT_PAIRS_OUTPUT:?} at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+/// plan-189-C: `tests/rt-behavior/functions/raise-stubs-shared` raises the
+/// same two errors from two source files; through the shared trap stubs each
+/// must still report its own file, line and column, at every level.
+const RAISE_STUBS_OUTPUT: &str = "divA code 77050002 at src/a.mfb:8:12
+addA code 77050010 at src/a.mfb:13:14
+divA2 code 77050002 at src/a.mfb:18:16
+divB code 77050002 at src/b.mfb:5:12
+addB code 77050010 at src/b.mfb:11:14
+4 3";
+
+#[test]
+fn raise_stubs_agree_at_every_level() {
+    let project = common::temp_project(
+        "raise_stubs_shared_levels",
+        include_str!("../rt-behavior/functions/raise-stubs-shared/src/main.mfb"),
+    );
+    std::fs::write(
+        project.join("src/a.mfb"),
+        include_str!("../rt-behavior/functions/raise-stubs-shared/src/a.mfb"),
+    )
+    .expect("write a.mfb");
+    std::fs::write(
+        project.join("src/b.mfb"),
+        include_str!("../rt-behavior/functions/raise-stubs-shared/src/b.mfb"),
+    )
+    .expect("write b.mfb");
+    let wrong: Vec<String> = ["0", "1", "2", "3"]
+        .into_iter()
+        .map(|level| (level, run_at(&project, level)))
+        .filter(|(_, got)| got != RAISE_STUBS_OUTPUT)
+        .map(|(level, got)| format!("-O{level}: {got:?}"))
+        .collect();
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-C: every raise must keep its own location at every level; got:\n  {}",
+        wrong.join("\n  ")
+    );
+}
+
+const FRAME_MERGING_OUTPUT: &str = "1: 2359 793663 3
+risky 2 raised 77050002
+2: 4817 140490 -1
+3: 7265 647621 32
+4: 9715 429188 25
+2035177";
+
+/// plan-189-G: from -O2 frame objects with disjoint live ranges share slots (the
+/// fixture's frames shrink 3–5×); a loop-carried value, the owned values an
+/// error exit's cleanup reads, and records must keep their bytes while live, so
+/// every level prints the same.
+#[test]
+fn frame_object_merging_agrees_at_every_level() {
+    let project = common::temp_project(
+        "frame_object_merging_levels",
+        include_str!("../rt-behavior/functions/frame-object-merging/src/main.mfb"),
+    );
+    let mut wrong = Vec::new();
+    for level in ["0", "1", "2", "3"] {
+        let got = run_at(&project, level);
+        if got != FRAME_MERGING_OUTPUT {
+            wrong.push(format!("-O{level}: {got:?}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&project);
+    assert!(
+        wrong.is_empty(),
+        "plan-189-G: frame-object-merging must print its output at every level; got:\n  {}",
         wrong.join("\n  ")
     );
 }

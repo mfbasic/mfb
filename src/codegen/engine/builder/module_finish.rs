@@ -408,6 +408,36 @@ pub(crate) fn lower_relocation_gated_helpers(
             type_model.clone(),
         )?);
     }
+    // plan-189-C: the shared trap stubs, one per distinct raise every function
+    // lowered so far calls. They call the park, so ahead of its gate; a raise
+    // lowered after this point stays inline (`raise_stubs::finish_module`).
+    let called: HashSet<&str> = code_functions
+        .iter()
+        .flat_map(|function| &function.relocations)
+        .map(|relocation| relocation.to.as_str())
+        .filter(|to| crate::optimizer::raise_stubs::is_stub(to))
+        .collect();
+    let stubs: Vec<_> = crate::optimizer::raise_stubs::finish_module()
+        .into_iter()
+        .filter(|(symbol, _)| called.contains(symbol.as_str()))
+        .collect();
+    for (symbol, stub) in stubs {
+        code_functions.push(
+            crate::codegen::error::emission::raise_stub::lower_raise_stub(
+                &symbol,
+                &stub,
+                function_symbols,
+                functions,
+                package_return_types,
+                platform_imports,
+                platform,
+                tables.build_mode,
+                globals,
+                string_symbols,
+                type_model.clone(),
+            )?,
+        );
+    }
     // plan-158-A: the status-message raise. Same relocation gate, and it must run
     // BEFORE the park's gate below: `_mfb_rt_fail_status` calls the park, and that
     // call is what makes a module whose only parker is this helper emit the park.

@@ -64,7 +64,7 @@ fn string_drops(plan: &Value, symbol: &str) -> usize {
     let instructions = function(plan, symbol)["instructions"]
         .as_array()
         .expect("instructions array");
-    common::outside_inline_error_exits(instructions)
+    common::outside_inline_error_exits(plan, instructions)
         .into_iter()
         .filter(|instr| instr["target"].as_str() == Some("_mfb_rt_drop_owned_string"))
         .count()

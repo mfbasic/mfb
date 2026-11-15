@@ -1,0 +1,249 @@
+{
+  "project": "raise_stubs_shared",
+  "files": [
+  {
+    "path": "src/a.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "divA",
+      "line": 7,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 7 },
+      { "name": "d", "type": "Integer", "default": null, "line": 7 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "identifier", "value": "d" } }, "line": 8 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "addA",
+      "line": 11,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 11 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "big", "type": "Integer", "value": { "kind": "number", "value": "9223372036854775807" }, "line": 12 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "big" }, "right": { "kind": "identifier", "value": "n" } }, "line": 13 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "divA2",
+      "line": 16,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 16 },
+      { "name": "d", "type": "Integer", "default": null, "line": 16 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "twice", "type": null, "value": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "2" } }, "line": 17 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "twice" }, "right": { "kind": "identifier", "value": "d" } }, "line": 18 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/b.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "divB",
+      "line": 4,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 4 },
+      { "name": "d", "type": "Integer", "default": null, "line": 4 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "/", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "identifier", "value": "d" } }, "line": 5 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "addB",
+      "line": 8,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 8 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "big", "type": "Integer", "value": { "kind": "number", "value": "9223372036854775807" }, "line": 9 },
+      { "kind": "binding", "mutable": false, "name": "more", "type": null, "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "1" } }, "line": 10 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "big" }, "right": { "kind": "identifier", "value": "more" } }, "line": 11 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "report",
+      "line": 6,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 6 },
+      { "name": "e", "type": "Error", "default": null, "line": 6 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " code " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": " at " } }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 7 },
+      { "kind": "return", "value": null, "line": 8 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "tryDivA",
+      "line": 11,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "divA", "arguments": [{ "kind": "number", "value": "7" }, { "kind": "number", "value": "0" }] }] }] }, "line": 12 },
+      { "kind": "return", "value": null, "line": 13 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 14,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "divA" }, { "kind": "identifier", "value": "e" }] }, "line": 15 },
+      { "kind": "return", "value": null, "line": 16 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "tryAddA",
+      "line": 20,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "addA", "arguments": [{ "kind": "number", "value": "1" }] }] }] }, "line": 21 },
+      { "kind": "return", "value": null, "line": 22 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 23,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "addA" }, { "kind": "identifier", "value": "e" }] }, "line": 24 },
+      { "kind": "return", "value": null, "line": 25 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "tryDivA2",
+      "line": 29,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "divA2", "arguments": [{ "kind": "number", "value": "7" }, { "kind": "number", "value": "0" }] }] }] }, "line": 30 },
+      { "kind": "return", "value": null, "line": 31 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 32,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "divA2" }, { "kind": "identifier", "value": "e" }] }, "line": 33 },
+      { "kind": "return", "value": null, "line": 34 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "tryDivB",
+      "line": 38,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "divB", "arguments": [{ "kind": "number", "value": "7" }, { "kind": "number", "value": "0" }] }] }] }, "line": 39 },
+      { "kind": "return", "value": null, "line": 40 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 41,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "divB" }, { "kind": "identifier", "value": "e" }] }, "line": 42 },
+      { "kind": "return", "value": null, "line": 43 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "tryAddB",
+      "line": 47,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "addB", "arguments": [{ "kind": "number", "value": "1" }] }] }] }, "line": 48 },
+      { "kind": "return", "value": null, "line": 49 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 50,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "addB" }, { "kind": "identifier", "value": "e" }] }, "line": 51 },
+      { "kind": "return", "value": null, "line": 52 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 56,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tryDivA", "arguments": [] }, "line": 57 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tryAddA", "arguments": [] }, "line": 58 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tryDivA2", "arguments": [] }, "line": 59 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tryDivB", "arguments": [] }, "line": 60 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tryAddB", "arguments": [] }, "line": 61 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "divA", "arguments": [{ "kind": "number", "value": "8" }, { "kind": "number", "value": "2" }] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "divB", "arguments": [{ "kind": "number", "value": "9" }, { "kind": "number", "value": "3" }] }] } }] }, "line": 62 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 63 }
+      ]
+    }
+    ]
+  }
+  ]
+}

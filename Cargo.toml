@@ -874,6 +874,10 @@ name = "rt_uce_unreachable_final_return"
 path = "tests/runtime/rt_uce_unreachable_final_return.rs"
 
 [[test]]
+name = "rt_function_order"
+path = "tests/runtime/rt_function_order.rs"
+
+[[test]]
 name = "rt_lambda_capture_not_copied_per_call"
 path = "tests/runtime/rt_lambda_capture_not_copied_per_call.rs"
 
@@ -1148,6 +1152,10 @@ path = "tests/runtime/rt_inline_trap_float_observation.rs"
 [[test]]
 name = "rt_link_cfloat"
 path = "tests/runtime/rt_link_cfloat.rs"
+
+[[test]]
+name = "rt_link_narrow_int"
+path = "tests/runtime/rt_link_narrow_int.rs"
 
 [[test]]
 name = "rt_io_set_buffered_drain_failure"

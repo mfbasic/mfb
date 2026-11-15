@@ -502,3 +502,144 @@ fn every_failing_shape_delivers_the_untrapped_error() {
         );
     }
 }
+
+/// bug-1526: the delivery read of `$trap_valN` moves its block only when it is
+/// the slot's LAST use. At `-O1` and up the place-forwarding row repoints a
+/// loop body's `MUT w = v` at the slot itself, so the one textual read runs once
+/// per iteration while the slot is stored once: iteration 2 moved from the
+/// emptied slot and the program died with SIGSEGV. A read inside a loop the
+/// slot's bind is outside of now copies. Each shape the doc measured — a `List`,
+/// a `String` in a `WHILE`, a `Map` in a `FOR EACH`, a record, the assignment
+/// form, the copy in an inner loop of an outer loop that binds the value, and a
+/// copy a closure captures — is its own program and prints its `-O0` output at
+/// every level, with a balanced arena and nothing freed twice.
+const LOOP_COPY_HEAD: &str = r#"IMPORT io
+IMPORT collections
+
+TYPE P
+  n AS Integer
+  s AS String
+END TYPE
+
+FUNC main() AS Integer
+"#;
+
+const LOOP_COPY_SHAPES: &[(&str, &str, &[&str])] = &[
+    (
+        "list",
+        r#"  LET v AS List OF Integer = collections::get([[1]], 0) TRAP(e)
+    RECOVER [7]
+  END TRAP
+  FOR i = 1 TO 3
+    MUT w AS List OF Integer = v
+    io::print(toString(i) & ":" & toString(collections::get(w, 0)))
+  NEXT
+"#,
+        &["1:1", "2:1", "3:1"],
+    ),
+    (
+        "string",
+        r#"  LET s AS String = collections::get(["seven"], 0) TRAP(e)
+    RECOVER "none"
+  END TRAP
+  MUT k = 0
+  WHILE k < 2
+    MUT t AS String = s
+    io::print("s " & t)
+    k = k + 1
+  END WHILE
+"#,
+        &["s seven", "s seven"],
+    ),
+    (
+        "map",
+        r#"  LET m AS Map OF String TO Integer = collections::get([Map OF String TO Integer { "a" := 1 }], 0) TRAP(e)
+    RECOVER Map OF String TO Integer { "z" := 0 }
+  END TRAP
+  FOR EACH x IN [1, 2]
+    MUT mm AS Map OF String TO Integer = m
+    io::print("m " & toString(collections::get(mm, "a")))
+  NEXT
+"#,
+        &["m 1", "m 1"],
+    ),
+    (
+        "record",
+        r#"  LET p AS P = collections::get([P[1, "a"]], 0) TRAP(e)
+    RECOVER P[0, "z"]
+  END TRAP
+  FOR i = 1 TO 2
+    MUT q AS P = p
+    io::print("p " & toString(q.n) & q.s)
+  NEXT
+"#,
+        &["p 1a", "p 1a"],
+    ),
+    (
+        "assign",
+        r#"  LET a AS List OF Integer = collections::get([[2]], 0) TRAP(e)
+    RECOVER [0]
+  END TRAP
+  MUT b AS List OF Integer = []
+  FOR i = 1 TO 2
+    b = a
+    io::print("b " & toString(collections::get(b, 0)))
+  NEXT
+"#,
+        &["b 2", "b 2"],
+    ),
+    (
+        "inner_loop",
+        r#"  FOR i = 1 TO 2
+    LET o AS List OF Integer = collections::get([[i]], 0) TRAP(e)
+      RECOVER [0]
+    END TRAP
+    FOR j = 1 TO 2
+      MUT r AS List OF Integer = o
+      io::print("o " & toString(collections::get(r, 0)))
+    NEXT
+  NEXT
+"#,
+        &["o 1", "o 1", "o 2", "o 2"],
+    ),
+    (
+        "closure",
+        r#"  LET c AS List OF Integer = collections::get([[3]], 0) TRAP(e)
+    RECOVER [0]
+  END TRAP
+  MUT fs AS List OF FUNC(Integer) AS Integer = []
+  FOR i = 1 TO 2
+    LET w2 AS List OF Integer = c
+    fs = collections::append(fs, LAMBDA(ix AS Integer) -> collections::get(w2, ix) + i)
+  NEXT
+  FOR EACH f IN fs
+    io::print("f " & toString(f(0)))
+  NEXT
+"#,
+        &["f 4", "f 5"],
+    ),
+];
+
+#[test]
+fn a_trap_bound_value_copied_inside_a_loop_is_copied_every_iteration() {
+    for (name, body, expected) in LOOP_COPY_SHAPES {
+        let source = format!("{LOOP_COPY_HEAD}{body}  RETURN 0\nEND FUNC\n");
+        for level in 0..=3u8 {
+            let case = format!("{name} -O{level}");
+            let exe = build(&format!("bug1526_{name}_{level}"), &source, level);
+            let (stdout, stderr) = run(&case, &exe, &[]);
+            assert_eq!(stdout.lines().collect::<Vec<_>>(), *expected, "{case}");
+            let lines = arena_lines(&case, &stderr);
+            assert_eq!(
+                counter(&case, &lines, 0, "live_bytes"),
+                0,
+                "{case}: every copy is freed:\n{stderr}"
+            );
+            assert_eq!(
+                counter(&case, &lines, 0, "double_free_skips"),
+                0,
+                "{case}: nothing is freed twice:\n{stderr}"
+            );
+        }
+    }
+}

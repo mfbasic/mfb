@@ -65,24 +65,117 @@ pub(crate) fn pair_adjacent_accesses(
         return 0;
     }
     let mut formed = 0;
-    let mut out = Vec::with_capacity(instructions.len());
-    let mut stream = std::mem::take(instructions).into_iter().peekable();
-    while let Some(first) = stream.next() {
-        let save_area = |instruction: &CodeInstruction| is_frame_slot(instruction, frame_slots);
-        if let Some(pair) = stream
-            .peek()
+    let mut input: Vec<Option<CodeInstruction>> =
+        std::mem::take(instructions).into_iter().map(Some).collect();
+    let mut out = Vec::with_capacity(input.len());
+    let save_area = |instruction: &CodeInstruction| is_frame_slot(instruction, frame_slots);
+    let mut index = 0;
+    while index < input.len() {
+        let first = input[index].take().expect("each instruction is taken once");
+        // Every instruction after `index + 1` is still the original one: a
+        // pair only ever merges the two it covers.
+        let pair = input
+            .get(index + 1)
+            .and_then(Option::as_ref)
             .filter(|second| !save_area(&first) && !save_area(second))
+            .filter(|second| !reads_a_fresh_single_store(&out, &first, second))
             .and_then(|second| merge(&first, second))
-        {
-            stream.next();
+            .filter(|pair| {
+                pair.op != CodeOp::Stp
+                    || !single_load_reads_the_pair(pair, input[index + 2..].iter().flatten())
+            });
+        if let Some(pair) = pair {
+            input[index + 1] = None;
             out.push(pair);
             formed += 1;
+            index += 2;
         } else {
             out.push(first);
+            index += 1;
         }
     }
     *instructions = out;
     formed
+}
+
+/// Whether a single `ldr_u64` through the store pair's base reads either of
+/// its words within the first [`STORE_FORWARD_WINDOW`] instructions of `after`
+/// (stopping at an unconditional branch) — the other side of
+/// [`reads_a_fresh_single_store`]. On Apple M2 a single load cannot take its
+/// value from an in-flight store pair (bug-1113's loss again), so the load waits
+/// for the pair to drain; two single stores forward. Frame object merging
+/// (plan-189-G) puts slots side by side that a loop stores and reloads at
+/// once: `list (State-Dynamic) set` ran 3 % slower with such a pair in its loop.
+fn single_load_reads_the_pair<'a>(
+    pair: &CodeInstruction,
+    after: impl Iterator<Item = &'a CodeInstruction>,
+) -> bool {
+    let (Some(base), Some(lo)) = (pair.operand("base"), offset(pair)) else {
+        return false;
+    };
+    let base = base.rendered();
+    for later in after.take(STORE_FORWARD_WINDOW) {
+        // The pair's own path runs on past a label (it falls into the join) and
+        // past a conditional branch (its fall-through); only an unconditional
+        // branch leaves it.
+        if crate::codegen::engine::regalloc::analysis::is_unconditional_terminator(later.op) {
+            return false;
+        }
+        if later.op == CodeOp::LdrU64
+            && later
+                .operand("base")
+                .is_some_and(|loaded| loaded.rendered() == base)
+            && offset(later).is_some_and(|loaded| loaded == lo || loaded == lo + 8)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// How far back, in instructions, a single store counts as still in flight for
+/// [`reads_a_fresh_single_store`]: further than any straight-line run between
+/// a frame word's store and its reload the lowering emits in a hot loop.
+const STORE_FORWARD_WINDOW: usize = 16;
+
+/// Whether `a`, `b` are two loads one of whose words a single `str_u64` through
+/// the same base wrote within the last [`STORE_FORWARD_WINDOW`] instructions of
+/// `emitted` (stopping at a label or an unconditional branch). On Apple M2 a load pair cannot
+/// take its value from an in-flight single store — the same loss bug-1113
+/// measured for the save area — so the pair waits for the store to drain:
+/// plan-189-G measured `list (State-Fixed) get` 1.4–2.2× slower with such a
+/// pair in its loop. Two single loads forward; the pair is not formed.
+fn reads_a_fresh_single_store(
+    emitted: &[CodeInstruction],
+    a: &CodeInstruction,
+    b: &CodeInstruction,
+) -> bool {
+    if a.op != CodeOp::LdrU64 || b.op != CodeOp::LdrU64 {
+        return false;
+    }
+    let (Some(base), Some(offset_a), Some(offset_b)) = (a.operand("base"), offset(a), offset(b))
+    else {
+        return false;
+    };
+    let base = base.rendered();
+    for earlier in emitted.iter().rev().take(STORE_FORWARD_WINDOW) {
+        // A conditional branch's fall-through is the same straight line, so the
+        // store is still in flight past it; a label joins other paths.
+        if earlier.op == CodeOp::Label
+            || crate::codegen::engine::regalloc::analysis::is_unconditional_terminator(earlier.op)
+        {
+            return false;
+        }
+        if earlier.op == CodeOp::StrU64
+            && earlier
+                .operand("base")
+                .is_some_and(|stored| stored.rendered() == base)
+            && offset(earlier).is_some_and(|stored| stored == offset_a || stored == offset_b)
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// The single pair `a` then `b` performs, if they may be merged.
@@ -186,6 +279,9 @@ fn is_stack_pointer(register: &Operand) -> bool {
 fn is_stack_pointer_name(name: &str) -> bool {
     matches!(name, "sp" | "raw_sp")
 }
+
+mod distant;
+pub(crate) use distant::pair_distant_accesses;
 
 #[cfg(test)]
 mod tests;

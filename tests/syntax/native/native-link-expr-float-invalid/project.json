@@ -1,0 +1,8 @@
+{
+  "name": "native_link_expr_float_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "A LINK expression is integer-only: a floating-point slot or a non-integer literal in SUCCESS_ON/ERROR_ON/RETURN/LENGTH is NATIVE_LINK_EXPR_FLOAT, and a non-integer CONST pin or BIND IN literal is rejected.",
+  "sources": [ { "root": "src", "role": "package", "include": ["**/*.mfb"] } ]
+}

@@ -109,6 +109,8 @@ encoder. [[src/arch/aarch64/encode/emitter/mod.rs:emit_instruction]]
 | `Madd` | `madd` | `dst`,`lhs`,`rhs`,`addend` | `0x9B000000` | `dst = addend + lhs*rhs`; `Ra=bits[14:10]` |
 | `Ubfx` `Sbfx` | `ubfx` `sbfx` | `dst`,`src`,`lsb`,`width` | `0xD3400000` / `0x93400000` | `ubfm`/`sbfm` `immr=lsb`, `imms=lsb+width−1`; `width` ≥ 1, `lsb+width` ≤ 64 |
 | `Ubfiz` `Sbfiz` | `ubfiz` `sbfiz` | `dst`,`src`,`lsb`,`width` | `0xD3400000` / `0x93400000` | `immr=(64−lsb) mod 64`, `imms=width−1`; same ranges |
+| `Bfxil` | `bfxil` | `dst`,`src`,`lsb`,`width` | `0xB3400000` | `bfm` `immr=lsb`, `imms=lsb+width−1`; reads `dst`: bits `[0, width)` take `src`'s `[lsb, lsb+width)`, the rest stay (plan-189-D) |
+| `Bfi` | `bfi` | `dst`,`src`,`lsb`,`width` | `0xB3400000` | `bfm` `immr=(64−lsb) mod 64`, `imms=width−1`; reads `dst`: bits `[lsb, lsb+width)` take `src`'s low `width`, the rest stay; `bfi #0` is the word of `bfxil #0` |
 | `BranchEq` | `b.eq` | `target` | `0x54000000` | cond=`0`; `imm19<<5`; label-patched |
 | `BranchNe` | `b.ne` | `target` | `0x54000001` | cond=`1` |
 | `BranchGe` | `b.ge` | `target` | `0x5400000A` | cond=`a` |
@@ -376,7 +378,8 @@ stp x21, x30, [sp, #-32]!   ; src=21 src2=30 base=sp offset=-32 pre width 8
 ```
 
 The pair forms are produced only after register allocation — by the frame's
-save area and the Level-1 pairing row — and only on a backend that answers
+save area, the Level-1 pairing row and the Level-2 non-adjacent pairing row
+(`./mfb spec architecture native`) — and only on a backend that answers
 `supports_pair_access` (AArch64); the x86-64 and riscv64 encoders refuse them by
 name. [[src/codegen/engine/mir/mir.rs:supports_pair_access]]
 Each form's exact word is pinned against Apple clang's assembler.
@@ -446,6 +449,8 @@ refused).
 add_shift x0, x1, x2, lsr #63   0x8B000000 | (1 << 22) | (2 << 16) | (63 << 10) | (1 << 5) | 0 = 0x8B42FC20
 madd x0, x1, x2, x3             0x9B000000 | (2 << 16) | (3 << 10) | (1 << 5) | 0             = 0x9B020C20
 ubfx x0, x1, #8, #8             0xD3400000 | (8 << 16) | (15 << 10) | (1 << 5) | 0            = 0xD3483C20
+bfi x0, x1, #2, #62             0xB3400000 | (62 << 16) | (61 << 10) | (1 << 5) | 0           = 0xB37EF420
+bfxil x0, x1, #20, #8           0xB3400000 | (20 << 16) | (27 << 10) | (1 << 5) | 0           = 0xB3546C20
 ldr_u64_idx x3, [sp, x2, lsl]   0xF8606800 | (2 << 16) | (1 << 12) | (31 << 5) | 3            = 0xF8627BE3
 csinc x0, x1, x2, lt            0x9A800400 | (2 << 16) | (11 << 12) | (1 << 5) | 0            = 0x9A82B420
 ```
@@ -454,6 +459,7 @@ A `ubfx` with `lsb+width` = 64 is the word of `lsr`, and an `sbfx` the word of
 `asr`; the disassembler prints the alias. The words are pinned against Apple
 clang's assembler and the decoder's spelling against lldb.
 [[src/arch/aarch64/encode/tests/combined_forms.rs:encodes_bitfield_extracts_up_to_lsb_plus_width_64]]
+[[src/arch/aarch64/encode/tests/combined_forms.rs:encodes_bitfield_inserts_up_to_lsb_plus_width_64]]
 
 ### `br_table` — jump-table dispatch
 

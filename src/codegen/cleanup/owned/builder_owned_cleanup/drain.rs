@@ -322,6 +322,50 @@ impl CodeBuilder<'_> {
     /// `arena_free(ptr, size)`. `arena_free` scrubs the bytes (zero fill),
     /// so a later use-after-free reads garbage and traps loudly. Clobbers
     /// caller-saved scratch; the caller reloads anything it needs afterward.
+    /// Free an owned `MapEntry OF K TO V` held in `slot` (bug-1567): each word
+    /// that owns a block (`map_entry_word_is_owned`) is dropped as an owned value
+    /// of its type, then the entry block itself, and the slot is nulled. A null
+    /// slot is skipped.
+    fn emit_map_entry_drop(
+        &mut self,
+        key: &ParameterType,
+        value: &ParameterType,
+        slot: usize,
+    ) -> Result<(), String> {
+        let skip = self.label("map_entry_free_skip");
+        let entry = self.allocate_register();
+        self.emit(abi::load_u64(entry, abi::stack_pointer(), slot));
+        self.emit(abi::compare_immediate(entry, "0"));
+        self.emit(abi::branch_eq(&skip));
+        for (index, word_type) in [key, value].into_iter().enumerate() {
+            if !self.map_entry_word_is_owned(word_type) {
+                continue;
+            }
+            let word_slot = self.allocate_stack_object("map_entry_word", 8);
+            let word = self.allocate_register();
+            self.emit(abi::load_u64(word, abi::stack_pointer(), slot));
+            self.emit(abi::load_u64(word, word, index * 8));
+            self.emit(abi::store_u64(word, abi::stack_pointer(), word_slot));
+            self.emit_owned_value_drop(&OwnedValueCleanup {
+                type_: word_type.clone(),
+                stack_offset: word_slot,
+                capacity_slot: None,
+                loop_alias_slot: None,
+                result_wrapper: None,
+            })?;
+        }
+        self.emit(abi::load_u64(abi::c_arg(0), abi::stack_pointer(), slot));
+        self.emit(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            &MAP_ENTRY_BLOCK_SIZE.to_string(),
+        ));
+        self.emit_arena_free_call();
+        self.emit(abi::store_u64(abi::ZERO, abi::stack_pointer(), slot));
+        self.emit(abi::label(&skip));
+        Ok(())
+    }
+
     pub(crate) fn emit_owned_value_drop(
         &mut self,
         cleanup: &OwnedValueCleanup,
@@ -343,6 +387,12 @@ impl CodeBuilder<'_> {
         // whatever the stack held (benignly 0 on AArch64 in practice; stack
         // garbage — a wild free — on x86-64).
         self.owned_value_slots.push(cleanup.stack_offset);
+        // bug-1567: an owned `MapEntry` (a closure environment's copy) frees its
+        // owned words as their own owners would, then its block.
+        if let ParameterType::MapEntryOf(key, value) = &cleanup.type_ {
+            let (key, value) = (key.as_ref().clone(), value.as_ref().clone());
+            return self.emit_map_entry_drop(&key, &value, cleanup.stack_offset);
+        }
         // plan-134-G: a recursive value is a graph of blocks, which `_mfb_rt_graph_drop` frees
         // whole and non-recursively (plan-134-F).
         if cleanup.result_wrapper.is_none() && self.owns_graph(&cleanup.type_) {

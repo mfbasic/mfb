@@ -185,7 +185,14 @@ A captured **resource union** is a third kind: the union value is a 16-byte
 `{tag@0, record@8}` box that its owning binding or statement frees (`./mfb spec
 memory heap-values`, "Union"), so the
 environment holds its own copy of the box — copied at capture and with the
-environment, freed with it, and never closed through. A `LAMBDA` created at
+environment, freed with it, and never closed through. A captured map
+`FOR EACH` entry (`MapEntry OF K TO V`) is owned: the loop's entry is a 16-byte
+`{key@0, value@8}` block in the loop's frame, rewritten every iteration, so the
+environment holds its own copy, made at capture and with the environment — a fresh
+block whose key and value words are copied as owning stores of `K` and `V` copy
+them — and freed with it, word by word and then the block.
+[[src/codegen/memory/arena/builder_arena_transfer/transfer.rs:copy_map_entry_to_current_arena]]
+[[src/codegen/cleanup/owned/builder_owned_cleanup/drain.rs:emit_map_entry_drop]] A `LAMBDA` created at
 several sites must have one layout at all of them; the compiler reports an
 internal error otherwise. [[src/codegen/engine/value/builder_values/ownership.rs:closure_env_word]] [[src/codegen/engine/value/builder_values/ownership.rs:record_closure_env_layout]] [[src/codegen/engine/builder/mod.rs:ClosureEnvWord]]
 

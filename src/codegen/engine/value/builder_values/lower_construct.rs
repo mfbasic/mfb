@@ -147,6 +147,16 @@ impl CodeBuilder<'_> {
                     location: Operand::from(copied),
                     ..value
                 }
+            } else if matches!(word, ClosureEnvWord::Owned(ParameterType::MapEntryOf(..))) {
+                // bug-1567: a `MapEntry` local is the address of its loop's
+                // per-iteration entry, which `lower_value_owned` hands over as it
+                // is; the environment owns its own copy of the entry, made by the
+                // same copy its environment routine makes of it.
+                let copied = self.copy_value_to_current_arena(&value.type_, &value.location)?;
+                ValueResult {
+                    location: Operand::from(copied),
+                    ..value
+                }
             } else {
                 value
             };

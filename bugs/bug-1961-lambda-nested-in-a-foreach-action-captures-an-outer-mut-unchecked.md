@@ -1,5 +1,10 @@
 # bug-1961: a lambda nested inside a `collections::forEach` action captures an outer `MUT` by value — an escaping one is not rejected, and a nested forEach action's writes are silently lost
 
+> **Cause (coordinator, phase 27; hypothesis to CONFIRM first).** Rule: TYPE_LAMBDA_CAPTURE_UNSUPPORTED: a lambda may not capture an outer `MUT` (only a direct `collections::forEach` action may, by reference).
+> Place: `src/ir/verify/compat.rs:check_closure_captures` inspects only `IrValue::Local`/`LocalRef` captures and `continue`s on the rest; inside the action the outer `MUT` is an environment slot of the outer closure, so the inner closure's capture of it is skipped.
+> Fix: confirm by dumping the inner `Closure`'s capture list for the repro; then resolve an environment-slot capture back to the binding it came from and apply the same rule to it. The direct forEach action's by-reference capture and capture of an outer `LET` stay legal.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: HIGH

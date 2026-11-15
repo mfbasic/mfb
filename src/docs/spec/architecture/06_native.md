@@ -210,6 +210,38 @@ The code generator also adds:
 
 `mfb build --ncode` writes `<project>.ncode`.
 
+### MIR flag reuse
+
+Two Level-2 rows of the MIR seam delete a compare whose answer the condition
+flags already hold, by forward availability over the CFG on the SSA overlay
+(one reverse-postorder sweep; a join keeps a fact only when every predecessor
+carries the same one, so a loop header starts with none; only instructions
+that write no flags on any backend — moves of a real register, immediate
+loads, memory accesses, labels, branches — carry a fact forward). The fact is
+either a compare (`lhs`, `rhs`, in order) or, on AArch64 and x86-64, an
+`adds`/`subs` whose `dst` is a virtual register and whose operands are not the
+zero register. "Check fusion with existing comparisons" deletes a compare equal
+to the current compare fact. After `subs d, a, b` a `cmp a, b` of the same SSA
+values is deleted for any reader (the flags are the subtraction's). After an
+`adds`/`subs` of `d`, `cmp_imm d, 0` is deleted when every flag reader reachable
+from it before the next definite flag setter (a search that declines on any path
+leaving the function or any reader it cannot classify) reads only `eq`, `ne`,
+`mi`, `pl` — or also `lt`, `ge`, `gt`, `le`, `vs`, `vc` once the fact has passed
+the operation's own overflow branch on its not-overflowed edge (the fall-through
+of `b.vs`, the target of `b.vc`), where V/OF is 0 as after the compare. No
+unsigned condition qualifies: the compare's carry (AArch64 C = 1, x86-64 CF = 0)
+is not the operation's. A deletion past the overflow branch counts for
+"Checked-operation fusion", any other arithmetic one for "Compare elimination /
+flag reuse". riscv64 has selected its compares into `rv.br` before this seam and
+gets no arithmetic facts (`Backend::has_carry_flag`). What the allocator, the
+frame and the later rows insert between a setter and its reader is flag-free,
+and sinking does not move a flag-writing instruction into a block entered with
+live flags. The branch that read the deleted compare reaches the post-frame
+re-lowering either directly after the setter's own branch (a shared fused op,
+which selects to the branch alone) or as a bare flag branch.
+[[src/optimizer/opt2/flags.rs:fuse_with]] [[src/optimizer/opt2/flags.rs:readers_qualify]]
+[[src/optimizer/opt2/sink.rs:sink]] [[src/optimizer/opt2/plans/flagslive.rs:live_before]]
+
 ### MIR block layout
 
 The last rows of the MIR seam (`optimize_mir`, between instruction selection
@@ -218,7 +250,8 @@ above, the row "Hot/cold splitting" moves every *cold exit* off a conditional
 branch's fall-through path. A cold exit is the label-free run between a
 conditional branch and the label it targets that ends in `ret` or in a branch
 to an error-return pad, and that calls an error constructor
-(`_mfb_make_error_result`, `_mfb_rt_park_error`, `_mfb_build_error_loc`), ends
+(`_mfb_make_error_result`, `_mfb_rt_park_error`, `_mfb_build_error_loc`, or a
+shared trap stub `_mfb_rt_raise_<n>`), ends
 at a pad, or skips to a fallible call's success continuation (`call_ok_N`,
 `call_value_ok_N`, `transform_call_ok_N`, `reduce_call_ok_N`,
 `trap_route_error_N`). It moves, in stream order, behind a fresh
@@ -246,7 +279,12 @@ sentinel `%vN`; `allocate_fp_register` mints a floating-point virtual register
 `%fN`. After a function is fully lowered, a coloring pass rewrites every virtual
 register to a physical
 register, before the peephole pass and `finalize_frame` (which expect physical
-names).[[src/codegen/engine/regalloc/mod.rs:allocate]] On x86-64 at `-O1` and
+names).[[src/codegen/engine/regalloc/mod.rs:allocate]] Before selection, after
+stack slot promotion, `-O2` merges frame objects with disjoint live ranges onto
+shared slots and compacts the locals (row "Stack allocation merging / frame
+compaction"; the contract is in `./mfb spec memory native-calling-convention`),
+so the spill area and everything `finalize_frame` places start from the
+compacted size.[[src/optimizer/opt2/framemerge.rs:merge]] On x86-64 at `-O1` and
 above, `finalize_frame` first lays the function's stack objects out by use
 density (row "Frame layout by use (x86)", plan-171-J): each allocator spill
 slot, and each run of consecutive builder objects as one rigid block (a
@@ -264,7 +302,9 @@ at `-O1` and above, instruction combining rewrites two adjacent instructions
 them — an address computed and then dereferenced into the access's own offset
 or register index (`ldr_*_idx`), a shift feeding an add or subtract into a
 shifted operand, a multiply feeding one into `madd`/`msub`, a shift and a low
-mask (or two shifts) into `ubfx`/`sbfx`/`ubfiz`/`sbfiz`, and a branch around one
+mask (or two shifts) into `ubfx`/`sbfx`/`ubfiz`/`sbfiz` — the mask may come
+first: `and_imm #(2^w−1)` then `lsl_imm #k` is `ubfiz #k`, and `and_imm
+#((2^w−1) << k)` then `lsr_imm #k` is `ubfx #k` — and a branch around one
 increment or negation, a `cset` feeding an add, or a `csel` of `x+1`/`−x`
 against `x` into `csinc`/`csneg` — only where the intermediate register is dead
 by the final-stream liveness (a compiled function's `ret` reads no allocatable
@@ -277,8 +317,39 @@ Then load/store pair formation merges two directly adjacent 8-byte loads or stor
 through one base, 8 bytes apart and within the pair's −512…504 reach, into one
 `ldp`/`stp` (never across a label, never a load into its own base or twice into
 one register, never a save or restore of the frame's own save area — those stay
-single, `./mfb spec memory native-calling-convention`; nothing is reordered).
+single, `./mfb spec memory native-calling-convention`; never two loads one of
+whose words a single `str_u64` through the same base wrote within the 16
+instructions before them, back to a label or an unconditional branch — a load
+pair cannot take a value forwarded from a single store; never two stores either
+of whose words a single `ldr_u64` through the same base reads within the 16
+instructions after them, up to an unconditional branch (past a label the store
+falls into) — a single load cannot take a value forwarded from a store pair;
+nothing is reordered).
 [[src/optimizer/opt2/machine.rs:finish]] [[src/optimizer/opt2/pairing.rs:pair_adjacent_accesses]]
+[[src/optimizer/opt2/pairing.rs:reads_a_fresh_single_store]]
+[[src/optimizer/opt2/pairing.rs:single_load_reads_the_pair]]
+At `-O2` and above the row "Aggregate load/store combining" then pairs two such
+accesses that up to eight instructions separate, by moving one of them to the
+other: a store moves down to its partner (else the partner up), a load's partner
+moves up (else the load down). The run between them must be straight-line code
+of register-only instructions and plain `[base, #offset]` accesses — a label,
+branch, call, `svc`, `ret`, `sp` adjustment, acquire/release or any other
+operation ends the search — that names only identifiable registers, writes
+neither the base nor the moved access's register (and, for a moved load, does
+not read it either), and holds no access that could overlap the moved one: for
+a moved store none at all except through the same base at a disjoint constant
+byte range, for a moved load no store except that way (loads commute with
+loads). No access whose data register or base is `x15`–`x18` moves (the
+encoder's implicit scratch and the platform register), and no access through
+`sp`: stack slots are the spills and locals a loop reloads every iteration,
+and a value stored or reloaded through a pair on either side of such a round
+trip loses store-to-load forwarding on Apple M2 (bug-1113). For the same reason
+a pair is declined when, within 16 straight-line instructions, a load of either
+half follows a `stp` or a store of either half precedes an `ldp`. The save-area
+rule, the reach and the load rules are the adjacent row's. The pair then performs the
+same two accesses at the same addresses with the same registers, and nothing
+the run reads or writes can tell the access moved.
+[[src/optimizer/opt2/pairing/distant.rs:pair_distant_accesses]]
 
 At `-O2` and above on AArch64 and x86-64 (riscv64 has no flags), the row
 "Checked-operation fusion" rewrites the unsigned-wrap check of a size addition
@@ -301,7 +372,9 @@ instruction text (op and every field) read back from the end; a tail's share
 depth is the deepest node another tail passes, at least
 `Backend::shared_exit_min_length` instructions (AArch64 2; x86-64 3, since
 `jmp rel32` is as long as `add rsp, imm8; ret`). Each node's kept copy is the
-tail through it with the greatest share depth, then the latest end. Another
+tail through it with the greatest share depth, then one whose run is not a
+raise's (directly behind a call to an error helper or a shared trap stub), then
+the latest end. Another
 tail leaves for the kept copy only where the branch costs its path nothing that
 matters, since a rewritten run pays a taken branch each time it runs. A label
 `shared_exit_<n>` goes in front of the kept copy's instruction at the share
@@ -311,10 +384,13 @@ failed call's propagation, `cbz x0, call_ok; <epilogue>; call_ok:`), that
 branch is inverted to target `shared_exit_<n>` and the run goes, so the path
 that does not exit falls through. Otherwise, if they hold a call or directly
 follow one (a raise's `bl _mfb_make_error_result; bl _mfb_rt_park_error;
-<epilogue>`), they become `b shared_exit_<n>`. Every other run stays in place,
+<epilogue>`), with only `shared_exit_<n>` labels between, they become
+`b shared_exit_<n>`. Every other run stays in place,
 so a success exit (result moves and the epilogue, behind no call) keeps its
 own copy. Rounds repeat until one shares nothing, each new
-label cutting its copy's tail. Equal text does the
+label cutting its copy's tail. Then a branch to a `shared_exit_<n>` label
+directly followed by `b X` goes to `X` instead, and the label goes once
+nothing names it. Equal text does the
 same thing from the same state wherever it sits — every operand is a register,
 an immediate, a slot of the one frame, or a symbol or label resolved by name —
 so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
@@ -323,8 +399,36 @@ so only addresses change. On Win64 an `add_sp` stays directly before its `ret`
 replaced. Where the row runs, an error raise with a constant code loads its
 arguments from the most site-specific to the least — line and column, then code
 and message, then file — so each site keeps only its two location loads and a
-branch, and one copy per function serves each error kind.
-[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/optimizer/opt2/shared_exit.rs:exit_shape]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+branch, and one copy per function serves each error kind. Where the
+shared-trap-stub row below runs, the code, message and file are the stub's, so
+that copy is `bl _mfb_rt_raise_<n>` and the shared part after it is the
+epilogue.
+[[src/optimizer/opt2/shared_exit.rs:share_exits]] [[src/optimizer/opt2/shared_exit.rs:exit_shape]] [[src/optimizer/opt2/shared_exit.rs:thread_shared_labels]] [[src/codegen/error/emission/builder_error_emission.rs:emit_error_code_return]]
+
+At `-O1` and above on every backend, except in a `--debug` build, the codegen
+row "Shared out-of-line trap stubs" moves the part of a raise that does not
+depend on the raising site into a module-level stub. A raise passes
+`_mfb_make_error_result` the file (C argument 0), line (1), column (2), code (3)
+and message (4) and then parks the result unless it is an out-of-memory
+re-entry. Its key is (the code if it is a constant, else none; the message's
+data symbol; the file's data symbol, `_mfb_str_empty` for no file; whether it
+parks). Each distinct key gets one stub, `_mfb_rt_raise_<n>`, numbered in the
+order raises first lower. A site loads a computed code into argument 3 first,
+then its line and column into arguments 1 and 2, then calls the stub. The stub
+is a synthesized error helper (allocated and framed like
+`_mfb_rt_locate_error`). It loads a constant code, the message and the file,
+calls `_mfb_make_error_result`, then `_mfb_rt_park_error` if the key parks, and
+returns with the error `Result` in the result registers. That is the site's
+former sequence in its former order, so every error keeps its own location.
+The site's location registers are never written before the stub's
+`_mfb_make_error_result` call reads them. The stubs are lowered with the
+relocation-gated helpers ahead of the park's gate, only those some function's
+relocation names; a raise lowered after that point stays inline. Final-stream
+liveness treats a call to a stub as reading every register outside the
+allocation pool, as it does a compiled function. Block layout treats one as an
+error constructor. Check elimination attributes a stub's raise by the stub's
+code. `-v` reports the sites that call a stub.
+[[src/optimizer/raise_stubs.rs:intern]] [[src/codegen/error/emission/raise_stub.rs:lower_raise_stub]] [[src/codegen/engine/builder/module_finish.rs:lower_relocation_gated_helpers]]
 
 Every function's stream — compiled and hand-written alike — is routed through
 the MIR once more at the end of module lowering (`route_function_through_mir`)
@@ -358,6 +462,33 @@ proves nothing else reads `m` — the hand-written bodies' masks; the builder
 functions' and the vreg-built helpers' were combined before allocation, on the
 SSA overlay.
 [[src/optimizer/opt2/logimm.rs:combine_final]]
+Then, on AArch64 at `-O1` and above, a field written into a value in base
+instructions becomes one bit-field insert: `and_imm h, D, #~F`, a value with
+no bit outside the field `F` (`lsl_imm`, `and_imm`+`lsl_imm`, `ubfiz`,
+`add_shift … lsl` for a field that runs to bit 63; `lsr_imm`, `lsr_imm`+
+`and_imm`, `ubfx`, a low-mask `and_imm` for a field at bit 0) and the
+`orr`/`add`/`eor` joining them (the two share no bit, so all three are the same
+value) become `bfi`/`bfxil`, with one `mov` when the result register is neither
+`D`'s nor free to take it. The hole and the value's instructions (and a dead
+`mov_imm` between them) are dropped only when nothing else touches their
+registers before the join and the same final-stream liveness proves them dead
+after it; `D` and the inserted source must reach the join unwritten. It runs
+after the logical-immediate row because a hand-written body's hole is the
+`and_imm` that row makes. x86-64 and riscv64 have no such instruction.
+[[src/optimizer/opt2/bitinsert.rs:form]]
+
+At `-O2` and above two more rows of "Compare elimination / flag reuse" run
+there. On x86-64, before the logical-immediate and combine rows, a `cmp_imm d, 0`
+directly after an `and`/`orr`/`eor` (register, immediate or memory form, no zero
+register) that wrote `d` is deleted: the operation already set SF, ZF and PF from
+`d` and cleared CF and OF, exactly as the `test d, d` the compare encodes as
+(`Backend::logical_ops_set_flags`; AArch64 `and` writes no flags). Last in the
+hook, on AArch64 and x86-64, a `cmp`, `cmp_imm`, `fcmp_d` or `fcmp_zero_d` whose
+flags are dead after it on every path (`plans::flagslive`) is deleted — mostly a
+compare whose branch CFG simplification removed because it targeted the next
+label.
+[[src/optimizer/opt2/flags/final_stream.rs:reuse_logical_flags]]
+[[src/optimizer/opt2/flags/final_stream.rs:drop_dead_compares]]
 
 Once every function of a program module is assembled and its deferred
 relocation libraries are bound, the Level-1 row "Identical code folding" runs
@@ -380,6 +511,37 @@ relocations. `-O0`, a `--debug` build and a module with no program entry fold
 nothing; `-v` reports the removed functions.
 [[src/optimizer/icf.rs:fold]] [[src/optimizer/icf.rs:fold_key]]
 [[src/codegen/engine/builder/lower_module.rs:lower_module_for_platform]]
+
+After folding, the Level-2 row "Code layout / block placement" orders the
+program's functions; the native code plan lists them, and the image lays its
+text out, in that order. Without it — at `-O0` and `-O1`, in a `--debug` build
+and for a module with no program entry — functions keep lowering order. The row
+reads a static call graph from the plan: every instruction field naming
+another function's symbol (a call, or a callback's or thread entry's address)
+is a site, and every relocation target no field names is one more. A site is
+cold when its block (from a label to the next) begins with a `cold_exit_` or
+error-return-pad label or calls an error constructor, or when it names one; a
+site's loop depth is the number of backward branches whose span holds it,
+counted to three. The entry `_main` has frequency 1; over the strongly
+connected components of the hot sites, callers before callees, each hot site
+from another component adds `freq(caller) × 8^depth` to its callee (capped at
+`1e30`), so recursion adds nothing. A function the entry does not reach through
+hot sites is cold. The hot functions are clustered by C3: visited by frequency
+per instruction, highest first, each function's cluster is appended to that of
+its heaviest caller unless that edge brings at most a tenth of its frequency,
+the merged cluster would exceed 4,096 instructions, or the merge would leave
+the caller's cluster with less than an eighth of its density. The clusters
+follow by density, then every cold function in lowering order; every tie
+breaks on lowering order, so the result depends only on the plan. Only whole
+functions move: no function ends in anything but an unconditional terminator,
+every reference between functions is a relocation resolved after layout, and
+branch relaxation works within one function, so no instruction changes and
+the text is the same size. The entry is found by symbol in every container
+writer, and the Win64 `.pdata` records are sorted by address when written.
+`-v` reports the functions placed at a new position.
+[[src/optimizer/order.rs:order]] [[src/optimizer/order.rs:sites_of]]
+[[src/optimizer/order.rs:frequencies]] [[src/optimizer/order.rs:cluster]]
+[[src/os/windows/link/unwind.rs]]
 
 Every virtual-register id comes from one source per compilation: `allocate_register`,
 the standalone helpers' `Vregs::next` and the optimizer's GVN all draw from

@@ -2,7 +2,7 @@ IMPORT io
 
 ' plan-171-F: a dense MATCH (at least 4 distinct literal keys filling at least
 ' 40% of their range, no guard) dispatches through a bounds check and a jump
-' table; a guarded or sparse one keeps the compare chain. Each match below is
+' table; a guarded or sparse one takes no table. Each match below is
 ' run over every key, the holes between them, both ends and values outside the
 ' range on either side, so a wrong entry, a wrong rebase or a missing bounds
 ' check prints a different line.
@@ -156,7 +156,7 @@ FUNC guarded(n AS Integer) AS String
   END MATCH
 END FUNC
 
-' Sparse (4 keys over a span of 1000): keeps the chain.
+' Sparse (4 keys over a span of 1000): no table (plan-189-A's search at -O1).
 FUNC sparse(n AS Integer) AS String
   MATCH n
     CASE 0

@@ -1,0 +1,113 @@
+' bug-1590: the thunk marshals by ctype only, so a wrapper type its ctype does
+' not pair with is reinterpreted on the far side. Every wrapper below builds a
+' forged pointer, leaks one, or reads one value's bits as another type, and each
+' is NATIVE_ABI_TYPE_MISMATCH at the offending parameter or wrapper line.
+EXPORT RESOURCE H CLOSE BY n::release
+
+TYPE Box
+  id AS Integer
+END TYPE
+
+LINK "n" AS n
+  CSTRUCT CBox AS Box
+    id CInt32
+  END CSTRUCT
+
+  FUNC release(h AS H) AS Nothing
+    SYMBOL "hclose"
+    ABI (h CPtr) AS st CInt32
+    SUCCESS_ON st = 0
+  END FUNC
+
+  ' An Integer reaches C as a pointer.
+  FUNC forge(p AS Integer) AS Integer
+    SYMBOL "hget"
+    ABI (p CPtr) AS r CInt32
+    RETURN r
+  END FUNC
+
+  ' A native pointer surfaces as an ordinary Integer.
+  FUNC leak(id AS Integer) AS Integer
+    SYMBOL "hopen"
+    ABI (id CInt32) AS h CPtr
+    RETURN h
+  END FUNC
+
+  ' The same, through an OUT slot.
+  FUNC leakOut() AS Integer
+    SYMBOL "hopen_out"
+    ABI (h OUT CPtr) AS st CInt32
+    RETURN h
+  END FUNC
+
+  ' An Integer's bits are passed as a double, and the double's come back.
+  FUNC i2d(a AS Integer) AS Integer
+    SYMBOL "dbl"
+    ABI (a CDouble) AS r CDouble
+    RETURN r
+  END FUNC
+
+  ' A String pointer and a Float's bits are passed as a C int.
+  FUNC s2i(a AS String, b AS Float) AS Integer
+    SYMBOL "i32add"
+    ABI (a CInt32, b CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+
+  ' A C int is used as a String header.
+  FUNC asText(a AS Integer) AS String
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+
+  ' The call's C copy of a String is not a result.
+  FUNC echo(s AS String) AS String
+    SYMBOL "slen"
+    ABI (s CString) AS r CInt64
+    RETURN s
+  END FUNC
+
+  ' A C int is not a resource handle.
+  FUNC mint(id AS Integer) AS RES H
+    SYMBOL "i32id"
+    ABI (id CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+
+  ' A resource's handle read back from an input slot.
+  FUNC peek(h AS H) AS Integer
+    SYMBOL "hget"
+    ABI (h CPtr) AS r CInt32
+    RETURN h
+  END FUNC
+
+  ' CBool pairs with Boolean, CByte with Byte.
+  FUNC flags(on AS Integer, b AS Integer) AS Integer
+    SYMBOL "flags"
+    ABI (on CBool, b CByte) AS r CByte
+    RETURN r
+  END FUNC
+
+  ' A comparison is a Boolean, not an Integer; arithmetic is not a Boolean.
+  FUNC isZero(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r = 0
+  END FUNC
+  FUNC plusOne(a AS Integer) AS Boolean
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r + 1
+  END FUNC
+
+  ' A String parameter bound into a C int field.
+  FUNC put(name AS String) AS Integer
+    SYMBOL "box_put"
+    ABI (b IN CBox) AS r CInt32
+    BIND IN b
+      id = name
+    END BIND
+    RETURN r
+  END FUNC
+END LINK
