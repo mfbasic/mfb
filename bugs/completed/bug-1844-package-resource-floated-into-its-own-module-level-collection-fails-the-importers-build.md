@@ -5,13 +5,13 @@
 > Fix: rewrite the collection names in `resource_owners` (every `ResOwner` variant that names a global) with the same prefixing, in that one function, so the merged package's module-owner path runs exactly as in-project; no internal-error text may reach the user.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Correctness (valid program rejected; internal error reaches the user; package-only — the same source builds and runs in-project)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/packages/package-global-res-list-float-rt — a `file:` package exporting `MUT cache AS List OF RES fs::File` plus `cacheOpen(path)` that appends a freshly opened, buffered file to it; the importer calls `cacheOpen` twice, prints the lengths, and the golden checks both files carry their buffered text after exit (module-owner close at teardown). A sibling with a non-EXPORT `MUT cache` and one with `List OF H` (`H` a record with a RES field) cover the two variants below.
+Status: Fixed (bug-staging-47)
+Regression Test: tests/runtime/rt_package_global_res_float.rs (`a_package_function_floating_a_resource_into_a_package_global_builds_in_the_importer`): a `file:` source package with a non-EXPORT `MUT cache AS List OF RES fs::File`, an `EXPORT MUT shared`, a `List OF H` (record with a RES field) and a `List OF FUNC(String) AS Nothing` of closures over a fresh RES; the importer calls each, prints `cache 1 2` / `shared 1 1` / `holders 1` / `handlers 1`, exits 0 with empty stderr, and every buffered file holds its text after exit
 
 Found by: bug hunt 2026-11-11 (c4)
 
@@ -206,3 +206,37 @@ Commit: —
 The risk is in the merge rename, not the runtime: `resource_owners` is the one name-bearing
 table `prefix_package_symbols` forgets, and every package with module-level resource state is
 unusable by any importer until it is rewritten.
+
+## Fix
+
+Measured cause: as the Cause note says. `prefix_package_symbols` renamed the globals
+and every body reference (`Target::Global`) but left `Function::resource_owners`'
+`ResOwner::Float("cache")` bare, so codegen's module-global lookup missed
+`<id>.cachepkg.cache`.
+
+- `src/ir/package.rs:prefix_package_symbols`: after the reference rewrite, every
+  `ResOwner::Float(name)` / `ResOwner::FloatBlocked(name)` naming one of the package's
+  globals takes the same name the global takes (the `link_once` linked name, else the
+  identity prefix); a local target is untouched. Nothing else changes: the module-owner
+  path then runs exactly as in-project. (`FloatBlocked` never reaches lowering, but it
+  names the same collection, so it is renamed with it.)
+
+Runs:
+
+- RED: the runtime test failed in the importer's build with `error: resource of type
+  'fs.File' floats to 'cache', which has no owned-list for it while lowering bind f AS
+  fs.File` (probe `/tmp/bs47b/p1844`, same). In-project twin `/tmp/bs47b/p1844i` (same
+  source in one executable): prints the four lines, all five files flushed.
+- GREEN: `cargo test --release --test rt_package_global_res_float --
+  a_package_function_floating_a_resource_into_a_package_global_builds_in_the_importer`:
+  ok. The probe built `--debug -O0`: rc 0, `arena.0.live_bytes 0`,
+  `arena.0.double_free_skips 0`; all five files hold their text (closed once at teardown).
+  No internal-error text: the build prints only `uses cachepkg` / `Wrote executable`.
+- Every tracked project.json under tests/ and examples/ that declares `"packages"` (130),
+  `mfb build -ncode -ir`, before vs after: log, exit, IR and ncode identical for all 130.
+- `bash scripts/test-fast.sh --test rt_package_global_res_float`: first run FAILED at fmt
+  (the new test file was not rustfmt-clean; no other step failed); after `rustfmt` of
+  that file the rerun is ok (fmt, check, build, skips, tests).
+- Spec: `mfb spec package resource-regions` states the rename; renders with no `[[`.
+
+Goldens expected to move: none existing (the sweep above).
