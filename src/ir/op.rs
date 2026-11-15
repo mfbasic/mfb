@@ -131,6 +131,53 @@ impl IrOp {
 }
 
 impl IrOp {
+    /// The values this op evaluates ITSELF — not those of the ops nested in its
+    /// bodies — each with the source location it is reported at: a binding's or a
+    /// store's value, a condition, a loop's bounds or iterable, a `MATCH`
+    /// scrutinee, and every case's pattern values and guard (at the case's own
+    /// line). Exhaustive by construction (bug-1511): a new `IrOp` variant does not
+    /// compile until it says which values it evaluates, so a walker built on this
+    /// one (the use-after-move read census) cannot skip an op's reads.
+    ///
+    /// Evaluation order is the caller's concern: a `DO … LOOP UNTIL` condition is
+    /// listed here (at the loop's own line, where every check reports it), but it
+    /// runs after the body.
+    pub(crate) fn own_values(&self) -> Vec<(IrSourceLoc, &IrValue)> {
+        let at = |value| (self.loc(), value);
+        match self {
+            IrOp::Bind { value, .. } | IrOp::Return { value, .. } => value.iter().map(at).collect(),
+            IrOp::Assign { value, .. }
+            | IrOp::AssignGlobal { value, .. }
+            | IrOp::StateAssign { value, .. }
+            | IrOp::Eval { value, .. }
+            | IrOp::Fail { error: value, .. }
+            | IrOp::ExitProgram { code: value, .. } => vec![at(value)],
+            IrOp::ExitLoop { .. } | IrOp::ContinueLoop { .. } | IrOp::Trap { .. } => Vec::new(),
+            IrOp::If { condition, .. }
+            | IrOp::While { condition, .. }
+            | IrOp::DoUntil { condition, .. } => vec![at(condition)],
+            IrOp::For {
+                start, end, step, ..
+            } => vec![at(start), at(end), at(step)],
+            IrOp::ForEach { iterable, .. } => vec![at(iterable)],
+            IrOp::Match { value, cases, .. } => {
+                let mut values = vec![at(value)];
+                for case in cases {
+                    let in_case = |value| (case.loc, value);
+                    match &case.pattern {
+                        IrMatchPattern::Else => {}
+                        IrMatchPattern::Value(value) => values.push(in_case(value)),
+                        IrMatchPattern::OneOf(alternatives) => {
+                            values.extend(alternatives.iter().map(in_case))
+                        }
+                    }
+                    values.extend(case.guard.iter().map(in_case));
+                }
+                values
+            }
+        }
+    }
+
     /// Call `f` on every value this op holds, and on every value of every op
     /// nested in it, pre-order through each value tree
     /// ([`crate::ir::value::visit_value_mut`]). Exhaustive by construction: a new

@@ -5,13 +5,13 @@
 > Fix: make `collect_local_reads_op` complete for every op (the guard and pattern values of each case, the `DoUntil` condition), and add a test that walks the op kinds so a future op without reads fails there; do not special-case the three repros. (bug-1509 did the same for the fallibility oracle's pattern values in `ir/fallible.rs`: reuse its way of enumerating pattern expressions if one exists.)
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted; compile-time ownership rule bypassed)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/resources/use-after-close-in-guard-case-value-and-until (three programs; each expects TYPE_USE_AFTER_MOVE at the reading line)
+Status: Fixed
+Regression Test: tests/syntax/resources/use-after-close-in-guard-case-value-and-until-invalid (guard, CASE value, LOOP UNTIL before and after the body, plus a valid control) + `src/ir/verify/tests/op_value_reads.rs` (every `IrOp` kind)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -111,3 +111,40 @@ check the condition's reads after the body has been walked (its evaluation point
 ## Summary
 
 Small collector fix; the only subtlety is the `LOOP UNTIL` evaluation order.
+
+## Resolution (bs48 agent A, 2026-11-15)
+
+- `IrOp::own_values` (`src/ir/op.rs`): the values an op evaluates itself, each with
+  the location it is reported at, as an exhaustive `match` (no `_` arm), so a new
+  `IrOp` variant does not compile until it lists them. A `MATCH` contributes its
+  scrutinee and every case's pattern values and guard (at the case's line).
+- `collect_local_reads_op` (`src/ir/verify/mod.rs`) is now just that list's local
+  reads; the hand list and its `_ => {}` are gone.
+- `check_resource_moves` (`src/ir/verify/resources/mod.rs`) reports each read at its
+  own line (`report_moved_reads`), and for `DO … LOOP UNTIL` checks the condition a
+  second time after the body against the names the body moved (the first check at
+  the op covers what was moved before the loop; a name is never reported twice).
+
+Location: a `CASE` value or `WHEN` guard is reported at its `CASE` line (m2, m4 →
+line 8). The `LOOP UNTIL` condition is reported at the loop's `DO` line, not the
+`LOOP UNTIL` line: the IR carries no location for the trailing condition, and the
+verifier's established convention ("The trailing condition is reported at the
+loop's own line", `ir/verify/ops.rs` `DoUntil` arm) places every `LOOP UNTIL`
+condition diagnostic there (m3 → line 7).
+
+Measured (worktree release compiler, `mfb build -q`): m2 line 8, m4 line 8, m3 line
+7 `TYPE_USE_AFTER_MOVE`; the before-close control (`DO … LOOP UNTIL
+fs::isBuffered(f)` then `fs::close(f)`) builds. RED before the fix (same build
+without it): the fixture reported only line 45 (the loop-carried close) of its five.
+GREEN: `cargo test --release --bin mfb -- op_value_reads` (2 passed), the fixture's
+golden (5 diagnostics: 15, 25, 34, 45, 43).
+
+The `op_carries_closure` `Match` omission named in the Blast Radius is bug-1510's,
+not touched here.
+
+Goldens expected to move: none. The 5 fixtures/examples that hold a `LOOP UNTIL` or
+`WHEN` and a resource close/transfer/`RES` (`grep -rlE 'LOOP UNTIL| WHEN ' tests
+examples --include='*.mfb' | xargs grep -lE 'close\(|transfer\(|RES '`) report the
+same `TYPE_USE_AFTER_MOVE` count under `mfb build -ast -ir` as their goldens. Only a
+program that reads a moved name in one of the three positions changes, and those
+failed at run time before.

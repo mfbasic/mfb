@@ -16,6 +16,7 @@ mod matches_with_updates_and_money;
 mod members_captures_unions_and_operators;
 mod module_init_thread_start;
 mod named_loop_exits;
+mod op_value_reads;
 mod package_path_rules;
 mod res_marker_positions;
 mod state_agreement_scope;

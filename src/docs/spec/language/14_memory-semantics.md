@@ -167,6 +167,15 @@ consume (a double close) is what trips. Ordinary moved-name reporting is under `
 with the message — `"Binding \`name\` was moved and cannot be used again."`
 — regardless of whether the earlier move was definite or path-dependent.
 
+A read counts wherever the statement evaluates it: a binding's or a store's value,
+a `RETURN`/`FAIL`/`os::exit` operand, an `IF`/`WHILE` condition, `FOR` bounds and
+step, a `FOR EACH` iterable, a `MATCH` scrutinee, and every `CASE` value and `WHEN`
+guard (reported at its `CASE` line). A `DO … LOOP UNTIL` condition runs after the
+body, so it is checked against the names moved before the loop and again against
+the ones the body moves; both are reported at the loop's own line, where every
+`LOOP UNTIL` condition diagnostic sits. [[src/ir/op.rs:own_values]]
+[[src/ir/verify/mod.rs:collect_local_reads_op]]
+
 At a branch — each arm of `IF`/`ELSE`, every `MATCH` case, and loop/`TRAP`
 bodies — the arm runs against a *clone* of the set entering the construct (never
 the set a sibling arm has already merged into, so a close in `THEN` does not

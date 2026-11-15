@@ -1,0 +1,64 @@
+' bug-1511: after `fs::close(f)` the binding is moved, and a later read of it is
+' `TYPE_USE_AFTER_MOVE` wherever the read sits. Each function below reads `f`
+' after its close in a position the verifier used to skip; each read is
+' reported at its own line. `untilAfterBody` closes inside the loop body: the
+' `LOOP UNTIL` condition runs after the body, so it reads a closed handle (and the
+' close itself repeats on the next iteration, the loop-carried double close).
+IMPORT io
+IMPORT fs
+
+PUBLIC FUNC inGuard(path AS String) AS Nothing
+  RES f = fs::open(path, "write")
+  fs::close(f)
+  LET n = 1
+  MATCH n
+    CASE 1 WHEN fs::isBuffered(f) : io::print("buffered")
+    CASE ELSE : io::print("else")
+  END MATCH
+END FUNC
+
+PUBLIC FUNC inCaseValue(path AS String) AS Nothing
+  RES f = fs::open(path, "write")
+  fs::close(f)
+  LET b = TRUE
+  MATCH b
+    CASE FALSE, fs::isBuffered(f) : io::print("x")
+    CASE ELSE : io::print("else")
+  END MATCH
+END FUNC
+
+PUBLIC FUNC inUntil(path AS String) AS Integer
+  RES f = fs::open(path, "write")
+  fs::close(f)
+  MUT i = 0
+  DO
+    i = i + 1
+  LOOP UNTIL fs::isBuffered(f)
+  RETURN i
+END FUNC
+
+PUBLIC FUNC untilAfterBody(path AS String) AS Integer
+  RES f = fs::open(path, "write")
+  MUT i = 0
+  DO
+    i = i + 1
+    fs::close(f)
+  LOOP UNTIL fs::isBuffered(f)
+  RETURN i
+END FUNC
+
+' The control: the same reads before the close are fine.
+PUBLIC FUNC beforeClose(path AS String) AS Integer
+  RES f = fs::open(path, "write")
+  MUT i = 0
+  DO
+    i = i + 1
+  LOOP UNTIL fs::isBuffered(f)
+  LET n = 1
+  MATCH n
+    CASE 1 WHEN fs::isBuffered(f) : io::print("buffered")
+    CASE ELSE : io::print("else")
+  END MATCH
+  fs::close(f)
+  RETURN i
+END FUNC

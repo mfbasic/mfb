@@ -1268,34 +1268,17 @@ fn strip_res(type_: &ParameterType) -> &ParameterType {
     }
 }
 
-/// Collect the names of every `Local` read anywhere in an op's value positions
-/// (not its nested bodies — those are traversed separately).
-fn collect_local_reads_op(op: &IrOp, out: &mut Vec<String>) {
-    let v = |value: &IrValue, out: &mut Vec<String>| collect_local_reads_value(value, out);
-    match op {
-        IrOp::Bind {
-            value: Some(value), ..
-        }
-        | IrOp::Assign { value, .. }
-        | IrOp::AssignGlobal { value, .. }
-        | IrOp::StateAssign { value, .. }
-        | IrOp::Eval { value, .. }
-        | IrOp::ExitProgram { code: value, .. }
-        | IrOp::Fail { error: value, .. }
-        | IrOp::Return {
-            value: Some(value), ..
-        } => v(value, out),
-        IrOp::If { condition, .. } | IrOp::While { condition, .. } => v(condition, out),
-        IrOp::For {
-            start, end, step, ..
-        } => {
-            v(start, out);
-            v(end, out);
-            v(step, out);
-        }
-        IrOp::ForEach { iterable, .. } => v(iterable, out),
-        IrOp::Match { value, .. } => v(value, out),
-        _ => {}
+/// Collect every `Local` read anywhere in an op's value positions (not its nested
+/// bodies — those are traversed separately), each with the line it is reported at.
+///
+/// bug-1511: the positions come from the exhaustive `IrOp::own_values`. A hand list
+/// here skipped a `MATCH` case's guard and pattern values and the `LOOP UNTIL`
+/// condition, so a read of a closed resource there built and failed at run time.
+fn collect_local_reads_op(op: &IrOp, out: &mut Vec<(u32, String)>) {
+    for (loc, value) in op.own_values() {
+        let mut names = Vec::new();
+        collect_local_reads_value(value, &mut names);
+        out.extend(names.into_iter().map(|name| (loc.line, name)));
     }
 }
 

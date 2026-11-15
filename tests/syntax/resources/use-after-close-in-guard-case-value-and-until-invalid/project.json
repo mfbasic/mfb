@@ -1,0 +1,16 @@
+{
+  "name": "use_after_close_in_guard_case_value_and_until_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1511: a read of a closed resource is TYPE_USE_AFTER_MOVE wherever it occurs, including a MATCH WHEN guard, a CASE value, and a DO ... LOOP UNTIL condition (checked after the body).",
+  "sources": [
+    {
+      "root": "src",
+      "role": "package",
+      "include": [
+        "**/*.mfb"
+      ]
+    }
+  ]
+}

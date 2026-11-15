@@ -176,7 +176,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1960   | HIGH     | a `RES` binding named like a sibling-scope `RES` that floats into a `List OF RES` takes over that float: it is never closed at its scope (unflushed write, fd exhaustion in a loop), or the build fails with an internal "has no owned-list" error (`resource_escape.rs` keys owners by name) |
-| [ ]  | 1511   | MED      | reading a closed resource in a WHEN guard, a CASE value or a LOOP UNTIL condition is not `TYPE_USE_AFTER_MOVE`; it builds and fails at run time with 7-703-0004 (`ir/verify/mod.rs:collect_local_reads_op`) |
 | [ ]  | 1529   | MED      | `thread::transfer` of a resource-union binding (`RES s AS Stream`) or a `List OF RES` element leaks the sender's 112-byte tombstone record per transfer (`live_bytes 22400` after 200): `emit_resource_block_reclaim` skips a `moved` record and only the bare-binding path compensates |
 | [ ]  | 1581   | MED      | a function-level `TRAP` handler runs before the function's own `RES` are closed, while §8.6 rule 3 and the `TYPE_USE_AFTER_MOVE` check say they close first; the handler sees an unflushed buffered file (owner: pick which side is right) |
 | [ ]  | 1762   | MED      | `WITH` over a resource has no diagnostic: through a record's RES field it reaches native lowering as "WITH target … is not a record"; on a bare RES only the Unknown cascade; the MFB_PARSE_RECORD_FIELD_ASSIGNMENT hint recommends exactly that WITH |

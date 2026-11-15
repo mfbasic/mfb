@@ -237,19 +237,8 @@ impl TypeEnv {
             // and a *second* consume (double close) is correctly flagged.
             let mut reads = Vec::new();
             collect_local_reads_op(op, &mut reads);
-            for name in &reads {
-                if moved.contains(name) {
-                    let detail = if self.trap_closed.borrow().contains(name) {
-                        format!(
-                            "Resource `{name}` is closed when an error reaches the function's \
-                             TRAP, so the handler cannot use it."
-                        )
-                    } else {
-                        format!("Binding `{name}` was moved and cannot be used again.")
-                    };
-                    self.emit("TYPE_USE_AFTER_MOVE", detail);
-                }
-            }
+            self.report_moved_reads(&reads, moved, None);
+            self.current_line.set(op.loc().line);
             if let Some(consumed) = self.consumed_resource(op, locals) {
                 // plan-59-E: a non-owning pointer (a resource parameter, a `FOR EACH`
                 // element) used to be forbidden from closing/returning/transferring
@@ -639,6 +628,16 @@ impl TypeEnv {
                     self.scan_nested_loop(kind, loop_name, || {
                         run_branch(body, &entry, start, locals, moved, aliases, contains)
                     });
+                    // bug-1511: a `LOOP UNTIL` condition runs after the body, so it
+                    // also reads what the body moved. What was moved before the loop
+                    // was reported with the op's own reads above.
+                    if let IrOp::DoUntil { condition, loc, .. } = op {
+                        let mut names = Vec::new();
+                        collect_local_reads_value(condition, &mut names);
+                        let reads: Vec<(u32, String)> =
+                            names.into_iter().map(|name| (loc.line, name)).collect();
+                        self.report_moved_reads(&reads, moved, Some(&entry.0));
+                    }
                 }
                 // bug-676: every route into the function-level handler closes the
                 // function's own resources first (`trap_route_cleanups`, codegen:
@@ -675,6 +674,32 @@ impl TypeEnv {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// Report each read in `reads` (a line and a name) of a binding in `moved` as
+    /// `TYPE_USE_AFTER_MOVE`, at the read's line, skipping names already moved in
+    /// `reported` (a moved set an earlier check of the same reads already judged).
+    fn report_moved_reads(
+        &self,
+        reads: &[(u32, String)],
+        moved: &HashSet<String>,
+        reported: Option<&HashSet<String>>,
+    ) {
+        for (line, name) in reads {
+            if !moved.contains(name) || reported.is_some_and(|earlier| earlier.contains(name)) {
+                continue;
+            }
+            self.current_line.set(*line);
+            let detail = if self.trap_closed.borrow().contains(name) {
+                format!(
+                    "Resource `{name}` is closed when an error reaches the function's \
+                     TRAP, so the handler cannot use it."
+                )
+            } else {
+                format!("Binding `{name}` was moved and cannot be used again.")
+            };
+            self.emit("TYPE_USE_AFTER_MOVE", detail);
         }
     }
 
