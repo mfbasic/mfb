@@ -1770,6 +1770,10 @@ name = "rt_returned_container_inline_producer"
 path = "tests/runtime/rt_returned_container_inline_producer.rs"
 
 [[test]]
+name = "rt_thread_transfer_tombstone_free"
+path = "tests/runtime/rt_thread_transfer_tombstone_free.rs"
+
+[[test]]
 name = "rt_resource_review_805"
 path = "tests/runtime/rt_resource_review_805.rs"
 

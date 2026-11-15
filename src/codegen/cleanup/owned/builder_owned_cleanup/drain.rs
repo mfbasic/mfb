@@ -176,17 +176,29 @@ impl CodeBuilder<'_> {
                     self.emit(abi::label(&close_ok));
                 }
                 if frees {
+                    // bug-1529: a record `thread::transfer` moved out of the list (an
+                    // element passed straight to the transfer, or through an alias) is
+                    // the receiver's; this drain frees only the sender's tombstone, as
+                    // a `RES` binding's drop does.
+                    let reclaimed = self.label("owned_list_node_reclaimed");
+                    self.emit_moved_record_retire(
+                        payload_slot,
+                        frees_record,
+                        state_type.as_ref(),
+                        &reclaimed,
+                    )?;
                     // Ordered after the close, exactly as `emit_resource_cleanup_call`
                     // orders it: a `File`'s mandatory flush-on-close drains the output
-                    // buffer this then frees. The helper skips a `moved` record (a
-                    // thread transfer owns it now), nulls each pointer word as it goes
-                    // and nulls the slot after the record free, so it is idempotent.
+                    // buffer this then frees. The helper nulls each pointer word as it
+                    // goes and nulls the slot after the record free, so it is
+                    // idempotent.
                     self.emit_resource_block_reclaim(
                         payload_slot,
                         state_type.as_ref(),
                         has_io_buffers,
                         frees_record,
                     )?;
+                    self.emit(abi::label(&reclaimed));
                 }
                 if let OwnedListPass::Take(reclaim_slot) = pass {
                     self.emit_owned_list_take(payload_slot, node_slot, 8, reclaim_slot);

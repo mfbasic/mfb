@@ -5,13 +5,13 @@
 > Fix: first CONFIRM by reading the NIR of `thread::transfer` of a union binding and of a list element (the doc says how, `live_bytes 22400` after 200 transfers is the measurement); then route those shapes through the same retire step (extend what `deactivate_resource_arguments_with` accepts as a transferred resource to the union/element forms), never a second free path. Measure `live_bytes 0` and no double free (`double_free_skips 0`) at -O0..-O3.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED
 Class: Memory-safety (leak; unbounded in a transfer loop)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/threads/thread-transfer-union-tombstone-free-rt (the program below under `--debug`; golden: stdout `100`, `arena.0.live_bytes 0`)
+Status: Fixed
+Regression Test: tests/runtime/rt_thread_transfer_tombstone_free.rs (6 shapes under `--debug` at -O0..-O3: `main`/`worker` `live_bytes 0`, `double_free_skips 0` in every arena)
 
 Found by: bug hunt 2026-11-11 (c7)
 
@@ -240,3 +240,68 @@ The sender-side retirement that turns a transferred binding's drop into "free th
 keyed on a per-type close function, which a resource union does not have, so a transferred union is
 never retired; its drop sees the moved bit, skips the close, and skips the free. 112 bytes leak per
 successful transfer, in whichever thread sent it.
+
+## Resolution (bs48 agent A, 2026-11-15)
+
+**Confirmed, by the NIR and the drop code; the Cause note's Place is incomplete.**
+`mfb build -nir` of `pU2`: `bind s : Stream = unionWrap(fs.open …)` then
+`eval runtimeCall thread.transferResource(local t, local s, 5000)`. The argument is a
+`Local` of the union type, and `deactivate_resource_arguments_with` `continue`s on it
+(`resource_close_function(Stream)` is `None`), so no static retire. But the static retire
+cannot be the fix for the measured shapes: an inline-`TRAP` transfer is deliberately never
+retired statically (bug-899) and still leaked (`pU8` shape, all 20 succeed: `live_bytes
+2240`), and a `List OF RES` element has no binding cleanup to retire at all (`pP2`). For a
+concrete `RES` binding the drop already retires a moved record at run time (bug-854: a
+`moved|closed` record frees only the tombstone). The two shapes that leaked are the two drops
+that did not: the resource-union drop's variant-record free skipped a moved record
+(`emit_union_tag_dispatch_drop`), and the owned-list drain reclaimed a node's record through
+`emit_resource_block_reclaim`, which skips a moved one.
+
+Fix (one retire step, no second free path):
+
+- `emit_moved_record_retire` (`builder_resource_cleanup.rs`) is bug-854's drop-time step
+  factored out of `emit_resource_cleanup_call` (byte-identical there): a `moved|closed` record
+  frees only its tombstone (`emit_free_moved_tombstone_at`: `STATE` then record, bug-650) and
+  skips the close and the reclaim.
+- The owned-list drain's concrete arm runs it before its reclaim (`drain.rs`).
+- The union dispatch's variant-record free no longer skips a moved record: the reclaim above it
+  already skipped the moved record's buffers and freed its `STATE`, so freeing the record is the
+  same tombstone retirement.
+
+Measured (worktree release compiler, `mfb build -q --debug -O<n>`, n = 0..3; `main`,
+`thread_block`, `worker` `live_bytes`, all `double_free_skips 0`):
+
+| probe | shape | before (-O1) | after (every level) |
+| --- | --- | --- | --- |
+| pU2 | union binding, 20 transfers | main 2240 | main 0, worker 0 |
+| pU8 | union, inline-`TRAP` transfer | main 2240 | main 0 |
+| pU7 | `Stream STATE Cursor` | main 2240 | main 0 (prints 210) |
+| pP2 | `List OF RES fs::File` element, direct + alias | main 2240 | main 0 |
+| pU9 | `List OF RES Stream`, `FOR EACH` transfer | main 2240 | main 0 |
+| pU4 | worker sends unions to the parent | worker 2240 | worker 0 |
+| pU5 | bare `RES f` (control) | main 0 | main 0 |
+
+Every program prints the same total as before. RED/GREEN: the table's "before" column is
+the worktree compiler at d93f018a39; `cargo test --release --test
+rt_thread_transfer_tombstone_free` (6 passed).
+
+Not fixed here, filed: bug-2101 — a union transfer also leaves 128 B per transfer in the
+`thread_block` (queue) arena (27648 after 200; the bare twin stays at 2048), on the
+pre-bug-1515 compiler too. The regression test does not assert that arena.
+
+Not measured: the doc's `pU8` failure arm (queue capacity 1, `timeoutMs` 0). A failed transfer
+never sets the moved bit (the flag store is success-gated), so it takes the unchanged
+close-and-reclaim path; the change only touches records that read `moved|closed`.
+
+Spec: `mfb spec memory arenas` (who frees a transferred record's tombstone). `mfb spec
+language resource-management` §15 already says "a resource union's" drop frees the tombstone.
+
+Goldens expected to move: `tests/byte-identity/http/golden/http_codegen_cover_rt.*.ncodesum`
+(all 5 targets) — the http companion's resource-union drop owns its variant record, and its
+record free lost the moved-bit skip (six instructions per variant). Localized by A/B: with
+only that hunk reverted the macOS dump's sha256 equals the golden
+(`e33a5695…`). `artifact-gate.sh <mfb> <b>` for thread, fs, tcp, net, tls, udp, process, io,
+audio, os, term, resource-xfer-slots: 0 diffs each. Not run: `artifact-gate all`, so any other
+`.ncodesum` whose program drains a `List OF RES` of a concrete resource or drops a resource
+union owning its record (the drain gains the retire branch; the union drop loses the skip) is
+expected to move for the same two reasons.

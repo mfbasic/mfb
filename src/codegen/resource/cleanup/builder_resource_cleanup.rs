@@ -550,9 +550,51 @@ impl CodeBuilder<'_> {
     /// its STATE block, then null the slot. The caller has established that the
     /// record carries the moved bit and that this scope owns it.
     fn emit_free_moved_tombstone(&mut self, offset: usize, name: &str) -> Result<(), String> {
+        let state_type = self.locals.get(name).and_then(|local| local.type_.state());
+        self.emit_free_moved_tombstone_at(offset, state_type.as_ref())
+    }
+
+    /// bug-854 / bug-1529: the drop-time retirement of a record `thread::transfer`
+    /// moved away. When the record in the slot at `offset` reads `moved|closed`, the
+    /// handle is the receiver's — nothing is closed and none of its blocks is
+    /// reclaimed — and what is left is the sender's tombstone: freed (with its
+    /// `STATE` block, bug-650) when this drop is the one that frees the record
+    /// (`frees_record`), then control goes to `done`. Otherwise control falls
+    /// through to the ordinary close and reclaim. A `RES` binding's drop and an
+    /// owned-list drain's record free both run it, so a transferred record is
+    /// retired the same way whichever holds it.
+    pub(crate) fn emit_moved_record_retire(
+        &mut self,
+        offset: usize,
+        frees_record: bool,
+        state_type: Option<&ParameterType>,
+        done: &str,
+    ) -> Result<(), String> {
+        let live = self.label("resource_cleanup_not_moved");
+        let flags = self.allocate_register();
+        let record = self.allocate_register();
+        self.emit(abi::load_u64(record, abi::stack_pointer(), offset));
+        self.emit(abi::load_u64(flags, record, FILE_OFFSET_CLOSED));
+        self.emit(abi::compare_immediate(flags, RESOURCE_MOVED_CLOSED_VALUE));
+        self.emit(abi::branch_ne(&live));
+        if frees_record {
+            self.emit_free_moved_tombstone_at(offset, state_type)?;
+        }
+        self.emit(abi::branch(done));
+        self.emit(abi::label(&live));
+        Ok(())
+    }
+
+    /// [`Self::emit_free_moved_tombstone`] for the record in the slot at `offset`,
+    /// whose `STATE` type the caller names.
+    fn emit_free_moved_tombstone_at(
+        &mut self,
+        offset: usize,
+        state_type: Option<&ParameterType>,
+    ) -> Result<(), String> {
         // bug-650: the STATE block first, while the record still points at it.
-        if let Some(state_type) = self.locals.get(name).and_then(|local| local.type_.state()) {
-            self.emit_free_resource_state_block(offset, &state_type)?;
+        if let Some(state_type) = state_type {
+            self.emit_free_resource_state_block(offset, state_type)?;
         }
         let record = self.allocate_register();
         self.emit(abi::load_u64(&record, abi::stack_pointer(), offset));
@@ -821,21 +863,11 @@ impl CodeBuilder<'_> {
                 // bug-623 B: the union owns this variant's record (`record_free_tags`
                 // is empty otherwise), so after the close and the STATE free the
                 // record itself goes back to the arena — the same last step the
-                // concrete drop takes. A moved record belongs to the receiver.
-                let skip = self.label("resource_union_record_free_skip");
-                let record = self.allocate_register();
-                self.emit(abi::load_u64(&record, abi::stack_pointer(), payload_slot));
-                let flags = self.allocate_register();
-                self.emit(abi::load_u64(&flags, &record, FILE_OFFSET_CLOSED));
-                let moved_mask = self.allocate_register();
-                self.emit(abi::move_immediate(
-                    &moved_mask,
-                    "Integer",
-                    &(1u64 << RESOURCE_MOVED_BIT).to_string(),
-                ));
-                self.emit(abi::and_registers(&moved_mask, &flags, &moved_mask));
-                self.emit(abi::compare_immediate(&moved_mask, "0"));
-                self.emit(abi::branch_ne(&skip));
+                // concrete drop takes. bug-1529: a moved record too. The receiver
+                // holds its own copy (`copy_resource_to_current_arena`); what is left
+                // here is the sender's tombstone, whose buffers the reclaim above
+                // skipped and whose STATE it freed, exactly as the concrete drop
+                // retires a moved record (`emit_moved_record_retire`).
                 let record_arg = self.allocate_register();
                 self.emit(abi::load_u64(
                     &record_arg,
@@ -849,7 +881,6 @@ impl CodeBuilder<'_> {
                     RESOURCE_RECORD_SIZE,
                 ));
                 self.emit_arena_free_call();
-                self.emit(abi::label(&skip));
             }
             self.emit(abi::branch(done_label));
             self.emit(abi::label(&next));
@@ -1028,18 +1059,16 @@ impl CodeBuilder<'_> {
             // cannot see (bug-899) — is the receiver's: no close and no reclaim.
             // What is left here is the sender's tombstone, freed exactly as the
             // retired drop of a statically seen transfer frees it.
-            let live = self.label("resource_cleanup_not_moved");
-            let flags = self.allocate_register();
-            let record = self.allocate_register();
-            self.emit(abi::load_u64(record, abi::stack_pointer(), offset));
-            self.emit(abi::load_u64(flags, record, FILE_OFFSET_CLOSED));
-            self.emit(abi::compare_immediate(flags, RESOURCE_MOVED_CLOSED_VALUE));
-            self.emit(abi::branch_ne(&live));
-            if cleanup.frees_record {
-                self.emit_free_moved_tombstone(offset, &cleanup.name)?;
-            }
-            self.emit(abi::branch(&done));
-            self.emit(abi::label(&live));
+            let state_type = self
+                .locals
+                .get(&cleanup.name)
+                .and_then(|local| local.type_.state());
+            self.emit_moved_record_retire(
+                offset,
+                cleanup.frees_record,
+                state_type.as_ref(),
+                &done,
+            )?;
         }
         let arg = NirValue::Local(cleanup.name.clone());
         self.emit_raw_call(

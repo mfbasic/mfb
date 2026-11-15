@@ -538,12 +538,19 @@ bounded by the cleanup scope; the module-store gap is documented in
 record-freeing kinds keeps the drop registered, and the drop's re-close is the
 defined no-op. [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:resource_record_freed_at_drop]]
 Ordinary resource reclamation skips a record whose `RESOURCE_MOVED_BIT` is set;
-it must not close the transferred handle. For an eligible owning cleanup retired
-by a successful transfer, a separate moved-record cleanup frees the sender's
-`STATE` and tombstone record without closing the handle. The receiver's `STATE`
-is an independent deep copy, not a pointer into the sender's payload. Other
-retired cleanups are removed and their remaining arena allocations survive until
-teardown. See `./mfb spec language resource-management` for the source-visible
+it must not close the transferred handle or free the blocks the receiver's copy
+now names. What is left is the sender's tombstone, and the cleanup that frees the
+record frees it with its `STATE`, without closing the handle, whichever cleanup
+holds it: an owning cleanup retired by a statically seen transfer (the
+moved-record cleanup), and, at drop time, every drop that finds the record
+`moved|closed` — a `RES` binding's (a transfer through a callee or under an inline
+`TRAP`), an owned-list drain's (a `List OF RES` element transferred directly or
+through an alias), and a resource union's (a union binding, or a union list
+element), whose variant-record free does not skip a moved record. The receiver's
+`STATE` is an independent deep copy, not a pointer into the sender's payload.
+Other retired cleanups are removed and their remaining arena allocations survive
+until teardown. [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_moved_record_retire]]
+[[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_union_tag_dispatch_drop]] See `./mfb spec language resource-management` for the source-visible
 close/reclamation distinction.
 [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:emit_resource_block_reclaim]]
 [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:retire_moved_resource_cleanup]]
