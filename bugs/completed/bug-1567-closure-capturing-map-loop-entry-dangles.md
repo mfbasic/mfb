@@ -5,13 +5,13 @@
 > Fix: capture a `MapEntry` as the owned aggregate it is: copy the entry (key and value, each with their own ownership) into the environment and free it with the environment, through the same environment copy/free routines every other owned capture uses; do not special-case the loop or the map arm, and do not heap-allocate the loop's slot.
 > Deletes: the `Plain` classification for `MapEntryOf`.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH
 Class: Memory-safety (dangling pointer captured by value; crash)
 
-Status: Open
-Regression Test: tests/rt-behavior/functions/closure-captures-map-entry-rt (closures appended during a map loop, called after it; two closures from different iterations read different keys)
+Status: Fixed (bug-staging-46, phase 27)
+Regression Test: tests/runtime/rt_closure_single_owner.rs:a_captured_map_entry_is_owned_by_the_closure_environment (`String` key/`Integer` value (the repro), `Integer` key/`String` value, record value with the closures built in an outer loop and the list of closures copied; each `--debug`, output exact, `alloc_calls = free_calls`, `live_bytes 0`, no double frees)
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -163,3 +163,41 @@ Commit: —
 
 The risk is ownership of the copied key/value (a `String` key must be copied, not aliased,
 and freed exactly once with the environment); the dangling pointer itself is a one-arm change.
+
+## Fix
+
+Measured cause: the Cause note holds. At HEAD (`/tmp/bs46-a-head-mfb`) all three regression
+programs die with SIGSEGV after building their closures.
+
+Fix design (a): a captured `MapEntry` is an owned aggregate.
+
+- `ownership.rs:closure_env_word`: `MapEntryOf` is `ClosureEnvWord::Owned` (the `Plain`
+  classification is gone). `map_entry_word_is_owned` is the class a key/value word belongs to
+  (`is_freeable_flat_value || owns_graph`, the class every owned capture is in).
+- Copy, `transfer.rs:copy_map_entry_to_current_arena` (the `MapEntryOf` arm of
+  `emit_thread_copy_real`, so `copy_value_to_current_arena` and the environment routine's copy
+  reach it): a fresh `MAP_ENTRY_BLOCK_SIZE` (16) block, each owned word copied under its own type,
+  every other word verbatim.
+- Drop, `drain.rs:emit_map_entry_drop` (reached from `emit_owned_value_drop`, so the environment
+  routine's drop reaches it): each owned word dropped as an owned value of its type, then the
+  block freed and the slot nulled.
+- Capture, `lower_construct.rs`: `lower_value_owned` hands a `MapEntry` local over as the loop
+  slot's address, so the capture copies it with the same copy, next to the resource-union box's
+  capture copy. The loop arm and its slot are unchanged (the slot's literal `16` is now the shared
+  `MAP_ENTRY_BLOCK_SIZE`, same value).
+
+Other escapes of a `MapEntry` beyond its iteration (doc Phase 1), measured with this fix:
+appending `e` to a `List OF MapEntry OF String TO Integer` fails native lowering ("packed payload
+does not support type", already bug-1974); `RETURN e` from an `AS MapEntry OF String TO Integer`
+function builds and the caller dies with SIGSEGV, filed as bug-2060 (not fixed here).
+
+RED (HEAD via `MFB_TEST_EXE`) / GREEN: see the report commands. Also measured at `-O0`, `-O2`,
+`-O3` for the record case: same output, `live_bytes 0`, no double frees.
+
+Spec: `mfb spec memory closures` ("The Environment Routine").
+
+Goldens expected to move: none for programs that capture no `MapEntry` (the only codegen
+change elsewhere is the `for_each_map_entry` slot size spelled by a constant of the same value).
+A program capturing one crashed or read a dead slot, so no runtime golden can carry it; a
+compile-only native dump of one would gain the capture copy and the routine's copy/drop arms.
+None identified (not swept: a guess).

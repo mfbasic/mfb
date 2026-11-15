@@ -1500,6 +1500,10 @@ pub(crate) const COLLECTION_ENTRY_OFFSET_KEY_LENGTH: usize = 16;
 pub(crate) const COLLECTION_ENTRY_OFFSET_VALUE_OFFSET: usize = 24;
 pub(crate) const COLLECTION_ENTRY_OFFSET_VALUE_LENGTH: usize = 32;
 pub(crate) const COLLECTION_ENTRY_FLAG_USED: usize = 1;
+/// A `MapEntry OF K TO V` value's block: the key word at 0, the value word at 8,
+/// each holding a value of its own type (a map `FOR EACH` element's slot, and an
+/// owned copy of one, bug-1567).
+pub(crate) const MAP_ENTRY_BLOCK_SIZE: usize = 16;
 /// bug-732: a `Map`/`Set` entry an in-place removal has claimed. bug-760 B1: it
 /// is also a **tombstone** — an in-place `removeKey`/`remove`/`difference` on a
 /// `Map`/`Set` held directly by a local or global binding leaves the entry in

@@ -595,3 +595,111 @@ fn every_holder_of_a_capturing_closure_frees_it_exactly_once() {
         failures.join("\n  ")
     );
 }
+
+/// bug-1567: a `LAMBDA` that captures a map `FOR EACH` entry (`MapEntry OF K TO V`)
+/// owns a copy of the entry. The environment word used to be `Plain`, so it held
+/// the address of the loop's per-iteration entry slot: every closure from the loop
+/// aliased one slot, and calling one after the loop read a dead frame and faulted.
+/// Each closure must read its own iteration's key and value after the loop —
+/// `String`/`Integer`/record words alike, through a copied closure too — and the
+/// environment's copies are freed with it (balanced arena, nothing freed twice).
+const MAP_ENTRY_CASES: &[(&str, &str, &str)] = &[
+    (
+        "string_key_integer_value",
+        "\
+IMPORT io
+IMPORT collections
+
+FUNC main() AS Integer
+  MUT fs AS List OF FUNC() AS String = []
+  LET m = Map OF String TO Integer { \"x\" := 1, \"y\" := 2 }
+  FOR EACH e IN m
+    fs = collections::append(fs, LAMBDA() -> e.key & toString(e.value))
+  NEXT
+  io::print(\"built \" & toString(len(fs)))
+  FOR EACH f IN fs
+    io::print(f())
+  NEXT
+  RETURN 0
+END FUNC
+",
+        "built 2\nx1\ny2\n",
+    ),
+    (
+        "integer_key_string_value",
+        "\
+IMPORT io
+IMPORT collections
+
+FUNC main() AS Integer
+  MUT fs AS List OF FUNC() AS String = []
+  LET m = Map OF Integer TO String { 1 := \"one\", 2 := \"two\" }
+  FOR EACH e IN m
+    fs = collections::append(fs, LAMBDA() -> toString(e.key) & e.value)
+  NEXT
+  FOR EACH f IN fs
+    io::print(f())
+  NEXT
+  RETURN 0
+END FUNC
+",
+        "1one\n2two\n",
+    ),
+    (
+        "record_value_copied_closure",
+        "\
+IMPORT io
+IMPORT collections
+
+TYPE Pt
+  x AS Integer
+  tag AS String
+END TYPE
+
+FUNC main() AS Integer
+  MUT fs AS List OF FUNC() AS String = []
+  LET m = Map OF String TO Pt { \"a\" := Pt[1, \"p\"], \"b\" := Pt[2, \"q\"] }
+  FOR k = 1 TO 3
+    FOR EACH e IN m
+      fs = collections::append(fs, LAMBDA() -> e.key & toString(e.value.x) & e.value.tag)
+    NEXT
+  NEXT
+  LET gs AS List OF FUNC() AS String = fs
+  MUT out = \"\"
+  FOR EACH f IN fs
+    out = out & f()
+  NEXT
+  FOR EACH g IN gs
+    out = out & g()
+  NEXT
+  io::print(out)
+  RETURN 0
+END FUNC
+",
+        "a1pb2qa1pb2qa1pb2qa1pb2qa1pb2qa1pb2q\n",
+    ),
+];
+
+#[test]
+fn a_captured_map_entry_is_owned_by_the_closure_environment() {
+    let mut failures = Vec::new();
+    for (case, source, want) in MAP_ENTRY_CASES {
+        let name = format!("b1567_{case}");
+        let (text, alloc, free, live, double_frees) = run(&name, source);
+        if text != *want {
+            failures.push(format!("{case}: printed {text:?}, want {want:?}"));
+        } else if double_frees != 0 {
+            failures.push(format!("{case}: {double_frees} double free(s)"));
+        } else if alloc != free || live != 0 {
+            failures.push(format!(
+                "{case}: leaked {} block(s), {live} B live",
+                alloc as i64 - free as i64
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "bug-1567: a captured MapEntry is the environment's own copy:\n  {}",
+        failures.join("\n  ")
+    );
+}

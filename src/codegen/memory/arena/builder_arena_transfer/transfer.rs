@@ -85,6 +85,13 @@ impl CodeBuilder<'_> {
                 self.emit(abi::move_register(&result, abi::return_register()));
                 Ok(result)
             }
+            // bug-1567: a `MapEntry` is a 16-byte `{key, value}` block whose two
+            // words hold values of the key and value types, each copied as an
+            // owning store of its type copies it.
+            ParameterType::MapEntryOf(key, value) => {
+                let (key, value) = (key.as_ref().clone(), value.as_ref().clone());
+                self.copy_map_entry_to_current_arena(&key, &value, source)
+            }
             // Any fully-flat value — `String`, a flat record/data-union, or a flat
             // collection — is a single pointer-free block, so the generic flat
             // copy (`arena_alloc` + `memcpy`) is a sound deep copy (plan-02 §4.1,
@@ -174,6 +181,53 @@ impl CodeBuilder<'_> {
                 "native thread transfer cannot copy value of type '{other}'"
             )),
         }
+    }
+
+    /// Copy a `MapEntry OF K TO V` (bug-1567): a fresh 16-byte block whose key and
+    /// value words are copies of the source's, each made as an owning store of
+    /// its own type makes it (`ownership::map_entry_word_is_owned`); a word that
+    /// owns no block is copied verbatim.
+    fn copy_map_entry_to_current_arena(
+        &mut self,
+        key: &ParameterType,
+        value: &ParameterType,
+        source: impl Into<abi::Reg>,
+    ) -> Result<VirtualRegister, String> {
+        let source_slot = self.allocate_stack_object("map_entry_copy_source", 8);
+        let result_slot = self.allocate_stack_object("map_entry_copy_result", 8);
+        let alloc_ok = self.label("map_entry_copy_alloc_ok");
+        self.emit(abi::store_u64(source, abi::stack_pointer(), source_slot));
+        self.emit(abi::move_immediate(
+            abi::c_arg(0),
+            "Integer",
+            &MAP_ENTRY_BLOCK_SIZE.to_string(),
+        ));
+        self.emit(abi::move_immediate(abi::c_arg(1), "Integer", "8"));
+        self.emit_arena_alloc_call();
+        self.emit(abi::branch_eq(&alloc_ok));
+        self.raise_error_bare("ErrOutOfMemory")?;
+        self.emit(abi::label(&alloc_ok));
+        self.emit(abi::store_u64(
+            abi::mfb_return(1),
+            abi::stack_pointer(),
+            result_slot,
+        ));
+        for (index, word_type) in [key, value].into_iter().enumerate() {
+            let word = self.allocate_register();
+            self.emit(abi::load_u64(&word, abi::stack_pointer(), source_slot));
+            self.emit(abi::load_u64(&word, &word, index * 8));
+            let stored = if self.map_entry_word_is_owned(word_type) {
+                self.copy_value_to_current_arena(word_type, &word)?
+            } else {
+                word
+            };
+            let entry = self.allocate_register();
+            self.emit(abi::load_u64(&entry, abi::stack_pointer(), result_slot));
+            self.emit(abi::store_u64(&stored, &entry, index * 8));
+        }
+        let result = self.allocate_register();
+        self.emit(abi::load_u64(&result, abi::stack_pointer(), result_slot));
+        Ok(result)
     }
 
     /// Deep-copy a non-flat record: size it, `arena_alloc`, whole-block `memcpy`
