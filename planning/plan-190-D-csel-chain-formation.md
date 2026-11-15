@@ -467,13 +467,13 @@ riscv64, and no existing golden builds at `-O2`.
 Acceptance: the row converts exactly the §4.1 shapes and refuses the rest.
   Check: `cargo test --bin mfb opt2::selchain` → every test passes, and `cargo test --bin mfb opt2::ifconv` → 14 passed (est. 4 min, incremental build included).
   Result (2026-11-14): `cargo test -j 4 --bin mfb opt2::selchain` → `19 passed; 0 failed`; `cargo test -j 4 --bin mfb opt2::ifconv` → `14 passed; 0 failed`; `cargo test -j 4 --bin mfb optimizer::` (catalog/stats included) → `655 passed; 0 failed`.
-Commit: —
+Commit: `13ec671486`
 
 ### Phase 2 — fixture, form test, level agreement
 
 Pins the row end to end on the real code generators.
 
-- [ ] Fixture `tests/rt-behavior/control-flow/select-chains` (`project.json` like
+- [x] Fixture `tests/rt-behavior/control-flow/select-chains` (`project.json` like
       `if-select-shapes`; `src/main.mfb` with a header comment citing this plan):
       `sign3`, `clamp` (clamp shape), `ladder4` (registers), `bucket` (4-way
       constants), `nested` (`IF` in `ELSE`), `thenNested` (`IF` in `THEN`),
@@ -488,10 +488,17 @@ Pins the row end to end on the real code generators.
       `scripts/sync-goldens.sh target/release/mfb select-chains` and the
       `.ncodesum` recipe of `.ai/testing-gates.md`. The printed output is checked by
       hand against the program.
-- [ ] Gate-off proof for the new goldens: the five `.ncodesum`s equal the base
+      Done: 15 lines, each equal to the value worked out by hand from the source
+      (`target/release/mfb build -q -O <n>` + run, `-O0`/`-O2`/`-O3` identical by
+      `diff`); `sync-goldens.sh target/release/mfb select-chains` → `synced 3 golden
+      file(s)`; `.run` empty like its sibling's.
+- [x] Gate-off proof for the new goldens: the five `.ncodesum`s equal the base
       compiler's (`/tmp/p190-mfb`, `20cc72878e`, which has no row) built the same way
       at the default level — the row is off at `-O1`.
-- [ ] `tests/runtime/rt_codegen_forms/select_chains.rs` (new submodule; `#[path]`
+      Done: `shasum -a 256` of each target's `-ncode` dump, new vs `/tmp/p190-mfb`:
+      identical on all five (macos-aarch64 `84a99c3b…`, linux-aarch64 `d8e53b47…`,
+      linux-x86_64 `06414b7a…`, windows-x86_64 `763f5d0f…`, linux-riscv64 `17474fa7…`).
+- [x] `tests/runtime/rt_codegen_forms/select_chains.rs` (new submodule; `#[path]`
       `mod select_chains;` and a `//!` doc line in `tests/runtime/rt_codegen_forms.rs`
       — two code lines, 997 → 999 of its 1,000):
       `ladders_become_select_chains_at_o2` — on `macos-aarch64`, `linux-aarch64`,
@@ -506,12 +513,16 @@ Pins the row end to end on the real code generators.
       `macos-aarch64` and `linux-x86_64`, `-O2` and `-O3` on `linux-riscv64`: every
       chain function keeps its conditional branches and has no `csel`.
       RED first: `MFB_TEST_EXE=/tmp/p190-mfb cargo test --release --test rt_codegen_forms ladders_become` → fails.
-- [ ] `tests/runtime/rt_regalloc_levels_agree.rs`: `select_chains_agree_at_every_level`
+      RED observed: `… ladders_become` with `/tmp/p190-mfb` → `0 passed; 1 failed`
+      (`macos-aarch64 -O2: sign3 branches`, 2 `b.cc`); `rt_codegen_forms.rs` 999 code
+      lines (the plan's own `grep -v` count).
+- [x] `tests/runtime/rt_regalloc_levels_agree.rs`: `select_chains_agree_at_every_level`
       (`-O0` equals the golden `build.log`'s run output; `-O1..3` equal `-O0`), and the
       module doc line, as `arithmetic_flag_reuse_agrees_at_every_level`.
 
 Acceptance: real ladders become chains at `-O2`/`-O3` on AArch64 and x86-64 only, and every level prints the same.
   Check: `cargo test --release --test rt_codegen_forms select_chains` → 2 passed; `cargo test --release --test rt_regalloc_levels_agree select_chains` → 1 passed; `bash scripts/test-accept.sh target/release/mfb /tmp/p190d/accept-fixture select-chains` → passed (est. 12 min with the release build).
+  Result (2026-11-14): `rt_codegen_forms select_chains` → `2 passed; 0 failed`; `rt_regalloc_levels_agree select_chains` → `1 passed; 0 failed`; `test-accept.sh … select-chains` → `acceptance tests passed (1 test(s) ran)`.
 Commit: —
 
 ### Phase 3 — measurement and documentation
