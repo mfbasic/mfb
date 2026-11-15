@@ -452,6 +452,24 @@ fn place(threads: &[MachPort], raised: &mut [Option<Exception>], exception: Exce
     }
 }
 
+/// `thread`'s system-wide id (`thread_identifier_info.thread_id`), which,
+/// unlike a port name, is the same however this process came to hold the
+/// thread's port.
+pub(super) fn thread_id(thread: MachPort) -> Option<u64> {
+    let mut identity = [0u64; 3];
+    let mut count = THREAD_IDENTIFIER_INFO_COUNT;
+    // SAFETY: `identity` holds `count` ints of `thread_identifier_info`.
+    let status = unsafe {
+        thread_info(
+            thread,
+            THREAD_IDENTIFIER_INFO,
+            identity.as_mut_ptr().cast(),
+            &mut count,
+        )
+    };
+    (status == KERN_SUCCESS).then_some(identity[0])
+}
+
 /// A task's thread ports, released when dropped.
 pub(super) struct ThreadPorts(pub(super) Vec<MachPort>);
 
@@ -606,11 +624,23 @@ impl Task {
     /// runs.
     pub(super) fn classify(&self, raised: &[Exception]) -> Result<RunStop, String> {
         let threads = self.thread_ports()?;
+        // bug-1925: the thread is resolved from the exception message itself, by
+        // its system-wide id: the port name a late message carries need not be
+        // the one `task_threads` handed out for the same thread.
+        let ids = threads
+            .0
+            .iter()
+            .map(|thread| thread_id(*thread))
+            .collect::<Vec<_>>();
         let index = |exception: &Exception| {
+            let id = thread_id(exception.thread);
             threads
                 .0
                 .iter()
-                .position(|thread| *thread == exception.thread)
+                .zip(&ids)
+                .position(|(thread, listed)| {
+                    *thread == exception.thread || (id.is_some() && *listed == id)
+                })
                 .unwrap_or(usize::MAX)
         };
         let hits = raised

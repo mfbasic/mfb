@@ -587,7 +587,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1925   | HIGH     | `mfb dbg` (macOS): when 2+ threads hit breakpoints at about the same time some stops print `--[BP] T: - P: - F: -` and the program is then killed by SIGTRAP (`Program ended by signal (5)`) |
 | [ ]  | 1743   | MED      | `mfb dbg` `be any` / `be <code>` never stops on a user `FAIL error(code, msg)`, trapped or not: FAIL never calls `_mfb_rt_park_error` (reported 4+ times in `debugger-report.md`, never filed) |
 | [ ]  | 1926   | MED      | `bp <address>` on non-code memory writes `brk` into program data: on a string literal it reports `protection failure` but leaves the bytes changed; on a heap address it corrupts the value and leaves the page read-only, so the program faults |
 | [ ]  | 942    | LOW      | debug report `perf` durations come from macOS `CLOCK_MONOTONIC`, which has microsecond resolution, so `mfb_alloc`/`mfb_free` read as 0 ns |
