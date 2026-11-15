@@ -25,7 +25,7 @@
 use crate::target::shared::nir::{NirModule, NirOp};
 
 use super::plans::loops::{
-    freshened_clone, invariant, loop_body_defined, op_count, scope_bind_names,
+    arm_splice_collides, freshened_clone, invariant, loop_body_defined, op_count,
 };
 use super::plans::reads::NameUses;
 #[cfg(test)]
@@ -116,7 +116,6 @@ fn unswitch_in_body(
         {
             continue;
         }
-        let body_scope = scope_bind_names(body);
         let Some((position, condition)) =
             body.iter().enumerate().find_map(|(position, statement)| {
                 let NirOp::If {
@@ -128,11 +127,13 @@ fn unswitch_in_body(
                     return None;
                 };
                 // Splicing an arm into the body flattens the arm's scope into
-                // the body's: their own-level declarations must not collide, or
-                // the specialized copy declares a name twice.
+                // the body's: the shared guard keeps the specialized copy from
+                // declaring a name twice.
+                let (before, rest) = body.split_at(position);
+                let after = &rest[1..];
                 (invariant(condition, &defined)
-                    && scope_bind_names(then_body).is_disjoint(&body_scope)
-                    && scope_bind_names(else_body).is_disjoint(&body_scope))
+                    && !arm_splice_collides(then_body, before, after)
+                    && !arm_splice_collides(else_body, before, after))
                 .then(|| (position, condition.clone()))
             })
         else {

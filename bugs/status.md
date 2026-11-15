@@ -480,7 +480,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1682   | HIGH     | at the default `-O1`, two sibling `IF` blocks on a constant-true condition that each declare the same local fail the build with the unlocated internal error "NIR local 'x' is declared more than once" (`opt1::branches::simplify_body` never updates its name set) |
 | [ ]  | 1702   | HIGH     | through `IMPORT pkg AS alias`, a call omitting a defaulted parameter passes nothing in its slot (garbage for `= 10`, segfault for a String default) and a named argument is not routed by name (`call_args.rs:normalize_local_call_arguments` looks up the aliased spelling only) |
 | [ ]  | 1723   | HIGH     | last-use liveness `fixed_point` re-walks nested loops to convergence: compile time is exponential in nesting depth when each loop carries a `MUT` dead after it (depth 14: 6 s, depth 16: 27 s for ~1k instructions) |
 | [ ]  | 1725   | HIGH     | bug-2011's `stranded::remove` calls the full `ssa::build`, bringing bug-1280's `variables × joins` overlay back at Level 1: 800 record locals take 16.5 s in `constant folding` and 1.6 GB (same-day regression) |

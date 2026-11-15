@@ -1450,6 +1450,10 @@ name = "rt_regalloc_levels_agree"
 path = "tests/runtime/rt_regalloc_levels_agree.rs"
 
 [[test]]
+name = "rt_optimizer_levels_agree"
+path = "tests/runtime/rt_optimizer_levels_agree.rs"
+
+[[test]]
 name = "rt_sortby_copying_native"
 path = "tests/runtime/rt_sortby_copying_native.rs"
 

@@ -293,10 +293,8 @@ pub(crate) fn stable_leaf(value: &NirValue) -> bool {
 }
 
 /// The names a statement list declares **at its own scope level** (top-level
-/// `Bind`s only — nested scopes keep their declarations). Splicing one scope's
-/// statements into another (branch folding's arm splice, unswitching's arm
-/// specialization) must keep these disjoint, or the flattened scope declares
-/// a name twice and NIR validation rejects the function.
+/// `Bind`s only — nested scopes keep their declarations): the names an arm
+/// moves into its parent when it is spliced there ([`arm_splice_collides`]).
 pub(crate) fn scope_bind_names(ops: &[NirOp]) -> HashSet<String> {
     ops.iter()
         .filter_map(|op| match op {
@@ -304,6 +302,27 @@ pub(crate) fn scope_bind_names(ops: &[NirOp]) -> HashSet<String> {
             _ => None,
         })
         .collect()
+}
+
+/// The one splice guard for every row that flattens an `IF` arm into the body
+/// around it (branch folding's arm splice, unswitching's arm specialization):
+/// whether splicing `arm` between `before` and `after` would make the receiving
+/// body declare one name twice, which NIR validation rejects
+/// (`validate::body::validate_ops`). Once spliced, the arm's own-level `Bind`s
+/// stay live at the receiving level until that body ends, so they must not meet
+/// a name `before` already declares at that level — `before` is the body as it
+/// stands, arms spliced a moment earlier included, so the set grows with each
+/// splice — nor a name `after` declares at ANY depth: a later nested `LET`,
+/// loop variable or `TRAP` binding would re-bind a name that is now live
+/// (bug-1682 is the same arm twice, bug-1861 a later `IF`/`WHILE` block). A
+/// declaration nested inside `before` is already out of scope by the arm.
+pub(crate) fn arm_splice_collides(arm: &[NirOp], before: &[NirOp], after: &[NirOp]) -> bool {
+    let arm_names = scope_bind_names(arm);
+    if arm_names.is_empty() {
+        return false;
+    }
+    !arm_names.is_disjoint(&scope_bind_names(before))
+        || !arm_names.is_disjoint(&declared_names(after))
 }
 
 /// Every name a statement list *declares* at any depth: `Bind`s plus
