@@ -217,20 +217,16 @@ pub(crate) fn lower_read_line_family(
             let prompt_direct = l("prompt_direct");
             let active = vregs.next();
             instructions.extend([
-                abi::load_u64(
-                    &active,
-                    ARENA_STATE_REGISTER,
-                    tso + TERM_STATE_ACTIVE_OFFSET,
-                ),
-                abi::compare_immediate(&active, "0"),
+                abi::load_u64(active, ARENA_STATE_REGISTER, tso + TERM_STATE_ACTIVE_OFFSET),
+                abi::compare_immediate(active, "0"),
                 abi::branch_eq(&prompt_direct),
             ]);
             let prompt_object = vregs.next();
-            instructions.push(abi::load_u64(&prompt_object, abi::stack_pointer(), PROMPT));
+            instructions.push(abi::load_u64(prompt_object, abi::stack_pointer(), PROMPT));
             term_grid::emit_grid_write(
                 symbol,
                 tso,
-                &prompt_object,
+                prompt_object,
                 false,
                 &mut instructions,
                 &mut relocations,
