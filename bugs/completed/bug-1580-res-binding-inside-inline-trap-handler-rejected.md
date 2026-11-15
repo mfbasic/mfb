@@ -4,12 +4,12 @@
 > Work left: prove it. Add a regression fixture (the doc's two repros: fs::open and a user `RESOURCE ... CLOSE BY`) asserting one close and the flushed bytes at -O0..-O3, then move the doc to `bugs/completed/` with `Status: Fixed (by bug-1515; regression test added)`. No source change unless a measurement shows the user-`RESOURCE` form still fails: then restore the same rule in the same place and say so.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (valid program rejected; self-contradicting diagnostic)
 
-Status: Open
+Status: Fixed (by bug-1515; regression test added)
 
 > **bug-1515 note (bs45 agent A, 2026-11-14).** bug-1515 gave `resource_escape::walk_statement`
 > the handler descent through the shared `src/hir/blocks.rs:nested_blocks` walk. With that
@@ -18,7 +18,7 @@ Status: Open
 > after `END TRAP` reads the file (closed at the handler's exit). Not closed here: the
 > Validation Plan's LINK close-count variant, the nested-handler and `RETURN`/`FAIL`/
 > `PROPAGATE`/`EXIT` exits, and the `LET`/`MUT` non-goal are not yet proven.
-Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-handler-res-binding-rt (handler opens a resource, uses it, RECOVERs; the resource is closed once at the handler's end)
+Regression Test: tests/runtime/rt_inline_handler_res_binding.rs (`a_handler_local_res_file_compiles_and_is_closed_when_the_handler_ends`, `a_handler_local_res_of_a_user_resource_is_closed_once_on_every_handler_exit`), each at -O0..-O3
 Found by: bug hunt 2026-11-11 (E)
 
 A `RES` binding written inside an inline `TRAP` handler block is refused with
@@ -115,3 +115,33 @@ codegen emits the close on each handler exit.
 - Regression test: the repro above as an rt-behavior fixture, plus a LINK-resource
   variant whose close prints, asserting exactly one close per handler run.
 - Doc sync: none expected (the spec already allows it).
+
+## Resolution (bs48 agent A, 2026-11-15)
+
+Fixed by bug-1515 (6f4c0a1fbf, `src/hir/blocks.rs:nested_blocks`, which
+`resource_escape::walk_statement` now uses, so a handler's `RES` names reach
+`function.resource_owners`). No source change here: both repros measure correct.
+
+`tests/runtime/rt_inline_handler_res_binding.rs` pins both forms at `-O0`, `-O1`,
+`-O2` and `-O3`:
+
+- `fs::File`: the doc's repro with `fs::setBuffered(h, TRUE)`; the statement after
+  `END TRAP` reads `hello` back, which only the handler-exit close can flush.
+- user `RESOURCE H CLOSE BY p::close` over a `cc`-built probe library whose close op
+  prints `close <id>`: one close per handler run, printed before the next program
+  line, for `RECOVER` (twice, in a loop), a nested handler (inner closes before the
+  outer handler continues), `RETURN`, `FAIL`, `PROPAGATE` and `EXIT FOR`. No handle
+  closes twice.
+
+RED control: `/tmp/bughunt-target/release/mfb` (the pre-bug-1515 compiler this doc
+was found with) rejects both test programs with `TYPE_RESOURCE_REQUIRES_RES`
+(`mfb build -q` of each probe project). GREEN: `cargo test --release --test
+rt_inline_handler_res_binding` (2 passed).
+
+Non-goal measured: `LET h = fs::open(...)` in a handler still reports
+`TYPE_RESOURCE_REQUIRES_RES` (worktree compiler, `mfb build -q`). The column-1 caret
+and the `fs.File` spelling in that message are not handler-specific (a top-level
+`LET h = fs::open(...)` reports the same): bug-1892 (column 1) and bug-1490
+(`pkg::member` vs the dotted spelling) own them.
+
+Goldens expected to move: none (test-only change; no compiler source changed).
