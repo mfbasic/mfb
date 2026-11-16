@@ -107,9 +107,12 @@ fn run(name: &str, exe: &Path, n: u32) -> (String, [u64; 4]) {
     (stdout, counts)
 }
 
+/// `(name, program body, expected stdout at N)`.
+type Case = (&'static str, &'static str, fn(u32) -> String);
+
 #[test]
 fn every_cstring_copy_a_link_call_makes_is_freed_on_every_path() {
-    let cases: [(&str, &str, fn(u32) -> String); 5] = [
+    let cases: [Case; 5] = [
         (
             "argument",
             r#"FUNC main() AS Nothing
