@@ -434,8 +434,8 @@ pub(crate) fn lower_tls_poll_openssl(
     ));
     instructions.extend([
         // bug-1749: a read already reported the peer's close — terminal, ready.
-        abi::load_u64(&v9, abi::return_register(), TLS_OFFSET_PEER_CLOSED),
-        abi::compare_immediate(&v9, "0"),
+        abi::load_u64(v9, abi::return_register(), TLS_OFFSET_PEER_CLOSED),
+        abi::compare_immediate(v9, "0"),
         abi::branch_ne(&ready),
         abi::load_u64(&v9, abi::return_register(), TLS_OFFSET_SSL),
         abi::store_u64(&v9, abi::stack_pointer(), SSL_OFFSET),
@@ -529,12 +529,12 @@ pub(crate) fn lower_tls_poll_openssl(
         // reported it, or by an earlier probe) is terminal, so ready — the peer may
         // hold the TCP connection open and the fd never turn readable.
         abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
-        abi::load_u64(&v9, abi::stack_pointer(), SHUTDOWNFN_OFFSET),
-        abi::branch_link_register(&v9),
-        abi::move_register(&v10, abi::c_return(0)),
-        abi::move_immediate(&v9, "Integer", SSL_RECEIVED_SHUTDOWN),
-        abi::and_registers(&v10, &v10, &v9),
-        abi::compare_immediate(&v10, "0"),
+        abi::load_u64(v9, abi::stack_pointer(), SHUTDOWNFN_OFFSET),
+        abi::branch_link_register(v9),
+        abi::move_register(v10, abi::c_return(0)),
+        abi::move_immediate(v9, "Integer", SSL_RECEIVED_SHUTDOWN),
+        abi::and_registers(v10, v10, v9),
+        abi::compare_immediate(v10, "0"),
         abi::branch_ne(&ready),
         abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
         abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
