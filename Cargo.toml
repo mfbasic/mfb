@@ -1826,6 +1826,10 @@ name = "rt_thread_transfer_tombstone_free"
 path = "tests/runtime/rt_thread_transfer_tombstone_free.rs"
 
 [[test]]
+name = "rt_thread_transfer_dead_handle_refused"
+path = "tests/runtime/rt_thread_transfer_dead_handle_refused.rs"
+
+[[test]]
 name = "rt_resource_review_805"
 path = "tests/runtime/rt_resource_review_805.rs"
 

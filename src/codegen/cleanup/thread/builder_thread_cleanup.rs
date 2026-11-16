@@ -77,6 +77,68 @@ impl CodeBuilder<'_> {
         Some(failed)
     }
 
+    /// bug-1770: `thread::transfer` of a resource whose record is already moved (an alias
+    /// the compile-time move check cannot see transferred it) or closed (an alias closed
+    /// it) fails the SENDER — `ErrResourceMoved` / `ErrResourceClosed`, the split every
+    /// other operation on such a handle makes (`closed_or_moved_guard`) — before anything
+    /// is drained, copied or enqueued, so no `thread::accept` can return a dead handle.
+    /// The word tested is the record's own closed/moved word (`RESOURCE_OFFSET_CLOSED`,
+    /// in every resource record's canonical header), reached through
+    /// `emit_resource_record_ptr` (a resource union's record is behind its box); a null
+    /// record is a dropped binding, so closed. The failure takes the failed-transfer path
+    /// at the returned label, which the caller places after the transfer call, exactly as
+    /// the drain's failure does. `None` when the target moves no resource.
+    fn emit_transfer_handle_guard(
+        &mut self,
+        target: &str,
+        arg_values: &[ValueResult],
+        arg_slots: &[usize],
+    ) -> Result<Option<String>, String> {
+        if !matches!(target, "thread.transferResource" | "thread.emitResource") {
+            return Ok(None);
+        }
+        let (Some(resource), Some(&slot)) = (arg_values.get(1), arg_slots.get(1)) else {
+            return Ok(None);
+        };
+        let live = self.label("thread_transfer_handle_live");
+        let closed = self.label("thread_transfer_handle_closed");
+        let moved = self.label("thread_transfer_handle_moved");
+        let failed = self.label("thread_transfer_handle_failed");
+        let value = self.allocate_register();
+        self.emit(abi::load_u64(&value, abi::stack_pointer(), slot));
+        let type_ = resource.type_.clone();
+        let record = self.emit_resource_record_ptr(&value, &type_)?;
+        let flag = self.allocate_register();
+        self.emit(abi::compare_immediate(&record, "0"));
+        self.emit(abi::branch_eq(&closed));
+        self.emit(abi::load_u64(&flag, &record, RESOURCE_OFFSET_CLOSED));
+        self.instructions
+            .extend(crate::codegen::resource::closed_or_moved_guard(
+                &flag, &closed, &moved,
+            ));
+        self.emit(abi::branch(&live));
+        let symbol = self.current_symbol.clone();
+        for (label, error) in [(&closed, "ErrResourceClosed"), (&moved, "ErrResourceMoved")] {
+            self.emit(abi::label(label));
+            crate::codegen::memory::data::raise_error_into(
+                &symbol,
+                error,
+                &mut self.instructions,
+                &mut self.relocations,
+            );
+            // No origin yet: the call site stamps it on the failed-transfer path
+            // (bug-371: a stale register here reads as an `ErrorLoc`).
+            self.emit(abi::move_immediate(
+                RESULT_ERROR_SOURCE_REGISTER,
+                "Integer",
+                "0",
+            ));
+            self.emit(abi::branch(&failed));
+        }
+        self.emit(abi::label(&live));
+        Ok(Some(failed))
+    }
+
     pub(crate) fn emit_thread_send_runtime_helper_call(
         &mut self,
         target: &str,
@@ -112,6 +174,7 @@ impl CodeBuilder<'_> {
         // A data message is copied by the helper, so its original stays owned here and
         // the statement-scope temp cleanup frees it (bug-629 Part A / bug-649).
         self.claim_moved_thread_arg_temp(target, &arg_values);
+        let handle_failed = self.emit_transfer_handle_guard(target, &arg_values, &arg_slots)?;
         let drain_failed = self.emit_transfer_file_drain(target, &arg_values, &arg_slots);
 
         // plan-156-A: the helper deep-copies the message into the thread's block arena
@@ -144,10 +207,10 @@ impl CodeBuilder<'_> {
             abi::argument_register(4)?,
         );
         self.emit_symbol_call(symbol);
-        if let Some(drain_failed) = drain_failed {
-            // A failed drain arrives here with the `ErrWriteFailed` result and the
-            // transfer never attempted, so it takes the failed-transfer path below.
-            self.emit(abi::label(&drain_failed));
+        // A dead handle (bug-1770) or a failed drain arrives here with its error result
+        // and the transfer never attempted, so it takes the failed-transfer path below.
+        for failed in [handle_failed, drain_failed].into_iter().flatten() {
+            self.emit(abi::label(&failed));
         }
 
         // An inline `TRAP` traps the raw send `Result`. On failure the sent value

@@ -95,7 +95,14 @@ value. The block arena owns the copy placed on the queue. `thread::transfer`
 instead moves a resource: on success the source record is marked moved/closed;
 on failure it remains the sender's. An inline `TRAP` can therefore use the
 resource on the failure path. A subsequent operation through a moved alias
-reports `ErrResourceMoved`.
+reports `ErrResourceMoved`, and `thread::transfer` is such an operation: before
+anything is drained, copied or enqueued, the call tests the transferred record's own
+closed/moved word (`RESOURCE_OFFSET_CLOSED`; a resource union's record is the one its
+box names) and fails the sender with `ErrResourceMoved` for a moved record and
+`ErrResourceClosed` for a closed one, leaving the queue unchanged, so a receiver's
+`thread::accept` never returns a dead handle. This holds for both directions and
+every sendable kind.
+[[src/codegen/cleanup/thread/builder_thread_cleanup.rs:emit_transfer_handle_guard]]
 [[src/codegen/cleanup/thread/builder_thread_cleanup.rs:claim_moved_thread_arg_temp]]
 [[src/codegen/memory/arena/builder_arena_transfer/transfer.rs:copy_resource_to_current_arena]]
 

@@ -5,13 +5,13 @@
 > Fix: test the transferred handle's closed/moved word in the write helper (or the transfer copy's entry) and raise the same errors the thread-view guard raises, before anything is enqueued, once, for the bare handle, a union and a list element alike (bug-1529's shapes); no per-type case. Receivers never see a dead handle.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (runtime guard missing)
 
-Status: Open
-Regression Test: tests/rt-behavior/threads/thread-transfer-moved-handle-refused-rt (suggested)
+Status: Fixed (bug-staging-53, phase 34)
+Regression Test: tests/runtime/rt_thread_transfer_dead_handle_refused.rs:a_transfer_of_a_moved_or_closed_handle_fails_the_sender (at -O0 and -O2: a bare `fs::File` moved and closed through an alias, a `List OF RES` element moved through an alias, a resource union moved through an alias, a nested `Thread` moved through an alias, and a worker transferring a closed file to its parent; each asserts the sender's code and that the receiver accepted only live handles. An integration test rather than the suggested fixture, so no new golden is needed.)
 Found by: bug hunt 2026-11-11 (f7)
 
 `thread::transfer(t, res)` never inspects `res`'s own closed/moved flag word. A handle
@@ -250,3 +250,44 @@ Commit: —
 The risk is only in placing the guard before the wait in a hand-built runtime helper (vreg
 discipline per `.ai/codegen-invariants.md`); the behavior change is strictly an added
 failure on an input that today silently produces a dead handle in another thread.
+
+## Fix
+
+Measured (CONFIRM): with the main-tree compiler the regression test prints `file worker
+accepted 101` / `stream worker accepted 101` with no sender error (the worker accepted the
+dead handle and failed on its first read), and the worker-side closed transfer returned 0
+and the parent accepted a handle (`MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test
+--release --test rt_thread_transfer_dead_handle_refused`).
+
+`src/codegen/cleanup/thread/builder_thread_cleanup.rs:emit_transfer_handle_guard`, at the
+transfer call site (`emit_thread_send_runtime_helper_call`, both `transferResource` and
+`emitResource`), runs before the `fs::File` drain and before the queue-write helper: it reaches
+the transferred value's record through the typed `emit_resource_record_ptr` (a union's record
+behind its box, identity otherwise; no per-type case), treats a null record as closed, tests
+the record's own `RESOURCE_OFFSET_CLOSED` word with the shared `closed_or_moved_guard`, and
+raises `ErrResourceClosed` / `ErrResourceMoved` onto the same failed-transfer path the drain's
+failure takes (so the sender's binding keeps its close, and the queue is untouched). The
+check is at the call site, not in the copy: the doc's Fix Design rejects the copy (it runs
+under the block lock after the enqueue is certain).
+
+Measured after: the probe prints the six expected lines at -O0 and -O2, the `main` and
+`worker` arenas end `live_bytes 0`, `double_free_skips 0`.
+
+Doc sync: `mfb man thread transfer` now says the two errors are also raised for `res`
+itself; `mfb spec threading queue-semantics` ("Copy and move semantics") states the guard.
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+Native artifacts (`.ncode`, native sums) of every fixture that calls `thread::transfer`
+(`grep -rl thread::transfer tests examples packages` lists 35 `.mfb` sources; among them
+`thread-resource-transfer-fail-*`, `thread-transfer-*`, `func_thread_transfer_valid`,
+`bug221_transfer_accept_named_args`, `native-resource-thread-accept-rt`,
+`native-resource-transfer-fail-usable-rt`, `tests/byte-identity/thread`, whose `main.mfb` transfers): each
+transfer call site gains the record-pointer load, the guard compare/branches and two raise
+blocks, which also renumbers the function's later labels and vregs. `.ir`/`.ast` do not move.
+Any golden that renders `mfb man thread transfer` moves by the one added sentence.
+
+Measured: `bash scripts/artifact-gate.sh target/release/mfb thread` reports 5 diffs in
+`byte-identity/thread/thread_codegen_cover_rt`, exactly its five `.ncode` goldens (macos-aarch64,
+linux-aarch64, linux-x86_64, linux-riscv64, windows-x86_64); its `.ir`/`.ast` are unchanged
+(7 goldens checked).

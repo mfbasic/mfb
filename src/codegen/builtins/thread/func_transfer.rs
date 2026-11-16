@@ -53,7 +53,7 @@ is the only way one moves between threads.
 Like the message queue, the resource queue is bounded, and `transfer` waits up
 to `timeoutMs` milliseconds for room in it. If the queue is still full when that
 time runs out, `transfer` raises `ErrTimeout` and the handle is still open. A
-negative `timeoutMs` raises `ErrInvalidArgument`. `ErrResourceClosed` means the handle behind the thread was already closed, and `ErrResourceMoved` that it was handed to another thread with `thread::transfer`. If the calling thread is cancelled with `thread::cancel` while waiting, it raises `ErrInterrupted`. `ErrOutOfMemory` means the program ran out of memory.
+negative `timeoutMs` raises `ErrInvalidArgument`. `ErrResourceClosed` means the handle behind the thread was already closed, and `ErrResourceMoved` that it was handed to another thread with `thread::transfer`. The same two errors are raised for `res` itself: a handle that was already closed (say, by a function it was passed to) or already handed over by an earlier `transfer` is refused before anything is sent, so `thread::accept` on the other side only ever gets an open handle. If the calling thread is cancelled with `thread::cancel` while waiting, it raises `ErrInterrupted`. `ErrOutOfMemory` means the program ran out of memory.
 
 An `fs::File` with buffering turned on (`fs::setBuffered`) has its pending bytes
 written out first, exactly as `fs::close` would, so nothing written before the
