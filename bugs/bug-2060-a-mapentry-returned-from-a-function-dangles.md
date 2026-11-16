@@ -1,5 +1,10 @@
 # bug-2060: a map `FOR EACH` entry returned from a function (`RETURN e`, `AS MapEntry OF K TO V`) is the address of the callee's dead loop slot, so the caller segfaults reading it
 
+> **Cause (coordinator, phase 34; hypothesis in the doc, NOT traced).** Rule: bug-1567's: a `MapEntry` is an owned aggregate `{key, value}`; a value that outlives the loop iteration (returned, stored in a `LET`/record field) is a COPY with each word under its own type, and the receiving binding drops it (`emit_map_entry_drop`); the loop's per-iteration stack slot is never what escapes.
+> Place: the return path: `MapEntryOf` is neither `is_freeable_flat_value` nor `owns_graph`, so `RETURN e` hands out the slot address (see bug-1567's `ownership.rs:closure_env_word` and its copy/free helpers; a returned/stored entry is the same class).
+> Fix: CONFIRM which paths hand out the address (return, `LET`, record field, `append`); route them through the ONE entry-copy helper bug-1567 added (do not make a second); the receiver owns and drops the copy. Measure `live_bytes 0` and no double free at -O0..-O3; bug-1974 (MapEntry as a List/Map element) is stopped for an owner choice: do not fix it here.
+> Deletes: nothing.
+
 Last updated: 2026-11-14
 Effort: medium (1h–2h)
 Severity: HIGH

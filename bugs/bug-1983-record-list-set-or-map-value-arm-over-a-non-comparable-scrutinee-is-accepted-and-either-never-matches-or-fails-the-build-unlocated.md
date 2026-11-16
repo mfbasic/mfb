@@ -1,5 +1,8 @@
 # bug-1983: a value arm over a non-comparable scrutinee is accepted — a `List`/`Set`/`Map` literal arm never matches (`CASE [1]` over `[1]` takes `CASE ELSE`), and a record arm whose record holds a union or collection field fails the build with an unlocated internal error
 
+> **Cause (coordinator, phase 34; ONE fix with bug-1940).** See bug-1940: the literal path of `check_match_patterns` applies `is_comparable_seen` to the scrutinee type (the premise of `scrutinee = pattern`), which refuses a List/Set/Map literal arm and a record arm whose record holds a union or collection, as a located error instead of the silent never-match / unlocated lowering failure (`lower_match_compare` has no `MatchKey` for a collection pattern and falls back to pointer identity). Commit separately (the second commit adds these cases and tests).
+> Place/Fix/Deletes: as bug-1940.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

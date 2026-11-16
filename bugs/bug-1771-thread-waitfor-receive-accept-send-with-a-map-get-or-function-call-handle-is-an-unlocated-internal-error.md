@@ -1,5 +1,10 @@
 # bug-1771: `thread::waitFor` / `receive` / `accept` / `send` whose handle argument is a `Map` `collections::get(...)` or a call to a `FUNC ... AS RES Thread` die in native lowering with an unlocated internal error ("has no return type" / "handle has unknown type")
 
+> **Cause (coordinator, phase 34).** Rule: a thread call's result and worker-ness come from the CHECKED IR type of its handle argument, never from re-deriving a type name at lowering time.
+> Place: `src/codegen/memory/value/builder_value_semantics/static_eval.rs:thread_runtime_return_type` (the `thread.waitFor`/`receive`/`accept` arms) takes the handle's type from `thread_handle_arg_type` -> `static_type_name` on the first argument, and `src/codegen/engine/value/builder_values/inline_calls.rs:thread_handle_is_worker` the same way; a `Map` `collections::get(..)` or a call of `FUNC .. AS RES Thread` has no static name there.
+> Fix: use the type the IR already carries for the argument expression (the same typed value the checker validated) in both places, so no handle expression shape dies unlocated; if the doc's "owner wants these refused" branch applies, STOP: the doc says to implement support (read its Goal).
+> Deletes: the name-based re-derivation where the typed value replaces it.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

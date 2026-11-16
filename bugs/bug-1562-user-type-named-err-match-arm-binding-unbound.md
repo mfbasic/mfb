@@ -1,5 +1,10 @@
 # bug-1562: a user `TYPE Err` union member's `CASE Err(e)` leaves `e` unbound — field reads type `Unknown` with no root diagnostic (`Err` is still a reserved spelling after bug-945)
 
+> **Cause (coordinator, phase 34).** Rule: bug-945: result spellings are ordinary names; a user `TYPE Err` is an ordinary type, and `CASE Err(e)` binds `e` as that type (the built-in Error arm has its own spelling, `Error`).
+> Place: two leftovers: `src/ir/shape/calls.rs:checker_binds_pattern` (`if matches!(variant, "Error" | "Err") { return false; }` treats `CASE Err(e)` as the built-in error arm, so `e` is never bound) and `src/resolver/resolution/body.rs:resolve_expression` (Constructor arm: `["Error", "Err"]` skips type resolution, so an undeclared `Err` is not `SYMBOL_UNKNOWN_TYPE`).
+> Fix: drop `"Err"` from both lists (the comment even still says `CASE Ok`); keep `Error` as the built-in arm. Check with `grep -rn '"Err"' src` for any other leftover of the same shape and fix it in the same commit; tests: the doc's repro (a user `TYPE Err` member binds), and an undeclared `Err[...]` is `SYMBOL_UNKNOWN_TYPE`.
+> Deletes: the `"Err"` entries.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

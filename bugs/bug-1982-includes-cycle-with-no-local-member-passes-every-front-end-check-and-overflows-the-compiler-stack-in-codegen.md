@@ -1,5 +1,10 @@
 # bug-1982: an `INCLUDES` cycle between unions with no local member passes every front-end check and aborts the compiler with a native stack overflow in codegen (regression of bug-194); a cycle that does have a local member is reported as a misleading `TYPE_DUPLICATE_VARIANT`
 
+> **Cause (coordinator, phase 34).** Rule: an `INCLUDES` cycle is refused in the front end as bug-194 refused it in `ir/lower/mod.rs:expanded_union_variants` (a `visiting` set on the path); no later stage may recurse unguarded, and bug-1568's ONE expansion (`src/ir/union_includes.rs:expand_union`, cycle-guarded) is the shared walk.
+> Place: `src/codegen/engine/function/function_lowering/local_analysis.rs:expanded_nir_union_variants` recurses through `type_.includes` with no `visiting` set (reached from `module_analysis/mod.rs` and `validation/validation.rs` for every union type in the module); and no front-end check rejects a cycle between unions that have no local member (`src/resolver/resolution/mod.rs`, the `TypeDeclKind::Union` arm).
+> Fix: (1) a located front-end diagnostic for the cycle (look for the existing cycle code from bug-194 first), (2) `expanded_nir_union_variants` walks through the shared `expand_union` instead of its own recursion (delete its recursion). The doc's other form (a cycle that does have a local member) must also end in a located error, never a stack overflow.
+> Deletes: the private recursion in `local_analysis.rs`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

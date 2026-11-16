@@ -1,5 +1,10 @@
 # bug-1770: `thread::transfer` of an already-moved or already-closed handle succeeds, and `thread::accept` hands the receiver a dead handle instead of failing the sender with `ErrResourceMoved` / `ErrResourceClosed`
 
+> **Cause (coordinator, phase 34).** Rule: `thread::transfer` of an already-moved or already-closed resource fails the SENDER with `ErrResourceMoved` / `ErrResourceClosed`, as every other use of such a handle does (spec resource lifecycle), and never enqueues a dead record.
+> Place: `src/codegen/runtime/thread/runtime_helpers_thread/queue.rs:thread_queue_write_helper` guards the THREAD view (`emit_control_block_of` / `emit_view_closed_exit`) and then calls the per-type copy `src/codegen/memory/arena/builder_arena_transfer/transfer.rs:copy_resource_to_current_arena`, which copies the header (tag, fd, the closed/moved word at +16) verbatim: the transferred resource's own closed/moved state is never tested.
+> Fix: test the transferred handle's closed/moved word in the write helper (or the transfer copy's entry) and raise the same errors the thread-view guard raises, before anything is enqueued, once, for the bare handle, a union and a list element alike (bug-1529's shapes); no per-type case. Receivers never see a dead handle.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

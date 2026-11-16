@@ -1,5 +1,10 @@
 # bug-2141: a `LINK` call's `CString` argument copy is never freed (16 B or more per call)
 
+> **Cause (coordinator, phase 34).** Rule: a LINK call frees every temporary it allocated for the native call after the call, on every path out of the thunk (success, `SUCCESS_ON` failure, an `OUT` marshal failure).
+> Place: `src/codegen/link/thunk/link_thunk/lower_thunk.rs` (the argument slot loop calling `emit_copy_string_to_cstring`, `value_marshal.rs`) allocates the CString copy into the slot's frame word and no path after the call frees it; a `CString` struct field going in (`struct_marshal.rs`, "lives for the duration of the call") is the same shape.
+> Fix: free the copies at ONE epilogue every path reaches (the thunk's existing cleanup point, or add one), driven by the slot list, not a per-call-site free; check the struct-field CString too. `live_bytes 0` after 50 calls, close/return values unchanged, byte-identical output for LINK programs that pass no CString (the native fixtures' goldens must not move unless they pass a CString: record which).
+> Deletes: nothing.
+
 Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED

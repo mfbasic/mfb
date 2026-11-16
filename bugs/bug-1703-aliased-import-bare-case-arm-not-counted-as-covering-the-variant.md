@@ -1,5 +1,10 @@
 # bug-1703: through `IMPORT pkg AS alias`, a bare payload-less arm `CASE alias::Point` does not count as covering `pkg::Point` — the MATCH is refused with `TYPE_MATCH_NOT_EXHAUSTIVE` while `CASE pkg::Point` (plain import) and `CASE alias::Point(p)` (bound) are accepted
 
+> **Cause (coordinator, phase 34).** Rule: a bare payload-less arm `CASE alias::Point` names the same union member as `CASE pkg::Point` and counts toward exhaustiveness: every name that reaches a coverage comparison is canonical (`canonical_import_name`).
+> Place: `src/ir/lower/statement.rs:lower_match_case` (the `Literal` arm keeps the spelling `s.Point` as `IrMatchPattern::Value(IrValue::Local("s.Point"))`) and `src/ir/verify/matching.rs:check_match_exhaustive`/`fold_match_coverage` (collects covered names from `IrValue::Local(name)` and compares with canonical variant names such as `shapes.Point`).
+> Fix: canonicalize the alias spelling once, where the pattern is lowered (the same `canonical_import_name` bug-1702 routes calls through), so coverage, the matcher and the runtime compare see one spelling; do not special-case coverage. Doc repro: the MATCH is accepted and runs.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

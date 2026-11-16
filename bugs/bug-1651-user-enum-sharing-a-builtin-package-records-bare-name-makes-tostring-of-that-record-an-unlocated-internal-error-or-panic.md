@@ -1,5 +1,10 @@
 # bug-1651: a user `ENUM` whose bare name matches a built-in package's record (`ENUM Color` + `IMPORT color`, `ENUM Url` + `net`, `ENUM Rate` + `money`, `ENUM Float3` + `vector`) makes `toString(<that package's record>)` an unlocated `error: native toString does not accept argument type 'color.Color'` — or, for `vector`, a compiler panic
 
+> **Cause (coordinator, phase 34).** Rule: a program's own top-level `ENUM`/type named like a package's record never changes how a package-qualified value is classified (the doc's spec sentence for §18.3).
+> Place: `src/ir/shape/mod.rs:ShapeKinds::is_enum` (and `union_accepts`): the `builtins::TypeKinds` oracle falls back to the bare leaf of a qualified name (`builtin_qualified_bare_leaf`), so the program's `ENUM Color` answers for `color.Color`.
+> Fix: the doc's Phase 2: the bare-leaf fallback respects a program-declared owner of the bare leaf (it answers only for an UNQUALIFIED name, or only when the program declares no type with that leaf), in that one function; add the one spec sentence to §18.3. Tests: the doc's four pairs (`Color`+`color`, `Url`+`net`, `Rate`+`money`, `Float3`+`vector`): `toString` of the package value builds and prints.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

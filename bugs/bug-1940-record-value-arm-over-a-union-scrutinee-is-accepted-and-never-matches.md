@@ -1,5 +1,10 @@
 # bug-1940: a record-value arm over a UNION scrutinee (`CASE Sq[1.0]`, `CASE lit`) is accepted by the checker, does not count toward exhaustiveness, and never matches at run time
 
+> **Cause (coordinator, phase 34; ONE fix with bug-1983).** Rule: a value arm `CASE <value>` matches when `scrutinee = value`, so it needs the scrutinee type to be comparable (`=` itself checks `is_comparable_seen`); over a UNION the matching forms are the member binding `CASE Sq(q)` (+ guard), so a value pattern there is `TYPE_MATCH_PATTERN_MISMATCH` with a message saying what to write.
+> Place: `src/ir/verify/matching.rs:check_match_patterns`: it classifies a union-variant arm only for a bare `IrValue::Local` spelled as a declared type name; a constructor or a member-typed local falls to the literal path, `expression_compatible` accepts it (`compatible(Shape, Sq)` is the assignability rule), and nothing asks whether the scrutinee is comparable.
+> Fix: in that one function, the literal path first asks the scrutinee's comparability (`operands.rs:is_comparable_seen`) and, for a union scrutinee, refuses every value arm form (positional/by-field constructor, any element of a one-of list, a local of member type) with the located mismatch and the doc's message; commit per bug (1940 = union scrutinee, 1983 = collection/record scrutinee, both through the same check).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
