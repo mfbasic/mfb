@@ -467,6 +467,19 @@ or a `Transfer-Encoding` whose final coding is not exactly `chunked` is a `400`.
 The body is exactly the framed bytes — truncated to `Content-Length`, or
 de-chunked; a `multipart/form-data` body is split on its boundary into
 `Request.parts`. Malformed framing → `400`; exceeding the 64 MiB cap → `413`.
+
+The `boundary` (from `Content-Type`) and each part's `name` and `filename` (from
+its `Content-Disposition`) are read by one MIME-parameter parser (RFC 2045 §5.1,
+RFC 7578 §4.2): after the leading type, `;`-separated `name=value` parameters
+whose value is a token (trimmed) or a quoted-string. A quoted-string runs to its
+closing `"`, so a `;` inside it is data; the quotes are removed and a
+`\`-escaped character is taken literally (`"q\"x"` is `q"x`). A parameter
+name matches case-insensitively and whole (`BOUNDARY=` is the boundary,
+`xboundary=` is not; `name` never matches `filename`); the first matching
+parameter wins, and an absent one is `""` (no boundary: no parts; no `name`: the
+part is dropped).
+
+[[src/codegen/builtins/http/helper_mime_param.rs:__http_mimeParam]] [[src/codegen/builtins/http/helper_add_part.rs:__http_addPart]]
 The client-side response parser stays lenient (last-wins, no caps): a sloppy
 upstream is not a trust boundary there, and the client always reads to EOF.
 

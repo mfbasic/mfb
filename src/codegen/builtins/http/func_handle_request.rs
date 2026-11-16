@@ -60,7 +60,10 @@ between a field name and its colon, an obsolete folded continuation line, a
 whose final coding is not exactly `chunked` is answered `400 Bad Request`.
 The body is exactly the framed bytes: truncated to `Content-Length`, or
 de-chunked. A `multipart/form-data` body is split into `http::Request.parts`
-keyed by each part's `name`. `http::Request.body` holds the raw body bytes.
+keyed by each part's `name`. The `boundary`, `name` and `filename` parameters
+are read the standard way: their names in any letter case, and a quoted value
+taken whole, so `filename="x;y.txt"` is `x;y.txt` and `\"` inside the quotes is a
+`"`. `http::Request.body` holds the raw body bytes.
 
 **Matching.** Routes are tested in list order and the **first** match wins. A
 route matches on path only; the method is not part of the pattern. A handler

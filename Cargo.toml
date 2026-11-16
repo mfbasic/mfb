@@ -960,6 +960,10 @@ name = "rt_http_client_obs_text_header"
 path = "tests/net/rt_http_client_obs_text_header.rs"
 
 [[test]]
+name = "rt_http_multipart_params"
+path = "tests/net/rt_http_multipart_params.rs"
+
+[[test]]
 name = "rt_http_finish_state_err_validation"
 path = "tests/net/rt_http_finish_state_err_validation.rs"
 

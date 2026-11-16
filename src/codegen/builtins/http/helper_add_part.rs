@@ -16,8 +16,8 @@ r#"FUNC __http_addPart(parts AS Map OF String TO RequestPart, partRaw AS List OF
   LET headStr AS String = __http_bytesToText(__http_byteSlice(partRaw, 0, he))
   LET partBody AS List OF Byte = __http_byteSlice(partRaw, he + 4, len(partRaw))
   LET disposition AS String = __http_partHeader(headStr, "content-disposition")
-  LET name AS String = __http_dispositionParam(disposition, "name")
-  LET filename AS String = __http_dispositionParam(disposition, "filename")
+  LET name AS String = __http_mimeParam(disposition, "name")
+  LET filename AS String = __http_mimeParam(disposition, "filename")
   LET contentType AS String = __http_partHeader(headStr, "content-type")
   IF name = "" THEN
     RETURN parts
