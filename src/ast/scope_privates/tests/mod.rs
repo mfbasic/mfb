@@ -539,3 +539,41 @@ fn a_lambda_assigning_to_its_own_parameter_keeps_the_parameter_name() {
     assert!(json.contains("\"assignTarget\": \"counter\""), "{json}");
     assert!(json.contains(&mangled("counter")), "{json}");
 }
+
+/// The member names of the union `name` in the user's file, after the pass.
+fn union_members(project: &AstProject, name: &str) -> Vec<String> {
+    project.files[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Type(decl) if decl.name == name => {
+                Some(decl.variants.iter().map(|v| v.name.clone()).collect())
+            }
+            _ => None,
+        })
+        .expect("the union is declared")
+}
+
+#[test]
+fn a_union_member_naming_a_private_type_follows_the_rename() {
+    // bug-2030 / bug-1971: a union's member list is a type position like a
+    // record field, so a member naming a file-PRIVATE type (bare, or as a
+    // template argument) names its file-scoped declaration, whether or not the
+    // union itself is PRIVATE.
+    let src = "PRIVATE TYPE A\n  x AS Integer\nEND TYPE\n\
+               TYPE Box OF T\n  v AS T\nEND TYPE\n\
+               TYPE Bar\n  b AS Integer\nEND TYPE\n\
+               UNION AB\n  A\n  Bar\n  Box OF A\nEND UNION\n\
+               PRIVATE UNION PAB\n  A\nEND UNION\n";
+    let mut project = project_from_src(src);
+    scope_privates(&mut project);
+    assert_eq!(
+        union_members(&project, "AB"),
+        vec![
+            mangled("A"),
+            "Bar".to_string(),
+            format!("Box OF {}", mangled("A"))
+        ]
+    );
+    assert_eq!(union_members(&project, &mangled("PAB")), vec![mangled("A")]);
+}

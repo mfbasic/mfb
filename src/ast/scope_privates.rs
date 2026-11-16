@@ -239,11 +239,19 @@ fn rewrite_item_refs(
             }
         }
         Item::Type(type_decl) => {
+            // Every type position of a declaration: a union's `INCLUDES` and
+            // member list name types exactly as a record field does (bug-2030,
+            // bug-1971: the member list was the one left un-renamed, so a member
+            // naming a PRIVATE type was unknown, or bound another file's PUBLIC
+            // type of that name).
             for include in type_decl.includes.iter_mut() {
                 *include = rewrite_type_str(include, types);
             }
             for field in type_decl.fields.iter_mut() {
                 field.type_name = rewrite_type_str(&field.type_name, types);
+            }
+            for variant in type_decl.variants.iter_mut() {
+                variant.name = rewrite_type_str(&variant.name, types);
             }
         }
         Item::Binding(binding) => {

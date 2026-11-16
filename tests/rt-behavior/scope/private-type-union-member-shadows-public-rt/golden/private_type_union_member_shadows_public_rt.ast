@@ -1,0 +1,90 @@
+{
+  "project": "private_type_union_member_shadows_public_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "private",
+      "name": "#c2515768f1aa7dc6$A",
+      "line": 2,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 3 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "AB",
+      "line": 5,
+      "includes": [],
+      "variants": [
+      { "name": "#c2515768f1aa7dc6$A", "line": 6 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 8,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "v", "type": "AB", "value": { "kind": "constructor", "type": "#c2515768f1aa7dc6$A", "arguments": [{ "kind": "number", "value": "1" }] }, "line": 9 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "v" },
+        "line": 10,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "#c2515768f1aa7dc6$A", "binding": "a" },
+          "guard": null,
+          "line": 11,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "a" }, "member": "x" }] }] }, "line": 11 }
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "other", "arguments": [] }] }, "line": 13 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/other.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "A",
+      "line": 1,
+      "fields": [
+      { "visibility": null, "name": "y", "type": "String", "line": 2 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "other",
+      "line": 4,
+      "params": [
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "memberAccess", "target": { "kind": "constructor", "type": "A", "arguments": [{ "kind": "named", "name": "y", "value": { "kind": "string", "value": "public" } }] }, "member": "y" }, "line": 5 }
+      ]
+    }
+    ]
+  }
+  ]
+}

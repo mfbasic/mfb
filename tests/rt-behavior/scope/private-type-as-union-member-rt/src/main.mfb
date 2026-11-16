@@ -1,0 +1,37 @@
+IMPORT io
+PRIVATE TYPE Foo
+  a AS Integer
+END TYPE
+TYPE Bar
+  b AS Integer
+END TYPE
+TYPE Box OF T
+  v AS T
+END TYPE
+UNION U
+  Foo
+  Bar
+  Box OF Foo
+END UNION
+PRIVATE UNION P
+  Foo
+END UNION
+FUNC show(u AS U) AS String
+  MATCH u
+    CASE Foo(f) : RETURN "foo " & toString(f.a)
+    CASE Bar(b) : RETURN "bar " & toString(b.b)
+    CASE Box(x) : RETURN "box " & toString(x.v.a)
+  END MATCH
+END FUNC
+FUNC showP(p AS P) AS String
+  MATCH p
+    CASE Foo(f) : RETURN "pfoo " & toString(f.a)
+  END MATCH
+END FUNC
+FUNC main() AS Nothing
+  io::print(show(Foo[1]))
+  io::print(show(Bar[2]))
+  LET boxed AS Box OF Foo = Box[v := Foo[3]]
+  io::print(show(boxed))
+  io::print(showP(Foo[4]))
+END FUNC

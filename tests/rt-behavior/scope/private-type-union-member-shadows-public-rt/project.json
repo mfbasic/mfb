@@ -1,0 +1,10 @@
+{
+  "name": "private_type_union_member_shadows_public_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1971: inside its file, a union member naming a PRIVATE TYPE binds that type even when another file declares a PUBLIC TYPE of the same name; only PRIVATE_SHADOWS_PUBLIC is reported.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

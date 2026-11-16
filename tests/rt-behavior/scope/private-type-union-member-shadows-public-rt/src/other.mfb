@@ -1,0 +1,6 @@
+TYPE A
+  y AS String
+END TYPE
+FUNC other() AS String
+  RETURN A[y := "public"].y
+END FUNC

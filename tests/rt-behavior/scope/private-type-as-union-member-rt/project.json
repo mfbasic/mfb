@@ -1,0 +1,10 @@
+{
+  "name": "private_type_as_union_member_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-2030 / bug-1971: a union member naming a PRIVATE TYPE of its own file (bare, and as a template argument, in a PUBLIC and a PRIVATE union) resolves to that type; construction, the member list and the CASE arms all name the one file-scoped declaration.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

@@ -1,0 +1,152 @@
+{
+  "project": "private_type_as_union_member_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "private",
+      "name": "#c2515768f1aa7dc6$Foo",
+      "line": 2,
+      "fields": [
+      { "visibility": null, "name": "a", "type": "Integer", "line": 3 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Bar",
+      "line": 5,
+      "fields": [
+      { "visibility": null, "name": "b", "type": "Integer", "line": 6 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "templateParams": ["T"],
+      "line": 8,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 9 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "U",
+      "line": 11,
+      "includes": [],
+      "variants": [
+      { "name": "#c2515768f1aa7dc6$Foo", "line": 12 },
+      { "name": "Bar", "line": 13 },
+      { "name": "Box OF #c2515768f1aa7dc6$Foo", "line": 14 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "private",
+      "name": "#c2515768f1aa7dc6$P",
+      "line": 16,
+      "includes": [],
+      "variants": [
+      { "name": "#c2515768f1aa7dc6$Foo", "line": 17 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 19,
+      "params": [
+      { "name": "u", "type": "U", "default": null, "line": 19 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "u" },
+        "line": 20,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "#c2515768f1aa7dc6$Foo", "binding": "f" },
+          "guard": null,
+          "line": 21,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "foo " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "a" }] } }, "line": 21 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Bar", "binding": "b" },
+          "guard": null,
+          "line": 22,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "bar " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "b" }] } }, "line": 22 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Box", "binding": "x" },
+          "guard": null,
+          "line": 23,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "box " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "x" }, "member": "v" }, "member": "a" }] } }, "line": 23 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "showP",
+      "line": 26,
+      "params": [
+      { "name": "p", "type": "#c2515768f1aa7dc6$P", "default": null, "line": 26 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "p" },
+        "line": 27,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "#c2515768f1aa7dc6$Foo", "binding": "f" },
+          "guard": null,
+          "line": 28,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "pfoo " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "a" }] } }, "line": 28 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 31,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "constructor", "type": "#c2515768f1aa7dc6$Foo", "arguments": [{ "kind": "number", "value": "1" }] }] }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "constructor", "type": "Bar", "arguments": [{ "kind": "number", "value": "2" }] }] }] }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "boxed", "type": "Box OF #c2515768f1aa7dc6$Foo", "value": { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "named", "name": "v", "value": { "kind": "constructor", "type": "#c2515768f1aa7dc6$Foo", "arguments": [{ "kind": "number", "value": "3" }] } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "identifier", "value": "boxed" }] }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "showP", "arguments": [{ "kind": "constructor", "type": "#c2515768f1aa7dc6$Foo", "arguments": [{ "kind": "number", "value": "4" }] }] }] }, "line": 36 }
+      ]
+    }
+    ]
+  }
+  ]
+}

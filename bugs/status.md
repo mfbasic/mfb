@@ -400,7 +400,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1307   | MED      | not every type is defaultable: unions, functions, resources and threads have no default, so `Rec[]`/`MUT r AS Rec` with such a field is refused (owner direction: "everything should be defaultable"; NEEDS A DESIGN) |
 | [ ]  | 1564   | MED      | a user TYPE/UNION/ENUM named `Integer`/`String`/`Boolean`/`Float`/`List`/`Map`/`Error` is accepted silently and unusable; a `TYPE Pair` collision is located at `<builtin prelude>:1` |
-| [ ]  | 2030   | MED      | a `PRIVATE TYPE` listed as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`: `scope_privates` rewrites a declaration's includes and fields but not its union member lines (the same gap refuses a bare bug-1568 included member there) |
 
 ## Templates and overloads
 
@@ -433,7 +432,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1846   | MED      | a `DOC` block for a PRIVATE FUNC/TYPE/ENUM is `DOC_UNRESOLVED` in its own file, and with a same-named PUBLIC declaration in another file it binds that one: `scope_privates::rewrite_item` skips `Item::Doc` |
 | [ ]  | 1847   | MED      | a lambda parameter annotated with the file's PRIVATE TYPE/ENUM is `SYMBOL_UNKNOWN_TYPE`, or binds a same-named PUBLIC type from another file: `scope_privates::rewrite_expr`'s Lambda arm never rewrites `param.type_name` |
 | [ ]  | 1850   | MED      | a PRIVATE TYPE on a thread's message plane (`ThreadWorker OF Hid TO Integer`) is `SYMBOL_UNKNOWN_TYPE` for the whole thread spelling: `types::type_prefix_len` rejects the `#<hash>$` mangled shape so `split_thread_types` yields `None` |
-| [ ]  | 1971   | MED      | a `PRIVATE TYPE` cannot be a UNION member even in its own file (`SYMBOL_UNKNOWN_TYPE`); if another file has a PUBLIC type of that name the union silently binds that one (the PRIVATE rename skips union members) |
 | [ ]  | 1481   | LOW      | the `TESTING` desugar's generated names (`__mfb_test_case_<n>`, `__mfb_test_main`, `__mfb_cov_*`) are typeable, so a user `FUNC __mfb_test_case_0` collides with a test case (`TYPE_OVERLOAD_AMBIGUOUS`; bug-903 class, found by bs42-agent-a) |
 | [ ]  | 1569   | LOW      | `EXPORT FUNC/TYPE … OF T` in a package builds silently and is absent from the exports; the importer sees "Package does not export" |
 | [ ]  | 1849   | LOW      | `IMPORT io` beside a same-file `PRIVATE LET io` / `PRIVATE FUNC io()` builds and runs, while a PUBLIC `io` in another file is `SYMBOL_DUPLICATE_IMPORT`: the conflict check looks the plain spelling up in post-rename tables |

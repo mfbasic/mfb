@@ -10,7 +10,13 @@ Visibility (default is `PUBLIC`): [[src/ast/types.rs:Visibility]]
 - `PRIVATE` — file-local (opt in explicitly). A `PRIVATE` top-level declaration is
   scoped to its own file: two files may each declare a `PRIVATE` symbol of the same
   name without colliding (the compiler renames each to a file-unique internal name
-  before resolution). Where a file's own `PRIVATE` declaration shares a name with a
+  before resolution). Every reference to it inside its file follows the rename: a
+  value or call reference a local does not shadow, and the name in every type
+  position, each type string passing through one token rewrite — a parameter,
+  return, binding or `STATE` annotation, a record field, a union's members and
+  `INCLUDES` entries, a constructor, a `CASE` pattern, a collection literal's
+  element types. [[src/ast/scope_privates.rs:rewrite_item_refs]]
+  [[src/ast/scope_privates.rs:rewrite_type_str]] Where a file's own `PRIVATE` declaration shares a name with a
   project `PUBLIC` declaration, the `PRIVATE` one wins *within that file* and the
   compiler emits a `PRIVATE_SHADOWS_PUBLIC` warning. A `PRIVATE FUNC` beside a
   `PUBLIC`/`EXPORT FUNC` of the same name **in the same file** is an overload of it,

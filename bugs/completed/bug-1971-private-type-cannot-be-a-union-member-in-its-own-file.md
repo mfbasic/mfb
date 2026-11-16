@@ -8,8 +8,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; wrong declaration bound)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/scope/private-type-as-union-member-rt (program 1 prints `1`) and tests/rt-behavior/scope/private-type-union-member-shadows-public-rt (program 2 prints `1` with the PRIVATE_SHADOWS_PUBLIC warning only)
+Status: Fixed (bug-staging-55, agent A; one change closes bug-2030 and bug-1971)
+Regression Test: tests/rt-behavior/scope/private-type-as-union-member-rt and tests/rt-behavior/scope/private-type-union-member-shadows-public-rt; unit test src/ast/scope_privates/tests/mod.rs `a_union_member_naming_a_private_type_follows_the_rename`
 
 Found by: bug hunt 2026-11-11 (g4)
 
@@ -99,3 +99,39 @@ why program 2's arm and the union disagree.)
 - `src/ast/scope_privates.rs:rewrite_item_refs` `Item::Type` — union `variants` — fixed by this bug.
 - Template union members (`Box OF A` where `A` is PRIVATE) go through the same list; include
   one in the regression test.
+
+## Fix
+
+`src/ast/scope_privates.rs:rewrite_item_refs`, `Item::Type` arm, now passes each union
+member (`TypeDecl::variants[*].name`) through the same `rewrite_type_str` token rewrite
+the arm already ran on `includes` and record `fields`, so every type position of a
+declaration follows the PRIVATE rename. A template member (`Box OF Foo`) is rewritten
+token by token like any other type string.
+
+Measured (macOS aarch64, `target/release/mfb build -q .`):
+
+- before (HEAD ea4f7eafeb): bug-1971 program 1 `SYMBOL_UNKNOWN_TYPE` at line 6;
+  program 2 the four errors this doc lists; bug-2030's program `SYMBOL_UNKNOWN_TYPE`.
+- after: program 1 prints `1`; program 2 prints `1` with only `PRIVATE_SHADOWS_PUBLIC`;
+  bug-2030's program prints `foo 1`, `bar 2`.
+- the unit test was RED before the fix (`left: ["A", "Bar", "Box OF A"]`) and GREEN after
+  (`cargo test --release --bin mfb -- scope_privates::tests`).
+
+Side effect the Fix Design predicted, measured: the included-member alias walk
+(`ast::included_members`) shares `rewrite_item_refs`, so a bare included member
+(`Circle` from `UNION Extra INCLUDES shapes::Shape`) listed as a member of another local
+union now resolves (a copy of `tests/rt-behavior/packages/union-includes-imported-rt` plus
+`UNION Solo / Circle / Tri` builds and prints `solo circle 4.00`; the staging compiler
+reports `SYMBOL_UNKNOWN_TYPE`). That is spec `language types` 4.3 ("addressed like local
+types"); no spec change needed there.
+
+Spec: `mfb spec language modules-and-packages` Visibility now states that every in-file
+type position, a union's members and `INCLUDES` included, follows the rename.
+
+### Goldens expected to move
+
+None. No existing fixture lists a PRIVATE type (or a bare included member) as a union
+member: every such program failed to build before
+(`grep -rlE "^PRIVATE (TYPE|UNION|ENUM)" tests/*/*/*/src` lists five pre-existing
+fixtures, none of which declares a UNION).
+
