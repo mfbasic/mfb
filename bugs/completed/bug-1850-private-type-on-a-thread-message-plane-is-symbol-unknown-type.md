@@ -11,7 +11,7 @@ Severity: MED
 Class: Correctness (valid program rejected)
 
 Status: Fixed (bug-staging-55, agent A)
-Regression Test: tests/rt-behavior/threads/private-message-type-rt (prints `3`, `105`, `17`); unit guard src/types/tests/mod.rs `type_prefix_len_measures_every_parse_constructor` (mangled spellings bare, under `List OF`/`Map OF`/`FUNC(`/`RES … STATE`/user generics/`Thread OF … RES … TO`, plus a `thread_parts_full` split)
+Regression Test: tests/rt-behavior/threads/private-message-type-rt (prints `3`, `105`, `17`); unit test src/types/tests/more.rs `type_prefix_len_measures_a_mangled_private_name`, the mangled-name half of bug-463's guard `type_prefix_len_measures_every_parse_constructor` (moved out of `src/types/tests/mod.rs`, which it would push past the 1000-line test-file budget; mangled spellings bare, under `List OF`/`Map OF`/`FUNC(`/`RES … STATE`/user generics/`Thread OF … RES … TO`, plus a `thread_parts_full` split)
 
 Found by: bug hunt 2026-11-11 (e7)
 
@@ -207,7 +207,7 @@ whole thread spelling stayed one nominal.
   argument loop, `thread_body_len`), so they all take the mangled name with this one
   change.
 
-Measured (macOS aarch64): the unit guard was RED before (`#0fd20d0660c720e8$Hid is one
+Measured (macOS aarch64): the unit assertions were RED before (`#0fd20d0660c720e8$Hid is one
 complete type but did not measure to its own length`), GREEN after (`cargo test
 --release --bin mfb -- types::tests internal_name`: 43 passed). The probe (pos5 plus
 `Thread OF Box OF Hid TO Integer` and `Thread OF List OF Hid TO Integer`) reported six
