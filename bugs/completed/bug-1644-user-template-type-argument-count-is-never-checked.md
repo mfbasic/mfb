@@ -5,12 +5,12 @@
 > Fix: record each template's parameter count where the resolver records the declaration, compare it ONCE in that arm (bare `Box` for a template, too many, too few, nested `OF`), one located diagnostic at the use; leave the monomorph zip as is. Reuse an existing rule code if one fits; a new rule goes in the diagnostics rule table and spec.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (an invalid program is accepted; the rejected shapes report at the wrong line with a misleading message)
 
-Status: Open
+Status: Fixed (phase 36, agent B)
 Regression Test: (proposed) golden `tests/syntax/monomorph/user-template-type-argument-count-invalid` — one use per shape (0 args, 2 args to a 1-param template via `OF (…)`, 2 via nested `OF`, 1 arg to a 2-param template), each pinning one located diagnostic **at the use line** naming the template and the expected/actual count
 
 Found by: bug hunt 2026-11-11 (H)
@@ -167,3 +167,34 @@ line, which is how symptoms 2–3 ended up on the body line.
 A missing arity comparison lets a mis-instantiated template through (truncation) or diagnoses
 it from inside the template body; the fix is one lookup in the resolver, and the only
 engineering care is choosing the rule/message and threading the count into the declarations map.
+
+## Fix (phase 36, agent B)
+
+- `src/resolver/mod.rs`: `template_arity` records each template TYPE/UNION's parameter count where
+  the declaration is collected.
+- `src/resolver/resolution/types.rs:check_type_argument_count`, called once from the `UserOf` arm
+  (with `args.len()`) and from the leaf for a bare known type (with 0): a project type's use must
+  supply its template's count, zero for a non-template; a mismatch is ONE `SYMBOL_UNKNOWN_TYPE` at the
+  use line ("Type `Box OF (Integer, String)` is not a built-in or top-level project type: `Box` takes 1
+  type argument, 2 given."), and the arguments are not resolved further. Reused rule: the spelling
+  names no type, and the rule's header ("type name could not be resolved") fits; no new code.
+  Template parameters and package-qualified heads (an imported package's template, whose count the
+  resolver does not hold) are not counted.
+- `resolve_inferred_type`: a constructor (`Box[value := 3]`) and a `CASE` pattern infer their
+  arguments, so a bare template name is complete there (first measured run without it reported every
+  `Box[...]` constructor).
+- `bind_template_arguments` left as is (Cause note).
+- Nested `Box OF Integer OF String` reports at the use line, at its inner `Integer OF String`
+  ("`Integer` takes 0 type arguments, 1 given"), since `Box`'s own count (1) matches.
+
+Regression: `tests/syntax/monomorph/user-template-type-argument-count-invalid` (too many, nested, bare,
+too few, a non-template with an argument, plus well-formed `Box OF Integer` / `Pairing OF (Integer,
+String)` uses with no report). RED at HEAD (`/tmp/bs55-b-head-target/release/mfb`): the two-argument
+use built silently; the nested and too-few uses reported at lines 6 and 11 (template body). GREEN: five
+reports, at lines 19, 24, 29, 34, 38.
+
+Probe (not a gate): every fixture under `tests/{syntax,rt-behavior,rt-error}` (1819, copied to /tmp)
+built `-q -ast -ir` with the HEAD and the fixed compiler; the sorted `error[` lines differ only for this
+fixture and bug-1564's new one (`/tmp/bs55b-probe/cmp.out`).
+
+Spec: `mfb spec language templates`. Goldens expected to move: none besides the new fixture's own.

@@ -335,6 +335,10 @@ struct Resolver<'a> {
     /// knowledge", never "exports nothing" (bug-480).
     package_exports: HashMap<String, HashSet<String>>,
     active_template_params: HashSet<String>,
+    /// Each declared template type's parameter count (`TYPE Box OF T` → 1),
+    /// recorded with the declaration: a use site must supply exactly that many
+    /// type arguments (`resolution::types::check_type_argument_count`).
+    template_arity: HashMap<String, usize>,
     /// Set while resolving a monomorph of a built-in package template
     /// (`HirFunction::internal_origin`): its locals are exempt from
     /// `SYMBOL_SHADOWS_TOP_LEVEL_BINDING` as its internal file's are.
@@ -427,6 +431,7 @@ impl<'a> Resolver<'a> {
             link_functions: HashMap::new(),
             package_exports: HashMap::new(),
             active_template_params: HashSet::new(),
+            template_arity: HashMap::new(),
             resolving_internal_origin: false,
             default_scope: None,
             top_level_bindings: HashMap::new(),
@@ -519,6 +524,12 @@ impl<'a> Resolver<'a> {
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&type_decl.name));
+                            if !type_decl.template_params.is_empty() {
+                                self.template_arity.insert(
+                                    type_decl.name.clone(),
+                                    type_decl.template_params.len(),
+                                );
+                            }
                             if type_decl.kind == TypeDeclKind::Enum && !file.internal {
                                 self.top_level_enums
                                     .entry(

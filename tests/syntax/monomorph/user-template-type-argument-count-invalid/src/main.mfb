@@ -1,0 +1,50 @@
+' A use of a user template supplies exactly as many type arguments as the
+' declaration takes; each mismatch is one error at the use line.
+IMPORT io
+
+TYPE Box OF T
+  value AS T
+END TYPE
+
+TYPE Pairing OF (A, B)
+  first AS A
+  second AS B
+END TYPE
+
+TYPE Pt
+  x AS Integer
+END TYPE
+
+FUNC tooMany() AS Nothing
+  LET d AS Box OF (Integer, String) = Box[value := 3]
+  io::print(toString(d.value))
+END FUNC
+
+FUNC nested() AS Nothing
+  LET c AS Box OF Integer OF String = Box[value := 2]
+  io::print(toString(c.value))
+END FUNC
+
+FUNC bare() AS Nothing
+  LET d AS Box = Box[value := 3]
+  io::print(toString(d.value))
+END FUNC
+
+FUNC tooFew() AS Nothing
+  LET p AS Pairing OF Integer = Pairing[first := 1, second := "s"]
+  io::print(toString(p.first))
+END FUNC
+
+FUNC notATemplate(p AS Pt OF Integer) AS Nothing
+  io::print(toString(p.x))
+END FUNC
+
+FUNC fine() AS Nothing
+  LET b AS Box OF Integer = Box[value := 1]
+  LET q AS Pairing OF (Integer, String) = Pairing[first := 1, second := "s"]
+  io::print(toString(b.value) & q.second)
+END FUNC
+
+FUNC main() AS Nothing
+  fine()
+END FUNC

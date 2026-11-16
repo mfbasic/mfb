@@ -1,0 +1,32 @@
+$ mfb build -ast -ir tests/syntax/monomorph/user-template-type-argument-count-invalid
+  17 | 
+  18 | FUNC tooMany() AS Nothing
+  19 |   LET d AS Box OF (Integer, String) = Box[value := 3]
+     | ^
+tests/syntax/monomorph/user-template-type-argument-count-invalid/src/main.mfb:19 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               Type `Box OF (Integer, String)` is not a built-in or top-level project type: `Box` takes 1 type argument, 2 given.
+  22 | 
+  23 | FUNC nested() AS Nothing
+  24 |   LET c AS Box OF Integer OF String = Box[value := 2]
+     | ^
+tests/syntax/monomorph/user-template-type-argument-count-invalid/src/main.mfb:24 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               Type `Integer OF String` is not a built-in or top-level project type: `Integer` takes 0 type arguments, 1 given.
+  27 | 
+  28 | FUNC bare() AS Nothing
+  29 |   LET d AS Box = Box[value := 3]
+     | ^
+tests/syntax/monomorph/user-template-type-argument-count-invalid/src/main.mfb:29 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               Type `Box` is not a built-in or top-level project type: `Box` takes 1 type argument, 0 given.
+  32 | 
+  33 | FUNC tooFew() AS Nothing
+  34 |   LET p AS Pairing OF Integer = Pairing[first := 1, second := "s"]
+     | ^
+tests/syntax/monomorph/user-template-type-argument-count-invalid/src/main.mfb:34 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               Type `Pairing OF Integer` is not a built-in or top-level project type: `Pairing` takes 2 type arguments, 1 given.
+  36 | END FUNC
+  37 | 
+  38 | FUNC notATemplate(p AS Pt OF Integer) AS Nothing
+     | ^
+tests/syntax/monomorph/user-template-type-argument-count-invalid/src/main.mfb:38 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               Type `Pt OF Integer` is not a built-in or top-level project type: `Pt` takes 0 type arguments, 1 given.
+[exit 1]

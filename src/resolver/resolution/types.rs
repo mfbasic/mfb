@@ -86,6 +86,9 @@ impl Resolver<'_> {
                 if self.types.contains(&ParameterType::declared(head))
                     || self.active_template_params.contains(head)
                 {
+                    if !self.check_type_argument_count(file, type_, head, args.len(), line) {
+                        return;
+                    }
                     for arg in args {
                         self.resolve_type(file, arg, line, imports);
                     }
@@ -110,6 +113,25 @@ impl Resolver<'_> {
             // the string cascade's tail did after every structural peel.
             _ => self.resolve_leaf(file, type_, line, imports),
         }
+    }
+
+    /// [`resolve_type`](Self::resolve_type) for a position whose template
+    /// arguments may be inferred — a constructor (`Box[value := 3]`) or a `CASE`
+    /// pattern — where a bare template name is complete. Everywhere else (an
+    /// annotation) a bare template name supplies zero type arguments.
+    pub(super) fn resolve_inferred_type(
+        &mut self,
+        file: &HirFile,
+        type_: &ParameterType,
+        line: usize,
+        imports: &HashMap<String, String>,
+    ) {
+        if let ParameterType::Named(name) = type_ {
+            if self.template_arity.contains_key(name.resolve()) {
+                return;
+            }
+        }
+        self.resolve_type(file, type_, line, imports);
     }
 
     /// The leaf tail: a `STATE` clause, then the nominal itself.
@@ -156,7 +178,45 @@ impl Resolver<'_> {
             self.resolve_package_qualified_name(file, name, line, imports);
         } else if !self.types.contains(&ParameterType::declared(name)) {
             self.report_unknown_type(file, name, line);
+        } else {
+            self.check_type_argument_count(file, type_, name, 0, line);
         }
+    }
+
+    /// A use of the project type `head` with `given` type arguments supplies
+    /// exactly as many as its declaration takes — a template's parameter count,
+    /// zero for any other type (`Box`, `Box OF (Integer, String)`, `Integer OF
+    /// String` all fail). Reported once, at the use, as `SYMBOL_UNKNOWN_TYPE`
+    /// (the spelling names no type); `false` when it was. A template parameter
+    /// and a package-qualified head carry no count here and are not checked.
+    fn check_type_argument_count(
+        &mut self,
+        file: &HirFile,
+        type_: &ParameterType,
+        head: &str,
+        given: usize,
+        line: usize,
+    ) -> bool {
+        if self.active_template_params.contains(head) || head.contains('.') {
+            return true;
+        }
+        let takes = self.template_arity.get(head).copied().unwrap_or(0);
+        if takes == given {
+            return true;
+        }
+        let plural = |n: usize| if n == 1 { "" } else { "s" };
+        self.report(
+            "SYMBOL_UNKNOWN_TYPE",
+            &format!(
+                "Type `{}` is not a built-in or top-level project type: `{}` takes {takes} type argument{}, {given} given.",
+                type_.name(),
+                crate::internal_name::display_name(head),
+                plural(takes),
+            ),
+            file,
+            line,
+        );
+        false
     }
 
     fn report_unknown_type(&mut self, file: &HirFile, name: &str, line: usize) {
