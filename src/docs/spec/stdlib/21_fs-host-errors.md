@@ -125,6 +125,24 @@ successful `realpath`. Windows resolves by opening the entry (`CreateFileW` with
 backup semantics, then `GetFinalPathNameByHandleW`), and issues no `stat`.
 [[src/codegen/builtins/fs/gen_canonical.rs:emit_resolve_path]]
 
+## Host bytes as a String
+
+`listDirectory`, `canonicalPath`, `currentDirectory` and `tempDirectory` copy host
+bytes — a `readdir` name, the resolved path, `getcwd`'s answer, the temporary
+directory the host reports (`TMPDIR` on Linux) — into the `String` they return,
+and validate them as UTF-8 first: ill-formed bytes raise `ErrEncoding` and no
+invalid `String` is constructed. Only Linux produces such bytes from the
+filesystem (a Linux name is any bytes but `/` and NUL); valid names are returned
+byte for byte, with no normalization. `listDirectory` validates each name at the
+copy in its second scan, so a name added between the scans is checked too; one bad
+name fails the whole listing, the directory is closed and the `List` allocated in
+the first scan is released. The zero-argument `createTempFile` takes its directory
+from `tempDirectory`, so it raises the same way.
+[[src/codegen/builtins/fs/gen_directory/list.rs:lower_fs_list_directory_helper]]
+[[src/codegen/builtins/fs/gen_canonical.rs:lower_fs_canonical_path_helper]]
+[[src/codegen/builtins/fs/gen_directory/mod.rs:lower_fs_current_directory_helper]]
+[[src/codegen/builtins/fs/gen_directory/mod.rs:lower_fs_temp_directory_helper]]
+
 ## Links
 
 The members that promise not to act through a symbolic link keep the promise for

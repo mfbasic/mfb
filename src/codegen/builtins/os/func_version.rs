@@ -33,6 +33,7 @@ pub(crate) fn lower_version(
     let symbol = builder.current_symbol.clone();
     let fail = format!("{symbol}_fail");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let value = vregs.next();
@@ -152,6 +153,7 @@ pub(crate) fn lower_version(
     build_string_from_cstr(
         &symbol,
         &value,
+        &encoding_error,
         &alloc_error,
         &format!("{symbol}_str"),
         &mut vregs,
@@ -165,6 +167,8 @@ pub(crate) fn lower_version(
         &mut instructions,
         &mut relocations,
     );
+    instructions.extend([abi::branch(&done), abi::label(&encoding_error)]);
+    raise_error_into(&symbol, "ErrEncoding", &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(&symbol, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
@@ -176,7 +180,8 @@ pub(crate) fn lower_version(
 const INTRO: &str = r#"The operating-system version string"#;
 const DESC: &str = r#"`os::version` returns the host operating-system version: the kernel release on
 Linux, the user-facing product version on macOS, and the Windows build number on
-Windows. `ErrOutOfMemory` means the program ran out of memory."#;
+Windows. A version string that is not valid UTF-8 raises `ErrEncoding`.
+`ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Print the OS version:
 
 ```
@@ -199,7 +204,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![],
             return_type: ParameterType::String,
-            errors: vec!["ErrUnsupported", "ErrOutOfMemory"],
+            errors: vec!["ErrEncoding", "ErrUnsupported", "ErrOutOfMemory"],
             body: Body::abi_function(lower_version),
         }],
     });

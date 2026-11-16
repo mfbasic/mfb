@@ -412,6 +412,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             // source; nothing here was chosen by hand.
             errors: vec![
                 "ErrWrongMode",
+                "ErrEncoding",
                 "ErrOutOfMemory",
                 "ErrOverflow",
                 "ErrFloatDomain",

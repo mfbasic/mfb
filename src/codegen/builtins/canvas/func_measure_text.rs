@@ -369,7 +369,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     },
                 ],
                 return_type: ParameterType::named("TextMetrics"),
-                errors: vec!["ErrResourceClosed", "ErrOutOfMemory"],
+                errors: vec!["ErrEncoding", "ErrResourceClosed", "ErrOutOfMemory"],
                 body: Body::mfb(MEASURE_TEXT, "__canvas_measureText"),
             },
             Implementation {
@@ -414,7 +414,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     },
                 ],
                 return_type: ParameterType::named("TextMetrics"),
-                errors: vec!["ErrInvalidArgument", "ErrResourceClosed", "ErrOutOfMemory"],
+                errors: vec![
+                    "ErrEncoding",
+                    "ErrInvalidArgument",
+                    "ErrResourceClosed",
+                    "ErrOutOfMemory",
+                ],
                 body: Body::mfb(MEASURE_TEXT_FONTS, "__canvas_measureTextFonts"),
             },
         ],

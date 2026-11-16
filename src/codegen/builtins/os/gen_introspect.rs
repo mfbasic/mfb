@@ -74,6 +74,7 @@ pub(crate) fn lower_os_wide_string_windows(
 ) -> Result<OsBodyParts, String> {
     let fail = format!("{symbol}_fail");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let value = vregs.next();
@@ -94,6 +95,7 @@ pub(crate) fn lower_os_wide_string_windows(
     build_string_from_cstr(
         symbol,
         &value,
+        &encoding_error,
         &alloc_error,
         &format!("{symbol}_str"),
         &mut vregs,
@@ -107,6 +109,8 @@ pub(crate) fn lower_os_wide_string_windows(
         &mut instructions,
         &mut relocations,
     );
+    instructions.extend([abi::branch(&done), abi::label(&encoding_error)]);
+    raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(symbol, &mut instructions, &mut relocations);
     instructions.push(abi::label(&done));

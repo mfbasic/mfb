@@ -132,6 +132,7 @@ pub(crate) fn lower_get_env(
 ) -> Result<OsBodyParts, String> {
     let not_found = format!("{symbol}_not_found");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
 
     let mut vregs = Vregs::new();
@@ -185,6 +186,7 @@ pub(crate) fn lower_get_env(
     build_string_from_cstr(
         symbol,
         &value,
+        &encoding_error,
         &alloc_error,
         &format!("{symbol}_found"),
         &mut vregs,
@@ -240,7 +242,10 @@ pub(crate) fn lower_get_env(
         raise_error_into(symbol, "ErrNotFound", &mut instructions, &mut relocations);
         instructions.push(abi::branch(&done));
     }
-    instructions.push(abi::label(&alloc_error));
+    // A set value that is not UTF-8 raises — the fallback is only for an unset name.
+    instructions.push(abi::label(&encoding_error));
+    raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
+    instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(symbol, &mut instructions, &mut relocations);
     instructions.push(abi::label(&done));
     if platform.family() == PlatformFamily::Windows {

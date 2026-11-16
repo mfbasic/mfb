@@ -37,6 +37,7 @@ pub(crate) fn lower_user_name(
     let have_name = format!("{symbol}_have_name");
     let fail = format!("{symbol}_fail");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let pwname = vregs.next();
@@ -79,6 +80,7 @@ pub(crate) fn lower_user_name(
     build_string_from_cstr(
         &symbol,
         &pwname,
+        &encoding_error,
         &alloc_error,
         &format!("{symbol}_str"),
         &mut vregs,
@@ -92,6 +94,8 @@ pub(crate) fn lower_user_name(
         &mut instructions,
         &mut relocations,
     );
+    instructions.extend([abi::branch(&done), abi::label(&encoding_error)]);
+    raise_error_into(&symbol, "ErrEncoding", &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(&symbol, &mut instructions, &mut relocations);
     instructions.push(abi::label(&done));
@@ -118,8 +122,8 @@ rather than the controlling terminal means it works without a login session (for
 example under a service manager).
 
 If the effective uid has no passwd entry (as on a bare container uid),
-`os::userName` raises `ErrUnsupported`. It reads host state only and has no side
-effects. `ErrOutOfMemory` means the program ran out of memory."#;
+`os::userName` raises `ErrUnsupported`; a name that is not valid UTF-8 raises
+`ErrEncoding`. It reads host state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Print the user name:
 
 ```
@@ -142,7 +146,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![],
             return_type: ParameterType::String,
-            errors: vec!["ErrOutOfMemory", "ErrUnsupported"],
+            errors: vec!["ErrEncoding", "ErrOutOfMemory", "ErrUnsupported"],
             body: Body::abi_function(lower_user_name),
         }],
     });

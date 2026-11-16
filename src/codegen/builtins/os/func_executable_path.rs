@@ -40,6 +40,7 @@ pub(crate) fn lower_executable_path(
     }
     let fail = format!("{symbol}_fail");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let mut instructions: Vec<CodeInstruction> = Vec::new();
@@ -61,6 +62,7 @@ pub(crate) fn lower_executable_path(
             &symbol,
             &buf,
             &count,
+            &encoding_error,
             &alloc_error,
             &format!("{symbol}_str"),
             &mut vregs,
@@ -71,6 +73,7 @@ pub(crate) fn lower_executable_path(
         None => build_string_from_cstr(
             &symbol,
             &buf,
+            &encoding_error,
             &alloc_error,
             &format!("{symbol}_str"),
             &mut vregs,
@@ -85,6 +88,8 @@ pub(crate) fn lower_executable_path(
         &mut instructions,
         &mut relocations,
     );
+    instructions.extend([abi::branch(&done), abi::label(&encoding_error)]);
+    raise_error_into(&symbol, "ErrEncoding", &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(&symbol, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
@@ -103,7 +108,8 @@ backslash-delimited (`C:\dir\app.exe`).
 
 Use it to locate resources beside the executable, or to report the program's own
 path. If the host cannot determine the path, `os::executablePath` raises
-`ErrUnsupported`. It reads host state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
+`ErrUnsupported`; a path that is not valid UTF-8 (possible on Linux, whose file
+names are arbitrary bytes) raises `ErrEncoding`. It reads host state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Print the executable path:
 
 ```
@@ -127,7 +133,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             params: vec![],
             return_type: ParameterType::String,
             // bug-454: raised on both the POSIX and Windows paths, undeclared until now.
-            errors: vec!["ErrUnsupported", "ErrOutOfMemory"],
+            errors: vec!["ErrEncoding", "ErrUnsupported", "ErrOutOfMemory"],
             body: Body::abi_function(lower_executable_path),
         }],
     });

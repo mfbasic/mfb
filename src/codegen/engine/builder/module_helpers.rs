@@ -585,23 +585,18 @@ pub(super) fn lower_runtime_helpers_and_threads(
         });
         returns_c_string || struct_has_cstring_field
     });
-    if link_returns_cstring
-        || module_uses_any_call(module, &["os.args", "os.prog"])
-        || runtime_symbols.iter().any(|symbol| {
-            matches!(
-                symbol.as_str(),
-                "_mfb_rt_fs_fs_readText"
-                    | "_mfb_rt_fs_fs_readAll"
-                    | "_mfb_rt_fs_fs_readLine"
-                    // bug-809: the raw line reader validates its line the same way.
-                    | "_mfb_rt_fs_fs_readLineRaw"
-                    | "_mfb_rt_net_net_readText"
-                    | "_mfb_rt_net_net_receiveTextFrom"
-                    | "_mfb_rt_process_process_receive"
-                    | "_mfb_rt_process_process_receiveFrom"
-            )
-        })
-    {
+    // Every builtin body that copies host bytes into a `String` calls the
+    // validator (`emit_call_validate_utf8`), and every such body is lowered by now
+    // (the user functions and the runtime helpers above): emit it exactly when a
+    // lowered function references it. The link thunks are lowered later, so they
+    // keep their own predicate.
+    let references_validator = code_functions.iter().any(|function| {
+        function
+            .relocations
+            .iter()
+            .any(|relocation| relocation.to == VALIDATE_UTF8_SYMBOL)
+    });
+    if link_returns_cstring || references_validator {
         code_functions.push(lower_validate_utf8_helper());
     }
     // The macOS TLS backend bridges Network.framework's async callbacks to a

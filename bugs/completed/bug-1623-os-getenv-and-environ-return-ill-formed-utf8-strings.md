@@ -5,12 +5,12 @@
 > Fix: one validate call after each host copy, `ErrEncoding` raised; `os::environ`/`listDirectory` raise for the whole result (as `os::args` fails the whole list; the docs' recommended default, not a skip). Add `ErrEncoding` to the man error tables and the spec. Linux-only for 1605 (box 2226, glibc); macOS cannot create a bad name, so 1623's env case carries the macOS test.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (String invariant broken at a host boundary)
 
-Status: Open
+Status: Fixed (phase 36, agent B)
 Regression Test: (proposed) tests/runtime/rt_os_env_invalid_utf8.rs (spawns the probe with `BAD=$'a\xffb'` in its environment)
 Found by: bug hunt 2026-11-11 (G)
 
@@ -109,3 +109,54 @@ fresh arena String by length. They never call
   a valid-UTF-8 control value still round-trips.
 - Doc sync: `mfb man os getEnv/getEnvOr/environ` errors tables and `mfb spec stdlib os`
   marshalling section.
+
+## Fix (phase 36, agent B) — one fix with bug-1605
+
+Status: Fixed. Regression test: `tests/runtime/rt_host_string_utf8.rs` (four cases: an ill-formed
+env value raises `ErrEncoding` from `os::getEnv`/`getEnvOr`/`environ`; an ill-formed env NAME fails the
+whole `os::environ` snapshot while the per-name readers are unaffected; a well-formed NFC+NFD value
+round-trips byte-exact; and, Linux only, a directory tree whose names hold 0xFF makes
+`fs::listDirectory`/`canonicalPath`/`currentDirectory`/`tempDirectory` and `os::executablePath` raise
+`ErrEncoding` while a well-formed `é` name lists as 2 bytes and `canonicalPath("/")` still works).
+
+- The rule lives in the shared os result builders: `os/gen_shared.rs:build_string_from_cstr` and
+  `build_string_from_len` now take an `encoding_fail` label and call
+  `emit_call_validate_utf8` on the host bytes before allocating, so every member built on them
+  validates (`getEnv`, `getEnvOr`, `hostName`, `userName`, `version`, `executablePath` (all three
+  arms), `prog` — whose own explicit validate call is now the builder's; its code is byte-identical).
+- `os/func_environ.rs:lower_environ` validates each whole `NAME=VALUE` entry in the counting pass
+  (before the map is allocated; `=` is ASCII, so the entry is well-formed iff name and value are):
+  one bad entry fails the snapshot (the docs' recommended default).
+- `fs/gen_directory/list.rs:lower_fs_list_directory_helper` validates each name at its copy in the
+  second scan (so a name added between the scans is checked too); a bad name closes the directory,
+  hands the pass-1 List to the `done` release (`emit_abandon_list`, shared with the bug-696
+  second-open path) and raises `ErrEncoding` for the whole listing.
+- `fs/gen_canonical.rs:lower_fs_canonical_path_helper`, `fs/gen_directory/mod.rs`
+  `lower_fs_current_directory_helper` / `lower_fs_temp_directory_helper`: one validate after the
+  host length is known, before the result allocation.
+- `engine/builder/module_helpers.rs`: the validator helper is emitted when any lowered function
+  references it (the enumerated runtime-symbol list it replaces would have needed every new caller
+  added by name); link thunks, lowered later, keep their own predicate.
+- Errors tables + prose: `ErrEncoding` on `os::getEnv`/`getEnvOr`/`environ`/`hostName`/`userName`/
+  `version`/`executablePath`, `fs::listDirectory`/`canonicalPath`/`currentDirectory`/`tempDirectory`.
+  **Owner question (not settled by this doc):** nine canvas members whose runtime reads its
+  `MFB_CANVAS_*` knobs through `os::getEnvOr` now declare `ErrEncoding` too, because the
+  `mfb_body_declared_errors` sweep requires it (`canvas::present`, `presentLayers`, `waitFrame`,
+  `loadFont` (both), `loadSystemFont`, `measureText` (both mfb arms), `caretStops` (both),
+  `setBytes` (mfb arm), `pollMouse` (rewrite)). The alternative is to TRAP those knob reads and
+  treat a malformed value as unset, which leaves the canvas tables unchanged.
+  `fs::createTempFile()` raises it through its inserted `fs::tempDirectory` call, like that call's
+  `ErrReadFailed`, so its table is unchanged (`fs_declared_errors` sweep).
+- Spec: `mfb spec stdlib os` (Type and marshalling model, Snapshot, Error model) and
+  `mfb spec stdlib fs-host-errors` (new "Host bytes as a String").
+- Not covered, filed: bug-2250 (`os::userHomePath`/`userDocumentsPath`/`appDataPath`/
+  `appCachePath`/`appResourcePath` join an unvalidated host base; measured).
+
+Goldens expected to move (not regenerated): measured with `-ncode` against a HEAD build
+(`/tmp/bs55-b-head-target/release/mfb`), the `os` byte-identity fixture changes exactly
+`_mfb_rt_os_os_{environ,executablePath,getEnv,getEnvOr,hostName,userName}` and the `fs` fixture exactly
+`_mfb_rt_fs_fs_{canonicalPath,currentDirectory,listDirectory,tempDirectory}` (every other function
+identical, same function count). By the same cause every native golden (ncode/ncodesum/nplan/nobj)
+of a program that calls one of those members moves, and a program that calls one but no earlier
+validator user gains the `_mfb_rt_validate_utf8` helper; that includes every canvas-mode program,
+whose runtime calls `os::getEnvOr` (guess from the code path; not swept).

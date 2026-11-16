@@ -227,7 +227,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
             ],
             return_type: ParameterType::Nothing,
-            errors: vec!["ErrBadPixelCount", "ErrResourceClosed", "ErrOutOfMemory"],
+            errors: vec![
+                "ErrBadPixelCount",
+                "ErrEncoding",
+                "ErrResourceClosed",
+                "ErrOutOfMemory",
+            ],
             body: Body::mfb(BODY, "__canvas_setBytes"),
         }],
     });

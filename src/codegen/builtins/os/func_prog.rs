@@ -8,7 +8,6 @@ use crate::codegen::engine::builder::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::memory::data::*;
 use crate::codegen::registry::{AbiCtx, Body, Implementation, RegistryFunction, RegistryPackage};
-use crate::codegen::string::validate::emit_call_validate_utf8;
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 
@@ -63,19 +62,12 @@ pub(crate) fn lower_prog(
         abi::add_immediate(&len, &len, 1),
         abi::branch(&scan_loop),
         abi::label(&scan_done),
-        abi::move_register(abi::c_arg(0), &arg),
-        abi::move_register(abi::c_arg(1), &len),
     ]);
-    emit_call_validate_utf8(
-        &symbol,
-        &encoding_error,
-        &mut instructions,
-        &mut relocations,
-    );
     build_string_from_len(
         &symbol,
         &arg,
         &len,
+        &encoding_error,
         &alloc_error,
         &format!("{symbol}_str"),
         &mut vregs,
