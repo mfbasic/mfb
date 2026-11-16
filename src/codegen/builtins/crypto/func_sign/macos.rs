@@ -318,19 +318,19 @@ pub(super) fn emit_macos_sign(
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_eq(&sign_unknown),
     ]);
-    gen_cert::call_fn(ERRCODE_FN, &v9, ins);
+    gen_cert::call_fn(ERRCODE_FN, v9, ins);
     ins.push(abi::store_u64(
         abi::c_return(0),
         abi::stack_pointer(),
         ERRCODE,
     ));
-    gen_cert::cf_release(RELEASE, SIGERR, &v9, ins);
+    gen_cert::cf_release(RELEASE, SIGERR, v9, ins);
     ins.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), ERRCODE),
+        abi::load_u64(v9, abi::stack_pointer(), ERRCODE),
         // `mov_imm` takes the 64-bit pattern, so the negative code goes as its
         // two's-complement bits.
-        abi::move_immediate(&v10, "Integer", &(ERR_SEC_PARAM as u64).to_string()),
-        abi::compare_registers(&v9, &v10),
+        abi::move_immediate(v10, "Integer", &(ERR_SEC_PARAM as u64).to_string()),
+        abi::compare_registers(v9, v10),
         abi::branch_eq(&invalid_fail),
     ]);
     ins.push(abi::label(&sign_unknown));
