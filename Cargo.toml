@@ -1210,6 +1210,10 @@ name = "rt_io_set_buffered_drain_failure"
 path = "tests/runtime/rt_io_set_buffered_drain_failure.rs"
 
 [[test]]
+name = "rt_io_buffered_signal_drain_no_duplicate"
+path = "tests/runtime/rt_io_buffered_signal_drain_no_duplicate.rs"
+
+[[test]]
 name = "rt_closed_std_fds_not_reused"
 path = "tests/runtime/rt_closed_std_fds_not_reused.rs"
 

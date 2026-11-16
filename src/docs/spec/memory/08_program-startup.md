@@ -373,6 +373,19 @@ exit code is valid on return. Because the global gate is idempotent, the
 SIGINT/SIGTERM handler racing the normal exit path cannot double-free.
 [[src/codegen/os/process/process_lifecycle.rs:lower_shutdown]]
 
+The gate does not cover a handler that interrupts a stdout drain the program
+itself was running (`io::flush`, a buffer overflow, a stdin read): the handler's
+drain re-enters `_mfb_rt_io_stdout_drain` on the same arena. The drain is safe
+under that re-entry because it stores `OUT_FILLED = 0` **before** each `write`
+and stores the unwritten count back only after a partial write has slid the
+unwritten tail down to the buffer base (`OUT_PTR` never moves). A re-entered
+drain therefore sees either the whole pending count (nothing of it written yet),
+zero (a `write` is in flight or a slide is running), or exactly the unwritten
+tail — it never re-sends a byte. The cost is that bytes in flight when the
+signal lands are dropped if that `write` did not complete; the exit drain is
+best-effort (`./mfb man io setBuffered`). No signal is masked.
+[[src/codegen/io/stdout/io_stdout.rs:lower_stdout_drain]]
+
 In a `--debug` build the last call `_mfb_shutdown` makes, after its `shutdown_done`
 label and before it restores `x19`, is `_mfb_debug_shutdown`, which writes the debug
 report to stderr; it reads only its own globals, so the reloaded exit code and `x19`

@@ -10,13 +10,15 @@ use std::collections::HashMap;
 /// `_mfb_rt_io_stdout_drain` (plan-14-A): flush the per-arena stdout output
 /// buffer to fd 1. A no-op when buffering is off (`OUT_ENABLED == 0`) or nothing
 /// is pending; otherwise a `write(1, OUT_PTR, OUT_FILLED)` loop that empties the
-/// buffer and resets `OUT_FILLED = 0`. Returns `x0 = 0` on success (including the
-/// no-op cases) and `x0 = 1` on a write failure. On failure the unflushed window
-/// is preserved so a later flush resumes without re-sending the prefix (bug-97),
-/// but `OUT_PTR` is deliberately NOT advanced: bug-208 slides the unflushed tail
-/// back down to the buffer base and stores `OUT_PTR = base`, because the append
-/// path treats `OUT_PTR` as the fixed 4 KiB base and would overrun a mid-buffer
-/// pointer. `OUT_FILLED` is the remaining byte count. Reads the
+/// buffer. Returns `x0 = 0` on success (including the no-op cases) and `x0 = 1`
+/// on a write failure. `OUT_FILLED` is cleared BEFORE each `write` and set back to
+/// the unwritten count only after a partial write (bug-1612), so the signal
+/// handler's re-entered drain never re-sends a block. On failure the unflushed
+/// window is preserved so a later flush resumes without re-sending the prefix
+/// (bug-97), and `OUT_PTR` never moves: a partial write slides the unwritten tail
+/// back down to the buffer base (bug-208), because the append path treats
+/// `OUT_PTR` as the fixed 4 KiB base and would overrun a mid-buffer pointer.
+/// `OUT_FILLED` is the remaining byte count. Reads the
 /// arena state through the pinned arena register; shared by `io::flush`,
 /// the buffered-write overflow path, `io::setBuffered(FALSE)`, every stdin read,
 /// and `_mfb_shutdown`.
@@ -38,7 +40,6 @@ pub(crate) fn lower_stdout_drain(
     let mut vregs = Vregs::new();
     let enabled = vregs.next();
     let remaining = vregs.next();
-    let cursor = vregs.next();
     let written = vregs.next();
     let base = vregs.next();
     let slide_dst = vregs.next();
@@ -53,14 +54,24 @@ pub(crate) fn lower_stdout_drain(
         abi::load_u64(&remaining, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
         abi::compare_immediate(&remaining, "0"),
         abi::branch_eq(&ok),
-        abi::load_u64(&cursor, ARENA_STATE_REGISTER, ARENA_OUT_PTR_OFFSET),
-        // Keep the buffer base in `base` (never advanced) so a partial-write error can
-        // slide the unflushed tail back to the base (bug-208). The platform emit_*
-        // helpers operate on physical arg/return registers, so `base` survives them.
-        abi::move_register(&base, &cursor),
+        // The pending bytes always start at the buffer base: `OUT_PTR` is the fixed
+        // 4 KiB base the append path writes at (bug-208), and a partial write slides
+        // its unwritten tail back down to it (below). The platform emit_* helpers
+        // operate on physical arg/return registers, so `base` survives them.
+        abi::load_u64(&base, ARENA_STATE_REGISTER, ARENA_OUT_PTR_OFFSET),
         abi::label(&drain_loop),
+        // bug-1612: claim the pending bytes BEFORE handing them to `write`. The
+        // SIGINT/SIGTERM handler's `_mfb_shutdown` re-enters this drain on the
+        // same arena, and a signal that arrives during the syscall is delivered
+        // on its return, before any instruction here could record what it wrote.
+        // With `OUT_FILLED = 0` across the write, a re-entered drain finds nothing
+        // pending from the store onward: it never re-sends bytes this `write` may
+        // already have written (at worst it drops the in-flight ones, which the
+        // best-effort exit drain allows). Before the store it sees the whole,
+        // unwritten count; after a partial write it sees exactly the slid tail.
+        abi::store_u64(abi::ZERO, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
         abi::move_immediate(abi::return_register(), "Integer", "1"),
-        abi::move_register(abi::string_data_register(), &cursor),
+        abi::move_register(abi::string_data_register(), &base),
         abi::move_register(abi::string_length_register(), &remaining),
     ];
     let mut relocations = Vec::new();
@@ -80,12 +91,13 @@ pub(crate) fn lower_stdout_drain(
         // the drain spun).
         abi::branch_eq(&err),
     ]);
-    // A negative return is EINTR-retried (re-issue with the unchanged cursor and
-    // remaining count) or is a genuine write failure (bug-62). The libc-write
-    // retry needs the `errno` accessor; the drain links it whenever the program
-    // also uses an `io::` read helper or `fs` (which import it). An output-only
-    // program (drain alone) hard-errors the negative return instead — acceptable
-    // for a drain, and `linux-x86_64`'s raw-`svc` write retries via its `-errno`.
+    // A negative return is EINTR-retried (re-issue with the unchanged base and
+    // remaining count; the retry re-claims them) or is a genuine write failure
+    // (bug-62). The libc-write retry needs the `errno` accessor; the drain links it
+    // whenever the program also uses an `io::` read helper or `fs` (which import
+    // it). An output-only program (drain alone) hard-errors the negative return
+    // instead — acceptable for a drain, and `linux-x86_64`'s raw-`svc` write
+    // retries via its `-errno`.
     emit_eintr_retry_or_error_epipe(
         &mut EmitCtx {
             symbol,
@@ -102,26 +114,19 @@ pub(crate) fn lower_stdout_drain(
     )?;
     instructions.extend([
         abi::label(&advance),
-        abi::add_registers(&cursor, &cursor, &written),
         abi::subtract_registers(&remaining, &remaining, &written),
         abi::compare_immediate(&remaining, "0"),
-        abi::branch_ne(&drain_loop),
-        abi::store_u64(abi::ZERO, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
-        abi::label(&ok),
-        abi::move_immediate(abi::return_register(), "Integer", "0"),
-        abi::return_(),
-        abi::label(&err),
-        // bug-97: persist the unflushed window before erroring out so a retried
-        // flush resumes from here instead of re-sending the already-written prefix.
-        // A partial write left `remaining` bytes at `cursor` (= base + k). bug-208:
-        // rather than advancing OUT_PTR into the middle of the buffer — which the
-        // append path (which treats OUT_PTR as the fixed 4 KiB base) would then
-        // overrun — slide the `remaining` unflushed bytes from `cursor` back down to the
-        // base (`base`) and keep OUT_PTR = base. dst (base) < src (cursor), so a
-        // forward byte copy is overlap-safe.
-        abi::move_register(&slide_dst, &base),   // dst = base
-        abi::move_register(&slide_src, &cursor), // src = base + k
-        abi::move_register(&slide_count, &remaining), // count = remaining
+        // Everything written: `OUT_FILLED` is already 0 from the claim.
+        abi::branch_eq(&ok),
+        // A partial write of `written` bytes: slide the `remaining` unwritten bytes
+        // from `base + written` down to the base (bug-208: `OUT_PTR` never moves
+        // into the middle of the buffer), and only then publish them as pending
+        // again, so a re-entered drain sees either nothing (mid-slide) or exactly
+        // the unwritten tail at the base. dst (base) < src, so a forward byte copy
+        // is overlap-safe.
+        abi::move_register(&slide_dst, &base),
+        abi::add_registers(&slide_src, &base, &written),
+        abi::move_register(&slide_count, &remaining),
         abi::label(&slide_loop),
         abi::compare_immediate(&slide_count, "0"),
         abi::branch_eq(&slide_done),
@@ -132,7 +137,16 @@ pub(crate) fn lower_stdout_drain(
         abi::subtract_immediate(&slide_count, &slide_count, 1),
         abi::branch(&slide_loop),
         abi::label(&slide_done),
-        abi::store_u64(&base, ARENA_STATE_REGISTER, ARENA_OUT_PTR_OFFSET),
+        abi::store_u64(&remaining, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
+        abi::branch(&drain_loop),
+        abi::label(&ok),
+        abi::move_immediate(abi::return_register(), "Integer", "0"),
+        abi::return_(),
+        abi::label(&err),
+        // bug-97: persist the unflushed window before erroring out so a retried
+        // flush resumes from here instead of re-sending the already-written prefix.
+        // The `remaining` unwritten bytes already sit at the base (a partial write
+        // slid them there before this attempt), so restoring the count is enough.
         abi::store_u64(&remaining, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
         abi::move_immediate(abi::return_register(), "Integer", "1"),
         abi::return_(),

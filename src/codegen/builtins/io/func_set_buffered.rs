@@ -107,7 +107,10 @@ before the program blocks — and when the thread that wrote it finishes (for th
 main thread, at program exit). That final drain is best-effort: if the write
 fails, the held output is lost and no error is raised — the program still exits
 normally. Call `io::flush` before returning when you need a write failure
-reported. The setting is per thread: each
+reported. A Ctrl-C or termination signal ends the program through the same final
+drain: output that already reached standard output is never written a second
+time, but bytes that were being written at that moment can be lost. The setting
+is per thread: each
 thread has its own buffer and its own enabled flag, and one thread's choice is
 invisible to another. Standard error is never buffered, so this call affects
 standard output only. In app mode the buffer is inert and this call does nothing.
