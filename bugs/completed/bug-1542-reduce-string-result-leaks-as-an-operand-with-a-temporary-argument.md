@@ -10,8 +10,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Memory-safety (leak)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_reduce_string_operand_result_frees.rs — a `--debug` build looping the shapes below, asserting `arena.0.live_bytes 0`
+Status: Fixed (bs51 agent A, 2026-11-15)
+Regression Test: `tests/runtime/rt_reduce_string_operand_result_frees.rs` `a_string_reduce_result_is_owned_where_it_is_used` (11 loop bodies × -O0..-O3, `--debug`: `arena.0.live_bytes 0`, `double_free_skips 0`, the right sum)
 
 Found by: bug hunt 2026-11-11 (C)
 
@@ -126,3 +126,55 @@ Not pinned. Hypotheses, most likely first:
 
 - Regression test: the proposed `--debug` runtime test over the ✗ and ✓ rows.
 - Landing gate: per `.ai/testing-gates.md`; artifact gate on the collections fixtures.
+
+## Root Cause (confirmed with the `--debug` arena report)
+
+Neither hypothesis as written. Measured with the bs51-agent-a compiler (`/tmp/bs51a-1542`,
+`--debug -O0`, 100 iterations; `up` is a reducer `concat_fold` cannot rewrite, `LET t = a & b`
+/ `RETURN t & ""`):
+
+| loop body | `live_bytes` | `double_free_skips` | printed |
+| --- | --- | --- | --- |
+| `len(reduce(take(xs, 2), "", cat))` | 1600 | 0 | ok |
+| `len(reduce(xs, "", up))` (no temporary) | 1600 | 0 | ok |
+| `io::print(reduce(xs, "", up))` (no temporary) | 1600 | 0 | ok |
+| `LET r = reduce(xs, "", up)` | 0 | 0 | ok |
+| `len(reduce(e, "", up))` (`e` empty) | 0 | 0 | ok |
+| `LET r = reduce(e, "q" & toString(i), up)` then `len(r)` | 0 | **100** | **0, want 292** |
+
+So the "temporary argument" condition is a red herring: the doc's no-temporary ✓ rows use
+`cat`, whose `reduce(xs, "", cat)` the IR `concat_fold` pass (`src/ir/lower/concat_fold.rs`)
+rewrites into a bound fold before codegen, so no `reduce` call is left to leak. Every `String`
+reduce result in operand position leaks when the list is not empty: the result is a block the
+fold built, but `lower_collection_reduce_impl` never marked it fresh (`mark_fresh_string`) and
+`call_returns_fresh_string` has no promise for a builtin, so `pending_temp_is_freeable` refuses it
+(bug-536 shape B's fail-closed rule) and nothing frees it. The opposite case is a use-after-free:
+a still-seed result (`acc_owned = 0`) that a binding takes is the seed's block, which the seed's
+own statement temporary frees under the binding (the last row: the binding reads freed memory and
+its later free is skipped as a double free). bug-1020's copy of a still-seed result covered block
+and union-box accumulators only (`acc_is_block` excludes `String`).
+
+## Fix
+
+`lower_collection_reduce_impl` makes ownership an explicit fact of the lowering: a `String`
+accumulator joins bug-1020's rule (a result still the seed is copied once, `copy_flat_block`), so
+the result is always a block of the call's alone, and the result register is marked fresh
+(`mark_fresh_string`), which `lower_value` turns into the ordinary pending-temp registration
+(freed after its consumer unless a binding or another owner claims it). No `reduce`-name test in
+`pending_temps.rs`; no change to the plan-86-B1 per-step reclamation. Spec `memory heap-values`
+(the reduce bullet) updated.
+
+After: every row of the regression test (the six measured above plus `literal_cat`,
+`literal_cat_right`, `computed_seed_keep`, `empty_computed_seed`, `bound_keep_computed_seed`) reads
+`live_bytes 0`, `double_free_skips 0` and the right sum at -O0..-O3; the doc's `TRAP(e) RECOVER 0`
+row and a `LET r AS String = reduce(…) TRAP(e) RECOVER "zz"` binding: `live_bytes 0`, 200.
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+Any native-code golden of a program with a `String`-accumulator `reduce`/`reduceRight` that is not
+rewritten by `concat_fold`: the fold gains the still-seed copy (a compare on `acc_owned`, a
+`copy_flat_block`, a store) before its result load, and a call in operand position gains the
+caller's pending-temp spill and free. Measured: `bash scripts/test-fast.sh --test
+rt_reduce_string_operand_result_frees --test rt_reduce_collection_accumulator_frees --artifact
+collections` is all ok, `artifact-collections` with no diff, so no byte-identity golden moves; a
+syntax/acceptance fixture with such a fold would (none known; guess).

@@ -252,7 +252,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 2060   | HIGH     | a map `FOR EACH` entry returned from a function (`RETURN e`) is the address of the callee's dead loop slot; the caller segfaults reading `f.key` (bug-1567 fixed only the closure capture) |
-| [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
 | [ ]  | 1543   | LOW      | `collections::repeat` failing with ErrOutOfMemory (oversized count) leaks a list-sized block per call, in both the copying and self-update forms |

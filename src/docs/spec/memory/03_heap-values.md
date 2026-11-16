@@ -250,7 +250,11 @@ one owner, which frees it exactly once:
   resource it names is closed when nobody owns it and the new accumulator does
   not reach it, bug-1331, bug-1350), and a result
   that is still the caller's seed is a copy of the seed's
-  box. [[src/codegen/engine/value/builder_values/pending_temps.rs:value_yields_fresh_union_box]] [[src/codegen/builtins/collections/gen_memory.rs:lower_collection_reduce_impl]]
+  box. A `String` accumulator follows the same rule (bug-1542): a result that is
+  still the seed (an empty list, or a reducer that handed the accumulator back every
+  step) is a copy of the seed, so the result is always a block of the call's alone,
+  marked fresh like any `String` producer's, and the statement frees it unless a
+  binding or another owner takes it; the seed keeps its own owner. [[src/codegen/engine/value/builder_values/pending_temps.rs:value_yields_fresh_union_box]] [[src/codegen/builtins/collections/gen_memory.rs:lower_collection_reduce_impl]]
 - A **`RETURN`** hands the caller a box nothing else holds: it moves out the box a
   local binding owns, and copies the value otherwise (a parameter, a field, an
   element). [[src/codegen/resource/cleanup/builder_resource_cleanup.rs:returned_resource_union_owns_box]]

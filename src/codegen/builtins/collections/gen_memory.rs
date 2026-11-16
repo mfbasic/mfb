@@ -750,8 +750,16 @@ impl CodeBuilder<'_> {
         // collections::reduce(empty, Point[1, 2], f)` bound a block the statement
         // then freed, and read freed memory. So a result that is still the seed
         // is copied here, once.
+        //
+        // bug-1542: a `String` accumulator follows the same rule. Its result had no
+        // ownership fact at all: a block the fold built was never marked fresh, so a
+        // result used as an operand leaked one block per call, and a still-seed
+        // result bound by `LET` was freed by the seed's own temporary under the
+        // binding. Copied when still the seed, the result is always a block of this
+        // call's alone, which the mark below records.
+        let result_is_owned_string = initial.type_ == ParameterType::String;
         if let (true, Some(acc_owned_slot)) = (
-            acc_is_block && self.is_freeable_flat_value(&initial.type_),
+            (acc_is_block || result_is_owned_string) && self.is_freeable_flat_value(&initial.type_),
             acc_owned_slot,
         ) {
             let owned = self.temporary_vreg();
@@ -790,6 +798,12 @@ impl CodeBuilder<'_> {
             abi::stack_pointer(),
             accumulator_slot,
         ));
+        // bug-1542: the result is a fresh block nothing else holds (above), so the
+        // statement frees it unless a binding or another owner takes it, like every
+        // other fresh `String` result (bug-536 shape B).
+        if result_is_owned_string {
+            self.mark_fresh_string(Operand::from(result.clone()));
+        }
         Ok(ValueResult {
             origin: None,
             type_: initial.type_,
