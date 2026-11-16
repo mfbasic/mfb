@@ -202,8 +202,8 @@ pub(crate) fn lower_tls_poll_macos(
         // bug-1820: a zero timeout gives the receive it just posted a bounded grace
         // to complete (`ZERO_TIMEOUT_GRACE_NS`): NW delivers even an already-arrived
         // record asynchronously, so a NOW wait on a fresh receive never sees it.
-        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-        abi::compare_immediate(&v9, "0"),
+        abi::load_u64(v9, abi::stack_pointer(), TIMEOUT),
+        abi::compare_immediate(v9, "0"),
         abi::branch_eq(&wait_grace),
         // Compute the wait deadline (connect-path policy): sentinel→FOREVER, 0→NOW
         // (a receive a previous poll armed has had its time),
@@ -215,14 +215,14 @@ pub(crate) fn lower_tls_poll_macos(
         abi::branch_eq(&wait_forever),
         abi::compare_immediate(&v9, "0"),
         abi::branch_eq(&wait_now),
-        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
-        abi::move_immediate(&v10, "Integer", "1000000"),
-        abi::multiply_registers(&v9, &v9, &v10),
-        abi::store_u64(&v9, abi::stack_pointer(), DEADLINE),
+        abi::load_u64(v9, abi::stack_pointer(), TIMEOUT),
+        abi::move_immediate(v10, "Integer", "1000000"),
+        abi::multiply_registers(v9, v9, v10),
+        abi::store_u64(v9, abi::stack_pointer(), DEADLINE),
         abi::branch(&wait_after_ns),
         abi::label(&wait_grace),
-        abi::move_immediate(&v9, "Integer", &ZERO_TIMEOUT_GRACE_NS.to_string()),
-        abi::store_u64(&v9, abi::stack_pointer(), DEADLINE),
+        abi::move_immediate(v9, "Integer", &ZERO_TIMEOUT_GRACE_NS.to_string()),
+        abi::store_u64(v9, abi::stack_pointer(), DEADLINE),
         abi::label(&wait_after_ns),
     ]);
     dlsym(
