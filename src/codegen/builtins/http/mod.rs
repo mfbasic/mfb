@@ -514,6 +514,26 @@ pub(crate) fn register(r: &mut Registry) {
             },
         ],
     });
+    // bug-1664: a served response and the request method it answers, so the
+    // writer can ask `__http_bodylessResponse` (a reply to HEAD has no body).
+    // `method` is "" when no request was parsed (a 400/408/413/431/500).
+    pkg.add_record(RegistryRecord {
+        name: "__http_Served",
+        export: false,
+        description: "",
+        props: vec![
+            RecordProp {
+                name: "resp",
+                ty: ParameterType::named(RESPONSE_TYPE),
+                description: "",
+            },
+            RecordProp {
+                name: "method",
+                ty: ParameterType::String,
+                description: "",
+            },
+        ],
+    });
     // plan-76-D: the non-blocking client's transport. `Stream` is a RESOURCE union
     // over the two transports; plan-97/bug-441 made built-in resources
     // package-qualified end to end, so the variants carry their qualified

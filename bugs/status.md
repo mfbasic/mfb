@@ -325,7 +325,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1665   | SECURITY | `Transfer-Encoding` is not a reserved header: a caller header gives `http::write` both CL and TE, and a handler header gives the server CL plus TE; header names and methods are never checked to be tokens |
 | [ ]  | 1674   | SECURITY | the server's strict header parse still accepts header names that are not tokens (`Transfer-Encoding\x0b`, `X Transfer-Encoding`) and NUL / bare CR / control bytes in values |
 | [ ]  | 1662   | MED      | the client's response buffering is O(n²) (32 MiB on loopback about 13 s): bug-986 put `PendingState.method` after `raw`, which turns off bug-430's in-place append; chunked responses rescan from the start on every read |
-| [ ]  | 1664   | MED      | the http server sends a body and `Content-Length` on replies to `HEAD` and on `1xx`/`204`/`304`, and lets a handler's `1xx` go out as the final response |
 | [ ]  | 1666   | MED      | a response header holding a non-UTF-8 byte (Latin-1 `é`) fails `http::read` with "malformed status line" instead of parsing |
 | [ ]  | 1669   | MED      | multipart parsing: a `;` inside a quoted filename truncates it, `boundary=` is matched inside `xboundary=`, and parameter names are case-sensitive |
 | [ ]  | 1750   | MED      | over TLS `http::handleRequest` never delivers the documented `400 Bad Request` to a peer that closes mid-request: the response `tls::write` raises after the read-side close, so the client gets a bare close or a `decode_error` alert; TCP delivers the 400 |

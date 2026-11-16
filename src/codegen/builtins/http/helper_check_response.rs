@@ -16,8 +16,10 @@ r#"' bug-506 / OS-55: a handler response whose reason phrase, or any header name
 ' stripping keeps a silently-truncated header from reaching the wire.
 ' bug-865: so is a status outside 100..599, which is no three-digit status
 ' code (RFC 9112 §4) and cannot head a valid status line.
+' bug-1664: and so is a 1xx: it is an interim response (RFC 9110 §15.2), never
+' the final answer to a request, so a handler cannot return one.
 FUNC __http_checkResponse(resp AS Response) AS Response
-  IF resp.status < 100 OR resp.status > 599 THEN
+  IF resp.status < 200 OR resp.status > 599 THEN
     RETURN __http_status(500, "Internal Server Error")
   END IF
   IF __http_hasFieldControlBytes(resp.reason) THEN

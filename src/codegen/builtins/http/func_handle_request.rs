@@ -76,7 +76,8 @@ client. A handler that fails for any reason is answered with a built-in `500
 Internal Server Error`, as is a handler whose response carries a control byte
 (CR, LF, NUL, ...) in its reason phrase or in a header name or value — such a
 response could otherwise be split by a reflected value, so it is never
-serialized — or whose status lies outside `100` to `599`; a path matching no route is answered with `404 Not Found`; an
+serialized — or whose status lies outside `200` to `599` (a `1xx` is an interim
+reply, never the final response to a request); a path matching no route is answered with `404 Not Found`; an
 unparsable request line, header block, or
 chunk-size line is answered with `400 Bad Request`; an over-cap request is
 answered with `413 Payload Too Large` or `431 Request Header Fields Too Large`.
@@ -99,9 +100,12 @@ phrase is always the server's: it comes from a built-in table keyed by status co
 falling back to `OK` below 300, `Redirect` below 400, `Client Error` below 500, and
 `Server Error` otherwise. Whatever the handler stored in `http::Response.reason` is
 not written. Handler-set `Content-Length` and `Connection` headers
-are dropped so framing stays correct, and the server always emits its own
-`Content-Length` (the byte length of `http::Response.body`) plus `Connection: close`.
-The body is written only when it is non-empty.
+are dropped so framing stays correct, and the server emits its own
+`Content-Length` (the byte length of `http::Response.body`) plus `Connection: close`;
+a `204` response carries no `Content-Length`. The body is written only when it is
+non-empty and the response has one: the reply to a `HEAD` request carries the
+same head the `GET` would, its `Content-Length` included, and no body bytes, and a
+`204` or `304` response carries no body.
 
 A read/parse/route/write failure for one connection is answered with a `500`
 response or drops that one connection — it never raises out of `handleRequest`.
@@ -170,6 +174,9 @@ r#"' Plaintext accept -> read -> parse -> dispatch -> respond -> close (one conn
 ' bug-507 / OS-51: everything after the accept is trapped. The bounded read loop
 ' reports its outcome; an unexpected raise anywhere in reading, parsing, or
 ' serializing is answered 500 or drops this one connection — never the process.
+' bug-1664: the body is written only when `__http_bodylessResponse` says the
+' response has one -- the client's own predicate: never to HEAD (whose head
+' keeps the GET's Content-Length), never on a 204/304 (RFC 9110 §6.4.1).
 FUNC __http_handleRequest(listener AS tcp::Listener, routes AS List OF Route) AS Nothing
   RES sock AS tcp::Socket = tcp::accept(listener)
   MUT rr AS __http_ReadResult = __http_ReadResult[[], 0]
@@ -179,14 +186,15 @@ FUNC __http_handleRequest(listener AS tcp::Listener, routes AS List OF Route) AS
   IF len(rr.raw) = 0 THEN
     RETURN
   END IF
-  MUT resp AS Response = __http_status(500, "Internal Server Error")
+  MUT served AS __http_Served = __http_Served[__http_status(500, "Internal Server Error"), ""]
   IF rr.status = 0 THEN
-    resp = __http_buildResponse(rr.raw, routes) TRAP(e)
-      RECOVER __http_status(500, "Internal Server Error")
+    served = __http_buildResponse(rr.raw, routes) TRAP(e)
+      RECOVER __http_Served[__http_status(500, "Internal Server Error"), ""]
     END TRAP
   ELSE
-    resp = __http_status(rr.status, __http_reasonPhrase(rr.status))
+    served = __http_Served[__http_status(rr.status, __http_reasonPhrase(rr.status)), ""]
   END IF
+  LET resp AS Response = served.resp
   MUT head AS String = ""
   head = __http_serializeHead(resp) TRAP(e)
     RETURN
@@ -194,7 +202,7 @@ FUNC __http_handleRequest(listener AS tcp::Listener, routes AS List OF Route) AS
   tcp::write(sock, head) TRAP(e)
     RETURN
   END TRAP
-  IF len(resp.body) > 0 THEN
+  IF len(resp.body) > 0 AND __http_bodylessResponse(resp.status, served.method) = FALSE THEN
     tcp::write(sock, resp.body) TRAP(e)
       RETURN
     END TRAP
@@ -217,14 +225,15 @@ FUNC __http_handleRequestSSL(listener AS tls::Listener, routes AS List OF Route)
   IF len(rr.raw) = 0 THEN
     RETURN
   END IF
-  MUT resp AS Response = __http_status(500, "Internal Server Error")
+  MUT served AS __http_Served = __http_Served[__http_status(500, "Internal Server Error"), ""]
   IF rr.status = 0 THEN
-    resp = __http_buildResponse(rr.raw, routes) TRAP(e)
-      RECOVER __http_status(500, "Internal Server Error")
+    served = __http_buildResponse(rr.raw, routes) TRAP(e)
+      RECOVER __http_Served[__http_status(500, "Internal Server Error"), ""]
     END TRAP
   ELSE
-    resp = __http_status(rr.status, __http_reasonPhrase(rr.status))
+    served = __http_Served[__http_status(rr.status, __http_reasonPhrase(rr.status)), ""]
   END IF
+  LET resp AS Response = served.resp
   MUT head AS String = ""
   head = __http_serializeHead(resp) TRAP(e)
     RETURN
@@ -232,7 +241,7 @@ FUNC __http_handleRequestSSL(listener AS tls::Listener, routes AS List OF Route)
   tls::write(sock, head) TRAP(e)
     RETURN
   END TRAP
-  IF len(resp.body) > 0 THEN
+  IF len(resp.body) > 0 AND __http_bodylessResponse(resp.status, served.method) = FALSE THEN
     tls::write(sock, resp.body) TRAP(e)
       RETURN
     END TRAP
