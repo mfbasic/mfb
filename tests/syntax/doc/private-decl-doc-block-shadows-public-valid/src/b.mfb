@@ -1,0 +1,3 @@
+FUNC helper(s AS String) AS String
+  RETURN s
+END FUNC

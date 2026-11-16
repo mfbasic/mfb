@@ -1,0 +1,11 @@
+PRIVATE FUNC helper(n AS Integer) AS Integer
+  RETURN n
+END FUNC
+DOC
+  FUNC helper
+  DESC documents a.mfb's PRIVATE helper, which takes n
+  ARG n the number
+END DOC
+FUNC pubA(n AS Integer) AS Integer
+  RETURN helper(n)
+END FUNC

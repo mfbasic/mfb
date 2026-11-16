@@ -1,0 +1,43 @@
+IMPORT io
+PRIVATE FUNC helper(n AS Integer) AS Integer
+  RETURN n
+END FUNC
+DOC
+  FUNC helper
+  DESC a private helper
+END DOC
+PRIVATE TYPE Hid
+  x AS Integer
+END TYPE
+DOC
+  TYPE Hid
+  DESC a private type
+  PROP x the field
+END DOC
+PRIVATE ENUM HE
+  A, B
+END ENUM
+DOC
+  ENUM HE
+  DESC a private enum
+END DOC
+FUNC pick(s AS String) AS String
+  RETURN "pub " & s
+END FUNC
+PRIVATE FUNC pick(h AS Hid) AS String
+  RETURN "priv " & toString(h.x)
+END FUNC
+DOC
+  FUNC pick(String)
+  DESC the public overload
+  ARG s text
+END DOC
+DOC
+  FUNC pick(Hid)
+  DESC the private overload
+  ARG h value
+END DOC
+FUNC main() AS Nothing
+  io::print(toString(helper(Hid[x := 1].x)) & toString(HE.A))
+  io::print(pick("a") & " " & pick(Hid[x := 2]))
+END FUNC

@@ -1,0 +1,14 @@
+PRIVATE FUNC helper(n AS Integer) AS Integer
+  RETURN n
+END FUNC
+DOC
+  FUNC helper
+  DESC documents a.mfb's PRIVATE helper
+  ARG s not a parameter of this helper
+END DOC
+PRIVATE TYPE Secret
+  x AS Integer
+END TYPE
+FUNC pubA(n AS Integer) AS Integer
+  RETURN helper(n) + Secret[x := 1].x
+END FUNC

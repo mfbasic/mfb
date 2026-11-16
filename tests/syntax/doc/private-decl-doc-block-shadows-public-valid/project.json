@@ -1,0 +1,10 @@
+{
+  "name": "private_decl_doc_block_shadows_public_valid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1846: a DOC block beside a PRIVATE FUNC helper(n AS Integer) documents that function, not the PUBLIC helper(s AS String) of another file, so ARG n is valid.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}
