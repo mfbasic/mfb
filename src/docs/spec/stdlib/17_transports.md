@@ -274,7 +274,12 @@ plus a handshake and a peer identity.
   descriptor is necessary and not sufficient: TLS 1.3 records that carry no
   application data (NewSessionTicket, which an OpenSSL server sends twice right
   after the handshake, and KeyUpdate) make it readable, and a read then finds
-  nothing to return. On Linux the scalar poll is TRUE at once when `SSL_pending`
+  nothing to return. On Linux the scalar poll is TRUE at once, before any wait,
+  in a terminal state a read reports at once: a read has already raised
+  `ErrConnectionClosed` (`TLS_OFFSET_PEER_CLOSED`), or the session has processed
+  the peer's `close_notify` (`SSL_get_shutdown(ssl) & SSL_RECEIVED_SHUTDOWN`, 2)
+  — a peer that half-closes keeps the TCP connection open and sends nothing, so
+  the descriptor would never turn readable. It is TRUE at once when `SSL_pending`
   counts decrypted bytes; otherwise, once `poll(fd, POLLIN)` reports the
   descriptor readable, it makes the descriptor non-blocking for one
   `ERR_clear_error` + `SSL_peek` of one byte (which consumes no application data)

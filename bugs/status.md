@@ -333,7 +333,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1749   | MED      | on Linux `tls::poll` never reports readiness after the peer's `close_notify` while TCP stays open (`poll(sock, 1000)` waits and returns FALSE) although the next `tls::read` raises ErrConnectionClosed at once |
 | [ ]  | 1752   | LOW      | the Linux TLS server resumes TLS 1.3 sessions (python `session_reused=True`) while `mfb man tls` says there is no session resumption and macOS does not resume (no `SSL_CTX_set_num_tickets`/`SSL_OP_NO_TICKET`) |
 | [ ]  | 1753   | LOW      | on macOS `tls::read` reports a forged or corrupt record (bad MAC) as ErrConnectionClosed where Linux reports ErrTlsFailed: every receive-side protocol failure on macOS is classified as a peer close |
 

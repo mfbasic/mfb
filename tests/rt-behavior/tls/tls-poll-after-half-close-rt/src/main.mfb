@@ -1,0 +1,82 @@
+' A TLS half-close is a terminal readable state, so `tls::poll` reports it at
+' once, in both the single-socket and the list form.
+'
+' The peer is a Python `ssl` client that sends a few bytes and then
+' `unwrap()`s: it sends close_notify and waits, still connected, for ours (which
+' never comes; it gives up after 10 s). Once a read has reported the close, the
+' next read raises `ErrConnectionClosed` at once, which is exactly what poll
+' promises to report as ready. On OpenSSL the fd stays quiet (the peer sends
+' nothing more), so a poll that only asked the fd waited out its whole timeout
+' and answered FALSE. (`openssl s_client` at end of input is not this peer: the
+' OpenSSL 3 one closes the TCP connection too, and the fd then reports it.)
+'
+' The identity is minted at run time for the reasons
+' `rt-behavior/tls/tls-write-peer-closed-raises-rt` gives: a committed
+' certificate expires, and macOS refuses a long-lived one.
+IMPORT collections
+IMPORT datetime
+IMPORT errorCode
+IMPORT fs
+IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT tls
+
+' Connect, send 10 bytes, send close_notify and keep the TCP connection open.
+LET HALF_CLOSE_PEER AS String = "import socket, ssl, sys\nctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)\nctx.check_hostname = False\nctx.verify_mode = ssl.CERT_NONE\nraw = socket.create_connection(('127.0.0.1', int(sys.argv[1])))\nraw.settimeout(10)\ns = ctx.wrap_socket(raw)\ns.sendall(b'0123456789')\ntry:\n    s.unwrap()\nexcept Exception:\n    pass\n"
+
+FUNC identity AS String
+  ' Named with the pid so concurrent fixtures never share key files.
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlshc_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=localhost", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Read until the read itself reports the close.
+FUNC drain(conn AS tls::Socket) AS String
+  WHILE TRUE
+    LET chunk AS List OF Byte = tls::read(conn, 4096)
+  END WHILE
+  RETURN "never"
+  TRAP(err)
+    RETURN toString(err.code = errorCode::ErrConnectionClosed)
+  END TRAP
+END FUNC
+
+' Whether a 3 s poll answers TRUE, and well before its timeout.
+FUNC pollOnce(conn AS tls::Socket) AS String
+  LET t0 AS Integer = datetime::monotonicNanos()
+  LET ready AS Boolean = tls::poll(conn, 3000)
+  LET ms AS Integer = (datetime::monotonicNanos() - t0) / 1000000
+  RETURN toString(ready) & " fast=" & toString(ms < 1500)
+END FUNC
+
+FUNC pollList(socks AS List OF RES tls::Socket) AS String
+  LET t0 AS Integer = datetime::monotonicNanos()
+  RES ready AS tls::Socket = tls::poll(socks, 3000)
+  LET ms AS Integer = (datetime::monotonicNanos() - t0) / 1000000
+  RETURN "TRUE fast=" & toString(ms < 1500)
+  TRAP(err)
+    RETURN toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  LET dir AS String = identity()
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  LET bound = tls::localAddress(server)
+  RES peer = process::spawn(["python3", "-I", "-c", HALF_CLOSE_PEER, toString(bound.port)])
+  RES conn = tls::accept(server)
+  io::print("read closed=" & drain(conn))
+  io::print("poll=" & pollOnce(conn))
+  MUT socks AS List OF RES tls::Socket = []
+  socks = collections::append(socks, conn)
+  io::print("list=" & pollList(socks))
+  io::print("read again closed=" & drain(conn))
+  RETURN 0
+END FUNC

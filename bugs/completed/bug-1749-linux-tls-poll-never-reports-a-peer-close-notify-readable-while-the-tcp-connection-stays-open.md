@@ -5,13 +5,13 @@
 > Fix: consult the shutdown state (and the closed flag) first: terminal -> TRUE immediately, also in the list form; the existing fast path and the bug-1606 probe unchanged. Linux (OpenSSL) only: prove with the doc's repro on ONE Linux box (poll0=TRUE, poll1000=TRUE immediately; the List OF RES tls::Socket form returns the socket as ready); macOS/Windows untouched.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: small (<1h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/tls/tls-poll-after-half-close-rt (suggested: an `openssl s_client` peer with stdin closed — it sends `close_notify` and stays connected — then `tls::poll(conn, 1000)` must be TRUE before and after the EOF read)
+Status: Fixed (bug-staging-54, agent B) — awaiting the coordinator's golden proof
+Regression Test: tests/rt-behavior/tls/tls-poll-after-half-close-rt (a python3 `ssl` peer that `unwrap()`s; gated on openssl + python3). Originally suggested: an `openssl s_client` peer with stdin closed — it sends `close_notify` and stays connected — then `tls::poll(conn, 1000)` must be TRUE before and after the EOF read)
 Found by: bug hunt 2026-11-11 (e6)
 
 `mfb man tls poll` says poll "returns TRUE when application bytes are available (or the
@@ -138,6 +138,43 @@ is readable so poll happens to be TRUE, which is why only the post-read case sho
 - Schannel poll (`gen_schannel_io.rs`) — latent: a received close_notify sets its own
   "shutdown" state; not measured here (no Windows box in this hunt), out of scope.
 - `http::ready` over HTTPS — inherits the fix.
+
+## Fix (agent B, bug-staging-54)
+
+`gen_openssl/io.rs:lower_tls_poll_openssl` now asks for a terminal state before
+anything waits: the record's `TLS_OFFSET_PEER_CLOSED` (set by the read that raised
+`ErrConnectionClosed`) right after the closed/moved guard, then
+`SSL_get_shutdown(ssl) & SSL_RECEIVED_SHUTDOWN` (2) before `SSL_pending`; either is
+TRUE at once. `SSL_get_shutdown` is resolved like the bug-1606 probe symbols
+(`TLS_POLL_SYMBOLS`, emitted only with the scalar poll helper); the frame grows 128 ->
+144 for its slot. The `SSL_pending` fast path and the bug-1606 probe are unchanged;
+the list form calls the scalar helper and inherits it. macOS and Windows untouched.
+
+**The peer matters, measured.** `openssl s_client` with its input closed (the shape
+`tls-write-after-read-closed-raises-rt` uses) does NOT reproduce on box 2226 (OpenSSL
+3, Debian 12): at end of input it closes the TCP connection too, so the fd reports
+POLLIN/HUP and HEAD already answers TRUE (first box session: head and fix both
+`poll0=TRUE ms=0`). The doc's Python `unwrap()` peer keeps TCP open; the fixture uses
+it (`python3 -I -c`, peer gives up after 10 s).
+
+Measured on box 2226 (Debian 12 aarch64 glibc), the doc's repro shape (poll0/poll1000
+added) and the fixture, each built twice for linux-aarch64 — by HEAD's tls sources
+and by this tree:
+
+| | HEAD | fix |
+| --- | --- | --- |
+| `poll(c, 0)` after the read reported the close | FALSE, 0 ms | TRUE, 0 ms |
+| `poll(c, 1000)` | FALSE after 1002 ms | TRUE, 0 ms |
+| `poll(c, 3000)` | FALSE, not fast | TRUE, fast |
+| `poll([c], 3000)` (list form) | ErrTimeout (77050008) | returns the socket, fast |
+| read again | ErrConnectionClosed | ErrConnectionClosed |
+
+macOS (this host) prints the fixture's golden unchanged (its poll is Network.framework).
+
+Goldens expected to move (the coordinator proves and regenerates): the linux-* sums of
+`tests/byte-identity/tls` (the cover calls `tls::poll`) and `tests/byte-identity/http`
+(`http::ready` and the read-wait helper call `tls::poll`) — both also move for
+bug-1604. No macOS/Windows golden.
 
 ## Fix Design
 
