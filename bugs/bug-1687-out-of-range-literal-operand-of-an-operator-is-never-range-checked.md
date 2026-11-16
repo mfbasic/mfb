@@ -127,3 +127,40 @@ pattern) so one literal makes one diagnostic.
 
 - Regression golden named above.
 - Doc sync: none. The spec already states the rules.
+
+## Stopped for an owner choice (bug-staging-51, agent B, with bug-1891)
+
+The Cause note's fix (one literal-range rule run by `check_value_depth` on EVERY `Const` in
+its own type, with the negation context; the slot check keeps only cross-type cases) was
+built and works for every row of this doc and of bug-1891 (fixture
+`tests/syntax/lexical/literal-operand-range-invalid`: ten rows, one located diagnostic each,
+`1 + -9223372036854775808` legal). It was NOT landed, because it rejects one constant the
+compiler itself writes into the IR:
+
+- `default_argument_padding` (`src/ir/lower/expression.rs`) pads an omitted `timeoutMs` with
+  `IrValue::Const { Integer, TIMEOUT_UNBOUNDED_SENTINEL }`, and
+  `src/codegen/error/constants/error_constants.rs:TIMEOUT_UNBOUNDED_SENTINEL` is
+  `"9223372036854775808"`, the i64::MIN bit pattern spelled unsigned for the u64 immediate
+  encoder. Every `io::readLine()`, `thread::receive(ch)`, `tcp::read(s)`, … without a
+  timeout then reports `TYPE_INTEGER_LITERAL_OVERFLOW` at the call. Measured: test-fast's
+  unit step failed 61 tests; every out-of-range literal in their output is that one
+  (`grep -o 'literal \`[^\`]*\` is outside' tests.log | sort | uniq -c` → 50 ×
+  `9223372036854775808`, nothing else).
+- The fix that fits the rule re-spells the padded value as the signed IR value
+  `-9223372036854775808` (a second constant beside the immediate spelling, which the
+  `abi::move_immediate` sites keep). Native code is unchanged
+  (`type_utils.rs:native_immediate_value` maps a negative Integer Const to the same u64
+  pattern), but it changes the IR form: 60 `.ir` goldens and 2 native goldens carry the
+  sentinel (`grep -rln 9223372036854775808 tests --include='*.ir' | wc -l` → 60;
+  `--include='*.mfp' --include='*.nir' --include='*.nplan' --include='*.mir'` → 2), the
+  `.mfp` bytes of every package that pads a timeout, and a package built before the change
+  would fail verification on decode with `TYPE_INTEGER_LITERAL_OVERFLOW` until rebuilt.
+- Owner question: accept that re-spelling (and the package-rebuild consequence), or keep
+  the unsigned sentinel and decide another way for the verifier to know it.
+
+Work preserved (not in the tree): `/tmp/bs51b-1687-1891-wip.patch` (values.rs rule,
+fixed_literal.rs comment, unit test, spec §4.12 + money citations, fixture),
+`/tmp/bs51b-1687-doc-with-resolution.md` (the resolution write-up incl. the expected golden
+move `tests/syntax/types/literal-range-field-and-match-invalid` line-18 reorder), the
+fixture at `/tmp/bs51b-literal-operand-range-invalid-fixture`, and bug-1891's fixture source
+`/tmp/bs51b-1891-fixture-main.mfb`.

@@ -130,3 +130,7 @@ call-mismatch follow-up when it errored (bug-342 A10 pattern).
 `os::getConfigOr("k", 99999999999999999999)` / `(…, 1e400)` / `(…, -9223372036854775809)` as a bare default
 also builds and prints the spelling / `f64::MAX` / `9223372036854775807`: the default literal is kept
 unchecked by `src/target/shared/config_fold.rs:fold_value`.
+
+## Stopped (bug-staging-51, agent B)
+
+Stopped together with bug-1687: see its "Stopped for an owner choice" section. The same walk rule reports all three repros here (`toString(9223372036854775808)` and `toString(-9223372036854775809)` as `TYPE_INTEGER_LITERAL_OVERFLOW` -- the registry has no `TYPE_INTEGER_LITERAL_UNDERFLOW`, a negated Integer literal out of range is OVERFLOW today -- and `toString(1e400)` as `TYPE_FLOAT_LITERAL_OVERFLOW`), plus the addendum's `os::getConfigOr` defaults, `math::abs(9223372036854775808)`, `toString(4294967296F)` and `toString(-99999999999999999m)`, each once at its line (probe `/tmp/bs51b-p1891b`, source `/tmp/bs51b-1891-fixture-main.mfb`).
