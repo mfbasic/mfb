@@ -324,8 +324,16 @@ fn assert_package_for(package: &str, target: &str, expected: &[(&str, Counts)]) 
 ///   which the `File` owns; the line accumulator; up to two accumulator regrows;
 ///   the result `String`) and three frees: the accumulator's guarded release plus
 ///   the two regrow paths handing back the block they just drained.
-/// * `readAll`/`readAllBytes`/`writeAll`/`writeAllBytes`/`path_join` take a `File`
-///   or a `List OF String` — no `String` argument to marshal, one result block.
+/// * `readAll`/`writeAll`/`writeAllBytes`/`path_join` take a `File` or a
+///   `List OF String` — no `String` argument to marshal, one result block.
+/// * `readText`, `readAll` and `readAllBytes` (bug-1604) carry a second path, the
+///   read-to-end-of-input loop for a `/proc` or `/sys` file whose measured length
+///   is only a hint (`fs/gen_read_write/read_to_eof.rs`): its first block, each
+///   doubling and the exact final block are allocations of the RESULT, and every
+///   free is of a block that loop itself allocated and replaced (the sized block
+///   it grew from, a grown block it copied out of, or what it holds on an error
+///   exit) — never the block it returns, never a caller's argument. So these
+///   three read `(4, 5, 0)`: more sites than before, no scratch, nothing guarded.
 /// * `path_class` (bug-701, the failure-path classifier) copies the path it is
 ///   asked about into one scratch block so it can cut it at each separator, and
 ///   frees it before returning — unguarded, because the only route that skips the
@@ -354,12 +362,12 @@ const FS_HELPERS: &[(&str, Counts)] = &[
     ("_mfb_rt_fs_fs_openFile", (2, 1, 1)),
     ("_mfb_rt_fs_fs_openFileNoFollow", (2, 1, 1)),
     ("_mfb_rt_fs_fs_openWithin", (3, 2, 2)),
-    ("_mfb_rt_fs_fs_readAll", (1, 0, 0)),
-    ("_mfb_rt_fs_fs_readAllBytes", (1, 0, 0)),
+    ("_mfb_rt_fs_fs_readAll", (4, 5, 0)),
+    ("_mfb_rt_fs_fs_readAllBytes", (4, 5, 0)),
     ("_mfb_rt_fs_fs_readBytes", (2, 2, 2)),
     // bug-809: one allocation per line instead of three (4 allocs, frees unchanged).
     ("_mfb_rt_fs_fs_readLine", (4, 3, 1)),
-    ("_mfb_rt_fs_fs_readText", (1, 0, 0)),
+    ("_mfb_rt_fs_fs_readText", (4, 5, 0)),
     ("_mfb_rt_fs_fs_setBuffered", (0, 0, 0)),
     ("_mfb_rt_fs_fs_setCurrentDirectory", (1, 1, 1)),
     ("_mfb_rt_fs_fs_tempDirectory", (2, 1, 1)),
