@@ -427,7 +427,7 @@ impl TypeEnv {
     pub(super) fn expand_union(
         &self,
         union_type: &ParameterType,
-    ) -> crate::ir::union_includes::UnionExpansion<String> {
+    ) -> crate::ir::union_includes::UnionExpansion<ParameterType, String> {
         crate::ir::union_includes::expand_union(union_type, &mut |union: &ParameterType| {
             self.unions
                 .get(union)

@@ -1,0 +1,10 @@
+' bug-1982: an INCLUDES cycle has no member set (spec 4.3); it is one located
+' TYPE_UNION_INCLUDE_CYCLE at the cycle's first-declared union, never a crash.
+IMPORT io
+UNION X INCLUDES Y
+END UNION
+UNION Y INCLUDES X
+END UNION
+FUNC main() AS Nothing
+  io::print("hi")
+END FUNC

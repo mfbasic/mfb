@@ -326,6 +326,8 @@ LET t AS ExtraShape = Triangle[a := 3.0, b := 4.0, c := 5.0]
 
 `INCLUDES` creates a new closed union whose member set is the included union's members plus the members declared locally. It does not modify the included union, does not create subtyping, and does not make `ExtraShape` accepted where `shape::Shape` is expected. This is package layering, not polymorphism: the new package owns the larger domain and the free functions that operate on it.
 
+A union that reaches itself through `INCLUDES` — `UNION X INCLUDES X`, or `X INCLUDES Y` with `Y INCLUDES X`, through any number of unions, with or without local members — has no such member set and is `TYPE_UNION_INCLUDE_CYCLE`, reported once per cycle at its first-declared union, naming the unions it passes through. The member a cycle re-reaches is not also reported as a duplicate. [[src/ir/union_includes.rs:expand_union]] [[src/ir/verify/types.rs:check_type_declarations]]
+
 A package may extend a closed domain by defining a new union that includes another package's union members, then forwarding or wrapping the included domain's operations through its own package functions:
 
 ```basic

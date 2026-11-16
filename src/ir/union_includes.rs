@@ -25,49 +25,68 @@ pub(crate) struct UnionRow<K, M> {
 
 /// The expanded members of a union, and whether every union the walk reached
 /// was known (`complete`). An unknown include contributes nothing.
-pub(crate) struct UnionExpansion<M> {
+pub(crate) struct UnionExpansion<K, M> {
     pub(crate) members: Vec<M>,
     pub(crate) complete: bool,
+    /// bug-1982: the `INCLUDES` path from the root back to itself (`[X, Y, X]`)
+    /// when the root is on an include cycle, which has no member set (§4.3).
+    pub(crate) cycle: Option<Vec<K>>,
 }
 
 /// Expand `root`'s `INCLUDES`, asking `row` for each union's row (`None` for a
 /// name that is not a known union). Cycle-guarded on the current DFS path, so a
 /// self- or mutually-including union terminates (bug-194) while a diamond still
-/// expands each edge.
+/// expands each edge; a path that returns to the root is recorded as its
+/// `cycle` (bug-1982).
 pub(crate) fn expand_union<K, M>(
     root: &K,
     row: &mut impl FnMut(&K) -> Option<UnionRow<K, M>>,
-) -> UnionExpansion<M>
+) -> UnionExpansion<K, M>
 where
     K: Clone + Eq + Hash,
 {
     let mut expansion = UnionExpansion {
         members: Vec::new(),
         complete: true,
+        cycle: None,
     };
-    expand_into(root, row, &mut HashSet::new(), &mut expansion);
+    expand_into(
+        root,
+        row,
+        &mut Vec::new(),
+        &mut HashSet::new(),
+        &mut expansion,
+    );
     expansion
 }
 
 fn expand_into<K, M>(
     union: &K,
     row: &mut impl FnMut(&K) -> Option<UnionRow<K, M>>,
+    path: &mut Vec<K>,
     visiting: &mut HashSet<K>,
-    out: &mut UnionExpansion<M>,
+    out: &mut UnionExpansion<K, M>,
 ) where
     K: Clone + Eq + Hash,
 {
     if !visiting.insert(union.clone()) {
+        if out.cycle.is_none() && path.first() == Some(union) {
+            let mut cycle = path.clone();
+            cycle.push(union.clone());
+            out.cycle = Some(cycle);
+        }
         return;
     }
+    path.push(union.clone());
     match row(union) {
         Some(UnionRow { includes, members }) => {
             for include in &includes {
-                expand_into(include, row, visiting, out);
+                expand_into(include, row, path, visiting, out);
             }
             out.members.extend(members);
         }
         None => out.complete = false,
     }
+    path.pop();
     visiting.remove(union);
 }
