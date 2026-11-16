@@ -493,6 +493,13 @@ pub(crate) fn register(r: &mut Registry) {
                 ty: ParameterType::Integer,
                 description: "",
             },
+            // bug-1822: the complete head carries `Expect: 100-continue`, so the
+            // read loop answers `100 Continue` once while the body is outstanding.
+            RecordProp {
+                name: "expectContinue",
+                ty: ParameterType::Boolean,
+                description: "",
+            },
         ],
     });
     // bug-507: one connection's read outcome — the bytes and the 4xx to answer

@@ -22,6 +22,7 @@ FUNC __http_readRequestNet(sock AS tcp::Socket) AS __http_ReadResult
   MUT st AS __http_FrameState = __http_frameStart()
   MUT status AS Integer = 0
   MUT reading AS Boolean = TRUE
+  MUT continued AS Boolean = FALSE
   WHILE reading
     MUT chunk AS List OF Byte = []
     MUT readErr AS Integer = 0
@@ -48,6 +49,16 @@ FUNC __http_readRequestNet(sock AS tcp::Socket) AS __http_ReadResult
       ELSEIF datetime::monotonicNanos() - startNs > __HTTP_SERVER_REQUEST_TIMEOUT_MS * 1000000 THEN
         status = 408
         reading = FALSE
+      ELSEIF st.expectContinue AND continued = FALSE THEN
+        ' bug-1822: the head is complete, asks `Expect: 100-continue`, and
+        ' its body is outstanding (not `complete`): the one interim response
+        ' the server sends (RFC 9110 §10.1.1), once, before waiting for the
+        ' body. A failed write ends nothing here: the next read sees the
+        ' peer's state. The whole-request deadline is not reset.
+        continued = TRUE
+        tcp::write(sock, "HTTP/1.1 100 Continue\r\n\r\n") TRAP(e)
+          RECOVER
+        END TRAP
       END IF
     END IF
   END WHILE

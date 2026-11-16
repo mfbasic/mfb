@@ -381,6 +381,18 @@ like the head cap, never wait for the terminator. A request line is no header
 field and is bound only by the head cap.
 [[src/codegen/builtins/http/helper_frame_advance.rs:__http_frameAdvance]]
 
+`Expect: 100-continue` (RFC 9110 §10.1.1) is the one interim response the server
+writes, and a handler never sees it: when the head is complete, passed the caps
+and the strict header parse, carries `expect` equal to `100-continue` (compared
+case-insensitively, from the same header map that frames the request) and the
+body is not yet complete, the read loop writes `HTTP/1.1 100 Continue\r\n\r\n`
+once and keeps reading. A body that arrived with its head, a request with no
+body, or one over a cap (answered `413`/`431` first) gets no `100`; a failed
+`100` write ends nothing (the next read sees the peer's state); the 10 s idle and
+60 s whole-request deadlines are not reset by it. Plain and TLS loops alike. The
+final response and `req.headers` (which keeps `expect`) are unchanged.
+[[src/codegen/builtins/http/helper_read_request_net.rs:__http_readRequestNet]] [[src/codegen/builtins/http/helper_read_request_tls.rs:__http_readRequestTls]]
+
 ```text
 RES s AS tcp::Listener = http::server(8080)
 DO

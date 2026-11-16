@@ -964,6 +964,10 @@ name = "rt_http_multipart_params"
 path = "tests/net/rt_http_multipart_params.rs"
 
 [[test]]
+name = "rt_http_server_expect_continue"
+path = "tests/net/rt_http_server_expect_continue.rs"
+
+[[test]]
 name = "rt_http_finish_state_err_validation"
 path = "tests/net/rt_http_finish_state_err_validation.rs"
 

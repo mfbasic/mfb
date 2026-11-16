@@ -33,7 +33,10 @@ the body implied by `Content-Length` has arrived, or, for
 frame is scanned incrementally, so a large request costs one pass. A read that
 fails is treated as end of stream. If the peer closes before sending anything
 (zero bytes read), the call returns without writing a response; a peer that
-closes part-way through a request is answered `400 Bad Request`.
+closes part-way through a request is answered `400 Bad Request`. A client that
+sends `Expect: 100-continue` and waits before sending its body is answered
+`HTTP/1.1 100 Continue` as soon as the header block has arrived, once, and then
+the body is read as usual; your handler sees the final request only.
 
 **Deadlines.** A connection that sends nothing for **10 seconds** between reads,
 or whose request is still incomplete **60 seconds** after its first byte, is
