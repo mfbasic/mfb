@@ -237,6 +237,15 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 35 (bug-staging-54, list fixed when its first agent starts):** MED in table order (owner, perf, hardware and
   design rows skipped: 1610 and 1617 need a live-handle registry design, 2190 says "the owner picks the rule"). A (process,
   io): 1612, 1613, 1622, 1627, 1629. B: 1631, 1633, 1680, 1604, 1749. Agent numbers: A 2220-2229, B 2230-2239.
+  Landed: 1612, 1613, 1622, 1627, 1629, 1631, 1633, 1604, 1749. Stopped: 1680 (a real SDK in `LC_BUILD_VERSION` also
+  opts `--app` windows into Dark Mode: black transcript text on dark grey, measured; owner question in its doc: keep the
+  light look or follow the system). Cause notes corrected by measurement: 1612 (a store after the `write` still
+  duplicates 11 of 30 runs, since the signal is handled on the syscall's return; the drain stores `OUT_FILLED = 0`
+  before each write and the unwritten count back after a partial write), 1631 (one clamp in the macOS `emit_write` and
+  `emit_read_file`, not in each loop), 1604 (a read that ends early is re-measured, so a shrunk stored file stays a
+  hard error). 1627 raises `ErrReadFailed` for a FIFO (the fs layer's answer to the same failed rewind). Gate:
+  artifact-gate all 236 diffs proven (219 are `_mfb_rt_io_stdout_drain`), then 0; test-accept 1904 passed, man 1146
+  passed, check-generated ok, test-fast with 81 package-named test binaries ok. Filed: 2220, 2230, 2231, 2232.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
