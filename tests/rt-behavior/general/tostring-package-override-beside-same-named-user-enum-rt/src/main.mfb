@@ -1,0 +1,40 @@
+' bug-1651: a program's own ENUM named like a built-in package's record (`Color`,
+' `Url`, `Rate`, `Float3`) never changes how the package-qualified value is
+' classified: `toString` of the package value takes the package's override, and
+' `toString` of the program's enum still renders the member name.
+IMPORT io
+IMPORT color
+IMPORT net
+IMPORT money
+IMPORT vector
+
+ENUM Color
+  Red, Green
+END ENUM
+ENUM Url
+  Home, Away
+END ENUM
+ENUM Rate
+  Low, High
+END ENUM
+ENUM Float3
+  A, B
+END ENUM
+
+FUNC pick(n AS Integer) AS Color
+  IF n = 1 THEN
+    RETURN Color.Green
+  END IF
+  RETURN Color.Red
+END FUNC
+
+FUNC main() AS Integer
+  io::print(toString(color::rgb(1, 2, 3)))
+  LET c = color::rgb(1, 2, 3)
+  io::print(toString(c))
+  io::print(toString(net::toUrl("http://example.com/")))
+  io::print(toString(money::toRate("0.5")))
+  io::print(toString(vector::Float3[1.0, 2.0, 3.0]))
+  io::print(toString(pick(1)) & " " & toString(Url.Away) & " " & toString(Rate.High) & " " & toString(Float3.B))
+  RETURN 0
+END FUNC

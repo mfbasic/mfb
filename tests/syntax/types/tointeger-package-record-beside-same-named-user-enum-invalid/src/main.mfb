@@ -1,0 +1,12 @@
+' bug-1651: a program's own ENUM Color does not make the package record
+' color::Color an enum, so toInteger of a colour is the argument mismatch
+' it is beside any other enum name (ENUM Hue), never an enum conversion.
+IMPORT io
+IMPORT color
+ENUM Color
+  A, B
+END ENUM
+FUNC main() AS Nothing
+  LET n AS Integer = toInteger(color::rgb(1, 2, 3))
+  io::print(toString(n))
+END FUNC
