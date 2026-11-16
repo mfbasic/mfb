@@ -223,6 +223,17 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 34 (bug-staging-53, list fixed when its first agent starts):** HIGH 2060 first, then MED in table order (owner,
   perf and hardware rows skipped). A (memory, ownership): 2060, 2140, 2141, 1770, 1771. B (language): 1562, 1703,
   1940 + 1983 (one fix), 1982, 1651. Agent numbers: A 2200-2209, B 2210-2219.
+  Landed: 2060, 2141, 1770, 1771, 1562, 1703, 1940, 1983, 1982, 1651. Stopped: 2140 (its Cause note pointed at the wrong
+  place: a record with a `RES` and a `FUNC` field belongs to no owned category, `mfb spec memory arenas` says "a
+  resource-bearing type never gets a kind", so freeing only the block leaves 64 of the 80 bytes; owner question in its
+  doc: should a value whose resources are only alias slots be owned like its resource-free twin? that changes `LET k2 = k`
+  from an alias to a copy). Cause notes corrected by measurement: 1771 (NIR call values carry no result type: the
+  checker's own overload tables are used), 1982 (codegen already walked `expand_union`; the missing piece was the cycle
+  diagnostic `TYPE_UNION_INCLUDE_CYCLE` 2-203-0156), 1651 (the deciding oracle is `TypeIndex::is_enum` in lowering, fixed
+  with `ShapeKinds`). Full suite on b3940f5155 failed one binary (`rt_http_header_framing_injection`: bug-865's pin of a
+  handler's status 100; bug-1664 made a 1xx a 500; the one assertion corrected with the four-question proof). Gate:
+  artifact-gate all 10 diffs proven (thread and resource-xfer-slots covers, the `thread::transfer` call sites), then 0;
+  test-accept 1903 passed, man 1146 passed, check-generated ok, clippy: no warning on an added line. Filed: 2200, 2201.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
