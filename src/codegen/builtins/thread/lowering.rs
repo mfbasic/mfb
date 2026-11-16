@@ -38,7 +38,8 @@ fn finish(builder: &mut CodeBuilder, parts: ThreadBodyParts, call: &str) -> Valu
 }
 
 /// `thread::start` — spawn a worker. Reads `AbiCtx::arena_global_slots`/`uses_rng` to
-/// size and seed the worker's arena block (bug-369, plan-01 §6).
+/// size and seed the worker's arena block (bug-369, plan-01 §6), and
+/// `presentation_mode_offset` to start it in the spawning thread's mode (bug-1803).
 pub(crate) fn lower_start(
     builder: &mut CodeBuilder,
     _args: &[ValueResult],
@@ -49,6 +50,7 @@ pub(crate) fn lower_start(
         &symbol,
         ctx.uses_rng,
         ctx.arena_global_slots,
+        ctx.presentation_mode_offset,
         ctx.debug_arena_registry,
         ctx.platform_imports,
         ctx.platform,
