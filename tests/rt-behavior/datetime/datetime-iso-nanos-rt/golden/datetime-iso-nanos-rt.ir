@@ -1813,17 +1813,27 @@
       {
         "op": "if",
         "line": 692,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } },
+        "then": [
+        { "op": "fail", "line": 693, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: hour out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "693" }, { "kind": "const", "type": "Integer", "value": "12" }] }] } }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "op": "if",
+        "line": 695,
         "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "f" }, "member": "isPM" }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } },
         "then": [
-        { "op": "assign", "line": 693, "name": "hour", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } }
+        { "op": "assign", "line": 696, "name": "hour", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } }
         ],
         "else": [
         {
           "op": "if",
-          "line": 694,
+          "line": 697,
           "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "f" }, "member": "hadPM" }, "right": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "f" }, "member": "isPM" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } },
           "then": [
-          { "op": "assign", "line": 695, "name": "hour", "value": { "kind": "const", "type": "Integer", "value": "0" } }
+          { "op": "assign", "line": 698, "name": "hour", "value": { "kind": "const", "type": "Integer", "value": "0" } }
           ],
           "else": [
           ]
@@ -1834,235 +1844,225 @@
       "else": [
       ]
     },
-    { "op": "eval", "line": 698, "value": { "kind": "call", "type": "Nothing", "target": "#datetime_checkFields", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "day" }, { "kind": "local", "name": "hour" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "minute" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "second" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "nanos" }] } },
-    { "op": "bind", "line": 699, "mutable": false, "name": "d", "type": "datetime.Date", "value": { "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "day" }] } },
-    { "op": "bind", "line": 700, "mutable": false, "name": "t", "type": "datetime.Time", "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "local", "name": "hour" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "minute" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "second" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "nanos" }] } },
+    { "op": "eval", "line": 701, "value": { "kind": "call", "type": "Nothing", "target": "#datetime_checkFields", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "day" }, { "kind": "local", "name": "hour" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "minute" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "second" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "nanos" }] } },
+    { "op": "bind", "line": 702, "mutable": false, "name": "d", "type": "datetime.Date", "value": { "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "day" }] } },
+    { "op": "bind", "line": 703, "mutable": false, "name": "t", "type": "datetime.Time", "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "local", "name": "hour" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "minute" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "second" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "nanos" }] } },
     {
       "op": "if",
-      "line": 701,
+      "line": 704,
       "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "f" }, "member": "hasOff" },
       "then": [
-      { "op": "return", "line": 702, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "local", "name": "d" }, { "kind": "local", "name": "t" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_fixedOffset1", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "offset" }] }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "offset" }] } }
+      { "op": "return", "line": 705, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "local", "name": "d" }, { "kind": "local", "name": "t" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_fixedOffset1", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "offset" }] }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "offset" }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 704, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civil", "args": [{ "kind": "local", "name": "d" }, { "kind": "local", "name": "t" }, { "kind": "local", "name": "zone" }] } }
+    { "op": "return", "line": 707, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civil", "args": [{ "kind": "local", "name": "d" }, { "kind": "local", "name": "t" }, { "kind": "local", "name": "zone" }] } }
     ]
   },
   {
     "name": "#datetime_expect",
-    "line": 709,
+    "line": 712,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "value", "line": 709, "type": "String", "default": null },
-    { "name": "pos", "line": 709, "type": "Integer", "default": null },
-    { "name": "ch", "line": 709, "type": "String", "default": null }
+    { "name": "value", "line": 712, "type": "String", "default": null },
+    { "name": "pos", "line": 712, "type": "Integer", "default": null },
+    { "name": "ch", "line": 712, "type": "String", "default": null }
     ],
     "returns": "Integer",
     "body": [
     {
       "op": "if",
-      "line": 710,
+      "line": 713,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "value" }] } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] }, "right": { "kind": "local", "name": "ch" } } },
       "then": [
-      { "op": "fail", "line": 711, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: expected separator" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "711" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 714, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: expected separator" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "714" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 713, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+    { "op": "return", "line": 716, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
     ]
   },
   {
     "name": "#datetime_isoZone",
-    "line": 719,
+    "line": 722,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "offset", "line": 719, "type": "Integer", "default": null }
+    { "name": "offset", "line": 722, "type": "Integer", "default": null }
     ],
     "returns": "String",
     "body": [
     {
       "op": "if",
-      "line": 720,
+      "line": 723,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "offset" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "return", "line": 721, "value": { "kind": "const", "type": "String", "value": "Z" } }
+      { "op": "return", "line": 724, "value": { "kind": "const", "type": "String", "value": "Z" } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 723, "value": { "kind": "call", "type": "String", "target": "#datetime_offsetLabel", "args": [{ "kind": "local", "name": "offset" }] } }
+    { "op": "return", "line": 726, "value": { "kind": "call", "type": "String", "target": "#datetime_offsetLabel", "args": [{ "kind": "local", "name": "offset" }] } }
     ]
   },
   {
     "name": "#datetime_now",
-    "line": 726,
+    "line": 729,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "bind", "line": 727, "mutable": false, "name": "ns", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "datetime.nowNanos", "args": [] } },
-    { "op": "return", "line": 728, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }] } }
+    { "op": "bind", "line": 730, "mutable": false, "name": "ns", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "datetime.nowNanos", "args": [] } },
+    { "op": "return", "line": 731, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }] } }
     ]
   },
   {
     "name": "#datetime_monotonic",
-    "line": 731,
+    "line": 734,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "bind", "line": 732, "mutable": false, "name": "ns", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "datetime.monotonicNanos", "args": [] } },
-    { "op": "return", "line": 733, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }] } }
+    { "op": "bind", "line": 735, "mutable": false, "name": "ns", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "datetime.monotonicNanos", "args": [] } },
+    { "op": "return", "line": 736, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "ns" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }] } }
     ]
   },
   {
     "name": "#datetime_instant1",
-    "line": 736,
+    "line": 739,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "seconds", "line": 736, "type": "Integer", "default": null }
+    { "name": "seconds", "line": 739, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 737, "value": { "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+    { "op": "return", "line": 740, "value": { "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
     ]
   },
   {
     "name": "#datetime_instant2",
-    "line": 740,
+    "line": 743,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "seconds", "line": 740, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 740, "type": "Integer", "default": null }
+    { "name": "seconds", "line": 743, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 743, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 741, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 744, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_instant3",
-    "line": 744,
+    "line": 747,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "mins", "line": 744, "type": "Integer", "default": null },
-    { "name": "seconds", "line": 744, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 744, "type": "Integer", "default": null }
+    { "name": "mins", "line": 747, "type": "Integer", "default": null },
+    { "name": "seconds", "line": 747, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 747, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 745, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 748, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_instant4",
-    "line": 748,
+    "line": 751,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "hours", "line": 748, "type": "Integer", "default": null },
-    { "name": "mins", "line": 748, "type": "Integer", "default": null },
-    { "name": "seconds", "line": 748, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 748, "type": "Integer", "default": null }
+    { "name": "hours", "line": 751, "type": "Integer", "default": null },
+    { "name": "mins", "line": 751, "type": "Integer", "default": null },
+    { "name": "seconds", "line": 751, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 751, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 749, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 752, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_instant5",
-    "line": 752,
+    "line": 755,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "days", "line": 752, "type": "Integer", "default": null },
-    { "name": "hours", "line": 752, "type": "Integer", "default": null },
-    { "name": "mins", "line": 752, "type": "Integer", "default": null },
-    { "name": "seconds", "line": 752, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 752, "type": "Integer", "default": null }
+    { "name": "days", "line": 755, "type": "Integer", "default": null },
+    { "name": "hours", "line": 755, "type": "Integer", "default": null },
+    { "name": "mins", "line": 755, "type": "Integer", "default": null },
+    { "name": "seconds", "line": 755, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 755, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 753, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 756, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_date",
-    "line": 756,
+    "line": 759,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "year", "line": 756, "type": "Integer", "default": null },
-    { "name": "month", "line": 756, "type": "Integer", "default": null },
-    { "name": "day", "line": 756, "type": "Integer", "default": null }
+    { "name": "year", "line": 759, "type": "Integer", "default": null },
+    { "name": "month", "line": 759, "type": "Integer", "default": null },
+    { "name": "day", "line": 759, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Date",
     "body": [
     {
       "op": "if",
-      "line": 757,
+      "line": 760,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "12" } } },
       "then": [
-      { "op": "fail", "line": 758, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: month out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "758" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 761, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: month out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "761" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 760,
+      "line": 763,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "day" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "day" }, "right": { "kind": "call", "type": "Integer", "target": "#datetime_daysInMonth", "args": [{ "kind": "local", "name": "year" }, { "kind": "local", "name": "month" }] } } },
       "then": [
-      { "op": "fail", "line": 761, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: day out of range for month" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "761" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 764, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: day out of range for month" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "764" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 763, "value": { "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "local", "name": "year" }, { "kind": "local", "name": "month" }, { "kind": "local", "name": "day" }] } }
+    { "op": "return", "line": 766, "value": { "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "local", "name": "year" }, { "kind": "local", "name": "month" }, { "kind": "local", "name": "day" }] } }
     ]
   },
   {
     "name": "#datetime_time",
-    "line": 766,
+    "line": 769,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "hour", "line": 766, "type": "Integer", "default": null },
-    { "name": "minute", "line": 766, "type": "Integer", "default": null },
-    { "name": "second", "line": 766, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 766, "type": "Integer", "default": null }
+    { "name": "hour", "line": 769, "type": "Integer", "default": null },
+    { "name": "minute", "line": 769, "type": "Integer", "default": null },
+    { "name": "second", "line": 769, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 769, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Time",
     "body": [
     {
       "op": "if",
-      "line": 767,
+      "line": 770,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "23" } } },
       "then": [
-      { "op": "fail", "line": 768, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: hour out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "768" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
-      ],
-      "else": [
-      ]
-    },
-    {
-      "op": "if",
-      "line": 770,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "59" } } },
-      "then": [
-      { "op": "fail", "line": 771, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: minute out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "771" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 771, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: hour out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "771" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
@@ -2070,9 +2070,9 @@
     {
       "op": "if",
       "line": 773,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "second" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "second" }, "right": { "kind": "const", "type": "Integer", "value": "59" } } },
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "59" } } },
       "then": [
-      { "op": "fail", "line": 774, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: second out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "774" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 774, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: minute out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "774" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
@@ -2080,592 +2080,572 @@
     {
       "op": "if",
       "line": 776,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "999999999" } } },
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "second" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "second" }, "right": { "kind": "const", "type": "Integer", "value": "59" } } },
       "then": [
-      { "op": "fail", "line": 777, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: nanos out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "777" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 777, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: second out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "777" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 779, "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "local", "name": "hour" }, { "kind": "local", "name": "minute" }, { "kind": "local", "name": "second" }, { "kind": "local", "name": "nanos" }] } }
+    {
+      "op": "if",
+      "line": 779,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "999999999" } } },
+      "then": [
+      { "op": "fail", "line": 780, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: nanos out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "780" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 782, "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "local", "name": "hour" }, { "kind": "local", "name": "minute" }, { "kind": "local", "name": "second" }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_duration1",
-    "line": 782,
+    "line": 785,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "seconds", "line": 782, "type": "Integer", "default": null }
+    { "name": "seconds", "line": 785, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 783, "value": { "kind": "constructor", "type": "datetime.Duration", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+    { "op": "return", "line": 786, "value": { "kind": "constructor", "type": "datetime.Duration", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
     ]
   },
   {
     "name": "#datetime_duration2",
-    "line": 786,
+    "line": 789,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "seconds", "line": 786, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 786, "type": "Integer", "default": null }
+    { "name": "seconds", "line": 789, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 789, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 787, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 790, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "local", "name": "seconds" }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_duration3",
-    "line": 790,
+    "line": 793,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "mins", "line": 790, "type": "Integer", "default": null },
-    { "name": "seconds", "line": 790, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 790, "type": "Integer", "default": null }
+    { "name": "mins", "line": 793, "type": "Integer", "default": null },
+    { "name": "seconds", "line": 793, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 793, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 791, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 794, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_duration4",
-    "line": 794,
+    "line": 797,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "hours", "line": 794, "type": "Integer", "default": null },
-    { "name": "mins", "line": 794, "type": "Integer", "default": null },
-    { "name": "seconds", "line": 794, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 794, "type": "Integer", "default": null }
+    { "name": "hours", "line": 797, "type": "Integer", "default": null },
+    { "name": "mins", "line": 797, "type": "Integer", "default": null },
+    { "name": "seconds", "line": 797, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 797, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 795, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 798, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_duration5",
-    "line": 798,
+    "line": 801,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "days", "line": 798, "type": "Integer", "default": null },
-    { "name": "hours", "line": 798, "type": "Integer", "default": null },
-    { "name": "mins", "line": 798, "type": "Integer", "default": null },
-    { "name": "seconds", "line": 798, "type": "Integer", "default": null },
-    { "name": "nanos", "line": 798, "type": "Integer", "default": null }
+    { "name": "days", "line": 801, "type": "Integer", "default": null },
+    { "name": "hours", "line": 801, "type": "Integer", "default": null },
+    { "name": "mins", "line": 801, "type": "Integer", "default": null },
+    { "name": "seconds", "line": 801, "type": "Integer", "default": null },
+    { "name": "nanos", "line": 801, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 799, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
+    { "op": "return", "line": 802, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "local", "name": "seconds" } }, { "kind": "local", "name": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_utc",
-    "line": 802,
+    "line": 805,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "datetime.Zone",
     "body": [
-    { "op": "return", "line": 803, "value": { "kind": "constructor", "type": "datetime.Zone", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "String", "value": "UTC" }] } }
+    { "op": "return", "line": 806, "value": { "kind": "constructor", "type": "datetime.Zone", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "String", "value": "UTC" }] } }
     ]
   },
   {
     "name": "#datetime_local",
-    "line": 806,
+    "line": 809,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "datetime.Zone",
     "body": [
-    { "op": "return", "line": 807, "value": { "kind": "constructor", "type": "datetime.Zone", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "String", "value": "Local" }] } }
+    { "op": "return", "line": 810, "value": { "kind": "constructor", "type": "datetime.Zone", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "2" }, { "kind": "const", "type": "String", "value": "Local" }] } }
     ]
   },
   {
     "name": "#datetime_fixedOffset1",
-    "line": 810,
+    "line": 813,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "offsetSeconds", "line": 810, "type": "Integer", "default": null }
+    { "name": "offsetSeconds", "line": 813, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Zone",
     "body": [
     {
       "op": "if",
-      "line": 811,
+      "line": 814,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "offsetSeconds" }, "right": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "86400" } } }, "right": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "offsetSeconds" }, "right": { "kind": "const", "type": "Integer", "value": "86400" } } },
       "then": [
-      { "op": "fail", "line": 812, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: fixed offset magnitude must be under 24h" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "812" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 815, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: fixed offset magnitude must be under 24h" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "815" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 814, "value": { "kind": "constructor", "type": "datetime.Zone", "args": [{ "kind": "local", "name": "offsetSeconds" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "call", "type": "String", "target": "#datetime_offsetLabel", "args": [{ "kind": "local", "name": "offsetSeconds" }] }] } }
+    { "op": "return", "line": 817, "value": { "kind": "constructor", "type": "datetime.Zone", "args": [{ "kind": "local", "name": "offsetSeconds" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "call", "type": "String", "target": "#datetime_offsetLabel", "args": [{ "kind": "local", "name": "offsetSeconds" }] }] } }
     ]
   },
   {
     "name": "#datetime_fixedOffset2",
-    "line": 817,
+    "line": 820,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "hours", "line": 817, "type": "Integer", "default": null },
-    { "name": "mins", "line": 817, "type": "Integer", "default": null }
+    { "name": "hours", "line": 820, "type": "Integer", "default": null },
+    { "name": "mins", "line": 820, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Zone",
     "body": [
     {
       "op": "if",
-      "line": 818,
+      "line": 821,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "59" } } },
       "then": [
-      { "op": "fail", "line": 819, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: fixed offset minutes out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "819" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 822, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: fixed offset minutes out of range" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "822" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 821, "mutable": true, "name": "absHours", "type": "Integer", "value": { "kind": "local", "name": "hours" } },
-    { "op": "bind", "line": 822, "mutable": true, "name": "negative", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 824, "mutable": true, "name": "absHours", "type": "Integer", "value": { "kind": "local", "name": "hours" } },
+    { "op": "bind", "line": 825, "mutable": true, "name": "negative", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
     {
       "op": "if",
-      "line": 823,
+      "line": 826,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "hours" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "assign", "line": 824, "name": "absHours", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "local", "name": "hours" } } },
-      { "op": "assign", "line": 825, "name": "negative", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+      { "op": "assign", "line": 827, "name": "absHours", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "local", "name": "hours" } } },
+      { "op": "assign", "line": 828, "name": "negative", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 827, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "absHours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } } },
+    { "op": "bind", "line": 830, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "absHours" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "mins" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } } },
     {
       "op": "if",
-      "line": 828,
+      "line": 831,
       "condition": { "kind": "local", "name": "negative" },
       "then": [
-      { "op": "assign", "line": 829, "name": "total", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "local", "name": "total" } } }
+      { "op": "assign", "line": 832, "name": "total", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "local", "name": "total" } } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 831, "value": { "kind": "call", "type": "datetime.Zone", "target": "#datetime_fixedOffset1", "args": [{ "kind": "local", "name": "total" }] } }
+    { "op": "return", "line": 834, "value": { "kind": "call", "type": "datetime.Zone", "target": "#datetime_fixedOffset1", "args": [{ "kind": "local", "name": "total" }] } }
     ]
   },
   {
     "name": "#datetime_offsetAt",
-    "line": 834,
+    "line": 837,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "z", "line": 834, "type": "datetime.Zone", "default": null },
-    { "name": "at", "line": 834, "type": "datetime.Instant", "default": null }
+    { "name": "z", "line": 837, "type": "datetime.Zone", "default": null },
+    { "name": "at", "line": 837, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Integer",
     "body": [
     {
       "op": "if",
-      "line": 835,
+      "line": 838,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "z" }, "member": "kind" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
       "then": [
-      { "op": "return", "line": 836, "value": { "kind": "call", "type": "Integer", "target": "datetime.localOffset", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }] } }
+      { "op": "return", "line": 839, "value": { "kind": "call", "type": "Integer", "target": "datetime.localOffset", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 838, "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "z" }, "member": "offsetSeconds" } }
+    { "op": "return", "line": 841, "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "z" }, "member": "offsetSeconds" } }
     ]
   },
   {
     "name": "#datetime_inZone",
-    "line": 841,
+    "line": 844,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 841, "type": "datetime.Instant", "default": null },
-    { "name": "z", "line": 841, "type": "datetime.Zone", "default": null }
+    { "name": "at", "line": 844, "type": "datetime.Instant", "default": null },
+    { "name": "z", "line": 844, "type": "datetime.Zone", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "bind", "line": 842, "mutable": false, "name": "off", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_offsetAt", "args": [{ "kind": "local", "name": "z" }, { "kind": "local", "name": "at" }] } },
-    { "op": "bind", "line": 843, "mutable": false, "name": "localSeconds", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "local", "name": "off" } } },
-    { "op": "bind", "line": 844, "mutable": false, "name": "days", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorDiv", "args": [{ "kind": "local", "name": "localSeconds" }, { "kind": "const", "type": "Integer", "value": "86400" }] } },
-    { "op": "bind", "line": 845, "mutable": false, "name": "secOfDay", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorMod", "args": [{ "kind": "local", "name": "localSeconds" }, { "kind": "const", "type": "Integer", "value": "86400" }] } },
-    { "op": "bind", "line": 846, "mutable": false, "name": "date", "type": "datetime.Date", "value": { "kind": "call", "type": "datetime.Date", "target": "#datetime_civilFromDays", "args": [{ "kind": "local", "name": "days" }] } },
-    { "op": "bind", "line": 847, "mutable": false, "name": "time", "type": "datetime.Time", "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "secOfDay" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "secOfDay" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "secOfDay" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }] } },
-    { "op": "return", "line": 848, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "local", "name": "date" }, { "kind": "local", "name": "time" }, { "kind": "local", "name": "z" }, { "kind": "local", "name": "off" }] } }
+    { "op": "bind", "line": 845, "mutable": false, "name": "off", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_offsetAt", "args": [{ "kind": "local", "name": "z" }, { "kind": "local", "name": "at" }] } },
+    { "op": "bind", "line": 846, "mutable": false, "name": "localSeconds", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "local", "name": "off" } } },
+    { "op": "bind", "line": 847, "mutable": false, "name": "days", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorDiv", "args": [{ "kind": "local", "name": "localSeconds" }, { "kind": "const", "type": "Integer", "value": "86400" }] } },
+    { "op": "bind", "line": 848, "mutable": false, "name": "secOfDay", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorMod", "args": [{ "kind": "local", "name": "localSeconds" }, { "kind": "const", "type": "Integer", "value": "86400" }] } },
+    { "op": "bind", "line": 849, "mutable": false, "name": "date", "type": "datetime.Date", "value": { "kind": "call", "type": "datetime.Date", "target": "#datetime_civilFromDays", "args": [{ "kind": "local", "name": "days" }] } },
+    { "op": "bind", "line": 850, "mutable": false, "name": "time", "type": "datetime.Time", "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "secOfDay" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "secOfDay" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "secOfDay" }, "right": { "kind": "const", "type": "Integer", "value": "60" } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }] } },
+    { "op": "return", "line": 851, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "local", "name": "date" }, { "kind": "local", "name": "time" }, { "kind": "local", "name": "z" }, { "kind": "local", "name": "off" }] } }
     ]
   },
   {
     "name": "#datetime_toUtc",
-    "line": 851,
+    "line": 854,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 851, "type": "datetime.Instant", "default": null }
+    { "name": "at", "line": 854, "type": "datetime.Instant", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "return", "line": 852, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "local", "name": "at" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_utc", "args": [] }] } }
+    { "op": "return", "line": 855, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "local", "name": "at" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_utc", "args": [] }] } }
     ]
   },
   {
     "name": "#datetime_toLocal",
-    "line": 855,
+    "line": 858,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 855, "type": "datetime.Instant", "default": null }
+    { "name": "at", "line": 858, "type": "datetime.Instant", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "return", "line": 856, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "local", "name": "at" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_local", "args": [] }] } }
+    { "op": "return", "line": 859, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "local", "name": "at" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_local", "args": [] }] } }
     ]
   },
   {
     "name": "#datetime_resolve",
-    "line": 859,
+    "line": 862,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 859, "type": "datetime.DateTime", "default": null }
+    { "name": "dt", "line": 862, "type": "datetime.DateTime", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "bind", "line": 860, "mutable": false, "name": "localSeconds", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "second" } } },
-    { "op": "return", "line": 861, "value": { "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "localSeconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "nanos" }] } }
+    { "op": "bind", "line": 863, "mutable": false, "name": "localSeconds", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "second" } } },
+    { "op": "return", "line": 864, "value": { "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "localSeconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "nanos" }] } }
     ]
   },
   {
     "name": "#datetime_civil",
-    "line": 864,
+    "line": 867,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "d", "line": 864, "type": "datetime.Date", "default": null },
-    { "name": "t", "line": 864, "type": "datetime.Time", "default": null },
-    { "name": "z", "line": 864, "type": "datetime.Zone", "default": null }
+    { "name": "d", "line": 867, "type": "datetime.Date", "default": null },
+    { "name": "t", "line": 867, "type": "datetime.Time", "default": null },
+    { "name": "z", "line": 867, "type": "datetime.Zone", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "bind", "line": 865, "mutable": false, "name": "localSeconds", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "day" }] }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "second" } } },
-    { "op": "bind", "line": 866, "mutable": false, "name": "epochSeconds", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_resolveLocal", "args": [{ "kind": "local", "name": "localSeconds" }, { "kind": "local", "name": "z" }] } },
-    { "op": "return", "line": 867, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "local", "name": "epochSeconds" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "nanos" }] }, { "kind": "local", "name": "z" }] } }
+    { "op": "bind", "line": 868, "mutable": false, "name": "localSeconds", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "day" }] }, "right": { "kind": "const", "type": "Integer", "value": "86400" } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "hour" }, "right": { "kind": "const", "type": "Integer", "value": "3600" } } }, "right": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "minute" }, "right": { "kind": "const", "type": "Integer", "value": "60" } } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "second" } } },
+    { "op": "bind", "line": 869, "mutable": false, "name": "epochSeconds", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_resolveLocal", "args": [{ "kind": "local", "name": "localSeconds" }, { "kind": "local", "name": "z" }] } },
+    { "op": "return", "line": 870, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "local", "name": "epochSeconds" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "t" }, "member": "nanos" }] }, { "kind": "local", "name": "z" }] } }
     ]
   },
   {
     "name": "#datetime_withZone",
-    "line": 870,
+    "line": 873,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 870, "type": "datetime.DateTime", "default": null },
-    { "name": "z", "line": 870, "type": "datetime.Zone", "default": null }
+    { "name": "dt", "line": 873, "type": "datetime.DateTime", "default": null },
+    { "name": "z", "line": 873, "type": "datetime.Zone", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "return", "line": 871, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "call", "type": "datetime.Instant", "target": "#datetime_resolve", "args": [{ "kind": "local", "name": "dt" }] }, { "kind": "local", "name": "z" }] } }
+    { "op": "return", "line": 874, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_inZone", "args": [{ "kind": "call", "type": "datetime.Instant", "target": "#datetime_resolve", "args": [{ "kind": "local", "name": "dt" }] }, { "kind": "local", "name": "z" }] } }
     ]
   },
   {
     "name": "#datetime_add",
-    "line": 874,
+    "line": 877,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 874, "type": "datetime.Instant", "default": null },
-    { "name": "by", "line": 874, "type": "datetime.Duration", "default": null }
+    { "name": "at", "line": 877, "type": "datetime.Instant", "default": null },
+    { "name": "by", "line": 877, "type": "datetime.Duration", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 875, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "nanos" } }] } }
+    { "op": "return", "line": 878, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "nanos" } }] } }
     ]
   },
   {
     "name": "#datetime_subtract",
-    "line": 878,
+    "line": 881,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 878, "type": "datetime.Instant", "default": null },
-    { "name": "by", "line": 878, "type": "datetime.Duration", "default": null }
+    { "name": "at", "line": 881, "type": "datetime.Instant", "default": null },
+    { "name": "by", "line": 881, "type": "datetime.Duration", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "return", "line": 879, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "nanos" } }] } }
+    { "op": "return", "line": 882, "value": { "kind": "call", "type": "datetime.Instant", "target": "#datetime_normInstant", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "by" }, "member": "nanos" } }] } }
     ]
   },
   {
     "name": "#datetime_between",
-    "line": 882,
+    "line": 885,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "start", "line": 882, "type": "datetime.Instant", "default": null },
-    { "name": "endTime", "line": 882, "type": "datetime.Instant", "default": null }
+    { "name": "start", "line": 885, "type": "datetime.Instant", "default": null },
+    { "name": "endTime", "line": 885, "type": "datetime.Instant", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 883, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "endTime" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "start" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "endTime" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "start" }, "member": "nanos" } }] } }
+    { "op": "return", "line": 886, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "endTime" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "start" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "endTime" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "start" }, "member": "nanos" } }] } }
     ]
   },
   {
     "name": "#datetime_addDays",
-    "line": 886,
+    "line": 889,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 886, "type": "datetime.DateTime", "default": null },
-    { "name": "days", "line": 886, "type": "Integer", "default": null }
+    { "name": "dt", "line": 889, "type": "datetime.DateTime", "default": null },
+    { "name": "days", "line": 889, "type": "Integer", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "bind", "line": 887, "mutable": false, "name": "newDays", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] }, "right": { "kind": "local", "name": "days" } } },
+    { "op": "bind", "line": 890, "mutable": false, "name": "newDays", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] }, "right": { "kind": "local", "name": "days" } } },
     {
       "op": "if",
-      "line": 895,
+      "line": 898,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, "member": "kind" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
       "then": [
-      { "op": "return", "line": 896, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "call", "type": "datetime.Date", "target": "#datetime_civilFromDays", "args": [{ "kind": "local", "name": "newDays" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
+      { "op": "return", "line": 899, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "call", "type": "datetime.Date", "target": "#datetime_civilFromDays", "args": [{ "kind": "local", "name": "newDays" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 898, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civilKeepOffset", "args": [{ "kind": "call", "type": "datetime.Date", "target": "#datetime_civilFromDays", "args": [{ "kind": "local", "name": "newDays" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
+    { "op": "return", "line": 901, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civilKeepOffset", "args": [{ "kind": "call", "type": "datetime.Date", "target": "#datetime_civilFromDays", "args": [{ "kind": "local", "name": "newDays" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
     ]
   },
   {
     "name": "#datetime_addMonths",
-    "line": 901,
+    "line": 904,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 901, "type": "datetime.DateTime", "default": null },
-    { "name": "months", "line": 901, "type": "Integer", "default": null }
+    { "name": "dt", "line": 904, "type": "datetime.DateTime", "default": null },
+    { "name": "months", "line": 904, "type": "Integer", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "bind", "line": 902, "mutable": false, "name": "total", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, "right": { "kind": "const", "type": "Integer", "value": "12" } }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }, "right": { "kind": "local", "name": "months" } } },
-    { "op": "bind", "line": 903, "mutable": false, "name": "y", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorDiv", "args": [{ "kind": "local", "name": "total" }, { "kind": "const", "type": "Integer", "value": "12" }] } },
-    { "op": "bind", "line": 904, "mutable": false, "name": "m", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "call", "type": "Integer", "target": "#datetime_floorMod", "args": [{ "kind": "local", "name": "total" }, { "kind": "const", "type": "Integer", "value": "12" }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
-    { "op": "bind", "line": 905, "mutable": true, "name": "day", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" } },
-    { "op": "bind", "line": 906, "mutable": false, "name": "dim", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysInMonth", "args": [{ "kind": "local", "name": "y" }, { "kind": "local", "name": "m" }] } },
+    { "op": "bind", "line": 905, "mutable": false, "name": "total", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, "right": { "kind": "const", "type": "Integer", "value": "12" } }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }, "right": { "kind": "local", "name": "months" } } },
+    { "op": "bind", "line": 906, "mutable": false, "name": "y", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorDiv", "args": [{ "kind": "local", "name": "total" }, { "kind": "const", "type": "Integer", "value": "12" }] } },
+    { "op": "bind", "line": 907, "mutable": false, "name": "m", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "call", "type": "Integer", "target": "#datetime_floorMod", "args": [{ "kind": "local", "name": "total" }, { "kind": "const", "type": "Integer", "value": "12" }] }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 908, "mutable": true, "name": "day", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" } },
+    { "op": "bind", "line": 909, "mutable": false, "name": "dim", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysInMonth", "args": [{ "kind": "local", "name": "y" }, { "kind": "local", "name": "m" }] } },
     {
       "op": "if",
-      "line": 907,
+      "line": 910,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "day" }, "right": { "kind": "local", "name": "dim" } },
       "then": [
-      { "op": "assign", "line": 908, "name": "day", "value": { "kind": "local", "name": "dim" } }
+      { "op": "assign", "line": 911, "name": "day", "value": { "kind": "local", "name": "dim" } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 913,
+      "line": 916,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, "member": "kind" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
       "then": [
-      { "op": "return", "line": 914, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "local", "name": "y" }, { "kind": "local", "name": "m" }, { "kind": "local", "name": "day" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
+      { "op": "return", "line": 917, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "local", "name": "y" }, { "kind": "local", "name": "m" }, { "kind": "local", "name": "day" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 916, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civilKeepOffset", "args": [{ "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "local", "name": "y" }, { "kind": "local", "name": "m" }, { "kind": "local", "name": "day" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
+    { "op": "return", "line": 919, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civilKeepOffset", "args": [{ "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "local", "name": "y" }, { "kind": "local", "name": "m" }, { "kind": "local", "name": "day" }] }, { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } }
     ]
   },
   {
     "name": "#datetime_compare",
-    "line": 919,
+    "line": 922,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 919, "type": "datetime.Instant", "default": null },
-    { "name": "b", "line": 919, "type": "datetime.Instant", "default": null }
+    { "name": "a", "line": 922, "type": "datetime.Instant", "default": null },
+    { "name": "b", "line": 922, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Integer",
     "body": [
     {
       "op": "if",
-      "line": 920,
+      "line": 923,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "seconds" } },
       "then": [
-      { "op": "return", "line": 920, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+      { "op": "return", "line": 923, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 921,
+      "line": 924,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "seconds" } },
       "then": [
-      { "op": "return", "line": 921, "value": { "kind": "const", "type": "Integer", "value": "1" } }
+      { "op": "return", "line": 924, "value": { "kind": "const", "type": "Integer", "value": "1" } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 922,
+      "line": 925,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "nanos" } },
       "then": [
-      { "op": "return", "line": 922, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
+      { "op": "return", "line": 925, "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "const", "type": "Integer", "value": "1" } } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 923,
+      "line": 926,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "nanos" } },
       "then": [
-      { "op": "return", "line": 923, "value": { "kind": "const", "type": "Integer", "value": "1" } }
+      { "op": "return", "line": 926, "value": { "kind": "const", "type": "Integer", "value": "1" } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 924, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    { "op": "return", "line": 927, "value": { "kind": "const", "type": "Integer", "value": "0" } }
     ]
   },
   {
     "name": "#datetime_isBefore",
-    "line": 927,
+    "line": 930,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 927, "type": "datetime.Instant", "default": null },
-    { "name": "b", "line": 927, "type": "datetime.Instant", "default": null }
+    { "name": "a", "line": 930, "type": "datetime.Instant", "default": null },
+    { "name": "b", "line": 930, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "return", "line": 928, "value": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "call", "type": "Integer", "target": "#datetime_compare", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
+    { "op": "return", "line": 931, "value": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "call", "type": "Integer", "target": "#datetime_compare", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
     ]
   },
   {
     "name": "#datetime_isAfter",
-    "line": 931,
+    "line": 934,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 931, "type": "datetime.Instant", "default": null },
-    { "name": "b", "line": 931, "type": "datetime.Instant", "default": null }
+    { "name": "a", "line": 934, "type": "datetime.Instant", "default": null },
+    { "name": "b", "line": 934, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "return", "line": 932, "value": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "call", "type": "Integer", "target": "#datetime_compare", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
+    { "op": "return", "line": 935, "value": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "call", "type": "Integer", "target": "#datetime_compare", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
     ]
   },
   {
     "name": "#datetime_equals",
-    "line": 935,
+    "line": 938,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 935, "type": "datetime.Instant", "default": null },
-    { "name": "b", "line": 935, "type": "datetime.Instant", "default": null }
+    { "name": "a", "line": 938, "type": "datetime.Instant", "default": null },
+    { "name": "b", "line": 938, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "return", "line": 936, "value": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "#datetime_compare", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
+    { "op": "return", "line": 939, "value": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "#datetime_compare", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "b" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }
     ]
   },
   {
     "name": "#datetime_negate",
-    "line": 939,
+    "line": 942,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "d", "line": 939, "type": "datetime.Duration", "default": null }
+    { "name": "d", "line": 942, "type": "datetime.Duration", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 940, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "seconds" } }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "nanos" } }] } }
+    { "op": "return", "line": 943, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "seconds" } }, { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "nanos" } }] } }
     ]
   },
   {
     "name": "#datetime_plus",
-    "line": 943,
+    "line": 946,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 943, "type": "datetime.Duration", "default": null },
-    { "name": "b", "line": 943, "type": "datetime.Duration", "default": null }
+    { "name": "a", "line": 946, "type": "datetime.Duration", "default": null },
+    { "name": "b", "line": 946, "type": "datetime.Duration", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 944, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "nanos" } }] } }
+    { "op": "return", "line": 947, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "nanos" } }] } }
     ]
   },
   {
     "name": "#datetime_minus",
-    "line": 947,
+    "line": 950,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 947, "type": "datetime.Duration", "default": null },
-    { "name": "b", "line": 947, "type": "datetime.Duration", "default": null }
+    { "name": "a", "line": 950, "type": "datetime.Duration", "default": null },
+    { "name": "b", "line": 950, "type": "datetime.Duration", "default": null }
     ],
     "returns": "datetime.Duration",
     "body": [
-    { "op": "return", "line": 948, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "nanos" } }] } }
+    { "op": "return", "line": 951, "value": { "kind": "call", "type": "datetime.Duration", "target": "#datetime_normDuration", "args": [{ "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "seconds" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "seconds" } }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "a" }, "member": "nanos" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "nanos" } }] } }
     ]
   },
   {
     "name": "#datetime_weekday",
-    "line": 951,
+    "line": 954,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 951, "type": "datetime.DateTime", "default": null }
+    { "name": "dt", "line": 954, "type": "datetime.DateTime", "default": null }
     ],
     "returns": "datetime.Weekday",
     "body": [
-    { "op": "bind", "line": 952, "mutable": false, "name": "days", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] } },
-    { "op": "bind", "line": 953, "mutable": false, "name": "idx", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorMod", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "3" } }, { "kind": "const", "type": "Integer", "value": "7" }] } },
-    {
-      "op": "if",
-      "line": 954,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
-      "then": [
-      { "op": "return", "line": 954, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Monday" } }
-      ],
-      "else": [
-      ]
-    },
-    {
-      "op": "if",
-      "line": 955,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "1" } },
-      "then": [
-      { "op": "return", "line": 955, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Tuesday" } }
-      ],
-      "else": [
-      ]
-    },
-    {
-      "op": "if",
-      "line": 956,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
-      "then": [
-      { "op": "return", "line": 956, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Wednesday" } }
-      ],
-      "else": [
-      ]
-    },
+    { "op": "bind", "line": 955, "mutable": false, "name": "days", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] } },
+    { "op": "bind", "line": 956, "mutable": false, "name": "idx", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_floorMod", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "3" } }, { "kind": "const", "type": "Integer", "value": "7" }] } },
     {
       "op": "if",
       "line": 957,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "3" } },
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "return", "line": 957, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Thursday" } }
+      { "op": "return", "line": 957, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Monday" } }
       ],
       "else": [
       ]
@@ -2673,9 +2653,9 @@
     {
       "op": "if",
       "line": 958,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "1" } },
       "then": [
-      { "op": "return", "line": 958, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Friday" } }
+      { "op": "return", "line": 958, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Tuesday" } }
       ],
       "else": [
       ]
@@ -2683,458 +2663,488 @@
     {
       "op": "if",
       "line": 959,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "5" } },
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
       "then": [
-      { "op": "return", "line": 959, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Saturday" } }
+      { "op": "return", "line": 959, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Wednesday" } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 960, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Sunday" } }
+    {
+      "op": "if",
+      "line": 960,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "3" } },
+      "then": [
+      { "op": "return", "line": 960, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Thursday" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 961,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "4" } },
+      "then": [
+      { "op": "return", "line": 961, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Friday" } }
+      ],
+      "else": [
+      ]
+    },
+    {
+      "op": "if",
+      "line": 962,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "idx" }, "right": { "kind": "const", "type": "Integer", "value": "5" } },
+      "then": [
+      { "op": "return", "line": 962, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Saturday" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "return", "line": 963, "value": { "kind": "memberAccess", "type": "datetime.Weekday", "target": { "kind": "local", "name": "datetime.Weekday" }, "member": "Sunday" } }
     ]
   },
   {
     "name": "#datetime_dayOfYear",
-    "line": 963,
+    "line": 966,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 963, "type": "datetime.DateTime", "default": null }
+    { "name": "dt", "line": 966, "type": "datetime.DateTime", "default": null }
     ],
     "returns": "Integer",
     "body": [
-    { "op": "bind", "line": 964, "mutable": false, "name": "here", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] } },
-    { "op": "bind", "line": 965, "mutable": false, "name": "start", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
-    { "op": "return", "line": 966, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "here" }, "right": { "kind": "local", "name": "start" } }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+    { "op": "bind", "line": 967, "mutable": false, "name": "here", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] } },
+    { "op": "bind", "line": 968, "mutable": false, "name": "start", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#datetime_daysFromCivil", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
+    { "op": "return", "line": 969, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "here" }, "right": { "kind": "local", "name": "start" } }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
     ]
   },
   {
     "name": "#datetime_isLeapYear",
-    "line": 969,
+    "line": 972,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "year", "line": 969, "type": "Integer", "default": null }
+    { "name": "year", "line": 972, "type": "Integer", "default": null }
     ],
     "returns": "Boolean",
     "body": [
-    { "op": "return", "line": 970, "value": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "year" }, "right": { "kind": "const", "type": "Integer", "value": "4" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "year" }, "right": { "kind": "const", "type": "Integer", "value": "100" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "year" }, "right": { "kind": "const", "type": "Integer", "value": "400" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } } } }
+    { "op": "return", "line": 973, "value": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "year" }, "right": { "kind": "const", "type": "Integer", "value": "4" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "year" }, "right": { "kind": "const", "type": "Integer", "value": "100" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "year" }, "right": { "kind": "const", "type": "Integer", "value": "400" } }, "right": { "kind": "const", "type": "Integer", "value": "0" } } } }
     ]
   },
   {
     "name": "#datetime_daysInMonth",
-    "line": 973,
+    "line": 976,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "year", "line": 973, "type": "Integer", "default": null },
-    { "name": "month", "line": 973, "type": "Integer", "default": null }
+    { "name": "year", "line": 976, "type": "Integer", "default": null },
+    { "name": "month", "line": 976, "type": "Integer", "default": null }
     ],
     "returns": "Integer",
     "body": [
     {
       "op": "if",
-      "line": 974,
+      "line": 977,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
       "then": [
       {
         "op": "if",
-        "line": 975,
+        "line": 978,
         "condition": { "kind": "call", "type": "Boolean", "target": "#datetime_isLeapYear", "args": [{ "kind": "local", "name": "year" }] },
         "then": [
-        { "op": "return", "line": 976, "value": { "kind": "const", "type": "Integer", "value": "29" } }
+        { "op": "return", "line": 979, "value": { "kind": "const", "type": "Integer", "value": "29" } }
         ],
         "else": [
         ]
       },
-      { "op": "return", "line": 978, "value": { "kind": "const", "type": "Integer", "value": "28" } }
+      { "op": "return", "line": 981, "value": { "kind": "const", "type": "Integer", "value": "28" } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 980,
+      "line": 983,
       "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "4" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "6" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "9" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "month" }, "right": { "kind": "const", "type": "Integer", "value": "11" } } },
       "then": [
-      { "op": "return", "line": 981, "value": { "kind": "const", "type": "Integer", "value": "30" } }
+      { "op": "return", "line": 984, "value": { "kind": "const", "type": "Integer", "value": "30" } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 983, "value": { "kind": "const", "type": "Integer", "value": "31" } }
+    { "op": "return", "line": 986, "value": { "kind": "const", "type": "Integer", "value": "31" } }
     ]
   },
   {
     "name": "#datetime_startOfDay",
-    "line": 986,
+    "line": 989,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 986, "type": "datetime.DateTime", "default": null }
+    { "name": "dt", "line": 989, "type": "datetime.DateTime", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "return", "line": 987, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civil", "args": [{ "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }] } }
+    { "op": "return", "line": 990, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_civil", "args": [{ "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "memberAccess", "type": "datetime.Zone", "target": { "kind": "local", "name": "dt" }, "member": "zone" }] } }
     ]
   },
   {
     "name": "#datetime_toMillis",
-    "line": 990,
+    "line": 993,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 990, "type": "datetime.Instant", "default": null }
+    { "name": "at", "line": 993, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Integer",
     "body": [
-    { "op": "return", "line": 991, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "1000000" } } } }
+    { "op": "return", "line": 994, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "1000000" } } } }
     ]
   },
   {
     "name": "#datetime_toNanos",
-    "line": 994,
+    "line": 997,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "at", "line": 994, "type": "datetime.Instant", "default": null }
+    { "name": "at", "line": 997, "type": "datetime.Instant", "default": null }
     ],
     "returns": "Integer",
     "body": [
-    { "op": "return", "line": 995, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" } } }
+    { "op": "return", "line": 998, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "seconds" }, "right": { "kind": "const", "type": "Integer", "value": "1000000000" } }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "at" }, "member": "nanos" } } }
     ]
   },
   {
     "name": "#datetime_fromMillis",
-    "line": 998,
+    "line": 1001,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "millis", "line": 998, "type": "Integer", "default": null }
+    { "name": "millis", "line": 1001, "type": "Integer", "default": null }
     ],
     "returns": "datetime.Instant",
     "body": [
-    { "op": "bind", "line": 999, "mutable": true, "name": "q", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "millis" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
-    { "op": "bind", "line": 1000, "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "millis" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
+    { "op": "bind", "line": 1002, "mutable": true, "name": "q", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "millis" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
+    { "op": "bind", "line": 1003, "mutable": true, "name": "r", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "millis" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
     {
       "op": "if",
-      "line": 1001,
+      "line": 1004,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "assign", "line": 1002, "name": "r", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
-      { "op": "assign", "line": 1003, "name": "q", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "q" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      { "op": "assign", "line": 1005, "name": "r", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
+      { "op": "assign", "line": 1006, "name": "q", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "q" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 1005, "value": { "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "local", "name": "q" }, { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "1000000" } }] } }
+    { "op": "return", "line": 1008, "value": { "kind": "constructor", "type": "datetime.Instant", "args": [{ "kind": "local", "name": "q" }, { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "r" }, "right": { "kind": "const", "type": "Integer", "value": "1000000" } }] } }
     ]
   },
   {
     "name": "#datetime_format",
-    "line": 1008,
+    "line": 1011,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 1008, "type": "datetime.DateTime", "default": null },
-    { "name": "pattern", "line": 1008, "type": "String", "default": null }
+    { "name": "dt", "line": 1011, "type": "datetime.DateTime", "default": null },
+    { "name": "pattern", "line": 1011, "type": "String", "default": null }
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 1009, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "pattern" }] } },
-    { "op": "bind", "line": 1010, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 1011, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 1012, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "pattern" }] } },
+    { "op": "bind", "line": 1013, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 1014, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
     {
       "op": "while",
-      "line": 1012,
+      "line": 1015,
       "loop": "while",
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
       "body": [
-      { "op": "bind", "line": 1013, "mutable": false, "name": "ch", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "i" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
+      { "op": "bind", "line": 1016, "mutable": false, "name": "ch", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "i" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
       {
         "op": "if",
-        "line": 1014,
+        "line": 1017,
         "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "'" } },
         "then": [
         {
           "op": "if",
-          "line": 1015,
+          "line": 1018,
           "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "Integer", "value": "1" }] }, "right": { "kind": "const", "type": "String", "value": "'" } } },
           "then": [
-          { "op": "assign", "line": 1016, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "'" } } },
-          { "op": "assign", "line": 1017, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }
+          { "op": "assign", "line": 1019, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "'" } } },
+          { "op": "assign", "line": 1020, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }
           ],
           "else": [
-          { "op": "bind", "line": 1019, "mutable": true, "name": "j", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+          { "op": "bind", "line": 1022, "mutable": true, "name": "j", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
           {
             "op": "while",
-            "line": 1020,
+            "line": 1023,
             "loop": "while",
             "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "j" }, { "kind": "const", "type": "Integer", "value": "1" }] }, "right": { "kind": "const", "type": "String", "value": "'" } } },
             "body": [
-            { "op": "assign", "line": 1021, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "j" }, { "kind": "const", "type": "Integer", "value": "1" }] } } },
-            { "op": "assign", "line": 1022, "name": "j", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+            { "op": "assign", "line": 1024, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "local", "name": "j" }, { "kind": "const", "type": "Integer", "value": "1" }] } } },
+            { "op": "assign", "line": 1025, "name": "j", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
             ]
           },
-          { "op": "assign", "line": 1024, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+          { "op": "assign", "line": 1027, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
           ]
         }
         ],
         "else": [
         {
           "op": "if",
-          "line": 1026,
+          "line": 1029,
           "condition": { "kind": "call", "type": "Boolean", "target": "#datetime_isLetter", "args": [{ "kind": "local", "name": "ch" }] },
           "then": [
-          { "op": "bind", "line": 1027, "mutable": true, "name": "runLen", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
+          { "op": "bind", "line": 1030, "mutable": true, "name": "runLen", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "1" } },
           {
             "op": "while",
-            "line": 1028,
+            "line": 1031,
             "loop": "while",
             "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "runLen" } }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "pattern" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "runLen" } }, { "kind": "const", "type": "Integer", "value": "1" }] }, "right": { "kind": "local", "name": "ch" } } },
             "body": [
-            { "op": "assign", "line": 1029, "name": "runLen", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "runLen" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+            { "op": "assign", "line": 1032, "name": "runLen", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "runLen" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
             ]
           },
-          { "op": "assign", "line": 1031, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "#datetime_formatToken", "args": [{ "kind": "local", "name": "dt" }, { "kind": "local", "name": "ch" }, { "kind": "local", "name": "runLen" }] } } },
-          { "op": "assign", "line": 1032, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "runLen" } } }
+          { "op": "assign", "line": 1034, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "#datetime_formatToken", "args": [{ "kind": "local", "name": "dt" }, { "kind": "local", "name": "ch" }, { "kind": "local", "name": "runLen" }] } } },
+          { "op": "assign", "line": 1035, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "runLen" } } }
           ],
           "else": [
-          { "op": "assign", "line": 1034, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "local", "name": "ch" } } },
-          { "op": "assign", "line": 1035, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+          { "op": "assign", "line": 1037, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "local", "name": "ch" } } },
+          { "op": "assign", "line": 1038, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
           ]
         }
         ]
       }
       ]
     },
-    { "op": "return", "line": 1038, "value": { "kind": "local", "name": "out" } }
+    { "op": "return", "line": 1041, "value": { "kind": "local", "name": "out" } }
     ]
   },
   {
     "name": "#datetime_parse2",
-    "line": 1041,
+    "line": 1044,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "value", "line": 1041, "type": "String", "default": null },
-    { "name": "pattern", "line": 1041, "type": "String", "default": null }
+    { "name": "value", "line": 1044, "type": "String", "default": null },
+    { "name": "pattern", "line": 1044, "type": "String", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "return", "line": 1042, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_parse3", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pattern" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_utc", "args": [] }] } }
+    { "op": "return", "line": 1045, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_parse3", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pattern" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_utc", "args": [] }] } }
     ]
   },
   {
     "name": "#datetime_parse3",
-    "line": 1045,
+    "line": 1048,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "value", "line": 1045, "type": "String", "default": null },
-    { "name": "pattern", "line": 1045, "type": "String", "default": null },
-    { "name": "zone", "line": 1045, "type": "datetime.Zone", "default": null }
+    { "name": "value", "line": 1048, "type": "String", "default": null },
+    { "name": "pattern", "line": 1048, "type": "String", "default": null },
+    { "name": "zone", "line": 1048, "type": "datetime.Zone", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "return", "line": 1046, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_buildFromFields", "args": [{ "kind": "call", "type": "#datetime_Fields", "target": "#datetime_parseFields", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pattern" }] }, { "kind": "local", "name": "zone" }] } }
+    { "op": "return", "line": 1049, "value": { "kind": "call", "type": "datetime.DateTime", "target": "#datetime_buildFromFields", "args": [{ "kind": "call", "type": "#datetime_Fields", "target": "#datetime_parseFields", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pattern" }] }, { "kind": "local", "name": "zone" }] } }
     ]
   },
   {
     "name": "#datetime_toIso",
-    "line": 1049,
+    "line": 1052,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 1049, "type": "datetime.DateTime", "default": null }
+    { "name": "dt", "line": 1052, "type": "datetime.DateTime", "default": null }
     ],
     "returns": "String",
     "body": [
-    { "op": "return", "line": 1050, "value": { "kind": "call", "type": "String", "target": "#datetime_toIso2", "args": [{ "kind": "local", "name": "dt" }, { "kind": "const", "type": "Integer", "value": "3" }] } }
+    { "op": "return", "line": 1053, "value": { "kind": "call", "type": "String", "target": "#datetime_toIso2", "args": [{ "kind": "local", "name": "dt" }, { "kind": "const", "type": "Integer", "value": "3" }] } }
     ]
   },
   {
     "name": "#datetime_toIso2",
-    "line": 1053,
+    "line": 1056,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "dt", "line": 1053, "type": "datetime.DateTime", "default": null },
-    { "name": "digits", "line": 1053, "type": "Integer", "default": null }
+    { "name": "dt", "line": 1056, "type": "datetime.DateTime", "default": null },
+    { "name": "digits", "line": 1056, "type": "Integer", "default": null }
     ],
     "returns": "String",
     "body": [
     {
       "op": "if",
-      "line": 1054,
+      "line": 1057,
       "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "6" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "9" } } },
       "then": [
-      { "op": "fail", "line": 1055, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: iso fraction digits must be 0, 3, 6 or 9" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1055" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 1058, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "datetime: iso fraction digits must be 0, 3, 6 or 9" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1058" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 1057, "mutable": false, "name": "stem", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "#datetime_padN", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "const", "type": "Integer", "value": "4" }] }, "right": { "kind": "const", "type": "String", "value": "-" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }] } }, "right": { "kind": "const", "type": "String", "value": "-" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] } }, "right": { "kind": "const", "type": "String", "value": "T" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "hour" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "minute" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "second" }] } } },
+    { "op": "bind", "line": 1060, "mutable": false, "name": "stem", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "#datetime_padN", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "year" }, { "kind": "const", "type": "Integer", "value": "4" }] }, "right": { "kind": "const", "type": "String", "value": "-" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "month" }] } }, "right": { "kind": "const", "type": "String", "value": "-" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Date", "target": { "kind": "local", "name": "dt" }, "member": "date" }, "member": "day" }] } }, "right": { "kind": "const", "type": "String", "value": "T" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "hour" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "minute" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "second" }] } } },
     {
       "op": "if",
-      "line": 1058,
+      "line": 1061,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "return", "line": 1059, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "stem" }, "right": { "kind": "call", "type": "String", "target": "#datetime_isoZone", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } } }
+      { "op": "return", "line": 1062, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "stem" }, "right": { "kind": "call", "type": "String", "target": "#datetime_isoZone", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 1061, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "stem" }, "right": { "kind": "const", "type": "String", "value": "." } }, "right": { "kind": "call", "type": "String", "target": "strings.left", "args": [{ "kind": "call", "type": "String", "target": "#datetime_padN", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "nanos" }, { "kind": "const", "type": "Integer", "value": "9" }] }, { "kind": "local", "name": "digits" }] } }, "right": { "kind": "call", "type": "String", "target": "#datetime_isoZone", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } } }
+    { "op": "return", "line": 1064, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "stem" }, "right": { "kind": "const", "type": "String", "value": "." } }, "right": { "kind": "call", "type": "String", "target": "strings.left", "args": [{ "kind": "call", "type": "String", "target": "#datetime_padN", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "datetime.Time", "target": { "kind": "local", "name": "dt" }, "member": "time" }, "member": "nanos" }, { "kind": "const", "type": "Integer", "value": "9" }] }, { "kind": "local", "name": "digits" }] } }, "right": { "kind": "call", "type": "String", "target": "#datetime_isoZone", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dt" }, "member": "offset" }] } } }
     ]
   },
   {
     "name": "#datetime_parseIso",
-    "line": 1064,
+    "line": 1067,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "value", "line": 1064, "type": "String", "default": null }
+    { "name": "value", "line": 1067, "type": "String", "default": null }
     ],
     "returns": "datetime.DateTime",
     "body": [
-    { "op": "bind", "line": 1065, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "value" }] } },
-    { "op": "bind", "line": 1066, "mutable": false, "name": "yr", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "4" }] } },
-    { "op": "bind", "line": 1067, "mutable": true, "name": "pos", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "yr" }, "member": "nextPos" } },
-    { "op": "assign", "line": 1068, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "String", "value": "-" }] } },
-    { "op": "bind", "line": 1069, "mutable": false, "name": "mo", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
-    { "op": "assign", "line": 1070, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mo" }, "member": "nextPos" }, { "kind": "const", "type": "String", "value": "-" }] } },
-    { "op": "bind", "line": 1071, "mutable": false, "name": "dy", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
-    { "op": "assign", "line": 1072, "name": "pos", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dy" }, "member": "nextPos" } },
+    { "op": "bind", "line": 1068, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "value" }] } },
+    { "op": "bind", "line": 1069, "mutable": false, "name": "yr", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "4" }] } },
+    { "op": "bind", "line": 1070, "mutable": true, "name": "pos", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "yr" }, "member": "nextPos" } },
+    { "op": "assign", "line": 1071, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "String", "value": "-" }] } },
+    { "op": "bind", "line": 1072, "mutable": false, "name": "mo", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "assign", "line": 1073, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mo" }, "member": "nextPos" }, { "kind": "const", "type": "String", "value": "-" }] } },
+    { "op": "bind", "line": 1074, "mutable": false, "name": "dy", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "assign", "line": 1075, "name": "pos", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dy" }, "member": "nextPos" } },
     {
       "op": "if",
-      "line": 1073,
+      "line": 1076,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "local", "name": "n" } },
       "then": [
-      { "op": "fail", "line": 1074, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: expected date/time separator" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1074" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 1077, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: expected date/time separator" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1077" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 1076, "mutable": false, "name": "sep", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
+    { "op": "bind", "line": 1079, "mutable": false, "name": "sep", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] } },
     {
       "op": "if",
-      "line": 1077,
+      "line": 1080,
       "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "sep" }, "right": { "kind": "const", "type": "String", "value": "T" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "sep" }, "right": { "kind": "const", "type": "String", "value": "t" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "local", "name": "sep" }, "right": { "kind": "const", "type": "String", "value": " " } } },
       "then": [
-      { "op": "fail", "line": 1078, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: expected date/time separator" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1078" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 1081, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: expected date/time separator" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1081" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "assign", "line": 1080, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
-    { "op": "bind", "line": 1081, "mutable": false, "name": "hh", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
-    { "op": "assign", "line": 1082, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "hh" }, "member": "nextPos" }, { "kind": "const", "type": "String", "value": ":" }] } },
-    { "op": "bind", "line": 1083, "mutable": false, "name": "mm", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
-    { "op": "assign", "line": 1084, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mm" }, "member": "nextPos" }, { "kind": "const", "type": "String", "value": ":" }] } },
-    { "op": "bind", "line": 1085, "mutable": false, "name": "ss", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
-    { "op": "assign", "line": 1086, "name": "pos", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "ss" }, "member": "nextPos" } },
-    { "op": "bind", "line": 1087, "mutable": true, "name": "nanos", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "assign", "line": 1083, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+    { "op": "bind", "line": 1084, "mutable": false, "name": "hh", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "assign", "line": 1085, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "hh" }, "member": "nextPos" }, { "kind": "const", "type": "String", "value": ":" }] } },
+    { "op": "bind", "line": 1086, "mutable": false, "name": "mm", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "assign", "line": 1087, "name": "pos", "value": { "kind": "call", "type": "Integer", "target": "#datetime_expect", "args": [{ "kind": "local", "name": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mm" }, "member": "nextPos" }, { "kind": "const", "type": "String", "value": ":" }] } },
+    { "op": "bind", "line": 1088, "mutable": false, "name": "ss", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readNum", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "2" }] } },
+    { "op": "assign", "line": 1089, "name": "pos", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "ss" }, "member": "nextPos" } },
+    { "op": "bind", "line": 1090, "mutable": true, "name": "nanos", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
     {
       "op": "if",
-      "line": 1088,
+      "line": 1091,
       "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] }, "right": { "kind": "const", "type": "String", "value": "." } } },
       "then": [
-      { "op": "assign", "line": 1089, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
-      { "op": "bind", "line": 1090, "mutable": true, "name": "frac", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
-      { "op": "bind", "line": 1091, "mutable": true, "name": "digits", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+      { "op": "assign", "line": 1092, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+      { "op": "bind", "line": 1093, "mutable": true, "name": "frac", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+      { "op": "bind", "line": 1094, "mutable": true, "name": "digits", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
       {
         "op": "while",
-        "line": 1092,
+        "line": 1095,
         "loop": "while",
         "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "call", "type": "Boolean", "target": "#datetime_isDigit", "args": [{ "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] }] } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "9" } } },
         "body": [
-        { "op": "assign", "line": 1093, "name": "frac", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "frac" }, "right": { "kind": "const", "type": "Integer", "value": "10" } }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] }] } } },
-        { "op": "assign", "line": 1094, "name": "digits", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
-        { "op": "assign", "line": 1095, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        { "op": "assign", "line": 1096, "name": "frac", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "frac" }, "right": { "kind": "const", "type": "Integer", "value": "10" } }, "right": { "kind": "call", "type": "Integer", "target": "toInteger", "args": [{ "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] }] } } },
+        { "op": "assign", "line": 1097, "name": "digits", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
+        { "op": "assign", "line": 1098, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
         ]
       },
       {
         "op": "while",
-        "line": 1097,
+        "line": 1100,
         "loop": "while",
         "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "9" } },
         "body": [
-        { "op": "assign", "line": 1098, "name": "frac", "value": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "frac" }, "right": { "kind": "const", "type": "Integer", "value": "10" } } },
-        { "op": "assign", "line": 1099, "name": "digits", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        { "op": "assign", "line": 1101, "name": "frac", "value": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "frac" }, "right": { "kind": "const", "type": "Integer", "value": "10" } } },
+        { "op": "assign", "line": 1102, "name": "digits", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "digits" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
         ]
       },
-      { "op": "assign", "line": 1101, "name": "nanos", "value": { "kind": "local", "name": "frac" } },
+      { "op": "assign", "line": 1104, "name": "nanos", "value": { "kind": "local", "name": "frac" } },
       {
         "op": "while",
-        "line": 1102,
+        "line": 1105,
         "loop": "while",
         "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "call", "type": "Boolean", "target": "#datetime_isDigit", "args": [{ "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }, { "kind": "const", "type": "Integer", "value": "1" }] }] } },
         "body": [
-        { "op": "assign", "line": 1103, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        { "op": "assign", "line": 1106, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
         ]
       }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 1106, "mutable": false, "name": "off", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readOffset", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }] } },
+    { "op": "bind", "line": 1109, "mutable": false, "name": "off", "type": "#datetime_NumRead", "value": { "kind": "call", "type": "#datetime_NumRead", "target": "#datetime_readOffset", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "pos" }] } },
     {
       "op": "if",
-      "line": 1108,
+      "line": 1111,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "off" }, "member": "nextPos" }, "right": { "kind": "local", "name": "n" } },
       "then": [
-      { "op": "fail", "line": 1109, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: unexpected text after offset" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1109" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 1112, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050003" }, { "kind": "const", "type": "String", "value": "datetime: unexpected text after offset" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/datetime.mfb" }, { "kind": "const", "type": "Integer", "value": "1112" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "eval", "line": 1111, "value": { "kind": "call", "type": "Nothing", "target": "#datetime_checkFields", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "yr" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mo" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dy" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "hh" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mm" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "ss" }, "member": "value" }, { "kind": "local", "name": "nanos" }] } },
-    { "op": "bind", "line": 1112, "mutable": false, "name": "d", "type": "datetime.Date", "value": { "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "yr" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mo" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dy" }, "member": "value" }] } },
-    { "op": "bind", "line": 1113, "mutable": false, "name": "t", "type": "datetime.Time", "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "hh" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mm" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "ss" }, "member": "value" }, { "kind": "local", "name": "nanos" }] } },
-    { "op": "return", "line": 1114, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "local", "name": "d" }, { "kind": "local", "name": "t" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_fixedOffset1", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "off" }, "member": "value" }] }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "off" }, "member": "value" }] } }
+    { "op": "eval", "line": 1114, "value": { "kind": "call", "type": "Nothing", "target": "#datetime_checkFields", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "yr" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mo" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dy" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "hh" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mm" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "ss" }, "member": "value" }, { "kind": "local", "name": "nanos" }] } },
+    { "op": "bind", "line": 1115, "mutable": false, "name": "d", "type": "datetime.Date", "value": { "kind": "constructor", "type": "datetime.Date", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "yr" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mo" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "dy" }, "member": "value" }] } },
+    { "op": "bind", "line": 1116, "mutable": false, "name": "t", "type": "datetime.Time", "value": { "kind": "constructor", "type": "datetime.Time", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "hh" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "mm" }, "member": "value" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "ss" }, "member": "value" }, { "kind": "local", "name": "nanos" }] } },
+    { "op": "return", "line": 1117, "value": { "kind": "constructor", "type": "datetime.DateTime", "args": [{ "kind": "local", "name": "d" }, { "kind": "local", "name": "t" }, { "kind": "call", "type": "datetime.Zone", "target": "#datetime_fixedOffset1", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "off" }, "member": "value" }] }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "off" }, "member": "value" }] } }
     ]
   },
   {
     "name": "#datetime_formatDuration",
-    "line": 1117,
+    "line": 1120,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "d", "line": 1117, "type": "datetime.Duration", "default": null }
+    { "name": "d", "line": 1120, "type": "datetime.Duration", "default": null }
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 1118, "mutable": true, "name": "totalMs", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "seconds" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "1000000" } } } },
-    { "op": "bind", "line": 1119, "mutable": true, "name": "sign", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 1121, "mutable": true, "name": "totalMs", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "seconds" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "d" }, "member": "nanos" }, "right": { "kind": "const", "type": "Integer", "value": "1000000" } } } },
+    { "op": "bind", "line": 1122, "mutable": true, "name": "sign", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
     {
       "op": "if",
-      "line": 1120,
+      "line": 1123,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "assign", "line": 1121, "name": "sign", "value": { "kind": "const", "type": "String", "value": "-" } },
-      { "op": "assign", "line": 1122, "name": "totalMs", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "local", "name": "totalMs" } } }
+      { "op": "assign", "line": 1124, "name": "sign", "value": { "kind": "const", "type": "String", "value": "-" } },
+      { "op": "assign", "line": 1125, "name": "totalMs", "value": { "kind": "unary", "type": "Integer", "op": "-", "operand": { "kind": "local", "name": "totalMs" } } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 1124, "mutable": false, "name": "days", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "86400000" } } },
-    { "op": "bind", "line": 1125, "mutable": false, "name": "hh", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "3600000" } }, "right": { "kind": "const", "type": "Integer", "value": "24" } } },
-    { "op": "bind", "line": 1126, "mutable": false, "name": "mm", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "60000" } }, "right": { "kind": "const", "type": "Integer", "value": "60" } } },
-    { "op": "bind", "line": 1127, "mutable": false, "name": "ss", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "const", "type": "Integer", "value": "60" } } },
-    { "op": "bind", "line": 1128, "mutable": false, "name": "ms", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
-    { "op": "bind", "line": 1129, "mutable": true, "name": "out", "type": "String", "value": { "kind": "local", "name": "sign" } },
+    { "op": "bind", "line": 1127, "mutable": false, "name": "days", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "86400000" } } },
+    { "op": "bind", "line": 1128, "mutable": false, "name": "hh", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "3600000" } }, "right": { "kind": "const", "type": "Integer", "value": "24" } } },
+    { "op": "bind", "line": 1129, "mutable": false, "name": "mm", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "60000" } }, "right": { "kind": "const", "type": "Integer", "value": "60" } } },
+    { "op": "bind", "line": 1130, "mutable": false, "name": "ss", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "binary", "type": "Integer", "op": "/", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } }, "right": { "kind": "const", "type": "Integer", "value": "60" } } },
+    { "op": "bind", "line": 1131, "mutable": false, "name": "ms", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "MOD", "left": { "kind": "local", "name": "totalMs" }, "right": { "kind": "const", "type": "Integer", "value": "1000" } } },
+    { "op": "bind", "line": 1132, "mutable": true, "name": "out", "type": "String", "value": { "kind": "local", "name": "sign" } },
     {
       "op": "if",
-      "line": 1130,
+      "line": 1133,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "days" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "assign", "line": 1131, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "days" }] } }, "right": { "kind": "const", "type": "String", "value": "d " } } }
+      { "op": "assign", "line": 1134, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "days" }] } }, "right": { "kind": "const", "type": "String", "value": "d " } } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 1133, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "local", "name": "hh" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "local", "name": "mm" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "local", "name": "ss" }] } }, "right": { "kind": "const", "type": "String", "value": "." } }, "right": { "kind": "call", "type": "String", "target": "strings.padLeft", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "ms" }] }, { "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "String", "value": "0" }] } } }
+    { "op": "return", "line": 1136, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "local", "name": "hh" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "local", "name": "mm" }] } }, "right": { "kind": "const", "type": "String", "value": ":" } }, "right": { "kind": "call", "type": "String", "target": "#datetime_pad2", "args": [{ "kind": "local", "name": "ss" }] } }, "right": { "kind": "const", "type": "String", "value": "." } }, "right": { "kind": "call", "type": "String", "target": "strings.padLeft", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "ms" }] }, { "kind": "const", "type": "Integer", "value": "3" }, { "kind": "const", "type": "String", "value": "0" }] } } }
     ]
   }
   ]
