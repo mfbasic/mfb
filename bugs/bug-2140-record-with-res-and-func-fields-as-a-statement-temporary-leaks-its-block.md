@@ -70,3 +70,39 @@ END FUNC
 Not traced. Start at `adopt_statement_temp` / `emit_statement_temp_drop`
 (`src/codegen/engine/value/builder_values/pending_temps.rs`): which free the result block
 gets when the temporary has both kinds of list.
+
+## Measurement (bs53 agent A, 2026-11-16) — STOPPED for an owner choice
+
+CONFIRMED: the repro at bs53-agent-a (`mfb build -q --debug -O0 .`) prints `0` and ends
+`alloc_calls 101 / free_calls 51 / live_bytes 800` (N = 10). With a capture-less
+`LAMBDA(s AS String) -> len(s)` it is `71 / 51 / 320`.
+
+The Cause note's place is too narrow: binding the result first (`LET k = mkKit("y")` then
+`t = t + useKit(k)`) leaks the identical `101 / 51 / 800`, so the statement temporary is not
+where the block is lost. The real cause is the ownership class. A `Kit` (a `RES` field and a
+`FUNC` field) is in NO owned class, so no owner of it ever frees it — neither a binding nor a
+statement temporary:
+
+- `is_freeable_flat_value(Kit)` is false: a `FUNC` field is not memcpy-copyable.
+- `needs_graph_copy(Kit)` / `owns_graph(Kit)` are false: the graph class excludes every
+  type that `type_contains_resource`, and `graph_drop_kind` (and the drop walker's arms,
+  `lower_graph_drop_walker`'s `droppable` filter, and `emit_graph_drop_edges`'s refusal)
+  refuse a resource-bearing kind. `mfb spec memory arenas` states it as a contract: "A
+  resource-bearing type never gets a kind: it is move-only and closed by its own op."
+- So `register_pending_temp` (`pending_temp_is_freeable`) registers no block free for the
+  temporary, and the bind's `owns_freeable_value` registers no drop for a binding. The
+  one-kind contrasts work because each is in a class: `RES` only is freeable-flat (a `Res`
+  field is an 8-byte alias slot, memcpy-copyable), `FUNC` only is graph-owned.
+
+Why no rule fits without a decision: freeing only the record block at the temporary leaves the
+closure, its environment and the captured `String` (64 of the 80 B), and freeing the closure
+too from the temp drop is a per-field-kind list (rejected by the Cause note). The rule-based
+fix is to admit a value whose resources sit only in ALIAS positions (a `RES` record field,
+a resource collection payload) into the graph-owned class: its owning copy copies the
+closures and aliases the resource words, and its drop frees the blocks and closures and
+leaves each resource to its own owner. That changes an observable contract the doc does not
+settle: `LET k2 = k` of such a record changes from an alias (read from `lower_value_owned`,
+which copies only those two classes; not measured) to an owning copy (its own closure), the spec sentence above changes, and the copy and drop walkers gain
+resource-bearing kinds (bug-538's "an alias is the correct and existing behaviour" for
+resource-bearing values). Owner question: should a resource-bearing value whose resources
+are alias slots be owned (copied and dropped) like its resource-free twin?
