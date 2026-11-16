@@ -125,7 +125,6 @@ pub(super) fn lower_link_thunk(
     // the size gate and the post-call LENGTH clamp); `phys_base` is what
     // `emit_alloc_byte_list` actually reserves so the guard region exists.
     let cbuffer_phys_base = cbuffer_size_base + cbuffer_slots.len() * 8;
-    let frame = align(cbuffer_phys_base + cbuffer_slots.len() * 8 + 24, 16);
 
     // plan-50-H: the wrapper's result is whatever `RETURN <expr>` names. A bare
     // `RETURN <slot>` (an `IrLinkExpr::Var`) selects that slot's value; anything
@@ -239,6 +238,16 @@ pub(super) fn lower_link_thunk(
         .enumerate()
         .map(|(idx, (name, _))| (name.as_str(), idx))
         .collect();
+    // bug-2141: one free word per `CString` copy the marshalling makes, past the CBuffer
+    // words. A function with none keeps its frame.
+    let cstring_copies = CStringCopies::collect(
+        function,
+        link_cstructs,
+        &param_index,
+        param_base,
+        cbuffer_phys_base + cbuffer_slots.len() * 8,
+    );
+    let frame = align(cstring_copies.end() + 24, 16);
     // Map const-pin slot name -> immediate.
     let const_for: HashMap<&str, i64> = function
         .consts
@@ -285,6 +294,9 @@ pub(super) fn lower_link_thunk(
             ));
         }
     }
+
+    // bug-2141: every path from here on reaches `done`, which frees the made copies.
+    cstring_copies.emit_zero(&mut instructions);
 
     // plan-59-B: the closed/moved guard, emitted HERE and nowhere else.
     //
@@ -554,6 +566,7 @@ pub(super) fn lower_link_thunk(
                 &range_fail,
                 &float_overflow_fail,
                 &alloc_fail,
+                &cstring_copies,
                 &scratch,
                 &mut instructions,
                 &mut relocations,
@@ -606,6 +619,7 @@ pub(super) fn lower_link_thunk(
                     &symbol,
                     param_off,
                     cslot_off,
+                    cstring_copies.word(&CStringSource::Slot(slot_idx), &symbol)?,
                     &alloc_fail,
                     &scratch,
                     &mut instructions,
@@ -1307,8 +1321,9 @@ pub(super) fn lower_link_thunk(
     // and builds an `ErrorLoc` from it) then read a garbage pointer as a record
     // block: `ErrOutOfMemory` from a nonsense block size, or SIGSEGV. Zeroed at
     // `done` so the OK path is covered too, and so a new epilogue cannot forget.
+    instructions.push(abi::label(&done));
+    cstring_copies.emit_free_all(&symbol, &scratch, &mut instructions, &mut relocations);
     instructions.extend([
-        abi::label(&done),
         abi::move_immediate(RESULT_ERROR_SOURCE_REGISTER, "Integer", "0"),
         abi::return_(),
     ]);

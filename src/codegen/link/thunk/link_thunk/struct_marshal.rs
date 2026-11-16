@@ -74,6 +74,7 @@ pub(super) fn marshal_struct_in(
     range_fail: &str,
     float_overflow_fail: &str,
     alloc_fail: &str,
+    cstring_copies: &CStringCopies,
     scratch: &ThunkScratch,
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
@@ -112,10 +113,15 @@ pub(super) fn marshal_struct_in(
             };
             // Allocates (clobbering x0-x17), but nothing is live across it: the
             // source is a frame slot and the destination is sp-relative.
+            let source = CStringSource::Field {
+                slot: slot_name.to_string(),
+                field: field.name.clone(),
+            };
             emit_copy_string_to_cstring(
                 symbol,
                 param_base + pidx * 8,
                 off,
+                cstring_copies.word(&source, symbol)?,
                 alloc_fail,
                 scratch,
                 instructions,

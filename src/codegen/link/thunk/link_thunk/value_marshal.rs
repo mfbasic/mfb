@@ -119,11 +119,14 @@ pub(super) fn emit_return_passthrough(
 }
 
 /// Copy the NUL-free MFBASIC `String` at `[sp + str_off]` into a freshly arena
-/// allocated NUL-terminated C buffer, storing the pointer at `[sp + out_off]`.
+/// allocated NUL-terminated C buffer, storing the pointer at `[sp + out_off]` and in its
+/// free word `[sp + keep_off]` (bug-2141, [`CStringCopies`]).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn emit_copy_string_to_cstring(
     symbol: &str,
     str_off: usize,
     out_off: usize,
+    keep_off: usize,
     alloc_fail: &str,
     scratch: &ThunkScratch,
     instructions: &mut Vec<CodeInstruction>,
@@ -149,6 +152,7 @@ pub(super) fn emit_copy_string_to_cstring(
     emit_alloc(symbol, instructions, relocations, alloc_fail);
     instructions.extend([
         abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), out_off),
+        abi::store_u64(abi::mfb_return(1), abi::stack_pointer(), keep_off),
         abi::load_u64(t0, abi::stack_pointer(), str_off),
         abi::load_u64(t1, t0, 0),
         abi::add_immediate(t2, t0, 8),
@@ -387,5 +391,171 @@ pub(super) fn c_literal_bits(ctype: Option<CAbiType>, value: i64) -> u64 {
         Some(CAbiType::Double) => (value as f64).to_bits(),
         Some(CAbiType::Float) => 0xFFFF_FFFF_0000_0000 | u64::from((value as f32).to_bits()),
         _ => value as u64,
+    }
+}
+
+/// bug-2141: which `String` a `CString` copy is made from — an argument slot (by index) or
+/// a `BIND IN` struct field (slot and field names).
+#[derive(Clone, PartialEq, Eq)]
+pub(super) enum CStringSource {
+    Slot(usize),
+    Field { slot: String, field: String },
+}
+
+/// bug-2141: the `CString` copies one `LINK` thunk makes, and the frame words that keep them.
+///
+/// `mfb spec language native-libraries` §17: a `CString` is "a NUL-terminated copy of this
+/// `String` for the duration of the call". Every copy is an arena block of `len + 1` bytes
+/// (`emit_copy_string_to_cstring`), so each one gets a frame word that is zeroed before the
+/// first branch to the thunk's `done` label, holds the copy once it is made, and is freed at
+/// `done`, which every path out of the thunk reaches (success, `SUCCESS_ON` failure, a
+/// marshalling failure, the resource guard). The copy's size is re-read from its source
+/// parameter, which the caller keeps alive across the call. A thunk with no `CString`
+/// argument gets no words and emits nothing.
+pub(super) struct CStringCopies {
+    /// `(source, copy word, source parameter word)`, in slot order then `BIND IN` order.
+    copies: Vec<(CStringSource, usize, usize)>,
+    /// Three words parking the result registers across the frees at `done`.
+    park_off: usize,
+}
+
+impl CStringCopies {
+    /// The copies `function` makes, given the frame offset `base` of its first word. The
+    /// sources are those the marshalling makes a copy for: a non-`OUT` `CString` argument slot
+    /// fed by a wrapper parameter (not a `CONST` pin), and a `CString` field of a `BIND IN`
+    /// struct bound to a parameter.
+    pub(super) fn collect(
+        function: &IrLinkFunction,
+        link_cstructs: &[crate::ir::IrCStruct],
+        param_index: &HashMap<&str, usize>,
+        param_base: usize,
+        base: usize,
+    ) -> Self {
+        let mut sources = Vec::new();
+        for (slot_idx, slot) in function.abi_slots.iter().enumerate() {
+            let pinned = function.consts.iter().any(|(name, _)| *name == slot.name);
+            if slot.ctype.is_c_abi(CAbiType::Str) && !slot.direction.writes_back() && !pinned {
+                if let Some(&pidx) = param_index.get(slot.name.as_str()) {
+                    sources.push((CStringSource::Slot(slot_idx), param_base + pidx * 8));
+                }
+            }
+        }
+        for bind in &function.bind_in {
+            let Some(decl) = function
+                .abi_slots
+                .iter()
+                .find(|slot| slot.name == bind.slot)
+                .and_then(|slot| {
+                    link_cstructs
+                        .iter()
+                        .find(|c| c.alias == function.alias && slot.ctype.is_named(&c.name))
+                })
+            else {
+                continue;
+            };
+            for field in &bind.fields {
+                let is_cstring = decl
+                    .fields
+                    .iter()
+                    .any(|f| f.name == field.name && f.ctype.is_c_abi(CAbiType::Str));
+                let pidx = field
+                    .param
+                    .as_deref()
+                    .and_then(|param| param_index.get(param));
+                if let (true, Some(&pidx)) = (is_cstring, pidx) {
+                    sources.push((
+                        CStringSource::Field {
+                            slot: bind.slot.clone(),
+                            field: field.name.clone(),
+                        },
+                        param_base + pidx * 8,
+                    ));
+                }
+            }
+        }
+        let copies: Vec<(CStringSource, usize, usize)> = sources
+            .into_iter()
+            .enumerate()
+            .map(|(seq, (source, param_off))| (source, base + seq * 8, param_off))
+            .collect();
+        let park_off = base + copies.len() * 8;
+        Self { copies, park_off }
+    }
+
+    /// The first frame offset past these words (`base` when there are no copies).
+    pub(super) fn end(&self) -> usize {
+        if self.copies.is_empty() {
+            self.park_off
+        } else {
+            self.park_off + 24
+        }
+    }
+
+    /// The word that keeps the copy made from `source`. A source the marshalling copies
+    /// but [`Self::collect`] did not list is a compiler bug, reported rather than leaked.
+    pub(super) fn word(&self, source: &CStringSource, symbol: &str) -> Result<usize, String> {
+        self.copies
+            .iter()
+            .find(|(known, ..)| known == source)
+            .map(|(_, word, _)| *word)
+            .ok_or_else(|| format!("LINK thunk {symbol}: a CString copy has no free word"))
+    }
+
+    /// Zero every copy word. Emitted before the first branch to `done`.
+    pub(super) fn emit_zero(&self, instructions: &mut Vec<CodeInstruction>) {
+        for (_, word, _) in &self.copies {
+            instructions.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), *word));
+        }
+    }
+
+    /// At `done`: free every copy that was made, with the result registers parked across
+    /// the `arena_free` calls (which clobber every caller-saved register).
+    pub(super) fn emit_free_all(
+        &self,
+        symbol: &str,
+        scratch: &ThunkScratch,
+        instructions: &mut Vec<CodeInstruction>,
+        relocations: &mut Vec<CodeRelocation>,
+    ) {
+        if self.copies.is_empty() {
+            return;
+        }
+        let ThunkScratch { t0, t1, .. } = scratch;
+        let results = [
+            RESULT_TAG_REGISTER,
+            RESULT_VALUE_REGISTER,
+            RESULT_ERROR_MESSAGE_REGISTER,
+        ];
+        for (index, register) in results.iter().enumerate() {
+            instructions.push(abi::store_u64(
+                *register,
+                abi::stack_pointer(),
+                self.park_off + index * 8,
+            ));
+        }
+        for (_, word, param_off) in &self.copies {
+            let skip = format!("{symbol}_cs{word}_free_skip");
+            instructions.extend([
+                abi::load_u64(t0, abi::stack_pointer(), *word),
+                abi::compare_immediate(t0, "0"),
+                abi::branch_eq(&skip),
+                abi::load_u64(t1, abi::stack_pointer(), *param_off),
+                abi::load_u64(t1, t1, 0),
+                abi::add_immediate(abi::c_arg(1), t1, 1),
+                abi::move_register(abi::c_arg(0), t0),
+            ]);
+            emit_arena_free(symbol, instructions, relocations);
+            instructions.extend([
+                abi::store_u64(abi::ZERO, abi::stack_pointer(), *word),
+                abi::label(&skip),
+            ]);
+        }
+        for (index, register) in results.iter().enumerate() {
+            instructions.push(abi::load_u64(
+                *register,
+                abi::stack_pointer(),
+                self.park_off + index * 8,
+            ));
+        }
     }
 }

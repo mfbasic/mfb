@@ -1194,6 +1194,10 @@ name = "rt_link_resource_record_free"
 path = "tests/runtime/rt_link_resource_record_free.rs"
 
 [[test]]
+name = "rt_link_cstring_copy_free"
+path = "tests/runtime/rt_link_cstring_copy_free.rs"
+
+[[test]]
 name = "rt_link_call_args"
 path = "tests/runtime/rt_link_call_args.rs"
 
