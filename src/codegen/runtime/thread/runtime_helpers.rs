@@ -804,8 +804,8 @@ pub(crate) fn lower_thread_start_helper(
     // `Canvas` program. Only a program that uses `app::` reserves the word.
     if let Some(offset) = presentation_mode_offset {
         ctx.instructions.extend([
-            abi::load_u64(r.v12, abi::ARENA, offset),
-            abi::store_u64(r.v12, r.v11, offset),
+            abi::load_u64(&r.v12, abi::ARENA, offset),
+            abi::store_u64(&r.v12, &r.v11, offset),
         ]);
     }
     let slice_regs = [&r.v10, &r.v12, &r.v13];
