@@ -89,3 +89,43 @@ user records and `Pair`/`Partition` through the record table but not the compile
 
 - `access.rs`, `payload_copy.rs`, `payload_match.rs` payload matches — fixed by this bug.
 - `Set OF MapEntry …` — not measured (guess: same error, or rejected as non-comparable first).
+
+## Stopped: no rule fits as scoped (bug-staging-51, agent B)
+
+**Which site errors first (measured).** The eight sites that raise the identical message were
+tagged temporarily (`access.rs` ×1, `construct.rs` ×2, `payload_match.rs` ×3) and the compiler
+rebuilt: all four table forms (`[kv]`, `append([kv], kv)`, `Map OF String TO (MapEntry …)`,
+`take([kv], 1)`) fail first in `construct.rs` #1,
+`src/codegen/collection/layout/builder_collection_layout/construct.rs:emit_payload_length_to_stack`
+(the list/map build sizing the payload), not in `access.rs`, `payload_copy.rs` or
+`payload_match.rs` as the hypothesis had it. The tags were reverted.
+
+**Why it stops.** The Cause note's fix is to teach "the ONE shared payload classification"
+about `MapEntryOf`. There is none to teach. Every payload site enumerates payload kinds in its
+own `match`: `emit_payload_length_to_stack`, `emit_copy_payload_to_collection` (`construct.rs`),
+`emit_load_payload_with_stride` (`access.rs`), the three compare branches in `payload_match.rs`,
+`collection_payload_alignment` (`payload_copy.rs`), and the graph-drop / cross-arena paths
+(`graph_drop.rs`, `collection_transfer.rs`). The nearest existing payload, `Func` (an 8-byte
+pointer to an owned object with type-specific copy and drop), is special-cased at 24 places in
+12 files (`grep -rn "ParameterType::Func(" src/codegen/collection src/codegen/cleanup src/codegen/memory | grep -v /tests/ | wc -l`).
+bug-1567 made a `MapEntry` an 8-byte pointer to an owned 16-byte `{key word, value word}` block
+(`transfer.rs:copy_map_entry_to_current_arena`, `drain.rs:emit_map_entry_drop`), so the two
+designs that fit are:
+
+1. **An owned pointer payload, like `Func`.** Introduce one shared classifier first (a refactor
+   of the ~8 match sites so `Func` and `MapEntryOf` share one arm that dispatches copy/drop by
+   type), then give the runtime graph-drop walker a kind for the 16-byte block
+   (`graph_drop_kind` keys on `TypeModel.graph_drop_kinds`, seeded from the program's types),
+   plus a key-then-value compare in `payload_match.rs` (`Func` has none: it is not comparable).
+2. **Register each `MapEntryOf(K, V)` as a two-field record** (`key`, `value`) in
+   `TypeModel.record_fields`, so the existing record payload machinery takes it. This changes
+   more than collection payloads: `record_field_is_pointer` / `named_field_is_pointer` (a
+   record field of MapEntry type), `type_is_memcpy_copyable` for a `MapEntry OF String TO
+   Integer` (a flat record), and with it how a MapEntry LOCAL (the loop's stack slot) is
+   copied, freed and captured. It also assumes the record copy routines work field by field on
+   a block whose String word points outside the block (the map's data region), which is not
+   measured.
+
+Either is a design change across the collection layout, larger than this doc's "small"
+estimate, and (2) changes the classification of MapEntry values outside collections. Owner
+choice needed; nothing landed. Probe: `/tmp/bs51b-p1974` (four forms, one at a time).
