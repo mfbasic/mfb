@@ -802,7 +802,7 @@ impl CodeBuilder<'_> {
         // statement frees it unless a binding or another owner takes it, like every
         // other fresh `String` result (bug-536 shape B).
         if result_is_owned_string {
-            self.mark_fresh_string(Operand::from(result.clone()));
+            self.mark_fresh_string(Operand::from(result));
         }
         Ok(ValueResult {
             origin: None,
