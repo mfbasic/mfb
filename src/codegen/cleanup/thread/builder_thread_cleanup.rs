@@ -105,16 +105,16 @@ impl CodeBuilder<'_> {
         let moved = self.label("thread_transfer_handle_moved");
         let failed = self.label("thread_transfer_handle_failed");
         let value = self.allocate_register();
-        self.emit(abi::load_u64(&value, abi::stack_pointer(), slot));
+        self.emit(abi::load_u64(value, abi::stack_pointer(), slot));
         let type_ = resource.type_.clone();
-        let record = self.emit_resource_record_ptr(&value, &type_)?;
+        let record = self.emit_resource_record_ptr(value, &type_)?;
         let flag = self.allocate_register();
-        self.emit(abi::compare_immediate(&record, "0"));
+        self.emit(abi::compare_immediate(record, "0"));
         self.emit(abi::branch_eq(&closed));
-        self.emit(abi::load_u64(&flag, &record, RESOURCE_OFFSET_CLOSED));
+        self.emit(abi::load_u64(flag, record, RESOURCE_OFFSET_CLOSED));
         self.instructions
             .extend(crate::codegen::resource::closed_or_moved_guard(
-                &flag, &closed, &moved,
+                flag, &closed, &moved,
             ));
         self.emit(abi::branch(&live));
         let symbol = self.current_symbol.clone();
