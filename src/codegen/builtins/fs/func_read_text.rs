@@ -43,6 +43,11 @@ an empty file yields an empty `String`. A partial read caused by the file
 shrinking mid-read (an unexpected end of file) is a hard error, not a truncated
 result.
 
+On Linux the files under `/proc` and `/sys` do not report their length the way a
+stored file does: some report none, some report 0, and some report 4096 whatever
+they hold. For such a file the result is everything a read up to the end of the
+file delivers, so `fs::readText("/proc/self/status")` returns the status text.
+
 The final path component is followed when it is a symlink, so reading through a
 symlink reads the target file. `path` is interpreted as UTF-8 bytes and passed to
 the host filesystem; it may be absolute or relative to the current working

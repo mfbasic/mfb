@@ -360,7 +360,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1603   | SECURITY | on linux-x86_64 and linux-riscv64, `fs::openFileNoFollow`/`openWithin` fall back to a plain open when `openat2` is ENOSYS and then follow every symlink: the fallback's `O_NOFOLLOW` is the AArch64 bit `0x8000` (`O_LARGEFILE` there) (`gen_open.rs:open_flag_set`); fixture `fs-nofollow-symlink-rt` fails under Rosetta |
-| [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
 | [ ]  | 1612   | MED      | a SIGINT/SIGTERM landing right after a buffered-stdout drain's `write` makes the handler drain the same 4 KiB again, so the output ends with a duplicated block (macOS 3/12, musl 5/12, glibc 8/12) |
 | [ ]  | 1613   | MED      | a process-group SIGINT reaching a `process::spawn` child between fork and exec runs MFBASIC's handler in the child, which prints the parent's buffered stdout a second time (musl 9/12, glibc 8/12, macOS 3/30) |
@@ -373,6 +372,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1866   | MED      | windows-x86_64: `fs::writeTextAtomic`/`writeBytesAtomic` are not crash-durable as documented: the directory-flush open gets access 0 and disposition 0 so it never succeeds, and `MoveFileExW` lacks `MOVEFILE_WRITE_THROUGH` (not run) |
 | [ ]  | 2230   | LOW      | on a keyboard source, Backspace over an ill-formed run leaves `readLine`'s line bad in that call (ErrEncoding) but the same keys resumed after an ErrTimeout come back as a clean line: the erase edits the buffer, not the per-call `BAD_LINE` mark (needs a ruling) |
 | [ ]  | 2231   | LOW      | windows-x86_64 passes the 64-bit transfer length to `WriteFile`/`ReadFile` (a 32-bit `DWORD`), so a write or read of 4 GiB or more moves the length modulo 2^32 (bug-1631's macOS clamp, not applied there; not run) |
+| [ ]  | 2232   | LOW      | on Linux `fs::eof` measures with `lseek(SEEK_END)`, so it raises ErrReadFailed on a `/proc` seq_file (`WHILE NOT fs::eof(f)` over `/proc/self/status` fails at once) and would answer by the 4096 measure on a `/sys` attribute (bug-1604's twin for `eof`) |
 | [ ]  | 893    | LOW      | Windows half: fs::canonicalPath / fs::isWithin on `file\`, `file\.`, `file\..` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1123   | LOW      | Windows half: `fs::readAll`/`fs::readAllBytes` on a write-only `File` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1127   | LOW      | Windows half: `process::poll` follows the timeout convention (optional trailing `timeoutMs`, omitted = unbounded, `< 0` rejected) unmeasured (macOS fixed in phase 22; box 206 unreachable) |

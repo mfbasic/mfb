@@ -5,13 +5,13 @@
 > Fix: read to EOF with a growing buffer when the measured length is untrustworthy (negative, zero, or EOF arrives early); one shared read-to-EOF loop in those helpers (the sized fast path stays for regular files), same 64 MiB-style caps as today; ErrReadFailed only for a real read error. Linux only: prove with the doc's `/proc/self/status`, `/proc/cpuinfo` and a sysfs file on one Linux box (glibc and musl) via scripts/linux-runtime-proof.sh; macOS unchanged byte-for-byte (record goldens expected to move on Linux targets).
 > Deletes: the "read() == 0 before length is an error" branch where the loop makes it redundant.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (wrong/empty result, silent data loss)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt (Linux-only run: reads `/proc/self/status`, `/proc/self/cmdline`, a `/sys` attribute)
+Status: Fixed (bug-staging-54, agent B) — awaiting the coordinator's golden proof
+Regression Test: tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt (gated to Linux by its `test-gate.sh`; proved on box 2226). Originally proposed: the same, reading `/proc/self/status`, `/proc/self/cmdline`, a `/sys` attribute
 Found by: bug hunt 2026-11-11 (e5)
 
 The whole-file reads size the result up front: `fs::readText`/`fs::readBytes` open the path,
@@ -113,6 +113,65 @@ for `lower_fs_read_all_helper` / `lower_fs_read_all_bytes_helper`.
 
 - UTF-8 validation, `ErrEncoding`, the error classification of `open` failures, the directory
   refusal (`ErrInvalidPath`).
+
+## Fix (agent B, bug-staging-54)
+
+**The rule, and the one decision the Cause note left open.** The measured length is a
+hint on Linux. One shared read-to-end-of-input loop
+(`src/codegen/builtins/fs/gen_read_write/read_to_eof.rs:emit_read_to_eof`) serves
+`readText` (`read_path.rs:lower_fs_read_text_path_helper`), `readAll` and
+`readAllBytes` (`gen_read_write/mod.rs`, through `EofNames::emit`; `readBytes`
+delegates to `readAllBytes`). It is entered when:
+
+- `SEEK_END` fails on a handle that can still be positioned (`readText` probes with
+  `SEEK_SET 0`; `readAll` has already done `SEEK_CUR`): a `seq_file`. A handle that
+  cannot be positioned at all (pipe, FIFO) is still refused with ErrReadFailed, as
+  `mfb man fs readAll` documents — the ESPIPE path is unchanged.
+- the measure is 0 (`/proc/self/cmdline`; a regular empty file costs one extra
+  `read` that returns 0).
+- the sized read meets end of input early AND the file still measures past where
+  the read stopped (`emit_early_eof_check`): a `sysfs` attribute (4096). If it no
+  longer measures past that point the file shrank, and that stays the documented
+  hard error (`mfb man fs readText`: "A partial read caused by the file shrinking
+  mid-read ... is a hard error"). The Cause note listed "EOF arrives early" as
+  untrustworthy; re-measuring keeps the man's shrink contract instead of returning
+  a truncated result for a stored file — this is the "decide and document" item of
+  the Goal, decided for the documented contract.
+
+The loop grows a block from 4096 bytes by doubling and finishes with a fresh block of
+exactly the bytes read. Gated to Linux (`reads_to_eof`); no cap was added (the
+Cause note's "same 64 MiB-style caps as today" — there is no such cap in these
+helpers today: `grep -rn 'MiB' src/codegen/builtins/fs` finds none).
+
+Measured on box 2226 (Debian 12 aarch64 glibc; 2223 refused connections), one ssh
+session, the fixture built twice for linux-aarch64: by this tree, and by this tree
+with `reads_to_eof` forced false (proved = HEAD's fs code: with the gate off the
+`byte-identity/fs` linux-aarch64/riscv64/x86_64 and windows sums match their
+goldens, `scripts/artifact-gate.sh target/release/mfb fs`):
+
+| file | HEAD-behaviour | fix |
+| --- | --- | --- |
+| `/proc/self/limits`, `/proc/version`, `/proc/filesystems` (seq_file) | readText/readAll/readBytes/readAllBytes all FALSE (ErrReadFailed) | all TRUE (equal to the file read line by line) |
+| `/sys/devices/system/cpu/online` (sysfs) | all FALSE | all TRUE |
+| `/proc/self/cmdline` (measures 0) | `[]`, then index out of range (exit 255) | non-empty, ends in NUL |
+| readAll after a readLine of `/proc/self/limits` | — | the rest of the file |
+| regular file, empty file, readAll past the end | — | unchanged results |
+
+Not run: musl (2226's user-space musl loader bus-errors on every MFB binary, HEAD's
+too — a harness limit, not this bug), linux-x86_64, linux-riscv64.
+
+Found and filed: bug-2232 (`fs::eof` on a seq_file raises ErrReadFailed — it measures
+with `SEEK_END` too; measured on 2226 by the first version of the fixture).
+
+Goldens expected to move (the coordinator proves and regenerates): Linux sums of any
+program that emits a whole-file read helper — measured:
+`tests/byte-identity/fs/golden/fs_codegen_cover_rt.linux-{aarch64,riscv64,x86_64}.ncodesum`,
+`tests/byte-identity/tls/...linux-*` (`tls::listen`'s key read) and
+`tests/byte-identity/http/...linux-*` (`http::respondFile`), via
+`scripts/artifact-gate.sh target/release/mfb <fs|tls|http>`. Windows and macOS are
+unchanged by this bug (their macOS diffs are bug-1631's). New fixture goldens:
+`tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt/golden/*` (the run tail is the
+2226 output).
 
 ## Blast Radius
 

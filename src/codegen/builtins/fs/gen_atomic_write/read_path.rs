@@ -2,6 +2,10 @@
 //! `builtins/fs/gen_atomic_write/mod.rs`.
 
 use super::*;
+use crate::codegen::builtins::fs::gen_read_write::read_to_eof::{
+    emit_early_eof_check, emit_read_to_eof, emit_sized_read_tail, reads_to_eof, BlockShape,
+    EofLabels, EofRegs,
+};
 
 pub(crate) fn lower_fs_read_text_path_helper(
     symbol: &str,
@@ -24,6 +28,15 @@ pub(crate) fn lower_fs_read_text_path_helper(
     let alloc_error = format!("{symbol}_alloc_error");
     let close_and_read_error = format!("{symbol}_close_and_read_error");
     let done = format!("{symbol}_done");
+    // bug-1604: on Linux the measured length is a hint (see `read_to_eof`).
+    let to_eof = reads_to_eof(platform);
+    let unmeasured = format!("{symbol}_unmeasured");
+    let eof_fresh = format!("{symbol}_eof_fresh");
+    let eof_resume = format!("{symbol}_eof_resume");
+    let eof_done = format!("{symbol}_eof_done");
+    let early_eof = format!("{symbol}_early_eof");
+    let early_hint = format!("{symbol}_early_hint");
+    let close_and_alloc_error = format!("{symbol}_close_and_alloc_error");
 
     let flags = open_flag_set(platform.family(), false);
     let mut vregs = Vregs::new();
@@ -104,7 +117,13 @@ pub(crate) fn lower_fs_read_text_path_helper(
     )?;
     instructions.extend([
         abi::compare_immediate(abi::return_register(), "0"),
-        abi::branch_lt(&close_and_read_error),
+        // A file that can be positioned but not measured (a Linux `seq_file`)
+        // is read to its end; one that cannot be positioned at all is refused.
+        abi::branch_lt(if to_eof {
+            &unmeasured
+        } else {
+            &close_and_read_error
+        }),
         abi::move_register(&length, abi::return_register()),
         abi::move_register(abi::return_register(), &fd),
         abi::move_immediate(abi::c_arg(1), "Integer", "0"),
@@ -119,6 +138,15 @@ pub(crate) fn lower_fs_read_text_path_helper(
     instructions.extend([
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_lt(&close_and_read_error),
+    ]);
+    if to_eof {
+        // A zero measure is no length at all (`/proc/self/cmdline`).
+        instructions.extend([
+            abi::compare_immediate(&length, "0"),
+            abi::branch_eq(&eof_fresh),
+        ]);
+    }
+    instructions.extend([
         abi::add_immediate(abi::return_register(), &length, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
         abi::branch_link(ARENA_ALLOC_SYMBOL),
@@ -159,11 +187,11 @@ pub(crate) fn lower_fs_read_text_path_helper(
         &mut instructions,
         &mut relocations,
     )?;
-    // A 0 return is an unexpected EOF (the file shrank) and stays a hard error; a
-    // negative return is EINTR-retried at read_loop before any byte moved rather
-    // than treated as a hard ErrRead (bug-62; reads always go through libc, so
-    // raw_return is false).
-    emit_transfer_loop_tail(
+    // A 0 return is an unexpected EOF: the file shrank, a hard error — or, on
+    // Linux, decided by `emit_early_eof_check`. A negative return is
+    // EINTR-retried at read_loop before any byte moved rather than treated as a
+    // hard ErrRead (bug-62; reads always go through libc, so raw_return is false).
+    emit_sized_read_tail(
         &mut EmitCtx {
             symbol,
             platform_imports,
@@ -171,11 +199,10 @@ pub(crate) fn lower_fs_read_text_path_helper(
             instructions: &mut instructions,
             relocations: &mut relocations,
         },
-        abi::return_register(),
-        false,
         &cursor,
         &remaining,
         &read_loop,
+        to_eof.then_some(early_eof.as_str()),
         &read_error,
     )?;
     instructions.extend([
@@ -202,8 +229,88 @@ pub(crate) fn lower_fs_read_text_path_helper(
         abi::label(&encoding_error),
     ]);
     raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
+    instructions.push(abi::branch(&done));
+    if to_eof {
+        let start = vregs.next();
+        let block = vregs.next();
+        let capacity = vregs.next();
+        let count = vregs.next();
+        let mut ctx = EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        };
+        // Not measurable: positioned at the start (the probe that it can be
+        // positioned at all), then read to the end.
+        ctx.instructions.extend([
+            abi::label(&unmeasured),
+            abi::move_register(abi::return_register(), &fd),
+            abi::move_immediate(abi::c_arg(1), "Integer", "0"),
+            abi::move_immediate(abi::c_arg(2), "Integer", "0"),
+        ]);
+        platform.emit_seek_file(symbol, platform_imports, ctx.instructions, ctx.relocations)?;
+        ctx.instructions.extend([
+            abi::compare_immediate(abi::return_register(), "0"),
+            abi::branch_lt(&close_and_read_error),
+            abi::branch(&eof_fresh),
+            // The sized read ended early: shrunk, or only a hint.
+            abi::label(&early_eof),
+            abi::move_immediate(&start, "Integer", "0"),
+        ]);
+        emit_early_eof_check(
+            &mut ctx,
+            &mut vregs,
+            &fd,
+            &start,
+            &length,
+            &remaining,
+            &read_error,
+            &early_hint,
+        )?;
+        ctx.instructions.extend([
+            abi::label(&early_hint),
+            abi::move_register(&block, &string),
+            abi::move_register(&capacity, &length),
+            abi::subtract_registers(&count, &length, &remaining),
+            abi::branch(&eof_resume),
+        ]);
+        emit_read_to_eof(
+            &mut ctx,
+            &mut vregs,
+            BlockShape { head: 8, tail: 1 },
+            &EofRegs {
+                fd: &fd,
+                block: &block,
+                capacity: &capacity,
+                count: &count,
+            },
+            &EofLabels {
+                fresh: &eof_fresh,
+                resume: &eof_resume,
+                done: &eof_done,
+                read_error: &close_and_read_error,
+                alloc_error: &close_and_alloc_error,
+            },
+        )?;
+        // The exact block is the String: its length, and `cursor` at its end
+        // for the NUL `read_done` stores.
+        ctx.instructions.extend([
+            abi::label(&eof_done),
+            abi::move_register(&string, &block),
+            abi::move_register(&length, &count),
+            abi::store_u64(&length, &string, 0),
+            abi::add_immediate(&cursor, &string, 8),
+            abi::add_registers(&cursor, &cursor, &length),
+            abi::branch(&read_done),
+            abi::label(&close_and_alloc_error),
+            abi::move_register(abi::return_register(), &fd),
+        ]);
+        platform.emit_close_file(symbol, platform_imports, ctx.instructions, ctx.relocations)?;
+        ctx.instructions.push(abi::branch(&alloc_error));
+    }
     instructions.extend([
-        abi::branch(&done),
         abi::label(&read_error),
         abi::label(&close_and_read_error),
         abi::move_register(abi::return_register(), &fd),

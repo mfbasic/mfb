@@ -85,6 +85,33 @@ other targets pass the length unclamped.
 [[src/target/macos_aarch64/io_chunk.rs:MAX_IO_CHUNK]]
 [[src/target/macos_aarch64/io_chunk.rs:emit_io_chunk_clamp]]
 
+## Whole-file reads: the measured length on Linux
+
+`readText`, `readBytes`, `readAll` and `readAllBytes` size their result with
+`lseek` (`SEEK_END`, from the start or from `SEEK_CUR`) and read until it is full.
+On Linux that measure is a hint, because the pseudo-filesystems do not keep it: a
+`seq_file` (`/proc/version`, `/proc/self/status`) refuses `SEEK_END` with
+`EINVAL`, `/proc/self/cmdline` measures 0, and a `sysfs` attribute measures 4096.
+So on Linux:
+
+* a handle that can be positioned (`SEEK_SET`/`SEEK_CUR` succeed) but not
+  measured, and a measure of 0, are read to end of input (`read` returns 0) into
+  a block that doubles from 4096 bytes; the result is a fresh block of exactly
+  the bytes read;
+* a read that meets end of input before the measured length re-measures: if the
+  file now measures past where the read stopped, the measure was a hint and the
+  read continues from there to end of input; otherwise the file shrank under the
+  read, which stays `ErrReadFailed`;
+* a handle that cannot be positioned at all (a pipe or FIFO) is still refused
+  with `ErrReadFailed`, and a measured length the reads fill is the unchanged
+  fast path.
+
+macOS and Windows keep the measured length; their emitted code is the Linux code
+without these arms. `fs::eof` and `fs::size` still measure with `SEEK_END`.
+[[src/codegen/builtins/fs/gen_read_write/read_to_eof.rs:reads_to_eof]]
+[[src/codegen/builtins/fs/gen_read_write/read_to_eof.rs:emit_read_to_eof]]
+[[src/codegen/builtins/fs/gen_read_write/read_to_eof.rs:emit_early_eof_check]]
+
 ## Resolution
 
 `canonicalPath`, `isWithin` (both arguments) and `openWithin` (its `root`) resolve

@@ -45,6 +45,10 @@ for binary data as well as text. When `file` is already at end of input, no byte
 remain and the empty `List OF Byte` is returned. That includes a position past the
 end, which `fs::seek` allows.
 
+On Linux a `/proc` or `/sys` file does not report its length the way a stored
+file does (some report none, some 0, some 4096 whatever they hold); such a file
+is read up to its end instead, and the result holds exactly the bytes read.
+
 If the file was previously read with `fs::readLine`, the buffered read-ahead is
 first reconciled so the measurement and read see the true file-descriptor position
 rather than the block read-ahead. The function only reads from and repositions

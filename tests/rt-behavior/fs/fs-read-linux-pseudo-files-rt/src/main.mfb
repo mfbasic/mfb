@@ -1,0 +1,92 @@
+' bug-1604: a whole-file read of a Linux pseudo-file returns what a read to end of
+' input delivers. Each file is compared with the same file read line by line
+' (fs::readLine reads in blocks to end of input), so the output does not depend on
+' the box. Linux only (test-gate.sh).
+IMPORT fs
+IMPORT io
+IMPORT strings
+IMPORT collections
+IMPORT errorCode
+
+FUNC lineOr(f AS fs::File) AS String
+  RETURN fs::readLine(f) & "\n"
+  TRAP(e)
+    IF e.code = errorCode::ErrEndOfFile THEN
+      RETURN ""
+    END IF
+    RETURN "<err " & toString(e.code) & ">"
+  END TRAP
+END FUNC
+
+FUNC byLines(p AS String) AS String
+  RES f = fs::openFile(p)
+  MUT out AS String = ""
+  MUT line AS String = lineOr(f)
+  WHILE len(line) > 0
+    out = out & line
+    line = lineOr(f)
+  END WHILE
+  RETURN out
+END FUNC
+
+FUNC textOf(p AS String) AS String
+  RETURN fs::readText(p)
+  TRAP(e)
+    RETURN "<err " & toString(e.code) & ">"
+  END TRAP
+END FUNC
+
+FUNC readAllOf(p AS String) AS String
+  RES f = fs::openFile(p)
+  RETURN fs::readAll(f)
+  TRAP(e)
+    RETURN "<err " & toString(e.code) & ">"
+  END TRAP
+END FUNC
+
+FUNC bytesLen(p AS String) AS Integer
+  RETURN len(fs::readBytes(p))
+  TRAP(e)
+    RETURN 0 - e.code
+  END TRAP
+END FUNC
+
+FUNC allBytesLen(p AS String) AS Integer
+  RES f = fs::openFile(p)
+  RETURN len(fs::readAllBytes(f))
+  TRAP(e)
+    RETURN 0 - e.code
+  END TRAP
+END FUNC
+
+FUNC check(p AS String) AS Nothing
+  LET want = byLines(p)
+  LET t = textOf(p)
+  LET a = readAllOf(p)
+  io::print(p & ": nonempty=" & toString(len(want) > 0) & " readText=" & toString(t = want) & " readAll=" & toString(a = want) & " readBytes=" & toString(bytesLen(p) = len(want)) & " readAllBytes=" & toString(allBytesLen(p) = len(want)))
+END FUNC
+
+FUNC main() AS Integer
+  ' seq_file: SEEK_END refused. (Files whose text does not change between two reads.)
+  check("/proc/self/limits")
+  check("/proc/version")
+  check("/proc/filesystems")
+  ' sysfs: measures 4096 whatever it holds.
+  check("/sys/devices/system/cpu/online")
+  ' measures 0 but has content: the NUL-separated argv, not line-shaped.
+  LET cmd = fs::readBytes("/proc/self/cmdline")
+  io::print("/proc/self/cmdline: readBytes nonempty=" & toString(len(cmd) > 0) & " endsInNul=" & toString(collections::get(cmd, len(cmd) - 1) = toByte(0)))
+  ' readAll after a readLine: the rest of the file.
+  RES f = fs::openFile("/proc/self/limits")
+  LET first = fs::readLine(f)
+  LET rest = fs::readAll(f)
+  io::print("limits rest: " & toString(strings::startsWith(first, "Limit")) & " " & toString(first & "\n" & rest = byLines("/proc/self/limits")))
+  ' Regular files: the sized path, an empty one, and one past its end.
+  fs::writeText("target/bug1604_regular.txt", "hello\nworld\n")
+  fs::writeText("target/bug1604_empty.txt", "")
+  io::print("regular=" & toString(fs::readText("target/bug1604_regular.txt") = "hello\nworld\n") & " empty=" & toString(len(fs::readText("target/bug1604_empty.txt")) = 0) & " emptyBytes=" & toString(len(fs::readBytes("target/bug1604_empty.txt"))))
+  RES g = fs::openFile("target/bug1604_regular.txt")
+  fs::seek(g, 100)
+  io::print("past end readAll=[" & fs::readAll(g) & "]")
+  RETURN 0
+END FUNC

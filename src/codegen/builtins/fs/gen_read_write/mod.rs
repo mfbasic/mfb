@@ -18,6 +18,7 @@ use std::collections::HashMap;
 
 mod line;
 mod position;
+pub(crate) mod read_to_eof;
 use line::emit_reconcile_read_buffer;
 pub(crate) use line::lower_fs_read_line_helper;
 pub(crate) use position::{
@@ -216,6 +217,8 @@ pub(crate) fn lower_fs_read_all_helper(
     let read_done = format!("{symbol}_read_done");
     let read_error = format!("{symbol}_read_error");
     let done = format!("{symbol}_done");
+    let eof = EofNames::new(symbol);
+    let to_eof = read_to_eof::reads_to_eof(platform);
 
     let mut vregs = Vregs::new();
     let file = vregs.next();
@@ -277,8 +280,16 @@ pub(crate) fn lower_fs_read_all_helper(
             length: &length,
         },
         &seek_error,
+        to_eof.then_some(eof.fresh.as_str()),
         &read_error,
     )?;
+    if to_eof {
+        // A zero measure is no length at all (`/proc/self/cmdline`).
+        instructions.extend([
+            abi::compare_immediate(&length, "0"),
+            abi::branch_eq(&eof.fresh),
+        ]);
+    }
     instructions.extend([
         abi::add_immediate(abi::return_register(), &length, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
@@ -307,7 +318,7 @@ pub(crate) fn lower_fs_read_all_helper(
         &mut instructions,
         &mut relocations,
     )?;
-    emit_transfer_loop_tail(
+    read_to_eof::emit_sized_read_tail(
         &mut EmitCtx {
             symbol,
             platform_imports,
@@ -315,11 +326,10 @@ pub(crate) fn lower_fs_read_all_helper(
             instructions: &mut instructions,
             relocations: &mut relocations,
         },
-        abi::return_register(),
-        false,
         &cursor,
         &remaining,
         &read_loop,
+        to_eof.then_some(eof.early.as_str()),
         &read_error,
     )?;
     instructions.extend([
@@ -337,7 +347,46 @@ pub(crate) fn lower_fs_read_all_helper(
         abi::label(&encoding_error),
     ]);
     raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
-    instructions.extend([abi::branch(&done), abi::label(&closed)]);
+    instructions.push(abi::branch(&done));
+    if to_eof {
+        let block = vregs.next();
+        let capacity = vregs.next();
+        let count = vregs.next();
+        let mut ctx = EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        };
+        eof.emit(
+            &mut ctx,
+            &mut vregs,
+            read_to_eof::BlockShape { head: 8, tail: 1 },
+            EofState {
+                fd: &fd,
+                start: &start,
+                length: &length,
+                remaining: &remaining,
+                sized: &string,
+                block: &block,
+                capacity: &capacity,
+                count: &count,
+            },
+            &read_error,
+            &alloc_error,
+        )?;
+        // The exact block is the String: its length, and `cursor` at its end
+        // for the NUL `read_done` stores.
+        ctx.instructions.extend([
+            abi::move_register(&string, &block),
+            abi::store_u64(&count, &string, 0),
+            abi::add_immediate(&cursor, &string, 8),
+            abi::add_registers(&cursor, &cursor, &count),
+            abi::branch(&read_done),
+        ]);
+    }
+    instructions.extend([abi::label(&closed)]);
     raise_error_into(
         symbol,
         "ErrResourceClosed",
@@ -531,6 +580,8 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
     let read_error = format!("{symbol}_read_error");
     let alloc_error = format!("{symbol}_alloc_error");
     let done = format!("{symbol}_done");
+    let eof = EofNames::new(symbol);
+    let to_eof = read_to_eof::reads_to_eof(platform);
 
     let mut vregs = Vregs::new();
     let file = vregs.next();
@@ -596,8 +647,16 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
             length: &length,
         },
         &seek_error,
+        to_eof.then_some(eof.fresh.as_str()),
         &read_error,
     )?;
+    if to_eof {
+        // A zero measure is no length at all (`/proc/self/cmdline`).
+        instructions.extend([
+            abi::compare_immediate(&length, "0"),
+            abi::branch_eq(&eof.fresh),
+        ]);
+    }
     instructions.extend([
         abi::move_immediate(&scratch, "Integer", &byte_list_entry_stride().to_string()),
         abi::multiply_registers(&scratch, &length, &scratch),
@@ -613,18 +672,9 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         abi::branch(&alloc_error),
         abi::label(&alloc_ok),
         abi::move_register(&collection, abi::mfb_return(1)),
-        abi::move_immediate(&scratch, "Byte", &byte_list_block_kind().to_string()),
-        abi::store_u8(&scratch, &collection, COLLECTION_OFFSET_KIND),
-        abi::move_immediate(&scratch, "Byte", &COLLECTION_TYPE_NONE.to_string()),
-        abi::store_u8(&scratch, &collection, COLLECTION_OFFSET_KEY_TYPE),
-        abi::move_immediate(&scratch, "Byte", &COLLECTION_TYPE_BYTE.to_string()),
-        abi::store_u8(&scratch, &collection, COLLECTION_OFFSET_VALUE_TYPE),
-        abi::move_immediate(&scratch, "Byte", "1"),
-        abi::store_u8(&scratch, &collection, COLLECTION_OFFSET_FLAGS_VERSION),
-        abi::store_u64(&length, &collection, COLLECTION_OFFSET_COUNT),
-        abi::store_u64(&length, &collection, COLLECTION_OFFSET_CAPACITY),
-        abi::store_u64(&length, &collection, COLLECTION_OFFSET_DATA_LENGTH),
-        abi::store_u64(&length, &collection, COLLECTION_OFFSET_DATA_CAPACITY),
+    ]);
+    emit_byte_list_header(&collection, &length, &scratch, &mut instructions);
+    instructions.extend([
         abi::add_immediate(&entry_cursor, &collection, COLLECTION_HEADER_SIZE),
         abi::move_immediate(&scratch, "Integer", &byte_list_entry_stride().to_string()),
         abi::multiply_registers(&scratch, &length, &scratch),
@@ -656,7 +706,7 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         &mut instructions,
         &mut relocations,
     )?;
-    emit_transfer_loop_tail(
+    read_to_eof::emit_sized_read_tail(
         &mut EmitCtx {
             symbol,
             platform_imports,
@@ -664,11 +714,10 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
             instructions: &mut instructions,
             relocations: &mut relocations,
         },
-        abi::return_register(),
-        false,
         &cursor,
         &remaining,
         &read_loop,
+        to_eof.then_some(eof.early.as_str()),
         &read_error,
     )?;
     instructions.extend([
@@ -676,8 +725,51 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
         abi::move_register(RESULT_VALUE_REGISTER, &collection),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(&done),
-        abi::label(&closed),
     ]);
+    if to_eof {
+        // A byte list's data follows its header directly (kind 2 has no entry
+        // array), so the block is `header + bytes`, the shape the loop grows.
+        if byte_list_entry_stride() != 0 {
+            return Err(format!(
+                "'{symbol}': the read-to-end loop assumes a byte list has no entry array"
+            ));
+        }
+        let block = vregs.next();
+        let capacity = vregs.next();
+        let count = vregs.next();
+        let mut ctx = EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        };
+        eof.emit(
+            &mut ctx,
+            &mut vregs,
+            read_to_eof::BlockShape {
+                head: COLLECTION_HEADER_SIZE,
+                tail: 0,
+            },
+            EofState {
+                fd: &fd,
+                start: &start,
+                length: &length,
+                remaining: &remaining,
+                sized: &collection,
+                block: &block,
+                capacity: &capacity,
+                count: &count,
+            },
+            &read_error,
+            &alloc_error,
+        )?;
+        ctx.instructions
+            .push(abi::move_register(&collection, &block));
+        emit_byte_list_header(&collection, &count, &scratch, ctx.instructions);
+        ctx.instructions.push(abi::branch(&read_done));
+    }
+    instructions.push(abi::label(&closed));
     raise_error_into(
         symbol,
         "ErrResourceClosed",
@@ -710,6 +802,119 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
     Ok((instructions, relocations, 0))
 }
 
+/// A `List OF Byte` block's header for `length` bytes (kind 2: the data follows
+/// the header, no entry array).
+fn emit_byte_list_header(
+    collection: &VirtualRegister,
+    length: &VirtualRegister,
+    scratch: &VirtualRegister,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    instructions.extend([
+        abi::move_immediate(scratch, "Byte", &byte_list_block_kind().to_string()),
+        abi::store_u8(scratch, collection, COLLECTION_OFFSET_KIND),
+        abi::move_immediate(scratch, "Byte", &COLLECTION_TYPE_NONE.to_string()),
+        abi::store_u8(scratch, collection, COLLECTION_OFFSET_KEY_TYPE),
+        abi::move_immediate(scratch, "Byte", &COLLECTION_TYPE_BYTE.to_string()),
+        abi::store_u8(scratch, collection, COLLECTION_OFFSET_VALUE_TYPE),
+        abi::move_immediate(scratch, "Byte", "1"),
+        abi::store_u8(scratch, collection, COLLECTION_OFFSET_FLAGS_VERSION),
+        abi::store_u64(length, collection, COLLECTION_OFFSET_COUNT),
+        abi::store_u64(length, collection, COLLECTION_OFFSET_CAPACITY),
+        abi::store_u64(length, collection, COLLECTION_OFFSET_DATA_LENGTH),
+        abi::store_u64(length, collection, COLLECTION_OFFSET_DATA_CAPACITY),
+    ]);
+}
+
+/// bug-1604: the labels a `File` whole-file read's read-to-end-of-input arm uses.
+struct EofNames {
+    /// Nothing usable was measured: read from the current position.
+    fresh: String,
+    /// The sized read met end of input before the measured length.
+    early: String,
+    hint: String,
+    resume: String,
+    done: String,
+}
+
+impl EofNames {
+    fn new(symbol: &str) -> Self {
+        let l = |name: &str| format!("{symbol}_{name}");
+        EofNames {
+            fresh: l("eof_fresh"),
+            early: l("early_eof"),
+            hint: l("early_hint"),
+            resume: l("eof_resume"),
+            done: l("eof_done"),
+        }
+    }
+
+    /// The early-end decision and the loop; falls through at `done` with the
+    /// exact block in `state.block` and its data length in `state.count`.
+    #[allow(clippy::too_many_arguments)]
+    fn emit(
+        &self,
+        ctx: &mut EmitCtx,
+        vregs: &mut Vregs,
+        shape: read_to_eof::BlockShape,
+        state: EofState,
+        read_error: &str,
+        alloc_error: &str,
+    ) -> Result<(), String> {
+        ctx.instructions.push(abi::label(&self.early));
+        read_to_eof::emit_early_eof_check(
+            ctx,
+            vregs,
+            state.fd,
+            state.start,
+            state.length,
+            state.remaining,
+            read_error,
+            &self.hint,
+        )?;
+        ctx.instructions.extend([
+            abi::label(&self.hint),
+            abi::move_register(state.block, state.sized),
+            abi::move_register(state.capacity, state.length),
+            abi::subtract_registers(state.count, state.length, state.remaining),
+            abi::branch(&self.resume),
+        ]);
+        read_to_eof::emit_read_to_eof(
+            ctx,
+            vregs,
+            shape,
+            &read_to_eof::EofRegs {
+                fd: state.fd,
+                block: state.block,
+                capacity: state.capacity,
+                count: state.count,
+            },
+            &read_to_eof::EofLabels {
+                fresh: &self.fresh,
+                resume: &self.resume,
+                done: &self.done,
+                read_error,
+                alloc_error,
+            },
+        )?;
+        ctx.instructions.push(abi::label(&self.done));
+        Ok(())
+    }
+}
+
+/// The vregs [`EofNames::emit`] reads: the sized read's (`start`, `length`,
+/// `remaining`, the `sized` block) and the loop's own.
+struct EofState<'a> {
+    fd: &'a VirtualRegister,
+    start: &'a VirtualRegister,
+    length: &'a VirtualRegister,
+    remaining: &'a VirtualRegister,
+    sized: &'a VirtualRegister,
+    block: &'a VirtualRegister,
+    capacity: &'a VirtualRegister,
+    count: &'a VirtualRegister,
+}
+
 /// The vregs [`emit_measure_remainder`] reads (`file`, `fd`) and leaves set
 /// (`start`, `end`, `length`); the caller keeps them live across its alloc and
 /// read loop.
@@ -725,7 +930,8 @@ struct RemainderRegs<'a> {
 /// `max(0, end - start)` bytes from the current position `start`, where `end` is
 /// the file's size. `start` = SEEK_CUR, `end` = SEEK_END, then the position is
 /// restored to `start`; a failed seek (a handle that cannot be measured or
-/// repositioned, e.g. a FIFO) goes to `seek_error`.
+/// repositioned, e.g. a FIFO) goes to `seek_error` — except that a failed
+/// `SEEK_END` goes to `unmeasured` when one is given (bug-1604).
 ///
 /// A position past the end is legal (`fs::seek` allows it, and `fs::eof` then
 /// reports `TRUE`), so `end < start` measures zero bytes rather than an error
@@ -742,6 +948,7 @@ fn emit_measure_remainder(
     ctx: &mut EmitCtx,
     regs: RemainderRegs,
     seek_error: &str,
+    unmeasured: Option<&str>,
     read_error: &str,
 ) -> Result<(), String> {
     let RemainderRegs {
@@ -777,12 +984,15 @@ fn emit_measure_remainder(
     )?;
     ctx.instructions
         .push(abi::move_register(start, abi::return_register()));
+    // bug-1604: a handle that was just positioned (`SEEK_CUR` above) but cannot
+    // be measured goes to `unmeasured` where the target reads to end of input;
+    // its position is unchanged, still `start`.
     emit_checked_seek(
         ctx,
         fd,
         abi::move_immediate(abi::c_arg(1), "Integer", "0"),
         "2",
-        seek_error,
+        unmeasured.unwrap_or(seek_error),
     )?;
     ctx.instructions
         .push(abi::move_register(end, abi::return_register()));

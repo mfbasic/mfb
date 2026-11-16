@@ -1,0 +1,207 @@
+{
+  "project": "fs_read_linux_pseudo_files_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "fs", "line": 5 },
+    { "module": "io", "line": 6 },
+    { "module": "strings", "line": 7 },
+    { "module": "collections", "line": 8 },
+    { "module": "errorCode", "line": 9 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lineOr",
+      "line": 11,
+      "params": [
+      { "name": "f", "type": "fs.File", "default": null, "line": 11 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "fs.readLine", "arguments": [{ "kind": "identifier", "value": "f" }] }, "right": { "kind": "string", "value": "\n" } }, "line": 12 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 13,
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrEndOfFile" } },
+        "line": 14,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "" }, "line": 15 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "<err " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": ">" } }, "line": 17 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "byLines",
+      "line": 21,
+      "params": [
+      { "name": "p", "type": "String", "default": null, "line": 21 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 22 },
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 23 },
+      { "kind": "binding", "mutable": true, "name": "line", "type": "String", "value": { "kind": "call", "callee": "lineOr", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 24 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "line" }] }, "right": { "kind": "number", "value": "0" } },
+        "line": 25,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "identifier", "value": "line" } }, "line": 26 },
+        { "kind": "assignment", "name": "line", "value": { "kind": "call", "callee": "lineOr", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 27 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 29 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "textOf",
+      "line": 32,
+      "params": [
+      { "name": "p", "type": "String", "default": null, "line": 32 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "fs.readText", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 33 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 34,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "<err " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": ">" } }, "line": 35 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "readAllOf",
+      "line": 39,
+      "params": [
+      { "name": "p", "type": "String", "default": null, "line": 39 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 40 },
+      { "kind": "return", "value": { "kind": "call", "callee": "fs.readAll", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 41 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 42,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "<err " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "right": { "kind": "string", "value": ">" } }, "line": 43 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "bytesLen",
+      "line": 47,
+      "params": [
+      { "name": "p", "type": "String", "default": null, "line": 47 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "fs.readBytes", "arguments": [{ "kind": "identifier", "value": "p" }] }] }, "line": 48 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 49,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" } }, "line": 50 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "allBytesLen",
+      "line": 54,
+      "params": [
+      { "name": "p", "type": "String", "default": null, "line": 54 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 55 },
+      { "kind": "return", "value": { "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "fs.readAllBytes", "arguments": [{ "kind": "identifier", "value": "f" }] }] }, "line": 56 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 57,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" } }, "line": 58 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "check",
+      "line": 62,
+      "params": [
+      { "name": "p", "type": "String", "default": null, "line": 62 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "want", "type": null, "value": { "kind": "call", "callee": "byLines", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 63 },
+      { "kind": "binding", "mutable": false, "name": "t", "type": null, "value": { "kind": "call", "callee": "textOf", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 64 },
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": { "kind": "call", "callee": "readAllOf", "arguments": [{ "kind": "identifier", "value": "p" }] }, "line": 65 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "p" }, "right": { "kind": "string", "value": ": nonempty=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "want" }] }, "right": { "kind": "number", "value": "0" } }] } }, "right": { "kind": "string", "value": " readText=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "t" }, "right": { "kind": "identifier", "value": "want" } }] } }, "right": { "kind": "string", "value": " readAll=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "identifier", "value": "want" } }] } }, "right": { "kind": "string", "value": " readBytes=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "bytesLen", "arguments": [{ "kind": "identifier", "value": "p" }] }, "right": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "want" }] } }] } }, "right": { "kind": "string", "value": " readAllBytes=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "allBytesLen", "arguments": [{ "kind": "identifier", "value": "p" }] }, "right": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "want" }] } }] } }] }, "line": 66 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 69,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "check", "arguments": [{ "kind": "string", "value": "/proc/self/limits" }] }, "line": 71 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "check", "arguments": [{ "kind": "string", "value": "/proc/version" }] }, "line": 72 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "check", "arguments": [{ "kind": "string", "value": "/proc/filesystems" }] }, "line": 73 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "check", "arguments": [{ "kind": "string", "value": "/sys/devices/system/cpu/online" }] }, "line": 75 },
+      { "kind": "binding", "mutable": false, "name": "cmd", "type": null, "value": { "kind": "call", "callee": "fs.readBytes", "arguments": [{ "kind": "string", "value": "/proc/self/cmdline" }] }, "line": 77 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "/proc/self/cmdline: readBytes nonempty=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": ">", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "cmd" }] }, "right": { "kind": "number", "value": "0" } }] } }, "right": { "kind": "string", "value": " endsInNul=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "cmd" }, { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "cmd" }] }, "right": { "kind": "number", "value": "1" } }] }, "right": { "kind": "call", "callee": "toByte", "arguments": [{ "kind": "number", "value": "0" }] } }] } }] }, "line": 78 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": null, "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "string", "value": "/proc/self/limits" }] }, "line": 80 },
+      { "kind": "binding", "mutable": false, "name": "first", "type": null, "value": { "kind": "call", "callee": "fs.readLine", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 81 },
+      { "kind": "binding", "mutable": false, "name": "rest", "type": null, "value": { "kind": "call", "callee": "fs.readAll", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 82 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "limits rest: " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "strings.startsWith", "arguments": [{ "kind": "identifier", "value": "first" }, { "kind": "string", "value": "Limit" }] }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "first" }, "right": { "kind": "string", "value": "\n" } }, "right": { "kind": "identifier", "value": "rest" } }, "right": { "kind": "call", "callee": "byLines", "arguments": [{ "kind": "string", "value": "/proc/self/limits" }] } }] } }] }, "line": 83 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeText", "arguments": [{ "kind": "string", "value": "target/bug1604_regular.txt" }, { "kind": "string", "value": "hello\nworld\n" }] }, "line": 85 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "fs.writeText", "arguments": [{ "kind": "string", "value": "target/bug1604_empty.txt" }, { "kind": "string", "value": "" }] }, "line": 86 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "regular=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "fs.readText", "arguments": [{ "kind": "string", "value": "target/bug1604_regular.txt" }] }, "right": { "kind": "string", "value": "hello\nworld\n" } }] } }, "right": { "kind": "string", "value": " empty=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "fs.readText", "arguments": [{ "kind": "string", "value": "target/bug1604_empty.txt" }] }] }, "right": { "kind": "number", "value": "0" } }] } }, "right": { "kind": "string", "value": " emptyBytes=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "fs.readBytes", "arguments": [{ "kind": "string", "value": "target/bug1604_empty.txt" }] }] }] } }] }, "line": 87 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "g", "type": null, "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "string", "value": "target/bug1604_regular.txt" }] }, "line": 88 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "fs.seek", "arguments": [{ "kind": "identifier", "value": "g" }, { "kind": "number", "value": "100" }] }, "line": 89 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "past end readAll=[" }, "right": { "kind": "call", "callee": "fs.readAll", "arguments": [{ "kind": "identifier", "value": "g" }] } }, "right": { "kind": "string", "value": "]" } }] }, "line": 90 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 91 }
+      ]
+    }
+    ]
+  }
+  ]
+}
