@@ -1722,6 +1722,10 @@ name = "rt_thread_transfer_file_read_ahead"
 path = "tests/runtime/rt_thread_transfer_file_read_ahead.rs"
 
 [[test]]
+name = "rt_process_receive_cap_scalar_boundary"
+path = "tests/runtime/rt_process_receive_cap_scalar_boundary.rs"
+
+[[test]]
 name = "rt_process_spawn_setup_failures"
 path = "tests/runtime/rt_process_spawn_setup_failures.rs"
 

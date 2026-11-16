@@ -371,6 +371,122 @@ pub(crate) fn emit_spill_pending(
     ]);
 }
 
+/// bug-1629: the bytes at the end of a capped `process::receive` chunk that open a
+/// scalar the cap cut off. `end` holds one past the chunk's last byte (it is
+/// clobbered); on exit `k` holds the length of the trailing INCOMPLETE UTF-8
+/// sequence — `1..=3` when the last lead byte announces more bytes than follow it —
+/// or `0` when the chunk ends on a scalar boundary or its tail is not a valid
+/// sequence prefix at all (ill-formed bytes stay in the chunk, and validation
+/// raises `ErrEncoding` for them as before). The chunk must hold at least four
+/// bytes. `byte` and `t` are scratch. Makes no call, so the Windows arm hands it
+/// fixed registers.
+pub(crate) fn emit_utf8_incomplete_tail(
+    symbol: &str,
+    end: Reg,
+    byte: Reg,
+    t: Reg,
+    k: Reg,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    let lead = format!("{symbol}_cut_lead");
+    let two = format!("{symbol}_cut_not2");
+    let three = format!("{symbol}_cut_not3");
+    let have = format!("{symbol}_cut_have_len");
+    let whole = format!("{symbol}_cut_whole");
+    let done = format!("{symbol}_cut_done");
+    // Walk back over at most three continuation bytes (10xxxxxx) to the byte that
+    // starts the last sequence; `k` counts the bytes from it to the end.
+    for step in 1..=4 {
+        instructions.extend([
+            abi::subtract_immediate(end, end, 1),
+            abi::load_u8(byte, end, 0),
+            abi::move_immediate(k, "Integer", &step.to_string()),
+            abi::move_immediate(t, "Integer", "192"), // 0xC0
+            abi::and_registers(t, byte, t),
+            abi::compare_immediate(t, "128"), // 0x80: a continuation byte
+            abi::branch_ne(&lead),
+        ]);
+    }
+    instructions.extend([
+        // Four continuation bytes in a row: no sequence to complete.
+        abi::branch(&whole),
+        abi::label(&lead),
+        // The sequence length the lead byte announces, into `t`.
+        abi::compare_immediate(byte, "128"),
+        abi::branch_lo(&whole),                   // ASCII: complete by itself
+        abi::move_immediate(t, "Integer", "224"), // 0xE0
+        abi::and_registers(t, byte, t),
+        abi::compare_immediate(t, "192"), // 110xxxxx
+        abi::branch_ne(&two),
+        abi::move_immediate(t, "Integer", "2"),
+        abi::branch(&have),
+        abi::label(&two),
+        abi::move_immediate(t, "Integer", "240"), // 0xF0
+        abi::and_registers(t, byte, t),
+        abi::compare_immediate(t, "224"), // 1110xxxx
+        abi::branch_ne(&three),
+        abi::move_immediate(t, "Integer", "3"),
+        abi::branch(&have),
+        abi::label(&three),
+        abi::move_immediate(t, "Integer", "248"), // 0xF8
+        abi::and_registers(t, byte, t),
+        abi::compare_immediate(t, "240"), // 11110xxx
+        abi::branch_ne(&whole),           // not a lead byte: leave it to validation
+        abi::move_immediate(t, "Integer", "4"),
+        abi::label(&have),
+        // Announced length > bytes present: the sequence is incomplete; keep `k`.
+        abi::compare_registers(t, k),
+        abi::branch_gt(&done),
+        abi::label(&whole),
+        abi::move_immediate(k, "Integer", "0"),
+        abi::label(&done),
+    ]);
+}
+
+/// bug-1629: give the `k` bytes at `src` back to the stream's spill block `buf`
+/// (non-null) so the next `receive`/`receiveBytes`/`poll` serves them first. The
+/// bytes are the last `k` a `receive` took, and a `receive` reads the fd only once
+/// the block is exhausted, so either all `k` came from the block — it still holds
+/// unread bytes after them, and stepping its read offset back `k` returns them — or
+/// the block was exhausted, and the `k` bytes are written to the start of its data
+/// region as its whole content. `src` and `k` are clobbered, as are `t0`/`t1`.
+pub(crate) fn emit_spill_unread(
+    symbol: &str,
+    buf: Reg,
+    src: Reg,
+    k: Reg,
+    t0: Reg,
+    t1: Reg,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    let rewrite = format!("{symbol}_unread_rewrite");
+    let copy = format!("{symbol}_unread_copy");
+    let done = format!("{symbol}_unread_done");
+    instructions.extend([
+        abi::load_u64(t0, buf, SPILL_OFFSET),
+        abi::load_u64(t1, buf, SPILL_LENGTH),
+        abi::compare_registers(t0, t1),
+        abi::branch_ge(&rewrite),
+        abi::subtract_registers(t0, t0, k),
+        abi::store_u64(t0, buf, SPILL_OFFSET),
+        abi::branch(&done),
+        abi::label(&rewrite),
+        abi::store_u64(k, buf, SPILL_LENGTH),
+        abi::store_u64(abi::ZERO, buf, SPILL_OFFSET),
+        abi::add_immediate(t0, buf, SPILL_DATA),
+        abi::label(&copy),
+        abi::compare_immediate(k, "0"),
+        abi::branch_eq(&done),
+        abi::load_u8(t1, src, 0),
+        abi::store_u8(t1, t0, 0),
+        abi::add_immediate(src, src, 1),
+        abi::add_immediate(t0, t0, 1),
+        abi::subtract_immediate(k, k, 1),
+        abi::branch(&copy),
+        abi::label(&done),
+    ]);
+}
+
 /// Take one byte out of `buf` into `dst` and advance the block's read offset, or
 /// branch to `miss` when the block is absent or exhausted (the caller then reads
 /// the fd). `t0`/`t1` are scratch.
