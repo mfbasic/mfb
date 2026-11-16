@@ -196,6 +196,17 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   order. Held for owner rulings: 1524 and 1932 (the Fixed rounding rule is not settled by the spec; 1932 depends on it).
   A: 2142, 1803 (cherry-pick after 2142), 1923, 1542, 1880. B: 1974, 1520, 1687 + 1891 (one fix), 1600.
   Agent numbers: A 2160-2169, B 2170-2179.
+  Landed: 2142, 1803 (cherry-picked after 2142), 1923, 1542, 1520, 1600. Stopped for owner choices: 1880 (the rule
+  works but breaks `flatten-inline-rt`, which relies on the `flatten$Unknown` instance until bug-1881; options: land
+  1881 first, re-baseline that fixture, or type list literals by all their elements), 1687 + 1891 (the rule rejects the
+  compiler's own padded `timeoutMs` sentinel `9223372036854775808` = i64::MIN spelled unsigned; re-spelling it as
+  `-9223372036854775808` changes 60 `.ir` goldens, 2 native goldens and package IR bytes), 1974 (no shared payload
+  classification exists: the first failing site is `construct.rs:emit_payload_length_to_stack`; two designs fit, an owned
+  pointer payload like `Func` or a two-field record in `TypeModel.record_fields`). Held: 1524, 1932 (the Fixed rounding
+  rule is not settled by the spec). Gate: artifact-gate all 50 diffs proven (32 `.ir` = one identical 36-line change;
+  18 native sums), then 0; test-accept 1887 passed, man 1146 passed, check-generated ok, clippy: no warning on an added
+  line. Filed: 2160 (HIGH: every canvas `--app` program fails to build at -O2/-O3 with `unknown AArch64 register
+  'incoming_args'`).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
