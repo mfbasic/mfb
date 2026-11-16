@@ -72,13 +72,23 @@ operation on an empty `AttributedString` therefore always raises.
 write. `removeAttribute` and the ranged `clearAttributes` **split** any covered
 span, keeping the flanks outside the removed range (`removeAttribute` matches spans
 structurally — same member and value; ranged `clearAttributes` matches all). Whole
-`clearAttributes(a)` empties the overlay.
+`clearAttributes(a)` empties the overlay. Each stored span also records its
+**origin**, the start it was added at: `addAttribute` sets it to `start`, a split
+flank and a Tier-B clipped piece keep it unclipped, and every remap moves it by the
+same shift as the span (a slice or trim back by its kept window's first scalar;
+`padLeft`, `repeat`, `replace` and `&` by their offset). [[src/codegen/builtins/astrings/helper_encode_attr.rs:__astrings_encodeAttr]]
+[[src/codegen/builtins/astrings/helper_split_span.rs:__astrings_splitSpan]]
+[[src/codegen/builtins/astrings/helper_window_spans.rs:__astrings_windowSpans]]
 
 ## Read-time resolution
 
 `getAttributes(a, index)` resolves the attributes active at a scalar: for each enum
-member with any covering span, the covering span with the **highest start** wins
-(ties break to the later insertion). The result carries at most one `Attribute` per
+member with any covering span, the covering span with the **highest origin** wins
+(ties break to the later insertion); for a span as the program added it the origin
+is its start. Because a flank or clipped piece keeps its span's origin,
+`removeAttribute`, ranged `clearAttributes` and the Tier-B slices never change which
+span wins at a scalar outside the removed range or inside the kept window.
+[[src/codegen/builtins/astrings/helper_is_winner.rs:__astrings_isWinner]] The result carries at most one `Attribute` per
 member — flags are present when any covering span carries them; font/size take the
 winning span's value. Because resolution happens at read time and losers are never
 trimmed on write, removing a covering winner can reveal a lower-start loser.

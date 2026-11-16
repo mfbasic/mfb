@@ -11,7 +11,7 @@ const BODY: &str =
 r#"REM Emit, into `acc`, each span clipped to the kept original segment [o0, o1] and
 REM re-based to the new-coordinate origin `n0`. A span covering a replaced match
 REM is emitted once per surviving kept segment it intersects (drop-inside,
-REM clip-straddle, split-around all fall out of the intersection).
+REM clip-straddle, split-around all fall out of the intersection); origin moves unclipped.
 FUNC __astrings_remapSegment(acc AS List OF AttrSpan, spans AS List OF AttrSpan, o0 AS Integer, o1 AS Integer, n0 AS Integer) AS List OF AttrSpan
   MUT out AS List OF AttrSpan = acc
   IF o1 < o0 THEN
@@ -27,7 +27,7 @@ FUNC __astrings_remapSegment(acc AS List OF AttrSpan, spans AS List OF AttrSpan,
       hi = o1
     END IF
     IF lo <= hi THEN
-      out = collections::append(out, AttrSpan[n0 + (lo - o0), n0 + (hi - o0), s.seq, s.class, s.member, s.text, s.number])
+      out = collections::append(out, AttrSpan[n0 + (lo - o0), n0 + (hi - o0), s.seq, s.class, s.member, s.text, s.number, n0 + (s.origin - o0)])
     END IF
   NEXT
   RETURN out

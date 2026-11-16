@@ -11,8 +11,8 @@ Severity: MED
 Class: Correctness (silent wrong result)
 Found by: bug hunt 2026-11-11 (h5)
 
-Status: Open
-Regression Test: tests/rt-behavior/astrings/remove-loser-flank-precedence-rt (proposed; the program below, golden `.run`)
+Status: Fixed (bs52 agent A; Option 1)
+Regression Test: tests/rt-behavior/astrings/remove-loser-flank-precedence-rt (golden `build.log` carries the program output)
 
 Read-time resolution picks, per attribute member, the covering span with the **highest
 start** (ties to the later insertion). `removeAttribute` and the ranged `clearAttributes`
@@ -154,21 +154,24 @@ Option 1 keeps every documented result and fixes only the split case.
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add `tests/rt-behavior/astrings/remove-loser-flank-precedence-rt` with the program
-      above; golden `.run` = the Expected block. Confirm it fails for `rm@0` and `rm@5`.
-- [ ] Audit every `AttrSpan[...]` constructor in `src/codegen/builtins/astrings/` for the
-      start/seq it assigns; record the verdicts here.
+- [x] Add `tests/rt-behavior/astrings/remove-loser-flank-precedence-rt` with the program
+      above (plus the different-start rows below); its `build.log` carries the Expected
+      block. Before the fix it printed `rm@0: ::;20::0::;10::123456789`,
+      `rm@5: ::;20::012345::;10::6789` and the wrong `b*` rows listed under Audit.
+- [x] Audit every `AttrSpan[...]` constructor in `src/codegen/builtins/astrings/` for the
+      start/seq it assigns; record the verdicts here (Audit below).
 
 Acceptance: the fixture fails with the Observed output; audit complete.
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Implement Option 1 (or the owner's choice) in `helper_split_span.rs`,
-      `helper_is_winner.rs`, and the window/shift helpers; keep `readSpans`/`writeSpans`
-      encoding in step.
-- [ ] Update `mfb man astrings removeAttribute` and `mfb spec stdlib astrings`
-      §"Read-time resolution" to say a flank keeps its span's precedence.
+- [x] Implement Option 1 in `helper_split_span.rs`, `helper_is_winner.rs`, and the
+      window/shift helpers; `readSpans`/`writeSpans` copy the list whole (no per-field
+      native reader), so only the two field-identical `AttrSpan` declarations change
+      (`astrings/mod.rs` and `validation.rs`).
+- [x] Update `mfb man astrings removeAttribute` / `clearAttributes` / `getAttributes` and
+      `mfb spec stdlib astrings` §"Ranges and storage", §"Read-time resolution".
 
 Acceptance: the Phase 1 fixture passes; `mutate-split-rt`, `attribute-model-rt`,
 `tier-b-*-rt` unchanged.
@@ -181,6 +184,78 @@ Commit: —
 
 Acceptance: gates green.
 Commit: —
+
+## Audit (bs52 agent A): every `AttrSpan[...]` constructor
+
+`grep -rn "AttrSpan\[" src/codegen/builtins/` lists ten, all in `astrings/`:
+
+| Constructor | start it assigns | seq | Verdict before the fix |
+|---|---|---|---|
+| `helper_encode_attr.rs` (3 arms; `addAttribute`, and `removeAttribute`'s match target) | the caller's `start` | caller's | correct (a span as added) |
+| `helper_split_span.rs` left flank | `s.start` | `s.seq` | correct (start unchanged) |
+| `helper_split_span.rs` right flank | `re + 1` (new) | `s.seq` | **wrong**: outranks every span with start <= re (this bug; also the ranged `clearAttributes`, whose flanks tie at `re + 1` and then rank by seq) |
+| `helper_window_spans.rs` (`left`/`right`/`mid`/`trim*`/`strip*`) | `max(s.start, w0) - w0` (clipped) | `s.seq` | **wrong** for a left-clipped span: every span clipped at `w0` ties at 0 and ranks by seq |
+| `helper_remap_segment.rs` (`replace`) | `n0 + (max(s.start, o0) - o0)` (clipped) | `s.seq` | **wrong** the same way per kept segment |
+| `helper_shift_spans.rs` (`padLeft`) | `s.start + delta` | `s.seq` | correct (uniform shift) |
+| `helper_repeat.rs` | `s.start + offset` | `s.seq` | correct (uniform shift per copy; copies are disjoint) |
+| `helper_concat.rs` (`&`) | `s.start + aLen` | `s.seq` | correct (uniform shift; operands disjoint) |
+
+Measured with the pre-fix compiler (the bs52-agent-a tree at c0c323b78c) on the fixture's
+different-start string `b` (size 30 over 3..9 added first, size 40 over 0..9 added second, so
+30 wins over 3..9): `brm@5` (remove 40 at 5) printed `::;40::012::;30::345::;40::6789`,
+`bclr@5` printed `::;40::012::;30::34::;-::5::;40::6789`, `strings::mid(b, 5, 5)` printed
+`::;40::56789` and `strings::right(b, 4)` printed `::;40::6789`. The doc's `clear@5` row is right
+only because its two spans share a start. Every wrong constructor gives a piece a start the
+program never added, so the doc's Option 1 (rank on the start as added, carried by every
+constructor) is the one fix for all three; it is what the doc's Fix Design already prescribes
+for the window and shift helpers.
+
+## Fix (bs52 agent A)
+
+`AttrSpan` gains a last field `origin` (both field-identical declarations:
+`codegen/builtins/astrings/mod.rs` and `codegen/engine/validation/validation.rs`).
+`__astrings_encodeAttr` sets it to `start`; the split flanks keep `s.origin`; the window and
+remap helpers move it by their shift unclipped (`s.origin - w0`, `n0 + (s.origin - o0)`);
+shift, repeat and concat move it by their offset. `__astrings_isWinner` ranks on
+`(origin, seq)`. For spans as the program added them origin equals start, so the documented
+rule and the reveal case (`mutate-split-rt`) are unchanged. The REM comment lines keep their
+line counts, so only the record's one new field line moves the companion's line numbers.
+
+Runtime proof (outside a gate, each fixture built with the fixed `target/release/mfb` and its
+program output diffed against its `build.log`): attribute-model-rt, color-payload-rt,
+copy-drop-rt, fromstring-print-rt, mutate-split-rt, tier-a-queries-rt, tier-b-replace-rt,
+tier-b-transforms-rt, tomarkdown-{empty-font,flags,fontsize}-rt,
+func_term_drawText_attr_valid, strings-pad-to-width-rt, strings-repeat-empty-rt: output
+identical. attribute-bounds-rt: one line differs (below).
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+test-fast (`CARGO_TARGET_DIR=/tmp/bs52-a-target bash scripts/test-fast.sh --test
+rt_builtin_record_package_home --accept remove-loser-flank-precedence-rt`) is red ONLY on
+`build_replay::replay_shard_*` (19 shards), whose failures name exactly the 21 `.ir` goldens
+listed here ("differs from its golden") and nothing else; fmt, check, build, skips,
+release-mfb and accept are ok.
+
+
+- `.ir` of every fixture that embeds the `astrings` companion (`git grep -l AttrSpan -- tests`,
+  21 files): the `AttrSpan` record gains `origin`, the helper bodies of
+  `__astrings_encodeAttr`, `__astrings_splitSpan`, `__astrings_windowSpans`,
+  `__astrings_remapSegment`, `__astrings_shiftSpans`, `__astrings_repeat`, `__astrings_concat`
+  and `__astrings_isWinner` change, and every companion line after the `AttrSpan` TYPE moves by
+  one: tests/rt-behavior/astrings/{attribute-model,color-payload,copy-drop,fromstring-print,
+  mutate-split,tier-a-queries,tier-b-replace,tier-b-transforms,tomarkdown-empty-font,
+  tomarkdown-flags,tomarkdown-fontsize}-rt, rt-behavior/collections/negative-index-rule-rt,
+  rt-behavior/lexical/strings-display-width-rt, rt-behavior/regex/regex-surface-parity-rt,
+  rt-behavior/regex/replace-empty-pattern-rt, rt-behavior/strings/strings-empty-needle-rt,
+  rt-behavior/strings/strings-pad-to-width-rt, rt-behavior/strings/strings-repeat-empty-rt,
+  rt-behavior/term/func_term_drawText_attr_valid, rt-behavior/trap/inline-trap-unproved-builtin-rt,
+  rt-error/astrings/attribute-bounds-rt.
+- `tests/rt-error/astrings/attribute-bounds-rt/golden/build.log`: `Location:
+  builtins/astrings.mfb:187:10` becomes `:188:10` (the same raise, one line lower behind the new
+  `origin` field line).
+- No native-code golden: no `.ncode*`/`.nir*` golden exists for an astrings-importing fixture,
+  and no byte-identity builtin imports astrings (`grep -rl "IMPORT astrings" tests/byte-identity`
+  finds nothing).
 
 ## Validation Plan
 

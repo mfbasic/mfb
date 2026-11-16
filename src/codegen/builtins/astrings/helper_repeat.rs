@@ -21,7 +21,7 @@ r#"FUNC __astrings_repeat(a AS AttributedString, times AS Integer) AS Attributed
   WHILE i < total
     LET offset AS Integer = (i / per) * n
     LET s AS AttrSpan = collections::get(spans, i MOD per)
-    out = collections::append(out, AttrSpan[s.start + offset, s.endIndex + offset, s.seq, s.class, s.member, s.text, s.number])
+    out = collections::append(out, AttrSpan[s.start + offset, s.endIndex + offset, s.seq, s.class, s.member, s.text, s.number, s.origin + offset])
     i = i + 1
   END WHILE
   RETURN __astrings_assemble(newText, out)

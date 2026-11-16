@@ -11,7 +11,7 @@ const BODY: &str =
 r#"REM Append the surviving flanks of `s` after removing the inclusive range
 REM [rs, re] to `acc`, returning the updated list. A span not overlapping the
 REM range survives whole; a straddler keeps its left flank [s.start, rs-1] and/or
-REM right flank [re+1, s.endIndex]; the overlap is dropped. Flanks keep `s`'s seq.
+REM right flank [re+1, s.endIndex]; the overlap is dropped. Flanks keep seq+origin.
 FUNC __astrings_splitSpan(acc AS List OF AttrSpan, s AS AttrSpan, rs AS Integer, re AS Integer) AS List OF AttrSpan
   MUT out AS List OF AttrSpan = acc
   IF s.endIndex < rs OR s.start > re THEN
@@ -19,10 +19,10 @@ FUNC __astrings_splitSpan(acc AS List OF AttrSpan, s AS AttrSpan, rs AS Integer,
     RETURN out
   END IF
   IF s.start <= rs - 1 THEN
-    out = collections::append(out, AttrSpan[s.start, rs - 1, s.seq, s.class, s.member, s.text, s.number])
+    out = collections::append(out, AttrSpan[s.start, rs - 1, s.seq, s.class, s.member, s.text, s.number, s.origin])
   END IF
   IF re + 1 <= s.endIndex THEN
-    out = collections::append(out, AttrSpan[re + 1, s.endIndex, s.seq, s.class, s.member, s.text, s.number])
+    out = collections::append(out, AttrSpan[re + 1, s.endIndex, s.seq, s.class, s.member, s.text, s.number, s.origin])
   END IF
   RETURN out
 END FUNC"#;

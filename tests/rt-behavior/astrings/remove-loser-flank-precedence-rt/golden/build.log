@@ -1,0 +1,22 @@
+$ mfb build -ast -ir tests/rt-behavior/astrings/remove-loser-flank-precedence-rt
+Wrote AST to tests/rt-behavior/astrings/remove-loser-flank-precedence-rt/remove_loser_flank_precedence_rt.ast
+Wrote IR to tests/rt-behavior/astrings/remove-loser-flank-precedence-rt/remove_loser_flank_precedence_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/astrings/remove-loser-flank-precedence-rt
+Wrote executable to tests/rt-behavior/astrings/remove-loser-flank-precedence-rt/build/remove_loser_flank_precedence_rt.out
+[exit 0]
+$ tests/rt-behavior/astrings/remove-loser-flank-precedence-rt/build/remove_loser_flank_precedence_rt.out
+before:  ::;20::0123456789
+rm@0:    ::;20::0123456789
+rm@5:    ::;20::0123456789
+rm@9:    ::;20::0123456789
+clear@5: ::;20::01234::;-::5::;20::6789
+b:       ::;40::012::;30::3456789
+brm@5:   ::;40::012::;30::3456789
+bclr@5:  ::;40::012::;30::34::;-::5::;30::6789
+bmid@5:  ::;30::56789
+bright4: ::;30::6789
+bsplit:  ::;30::456789
+bcat:    xy::;40::012::;30::3456789
+reveal:  ::;40::012::;30::34::;40::5::;30::6789
+[exit 0]

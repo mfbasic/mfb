@@ -20,7 +20,9 @@ matching span touches is not an error: the result carries the same attributes as
 every attribute over a range regardless of which it is, use `astrings::clearAttributes`; to add one
 back, `astrings::addAttribute`. A matching
 span that straddles the range is **split**: the part before `start` and/or the part after
-`endIndex` survives, and the overlap is dropped. Because a higher start wins where spans overlap, removing a covering
+`endIndex` survives, and the overlap is dropped. A surviving part still ranks as the span it came
+from (by the start that span was added at), so at every scalar outside the range the result
+resolves exactly as `value` does. Because a higher start wins where spans overlap, removing a covering
 winner can reveal a lower-start loser at read time.
 
 **An invalid range raises.** `start` must be zero or more and no greater than

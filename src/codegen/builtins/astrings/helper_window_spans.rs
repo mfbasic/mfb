@@ -8,8 +8,8 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"REM Clip each span to the kept scalar window [w0, w1] (inclusive) and shift it to
-REM the new origin by -w0; drop a span that falls entirely outside the window.
+r#"REM Clip each span to the kept scalar window [w0, w1] (inclusive) and shift it,
+REM and its unclipped origin, by -w0; drop a span entirely outside the window.
 FUNC __astrings_windowSpans(spans AS List OF AttrSpan, w0 AS Integer, w1 AS Integer) AS List OF AttrSpan
   MUT out AS List OF AttrSpan = []
   FOR EACH s IN spans
@@ -22,7 +22,7 @@ FUNC __astrings_windowSpans(spans AS List OF AttrSpan, w0 AS Integer, w1 AS Inte
       hi = w1
     END IF
     IF lo <= hi THEN
-      out = collections::append(out, AttrSpan[lo - w0, hi - w0, s.seq, s.class, s.member, s.text, s.number])
+      out = collections::append(out, AttrSpan[lo - w0, hi - w0, s.seq, s.class, s.member, s.text, s.number, s.origin - w0])
     END IF
   NEXT
   RETURN out

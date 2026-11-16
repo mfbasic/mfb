@@ -11,11 +11,11 @@ const BODY: &str =
 r#"FUNC __astrings_encodeAttr(start AS Integer, endIndex AS Integer, seq AS Integer, attr AS Attribute) AS AttrSpan
   MATCH attr
     CASE AttrFlag(f)
-      RETURN AttrSpan[start, endIndex, seq, 0, __astrings_flagMember(f.kind), "", 0]
+      RETURN AttrSpan[start, endIndex, seq, 0, __astrings_flagMember(f.kind), "", 0, start]
     CASE AttrText(t)
-      RETURN AttrSpan[start, endIndex, seq, 1, 0, t.value, 0]
+      RETURN AttrSpan[start, endIndex, seq, 1, 0, t.value, 0, start]
     CASE AttrNumber(n)
-      RETURN AttrSpan[start, endIndex, seq, 2, __astrings_numberMember(n.kind), "", n.value]
+      RETURN AttrSpan[start, endIndex, seq, 2, __astrings_numberMember(n.kind), "", n.value, start]
   END MATCH
 END FUNC"#;
 

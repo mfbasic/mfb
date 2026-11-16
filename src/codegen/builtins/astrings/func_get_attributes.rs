@@ -14,6 +14,9 @@ const INTRO: &str = r#"The resolved attributes active at a scalar index."#;
 
 const DESC: &str = r#"`getAttributes` returns the attributes in effect at scalar `index`: for each enum member with any
 covering span, the covering span with the **highest start** wins (ties break to the later insertion).
+A span that `removeAttribute`, `clearAttributes` or a `strings::` slice cut down keeps the start it
+was added at for this ranking (moved with the text it covers), so what survives ranks as the whole
+span did.
 The result is an empty list when no span covers the scalar; otherwise it carries at most one
 `astrings::Attribute` per member — flags are present when any covering span carries them;
 font, font size, foreground and background each take the winning span's value. The resolved attributes come back in the order their

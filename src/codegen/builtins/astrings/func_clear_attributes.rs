@@ -18,7 +18,8 @@ const DESC: &str = r#"`clearAttributes` returns a new `AttributedString` with at
 empties the entire attribute overlay. The three-argument form clears every attribute over the
 inclusive range `[start, endIndex]`, **splitting** any span that straddles the range so its flanks
 outside the range survive (whichever attributes they are — unlike `removeAttribute`, which clears
-only the one attribute you name).
+only the one attribute you name). A surviving flank still ranks as the span it came from, so at
+every scalar outside the range the result resolves exactly as `value` does.
 
 **An invalid range raises.** `start` must be zero or more and no greater than
 `endIndex`, or the call raises `ErrInvalidArgument` (`invalid attribute range`);

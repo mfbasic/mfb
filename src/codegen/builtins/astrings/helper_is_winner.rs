@@ -9,16 +9,16 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"REM Whether `s` is the winning span for its (class, member) among `covering`:
-REM no other covering span of the same class+member has a higher start, or an
-REM equal start with a higher seq (later insertion). Exactly one span per
-REM (class, member) wins, since seq is unique.
+REM no covering span of its class+member has a higher origin (the start it was
+REM added at, which a flank or clipped piece keeps: bug-1646) or an equal origin
+REM and a higher seq (later insertion). One span per (class, member) wins.
 FUNC __astrings_isWinner(s AS AttrSpan, covering AS List OF AttrSpan) AS Boolean
   FOR EACH t IN covering
     IF t.class = s.class AND t.member = s.member THEN
-      IF t.start > s.start THEN
+      IF t.origin > s.origin THEN
         RETURN FALSE
       END IF
-      IF t.start = s.start AND t.seq > s.seq THEN
+      IF t.origin = s.origin AND t.seq > s.seq THEN
         RETURN FALSE
       END IF
     END IF

@@ -1,0 +1,36 @@
+' bug-1646: removing, clearing or slicing part of a span never changes which span
+' wins outside the removed range or at a kept scalar. A surviving flank or a clipped
+' piece keeps the precedence of the span the program added (its original start,
+' then its insertion order), not the start it happens to have now.
+IMPORT astrings
+IMPORT strings
+IMPORT io
+
+FUNC main() AS Integer
+  ' Equal starts: size 20 was added later, so it wins everywhere.
+  MUT a AS AttributedString = astrings::fromString("0123456789")
+  a = astrings::addAttribute(a, 0, 9, astrings::fontSize(10))
+  a = astrings::addAttribute(a, 0, 9, astrings::fontSize(20))
+  io::print("before:  " & astrings::toMarkdown(a))
+  io::print("rm@0:    " & astrings::toMarkdown(astrings::removeAttribute(a, 0, 0, astrings::fontSize(10))))
+  io::print("rm@5:    " & astrings::toMarkdown(astrings::removeAttribute(a, 5, 5, astrings::fontSize(10))))
+  io::print("rm@9:    " & astrings::toMarkdown(astrings::removeAttribute(a, 9, 9, astrings::fontSize(10))))
+  io::print("clear@5: " & astrings::toMarkdown(astrings::clearAttributes(a, 5, 5)))
+  ' Different starts: size 30 starts later, so it wins over 3..9 though size 40
+  ' was added after it.
+  MUT b AS AttributedString = astrings::fromString("0123456789")
+  b = astrings::addAttribute(b, 3, 9, astrings::fontSize(30))
+  b = astrings::addAttribute(b, 0, 9, astrings::fontSize(40))
+  io::print("b:       " & astrings::toMarkdown(b))
+  io::print("brm@5:   " & astrings::toMarkdown(astrings::removeAttribute(b, 5, 5, astrings::fontSize(40))))
+  io::print("bclr@5:  " & astrings::toMarkdown(astrings::clearAttributes(b, 5, 5)))
+  io::print("bmid@5:  " & astrings::toMarkdown(strings::mid(b, 5, 5)))
+  io::print("bright4: " & astrings::toMarkdown(strings::right(b, 4)))
+  ' A flank keeps its precedence through a later slice and a concatenation.
+  LET split AS AttributedString = astrings::removeAttribute(b, 5, 5, astrings::fontSize(40))
+  io::print("bsplit:  " & astrings::toMarkdown(strings::mid(split, 4, 6)))
+  io::print("bcat:    " & astrings::toMarkdown(astrings::fromString("xy") & split))
+  ' Removing the winner still reveals the lower-start loser (unchanged).
+  io::print("reveal:  " & astrings::toMarkdown(astrings::removeAttribute(b, 5, 5, astrings::fontSize(30))))
+  RETURN 0
+END FUNC

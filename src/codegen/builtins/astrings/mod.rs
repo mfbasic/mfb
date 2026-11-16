@@ -243,7 +243,10 @@ pub(crate) fn register(r: &mut Registry) {
     // `AttrSpan` registered in `validation.rs` (the `AttributedString` overlay
     // element). Not exported: only the injected helpers and the native bridge touch
     // it. `class`: 0=flag, 1=text, 2=number. `member`: the enum-member ordinal within
-    // that class. `text`/`number`: the flat attribute payload. The inclusive end of the
+    // that class. `text`/`number`: the flat attribute payload. `origin`: the start the
+    // program added the span at, moved with the text by every remap and kept by a split
+    // flank or a clipped piece, so precedence (`__astrings_isWinner`) is a property of
+    // the span as added, not of where a surviving piece starts (bug-1646). The inclusive end of the
     // range is `endIndex` (not `end`, a reserved keyword that can be neither a member
     // accessed with `.` nor a parameter/field identifier) — `end<Noun>` is the
     // language-wide spelling for a range bound, and it matches this package's public
@@ -285,6 +288,11 @@ pub(crate) fn register(r: &mut Registry) {
             },
             RecordProp {
                 name: "number",
+                ty: ParameterType::Integer,
+                description: "",
+            },
+            RecordProp {
+                name: "origin",
                 ty: ParameterType::Integer,
                 description: "",
             },

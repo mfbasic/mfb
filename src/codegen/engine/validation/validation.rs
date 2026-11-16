@@ -492,9 +492,9 @@ impl TypeModel {
         //
         // The overlay element `AttrSpan` (plan-89-B) is a codegen-internal flat
         // record: an inclusive `[start,end]` scalar range, an insertion `seq` for
-        // the higher-start-wins tie-break, and a flat encoding of one attribute
+        // the higher-start-wins tie-break, a flat encoding of one attribute
         // (`class` 0=flag/1=text/2=number, the enum-member ordinal, plus the String
-        // and Integer payloads). Registered UNCONDITIONALLY so `AttributedString`'s
+        // and Integer payloads), and the `origin` start that ranks it. Registered UNCONDITIONALLY so `AttributedString`'s
         // layout is fully resolvable even in a program that never imports `astrings`
         // (a defaulted/parameter `AttributedString` still copies and drops). The
         // companion declares a matching `AttrSpan` so the `.mfb` bridge can read and
@@ -513,6 +513,9 @@ impl TypeModel {
                 ("member".to_string(), ParameterType::Integer),
                 ("text".to_string(), ParameterType::String),
                 ("number".to_string(), ParameterType::Integer),
+                // The start the program added the span at: the precedence key a
+                // split flank or a clipped piece keeps (bug-1646).
+                ("origin".to_string(), ParameterType::Integer),
             ],
         );
         record_fields.insert(
