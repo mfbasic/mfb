@@ -1,5 +1,10 @@
 # bug-1846: a DOC block for a PRIVATE declaration is `DOC_UNRESOLVED`, or silently binds a same-named PUBLIC declaration in another file
 
+> **Cause (coordinator, phase 36).** Rule: every reference in a file to a PRIVATE declaration follows the file-scoped rename, a DOC header included (`mfb spec language documentation`: a DOC block may name a non-exported declaration).
+> Place: `src/ast/scope_privates.rs:rewrite_item_refs` ends with `Item::FuncAlias(_) | Item::Doc(_) => {}`: a DOC header's name is never renamed, so it resolves by its source spelling (unknown, or a same-named PUBLIC one in another file).
+> Fix: rewrite the DOC header name through the file's `rename` map in the `Item::Doc` arm (the DOC's ARG lines then validate against the renamed declaration). Verify `mfb doc` renders it in the Internal section.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

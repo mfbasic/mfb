@@ -1,5 +1,10 @@
 # bug-1564: a user `TYPE`/`UNION`/`ENUM` named after a built-in type (`Integer`, `String`, `Boolean`, `Float`, `List`, `Map`, `Error`) is accepted silently and then unusable; the one reserved name that is refused (`Pair`) is reported at `<builtin prelude>:1`
 
+> **Cause (coordinator, phase 36).** Rule: a top-level `TYPE`/`UNION`/`ENUM` whose name is already a built-in type name is `SYMBOL_DUPLICATE_TOP_LEVEL`, located at the user's declaration.
+> Place: `src/resolver/mod.rs`, the declaration pass (`insert_top_level` checks only `self.top_levels`); the built-in names live in `BUILTIN_TYPES` and are seeded into `self.types` only, so no collision is seen. `Pair`/`Partition` are located in the prelude file because it is merged after the user's files (`src/ast/manifest.rs:builtin_prelude_file`).
+> Fix: one collision check against the reserved set (every bare `BUILTIN_TYPES` entry plus the compiler-owned templates the doc lists) at the user's declaration; the `Pair` location is fixed by the same check. First grep `tests/` and `src/codegen/builtins/**/*.mfb` for a declaration of such a name (the doc's Phase 1).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

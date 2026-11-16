@@ -1,5 +1,10 @@
 # bug-1623: `os::getEnv`, `os::getEnvOr` and `os::environ` copy host bytes into a String without UTF-8 validation, building ill-formed Strings
 
+> **Cause (coordinator, phase 36).** Rule: every `String` is valid UTF-8 by construction, so a host-boundary copy validates (`crate::codegen::string::validate::emit_call_validate_utf8`, as `os::args`/`os::prog`/`fs::readText` do) and raises `ErrEncoding` for ill-formed bytes. Bug-1605 is the same rule at the file-name boundary: ONE fix, one shared validate step.
+> Place: the copy sites named in each doc's Root Cause: `os/gen_env.rs:lower_get_env`, `func_get_env_or.rs`, `func_environ.rs` (value AND name); `fs/gen_directory/list.rs:lower_fs_list_directory_helper`, `fs/gen_canonical.rs`, `fs/gen_directory/mod.rs` (`getcwd`, `TMPDIR`), `os/func_executable_path.rs`.
+> Fix: one validate call after each host copy, `ErrEncoding` raised; `os::environ`/`listDirectory` raise for the whole result (as `os::args` fails the whole list; the docs' recommended default, not a skip). Add `ErrEncoding` to the man error tables and the spec. Linux-only for 1605 (box 2226, glibc); macOS cannot create a bad name, so 1623's env case carries the macOS test.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

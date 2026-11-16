@@ -1,5 +1,10 @@
 # bug-2201: an inline `TRAP` on a call returning `MapEntry OF K TO V` dies in native lowering, unlocated ("cannot materialize default value for type 'MapEntry OF …'")
 
+> **Cause (coordinator, phase 36).** Rule (hypothesis from the doc, trace it first): the inline-`TRAP` desugar binds `$trap_valN` for the call's type, and a pointer-typed result has a null word as its error-path value; the native default-value materializer has no arm for `MapEntryOf` (a `MapEntry` has no zero value).
+> Place: the native default-value materializer that reports "cannot materialize default value for type 'MapEntry OF …'" (grep that message), and the inline-TRAP binding it serves.
+> Fix: the owned-pointer slot of a `MapEntry` takes the same null-word default the other owned pointer types take there, in that one materializer; the program in the doc prints `H trapped`, exits 0, with a balanced `--debug` arena. If measurement shows the cause is elsewhere, say so and fix that place under the same rule.
+> Deletes: nothing.
+
 Last updated: 2026-11-16
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1850: a PRIVATE TYPE on a thread's message plane (`ThreadWorker OF Hid TO …`, `Thread OF Hid TO …`) is `SYMBOL_UNKNOWN_TYPE` for the whole thread type
 
+> **Cause (coordinator, phase 36).** Rule: the same file-scope rename (`scope_privates.rs`) rewrites a type string by identifier token; every later consumer of a type string must then treat a mangled name `#<16 hex>$Name` as ONE identifier.
+> Place: `src/types.rs:type_prefix_len` (and its callers that split `ThreadWorker OF Msg TO Out`, around `src/types.rs:1344`): it measures a type prefix by parse constructor and does not measure a mangled private name, so the whole thread spelling is "unknown".
+> Fix: `type_prefix_len` measures a mangled name as one identifier, bare and under `List OF`/`Thread OF`; extend its guard `type_prefix_len_measures_every_parse_constructor`. If measurement shows the scanner is fine and another place is wrong, say so and fix that place under the same rule.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

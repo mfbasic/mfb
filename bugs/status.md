@@ -246,6 +246,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   hard error). 1627 raises `ErrReadFailed` for a FIFO (the fs layer's answer to the same failed rewind). Gate:
   artifact-gate all 236 diffs proven (219 are `_mfb_rt_io_stdout_drain`), then 0; test-accept 1904 passed, man 1146
   passed, check-generated ok, test-fast with 81 package-named test binaries ok. Filed: 2220, 2230, 2231, 2232.
+* **Phase 36 (bug-staging-55, list fixed when its first agent starts):** MED, the rows not yet reached (owner, perf,
+  hardware and design rows skipped: 2200 waits on bug-1974's containment ruling, 1750 needs a contract choice, 1624 an
+  option choice, 1307 and 1524 owner rulings). A (PRIVATE rename misses type positions, `scope_privates.rs`): 2030 +
+  1971 (one fix), 1850, 1846, 1847. B (host bytes, resolver, trap): 1623 + 1605 (one fix: validate host bytes into a
+  String), 1564, 1644, 2201. Agent numbers: A 2240-2249, B 2250-2259.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

@@ -1,5 +1,8 @@
 # bug-1971: a `PRIVATE TYPE` cannot be named as a UNION member, even by a union in the same file — `SYMBOL_UNKNOWN_TYPE`, or, when another file has a PUBLIC type of that name, the union silently takes the other file's type
 
+> **Cause (coordinator, phase 36).** Same cause and one fix as bug-2030 (the `Item::Type` arm of `src/ast/scope_privates.rs:rewrite_item_refs` leaves a UNION's member list un-renamed). The agent closes both docs from the one change; this doc's second program (a same-named PUBLIC type in another file) is the extra test.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-2030: a `PRIVATE TYPE` named as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`
 
+> **Cause (coordinator, phase 36).** Rule: PRIVATE is file-scoped by renaming (`src/ast/scope_privates.rs` module doc): every reference to a PRIVATE type inside its own file follows the rename, in every type position.
+> Place: `scope_privates.rs:rewrite_item_refs`, the `Item::Type` arm: it rewrites `includes` and record `fields` but not a UNION's member list (bug-1971 is the same cause: one fix closes both docs).
+> Fix: rewrite the union members (and their `INCLUDES`) through the same `rewrite_type_str` map in that arm. Add the two fixtures of bug-1971 (private member; private member beside a same-named PUBLIC type in another file).
+> Deletes: nothing.
+
 Last updated: 2026-11-12
 Effort: small (<1h)
 Severity: MEDIUM

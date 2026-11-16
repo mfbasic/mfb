@@ -1,5 +1,10 @@
 # bug-1644: a user template's type-argument count is never checked at the use site — `Box OF (Integer, String)` builds, too few/too many via `OF` report inside the template body, a bare `Box` is "not a top-level project type"
 
+> **Cause (coordinator, phase 36).** Rule: a template use site supplies exactly the number of type arguments the declaration takes (`mfb spec language`, templates).
+> Place: `src/resolver/resolution/types.rs:resolve_type`, the `ParameterType::UserOf(head, args)` arm: it checks `head` and resolves each arg but never the arity (the resolver keeps declarations by name only); `src/monomorph/helpers.rs:bind_template_arguments` then zips and silently truncates.
+> Fix: record each template's parameter count where the resolver records the declaration, compare it ONCE in that arm (bare `Box` for a template, too many, too few, nested `OF`), one located diagnostic at the use; leave the monomorph zip as is. Reuse an existing rule code if one fits; a new rule goes in the diagnostics rule table and spec.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

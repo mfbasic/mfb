@@ -1,5 +1,8 @@
 # bug-1605: on Linux, `fs::listDirectory`, `fs::canonicalPath`, `fs::currentDirectory` and `os::executablePath` copy non-UTF-8 file-name bytes into a String unvalidated
 
+> **Cause (coordinator, phase 36).** Same rule and ONE fix as bug-1623 (validate host bytes at the copy, raise `ErrEncoding`); the file-name and path copy sites are the ones listed in this doc's Root Cause. See bug-1623's note for the shared helper and the whole-listing decision.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

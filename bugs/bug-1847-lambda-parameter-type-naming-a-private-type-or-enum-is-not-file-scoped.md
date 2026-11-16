@@ -1,5 +1,10 @@
 # bug-1847: a lambda parameter typed with a PRIVATE TYPE/ENUM of its own file is `SYMBOL_UNKNOWN_TYPE`, or binds a same-named PUBLIC type from another file
 
+> **Cause (coordinator, phase 36).** Rule: every type position in a file follows the PRIVATE rename (`scope_privates.rs`).
+> Place: `src/ast/scope_privates.rs:rewrite_expr`, the `Expression::Lambda` arm: it registers the parameter names as locals and rewrites the body, but never rewrites the parameters' `type_name` annotations (nor a FUNC-typed one that mentions the private type).
+> Fix: rewrite each lambda parameter's annotation through `rewrite_type_str(…, types)` in that arm, as `rewrite_item_refs` does for a FUNC's parameters.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
