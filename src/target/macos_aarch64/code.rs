@@ -440,6 +440,8 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
             .get("_write")
             .ok_or_else(|| "io.print runtime helper requires _write import".to_string())?
             .clone();
+        // bug-1631: xnu refuses a length above INT_MAX; ask for at most one chunk.
+        super::io_chunk::emit_io_chunk_clamp(from, instructions);
         instructions.push(abi::branch_link("_write"));
         relocations.push(CodeRelocation {
             from: from.to_string(),
@@ -759,6 +761,8 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Result<(), String> {
+        // bug-1631: xnu refuses a length above INT_MAX; ask for at most one chunk.
+        super::io_chunk::emit_io_chunk_clamp(from, instructions);
         emit_libsystem_call(from, "_read", platform_imports, instructions, relocations)
     }
 

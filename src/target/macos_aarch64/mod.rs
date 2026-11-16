@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 pub(crate) mod app;
 pub(crate) mod code;
+pub(crate) mod io_chunk;
 pub(crate) mod plan;
 pub(crate) mod tls;
 

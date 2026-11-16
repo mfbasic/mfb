@@ -72,6 +72,19 @@ nearest existing ancestor is not a directory), or *other*.
 The helper is emitted once per program, when a member that calls it is used.
 [[src/codegen/builtins/fs/gen_classify.rs:CLASSIFYING_MEMBERS]]
 
+## Transfer size
+
+No transfer is limited by the size one host call accepts. Every write and read loop
+(`fs` whole-file and handle I/O, `io` standard output and error, `tcp`) advances by
+the count the call returns and calls again until the length is moved, so a short
+count is never an error. macOS `write(2)`/`read(2)` refuse a length above
+`INT_MAX` with `EINVAL` before moving a byte, so the macOS seam asks for at most
+`MAX_IO_CHUNK` = `0x7fff_f000` bytes per call — Linux's own per-call ceiling
+(`MAX_RW_COUNT`), which its kernel applies itself, returning the short count. The
+other targets pass the length unclamped.
+[[src/target/macos_aarch64/io_chunk.rs:MAX_IO_CHUNK]]
+[[src/target/macos_aarch64/io_chunk.rs:emit_io_chunk_clamp]]
+
 ## Resolution
 
 `canonicalPath`, `isWithin` (both arguments) and `openWithin` (its `root`) resolve
