@@ -12,9 +12,11 @@ connection (`state.closed`, the `Connection: close` terminator); or the bytes
 accumulated so far already form a complete response frame (Content-Length
 satisfied, or the final `chunked` chunk seen). The frame check is an early-out, so
 a well-framed reply completes before the peer's EOF is observed. A response that
-has no body — the reply to a `HEAD` request (`state.method`), or a `1xx`, `204`
+has no body — the reply to a `HEAD` request (`state.method`), or a `101`, `204`
 or `304` status — is complete as soon as its head has arrived, whatever its
-`Content-Length` or `Transfer-Encoding` say.
+`Content-Length` or `Transfer-Encoding` say. An interim `1xx` reply (any `1xx`
+but `101`, such as `100 Continue` or `103 Early Hints`) is never the end:
+`done` stays `FALSE` until the final response that follows it is complete.
 
 `done` is a pure predicate over `stream.state`: it neither reads the socket nor
 mutates STATE. Call it at the top of the drive loop; once it is `TRUE`, call

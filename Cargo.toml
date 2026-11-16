@@ -948,6 +948,10 @@ name = "rt_http_client_truncated_response"
 path = "tests/net/rt_http_client_truncated_response.rs"
 
 [[test]]
+name = "rt_http_client_interim_response"
+path = "tests/net/rt_http_client_interim_response.rs"
+
+[[test]]
 name = "rt_http_finish_state_err_validation"
 path = "tests/net/rt_http_finish_state_err_validation.rs"
 

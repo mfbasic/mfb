@@ -60,6 +60,7 @@ mod helper_dispatch;
 mod helper_disposition_param;
 mod helper_empty_request;
 mod helper_ext_content_type;
+mod helper_final_head_start;
 mod helper_frame_advance;
 mod helper_frame_complete;
 mod helper_frame_start;
@@ -581,6 +582,7 @@ pub(crate) fn register(r: &mut Registry) {
     helper_framing_length::register(&mut pkg);
     helper_request_framing::register(&mut pkg);
     helper_status_of_head::register(&mut pkg);
+    helper_final_head_start::register(&mut pkg);
     helper_frame_complete::register(&mut pkg);
     helper_chunked_scan::register(&mut pkg);
     helper_chunked_complete::register(&mut pkg);

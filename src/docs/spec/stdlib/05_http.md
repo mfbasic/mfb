@@ -109,7 +109,7 @@ separator) uses it.
 ## Response Parsing
 
 A response is parsed only once it is complete (RFC 9112 §8). The client has one
-completion predicate, `frameComplete(raw, method, closed)`: the head must be
+completion predicate, `frameComplete(raw, method, closed)`: the final head must be
 terminated by `CRLF CRLF`, and then the response is complete when it is
 bodyless, when a `chunked` body has reached its last chunk, when a
 `Content-Length: N` body has `N` bytes, or — for a close-delimited body, which
@@ -124,11 +124,29 @@ success.
 
 [[src/codegen/builtins/http/helper_frame_complete.rs:__http_frameComplete]] [[src/codegen/builtins/http/func_finish.rs:__http_finish]]
 
-The complete byte stream is split at the first `CRLF CRLF` into a head section
+### Interim responses
+
+A server may send any number of `1xx` interim responses before the final one
+(RFC 9110 §15.2). Both `frameComplete` and the parse start from the same walk,
+`finalHeadStart(raw)`: while the head at the current offset is terminated by
+`CRLF CRLF` and its status is in `100..199` and is not `101`, the walk moves past
+that `CRLF CRLF` (an interim response has no body, RFC 9112 §6.3 rule 1). It stops
+at the first head that is not interim, or at a head whose `CRLF CRLF` has not
+arrived, so an interim head alone is never a complete response, and the interim
+heads' status, reason and header fields never reach the `Response`. The status is
+read by `statusOfHead`, which never raises; an unparseable status line ends the
+walk, and the parse then reports it (`77050003`). `101 Switching Protocols` is
+final: HTTP/1.1 ends on the connection after it, so it is returned as the response
+with an empty body and nothing after its head is read as HTTP.
+
+[[src/codegen/builtins/http/helper_final_head_start.rs:__http_finalHeadStart]] [[src/codegen/builtins/http/helper_status_of_head.rs:__http_statusOfHead]] [[src/codegen/builtins/http/helper_parse_response.rs:__http_parseResponse]]
+
+The bytes from the final head on are split at its `CRLF CRLF` into a head section
 and a body section.
 
 ```text
-raw            = head-section  CRLF CRLF  body-section
+raw            = *interim-response  head-section  CRLF CRLF  body-section
+interim-response = head-section  CRLF CRLF   ; status 100..199 except 101
 head-section   = status-line  *( CRLF header-line )
 status-line    = "HTTP/" version SP status [ SP reason ]
 header-line    = field-name ":" field-value
@@ -157,8 +175,9 @@ bodyless(status, method) = method = "HEAD"  OR  100 <= status <= 199
                            OR  status = 204  OR  status = 304
 ```
 
-A bodyless response (RFC 9112 §6.3 rules 1-2) has no body whatever its framing
-headers say: a server answering `HEAD` sends the `Content-Length` the matching
+The interim walk has already consumed every `1xx` but `101`, so the only `1xx` a
+final response can carry here is `101`. A bodyless response (RFC 9112 §6.3 rules
+1-2) has no body whatever its framing headers say: a server answering `HEAD` sends the `Content-Length` the matching
 `GET` would have, and a `204`/`304` may carry framing headers too. `method` is
 the request's normalized verb, recorded in `PendingState.method` when the request
 is sent. The one predicate decides both halves: `frameComplete` reports a bodyless

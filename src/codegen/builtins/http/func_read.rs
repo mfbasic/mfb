@@ -49,9 +49,13 @@ collapse last-wins, so read a header with the ordinary collections accessors, e.
 `collections::getOr(resp.headers, "content-type", "")`. Redirects are **not**
 followed: a 3xx reply is returned as-is, with `ok` `FALSE` and its target in
 `resp.headers` under `"location"`. A `chunked` transfer-encoded body is de-chunked
-before it is placed in `body`. A reply to `HEAD`, and a `1xx`, `204` or `304`
-reply, has no body: `read` returns as soon as its head arrives and `body` is
-empty, even when the head carries the `Content-Length` a `GET` would have had.
+before it is placed in `body`. A reply to `HEAD`, and a `204` or `304` reply,
+has no body: `read` returns as soon as its head arrives and `body` is empty, even
+when the head carries the `Content-Length` a `GET` would have had. An interim
+`1xx` reply the server sends first, such as `100 Continue` or `103 Early Hints`,
+is skipped: `read` returns the final response that follows it, with only that
+response's headers. A `101 Switching Protocols` reply is returned as-is, with an
+empty `body`.
 
 The client applies a 30-second connect deadline and a 30-second per-read
 deadline on both transports, so a stalled or black-holed peer fails cleanly rather than

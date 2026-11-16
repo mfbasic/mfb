@@ -14,6 +14,8 @@ r#"' bug-986: the one rule for "this response has no body, whatever its framing
 ' its head) and `__http_decodeBody` (the body is empty) both ask it, so the
 ' drive's completion and the parsed body cannot disagree. `method` is the
 ' normalized verb `__http_startExchange` stored in `PendingState.method`.
+' bug-1661: a 1xx other than 101 is interim and never reaches this test as a
+' final response (`__http_finalHeadStart` walks past it); a 1xx is still bodyless.
 FUNC __http_bodylessResponse(status AS Integer, method AS String) AS Boolean
   IF method = "HEAD" THEN
     RETURN TRUE

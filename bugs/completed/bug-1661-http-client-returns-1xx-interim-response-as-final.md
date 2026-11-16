@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/http/http-client-interim-1xx-valid (suggested; a raw peer that sends `103` then `200`)
+Status: Fixed (bug-staging-52, agent B)
+Regression Test: tests/net/rt_http_client_interim_response.rs (raw-socket peers: `103`+`200`, `100`+`200`, `100`/`103`/`200` in three writes through the drive, `103`+chunked `200` in two writes, `101` unchanged)
 Found by: bug hunt 2026-11-11 (I)
 
 A server may send any number of `1xx` interim responses before the final one. `103 Early
@@ -71,3 +71,42 @@ Strip leading interim heads before framing: in `__http_frameComplete` and
 `__http_parseResponse`, while the head's status is 1xx and not 101, advance past its
 `CRLF CRLF` and look at the next head (incomplete → not done yet). One helper that returns
 the offset of the final head keeps the two in agreement.
+
+## Resolution
+
+Cause note confirmed as written. One walk, `__http_finalHeadStart(raw)`
+(`src/codegen/builtins/http/helper_final_head_start.rs`), returns the byte offset of the final
+response's head: while the head at the offset is terminated by `CRLF CRLF` and its status
+(`__http_statusOfHead`, never raises) is in `100..199` and not `101`, it moves past that
+`CRLF CRLF`. `__http_frameComplete` and `__http_parseResponse` both start from that offset, so
+the drive's completion and the parsed response always name the same head. A head whose
+`CRLF CRLF` has not arrived stops the walk at its own start, so an interim head alone is never
+complete. `101` is final as before. `__http_bodylessResponse` keeps its `1xx` arm (a final
+`101` is bodyless); only its comment changed.
+
+Docs: `mfb man http read` and `mfb man http done` no longer list `1xx` as a final bodyless
+reply and say interim replies are skipped; `mfb spec stdlib http` gains §Interim responses
+and the grammar line `raw = *interim-response head-section CRLF CRLF body-section`
+(`mfb man http types` never listed 1xx: its `PendingState.method` prose names HEAD only).
+
+Tests: `cargo test --release --test rt_http_client_interim_response` was RED at HEAD (3 of 4:
+`status=103`/`status=100` returned; the drive returned before the final head and the peer's
+next write failed) and is GREEN with the fix (4 of 4). `scripts/test-fast.sh --test rt_http_client_interim_response
+--artifact http`: fmt/check/build/skips/release-mfb ok, the interim binary 4/4 ok; `tests` red only
+on the 5 `build_replay` shards whose 6 fixtures are listed below, and `artifact-http` red only on
+the 6 `http_codegen_cover_rt` goldens listed below (6840 other unit tests pass).
+
+### Expected golden moves (coordinator regenerates)
+
+The http package source is embedded in every program that imports `http`. This change adds
+one helper (`#http_finalHeadStart`), changes `#http_frameComplete` and `#http_parseResponse`
+(the walk call and the offset arguments), and shifts the embedded-source line constants of
+the later http functions (edited comments). So every `.ir` golden of an http-importing
+program and the http `.ncode` sums move:
+
+- `.ir`: `byte-identity/http/http_codegen_cover_rt`, `rt-behavior/http/func_http_response_valid`,
+  `rt-behavior/http/http-tcp-transport-rt`, `rt-behavior/packages/http-process-coexist-rt`,
+  `syntax/http/http_async_stream_valid`, `syntax/resources/resource-state-qualified-import-valid`,
+  `syntax/threads/func_thread_start_self_http_fanout` (`grep -rl http_frameComplete
+  --include='*.ir' tests examples` lists exactly these 7).
+- `.ncodesum`: `byte-identity/http/http_codegen_cover_rt` on all five targets.
