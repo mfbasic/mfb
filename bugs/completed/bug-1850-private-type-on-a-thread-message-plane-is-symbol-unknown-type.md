@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/threads/private-message-type-rt/ — `PRIVATE TYPE Hid` used as the message plane of a `PRIVATE ISOLATED FUNC worker(w AS ThreadWorker OF Hid TO Integer, …)` and of `RES h AS Thread OF Hid TO Integer`, with a `thread::send` of a `Hid`; plus a `src/types.rs` unit test that `type_prefix_len` measures a mangled `#<16 hex>$Name` (bare and under `List OF`/`Thread OF … TO`)
+Status: Fixed (bug-staging-55, agent A)
+Regression Test: tests/rt-behavior/threads/private-message-type-rt (prints `3`, `105`, `17`); unit guard src/types/tests/mod.rs `type_prefix_len_measures_every_parse_constructor` (mangled spellings bare, under `List OF`/`Map OF`/`FUNC(`/`RES … STATE`/user generics/`Thread OF … RES … TO`, plus a `thread_parts_full` split)
 
 Found by: bug hunt 2026-11-11 (e7)
 
@@ -191,3 +191,35 @@ Commit: —
 The thread type scanner never learned the PRIVATE rename's `#<hash>$` spelling; every
 other container tolerates it only because their user-type positions are trailing and
 unmeasured. One scan arm plus the existing bug-463 guard closes it.
+
+## Fix
+
+The Cause note held when measured: `src/types.rs:type_prefix_len`'s base-name scan
+stopped at the `#` of `#<16 hex>$Hid`, so `split_thread_types` returned `None` and the
+whole thread spelling stayed one nominal.
+
+- `src/internal_name.rs:private_prefix_len` is now the one recognizer of the
+  `#<16 hex>$` prefix of a mangled PRIVATE name (it was a closure inside
+  `display_text`, which now calls it).
+- `type_prefix_len` consumes that prefix as part of the base identifier and then scans
+  the identifier tail. Every measured position goes through the base scan
+  (`resource_element_len`, the `List`/`Set`/`Map` arms, `func_body_len`, the user-generic
+  argument loop, `thread_body_len`), so they all take the mangled name with this one
+  change.
+
+Measured (macOS aarch64): the unit guard was RED before (`#0fd20d0660c720e8$Hid is one
+complete type but did not measure to its own length`), GREEN after (`cargo test
+--release --bin mfb -- types::tests internal_name`: 43 passed). The probe (pos5 plus
+`Thread OF Box OF Hid TO Integer` and `Thread OF List OF Hid TO Integer`) reported six
+`SYMBOL_UNKNOWN_TYPE` before and prints `3`, `105`, `17` after; it is the new fixture.
+
+Spec: `mfb spec architecture type-name-encoding` (thread splitting measures a mangled
+PRIVATE name as one identifier) and `mfb spec language modules-and-packages` Visibility
+(a thread type's planes are type positions that follow the rename).
+
+### Goldens expected to move
+
+None. `type_prefix_len` answers differently only for an input that starts with a
+mangled PRIVATE prefix, where it used to return `None` and fail the build; the
+`display_text` refactor is behaviour-neutral (same predicate, now named).
+

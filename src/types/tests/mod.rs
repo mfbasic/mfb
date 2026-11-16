@@ -1161,6 +1161,45 @@ fn type_prefix_len_measures_every_parse_constructor() {
             "measuring `{input}` should stop after `{prefix}`"
         );
     }
+
+    // bug-1850: a file-scoped PRIVATE name (`#<16 hex>$Hid`, the spelling every
+    // type string carries after `ast::scope_privates`) is ONE identifier at every
+    // measured position, so a thread's message plane splits with it.
+    let hid = crate::internal_name::mangle_private(
+        &crate::internal_name::file_scope_hash("src/a.mfb"),
+        "Hid",
+    );
+    for spelling in [
+        hid.clone(),
+        format!("List OF {hid}"),
+        format!("Box OF {hid}"),
+        format!("Pair OF ({hid}, {hid})"),
+        format!("Map OF {hid} TO {hid}"),
+        format!("FUNC({hid}) AS {hid}"),
+        format!("RES {hid} STATE {hid}"),
+        format!("Thread OF {hid} TO Integer"),
+        format!("ThreadWorker OF Box OF {hid} TO {hid}"),
+        format!("Thread OF {hid} RES {hid} STATE {hid} TO Integer"),
+    ] {
+        assert_eq!(
+            type_prefix_len(&spelling),
+            Some(spelling.len()),
+            "`{spelling}` is one complete type but did not measure to its own length"
+        );
+    }
+    assert_eq!(
+        type_prefix_len(&format!("{hid} TO Integer")),
+        Some(hid.len())
+    );
+    assert_eq!(
+        thread_parts_full(&format!("ThreadWorker OF Box OF {hid} TO Integer")),
+        Some((
+            THREAD_WORKER_TYPE,
+            format!("Box OF {hid}").as_str(),
+            None,
+            "Integer"
+        ))
+    );
 }
 
 /// bug-463: the thread message plane decomposes for every constructor, so the rule

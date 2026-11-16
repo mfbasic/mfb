@@ -1,0 +1,6 @@
+IMPORT io
+FUNC main() AS Nothing
+  io::print(toString(runThread()))
+  io::print(toString(runBox()))
+  io::print(toString(runList()))
+END FUNC

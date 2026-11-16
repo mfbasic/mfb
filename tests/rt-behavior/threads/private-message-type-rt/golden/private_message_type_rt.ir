@@ -1,0 +1,207 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "private_message_type_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 2,
+    "visibility": "private",
+    "name": "#0fd20d0660c720e8$Hid",
+    "fields": [
+    { "visibility": null, "line": 3, "name": "x", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 5,
+    "visibility": "public",
+    "name": "Box$$0fd20d0660c720e8$Hid",
+    "fields": [
+    { "visibility": null, "line": 6, "name": "v", "type": "#0fd20d0660c720e8$Hid" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "#0fd20d0660c720e8$worker",
+    "line": 8,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "w", "line": 8, "type": "ThreadWorker OF #0fd20d0660c720e8$Hid TO Integer", "default": null },
+    { "name": "seed", "line": 8, "type": "#0fd20d0660c720e8$Hid", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 9, "mutable": false, "name": "m", "type": "#0fd20d0660c720e8$Hid", "value": { "kind": "call", "type": "#0fd20d0660c720e8$Hid", "target": "thread.receive", "args": [{ "kind": "local", "name": "w" }] } },
+    { "op": "return", "line": 10, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "seed" }, "member": "x" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "m" }, "member": "x" } } }
+    ]
+  },
+  {
+    "name": "runThread",
+    "line": 12,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 13, "mutable": false, "name": "h", "type": "Thread OF #0fd20d0660c720e8$Hid TO Integer", "value": { "kind": "call", "type": "Thread OF #0fd20d0660c720e8$Hid TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "#0fd20d0660c720e8$worker", "type": "ISOLATED FUNC(ThreadWorker OF #0fd20d0660c720e8$Hid TO Integer, #0fd20d0660c720e8$Hid) AS Integer" }, { "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "args": [{ "kind": "const", "type": "Integer", "value": "1" }] }] } },
+    { "op": "eval", "line": 14, "value": { "kind": "call", "type": "Nothing", "target": "thread.send", "args": [{ "kind": "local", "name": "h" }, { "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "args": [{ "kind": "const", "type": "Integer", "value": "2" }] }] } },
+    { "op": "return", "line": 15, "value": { "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "h" }] } }
+    ]
+  },
+  {
+    "name": "#0fd20d0660c720e8$boxWorker",
+    "line": 17,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "w", "line": 17, "type": "ThreadWorker OF Box$$0fd20d0660c720e8$Hid TO Integer", "default": null },
+    { "name": "seed", "line": 17, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 18, "mutable": false, "name": "m", "type": "Box$$0fd20d0660c720e8$Hid", "value": { "kind": "call", "type": "Box$$0fd20d0660c720e8$Hid", "target": "thread.receive", "args": [{ "kind": "local", "name": "w" }] } },
+    { "op": "return", "line": 19, "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "seed" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "#0fd20d0660c720e8$Hid", "target": { "kind": "local", "name": "m" }, "member": "v" }, "member": "x" } } }
+    ]
+  },
+  {
+    "name": "runBox",
+    "line": 21,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 22, "mutable": false, "name": "h", "type": "Thread OF Box$$0fd20d0660c720e8$Hid TO Integer", "value": { "kind": "call", "type": "Thread OF Box$$0fd20d0660c720e8$Hid TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "#0fd20d0660c720e8$boxWorker", "type": "ISOLATED FUNC(ThreadWorker OF Box$$0fd20d0660c720e8$Hid TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "100" }] } },
+    { "op": "bind", "line": 23, "mutable": false, "name": "b", "type": "Box$$0fd20d0660c720e8$Hid", "value": { "kind": "constructor", "type": "Box$$0fd20d0660c720e8$Hid", "args": [{ "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "args": [{ "kind": "const", "type": "Integer", "value": "5" }] }] } },
+    { "op": "eval", "line": 24, "value": { "kind": "call", "type": "Nothing", "target": "thread.send", "args": [{ "kind": "local", "name": "h" }, { "kind": "local", "name": "b" }] } },
+    { "op": "return", "line": 25, "value": { "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "h" }] } }
+    ]
+  },
+  {
+    "name": "#0fd20d0660c720e8$listWorker",
+    "line": 27,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    { "name": "w", "line": 27, "type": "ThreadWorker OF List OF #0fd20d0660c720e8$Hid TO Integer", "default": null },
+    { "name": "seed", "line": 27, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 28, "mutable": false, "name": "m", "type": "List OF #0fd20d0660c720e8$Hid", "value": { "kind": "call", "type": "List OF #0fd20d0660c720e8$Hid", "target": "thread.receive", "args": [{ "kind": "local", "name": "w" }] } },
+    { "op": "bind", "line": 29, "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "local", "name": "seed" } },
+    {
+      "op": "forEach",
+      "line": 30,
+      "name": "item",
+      "type": "#0fd20d0660c720e8$Hid",
+      "iterable": { "kind": "local", "name": "m" },
+      "body": [
+      { "op": "assign", "line": 31, "name": "total", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "total" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "item" }, "member": "x" } } }
+      ]
+    },
+    { "op": "return", "line": 33, "value": { "kind": "local", "name": "total" } }
+    ]
+  },
+  {
+    "name": "runList",
+    "line": 35,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 36, "mutable": false, "name": "h", "type": "Thread OF List OF #0fd20d0660c720e8$Hid TO Integer", "value": { "kind": "call", "type": "Thread OF List OF #0fd20d0660c720e8$Hid TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "#0fd20d0660c720e8$listWorker", "type": "ISOLATED FUNC(ThreadWorker OF List OF #0fd20d0660c720e8$Hid TO Integer, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "10" }] } },
+    { "op": "eval", "line": 37, "value": { "kind": "call", "type": "Nothing", "target": "thread.send", "args": [{ "kind": "local", "name": "h" }, { "kind": "list", "type": "List OF #0fd20d0660c720e8$Hid", "values": [{ "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "args": [{ "kind": "const", "type": "Integer", "value": "7" }] }] }] } },
+    { "op": "return", "line": 38, "value": { "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "h" }] } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 2,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "eval", "line": 3, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "runThread", "args": [] }] }] } },
+    { "op": "eval", "line": 4, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "runBox", "args": [] }] }] } },
+    { "op": "eval", "line": 5, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "runList", "args": [] }] }] } }
+    ]
+  }
+  ]
+}

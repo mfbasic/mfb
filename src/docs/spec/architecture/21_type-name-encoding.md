@@ -213,7 +213,12 @@ Because a thread output may itself be a grouped or nested type, the thread body
 is split by measuring a balanced type prefix (`type_prefix_len`) rather than a
 naive `split_once`, and each segment is unwrapped of redundant grouping by
 `strip_type_group`. [[src/types.rs:split_thread_types]]
-[[src/types.rs:strip_type_group]]
+[[src/types.rs:strip_type_group]] The measurement takes a file-scoped PRIVATE
+name (`#<16 hex>$Name`, the spelling a PRIVATE type has in every type string after
+the file-scope rename, `./mfb spec language modules-and-packages`) as one
+identifier at every measured position, so a PRIVATE type on a message plane, a
+`RES` plane, a `Map` key or a generic argument splits like a PUBLIC one.
+[[src/types.rs:type_prefix_len]] [[src/internal_name.rs:private_prefix_len]]
 
 ## User templates
 

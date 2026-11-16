@@ -15,7 +15,7 @@ Visibility (default is `PUBLIC`): [[src/ast/types.rs:Visibility]]
   position, each type string passing through one token rewrite — a parameter,
   return, binding or `STATE` annotation, a record field, a union's members and
   `INCLUDES` entries, a constructor, a `CASE` pattern, a collection literal's
-  element types. [[src/ast/scope_privates.rs:rewrite_item_refs]]
+  element types, a thread type's message, `RES` and output planes. [[src/ast/scope_privates.rs:rewrite_item_refs]]
   [[src/ast/scope_privates.rs:rewrite_type_str]] Where a file's own `PRIVATE` declaration shares a name with a
   project `PUBLIC` declaration, the `PRIVATE` one wins *within that file* and the
   compiler emits a `PRIVATE_SHADOWS_PUBLIC` warning. A `PRIVATE FUNC` beside a

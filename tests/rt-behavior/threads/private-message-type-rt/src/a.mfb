@@ -1,0 +1,39 @@
+IMPORT thread
+PRIVATE TYPE Hid
+  x AS Integer
+END TYPE
+TYPE Box OF T
+  v AS T
+END TYPE
+PRIVATE ISOLATED FUNC worker(w AS ThreadWorker OF Hid TO Integer, seed AS Hid) AS Integer
+  LET m = thread::receive(w)
+  RETURN seed.x + m.x
+END FUNC
+FUNC runThread() AS Integer
+  RES h AS Thread OF Hid TO Integer = thread::start(worker, Hid[x := 1])
+  thread::send(h, Hid[x := 2])
+  RETURN thread::waitFor(h)
+END FUNC
+PRIVATE ISOLATED FUNC boxWorker(w AS ThreadWorker OF Box OF Hid TO Integer, seed AS Integer) AS Integer
+  LET m = thread::receive(w)
+  RETURN seed + m.v.x
+END FUNC
+FUNC runBox() AS Integer
+  RES h AS Thread OF Box OF Hid TO Integer = thread::start(boxWorker, 100)
+  LET b AS Box OF Hid = Box[v := Hid[x := 5]]
+  thread::send(h, b)
+  RETURN thread::waitFor(h)
+END FUNC
+PRIVATE ISOLATED FUNC listWorker(w AS ThreadWorker OF List OF Hid TO Integer, seed AS Integer) AS Integer
+  LET m = thread::receive(w)
+  MUT total AS Integer = seed
+  FOR EACH item IN m
+    total = total + item.x
+  NEXT
+  RETURN total
+END FUNC
+FUNC runList() AS Integer
+  RES h AS Thread OF List OF Hid TO Integer = thread::start(listWorker, 10)
+  thread::send(h, [Hid[x := 7]])
+  RETURN thread::waitFor(h)
+END FUNC
