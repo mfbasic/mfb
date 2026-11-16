@@ -766,6 +766,72 @@ pub(crate) fn resolved_parameter_type(
     resolved_parameter_type_seeded(function, index, arg_types, expected_return, kinds)
 }
 
+/// The parameter type at `index` of the overload a call's arguments select, for an
+/// argument whose own type leaves part undecided: an empty `[]` types as `List OF
+/// Unknown`, so its element type comes from the parameter it is passed to, as a
+/// declared binding's (`LET e AS List OF Byte = []`) comes from its declaration
+/// (bug-1821: `udp::send(s, a, [])` laid the literal out with the Unknown element
+/// kind and the byte-payload header check refused it). Every overload whose
+/// parameters bind the actual argument types must agree on one concrete type
+/// there; a GENERIC parameter (`collections::append`'s `List OF T`) is
+/// [`resolved_parameter_type`]'s, and an argument of no known type at all decides
+/// nothing, so both decline.
+pub(crate) fn selected_parameter_type(
+    qualified: &str,
+    index: usize,
+    arg_types: &[ParameterType],
+    kinds: &dyn TypeKinds,
+) -> Option<ParameterType> {
+    let argument = arg_types.get(index)?;
+    if matches!(argument, ParameterType::Unknown) || !contains_unknown(argument) {
+        return None;
+    }
+    let function = registry().resolve_func(qualified)?.function;
+    let mut agreed: Option<&ParameterType> = None;
+    for implementation in &function.implementations {
+        let required = implementation
+            .params
+            .iter()
+            .filter(|param| matches!(param.default, DefaultValue::None))
+            .count();
+        if arg_types.len() < required || arg_types.len() > implementation.params.len() {
+            continue;
+        }
+        let mut bindings = BTreeMap::new();
+        let pinned = RefCell::new(BTreeSet::new());
+        let pairs: Vec<(&ParameterType, &ParameterType)> = implementation
+            .params
+            .iter()
+            .zip(arg_types.iter())
+            .map(|(param, arg)| (&param.ty, arg))
+            .collect();
+        // STRICT, as argument validation selects: a lenient match lets a scalar
+        // parameter (`String`) accept the `List OF Unknown` it is meant to tell apart.
+        if bind_arguments(
+            &pairs,
+            &mut bindings,
+            true,
+            kinds,
+            &pinned,
+            Generic::Builtin,
+        )
+        .is_err()
+        {
+            continue;
+        }
+        let param = &implementation.params.get(index)?.ty;
+        if contains_var(param) || matches!(param, ParameterType::Arg(_)) {
+            return None;
+        }
+        match agreed {
+            None => agreed = Some(param),
+            Some(seen) if seen == param => {}
+            Some(_) => return None,
+        }
+    }
+    agreed.cloned()
+}
+
 fn resolved_parameter_type_seeded(
     function: &RegistryFunction,
     index: usize,

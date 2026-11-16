@@ -1,0 +1,103 @@
+{
+  "project": "udp_tcp_write_empty_literal_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 9 },
+    { "module": "net", "line": 10 },
+    { "module": "tcp", "line": 11 },
+    { "module": "udp", "line": 12 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "sendLiteral",
+      "line": 14,
+      "params": [
+      { "name": "s", "type": "udp.Socket", "default": null, "line": 14 },
+      { "name": "dst", "type": "net.Address", "default": null, "line": 14 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "udp.send", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "identifier", "value": "dst" }, { "kind": "list", "values": [] }] }, "line": 15 },
+      { "kind": "return", "value": { "kind": "string", "value": "udp literal sent" }, "line": 16 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 17,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "udp literal error " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 18 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "writeLiteral",
+      "line": 22,
+      "params": [
+      { "name": "s", "type": "tcp.Socket", "default": null, "line": 22 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.write", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "list", "values": [] }] }, "line": 23 },
+      { "kind": "return", "value": { "kind": "string", "value": "tcp literal written" }, "line": 24 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 25,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tcp literal error " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 26 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 30,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "a", "type": "udp.Socket", "value": { "kind": "call", "callee": "udp.bind", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 31 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "b", "type": "udp.Socket", "value": { "kind": "call", "callee": "udp.bind", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "dst", "type": "net.Address", "value": { "kind": "call", "callee": "udp.localAddress", "arguments": [{ "kind": "identifier", "value": "b" }] }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "bound", "type": "List OF Byte", "value": { "kind": "list", "values": [] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "udp.send", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "identifier", "value": "dst" }, { "kind": "identifier", "value": "bound" }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "udp bound sent" }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "sendLiteral", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "identifier", "value": "dst" }] }] }, "line": 37 },
+      { "kind": "binding", "mutable": false, "name": "first", "type": "udp.Datagram", "value": { "kind": "call", "callee": "udp.receive", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "number", "value": "100" }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "datagram 1 len " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "first" }, "member": "bytes" }] }] } }] }, "line": 39 },
+      {
+        "kind": "if",
+        "condition": { "kind": "call", "callee": "udp.poll", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "number", "value": "2000" }] },
+        "line": 41,
+        "then": [
+        { "kind": "binding", "mutable": false, "name": "second", "type": "udp.Datagram", "value": { "kind": "call", "callee": "udp.receive", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "number", "value": "100" }] }, "line": 42 },
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "datagram 2 len " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "second" }, "member": "bytes" }] }] } }] }, "line": 43 }
+        ],
+        "else": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "datagram 2 missing" }] }, "line": 45 }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": null, "value": { "kind": "call", "callee": "tcp.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 48 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "client", "type": null, "value": { "kind": "call", "callee": "tcp.connect", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "memberAccess", "target": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "member": "port" }] }, "line": 49 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "tcp.accept", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.write", "arguments": [{ "kind": "identifier", "value": "client" }, { "kind": "identifier", "value": "bound" }] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "tcp bound written" }] }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "writeLiteral", "arguments": [{ "kind": "identifier", "value": "client" }] }] }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "tcp.write", "arguments": [{ "kind": "identifier", "value": "client" }, { "kind": "string", "value": "ok" }] }, "line": 54 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tcp then read " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "tcp.read", "arguments": [{ "kind": "identifier", "value": "conn" }, { "kind": "number", "value": "16" }] }] }] } }] }, "line": 55 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 56 }
+      ]
+    }
+    ]
+  }
+  ]
+}

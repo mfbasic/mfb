@@ -57,6 +57,24 @@ fn resolved_generic_argument_type(
     })
 }
 
+/// [`builtins::selected_argument_type`] over the call's actual argument types.
+fn selected_builtin_argument_type(
+    canonical_callee: &str,
+    index: usize,
+    arguments: &[HirCallArg],
+    callee: &str,
+    locals: &HashMap<String, ParameterType>,
+    context: &LowerContext<'_>,
+) -> Option<ParameterType> {
+    let arg_types: Vec<ParameterType> = normalize_builtin_call_arguments(callee, arguments)
+        .iter()
+        .map(|argument| {
+            expression_type(argument, locals, context).unwrap_or(ParameterType::Unknown)
+        })
+        .collect();
+    builtins::selected_argument_type(canonical_callee, index, &arg_types, context.type_index)
+}
+
 pub(super) fn call_argument_expected_type(
     callee: &str,
     index: usize,
@@ -96,6 +114,14 @@ pub(super) fn call_argument_expected_type(
         context,
     ) {
         return Some(resolved);
+    }
+    // bug-1821: at a position the overloads disagree on (`udp::send`'s payload,
+    // `List OF Byte` | `String`), an argument whose own type is partly undecided (a
+    // bare `[]`) takes the parameter of the overload the arguments select.
+    if let Some(selected) =
+        selected_builtin_argument_type(&canonical_callee, index, arguments, callee, locals, context)
+    {
+        return Some(selected);
     }
     context
         .function_params

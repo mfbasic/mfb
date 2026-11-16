@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program fails at run time; documented zero-length datagram cannot be written as a literal)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/udp/udp-send-empty-literal-rt (and a tcp/tls sibling, or one fixture covering the three writes)
+Status: Fixed (bs52 agent A)
+Regression Test: tests/rt-behavior/udp/udp-tcp-write-empty-literal-rt (udp::send and tcp::write of a bare `[]` beside the bound empty list; its `.ir` golden pins both literals as `List OF Byte`)
 
 Found by: bug hunt 2026-11-11 (Q)
 
@@ -183,3 +183,47 @@ Commit: —
 
 The risk is in the literal-lowering change touching every `List` literal argument; the
 header check that found this is correct and stays. Only a bare `[]` argument changes.
+
+## Fix (bs52 agent A)
+
+**Where the literal is typed.** The Cause note's place (`refined_list_literal_type`, codegen
+layout) is where the Unknown element kind shows, not where it is decided: the IR already
+carries `{ "kind": "list", "type": "List OF Unknown", "values": [] }` for
+`udp::send(a, ba, [])` and `List OF Byte` for the same `[]` at a user function's
+`List OF Byte` parameter (`mfb build --ir` of `/tmp/bs52a-1821/p`). The literal takes its
+type from the argument's expected type in IR lowering
+(`ir/lower/call_args.rs:call_argument_expected_type`); a builtin overload set whose
+overloads DISAGREE at the position (`udp::send`/`tcp::write`/`tls::write`'s payload,
+`List OF Byte` | `String`) had no answer, so the literal lowered with none.
+
+**The change.** `call_argument_expected_type` gains one rule after the generic one: for an
+argument whose own type is only partly known (`List OF Unknown`; a bare `Unknown` decides
+nothing), the concrete parameter type of the overload the actual argument types select
+under STRICT matching, when every selected overload agrees
+(`codegen/registry/lookup.rs:selected_parameter_type`, via
+`builtins::selected_argument_type`). Strict, because the lenient dispatch matcher lets a
+`String` parameter accept a list (measured: lenient binding accepted both `udp::send`
+overloads for `List OF Unknown`). A GENERIC position still belongs to
+`resolved_parameter_type` (bug-1880's binder side is untouched: the new rule returns `None`
+the moment a selected overload is generic there). Nothing names tcp/udp/tls; the bug-497
+header check is unchanged.
+
+**Audit** (`grep -rln push_write_payload_view src`): the header-kind check exists only in
+the socket writes (tcp, udp, and tls on openssl/schannel/macOS, client and server).
+
+Runtime (macOS aarch64): the fixture printed before the fix `udp literal error 77050002`,
+`datagram 2 missing`, `tcp literal error 77050002`; after it `udp literal sent`,
+`datagram 2 len 0`, `tcp literal written`. `tls::write(s, [])` against a local TLS peer
+(`/tmp/bs52a-1821/t`): `tls literal written`.
+
+Doc sync: spec `architecture type-inference` (call-argument expected type, new rule 4). The
+man pages already promise the behaviour.
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+None expected. `build_replay` (every `.ast`/`.ir` build golden replayed through `mfb build`,
+in test-fast's `tests` step: `CARGO_TARGET_DIR=/tmp/bs52-a-target bash scripts/test-fast.sh
+--accept udp-tcp-write-empty-literal-rt`) names exactly bug-1646's 21 astrings `.ir`
+goldens and nothing else, so no existing fixture's IR changed; native code follows the IR,
+so no native golden moves either. The new fixture's own goldens are new. test-fast: fmt,
+check, build, skips, release-mfb, accept ok; `tests` red only on those `build_replay` shards.

@@ -827,6 +827,18 @@ pub(crate) fn resolved_argument_type(
     )
 }
 
+/// The expected type of argument `index` at a call to `callee` whose own type leaves
+/// part undecided (a bare `[]`), from the overload the actual argument types select
+/// (bug-1821). See [`crate::codegen::registry::selected_parameter_type`].
+pub(crate) fn selected_argument_type(
+    callee: &str,
+    index: usize,
+    arg_types: &[crate::types::ParameterType],
+    kinds: &dyn TypeKinds,
+) -> Option<crate::types::ParameterType> {
+    crate::codegen::registry::selected_parameter_type(callee, index, arg_types, kinds)
+}
+
 /// Whether parameter `index` of the built-in `callee` is a compiler-known
 /// *non-escaping* callback position: the callee is
 /// guaranteed to invoke the callback only synchronously during the call, never

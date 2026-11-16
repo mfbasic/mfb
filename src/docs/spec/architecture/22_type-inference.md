@@ -95,7 +95,7 @@ lowering each entry. [[src/ir/lower/expression.rs:lower_expression_with_expected
 
 A call argument is lowered with its parameter type as the expected type, from
 `call_argument_expected_type`, which answers in this order:
-[[src/ir/lower/call_args.rs:call_argument_expected_type]]
+[[src/ir/lower/call_args.rs:call_argument_expected_type]] [[src/codegen/registry/lookup.rs:selected_parameter_type]]
 
 1. the built-in's positional parameter types, when the member has one
    monomorphic overload (`argument_types_typed`);
@@ -107,7 +107,16 @@ A call argument is lowered with its parameter type as the expected type, from
    argument types, with the call's own expected type seeding the unification
    (`resolved_parameter_type`); an ambiguous position — one where the surviving
    overloads disagree — yields no expected type rather than a guess;
-4. the user function's declared parameter types, or a callable-typed local's.
+4. for an argument whose own type is only partly known (an empty `[]`,
+   `List OF Unknown`) at a position the overloads disagree on, the concrete
+   parameter type of the overload the call's arguments select under strict
+   argument matching, when every overload they select agrees on it
+   (`selected_parameter_type`): `udp::send(sock, to, [])` selects the
+   `List OF Byte` overload (a `String` parameter does not accept a list), so the
+   literal is an empty byte list exactly as `LET e AS List OF Byte = []` is
+   (bug-1821). A generic position is rule 3's, and an argument of no known type
+   decides nothing;
+5. the user function's declared parameter types, or a callable-typed local's.
 
 An argument with no answer from any of those lowers with no expected type. The
 argument is then *validated* with `expression_compatible(param_type, actual,

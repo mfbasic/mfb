@@ -1,0 +1,57 @@
+' bug-1821: a bare `[]` passed straight to a `List OF Byte` parameter is the same
+' empty byte list a declared binding (`LET e AS List OF Byte = []`) holds. It used
+' to type as `List OF Unknown` at an overloaded builtin's payload (`List OF Byte` |
+' `String`), so its block carried no byte-list header and the socket writes'
+' payload check raised ErrInvalidArgument (77050002). `udp::send` of `[]` now
+' sends a real zero-length datagram and `tcp::write` of `[]` writes nothing, as
+' the bound empty list does. (`tls::write` takes the same overloads and the same
+' argument typing; its peer needs the openssl CLI, so it is not run here.)
+IMPORT io
+IMPORT net
+IMPORT tcp
+IMPORT udp
+
+FUNC sendLiteral(s AS udp::Socket, dst AS net::Address) AS String
+  udp::send(s, dst, [])
+  RETURN "udp literal sent"
+  TRAP(err)
+    RETURN "udp literal error " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC writeLiteral(s AS tcp::Socket) AS String
+  tcp::write(s, [])
+  RETURN "tcp literal written"
+  TRAP(err)
+    RETURN "tcp literal error " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  RES a AS udp::Socket = udp::bind("127.0.0.1", 0)
+  RES b AS udp::Socket = udp::bind("127.0.0.1", 0)
+  LET dst AS net::Address = udp::localAddress(b)
+  LET bound AS List OF Byte = []
+  udp::send(a, dst, bound)
+  io::print("udp bound sent")
+  io::print(sendLiteral(a, dst))
+  LET first AS udp::Datagram = udp::receive(b, 100)
+  io::print("datagram 1 len " & toString(len(first.bytes)))
+  ' Bounded, so a missing second datagram prints FALSE rather than blocking.
+  IF udp::poll(b, 2000) THEN
+    LET second AS udp::Datagram = udp::receive(b, 100)
+    io::print("datagram 2 len " & toString(len(second.bytes)))
+  ELSE
+    io::print("datagram 2 missing")
+  END IF
+
+  RES server = tcp::listen("127.0.0.1", 0)
+  RES client = tcp::connect("127.0.0.1", tcp::localAddress(server).port)
+  RES conn = tcp::accept(server)
+  tcp::write(client, bound)
+  io::print("tcp bound written")
+  io::print(writeLiteral(client))
+  tcp::write(client, "ok")
+  io::print("tcp then read " & toString(len(tcp::read(conn, 16))))
+  RETURN 0
+END FUNC
