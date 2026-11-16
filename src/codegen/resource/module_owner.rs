@@ -684,7 +684,7 @@ impl CodeBuilder<'_> {
         {
             let next_kind = self.label("module_reclaim_next_kind");
             self.emit_branch_unless_kind(kind_slot, kind, &next_kind);
-            self.emit_module_record_reclaim(value_slot, tag_slot, leaf)?;
+            self.emit_listed_record_reclaim(value_slot, tag_slot, leaf)?;
             self.emit(abi::branch(&top));
             self.emit(abi::label(&next_kind));
         }
@@ -718,12 +718,12 @@ impl CodeBuilder<'_> {
         self.emit(abi::branch_ne(other));
     }
 
-    /// Free what the closed, module-owned record in `record_slot` points at — its
+    /// Free what the closed record in `record_slot` points at — its
     /// `File` buffers and its `STATE` — and the record itself when its kind is one a
     /// scope frees, by the leaf's drop descriptor (`resource_leaf_drop`); a union
     /// leaf by the variant whose tag the node recorded. The helpers skip a record a
     /// thread transfer moved.
-    fn emit_module_record_reclaim(
+    pub(crate) fn emit_listed_record_reclaim(
         &mut self,
         record_slot: usize,
         tag_slot: usize,
@@ -769,7 +769,7 @@ impl CodeBuilder<'_> {
                 Ok(())
             }
             OwnedListDrop::Dynamic => Err(format!(
-                "module-owned resource leaf '{leaf}' has no per-kind drop (bug-843)"
+                "listed resource leaf '{leaf}' has no per-kind drop (bug-843)"
             )),
         }
     }

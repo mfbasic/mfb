@@ -10,8 +10,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Memory-safety (leak; unbounded in a loop)
 
-Status: Open
-Regression Test: (proposed) a runtime test that opens a user `LINK` resource N times in a loop under `--debug` and asserts `arena.0.live_bytes 0`
+Status: Fixed (bug-staging-50, agent A)
+Regression Test: tests/runtime/rt_link_resource_record_free.rs (a probe-library `RESOURCE H CLOSE BY p::close`, `--debug` at N = 10 and 20: a binding per pass, an explicit close, a returned record and a listed one; balanced arena, no skipped double free, and each `close <id>` printed once)
 Found by: bs48 agent A while measuring bug-1582 (2026-11-15)
 
 A `RES h = p::open(i)` of a project `RESOURCE H CLOSE BY p::close` is closed exactly once
@@ -90,3 +90,53 @@ and the bind-site cleanup registration in `src/codegen/engine/control/builder_co
 
 - An explicit `sql::close(db)` before the scope end keeps closing once (the second close is the
   closed-flag no-op) and the record is still freed once.
+
+## Fix
+
+**Mechanism confirmed** (the Cause note's guess). Under the signed debugger the sqlite repro at
+N = 1 allocates two blocks in `_mfb_linker_sql_open` and frees neither: the 16-byte `CString`
+copy of the path (+0x24) and the 112-byte resource record (+0xcc). The record is the one this
+bug names; the `CString` copy is a separate leak of every `LINK` call with a `CString`
+argument (filed as bug-2141: 50 `sql::complete("select 1;")` calls, no resource at all, end at
+`alloc_calls 51 free_calls 1 live_bytes 800`). The record is never freed because
+`resource_record_freed_at_drop` answered `false` for every kind outside its built-in list, so
+the bind registered no reclaim slot and the drop's `emit_resource_block_reclaim` ran with
+`free_record = false` (buffers and `STATE` only).
+
+**Fix.** `resource_record_freed_at_drop` (now a method) answers a resource with no built-in close
+helper from its registered close op: a `RESOURCE … CLOSE BY` op is always a `LINK` function
+(`RESOURCE_CLOSE_NOT_NATIVE`), whose close thunk sets the closed bit and frees nothing, and
+every producer hands the binding a record in the current arena (the thunk's `AS RES T` wrap of
+`RESOURCE_RECORD_SIZE`, the closed default, a transfer's copy). So the drop frees the record,
+through the same reclaim split every built-in record-freeing kind uses (bind's reclaim slot,
+the owned-list's `frees_record`, a union's `record_free_tags`). The built-in list is unchanged.
+Close still runs once per binding (the explicit close keeps the drop registered, whose re-close
+is the closed-flag no-op; `deactivate_moved_resource_arguments` only retires built-in closes).
+
+Spec: `mfb spec memory arenas` (the record-freeing kinds now include user resources).
+`.ai/resources-packages.md` "LINK close thunks never reclaim the record" corrected: its "verified
+flat" was RSS and hid that the reclaim did not free the record.
+
+Measured after:
+
+- The doc's sqlite program (50 bindings, `--debug -O0`): `live_bytes` 6400 -> 800,
+  `alloc_calls 100 free_calls 50`; the 800 left is the 50 `CString` path copies (bug-2141), so
+  the doc's `live_bytes 0` for THIS program waits for bug-2141. The probe-library twin (no
+  `CString`) ends at 0: RED with main's compiler (`MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb
+  cargo test --release --test rt_link_resource_record_free`: 3 failed, `alloc_calls 11
+  free_calls 1 live_bytes 1120` at N = 10), GREEN with the fix (3 passed).
+- Every `tests/rt-behavior/native/*` fixture, built `--debug` with main's compiler and with the
+  fix: identical exit code and stdout (md5) on all 28 that build here, `double_free_skips 0`,
+  and `live_bytes` down or equal on each (e.g. `native-resource-scope-drop-rt` 2304000 ->
+  288000, `native-resource-thread-accept-rt` 320000 -> 96000, `native-declared-resource-union-rt`
+  496 -> 160).
+
+Tests: `cargo test --release --test rt_link_resource_record_free` (RED 3 failed with main's
+compiler via `MFB_TEST_EXE`; GREEN 3 passed); `bash scripts/test-fast.sh --test
+rt_link_resource_record_free --test file_size_budget` (all steps ok; the first run failed the
+`no_type_strings` guard — one more `ParameterType::declared(` site — fixed by sharing
+`resource_cleanup_symbol`'s closer lookup, `registered_closer`, before the green run).
+
+Goldens expected to move: none. AST/IR are unchanged (codegen only); no fixture with a native
+golden (`.ncode`/`.nir`/…, 72 fixture dirs) declares a `RESOURCE`. The `.run` outputs of the
+native fixtures are unchanged (measured above).

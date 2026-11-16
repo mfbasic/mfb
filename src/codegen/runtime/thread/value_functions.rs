@@ -150,10 +150,11 @@ impl CodeBuilder<'_> {
 ///
 /// The drop frees what the value's owner would: a flat block or a graph through the
 /// ordinary owned-value drop, a resource record (and its `STATE` block) by size after
-/// closing its handle if it is still open. A
-/// value of any other shape — a resource-carrying union or collection — is left to
-/// the block arena's destruction, which returns every chunk to the OS when the
-/// control block is freed.
+/// closing its handle if it is still open, and a resource union (bug-2101) the same
+/// way through its box: the active variant's record, then the 16-byte box. A value
+/// of any other shape — a resource-carrying collection or record — is left to the
+/// block arena's destruction, which returns every chunk to the OS when the control
+/// block is freed.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn lower_thread_value_function<'a>(
     kind: ThreadValueFn,
@@ -192,32 +193,50 @@ pub(crate) fn lower_thread_value_function<'a>(
             let slot = builder.allocate_stack_object("thread_drop_value", 8);
             builder.emit(abi::store_u64(abi::c_arg(0), abi::stack_pointer(), slot));
             if builder.is_resource_nominal(type_) {
-                // A record still open is a transfer nobody accepted: close its handle
-                // first (a read's record was flagged `moved|closed` by the reader's
-                // copy, so its close is skipped). A close error has no one to report
-                // to at a thread's teardown and is dropped.
-                if let Some(close) = builder.resource_cleanup_symbol(type_) {
-                    let closed = builder.label("thread_drop_value_closed");
-                    let record = builder.allocate_register();
-                    let flags = builder.allocate_register();
-                    builder.emit(abi::load_u64(&record, abi::stack_pointer(), slot));
-                    builder.emit(abi::load_u64(&flags, &record, RESOURCE_OFFSET_CLOSED));
-                    builder.emit(abi::compare_immediate(&flags, "0"));
-                    builder.emit(abi::branch_ne(&closed));
-                    builder.emit(abi::move_register(abi::c_arg(0), &record));
-                    builder.emit_symbol_call(&close);
-                    builder.emit(abi::label(&closed));
-                }
-                if let Some(state_type) = type_.state() {
-                    builder.emit_free_resource_state_block(slot, &state_type)?;
-                }
+                let closes: Vec<(Option<usize>, String)> = builder
+                    .resource_cleanup_symbol(type_)
+                    .map(|close| (None, close))
+                    .into_iter()
+                    .collect();
+                builder.emit_drop_queued_record(slot, None, &closes, type_)?;
+            } else if let Some(variants) = builder.resource_union_cleanup(type_) {
+                // bug-2101: a union message is its box `{tag@0, record@8}`, copied with
+                // the variant's record; both are this queue's.
+                let done = builder.label("thread_drop_union_done");
+                let free_box = builder.label("thread_drop_union_box");
+                let record_slot = builder.allocate_stack_object("thread_drop_union_record", 8);
+                let tag_slot = builder.allocate_stack_object("thread_drop_union_tag", 8);
+                let boxed = builder.allocate_register();
+                builder.emit(abi::load_u64(boxed, abi::stack_pointer(), slot));
+                builder.emit(abi::compare_immediate(boxed, "0"));
+                builder.emit(abi::branch_eq(&done));
+                let tag = builder.allocate_register();
+                builder.emit(abi::load_u64(tag, boxed, 0));
+                builder.emit(abi::store_u64(tag, abi::stack_pointer(), tag_slot));
+                let record = builder.allocate_register();
+                builder.emit(abi::load_u64(record, boxed, 8));
+                builder.emit(abi::store_u64(record, abi::stack_pointer(), record_slot));
+                builder.emit(abi::compare_immediate(record, "0"));
+                builder.emit(abi::branch_eq(&free_box));
+                let closes: Vec<(Option<usize>, String)> = variants
+                    .into_iter()
+                    .map(|(tag, close)| (Some(tag), close))
+                    .collect();
+                builder.emit_drop_queued_record(record_slot, Some(tag_slot), &closes, type_)?;
+                builder.emit(abi::label(&free_box));
+                let size = builder
+                    .inline_collection_payload_size(type_)
+                    .ok_or_else(|| {
+                        format!("thread drop of resource union '{type_}': its box has no size")
+                    })?;
                 builder.emit(abi::load_u64(abi::c_arg(0), abi::stack_pointer(), slot));
                 builder.emit(abi::move_immediate(
                     abi::c_arg(1),
                     "Integer",
-                    RESOURCE_RECORD_SIZE,
+                    &size.to_string(),
                 ));
                 builder.emit_arena_free_call();
+                builder.emit(abi::label(&done));
             } else if builder.is_freeable_flat_value(type_) || builder.owns_graph(type_) {
                 builder.emit_owned_value_drop(&OwnedValueCleanup {
                     type_: type_.clone(),
@@ -270,6 +289,71 @@ pub(crate) fn lower_thread_value_function<'a>(
         relocations: builder.relocations,
         stack_slots,
     })
+}
+
+impl CodeBuilder<'_> {
+    /// Drop a queued resource record (in `record_slot`) the thread runtime owns: a
+    /// record still open is a transfer nobody accepted, so close its handle first by
+    /// `closes` — the one close op, or for a union the one whose tag matches the tag in
+    /// `tag_slot` (a read's record was flagged `moved|closed` by the reader's copy, so
+    /// its close is skipped). A close error has no one to report to at a thread's
+    /// teardown and is dropped. Then free its `STATE` block and the record by size.
+    fn emit_drop_queued_record(
+        &mut self,
+        record_slot: usize,
+        tag_slot: Option<usize>,
+        closes: &[(Option<usize>, String)],
+        type_: &ParameterType,
+    ) -> Result<(), String> {
+        if !closes.is_empty() {
+            let closed = self.label("thread_drop_value_closed");
+            let record = self.allocate_register();
+            let flags = self.allocate_register();
+            self.emit(abi::load_u64(record, abi::stack_pointer(), record_slot));
+            self.emit(abi::load_u64(flags, record, RESOURCE_OFFSET_CLOSED));
+            self.emit(abi::compare_immediate(flags, "0"));
+            self.emit(abi::branch_ne(&closed));
+            for (tag, close) in closes {
+                // A concrete record's one close falls through to `closed`; a union's
+                // variant closes skip the others.
+                let other = match (tag, tag_slot) {
+                    (Some(tag), Some(tag_slot)) => {
+                        let other = self.label("thread_drop_value_other_variant");
+                        let active = self.allocate_register();
+                        self.emit(abi::load_u64(active, abi::stack_pointer(), tag_slot));
+                        let expected = self.allocate_register();
+                        self.emit(abi::move_immediate(expected, "Integer", &tag.to_string()));
+                        self.emit(abi::compare_registers(active, expected));
+                        self.emit(abi::branch_ne(&other));
+                        Some(other)
+                    }
+                    _ => None,
+                };
+                self.emit(abi::move_register(abi::c_arg(0), record));
+                self.emit_symbol_call(close);
+                if let Some(other) = other {
+                    self.emit(abi::branch(&closed));
+                    self.emit(abi::label(&other));
+                }
+            }
+            self.emit(abi::label(&closed));
+        }
+        if let Some(state_type) = type_.state() {
+            self.emit_free_resource_state_block(record_slot, &state_type)?;
+        }
+        self.emit(abi::load_u64(
+            abi::c_arg(0),
+            abi::stack_pointer(),
+            record_slot,
+        ));
+        self.emit(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            RESOURCE_RECORD_SIZE,
+        ));
+        self.emit_arena_free_call();
+        Ok(())
+    }
 }
 
 #[cfg(test)]

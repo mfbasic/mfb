@@ -2,9 +2,13 @@ use super::*;
 
 mod defaultability;
 mod flow;
+mod loops;
 mod sendability;
 #[cfg(test)]
 mod tests;
+
+pub(super) use loops::MoveLoop;
+use loops::{diverges, merge_known};
 
 /// Which thread plane a boundary type sits on (plan-114-A).
 ///
@@ -128,22 +132,11 @@ impl TypeEnv {
             }
             out
         }
-        // A branch that always leaves the function never reaches the join, so
-        // its moves must not leak past it (the former source checker merges only fall-through
-        // branches). Top-level test is enough: a mid-block Return makes the
-        // rest unreachable anyway.
-        //
-        // bug-852: while scanning a loop body for the moves it carries round its back
-        // edge, a branch that leaves THAT loop (an `EXIT` or `CONTINUE` aimed past every
-        // loop nested in the body) never reaches the back edge either.
-        let diverges = |ops: &[IrOp]| -> bool {
-            ops.iter().any(|op| {
-                matches!(
-                    op,
-                    IrOp::Return { .. } | IrOp::Fail { .. } | IrOp::ExitProgram { .. }
-                ) || self.leaves_scanned_loop(op)
-            })
-        };
+        // A branch that never reaches the join (`diverges`: it leaves the function,
+        // or jumps to a loop's back edge or past it) must not leak its moves past it
+        // (the former source checker merges only fall-through branches). bug-1963: a
+        // jump's moves are not dropped, they go where it goes — `record_loop_jump`
+        // puts them on the loop it targets, and that loop unions them in.
         // Run `body` as a branch: fresh scope, then merge the new moves of a
         // fall-through branch back into the outer set (the former source checker's MaybeMoved —
         // moved on *some* path means unusable after the join).
@@ -158,11 +151,7 @@ impl TypeEnv {
         // chain's failure handler begins without it (bug-804). Only the branch's OWN
         // view changes; the merge below still only adds, so an override never
         // un-moves a name in the outer set.
-        type Entry = (
-            HashSet<String>,
-            HashMap<String, HashSet<String>>,
-            HashMap<String, HashSet<String>>,
-        );
+        type Entry = loops::MoveState;
         let run_branch =
             |body: &[IrOp],
              entry: &Entry,
@@ -192,35 +181,13 @@ impl TypeEnv {
                     &mut branch_contains,
                 );
                 if !diverges(body) {
-                    for name in branch_moved {
-                        // Only propagate moves of bindings the outer scope knows;
-                        // branch-local resources die with the branch.
-                        if locals.contains_key(&name) {
-                            moved.insert(name);
-                        }
-                    }
-                    for (name, targets) in branch_aliases {
-                        if locals.contains_key(&name) {
-                            let kept: HashSet<String> = targets
-                                .into_iter()
-                                .filter(|t| locals.contains_key(t))
-                                .collect();
-                            if !kept.is_empty() {
-                                aliases.entry(name).or_default().extend(kept);
-                            }
-                        }
-                    }
-                    for (name, held) in branch_contains {
-                        if locals.contains_key(&name) {
-                            let kept: HashSet<String> = held
-                                .into_iter()
-                                .filter(|t| locals.contains_key(t))
-                                .collect();
-                            if !kept.is_empty() {
-                                contains.entry(name).or_default().extend(kept);
-                            }
-                        }
-                    }
+                    merge_known(
+                        (branch_moved, branch_aliases, branch_contains),
+                        locals,
+                        moved,
+                        aliases,
+                        contains,
+                    );
                 }
             };
         // bug-804: an inline-`TRAP` transfer's result temp → the resource it sends.
@@ -281,7 +248,7 @@ impl TypeEnv {
             // (`FOR … canvas::setGroup("panel", [Text[fonts := [face]]]) NEXT`) is valid
             // and the group closes the font once. Only a close, a `RETURN` and a
             // `RES` rebind are moves the next iteration must see.
-            let carrying = self.back_edge_scan.borrow().is_some();
+            let carrying = self.back_edge_scan.get();
             for held in self
                 .consumed_contained(op, locals, contains)
                 .into_iter()
@@ -328,7 +295,7 @@ impl TypeEnv {
                     // valid, and the path that makes it so is a flag this check does
                     // not track; a genuinely repeated transfer is refused at run time
                     // (`ErrResourceMoved`).
-                    let carrying = self.back_edge_scan.borrow().is_some();
+                    let carrying = self.back_edge_scan.get();
                     if let Some(sent) = self
                         .transferred_resource(value, locals)
                         .filter(|_| !carrying)
@@ -350,7 +317,7 @@ impl TypeEnv {
                         // bug-852: not carried round a back edge (see above).
                         if let Some(sent) = self
                             .transferred_resource(value, locals)
-                            .filter(|_| self.back_edge_scan.borrow().is_none())
+                            .filter(|_| !self.back_edge_scan.get())
                         {
                             pending_transfers.insert(name.clone(), sent);
                         }
@@ -559,9 +526,9 @@ impl TypeEnv {
                     let mut fe_non_owning = non_owning.clone();
                     fe_non_owning.insert(name.clone());
                     // bug-852: what an earlier iteration moved is moved here too.
+                    let entry = (crate::ast::LoopKind::For, Some(name.clone()));
                     let carried = self.loop_carried_moves(
-                        crate::ast::LoopKind::For,
-                        Some(name.clone()),
+                        entry.clone(),
                         body,
                         moved,
                         &fe_locals,
@@ -575,7 +542,7 @@ impl TypeEnv {
                     branch_moved.extend(carried);
                     let mut fe_aliases = aliases.clone();
                     let mut fe_contains = contains.clone();
-                    self.scan_nested_loop(crate::ast::LoopKind::For, Some(name.clone()), || {
+                    let jumps = self.in_move_loop(entry, || {
                         self.check_resource_moves(
                             body,
                             &mut fe_locals,
@@ -591,6 +558,8 @@ impl TypeEnv {
                             moved.insert(n);
                         }
                     }
+                    merge_known(jumps.continued, locals, moved, aliases, contains);
+                    merge_known(jumps.exited, locals, moved, aliases, contains);
                 }
                 IrOp::While { body, .. } | IrOp::For { body, .. } | IrOp::DoUntil { body, .. } => {
                     let kind = match op {
@@ -609,8 +578,7 @@ impl TypeEnv {
                     // iteration, so a close of an outer resource that falls through
                     // to the next iteration is the use after move it is (§14.8).
                     let carried = self.loop_carried_moves(
-                        kind,
-                        loop_name.clone(),
+                        (kind, loop_name.clone()),
                         body,
                         moved,
                         locals,
@@ -625,9 +593,12 @@ impl TypeEnv {
                         start.extend(carried);
                         start
                     });
-                    self.scan_nested_loop(kind, loop_name, || {
+                    let jumps = self.in_move_loop((kind, loop_name), || {
                         run_branch(body, &entry, start, locals, moved, aliases, contains)
                     });
+                    // bug-1963: a `CONTINUE` goes to the loop's condition, and from
+                    // there past the loop; an `EXIT` goes past it directly.
+                    merge_known(jumps.continued, locals, moved, aliases, contains);
                     // bug-1511: a `LOOP UNTIL` condition runs after the body, so it
                     // also reads what the body moved. What was moved before the loop
                     // was reported with the op's own reads above.
@@ -638,6 +609,10 @@ impl TypeEnv {
                             names.into_iter().map(|name| (loc.line, name)).collect();
                         self.report_moved_reads(&reads, moved, Some(&entry.0));
                     }
+                    merge_known(jumps.exited, locals, moved, aliases, contains);
+                }
+                IrOp::ExitLoop { .. } | IrOp::ContinueLoop { .. } => {
+                    self.record_loop_jump(op, moved, aliases, contains);
                 }
                 // bug-676: every route into the function-level handler closes the
                 // function's own resources first (`trap_route_cleanups`, codegen:
@@ -700,122 +675,6 @@ impl TypeEnv {
                 format!("Binding `{name}` was moved and cannot be used again.")
             };
             self.emit("TYPE_USE_AFTER_MOVE", detail);
-        }
-    }
-
-    /// bug-852: the outer bindings a loop body leaves moved on a path that reaches
-    /// its back edge — the moves an earlier iteration hands the next one. Computed
-    /// by scanning the body once in back-edge mode (`back_edge_scan`) with every
-    /// diagnostic of that scan discarded: the real scan that follows, seeded with
-    /// these, reports each problem once. Empty while an enclosing loop's own
-    /// back-edge scan is running: the moved set after one pass is already complete
-    /// (a pass only adds moves), so nesting does not multiply the work.
-    #[allow(clippy::too_many_arguments)]
-    fn loop_carried_moves(
-        &self,
-        kind: crate::ast::LoopKind,
-        name: Option<String>,
-        body: &[IrOp],
-        moved: &HashSet<String>,
-        body_locals: &HashMap<String, ParameterType>,
-        outer_locals: &HashMap<String, ParameterType>,
-        owners: &HashMap<String, crate::ir::resource_escape::ResOwner>,
-        non_owning: &HashSet<String>,
-        aliases: &HashMap<String, HashSet<String>>,
-        contains: &HashMap<String, HashSet<String>>,
-    ) -> HashSet<String> {
-        if self.back_edge_scan.borrow().is_some() {
-            return HashSet::new();
-        }
-        let diags = self.diags.borrow().len();
-        let poisoned = self.poisoned.get();
-        let line = self.current_line.get();
-        let trap_closed = self.trap_closed.borrow().clone();
-        let transfer_flags = self.transfer_failure_flags.borrow().clone();
-        self.back_edge_scan
-            .replace(Some(((kind, name), Vec::new())));
-        let mut scanned = moved.clone();
-        self.check_resource_moves(
-            body,
-            &mut body_locals.clone(),
-            &mut scanned,
-            owners,
-            non_owning,
-            &mut aliases.clone(),
-            &mut contains.clone(),
-        );
-        let leaves = body.iter().any(|op| {
-            matches!(
-                op,
-                IrOp::Return { .. } | IrOp::Fail { .. } | IrOp::ExitProgram { .. }
-            ) || self.leaves_scanned_loop(op)
-        });
-        self.back_edge_scan.replace(None);
-        self.diags.borrow_mut().truncate(diags);
-        self.poisoned.set(poisoned);
-        self.current_line.set(line);
-        self.trap_closed.replace(trap_closed);
-        self.transfer_failure_flags.replace(transfer_flags);
-        if leaves {
-            return HashSet::new();
-        }
-        scanned
-            .into_iter()
-            .filter(|name| !moved.contains(name) && outer_locals.contains_key(name))
-            .collect()
-    }
-
-    /// bug-852: run `scan` over a loop nested inside the body a back-edge scan is
-    /// walking, with that loop's kind on the scan's stack, so an `EXIT`/`CONTINUE`
-    /// aimed at it stays inside the scanned body.
-    fn scan_nested_loop<T>(
-        &self,
-        kind: crate::ast::LoopKind,
-        name: Option<String>,
-        scan: impl FnOnce() -> T,
-    ) -> T {
-        let nested = self.back_edge_scan.borrow().is_some();
-        if nested {
-            if let Some((_, stack)) = self.back_edge_scan.borrow_mut().as_mut() {
-                stack.push((kind, name));
-            }
-        }
-        let result = scan();
-        if nested {
-            if let Some((_, stack)) = self.back_edge_scan.borrow_mut().as_mut() {
-                stack.pop();
-            }
-        }
-        result
-    }
-
-    /// bug-852: whether `op` leaves the loop a back-edge scan is walking: an `EXIT`
-    /// of any kind no loop nested inside the body matches (it targets the scanned
-    /// loop or one outside it), or a `CONTINUE` aimed past both the nested loops and
-    /// the scanned loop itself (a `CONTINUE` of the scanned loop reaches its back
-    /// edge). Always `false` outside a back-edge scan.
-    fn leaves_scanned_loop(&self, op: &IrOp) -> bool {
-        let scan = self.back_edge_scan.borrow();
-        let Some(((own_kind, own_name), nested)) = scan.as_ref() else {
-            return false;
-        };
-        // A named exit/continue matches a nested loop by name; a bare one by kind.
-        let nested_named = |name: &String| {
-            nested
-                .iter()
-                .any(|(_, n)| n.as_deref() == Some(name.as_str()))
-        };
-        let nested_kind = |kind: &crate::ast::LoopKind| nested.iter().any(|(k, _)| k == kind);
-        match op {
-            IrOp::ExitLoop { kind, target, .. } => match target {
-                Some(name) => !nested_named(name),
-                None => !nested_kind(kind),
-            },
-            IrOp::ContinueLoop { kind, target, .. } => match target {
-                Some(name) => !nested_named(name) && own_name.as_deref() != Some(name.as_str()),
-                None => !nested_kind(kind) && kind != own_kind,
-            },
-            _ => false,
         }
     }
 

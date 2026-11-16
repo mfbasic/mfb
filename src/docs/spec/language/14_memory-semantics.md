@@ -181,9 +181,17 @@ bodies — the arm runs against a *clone* of the set entering the construct (nev
 the set a sibling arm has already merged into, so a close in `THEN` does not
 reach `ELSE`), and the new moves
 it accumulates are unioned back into the outer set only if the arm *falls
-through*. An arm that diverges (a top-level `RETURN`/`FAIL`/`os::exit`)
+through*. An arm that diverges (a top-level `RETURN`/`FAIL`/`os::exit`/`EXIT`/`CONTINUE`)
 cannot reach the code after the branch, so its moves are dropped from the merge
-— close-then-return in one branch does not taint the join. Only moves of
+— close-then-return in one branch does not taint the join, and neither does
+close-then-`CONTINUE`. An `EXIT`'s or `CONTINUE`'s moves are not lost: they go
+where the jump goes. Each is unioned in at the loop it targets (a named one the
+`FOR`/`FOR EACH` of that name, a bare one the innermost loop of its kind): an
+`EXIT`'s into the code after that loop, a `CONTINUE`'s into that loop's back edge
+(below) and, through its condition, the code after it — so a resource declared
+before the loop and closed on an `EXIT` path is still moved after the loop.
+[[src/ir/verify/resources/loops.rs:diverges]]
+[[src/ir/verify/resources/loops.rs:record_loop_jump]] Only moves of
 bindings the outer scope knows propagate; branch-local resources die with the
 branch. Because "moved on *some* fall-through path" unions into the set, a
 subsequent use is rejected exactly as a definite move would be. [[src/ir/verify/resources/mod.rs:check_resource_moves]]
@@ -207,7 +215,7 @@ leaves once a transfer succeeds is valid, the flag that ends it is not something
 this check tracks, and a transfer actually repeated is refused at run time with
 `ErrResourceMoved`. A resource the body declares itself is fresh each iteration. One scan
 suffices: a pass only adds moves, so the set after one pass is the set after any
-number. [[src/ir/verify/resources/mod.rs:loop_carried_moves]] [[src/ir/verify/resources/mod.rs:leaves_scanned_loop]]
+number. [[src/ir/verify/resources/loops.rs:loop_carried_moves]] [[src/ir/verify/resources/loops.rs:jump_target]]
 
 A resource's cleanup scope follows the production, container-routing and
 escape rules in §15; merely reading or passing a pointer does not change it.

@@ -199,10 +199,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1581   | MED      | a function-level `TRAP` handler runs before the function's own `RES` are closed, while §8.6 rule 3 and the `TYPE_USE_AFTER_MOVE` check say they close first; the handler sees an unflushed buffered file (owner: pick which side is right) |
 | [ ]  | 1802   | MED      | `canvas::setGroup` does not take over an image that reaches it through a helper function's returned `DrawItem`; the caller's scope closes the image, the group draws nothing, and later use is not flagged as use-after-move |
 | [ ]  | 2110   | MED      | a package with `RES f` and `LET f` in sibling blocks builds (bug-1781), but every consumer rejects it with `TYPE_RES_REQUIRES_RESOURCE`: the `.mfp` carries no per-bind `RES` marker and the decoder restores it from the name-keyed owner table (bug-1960 class; package-format decision) |
-| [ ]  | 1963   | MED      | closing a resource in an IF arm that ends with `CONTINUE`/`EXIT` gives a false `TYPE_USE_AFTER_MOVE` on every later read in the loop body: `check_resource_moves`'s `diverges` counts only RETURN/FAIL/os::exit (as spec §14.9 does) |
-| [ ]  | 1964   | MED      | a closure that captures a resource and outlives its scope (returned, or appended to an outer list) leaks one 112-byte block per captured resource (`live_bytes 11200` after 100 closures); returning the resource in a list leaks nothing |
-| [ ]  | 2100   | MED      | a user `RESOURCE … CLOSE BY` (LINK) binding is closed at its scope end but its 112-byte record is never freed: 50 `RES db = sql::open(…)` in a loop end at `live_bytes 6400` (128 B each; a probe-library LINK resource 112 B each), the `fs::open` twin at 0 |
-| [ ]  | 2101   | MED      | each `thread::transfer` of a resource UNION leaves 128 B in the `thread_block` (queue) arena: 200 transfers end at `live_bytes 27648`, 20 at 4608; the bare `fs::File` twin stays at 2048 |
+| [ ]  | 2140   | MED      | a record with a `RES` field and a `FUNC` field, returned by a call and consumed in the same statement, leaks its block and closure (80 B per call, `live_bytes` 800 at N = 10, 1600 at 20); either field alone leaks nothing |
+| [ ]  | 2141   | MED      | a `LINK` call's `CString` argument copy (`emit_copy_string_to_cstring`) is never freed: 50 `sql::complete("select 1;")` calls end at `live_bytes 800` (16 B each); §17 says the copy lives for the duration of the call |
+| [ ]  | 2142   | HIGH     | when a `thread::start` worker makes the program's first `canvas::present` (so it spawns the graphics thread), the program dies with SIGBUS (exit 138) after the worker returns; the graphics thread faults in `_mfb_arena_free` (pre-existing: a worker that sets `Canvas` itself on main) |
 | [ ]  | 1920   | LOW      | a `Map OF K TO RES R STATE T { … }` literal does not parse (the literal's value type takes `RES` but not `STATE`), so not even an empty map of stateful resources can be written as a literal; five parse errors for one clause |
 
 ## Canvas and graphics
@@ -223,7 +222,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1803   | MED      | in a spawned thread `app::getMode()` reports `Console` (a zeroed per-arena mode word), so every Canvas-gated `canvas::` call there raises `ErrWrongMode` |
 
 ## Terminal and input
 

@@ -30,10 +30,13 @@
 //! tag@24}`, `kind` indexing [`CodeBuilder::closure_resource_kinds`] and `tag` the
 //! active variant of a resource-union leaf (a node holds the variant's RECORD, never
 //! the union box, which is its maker's to free or a span of the value's holder —
-//! the module list's rule). The
-//! drain closes each node's record when the scope still owns it and reclaims its
-//! buffers and `STATE`; it never frees the record itself (the tombstone every view
-//! reads), so a record listed twice is closed and reclaimed idempotently.
+//! the module list's rule). Like a `List`'s owned-list (bug-1053) it drains in two
+//! walks: the drain closes each node's record when the scope still owns it, marks it
+//! taken and moves the node to the list's reclaim list; after every other cleanup of
+//! the exit has run (a closure environment's drop may still read the owner word),
+//! the reclaim frees the record's buffers, `STATE` and — for a kind a scope frees —
+//! the record itself (bug-1964). A record listed twice is closed and freed once: its
+//! second node reads the taken owner word and is only freed.
 //!
 //! **Cost.** All of this keys on [`CodeBuilder::closures_carry_resources`]: a module
 //! none of whose `LAMBDA`s captures a resource-reaching value lowers exactly as it did
@@ -203,16 +206,21 @@ impl CodeBuilder<'_> {
     pub(crate) fn setup_dynamic_owned_list(&mut self, name: &str) {
         let head_slot = self.allocate_stack_object(&format!("owned_dynamic_{name}"), 8);
         self.emit(abi::store_u64(abi::ZERO, abi::stack_pointer(), head_slot));
-        self.active_cleanups
-            .push(ActiveCleanup::OwnedList(OwnedListCleanup {
-                name: name.to_string(),
-                head_slot,
-                drop: OwnedListDrop::Dynamic,
-                owns_elements: false,
-                reclaim_slot: None,
-                scope_depth: self.current_scope_depth(),
-                leaf: ParameterType::Unknown,
-            }));
+        // Zeroed with the frame, as `setup_owned_list_at`'s reclaim slot is: a walk an
+        // earlier exit path emitted reads it empty, and a reclaim leaves it empty.
+        let reclaim_slot = self.allocate_stack_object(&format!("owned_dynamic_reclaim_{name}"), 8);
+        self.owned_value_slots.push(reclaim_slot);
+        let cleanup = OwnedListCleanup {
+            name: name.to_string(),
+            head_slot,
+            drop: OwnedListDrop::Dynamic,
+            owns_elements: false,
+            reclaim_slot: Some(reclaim_slot),
+            scope_depth: self.current_scope_depth(),
+            leaf: ParameterType::Unknown,
+        };
+        self.reclaiming_owned_lists.push(cleanup.clone());
+        self.active_cleanups.push(ActiveCleanup::OwnedList(cleanup));
     }
 
     /// Call the environment routine of the function value in `slot` with resource
@@ -417,44 +425,33 @@ impl CodeBuilder<'_> {
         Ok((address_slot, token_slot))
     }
 
-    /// Drain a dynamic owned-list (see the module doc): pop and free each node, and
-    /// close its record by its kind when this list's scope still owns it, reclaiming
-    /// the record's buffers and `STATE` behind the close but never the record.
+    /// Drain a dynamic owned-list (see the module doc): pop each node and, when this
+    /// list's scope still owns its record, close it by its kind, mark it taken and move
+    /// the node to the reclaim list; any other node is freed here. A list with no
+    /// reclaim list — a statement's own (`adopt_statement_temp`), where one record has
+    /// one statement temporary, as for its per-kind lists — reclaims the record behind
+    /// the close in the same walk.
     pub(crate) fn emit_dynamic_owned_list_drain(
         &mut self,
         cleanup: &OwnedListCleanup,
     ) -> Result<(), String> {
         let sp = abi::stack_pointer();
         let kinds = self.closure_resource_kinds();
-        let record_slot = self.allocate_stack_object("dynamic_drain_record", 8);
-        let kind_slot = self.allocate_stack_object("dynamic_drain_kind", 8);
-        let tag_slot = self.allocate_stack_object("dynamic_drain_tag", 8);
+        let node_slot = self.allocate_stack_object("dynamic_drain_node", 8);
+        let (record_slot, kind_slot, tag_slot) = self.dynamic_node_field_slots("dynamic_drain");
         let top = self.label("dynamic_drain_loop");
+        let free_node = self.label("dynamic_drain_free_node");
+        let take = self.label("dynamic_drain_take");
         let done = self.label("dynamic_drain_done");
         self.emit(abi::label(&top));
-        let node = self.allocate_register();
-        self.emit(abi::load_u64(node, sp, cleanup.head_slot));
-        self.emit(abi::compare_immediate(node, "0"));
-        self.emit(abi::branch_eq(&done));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(field, node, 8));
-        self.emit(abi::store_u64(field, sp, cleanup.head_slot));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(field, node, 0));
-        self.emit(abi::store_u64(field, sp, record_slot));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(field, node, 16));
-        self.emit(abi::store_u64(field, sp, kind_slot));
-        let field = self.allocate_register();
-        self.emit(abi::load_u64(field, node, 24));
-        self.emit(abi::store_u64(field, sp, tag_slot));
-        self.emit(abi::move_register(abi::c_arg(0), node));
-        self.emit(abi::move_immediate(
-            abi::c_arg(1),
-            "Integer",
-            &DYNAMIC_NODE_SIZE.to_string(),
-        ));
-        self.emit_arena_free_call();
+        self.emit_dynamic_node_pop(
+            cleanup.head_slot,
+            node_slot,
+            record_slot,
+            kind_slot,
+            tag_slot,
+            &done,
+        );
         for (kind, leaf) in kinds.iter().enumerate() {
             let next_kind = self.label("dynamic_drain_next_kind");
             let current = self.allocate_register();
@@ -465,9 +462,75 @@ impl CodeBuilder<'_> {
             let record = self.allocate_register();
             self.emit(abi::load_u64(record, sp, record_slot));
             self.emit(abi::compare_immediate(record, "0"));
-            self.emit(abi::branch_eq(&top));
-            self.emit_skip_unless_owned(&Reg::from(record), cleanup.scope_depth, &top)?;
-            self.emit_listed_record_close(record_slot, tag_slot, leaf, true, &top)?;
+            self.emit(abi::branch_eq(&free_node));
+            self.emit_skip_unless_owned(&Reg::from(record), cleanup.scope_depth, &free_node)?;
+            match cleanup.reclaim_slot {
+                Some(_) => self.emit_listed_record_close(record_slot, tag_slot, leaf, &take)?,
+                None => {
+                    let closed = self.label("dynamic_drain_closed");
+                    self.emit_listed_record_close(record_slot, tag_slot, leaf, &closed)?;
+                    self.emit(abi::label(&closed));
+                    self.emit_listed_record_reclaim(record_slot, tag_slot, leaf)?;
+                }
+            }
+            self.emit(abi::branch(&free_node));
+            self.emit(abi::label(&next_kind));
+        }
+        self.emit(abi::label(&free_node));
+        self.emit_dynamic_node_free(node_slot);
+        self.emit(abi::branch(&top));
+        // bug-1053's take: an owner word no claim, float, release or drain matches,
+        // and the node waits for the reclaim.
+        let Some(reclaim_slot) = cleanup.reclaim_slot else {
+            self.emit(abi::label(&done));
+            return Ok(());
+        };
+        self.emit(abi::label(&take));
+        let record = self.allocate_register();
+        self.emit(abi::load_u64(record, sp, record_slot));
+        self.emit_mark_record_taken(&Reg::from(record));
+        let node = self.allocate_register();
+        self.emit(abi::load_u64(node, sp, node_slot));
+        let previous = self.allocate_register();
+        self.emit(abi::load_u64(previous, sp, reclaim_slot));
+        self.emit(abi::store_u64(previous, node, 8));
+        self.emit(abi::store_u64(node, sp, reclaim_slot));
+        self.emit(abi::branch(&top));
+        self.emit(abi::label(&done));
+        Ok(())
+    }
+
+    /// bug-1964: free what a dynamic owned-list's drain took — each node, and its
+    /// record's buffers, `STATE` and (for a kind a scope frees) the record, by the
+    /// node's kind, exactly as the module list's reclaim does. Emitted after every
+    /// cleanup of the exit, like a `List`'s reclaim (bug-1053).
+    pub(crate) fn emit_dynamic_owned_list_reclaim(
+        &mut self,
+        reclaim_slot: usize,
+    ) -> Result<(), String> {
+        let sp = abi::stack_pointer();
+        let kinds = self.closure_resource_kinds();
+        let node_slot = self.allocate_stack_object("dynamic_reclaim_node", 8);
+        let (record_slot, kind_slot, tag_slot) = self.dynamic_node_field_slots("dynamic_reclaim");
+        let top = self.label("dynamic_reclaim_loop");
+        let done = self.label("dynamic_reclaim_done");
+        self.emit(abi::label(&top));
+        self.emit_dynamic_node_pop(
+            reclaim_slot,
+            node_slot,
+            record_slot,
+            kind_slot,
+            tag_slot,
+            &done,
+        );
+        self.emit_dynamic_node_free(node_slot);
+        for (kind, leaf) in kinds.iter().enumerate() {
+            let next_kind = self.label("dynamic_reclaim_next_kind");
+            let current = self.allocate_register();
+            self.emit(abi::load_u64(current, sp, kind_slot));
+            self.emit(abi::compare_immediate(current, &kind.to_string()));
+            self.emit(abi::branch_ne(&next_kind));
+            self.emit_listed_record_reclaim(record_slot, tag_slot, leaf)?;
             self.emit(abi::branch(&top));
             self.emit(abi::label(&next_kind));
         }
@@ -476,18 +539,70 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
+    /// Three fresh slots for a dynamic node's record, kind and tag words.
+    fn dynamic_node_field_slots(&mut self, prefix: &str) -> (usize, usize, usize) {
+        (
+            self.allocate_stack_object(&format!("{prefix}_record"), 8),
+            self.allocate_stack_object(&format!("{prefix}_kind"), 8),
+            self.allocate_stack_object(&format!("{prefix}_tag"), 8),
+        )
+    }
+
+    /// Pop the first node of the list whose head word is in `head_slot` into
+    /// `node_slot`, its record, kind and tag words into theirs, or branch to `empty`.
+    fn emit_dynamic_node_pop(
+        &mut self,
+        head_slot: usize,
+        node_slot: usize,
+        record_slot: usize,
+        kind_slot: usize,
+        tag_slot: usize,
+        empty: &str,
+    ) {
+        let sp = abi::stack_pointer();
+        let node = self.allocate_register();
+        self.emit(abi::load_u64(node, sp, head_slot));
+        self.emit(abi::compare_immediate(node, "0"));
+        self.emit(abi::branch_eq(empty));
+        self.emit(abi::store_u64(node, sp, node_slot));
+        for (offset, slot) in [
+            (8, head_slot),
+            (0, record_slot),
+            (16, kind_slot),
+            (24, tag_slot),
+        ] {
+            let field = self.allocate_register();
+            self.emit(abi::load_u64(field, node, offset));
+            self.emit(abi::store_u64(field, sp, slot));
+        }
+    }
+
+    /// Free the dynamic node in `node_slot`.
+    fn emit_dynamic_node_free(&mut self, node_slot: usize) {
+        self.emit(abi::load_u64(
+            abi::c_arg(0),
+            abi::stack_pointer(),
+            node_slot,
+        ));
+        self.emit(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            &DYNAMIC_NODE_SIZE.to_string(),
+        ));
+        self.emit_arena_free_call();
+    }
+
     /// Close the record in `record_slot` by `leaf`'s close op — for a resource-union
     /// leaf, the close op of the variant whose tag is in `tag_slot` — then branch to
     /// `next`. A close of an already-closed or moved handle is the defined no-op;
-    /// any other failure is recorded like every drop-close failure. With `reclaim`, the
-    /// record's buffers and `STATE` are reclaimed behind the close, never the record
-    /// itself. The caller has already decided this record is to be closed.
+    /// any other failure is recorded like every drop-close failure. What the record
+    /// points at, and the record, are the reclaim's (bug-1964). The caller has already
+    /// decided this record is to be closed.
     pub(crate) fn emit_listed_record_close(
         &mut self,
         record_slot: usize,
         tag_slot: usize,
         leaf: &ParameterType,
-        reclaim: bool,
         next: &str,
     ) -> Result<(), String> {
         let closes: Vec<(Option<usize>, String)> = match self.resource_union_cleanup(leaf) {
@@ -502,8 +617,6 @@ impl CodeBuilder<'_> {
                 })?,
             )],
         };
-        let union = self.resource_union_cleanup(leaf).is_some();
-        let io_buffer_tags = self.resource_union_io_buffer_tags(leaf);
         for (tag, close) in closes {
             let other = self.label("listed_close_other_variant");
             let closed = self.label("listed_close_closed");
@@ -521,25 +634,6 @@ impl CodeBuilder<'_> {
             self.emit_symbol_call(&close);
             self.emit_drop_close_outcome(&closed);
             self.emit(abi::label(&closed));
-            if reclaim {
-                if union {
-                    // bug-1001: a `File` variant's two I/O buffers, as the
-                    // concrete arm below reclaims them.
-                    if tag.is_some_and(|tag| io_buffer_tags.contains(&tag)) {
-                        self.emit_resource_block_reclaim(record_slot, None, true, false)?;
-                    }
-                    if let Some(state_type) = leaf.state() {
-                        self.emit_free_resource_state_block(record_slot, &state_type)?;
-                    }
-                } else {
-                    self.emit_resource_block_reclaim(
-                        record_slot,
-                        leaf.state().as_ref(),
-                        Self::resource_uses_io_buffers(leaf),
-                        false,
-                    )?;
-                }
-            }
             self.emit(abi::branch(next));
             self.emit(abi::label(&other));
         }

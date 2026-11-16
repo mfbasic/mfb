@@ -879,14 +879,18 @@ struct TypeEnv {
     /// reported as that, not as an ordinary move.
     trap_closed: RefCell<HashSet<String>>,
     /// bug-852: set while the move pass computes the moves a loop body carries
-    /// round its back edge — the loop's own kind, and the kinds of the loops nested
-    /// inside the body on the path being scanned, innermost last. A branch counts as
-    /// reaching the back edge unless it leaves the loop (`RETURN`, `FAIL`,
-    /// `os::exit`, or an `EXIT`/`CONTINUE` that targets this loop's kind past
-    /// every nested loop, or an outer one). Nested loops scan once in this mode.
-    /// Each loop carries its kind and its IR name (`Some` for `FOR`/`FOR EACH`), so
-    /// a named EXIT/CONTINUE resolves to the loop that owns that name.
-    back_edge_scan: RefCell<Option<(LoopEntry, Vec<LoopEntry>)>>,
+    /// round its back edge. Nested loops scan once in this mode, and a move the
+    /// next pass must not see (a transfer, a consuming parameter's take-over) is
+    /// not recorded in it.
+    back_edge_scan: Cell<bool>,
+    /// bug-1963: the loops enclosing the op the move pass is at, innermost last,
+    /// each with the moved state its `EXIT`s and `CONTINUE`s jump with. A jump
+    /// does not fall into the code after its `IF`/`MATCH`; its state is unioned
+    /// where control goes: a `CONTINUE`'s into the loop's back edge and its exit,
+    /// an `EXIT`'s into its exit. A back-edge scan replaces the stack with the
+    /// scanned loop alone, so a jump aimed past it resolves to nothing: it leaves
+    /// the scanned body.
+    move_loops: RefCell<Vec<resources::MoveLoop>>,
     /// bug-804: an inline-`TRAP` check chain's failure flag (`$trap_failedN`) →
     /// the resources a transfer inside the chain moves on success. The chain's
     /// handler runs behind that flag only when no transfer succeeded, so it sees

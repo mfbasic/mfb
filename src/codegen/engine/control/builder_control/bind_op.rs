@@ -611,7 +611,7 @@ impl CodeBuilder<'_> {
                             // The scope that closes a resource frees its record:
                             // the drop takes the record it closed and the exit
                             // frees it after its last cleanup, by the owner word.
-                            let frees_record = Self::resource_record_freed_at_drop(type_);
+                            let frees_record = self.resource_record_freed_at_drop(type_);
                             let reclaim_slot = frees_record.then(|| {
                                 let slot = self
                                     .allocate_stack_object(&format!("resource_reclaim_{name}"), 8);
@@ -623,7 +623,7 @@ impl CodeBuilder<'_> {
                             // desugar's temp, and the closed default it has just
                             // stored is its own; a store over it frees it.
                             let default_record_slot = (value.is_none()
-                                && Self::resource_record_freed_at_drop(type_))
+                                && self.resource_record_freed_at_drop(type_))
                                 .then(|| self.remember_trap_default_record(name, stack_offset, 0));
                             let cleanup = ResourceCleanup {
                                 name: name.to_string(),

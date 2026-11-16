@@ -130,13 +130,15 @@ returning a tagged result) whose address the call site passes to the helper; a
 value that crosses as its word (a scalar or an enum member) has address 0 and is
 stored as is. A matching **per-type drop function**
 (`_mfb_rt_thread_drop_value_<type>_<hash>`) frees a value in whatever arena is current: a
-flat block or a graph through the ordinary owned-value drop, and a resource record
-(with its `STATE` block) after closing its handle if the record is still open. A
-value of any other shape (a resource-carrying union or collection) is left to the
+flat block or a graph through the ordinary owned-value drop, a resource record
+(with its `STATE` block) after closing its handle if the record is still open, and a
+resource union through its `{tag, record}` box: the active variant's record exactly
+as a bare record (closed by that variant's close op if still open), then the box. A
+value of any other shape (a resource-carrying collection or record) is left to the
 block arena's destruction. The functions are requested while the module's
 functions lower and emitted once per module.
 [[src/codegen/runtime/thread/control_block.rs:emit_with_arena]]
-[[src/codegen/runtime/thread/value_functions.rs:lower_thread_value_function]]
+[[src/codegen/runtime/thread/value_functions.rs:lower_thread_value_function]] [[src/codegen/runtime/thread/value_functions.rs:emit_drop_queued_record]]
 
 A copy that runs out of memory is discarded (whatever it allocated stays in the
 block arena until the block is freed) and the helper raises a plain

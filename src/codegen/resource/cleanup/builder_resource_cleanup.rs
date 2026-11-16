@@ -43,8 +43,17 @@ impl CodeBuilder<'_> {
     /// after the free so a drop reached again on the same slot (a loop re-entry, a
     /// `TRAP` handler after a scope exit) skips on the existing null guard.
     ///
-    /// Other kinds keep the tombstone: their producers include records this
-    /// analysis has not audited (native `LINK` thunks, `process`).
+    /// Other built-in kinds keep the tombstone: their producers include records
+    /// this analysis has not audited (`process`).
+    ///
+    /// bug-2100: the answer for a resource with no built-in close helper comes from
+    /// its registered close op. A `RESOURCE … CLOSE BY` op is always a `LINK`
+    /// function (`RESOURCE_CLOSE_NOT_NATIVE`), and its close thunk sets the closed
+    /// bit and frees nothing (`.ai/resources-packages.md`, "LINK close thunks never
+    /// reclaim the record"), so the owner's drop is the record's only free. Every
+    /// producer hands the binding a record in the current thread's arena: a `LINK`
+    /// thunk's `AS RES T` wrap (`RESOURCE_RECORD_SIZE`, `lower_thunk`), the closed
+    /// default, and the thread-transfer copy of a `THREAD_SENDABLE` one.
     ///
     /// plan-158-A: `audio` streams are audited and included. Every producer is a
     /// 96 B record in this arena (the three backends' opens and the closed default);
@@ -73,7 +82,7 @@ impl CodeBuilder<'_> {
     /// caller's arena, and the drop's close (`thread.drop`) is done with it — the
     /// control block it names lives on its own reference — so a thread started per loop
     /// iteration does not leak a record per iteration.
-    pub(crate) fn resource_record_freed_at_drop(type_: &ParameterType) -> bool {
+    pub(crate) fn resource_record_freed_at_drop(&self, type_: &ParameterType) -> bool {
         if matches!(
             type_.without_state(),
             ParameterType::ThreadHandle { worker: false, .. }
@@ -81,6 +90,9 @@ impl CodeBuilder<'_> {
             return true;
         }
         let base = type_.without_state();
+        if crate::codegen::builtins::resource_close_function(type_).is_none() {
+            return self.registered_closer(type_).is_some();
+        }
         [
             "tcp.Socket",
             "tcp.Listener",
@@ -95,6 +107,14 @@ impl CodeBuilder<'_> {
         .any(|name| base.is_named(name))
     }
 
+    /// The close op a user `RESOURCE T CLOSE BY op` registered for `type_` (its
+    /// `STATE` stripped), if any: always a `LINK` function.
+    fn registered_closer(&self, type_: &ParameterType) -> Option<&String> {
+        self.type_model
+            .resource_closers
+            .get(&ParameterType::declared(&type_.without_state().name()))
+    }
+
     pub(crate) fn resource_cleanup_symbol(&self, type_: &ParameterType) -> Option<String> {
         let Some(close) = crate::codegen::builtins::resource_close_function(&type_) else {
             // bug-374: not one of the language's own resources, so fall back to
@@ -103,10 +123,7 @@ impl CodeBuilder<'_> {
             // `function_symbols` exactly as an explicit `sql::close(db)` does —
             // NIR registers one import per link function (and a second for each
             // re-export alias), both keyed to the same thunk symbol.
-            let close = self
-                .type_model
-                .resource_closers
-                .get(&ParameterType::declared(&type_.without_state().name()))?;
+            let close = self.registered_closer(type_)?;
             return crate::codegen::engine::builder::resolve_closer_symbol(
                 close,
                 self.function_symbols,
@@ -140,7 +157,7 @@ impl CodeBuilder<'_> {
         }
         self.type_model
             .variants_for_union(&base)
-            .filter(|variant| Self::resource_record_freed_at_drop(variant))
+            .filter(|variant| self.resource_record_freed_at_drop(variant))
             .filter_map(|variant| self.type_model.union_variant_tags.get(variant).copied())
             .collect()
     }
@@ -811,7 +828,7 @@ impl CodeBuilder<'_> {
                 // bug-623: a kind whose record the drop frees keeps its cleanup
                 // across an explicit close — the drop's re-close is a no-op and the
                 // drop is the record's only free (`resource_record_freed_at_drop`).
-                index == 0 && !Self::resource_record_freed_at_drop(&local.type_)
+                index == 0 && !self.resource_record_freed_at_drop(&local.type_)
             } else if matches!(
                 target,
                 "thread.start"
@@ -1373,7 +1390,7 @@ impl CodeBuilder<'_> {
             close: symbol,
             state_type: leaf.state(),
             has_io_buffers: Self::resource_uses_io_buffers(leaf),
-            frees_record: Self::resource_record_freed_at_drop(leaf),
+            frees_record: self.resource_record_freed_at_drop(leaf),
         })
     }
 }

@@ -1,0 +1,112 @@
+IMPORT io
+IMPORT fs
+
+' bug-1963: an arm that closes a resource and then ends in CONTINUE or EXIT does not
+' fall into the code after its END IF / END MATCH, so that code may still use the
+' resource. Each function records the iterations that used it; the ones that closed
+' it skipped the rest of the body.
+
+FUNC forContinue() AS String
+  MUT out AS String = ""
+  FOR i = 1 TO 3
+    RES f AS fs::File = fs::createTempFile()
+    IF i = 2 THEN
+      fs::close(f)
+      CONTINUE FOR
+    END IF
+    fs::writeAll(f, "x")
+    out = out & toString(i)
+  NEXT
+  RETURN out
+END FUNC
+
+FUNC forExit() AS String
+  MUT out AS String = ""
+  FOR i = 1 TO 3
+    RES f AS fs::File = fs::createTempFile()
+    IF i = 2 THEN
+      fs::close(f)
+      EXIT FOR
+    END IF
+    fs::writeAll(f, "x")
+    out = out & toString(i)
+  NEXT
+  RETURN out
+END FUNC
+
+FUNC whileContinue() AS String
+  MUT out AS String = ""
+  MUT k AS Integer = 0
+  WHILE k < 3
+    k = k + 1
+    RES f AS fs::File = fs::createTempFile()
+    IF k = 2 THEN
+      fs::close(f)
+      CONTINUE WHILE
+    END IF
+    fs::writeAll(f, "x")
+    out = out & toString(k)
+  END WHILE
+  RETURN out
+END FUNC
+
+' The ELSE arm and a MATCH case diverge the same way a THEN arm does.
+FUNC elseAndMatchContinue() AS String
+  MUT out AS String = ""
+  FOR i = 1 TO 4
+    RES f AS fs::File = fs::createTempFile()
+    IF i <> 2 THEN
+      out = out & "."
+    ELSE
+      fs::close(f)
+      CONTINUE FOR
+    END IF
+    MATCH i
+      CASE 3
+        fs::close(f)
+        CONTINUE FOR
+      CASE ELSE
+        out = out & ""
+    END MATCH
+    fs::writeAll(f, "x")
+    out = out & toString(i)
+  NEXT
+  RETURN out
+END FUNC
+
+' A resource declared before the loop, closed on the path that leaves it.
+FUNC outerExit() AS String
+  MUT out AS String = ""
+  RES f AS fs::File = fs::createTempFile()
+  FOR i = 1 TO 3
+    IF i = 2 THEN
+      fs::close(f)
+      EXIT FOR
+    END IF
+    fs::writeAll(f, "x")
+    out = out & toString(i)
+  NEXT
+  RETURN out
+END FUNC
+
+' EXIT FOR i from inside FOR j never reaches the code after FOR j.
+FUNC namedExitPastInner() AS String
+  MUT out AS String = ""
+  FOR i = 1 TO 2
+    RES f AS fs::File = fs::createTempFile()
+    FOR j = 1 TO 2
+      IF i = 2 THEN
+        fs::close(f)
+        EXIT FOR i
+      END IF
+    NEXT
+    fs::writeAll(f, "x")
+    out = out & toString(i)
+  NEXT
+  RETURN out
+END FUNC
+
+FUNC main() AS Integer
+  io::print(forContinue() & " " & forExit() & " " & whileContinue() & " " & elseAndMatchContinue() & " " & outerExit() & " " & namedExitPastInner())
+  RETURN 0
+END FUNC
