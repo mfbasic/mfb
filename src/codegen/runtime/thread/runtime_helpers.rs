@@ -522,7 +522,6 @@ pub(crate) fn lower_thread_start_helper(
     symbol: &str,
     uses_rng: bool,
     arena_global_slots: usize,
-    presentation_mode_offset: Option<usize>,
     debug_arena_registry: bool,
     platform_imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
@@ -798,16 +797,6 @@ pub(crate) fn lower_thread_start_helper(
         abi::store_u64(&r.v12, &r.v11, ARENA_ROUNDING_MODE_OFFSET),
         // plan-183-B: the worker's arena commits from the pair's low slice.
     ]);
-    // bug-1803: the presentation mode is the program's, so the child starts at the
-    // mode the spawning thread is in, exactly as the rounding mode above. A zeroed
-    // word reads `Console`, which made every `Canvas` gate refuse in a worker of a
-    // `Canvas` program. Only a program that uses `app::` reserves the word.
-    if let Some(offset) = presentation_mode_offset {
-        ctx.instructions.extend([
-            abi::load_u64(&r.v12, abi::ARENA, offset),
-            abi::store_u64(&r.v12, &r.v11, offset),
-        ]);
-    }
     let slice_regs = [&r.v10, &r.v12, &r.v13];
     emit_assign_pair_slice(
         symbol,

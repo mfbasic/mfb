@@ -61,13 +61,7 @@ surface-reconcile seam below.
 [[src/codegen/builtins/app/func_get_mode.rs:lower_get_mode]] [[src/codegen/builtins/app/func_set_mode.rs:lower_set_mode]]
 
 Because the slot lives in the per-arena state region, it is per-execution-context,
-consistent with the per-thread RNG and Money rounding mode. Like the rounding mode,
-a thread started with `thread::start` inherits it: the start helper copies the
-spawning thread's word into the child's freshly zeroed block, so a worker begins in
-the mode its parent was in when it started (a zeroed word would read `Console`
-whatever the program's mode), and `app::getMode` and every mode gate agree there with
-the parent's. A later `app::setMode` stores into the calling thread's word only.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
+consistent with the per-thread RNG and Money rounding mode.
 
 ## The static initial mode
 

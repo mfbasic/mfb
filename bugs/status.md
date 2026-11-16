@@ -222,6 +222,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
+| [ ]  | 1803   | MED      | in a spawned thread `app::getMode()` reports `Console` (a zeroed per-arena mode word), so every Canvas-gated `canvas::` call there raises `ErrWrongMode` |
 
 ## Terminal and input
 
