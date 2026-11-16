@@ -1,5 +1,10 @@
 # bug-1760: on macOS `crypto::sign` accepts a NIST private key of the wrong curve and signs with the wrong digest; a zero/out-of-range scalar reports `ErrUnknown`
 
+> **Cause (coordinator, phase 33).** Rule: `crypto::sign` validates the private key against the requested curve on every target: the private list must be `point_len + field_len` bytes (SEC1 private = point || scalar), else `ErrInvalidArgument`; a zero/out-of-range scalar is an invalid key, not `ErrUnknown`.
+> Place: `src/codegen/builtins/crypto/func_sign/macos.rs:emit_macos_sign`: it hands the list to `SecKeyCreateWithData` with no length check; its siblings `func_sign/linux.rs:emit_linux_sign` and `func_sign/windows.rs:emit_windows_sign` compare `PRIVLEN` with the curve's lengths and `branch_ne(&invalid_fail)`. Security.framework infers the curve from the data length, so a valid key of another curve imports and `curve.macos_algorithm()` then picks the digest of the REQUESTED curve.
+> Fix: the same length check in the macOS emitter, sharing the check with the siblings if they duplicate it (one place that states the rule); a zero/out-of-range scalar maps to the same invalid-key error the siblings give. macOS only: one run of the doc's repro; the Linux/Windows halves are unchanged (no box needed).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1822: `http::handleRequest` never answers `Expect: 100-continue`, so a conforming client stalls until its fallback timer (curl: +1.0 s per request)
 
+> **Cause (coordinator, phase 33).** Rule: RFC 9110 §10.1.1: a server that receives `Expect: 100-continue` and will read the body writes `HTTP/1.1 100 Continue` once the header block is complete and before it reads the body.
+> Place: `src/codegen/builtins/http/func_handle_request.rs` and its framing helpers (`helper_request_framing.rs`, `helper_frame_start.rs`, `helper_frame_complete.rs`, `helper_read_request_net.rs`/`helper_read_request_tls.rs`): the loop appends 64 KiB chunks until the whole frame is complete and only then parses the headers (`helper_parse_request.rs`, `helper_request_header_map.rs`): there is no point where the head has been seen and the body has not (`grep -rn -i 'expect\|100-continue' src/codegen/builtins/http/` finds nothing).
+> Fix: add that point in the request read loop (head complete, body incomplete -> if the head has `Expect: 100-continue` (case-insensitive value) and no `100` has been sent, write it once, on plain and TLS paths), reading the headers with the existing request header parsing, not a second parser; a request whose body is already complete gets no `100`. The doc's curl timing row (+1.0 s -> ~ms) and a client without Expect unchanged. Coordinate with bug-1664 (the `1xx` serialization rule): the `100 Continue` the server writes here is the one legitimate interim response.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

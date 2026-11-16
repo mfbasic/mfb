@@ -1,5 +1,10 @@
 # bug-1820: `tls::poll(sock, 0)` on macOS reports FALSE for data that already arrived and for a peer close the next read reports at once
 
+> **Cause (coordinator, phase 33).** Rule: `tls::poll(sock, 0)` is a non-blocking readiness check that reports TRUE for data that already arrived and for a peer close, on every target (Linux behaves so).
+> Place: `src/codegen/builtins/tls/gen_macos/client/poll.rs:lower_tls_poll_macos`: when nothing is buffered and no receive is outstanding it posts a fresh `nw_connection_receive` and waits on `CTX_PSEM` with `DISPATCH_TIME_NOW` for a zero timeout; Network.framework delivers the completion asynchronously, so a wait of NOW can never observe it and the answer is one poll late (the doc measures it).
+> Fix: a zero timeout must still give the already-queued completion a chance to run before answering: after posting the receive, wait on the semaphore for a short bounded grace (or drain the connection's queue once), chosen by what the doc's measurements (g2/k2/k5) show is enough and stated in the spec; the receive-ownership dance (`CTX_ARMED`, `CTX_PSEM`) must stay exactly-once. macOS only: the doc's repro and its tls fixtures; do not weaken the positive-timeout path.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

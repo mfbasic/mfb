@@ -1,5 +1,10 @@
 # bug-1669: multipart parsing mangles parameters — a `;` inside a quoted `filename` truncates it, `boundary=` is matched as a substring of another parameter, and parameter names are case-sensitive
 
+> **Cause (coordinator, phase 33).** Rule: RFC 2045/7578 MIME parameters: names are case-insensitive, a quoted-string value may contain `;`, and a parameter name is matched whole (`boundary=` never inside `xboundary=`).
+> Place: `src/codegen/builtins/http/helper_disposition_param.rs:__http_dispositionParam` (`strings::split(disposition, ";")` then a case-sensitive `startsWith(param & "=")`) and `helper_multipart_boundary.rs:__http_multipartBoundary` (a substring search, case-sensitive).
+> Fix: ONE small MIME-parameter parser (token, quoted-string with `\` escapes, case-insensitive names) used by both helpers, as the doc's Goal says; the three rows produce the expected values and the curl contrast row is unchanged.
+> Deletes: the two private splitters.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

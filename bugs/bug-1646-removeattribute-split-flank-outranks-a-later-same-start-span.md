@@ -1,5 +1,10 @@
 # bug-1646: `astrings::removeAttribute` over part of a losing span changes the resolved attribute outside the range — the surviving flank gets a higher start and outranks the span that was winning
 
+> **Cause (coordinator, phase 33).** Rule: `astrings::removeAttribute` over part of a span must not change which attribute wins outside the removed range (`mfb man astrings removeAttribute`); precedence is decided by `start` first, then `seq` (`__astrings_isWinner`).
+> Place: `src/codegen/builtins/astrings/helper_split_span.rs:__astrings_splitSpan` builds the right flank as `AttrSpan[re + 1, s.endIndex, s.seq, ...]` ("flanks keep s's seq"), but its new higher `start` outranks any non-matching span whose start is at or before the removed range, because `func_remove_attribute.rs:__astrings_removeAttribute` splits only the matching spans (the ranged `clearAttributes` splits every covering span, so it is correct by accident).
+> Fix: the doc's Option 1 (it keeps every documented result and fixes only the split case; read the doc's Phase 1-2: the failing fixture first, the audit of every `AttrSpan[...]` constructor, then the change in `helper_split_span.rs`). Option 2 changes the documented semantics and needs the owner: do not take it.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

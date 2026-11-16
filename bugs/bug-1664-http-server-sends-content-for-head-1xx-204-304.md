@@ -1,5 +1,10 @@
 # bug-1664: the http server sends a body and `Content-Length` on a reply to `HEAD` and on `1xx`/`204`/`304` responses, and serializes a `1xx` as a final response
 
+> **Cause (coordinator, phase 33).** Rule: RFC 9110 §6.4.1/§15: a response to `HEAD` and a `1xx`/`204`/`304` response carries no body bytes; `204` and `1xx` carry no `Content-Length`; a handler's `1xx` is not serialized as a final response.
+> Place: `src/codegen/builtins/http/func_handle_request.rs` (`__http_handleRequest`/`...SSL`) writes `resp.body` whenever `len(resp.body) > 0` and never consults the request method (it lives in the parsed `Request` inside `__http_buildResponse`) or the status; `helper_serialize_head.rs:__http_serializeHead` always appends `Content-Length`; `__http_buildResponse`/`helper_check_response.rs` accept `100..599`.
+> Fix: ONE predicate "this response has no body" (method HEAD, or status 1xx/204/304) asked by the writer and by `__http_serializeHead` (HEAD keeps the GET head including `Content-Length`; 204/1xx drop it), and the status validation refuses a handler-returned `1xx` as a final response with a located error (read the doc's Goal for the exact rule and the code). Share the status test with `__http_bodylessResponse` (bug-1661, same agent).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

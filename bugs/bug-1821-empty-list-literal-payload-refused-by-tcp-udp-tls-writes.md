@@ -1,5 +1,10 @@
 # bug-1821: `tcp::write`/`udp::send`/`tls::write` raise ErrInvalidArgument for a bare `[]` payload while the same empty list in a binding is sent
 
+> **Cause (coordinator, phase 33).** Rule: a list literal written directly as a call argument takes its element type from the parameter it is passed to, as a declared binding (`LET e AS List OF Byte = []`) does, so its header is a byte list's.
+> Place: `src/codegen/collection/layout/builder_collection_layout/mod.rs:refined_list_literal_type`: a literal whose declared type is `List OF Unknown` is refined from its first element, and an empty `[]` has nothing to learn from, so as a bare argument it is laid out with the Unknown element kind.
+> Fix: the literal's expected type from the call's parameter reaches the layout (the same expected-type plumbing the declared binding uses), so `[]` at a `List OF Byte` parameter is a byte list; one change at the literal's typing, not a `tcp`/`udp`/`tls` special case. Note bug-1880 (stopped, owner choice) is the binder side of bare `[]`: do not change generic-parameter binding here.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1661: the http client returns a `1xx` interim response (`100 Continue`, `103 Early Hints`) as the final response and drops the real one
 
+> **Cause (coordinator, phase 33).** Rule: RFC 9110 §15.2: a `1xx` interim response (except `101`) is followed by the final response on the same connection; the client's completion predicate must not treat an interim response as the exchange's end (bug-1660: ONE predicate, `__http_frameComplete`).
+> Place: `src/codegen/builtins/http/helper_bodyless_response.rs:__http_bodylessResponse` returns TRUE for `100..199`, so `helper_frame_complete.rs:__http_frameComplete` reports complete at the end of the first head, and `helper_parse_response.rs:__http_parseResponse` splits at the FIRST `CRLF CRLF`.
+> Fix: the frame walk skips interim heads (a `1xx` other than `101` is consumed and the walk continues with the next head, in the predicate AND in the parse, sharing the one scan); `101` keeps today's behaviour. Update `mfb man http read`/`types` and `mfb spec stdlib http`. Both doc rows return `200`, body `hello`, the final response's headers only.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

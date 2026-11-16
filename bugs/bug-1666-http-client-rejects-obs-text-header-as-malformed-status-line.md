@@ -1,5 +1,10 @@
 # bug-1666: a response header carrying a non-UTF-8 byte (RFC `obs-text`, e.g. Latin-1 `é`) fails `http::read` with "malformed status line"
 
+> **Cause (coordinator, phase 33).** Rule: the response head is bytes until decoded field by field; one non-UTF-8 byte in a header value (RFC 9110 `obs-text`) must not fail the status line (the doc's Goal says how the spec states the decoded value).
+> Place: `src/codegen/builtins/http/helper_bytes_to_text.rs:__http_bytesToText` returns `""` for any invalid UTF-8; `helper_parse_response.rs:__http_parseResponse` decodes the WHOLE head with it, `helper_parse_status_line.rs:__http_parseStatusLine` then sees `""`; `helper_frame_complete.rs:__http_frameComplete` also returns TRUE on `headStr = ""`.
+> Fix: decode the head so an invalid byte affects only the field value that holds it (the doc's Goal fixes the defined value: follow it), in `__http_parseResponse`/the head decode, and make `__http_frameComplete` find the head end on bytes, not on the decoded string (so a body that follows is still read). Update `mfb spec stdlib http` as the Goal asks.
+> Deletes: the `headStr = ""` completion shortcut.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

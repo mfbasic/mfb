@@ -1,5 +1,10 @@
 # bug-2160: every canvas `--app` program fails to build at -O2 and -O3 on macOS AArch64: `error: unknown AArch64 register 'incoming_args'`
 
+> **Cause (coordinator, phase 33; guess in the doc, NOT traced).** Rule: the `incoming_args` stack-argument sentinel (`abi::INCOMING_ARGS_SPELLING`) is rewritten to a real `sp`/`fp` offset in EVERY function whose frame is finalized (`vreg_frame.rs`: `has_incoming_stack_args` and the sentinel rewrite); an encoder never sees it (`arch/aarch64/encode/operand.rs` rejects it).
+> Place (hypothesis): an -O2/-O3 pipeline step that moves or copies instructions across functions (an inline of a callee that loads an incoming stack argument, e.g. a >8-argument constructor helper in `construct_helpers.rs`, or `optimizer/opt2/pairing.rs`, which names the sentinel) so a sentinel operand lands in a function whose frame never rewrites it.
+> Fix: first FIND the function the encoder is encoding when it fails (build the doc's program at -O2 with the error context, bisect by the opt2 row); then make the pass either not move a sentinel-bearing instruction out of its frame or make the rewrite cover the receiving function, in the ONE pass; do not special-case canvas. Test: a canvas --app program builds and runs at -O0..-O3 (the rt_canvas_graphics_thread test then covers -O2/-O3: extend its levels).
+> Deletes: nothing.
+
 Last updated: 2026-11-15
 Effort: unknown
 Severity: HIGH
