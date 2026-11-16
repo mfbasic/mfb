@@ -188,23 +188,23 @@ pub(crate) fn lower_process_receive_helper_posix(
             abi::branch_ne(&use_stderr),
             abi::load_u64(&reg9, abi::return_register(), PROC_STDOUT_R),
             abi::load_u64(&reg10, abi::return_register(), PROC_STDOUT_BUF),
-            abi::add_immediate(&reg11, abi::return_register(), PROC_STDOUT_BUF),
+            abi::add_immediate(reg11, abi::return_register(), PROC_STDOUT_BUF),
             abi::branch(&sel_done),
             abi::label(&use_stderr),
             abi::load_u64(&reg9, abi::return_register(), PROC_STDERR_R),
             abi::load_u64(&reg10, abi::return_register(), PROC_STDERR_BUF),
-            abi::add_immediate(&reg11, abi::return_register(), PROC_STDERR_BUF),
+            abi::add_immediate(reg11, abi::return_register(), PROC_STDERR_BUF),
             abi::label(&sel_done),
         ]);
     } else {
         instructions.extend([
             abi::load_u64(&reg9, abi::return_register(), PROC_STDOUT_R),
             abi::load_u64(&reg10, abi::return_register(), PROC_STDOUT_BUF),
-            abi::add_immediate(&reg11, abi::return_register(), PROC_STDOUT_BUF),
+            abi::add_immediate(reg11, abi::return_register(), PROC_STDOUT_BUF),
         ]);
     }
     instructions.extend([
-        abi::store_u64(&reg11, abi::stack_pointer(), SLOT),
+        abi::store_u64(reg11, abi::stack_pointer(), SLOT),
         abi::store_u64(&reg10, abi::stack_pointer(), SPILL),
         abi::store_u64(&reg9, abi::stack_pointer(), FD),
         // Accumulator buffer.
@@ -271,9 +271,9 @@ pub(crate) fn lower_process_receive_helper_posix(
         // and hand the 1-3 bytes of the scalar it split back to this stream's spill
         // block, so this chunk is valid and the next one starts with them.
         abi::label(&cap_cut),
-        abi::load_u64(&reg9, abi::stack_pointer(), LINEP),
-        abi::load_u64(&reg10, abi::stack_pointer(), N),
-        abi::add_registers(&reg9, &reg9, &reg10),
+        abi::load_u64(reg9, abi::stack_pointer(), LINEP),
+        abi::load_u64(reg10, abi::stack_pointer(), N),
+        abi::add_registers(reg9, reg9, reg10),
     ]);
     emit_utf8_incomplete_tail(
         symbol,
@@ -284,14 +284,14 @@ pub(crate) fn lower_process_receive_helper_posix(
         &mut instructions,
     );
     instructions.extend([
-        abi::compare_immediate(&reg12, "0"),
+        abi::compare_immediate(reg12, "0"),
         abi::branch_eq(&build),
-        abi::load_u64(&reg10, abi::stack_pointer(), N),
-        abi::subtract_registers(&reg10, &reg10, &reg12),
-        abi::store_u64(&reg10, abi::stack_pointer(), N),
-        abi::load_u64(&reg9, abi::stack_pointer(), SLOT),
-        abi::load_u64(&reg13, &reg9, 0),
-        abi::compare_immediate(&reg13, "0"),
+        abi::load_u64(reg10, abi::stack_pointer(), N),
+        abi::subtract_registers(reg10, reg10, reg12),
+        abi::store_u64(reg10, abi::stack_pointer(), N),
+        abi::load_u64(reg9, abi::stack_pointer(), SLOT),
+        abi::load_u64(reg13, reg9, 0),
+        abi::compare_immediate(reg13, "0"),
         abi::branch_ne(&have_spill),
         // No block yet: start one exactly as `waitFor` does (its growth ladder
         // starts at the initial capacity).
@@ -304,17 +304,17 @@ pub(crate) fn lower_process_receive_helper_posix(
     ]);
     emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
     instructions.extend([
-        abi::move_register(&reg13, abi::mfb_return(1)),
-        abi::move_immediate(&reg11, "Integer", &SPILL_INITIAL_CAPACITY.to_string()),
-        abi::store_u64(&reg11, &reg13, SPILL_CAPACITY),
-        abi::store_u64(abi::ZERO, &reg13, SPILL_LENGTH),
-        abi::store_u64(abi::ZERO, &reg13, SPILL_OFFSET),
-        abi::load_u64(&reg9, abi::stack_pointer(), SLOT),
-        abi::store_u64(&reg13, &reg9, 0),
+        abi::move_register(reg13, abi::mfb_return(1)),
+        abi::move_immediate(reg11, "Integer", &SPILL_INITIAL_CAPACITY.to_string()),
+        abi::store_u64(reg11, reg13, SPILL_CAPACITY),
+        abi::store_u64(abi::ZERO, reg13, SPILL_LENGTH),
+        abi::store_u64(abi::ZERO, reg13, SPILL_OFFSET),
+        abi::load_u64(reg9, abi::stack_pointer(), SLOT),
+        abi::store_u64(reg13, reg9, 0),
         abi::label(&have_spill),
-        abi::load_u64(&reg10, abi::stack_pointer(), LINEP),
-        abi::load_u64(&reg11, abi::stack_pointer(), N),
-        abi::add_registers(&reg10, &reg10, &reg11),
+        abi::load_u64(reg10, abi::stack_pointer(), LINEP),
+        abi::load_u64(reg11, abi::stack_pointer(), N),
+        abi::add_registers(reg10, reg10, reg11),
     ]);
     emit_spill_unread(
         symbol,

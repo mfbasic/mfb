@@ -172,13 +172,13 @@ pub(crate) fn lower_process_shell_helper_posix(
     let invalid = format!("{symbol}_invalid");
     let done = format!("{symbol}_done");
 
-    let mut instructions = vec![abi::move_register(&cmdstr, abi::return_register())];
+    let mut instructions = vec![abi::move_register(cmdstr, abi::return_register())];
     // bug-1622: a command line holding a NUL would reach `sh -c` cut short (a
     // different command), so it is refused before anything is built.
     emit_reject_nul_in_string(
         symbol,
         "cmd",
-        &cmdstr,
+        cmdstr,
         [v.next(), v.next(), v.next()].map(Reg::from),
         &invalid,
         &mut instructions,

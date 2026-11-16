@@ -37,7 +37,7 @@ pub(crate) fn lower_fs_file_transfer_settle(
     let file = vregs.next();
     let mut instructions = vec![
         abi::label("entry"),
-        abi::move_register(&file, abi::return_register()),
+        abi::move_register(file, abi::return_register()),
         abi::branch_link(FILE_DRAIN_SYMBOL),
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_ne(&write_failed),
@@ -52,7 +52,7 @@ pub(crate) fn lower_fs_file_transfer_settle(
             relocations: &mut relocations,
         },
         &mut vregs,
-        &file,
+        file,
         "transfer",
         &seek_failed,
     )?;

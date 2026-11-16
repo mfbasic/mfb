@@ -770,7 +770,7 @@ pub(crate) fn emit_spawn_tail(
         relocations,
     )?;
     // The call clobbered the flags of the `pid` test above.
-    instructions.push(abi::compare_immediate(&pid, "0"));
+    instructions.push(abi::compare_immediate(pid, "0"));
     // The parent (or a failed fork): the child has its own copy of the
     // environment block, so this one is released now.
     if let Some((blk, size)) = envp {

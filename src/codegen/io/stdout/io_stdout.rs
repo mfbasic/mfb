@@ -58,7 +58,7 @@ pub(crate) fn lower_stdout_drain(
         // 4 KiB base the append path writes at (bug-208), and a partial write slides
         // its unwritten tail back down to it (below). The platform emit_* helpers
         // operate on physical arg/return registers, so `base` survives them.
-        abi::load_u64(&base, ARENA_STATE_REGISTER, ARENA_OUT_PTR_OFFSET),
+        abi::load_u64(base, ARENA_STATE_REGISTER, ARENA_OUT_PTR_OFFSET),
         abi::label(&drain_loop),
         // bug-1612: claim the pending bytes BEFORE handing them to `write`. The
         // SIGINT/SIGTERM handler's `_mfb_shutdown` re-enters this drain on the
@@ -71,7 +71,7 @@ pub(crate) fn lower_stdout_drain(
         // unwritten count; after a partial write it sees exactly the slid tail.
         abi::store_u64(abi::ZERO, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
         abi::move_immediate(abi::return_register(), "Integer", "1"),
-        abi::move_register(abi::string_data_register(), &base),
+        abi::move_register(abi::string_data_register(), base),
         abi::move_register(abi::string_length_register(), &remaining),
     ];
     let mut relocations = Vec::new();
@@ -124,9 +124,9 @@ pub(crate) fn lower_stdout_drain(
         // again, so a re-entered drain sees either nothing (mid-slide) or exactly
         // the unwritten tail at the base. dst (base) < src, so a forward byte copy
         // is overlap-safe.
-        abi::move_register(&slide_dst, &base),
-        abi::add_registers(&slide_src, &base, &written),
-        abi::move_register(&slide_count, &remaining),
+        abi::move_register(slide_dst, base),
+        abi::add_registers(slide_src, base, written),
+        abi::move_register(slide_count, remaining),
         abi::label(&slide_loop),
         abi::compare_immediate(&slide_count, "0"),
         abi::branch_eq(&slide_done),
@@ -137,7 +137,7 @@ pub(crate) fn lower_stdout_drain(
         abi::subtract_immediate(&slide_count, &slide_count, 1),
         abi::branch(&slide_loop),
         abi::label(&slide_done),
-        abi::store_u64(&remaining, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
+        abi::store_u64(remaining, ARENA_STATE_REGISTER, ARENA_OUT_FILLED_OFFSET),
         abi::branch(&drain_loop),
         abi::label(&ok),
         abi::move_immediate(abi::return_register(), "Integer", "0"),

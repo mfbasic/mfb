@@ -286,7 +286,7 @@ pub(crate) fn lower_process_spawn_helper_posix(
         // Windows arm).
         emit_reject_nul_in_list(
             symbol,
-            &args,
+            args,
             [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
             &invalid,
             &mut instructions,
@@ -294,7 +294,7 @@ pub(crate) fn lower_process_spawn_helper_posix(
         emit_reject_nul_in_string(
             symbol,
             "cwd",
-            &cwd_str,
+            cwd_str,
             [v.next(), v.next(), v.next()].map(Reg::from),
             &invalid,
             &mut instructions,
@@ -466,7 +466,7 @@ pub(crate) fn lower_process_spawn_helper_posix(
         // built (the walk shared with the Windows arm).
         emit_reject_nul_in_list(
             symbol,
-            &list,
+            list,
             [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
             &invalid,
             &mut instructions,
