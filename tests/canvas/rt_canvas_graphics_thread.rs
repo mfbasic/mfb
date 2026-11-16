@@ -956,8 +956,9 @@ fn a_group_replaced_while_a_frame_holds_it_draws_what_the_frame_resolved() {
 /// allocated from the worker's arena, whose slice is decommitted when the worker's
 /// control block is released, so the render loop's next global access faulted
 /// (SIGBUS at exit). The block is process-lifetime storage now; the program exits 0.
-/// -O2 and -O3 are left out only because no canvas `--app` program builds there yet
-/// (bug-2160: "unknown AArch64 register 'incoming_args'"); add them when it is fixed.
+/// -O2 and -O3 also guard bug-2160: a frameless -O2 leaf (`__canvas_pictureAppend`,
+/// ten parameters) kept its `incoming_args` sentinel and no canvas `--app` program
+/// built ("unknown AArch64 register 'incoming_args'").
 #[test]
 fn a_graphics_thread_a_worker_spawns_outlives_the_worker() {
     let source = "IMPORT app\nIMPORT canvas\nIMPORT io\nIMPORT thread\n\n\
@@ -972,7 +973,7 @@ fn a_graphics_thread_a_worker_spawns_outlives_the_worker() {
          \x20 RES t = thread::start(worker, 0)\n\
          \x20 io::print(\"result \" & toString(thread::waitFor(t)))\n\
          END FUNC\n";
-    for level in ["-O0", "-O1"] {
+    for level in ["-O0", "-O1", "-O2", "-O3"] {
         let name = "canvas_gfx_worker_spawns";
         let project = common::temp_project(name, source);
         let build = Command::new(common::mfb_exe())

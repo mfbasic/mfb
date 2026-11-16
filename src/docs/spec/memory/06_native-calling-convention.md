@@ -370,7 +370,11 @@ the body is lowered: [[src/codegen/engine/util/vreg_frame.rs:finalize_frame]]
    followed by the aligned save area, then locals and spills. Existing local
    offsets are shifted by `outgoing_bytes + save_size`. Incoming argument `k`
    is addressed above the whole frame, the target's entry return-address
-   padding, and any shadow space.
+   padding, and any shadow space. Every finalized frame resolves these
+   addresses, a zero-size one included: a frameless leaf reads incoming
+   argument `k` at `sp` plus the entry padding, shadow space and `k * 8`, so
+   no stack-argument base reaches the encoder.
+   [[src/codegen/engine/util/vreg_frame.rs:resolve_frame_stack_arg_sentinels]]
 
 ```text
 frame layout (higher addresses up)

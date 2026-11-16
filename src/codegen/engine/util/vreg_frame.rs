@@ -199,6 +199,10 @@ pub(crate) fn finalize_frame_of(
     };
     let total_stack_size = outgoing_bytes + align(save_size + locals_end, 16) + call_padding;
     if total_stack_size == 0 {
+        // A frameless leaf can still read incoming stack arguments (an -O2 leaf
+        // whose body no longer spills a 9th+ parameter, bug-2160): its frame is
+        // final too, so the sentinel resolves against a zero-byte frame.
+        resolve_frame_stack_arg_sentinels(instructions, 0, 0);
         // A frameless leaf still passes through the machine finishing hook.
         crate::optimizer::opt2::machine::finish(instructions, compiled, &[]);
         return CodeFrame {
@@ -224,10 +228,7 @@ pub(crate) fn finalize_frame_of(
     // frame size is known (bug-08). Incoming arguments sit above the whole frame,
     // past the entry return-address padding (8 on x86-64, 0 on AArch64); outgoing
     // arguments sit at the reserved frame bottom (`[sp+0..]`, already unshifted).
-    if outgoing_bytes != 0 || has_incoming_stack_args(instructions) {
-        let entry_padding = crate::codegen::engine::mir::active_backend().frame_call_padding();
-        resolve_stack_arg_sentinels(instructions, total_stack_size, entry_padding);
-    }
+    resolve_frame_stack_arg_sentinels(instructions, total_stack_size, outgoing_bytes);
 
     // The save area as the prologue writes it and every epilogue reads it back:
     // one `str`/`ldr` per register, except the bottom two slots. On a backend
@@ -838,6 +839,20 @@ fn has_incoming_stack_args(instructions: &[CodeInstruction]) -> bool {
     instructions
         .iter()
         .any(|instruction| base_of(instruction).as_deref() == Some(abi::INCOMING_ARGS_SPELLING))
+}
+
+/// Resolve the stack-argument sentinels of a function whose frame is final: every
+/// finalized frame, framed or frameless, runs this, so no `incoming_args` or
+/// `outgoing_args` base ever reaches an encoder (bug-08, bug-2160).
+fn resolve_frame_stack_arg_sentinels(
+    instructions: &mut [CodeInstruction],
+    frame_size: usize,
+    outgoing_bytes: usize,
+) {
+    if outgoing_bytes != 0 || has_incoming_stack_args(instructions) {
+        let entry_padding = crate::codegen::engine::mir::active_backend().frame_call_padding();
+        resolve_stack_arg_sentinels(instructions, frame_size, entry_padding);
+    }
 }
 
 /// Rewrite the stack-argument sentinel bases (`incoming_args`/`outgoing_args`)

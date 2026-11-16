@@ -77,6 +77,34 @@ fn required_sp_local_bytes_skips_a_hooks_own_sub_sp_region() {
     assert_eq!(required_sp_local_bytes(&instructions), 0x10);
 }
 
+/// bug-2160: a frameless leaf that reads an incoming stack argument (an -O2
+/// body whose 9th+ parameter is no longer spilled, so it owns no frame) still
+/// has its frame finalized, so its `incoming_args` sentinel resolves to `sp`
+/// past the entry return-address padding; it never reaches the encoder.
+#[test]
+fn a_frameless_leaf_resolves_its_incoming_stack_argument() {
+    for (backend, padding) in [
+        (
+            &crate::arch::aarch64::backend::AARCH64_BACKEND
+                as &'static dyn crate::codegen::engine::mir::Backend,
+            0,
+        ),
+        (&crate::arch::x86_64::backend::X86_64_BACKEND, 8),
+        (&crate::arch::riscv64::backend::RISCV64_BACKEND, 0),
+    ] {
+        crate::codegen::engine::mir::set_backend(backend);
+        let mut instructions = vec![
+            abi::incoming_stack_arg_load(abi::mfb_arg(0), 1),
+            CodeInstruction::new("ret"),
+        ];
+        let frame = finalize_frame(&mut instructions, &mut [], 0, Vec::new());
+        assert_eq!(frame.stack_size, 0);
+        let load = &instructions[0];
+        assert_eq!(base_of(load).as_deref(), Some(abi::SP_SPELLING));
+        assert_eq!(offset_of(load), padding + 8);
+    }
+}
+
 mod call_windows;
 mod frame_order;
 mod pairs;
