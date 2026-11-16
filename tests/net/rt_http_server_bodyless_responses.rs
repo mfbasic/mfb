@@ -33,6 +33,13 @@ FUNC echo(req AS http::Request) AS http::Response
   RETURN http::ok("method=" & req.method & " path=" & req.path)
 END FUNC
 
+' Another local process may connect to a new loopback listener (bug-1141), so
+' the loop runs until `/stop` is served rather than counting calls.
+FUNC stop(req AS http::Request) AS http::Response
+  fs::writeTextAtomic("@MARKER@", "stop")
+  RETURN http::ok("stopping")
+END FUNC
+
 FUNC main AS Integer
   MUT routes AS List OF http::Route = []
   routes = collections::append(routes, http::route("/st/:code", st))
@@ -40,11 +47,10 @@ FUNC main AS Integer
   RES s AS tcp::Listener = http::server(0, "127.0.0.1")
   LET bound AS net::Address = tcp::localAddress(s)
   fs::writeTextAtomic("@PORTFILE@", toString(bound.port))
-  MUT n AS Integer = 0
-  WHILE n < @COUNT@
+  routes = collections::append(routes, http::route("/stop", stop))
+  DO
     http::handleRequest(s, routes)
-    n = n + 1
-  END WHILE
+  LOOP UNTIL fs::exists("@MARKER@")
   RETURN 0
 END FUNC
 "#;
@@ -67,9 +73,16 @@ fn exchange(port: u16, method: &str, path: &str) -> String {
     String::from_utf8_lossy(&reply).into_owned()
 }
 
-/// Build and start the server for `requests` exchanges; returns the child and
-/// its port.
-fn start(tag: &str, requests: usize) -> (std::process::Child, u16, std::path::PathBuf) {
+/// Build and start the server, which serves until `/stop` is answered;
+/// returns the child, its port, the project directory and the stop marker.
+fn start(
+    tag: &str,
+) -> (
+    std::process::Child,
+    u16,
+    std::path::PathBuf,
+    std::path::PathBuf,
+) {
     let port_file = std::env::temp_dir().join(format!(
         "mfb_b1664_{tag}_port_{}_{}",
         std::process::id(),
@@ -78,7 +91,10 @@ fn start(tag: &str, requests: usize) -> (std::process::Child, u16, std::path::Pa
     let _ = std::fs::remove_file(&port_file);
     let source = SOURCE
         .replace("@PORTFILE@", &common::mfb_path_literal(&port_file))
-        .replace("@COUNT@", &requests.to_string());
+        .replace(
+            "@MARKER@",
+            &common::mfb_path_literal(&port_file.with_extension("stop")),
+        );
     let project = common::temp_project(&format!("b1664_{tag}"), &source);
     let exe = common::build_project(&project);
     let mut server = std::process::Command::new(&exe)
@@ -103,7 +119,7 @@ fn start(tag: &str, requests: usize) -> (std::process::Child, u16, std::path::Pa
         std::thread::sleep(Duration::from_millis(20));
     };
     let _ = std::fs::remove_file(&port_file);
-    (server, port, project)
+    (server, port, project, port_file.with_extension("stop"))
 }
 
 fn split(reply: &str) -> (&str, &str) {
@@ -114,7 +130,7 @@ fn split(reply: &str) -> (&str, &str) {
 
 #[test]
 fn bodyless_responses_carry_no_body_and_a_handler_1xx_is_a_500() {
-    let (mut server, port, project) = start("all", 7);
+    let (mut server, port, project, marker) = start("all");
     let get = exchange(port, "GET", "/u/1");
     let head = exchange(port, "HEAD", "/u/1");
     let no_content = exchange(port, "GET", "/st/204");
@@ -122,8 +138,10 @@ fn bodyless_responses_carry_no_body_and_a_handler_1xx_is_a_500() {
     let cont = exchange(port, "GET", "/st/100");
     let switching = exchange(port, "GET", "/st/101");
     let early = exchange(port, "GET", "/st/103");
+    let _ = exchange(port, "GET", "/stop");
     let _ = server.wait();
     let _ = std::fs::remove_dir_all(&project);
+    let _ = std::fs::remove_file(&marker);
 
     // GET: the reference head and body.
     let (get_head, get_body) = split(&get);
