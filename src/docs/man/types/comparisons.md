@@ -76,7 +76,8 @@ Orderable types (`<`, `>`, `<=`, `>=`) are the narrower set `Integer`, `Float`,
 `Fixed`, `Money`, `Byte`, `String`, and `Scalar`. `Boolean`, `Nothing`, enums,
 and records are comparable but not orderable. Unions are neither: compare a union
 by `MATCH`ing on the member first, `CASE Sq(q) WHEN q = lit`. A value arm such as
-`CASE Sq[1.0]` over a union is a compile error. A `Money` compares and
+`CASE Sq[1.0]` over a union is a compile error, and so is any `MATCH` value arm
+over a type that `=` cannot compare, such as `CASE [1]` over a `List`. A `Money` compares and
 orders only against another `Money`, and a `Scalar` only against another `Scalar`
 (by code-point value) — a `Scalar` is non-numeric and never orders against a
 `String` or a numeric type. `collections::sort` and `collections::sortBy` require

@@ -8,8 +8,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted; silent wrong result; unlocated internal error)
 
-Status: Open
-Regression Test: tests/syntax/match/value-arm-requires-comparable-invalid (one fixture per shape: List literal arm, Set literal arm, Map literal arm, record arm with a union field, record arm with a List field; each expects one located `TYPE_REQUIRES_COMPARABLE` at the arm)
+Status: Fixed (bug-staging-53, agent B)
+Regression Test: tests/syntax/match/value-arm-requires-comparable-invalid (one program, one MATCH per shape: List literal arm, Set literal arm, Map literal arm, record arm with a union field, record arm with a List field; golden: one located `TYPE_REQUIRES_COMPARABLE` per arm, lines 29/34/39/44/49); unit tests `ir::verify::tests::match_value_arms::rejects_list_value_arm_over_list_scrutinee`, `rejects_record_value_arm_over_record_with_union_field`
 
 Found by: bug hunt 2026-11-11 (f8)
 
@@ -180,7 +180,7 @@ is not a literal shape, it is a type property.
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add the five fixtures under `tests/syntax/match/value-arm-requires-comparable-invalid`;
+- [x] Add the five fixtures under `tests/syntax/match/value-arm-requires-comparable-invalid`;
       confirm programs 1 builds-and-prints-else and 2/3 fail unlocated today.
 
 Acceptance: fixtures fail for the documented reason.
@@ -188,8 +188,8 @@ Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Add the comparability check in `check_match_patterns`.
-- [ ] Spec §9: one sentence that a value arm over a non-comparable scrutinee is
+- [x] Add the comparability check in `check_match_patterns`.
+- [x] Spec §9: one sentence that a value arm over a non-comparable scrutinee is
       `TYPE_REQUIRES_COMPARABLE`.
 
 Acceptance: programs 1–3 report located errors; the comparable-record contrast still runs.
@@ -219,3 +219,28 @@ Commit: —
 
 One missing predicate in the verifier's literal path; the engineering risk is only in
 keeping bug-1940's union case and the comparable-record contrast both green.
+
+## Outcome
+
+- Open Decision settled by the doc's recommendation: the rule is the operator's own
+  `TYPE_REQUIRES_COMPARABLE` (no new code); detail "MATCH value arm requires a comparable
+  scrutinee, got List OF Integer; use CASE ELSE or bind the value and test it in a guard."
+- RED at the bug-1940 commit: the fixture failed the build with the bare unlocated
+  `error: native comparable comparison does not support type 'Shape' while lowering match`
+  (`target/release/mfb build -q tests/syntax/match/value-arm-requires-comparable-invalid`); the
+  two unit tests FAILED with the change reverted (`cargo test --release --bin mfb --
+  ir::verify::tests::match_value_arms`: 4 passed, 2 failed).
+- Fix (`src/ir/verify/matching.rs:check_match_patterns`, the same literal path as bug-1940):
+  after the compatibility test and the union refusal, a value arm over a scrutinee that
+  `is_comparable` (→ `operands.rs:is_comparable_seen`) rejects is `TYPE_REQUIRES_COMPARABLE`,
+  once per arm (shared with bug-1940's once-per-arm flag).
+- GREEN: 6 unit tests pass (same command); the fixture reports five located errors and passes
+  `bash scripts/test-accept.sh target/release/mfb <tmp> value-arm-requires-comparable-invalid`.
+- Spec §9 sentence added; `mfb man types comparisons` names the rule.
+- Existing goldens expected to move: none. No `.mfb` under tests/examples/packages/src has a
+  collection literal arm (`grep -rlE '^\s*CASE +(\[|Set OF|Map OF|List OF)' --include='*.mfb'`
+  finds only the new fixture); the astrings/regex fixtures and `tests/acceptance` that MATCH beside
+  non-comparable types build with no new diagnostic (`mfb build -q <dir> | grep -c
+  'TYPE_REQUIRES_COMPARABLE|TYPE_MATCH_PATTERN_MISMATCH'` → 0 each). A value arm over a resource
+  or `AttributedString` scrutinee would now also be refused; none was found, so the full tier is
+  the proof.

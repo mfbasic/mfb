@@ -147,9 +147,9 @@ impl TypeEnv {
             return;
         }
         let union_variants = self.union_variants(&scrutinee);
-        // bug-1940: a union value arm is refused once per arm, whichever of a
-        // one-of list's elements reaches the rule first.
-        let union_arm_reported = std::cell::Cell::new(false);
+        // bug-1940/1983: a value arm over a non-comparable scrutinee is refused
+        // once per arm, whichever of a one-of list's elements reaches it first.
+        let value_arm_reported = std::cell::Cell::new(false);
         let check_pattern = |v: &IrValue| {
             // A pattern that names a declared type is a union-variant arm. A
             // union arm lowers to a bare `Local` spelled as the variant's type
@@ -246,7 +246,7 @@ impl TypeEnv {
             // compatibility test above accepted it, and without this the arm
             // lowered to a block-pointer compare that never matches.
             if union_variants.is_some() {
-                if union_arm_reported.replace(true) {
+                if value_arm_reported.replace(true) {
                     return;
                 }
                 let union_display = scrutinee.display();
@@ -263,11 +263,26 @@ impl TypeEnv {
                         "CASE over UNION `{union_display}` must name a member and bind a local (`CASE {member}(x)`, with a guard `CASE {member}(x) WHEN …` to compare the payload); a value pattern of type {pattern_display} cannot be compared with a union."
                     ),
                 );
+                return;
+            }
+            // bug-1983: every other non-comparable scrutinee — a List, Set or
+            // Map, a record holding a union or collection field — is the
+            // operator's own rule. Without it a collection arm never matched
+            // (pointer identity) and a record arm failed the build unlocated in
+            // native lowering.
+            if !self.is_comparable(&scrutinee) && !value_arm_reported.replace(true) {
+                let scrutinee_display = scrutinee.display();
+                self.emit(
+                    "TYPE_REQUIRES_COMPARABLE",
+                    format!(
+                        "MATCH value arm requires a comparable scrutinee, got {scrutinee_display}; use CASE ELSE or bind the value and test it in a guard."
+                    ),
+                );
             }
         };
         for case in cases {
             self.current_line.set(case.loc.line);
-            union_arm_reported.set(false);
+            value_arm_reported.set(false);
             match &case.pattern {
                 super::super::IrMatchPattern::Else => {}
                 super::super::IrMatchPattern::Value(v) => check_pattern(v),

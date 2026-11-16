@@ -1,0 +1,52 @@
+' bug-1983: a value arm matches when the scrutinee `=` the pattern, so it needs a
+' comparable scrutinee type, exactly as `=` does: a List, Set or Map literal arm,
+' and a record arm whose record holds a union or a List field, are each
+' TYPE_REQUIRES_COMPARABLE at the arm.
+IMPORT io
+
+TYPE Circle
+  r AS Float
+END TYPE
+TYPE Square
+  s AS Float
+END TYPE
+UNION Shape
+  Circle
+  Square
+END UNION
+TYPE Holder
+  name AS String
+  s AS Shape
+END TYPE
+TYPE Bag
+  name AS String
+  items AS List OF Integer
+END TYPE
+
+FUNC main() AS Nothing
+  LET l AS List OF Integer = [1]
+  MATCH l
+    CASE [1] : io::print("one")
+    CASE ELSE : io::print("else")
+  END MATCH
+  LET s AS Set OF Integer = Set OF Integer { 1 }
+  MATCH s
+    CASE Set OF Integer { 1 } : io::print("set")
+    CASE ELSE : io::print("else")
+  END MATCH
+  LET m AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1 }
+  MATCH m
+    CASE Map OF String TO Integer { "a" := 1 } : io::print("map")
+    CASE ELSE : io::print("else")
+  END MATCH
+  LET h AS Holder = Holder["a", Circle[1.0]]
+  MATCH h
+    CASE Holder["a", Circle[1.0]] : io::print("holder")
+    CASE ELSE : io::print("else")
+  END MATCH
+  LET b AS Bag = Bag["a", [1, 2]]
+  MATCH b
+    CASE Bag["a", [1, 2]] : io::print("bag")
+    CASE ELSE : io::print("else")
+  END MATCH
+END FUNC

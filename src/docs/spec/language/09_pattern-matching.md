@@ -24,6 +24,7 @@ END MATCH
 
 - If the scrutinee type is a union type, each non-`ELSE` union case must bind one local: `CASE MemberType(binding)`.
 - A union is not comparable (§4.11), so over a union scrutinee a value arm — a member's constructor (`CASE Sq[1.0]`, `CASE Sq[s := 1.0]`), any element of a one-of list of them, or a local of member type (`CASE lit`) — has no `=` to match by and is `TYPE_MATCH_PATTERN_MISMATCH`, reported once per arm; compare the payload with a guard on the binding form instead (`CASE Sq(q) WHEN q = lit`). [[src/ir/verify/matching.rs:check_match_patterns]]
+- Every other value arm needs a comparable scrutinee type too, exactly as `=` does: over a `List`, `Set` or `Map`, or a record with a union or collection field (any type §4.11 does not make comparable), a value arm such as `CASE [1]` or `CASE Holder["a", Circle[1.0]]` is `TYPE_REQUIRES_COMPARABLE` at the arm, reported once per arm; use `CASE ELSE`, or bind the value and test it in a guard. A pattern whose type does not fit the scrutinee is the type mismatch above instead. [[src/ir/verify/matching.rs:check_match_patterns]] [[src/ir/verify/operands.rs:is_comparable]]
 - The scrutinee keeps its declared union type. The bound case local has the concrete member type.
 - A member that is a template instantiation is named by its template: over an `Opt OF Integer` scrutinee whose union carries `Some OF Integer`, the arm is `CASE Some(s)` and `s` has type `Some OF Integer` (§4.3).
 - Literal patterns and comma-separated literal lists.

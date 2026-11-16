@@ -108,3 +108,56 @@ fn accepts_record_value_arm_over_comparable_record_scrutinee() {
     let f = func_returns("run", "Nothing", vec![param("d", "Sq", None)], vec![m]);
     accept(&project(vec![f], shape_types()));
 }
+
+fn holder_types() -> Vec<IrType> {
+    let mut types = shape_types();
+    let mut holder = record("Holder", &["name", "s"]);
+    holder.fields[0].type_ = crate::types::ParameterType::String;
+    holder.fields[1].type_ = crate::types::ParameterType::parse("Shape");
+    types.push(holder);
+    types
+}
+
+// bug-1983: a List literal arm over a List scrutinee has no `=` (a List is not
+// comparable); it never matched at run time.
+#[test]
+fn rejects_list_value_arm_over_list_scrutinee() {
+    let m = value_arm_match(
+        "l",
+        IrMatchPattern::Value(IrValue::ListLiteral {
+            type_: crate::types::ParameterType::parse("List OF Integer"),
+            values: vec![int_const("1")],
+        }),
+    );
+    let f = func_returns(
+        "run",
+        "Nothing",
+        vec![param("l", "List OF Integer", None)],
+        vec![m],
+    );
+    expect_rule(&project(vec![f], vec![]), "TYPE_REQUIRES_COMPARABLE");
+}
+
+// bug-1983: a record arm whose record holds a union field reached native
+// lowering and failed there, unlocated.
+#[test]
+fn rejects_record_value_arm_over_record_with_union_field() {
+    let m = value_arm_match(
+        "h",
+        IrMatchPattern::Value(constructor(
+            "Holder",
+            vec![
+                const_of("String", "a"),
+                constructor("Sq", vec![int_const("1")]),
+            ],
+        )),
+    );
+    let f = func_returns("run", "Nothing", vec![param("h", "Holder", None)], vec![m]);
+    assert_eq!(
+        rules_of(
+            &project(vec![f], holder_types()),
+            "TYPE_REQUIRES_COMPARABLE"
+        ),
+        1
+    );
+}
