@@ -353,6 +353,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1668   | LOW      | the server accepts and routes a malformed request line: empty target (`GET  /x` hits the `/` route with path `""`), non-`/` target, any version, extra tokens, `#fragment` |
 | [ ]  | 1949   | LOW      | `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake … failed") on macOS; the man page lists `ErrNetworkFailed` for exactly this, and the transports spec reserves `ErrTlsFailed` for handshake, certificate and protocol failures |
 | [ ]  | 1981   | LOW      | `net::lookup`/`ping`, `tcp::listen`/`connect` and `udp::bind` silently truncate `host` at an embedded NUL (`"127.0.0.1\0garbage"` is used as 127.0.0.1) where `fs` raises ErrInvalidArgument (sibling of bug-1622) |
+| [ ]  | 2220   | LOW      | `mfb spec language` cites `src/ir/verify/module_init.rs:ThreadStarters` (modules-and-packages, threads) — the symbol no longer exists (stale-by-deletion; re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-point) |
 
 ## File system, I/O and OS
 
@@ -360,13 +361,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1603   | SECURITY | on linux-x86_64 and linux-riscv64, `fs::openFileNoFollow`/`openWithin` fall back to a plain open when `openat2` is ENOSYS and then follow every symlink: the fallback's `O_NOFOLLOW` is the AArch64 bit `0x8000` (`O_LARGEFILE` there) (`gen_open.rs:open_flag_set`); fixture `fs-nofollow-symlink-rt` fails under Rosetta |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
-| [ ]  | 1612   | MED      | a SIGINT/SIGTERM landing right after a buffered-stdout drain's `write` makes the handler drain the same 4 KiB again, so the output ends with a duplicated block (macOS 3/12, musl 5/12, glibc 8/12) |
-| [ ]  | 1613   | MED      | a process-group SIGINT reaching a `process::spawn` child between fork and exec runs MFBASIC's handler in the child, which prints the parent's buffered stdout a second time (musl 9/12, glibc 8/12, macOS 3/30) |
 | [ ]  | 1617   | MED      | a program stopped by SIGINT/SIGTERM drops a buffered `fs::File`'s pending bytes while still draining buffered stdout; `os::exit` keeps them (same mechanism as bug-1610) |
-| [ ]  | 1622   | MED      | `process::spawn`/`shell` cut an argv entry, the shell command, `cwd` or an env value at an embedded NUL (`"echo kept\0; echo dropped"` runs only `echo kept`) instead of raising ErrInvalidArgument |
 | [ ]  | 1624   | MED      | a worker reading stdin hangs forever after `stdinLogCap` (4 MiB) when `main` never reads, because `main`'s automatic stdin subscription never advances |
-| [ ]  | 1627   | MED      | `thread::transfer` of an `fs::File` after `fs::readLine` loses the read-ahead, so the receiver gets ErrEndOfFile instead of the next line (the read-side twin of bug-1121) |
-| [ ]  | 1629   | MED      | `process::receive`'s 1 MiB line cap cuts inside a multi-byte character, so valid UTF-8 output raises ErrEncoding and the whole line is lost |
 | [ ]  | 1680   | MED      | `os::version` returns `10.16` on macOS 15.8.1: the Mach-O `LC_BUILD_VERSION` is written with SDK 0 (`build_version` in `os/macos/link/commands.rs`), so macOS answers with its old-SDK compatibility value |
 | [ ]  | 1866   | MED      | windows-x86_64: `fs::writeTextAtomic`/`writeBytesAtomic` are not crash-durable as documented: the directory-flush open gets access 0 and disposition 0 so it never succeeds, and `MoveFileExW` lacks `MOVEFILE_WRITE_THROUGH` (not run) |
 | [ ]  | 2230   | LOW      | on a keyboard source, Backspace over an ill-formed run leaves `readLine`'s line bad in that call (ErrEncoding) but the same keys resumed after an ErrTimeout come back as a clean line: the erase edits the buffer, not the per-call `BAD_LINE` mark (needs a ruling) |

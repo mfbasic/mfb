@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (silent truncation of what the child runs)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/process/spawn-embedded-nul-rt
+Status: Fixed (bug-staging-54, agent A)
+Regression Test: tests/runtime/rt_process_spawn_embedded_nul.rs `an_embedded_nul_in_any_spawned_string_is_an_invalid_argument` (shell command, an argument, the program name, cwd, env value, env name: each 77050002; a clean spawn still runs)
 Found by: bug hunt 2026-11-11 (G)
 
 MFBASIC Strings carry explicit lengths and may hold `\0`. The process package copies each
@@ -108,3 +108,46 @@ convert to UTF-16 for `CreateProcessW`; whether they stop at the NUL was not mea
 - Doc sync: `mfb man process spawn` / `shell` — add the NUL rule and `ErrInvalidArgument`
   row; `mfb spec language lexical-structure` NUL-boundary sentence lists `process` with
   `fs`.
+
+## Fix
+
+One rule, one pre-scan, in `src/codegen/builtins/process/gen_shared.rs`, run first
+thing in every spawn body before anything is allocated, built or forked (so nothing
+leaks): every String that becomes a C string for the child is checked for NUL and a
+hit is `ErrInvalidArgument`.
+
+- `emit_reject_nul_in_list` — the argv `List OF String` (program name and every
+  argument): `process::spawn` (both overloads).
+- `emit_reject_nul_in_string` — one `String`: the `spawn` working directory and the
+  `shell` command line.
+- `emit_validate_env_map` (bug-1621's `emit_validate_env_names`, renamed now that it
+  checks values too) — a name that is empty, holds `=` or holds NUL, and a value that
+  holds NUL.
+- All share `emit_branch_on_nul_byte`. They make no call and take plain registers, so
+  the Windows arms (no vregs) run the same walks with `mfb_arg(0..4)` — the POSIX
+  (`func_spawn.rs`/`func_shell.rs` `_posix`) and Windows (`lower_process_spawn_helper_win`,
+  `lower_process_shell_helper_win`) entries call the same helpers.
+
+`process::shell` now declares `ErrInvalidArgument` (it had no invalid-argument exit
+before). Docs: `mfb man process spawn` and `mfb man process shell` state the rule;
+`mfb spec language lexical-structure` (NUL boundary) lists `process` beside `fs`;
+`mfb spec stdlib os` no longer says a spawn env key/value is "its bytes up to the
+first NUL".
+
+Measured: `/tmp/bs54a/nul` probe (the test's program) at the base commit printed
+`shell ran kept`, `argv ran [a][c]`, `program ran x`, `cwd ran /private/tmp`,
+`env value ran Z=a`, `env name ran Z=v` (the RED test, `cargo test --release --test
+rt_process_spawn_embedded_nul`, failed with exactly that list); after: six
+`... 77050002` lines and `clean ran no nul here` (macOS). Windows: compile-tested only
+(`mfb build --target windows-x86_64` of the probe, and its `-ncode` carries the
+`*_argv_nul_*`/`*_cwd_nul_*`/`*_cmd_nul_*`/`*_envvalue_nul_*` walks in `spawn`,
+`spawnEnv` and `shell`); not run on box 206 (not a platform-specific bug).
+
+### Goldens expected to move (the coordinator proves and regenerates)
+
+- Every `.ncode`/`.ncodesum` (all five targets) of a program that links
+  `_mfb_rt_process_process_spawn`, `_spawnEnv` or `_shell`: the pre-scan walks at the
+  top of each body, `shell`'s new `ErrInvalidArgument` exit, and the extra NUL compare
+  in the env-name walk.
+- Any golden that renders `process::shell`'s declared errors (a man/registry dump):
+  `ErrInvalidArgument` added (guess; not located).

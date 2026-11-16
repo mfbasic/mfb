@@ -300,6 +300,23 @@ ResourceRecord (112 bytes, alignment 8)
   +88  U64  readAtEof ; set once the underlying read() returned 0
 ```
 
+The `Process` tail ends with two spill-block words (`+88` stdout, `+96` stderr, 0
+until used): an arena block of `capacity`, `length`, `offset` and data that holds a
+stream's bytes the parent has taken from the pipe but no reader has consumed yet.
+`process::waitFor` fills it so a child cannot block on a full pipe;
+`receive`/`receiveBytes`/`poll` serve it before the descriptor. It is also
+`process::receive`'s carry: a line cut at the 1 MiB cap (`CAP` in the receive
+helpers) is backed off to the start of a trailing incomplete UTF-8 sequence, and
+those 1–3 bytes are handed back to the block — the read offset stepped back when they
+came from it, otherwise written as the block's whole content (allocating the block at
+its initial capacity when the stream had none) — so the next call starts with them and
+every chunk is valid UTF-8. A tail that is not a valid sequence prefix stays in the
+chunk and validation raises `ErrEncoding`.
+[[src/codegen/builtins/process/gen_shared.rs:emit_utf8_incomplete_tail]]
+[[src/codegen/builtins/process/gen_shared.rs:emit_spill_unread]]
+[[src/codegen/builtins/process/func_receive.rs:lower_process_receive_helper_posix]]
+[[src/codegen/builtins/process/func_receive.rs:lower_process_receive_helper_win]]
+
 The File tail ends at offset 96; the longest tail (`Process`) ends at 104; the
 canonical record size is 112 bytes (a 16-byte multiple). Compile-time asserts
 tie every tail's last word to `RESOURCE_RECORD_SIZE_BYTES`. `tag` at `+0` makes a record

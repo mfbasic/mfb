@@ -68,7 +68,10 @@ is left; call `process::waitFor` first if the child should be allowed to finish,
 `process::detach` to let it outlive the program.
 
 The empty argument list is rejected with `ErrInvalidArgument` — there is no program
-to run.
+to run. So is any string the child would receive shortened: a program name or
+argument, a working directory, or an environment name or value that contains a NUL
+character (`\0`) cannot be handed to a child intact, so `spawn` raises
+`ErrInvalidArgument` before any child is created instead of cutting it at the NUL.
 
 In the four-argument form, a child that cannot be set up is a spawn that failed: a
 working directory the child cannot enter — one that does not exist, is not a
@@ -276,11 +279,29 @@ pub(crate) fn lower_process_spawn_helper_posix(
             abi::compare_immediate(&n, "0"),
             abi::branch_eq(&invalid),
         ];
-        // bug-1621: an environment name the host cannot represent is refused
-        // here, before the fork (the walk shared with the Windows arm).
+        // bug-1621 / bug-1622: a String the host cannot represent — an
+        // environment name that is empty or holds `=`, or a NUL in any argv
+        // element, the working directory or an environment name or value — is
+        // refused here, before anything is built (the walks shared with the
+        // Windows arm).
+        emit_reject_nul_in_list(
+            symbol,
+            args,
+            [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
+            &invalid,
+            &mut instructions,
+        );
+        emit_reject_nul_in_string(
+            symbol,
+            "cwd",
+            cwd_str,
+            [v.next(), v.next(), v.next()].map(Reg::from),
+            &invalid,
+            &mut instructions,
+        );
         let walk = v.next();
         instructions.push(abi::move_register(walk, env_map));
-        emit_validate_env_names(
+        emit_validate_env_map(
             symbol,
             walk,
             [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
@@ -440,6 +461,17 @@ pub(crate) fn lower_process_spawn_helper_posix(
             abi::load_u64(&n, &list, LIST_COUNT),
             abi::compare_immediate(&n, "0"),
             abi::branch_eq(&invalid),
+        ];
+        // bug-1622: an argv element holding a NUL is refused before anything is
+        // built (the walk shared with the Windows arm).
+        emit_reject_nul_in_list(
+            symbol,
+            list,
+            [v.next(), v.next(), v.next(), v.next()].map(Reg::from),
+            &invalid,
+            &mut instructions,
+        );
+        instructions.extend([
             // dbase = list + HEADER + cap*ENTRY
             abi::load_u64(&cap, &list, LIST_CAP),
             abi::move_immediate(&tmp, "Integer", &LIST_ENTRY.to_string()),
@@ -452,7 +484,7 @@ pub(crate) fn lower_process_spawn_helper_posix(
             abi::multiply_registers(&tmp, &tmp, &byte),
             abi::move_register(abi::return_register(), &tmp),
             abi::move_immediate(abi::c_arg(1), "Integer", "8"),
-        ];
+        ]);
         let mut relocations = Vec::new();
         emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
         instructions.extend([
@@ -584,11 +616,30 @@ pub(crate) fn lower_process_spawn_helper_win(
             abi::store_u64(abi::mfb_arg(1), sp, WIN_ENV_CWDSTR),
             abi::store_u64(abi::mfb_arg(2), sp, WIN_ENV_MAP),
             abi::store_u64(abi::mfb_arg(3), sp, WIN_ENV_REPLACE),
-            // bug-1621: refuse an unrepresentable environment name before any
-            // child exists (the walk shared with the Unix arm; no call inside).
-            abi::load_u64(abi::mfb_arg(0), sp, WIN_ENV_MAP),
+            // bug-1621 / bug-1622: refuse a String the host cannot represent
+            // (an argv element, the working directory or an environment name or
+            // value holding a NUL; an empty or `=` name) before any child exists
+            // (the walks shared with the Unix arm; no call inside).
+            abi::load_u64(abi::mfb_arg(0), sp, WIN_CMD_LIST),
         ];
-        emit_validate_env_names(
+        emit_reject_nul_in_list(
+            symbol,
+            abi::mfb_arg(0),
+            [1, 2, 3, 4].map(abi::mfb_arg),
+            &invalid,
+            &mut instructions,
+        );
+        instructions.push(abi::load_u64(abi::mfb_arg(0), sp, WIN_ENV_CWDSTR));
+        emit_reject_nul_in_string(
+            symbol,
+            "cwd",
+            abi::mfb_arg(0),
+            [1, 2, 3].map(abi::mfb_arg),
+            &invalid,
+            &mut instructions,
+        );
+        instructions.push(abi::load_u64(abi::mfb_arg(0), sp, WIN_ENV_MAP));
+        emit_validate_env_map(
             symbol,
             abi::mfb_arg(0),
             [1, 2, 3, 4].map(abi::mfb_arg),
@@ -671,7 +722,17 @@ pub(crate) fn lower_process_spawn_helper_win(
             abi::subtract_stack(FRAME),
             // The argv list pointer arrives in the return register.
             abi::store_u64(abi::return_register(), sp, WIN_CMD_LIST),
+            // bug-1622: an argv element holding a NUL is refused before anything
+            // is built (the walk shared with the Unix arm; no call inside).
+            abi::load_u64(abi::mfb_arg(0), sp, WIN_CMD_LIST),
         ];
+        emit_reject_nul_in_list(
+            symbol,
+            abi::mfb_arg(0),
+            [1, 2, 3, 4].map(abi::mfb_arg),
+            &invalid,
+            &mut instructions,
+        );
         emit_win_build_cmdline(
             symbol,
             "argv",

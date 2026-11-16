@@ -35,6 +35,7 @@ pub(crate) mod gen_path_builder;
 pub(crate) mod gen_read_write;
 pub(crate) mod gen_shared;
 pub(crate) mod gen_temp_file;
+pub(crate) mod gen_transfer_settle;
 
 mod func_append_bytes;
 mod func_append_text;

@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (signal-safety: non-reentrant drain re-run from the signal handler)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/io/io-buffered-sigint-no-duplicate-rt (a buffered program prints numbered lines forever; the harness sends SIGINT after a random delay, 50 times, and checks the captured numbers are strictly consecutive and the exit status is 130)
+Status: Fixed (bug-staging-54, agent A)
+Regression Test: tests/runtime/rt_io_buffered_signal_drain_no_duplicate.rs `sigint_during_buffered_output_never_repeats_a_drained_block` (a buffered program prints numbered lines forever; 30 runs, SIGINT after 10-90 ms, captured numbers strictly consecutive, exit 130)
 Found by: bug hunt 2026-11-11 (c6)
 
 With `io::setBuffered(TRUE)`, standard output collects in a per-thread 4 KiB buffer that
@@ -135,3 +135,46 @@ duplicate) the newest bytes; that is acceptable under "best-effort".
   measured.
 - In a program with workers the handler may run on any thread and drains the *main* thread's
   buffer while the main thread may be appending to it — same mechanism, not separately measured.
+
+## Fix
+
+**The Cause note's fix, measured, does not close the race.** Storing the advanced
+`OUT_FILLED` after each successful `write` (the first variant tried:
+`store_u64(remaining, OUT_FILLED)` right after the subtract) left the new test RED with
+11 of 30 runs duplicated (`cargo test --release --test
+rt_io_buffered_signal_drain_no_duplicate`, e.g. `run 1: got line 160794, wanted 160847`).
+The reason: a signal that arrives during the syscall is delivered on its return, before
+the first user instruction after the `svc`, so no store after the `write` can be
+observed by the handler. The rule still holds ("`OUT_FILLED` reflects what the write loop
+has consumed at every instruction a handler can observe"); the place to satisfy it is
+before the `write`, not after it.
+
+`src/codegen/io/stdout/io_stdout.rs:lower_stdout_drain` now **claims the pending bytes
+before each `write`**: it stores `OUT_FILLED = 0`, writes from the fixed base, and on a
+partial write slides the unwritten tail down to the base and only then stores the
+unwritten count back. `OUT_PTR` never moves (bug-208), and the error exit stores the
+remaining count (bug-97), with the bytes already at the base. A re-entered drain sees the
+whole pending count (none of it written), zero (a write in flight or a slide running), or
+exactly the unwritten tail; it never re-sends a byte. No signal is masked. The cost,
+allowed by this doc's "finishes that drain's remainder (or drops it)": bytes in a `write`
+the signal interrupted before it completed are dropped. The spec
+(`mfb spec memory program-startup`, Teardown) and `mfb man io setBuffered` say so.
+
+Measured with the doc's `sigbuf.sh` (50 runs each):
+
+| Executable | Before (HEAD b1b7fbdc58) | After |
+| --- | --- | --- |
+| macOS aarch64 | 6/20 duplicated | 50/50 `ok`, every run rc=130 |
+| linux-aarch64 `-musl.out` (Docker `races-musl`, Alpine 3.21) | (doc: 5/12) | 50/50 `ok`, rc=130 |
+| linux-aarch64 `-glibc.out` (Docker `races-glibc`, bookworm) | (doc: 8/12) | 50/50 `ok`, rc=130 |
+
+### Goldens expected to move (the coordinator proves and regenerates)
+
+- Every `.ncode`/`.ncodesum` golden of a program that links `_mfb_rt_io_stdout_drain`
+  (every target: the function is platform-generic): the drain's body changed (a store
+  moved before the `write`, the slide moved from the error exit to the partial-write
+  path, one vreg fewer). Localized on `tests/byte-identity/io` (`io_codegen_cover_rt`,
+  5/7 goldens DIFF in `scripts/artifact-gate.sh target/release/mfb io`): the macOS
+  `-ncode` against the main tree's compiler (which reproduces the committed sum) differs
+  in `_mfb_rt_io_stdout_drain` only.
+- No `.ast`/`.ir`/stdout golden should move.

@@ -1176,6 +1176,8 @@ impl plan::NativePlanPlatform for Platform {
                     "_posix_spawnattr_setflags",
                     "_posix_spawnattr_setsigdefault",
                     "_posix_spawnattr_destroy",
+                    // bug-1613: the handled signals are blocked around `fork`.
+                    "_pthread_sigmask",
                 ]
                 .into_iter()
                 .map(|symbol| PlatformImport {

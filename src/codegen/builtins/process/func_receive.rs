@@ -44,7 +44,10 @@ loops, reading lines until `ErrResourceClosed` marks the end of the output.
 The returned line is validated as UTF-8; output that is not valid UTF-8 raises
 `ErrEncoding`. Use `process::receiveBytes` for binary output or output whose
 encoding is unknown. Very long lines are capped at 1 MiB: a line reaching that
-length is returned as-is without waiting for a newline."#;
+length is returned in pieces of at most 1 MiB without waiting for a newline. A
+piece never ends partway through a character — when the cap falls inside one,
+the piece stops just before it and the character starts the next piece — so
+every piece is valid text and the pieces join back into the line exactly."#;
 const EX: &str = r#"Read one line of a child's standard output:
 
 ```
@@ -143,6 +146,7 @@ pub(crate) fn lower_process_receive_helper_posix(
     const N: usize = 16; // accumulated length
     const STR: usize = 24; // built String ptr
     const SPILL: usize = 32; // this stream's waitFor spill block (bug-475), or 0
+    const SLOT: usize = 40; // the record word that holds that block (bug-1629)
     const CAP: usize = 1048576; // 1 MiB max line
     const EINTR: &str = "4";
 
@@ -159,6 +163,8 @@ pub(crate) fn lower_process_receive_helper_posix(
     let str_done = format!("{symbol}_str_done");
     let alloc_fail = format!("{symbol}_alloc_fail");
     let encoding_error = format!("{symbol}_encoding_error");
+    let cap_cut = format!("{symbol}_cap_cut");
+    let have_spill = format!("{symbol}_cap_have_spill");
     let done = format!("{symbol}_done");
 
     let mut vregs = Vregs::new();
@@ -182,19 +188,23 @@ pub(crate) fn lower_process_receive_helper_posix(
             abi::branch_ne(&use_stderr),
             abi::load_u64(&reg9, abi::return_register(), PROC_STDOUT_R),
             abi::load_u64(&reg10, abi::return_register(), PROC_STDOUT_BUF),
+            abi::add_immediate(reg11, abi::return_register(), PROC_STDOUT_BUF),
             abi::branch(&sel_done),
             abi::label(&use_stderr),
             abi::load_u64(&reg9, abi::return_register(), PROC_STDERR_R),
             abi::load_u64(&reg10, abi::return_register(), PROC_STDERR_BUF),
+            abi::add_immediate(reg11, abi::return_register(), PROC_STDERR_BUF),
             abi::label(&sel_done),
         ]);
     } else {
         instructions.extend([
             abi::load_u64(&reg9, abi::return_register(), PROC_STDOUT_R),
             abi::load_u64(&reg10, abi::return_register(), PROC_STDOUT_BUF),
+            abi::add_immediate(reg11, abi::return_register(), PROC_STDOUT_BUF),
         ]);
     }
     instructions.extend([
+        abi::store_u64(reg11, abi::stack_pointer(), SLOT),
         abi::store_u64(&reg10, abi::stack_pointer(), SPILL),
         abi::store_u64(&reg9, abi::stack_pointer(), FD),
         // Accumulator buffer.
@@ -255,10 +265,67 @@ pub(crate) fn lower_process_receive_helper_posix(
         abi::branch_eq(&build),
         abi::move_immediate(&reg11, "Integer", &CAP.to_string()),
         abi::compare_registers(&reg10, &reg11),
-        abi::branch_eq(&build), // line too long -> return what we have
+        abi::branch_eq(&cap_cut), // line too long -> return what we have
         abi::branch(&read_loop),
-        abi::label(&read_fail),
+        // bug-1629: the cap reached. Back the cut off to the last scalar boundary
+        // and hand the 1-3 bytes of the scalar it split back to this stream's spill
+        // block, so this chunk is valid and the next one starts with them.
+        abi::label(&cap_cut),
+        abi::load_u64(reg9, abi::stack_pointer(), LINEP),
+        abi::load_u64(reg10, abi::stack_pointer(), N),
+        abi::add_registers(reg9, reg9, reg10),
     ]);
+    emit_utf8_incomplete_tail(
+        symbol,
+        (&reg9).into(),
+        (&reg10).into(),
+        (&reg11).into(),
+        (&reg12).into(),
+        &mut instructions,
+    );
+    instructions.extend([
+        abi::compare_immediate(reg12, "0"),
+        abi::branch_eq(&build),
+        abi::load_u64(reg10, abi::stack_pointer(), N),
+        abi::subtract_registers(reg10, reg10, reg12),
+        abi::store_u64(reg10, abi::stack_pointer(), N),
+        abi::load_u64(reg9, abi::stack_pointer(), SLOT),
+        abi::load_u64(reg13, reg9, 0),
+        abi::compare_immediate(reg13, "0"),
+        abi::branch_ne(&have_spill),
+        // No block yet: start one exactly as `waitFor` does (its growth ladder
+        // starts at the initial capacity).
+        abi::move_immediate(
+            abi::return_register(),
+            "Integer",
+            &(SPILL_INITIAL_CAPACITY + SPILL_DATA).to_string(),
+        ),
+        abi::move_immediate(abi::c_arg(1), "Integer", "8"),
+    ]);
+    emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
+    instructions.extend([
+        abi::move_register(reg13, abi::mfb_return(1)),
+        abi::move_immediate(reg11, "Integer", &SPILL_INITIAL_CAPACITY.to_string()),
+        abi::store_u64(reg11, reg13, SPILL_CAPACITY),
+        abi::store_u64(abi::ZERO, reg13, SPILL_LENGTH),
+        abi::store_u64(abi::ZERO, reg13, SPILL_OFFSET),
+        abi::load_u64(reg9, abi::stack_pointer(), SLOT),
+        abi::store_u64(reg13, reg9, 0),
+        abi::label(&have_spill),
+        abi::load_u64(reg10, abi::stack_pointer(), LINEP),
+        abi::load_u64(reg11, abi::stack_pointer(), N),
+        abi::add_registers(reg10, reg10, reg11),
+    ]);
+    emit_spill_unread(
+        symbol,
+        (&reg13).into(),
+        (&reg10).into(),
+        (&reg12).into(),
+        (&reg9).into(),
+        (&reg11).into(),
+        &mut instructions,
+    );
+    instructions.extend([abi::branch(&build), abi::label(&read_fail)]);
     platform.emit_errno(
         symbol,
         (&reg9).into(),
@@ -333,7 +400,9 @@ pub(crate) fn lower_process_receive_helper_win(
     const I: usize = 0x58;
     const FROM: usize = 0x60;
     const SPILL: usize = 0x68; // this stream's waitFor spill block (bug-475), or 0
-    const FRAME: usize = 0x70;
+    const SLOT: usize = 0x70; // the record word that holds that block (bug-1629)
+    const K: usize = 0x78; // bytes the cap cut off a scalar (bug-1629)
+    const FRAME: usize = 0x80;
     const CAP: usize = 1048576; // 1 MiB max line
     let sp = abi::stack_pointer();
     let closed_l = format!("{symbol}_closed");
@@ -348,6 +417,8 @@ pub(crate) fn lower_process_receive_helper_win(
     let build = format!("{symbol}_build");
     let copy_loop = format!("{symbol}_copy_loop");
     let copy_done = format!("{symbol}_copy_done");
+    let cap_cut = format!("{symbol}_cap_cut");
+    let have_spill = format!("{symbol}_cap_have_spill");
     let done = format!("{symbol}_done");
     let mut relocations = Vec::new();
     let mut instructions = vec![
@@ -373,19 +444,23 @@ pub(crate) fn lower_process_receive_helper_win(
             abi::branch_ne(&use_stderr),
             abi::load_u64(abi::mfb_arg(1), abi::mfb_arg(0), PROC_STDOUT_R),
             abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(0), PROC_STDOUT_BUF),
+            abi::add_immediate(abi::mfb_arg(3), abi::mfb_arg(0), PROC_STDOUT_BUF),
             abi::branch(&sel_done),
             abi::label(&use_stderr),
             abi::load_u64(abi::mfb_arg(1), abi::mfb_arg(0), PROC_STDERR_R),
             abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(0), PROC_STDERR_BUF),
+            abi::add_immediate(abi::mfb_arg(3), abi::mfb_arg(0), PROC_STDERR_BUF),
             abi::label(&sel_done),
         ]);
     } else {
         instructions.extend([
             abi::load_u64(abi::mfb_arg(1), abi::mfb_arg(0), PROC_STDOUT_R),
             abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(0), PROC_STDOUT_BUF),
+            abi::add_immediate(abi::mfb_arg(3), abi::mfb_arg(0), PROC_STDOUT_BUF),
         ]);
     }
     instructions.extend([
+        abi::store_u64(abi::mfb_arg(3), sp, SLOT),
         abi::store_u64(abi::mfb_arg(2), sp, SPILL),
         abi::store_u64(abi::mfb_arg(1), sp, FD),
         // accumulator = arena_alloc(CAP, 1)
@@ -453,8 +528,71 @@ pub(crate) fn lower_process_receive_helper_win(
         abi::branch_eq(&build),
         abi::move_immediate(abi::mfb_arg(2), "Integer", &CAP.to_string()),
         abi::compare_registers(abi::mfb_arg(1), abi::mfb_arg(2)),
-        abi::branch_eq(&build),
+        abi::branch_eq(&cap_cut),
         abi::branch(&read_loop),
+        // bug-1629: the cap reached — the POSIX arm's cut, over frame slots.
+        abi::label(&cap_cut),
+        abi::load_u64(abi::mfb_arg(0), sp, ACC),
+        abi::load_u64(abi::mfb_arg(1), sp, N),
+        abi::add_registers(abi::mfb_arg(0), abi::mfb_arg(0), abi::mfb_arg(1)),
+    ]);
+    emit_utf8_incomplete_tail(
+        symbol,
+        abi::mfb_arg(0),
+        abi::mfb_arg(1),
+        abi::mfb_arg(2),
+        abi::mfb_arg(3),
+        &mut instructions,
+    );
+    instructions.extend([
+        abi::compare_immediate(abi::mfb_arg(3), "0"),
+        abi::branch_eq(&build),
+        abi::store_u64(abi::mfb_arg(3), sp, K),
+        abi::load_u64(abi::mfb_arg(1), sp, N),
+        abi::subtract_registers(abi::mfb_arg(1), abi::mfb_arg(1), abi::mfb_arg(3)),
+        abi::store_u64(abi::mfb_arg(1), sp, N),
+        abi::load_u64(abi::mfb_arg(0), sp, SLOT),
+        abi::load_u64(abi::mfb_arg(1), abi::mfb_arg(0), 0),
+        abi::compare_immediate(abi::mfb_arg(1), "0"),
+        abi::branch_ne(&have_spill),
+        abi::move_immediate(
+            abi::return_register(),
+            "Integer",
+            &(SPILL_INITIAL_CAPACITY + SPILL_DATA).to_string(),
+        ),
+        abi::move_immediate(abi::mfb_arg(1), "Integer", "8"),
+    ]);
+    emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
+    instructions.extend([
+        abi::move_register(abi::mfb_arg(0), abi::mfb_return(1)),
+        abi::move_immediate(
+            abi::mfb_arg(1),
+            "Integer",
+            &SPILL_INITIAL_CAPACITY.to_string(),
+        ),
+        abi::store_u64(abi::mfb_arg(1), abi::mfb_arg(0), SPILL_CAPACITY),
+        abi::store_u64(abi::ZERO, abi::mfb_arg(0), SPILL_LENGTH),
+        abi::store_u64(abi::ZERO, abi::mfb_arg(0), SPILL_OFFSET),
+        abi::load_u64(abi::mfb_arg(1), sp, SLOT),
+        abi::store_u64(abi::mfb_arg(0), abi::mfb_arg(1), 0),
+        abi::move_register(abi::mfb_arg(1), abi::mfb_arg(0)),
+        abi::label(&have_spill),
+        abi::load_u64(abi::mfb_arg(2), sp, ACC),
+        abi::load_u64(abi::mfb_arg(3), sp, N),
+        abi::add_registers(abi::mfb_arg(2), abi::mfb_arg(2), abi::mfb_arg(3)),
+        abi::load_u64(abi::mfb_arg(3), sp, K),
+    ]);
+    emit_spill_unread(
+        symbol,
+        abi::mfb_arg(1),
+        abi::mfb_arg(2),
+        abi::mfb_arg(3),
+        abi::mfb_arg(0),
+        abi::mfb_arg(4),
+        &mut instructions,
+    );
+    instructions.extend([
+        abi::branch(&build),
         abi::label(&eof),
         abi::load_u64(abi::mfb_arg(0), sp, N),
         abi::compare_immediate(abi::mfb_arg(0), "0"),

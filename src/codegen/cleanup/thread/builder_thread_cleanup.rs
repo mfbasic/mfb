@@ -27,13 +27,18 @@ impl CodeBuilder<'_> {
         }
     }
 
-    /// bug-1121: a buffered `fs::File` handed over by `thread::transfer` keeps every
-    /// byte written to it. Its output buffer lives in the sender's arena and the
-    /// moved copy starts unbuffered (`copy_resource_to_current_arena`), so the
-    /// pending bytes are written out here, BEFORE the hand-over, by the same drain
-    /// `fs::close` runs (`_mfb_rt_fs_file_drain`, a no-op for an unbuffered or empty
-    /// handle). A failed drain leaves its bytes in the buffer and the handle the
-    /// sender's: the result is `ErrWriteFailed` and control goes to the returned
+    /// bug-1121 / bug-1627: an `fs::File` handed over by `thread::transfer` arrives
+    /// at the position the sender logically stands at. Its output buffer and its
+    /// `fs::readLine` read cache live in the sender's arena and the moved copy
+    /// starts with neither (`copy_resource_to_current_arena`), so both are settled
+    /// into the descriptor here, BEFORE the hand-over, by
+    /// `_mfb_rt_fs_file_transfer_settle`: the pending bytes are written by the drain
+    /// `fs::close` runs, and the unconsumed read-ahead is given back to the
+    /// descriptor by the reconcile the whole-file reads run (both no-ops for an
+    /// unbuffered, unread handle). A failed write is `ErrWriteFailed`; a read-ahead
+    /// that cannot be rewound (a FIFO, socket or tty) is `ErrReadFailed`, the
+    /// whole-file reads' answer to the same failed rewind. Either way the handle
+    /// stays the sender's with every buffered byte, and control goes to the returned
     /// label, which the caller places after the transfer call so the failure takes
     /// the ordinary failed-transfer path. `None` when the resource is not a `File`.
     fn emit_transfer_file_drain(
@@ -57,18 +62,29 @@ impl CodeBuilder<'_> {
         }
         let drained = self.label("thread_transfer_drained");
         let failed = self.label("thread_transfer_drain_failed");
+        let unrewound = self.label("thread_transfer_read_ahead_kept");
         self.emit(abi::load_u64(
             abi::return_register(),
             abi::stack_pointer(),
             slot,
         ));
-        self.emit_symbol_call(FILE_DRAIN_SYMBOL);
+        self.emit_symbol_call(FILE_TRANSFER_SETTLE_SYMBOL);
         self.emit(abi::compare_immediate(abi::return_register(), "0"));
         self.emit(abi::branch_eq(&drained));
+        self.emit(abi::compare_immediate(abi::return_register(), "2"));
+        self.emit(abi::branch_eq(&unrewound));
         let symbol = self.current_symbol.clone();
         crate::codegen::memory::data::raise_error_into(
             &symbol,
             "ErrWriteFailed",
+            &mut self.instructions,
+            &mut self.relocations,
+        );
+        self.emit(abi::branch(&failed));
+        self.emit(abi::label(&unrewound));
+        crate::codegen::memory::data::raise_error_into(
+            &symbol,
+            "ErrReadFailed",
             &mut self.instructions,
             &mut self.relocations,
         );

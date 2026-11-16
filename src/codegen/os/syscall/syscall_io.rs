@@ -35,6 +35,13 @@ pub(crate) const SIGPIPE_SIGNO: &str = "13";
 pub(crate) const SIG_DFL: &str = "0";
 pub(crate) const SIG_IGN: &str = "1";
 
+/// The signals a console program catches with `_mfb_rt_signal_handler`:
+/// `SIGINT` (`2`) and `SIGTERM` (`15`), the same numbers on Linux, macOS/BSD and
+/// Android. The program entry installs the handler for exactly these, and a
+/// `process::spawn` fork child resets exactly these (bug-1613), so the list lives
+/// once.
+pub(crate) const HANDLED_SIGNALS: [u32; 2] = [2, 15];
+
 /// Emit `signal(SIGPIPE, SIG_DFL); raise(SIGPIPE);` at `label` (bug-467).
 ///
 /// The program entry installs a process-wide `signal(SIGPIPE, SIG_IGN)` so that a

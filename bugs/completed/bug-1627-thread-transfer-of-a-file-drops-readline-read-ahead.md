@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (silent data loss)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/threads/thread-transfer-file-after-readline-rt
+Status: Fixed (bug-staging-54, agent A)
+Regression Test: tests/runtime/rt_thread_transfer_file_read_ahead.rs `a_file_transferred_after_read_line_continues_at_the_next_line` (fs::open and fs::openData parent -> worker, and worker -> parent) and `a_read_ahead_fifo_is_refused_and_kept_by_the_sender` (a FIFO: ErrReadFailed, the sender still reads the next line)
 Found by: bug hunt 2026-11-11 (G)
 
 `fs::readLine` reads the file in blocks and hands lines out of a per-handle read-ahead
@@ -115,3 +115,66 @@ clears the cache fields (guess: they are reset, since the worker saw EOF rather 
   (worker reads one line, transfers to parent) case.
 - Doc sync: `mfb man thread transfer` — the handover keeps the read position, including
   after `fs::readLine`.
+
+## Fix
+
+The Cause note's place, through the existing reconcile. The transfer's file settle
+(`src/codegen/cleanup/thread/builder_thread_cleanup.rs:emit_transfer_file_drain`, the
+one hook every `thread::transfer` / worker-side transfer of an `fs::File` goes through)
+now calls a new runtime helper, `_mfb_rt_fs_file_transfer_settle`
+(`src/codegen/builtins/fs/gen_transfer_settle.rs:lower_fs_file_transfer_settle`,
+`FILE_TRANSFER_SETTLE_SYMBOL`), instead of `_mfb_rt_fs_file_drain` directly. The
+helper runs the same drain (bug-1121, unchanged) and then
+`fs/gen_read_write/line.rs:emit_reconcile_read_buffer` (made `pub(crate)`), the
+reconcile the whole-file reads/writes already run: `lseek(fd, -(fill - pos),
+SEEK_CUR)` and the read cache cleared. A helper rather than inline code because the
+hook is user-function code with no platform handle to emit the seek; it is emitted only
+when a lowered function calls it (`module_finish.rs`, before the drain's own gate, since
+it calls the drain).
+
+The doc's second Goal (a non-seekable File): the transfer fails, nothing is dropped.
+The reconcile's `lseek` fails on a FIFO/socket/tty; the helper returns `2` with the
+cache untouched and the hook raises **`ErrReadFailed`** — the error the fs layer already
+raises for the same failed rewind (`fs::readAll` after `readLine` on a FIFO, and
+`fs::seek`/`size`/`eof` on a non-seekable handle, `mfb spec stdlib fs-memory-files`).
+The sender keeps the handle with its read-ahead, and its next `readLine` returns the
+next line. `thread::transfer` declares `ErrReadFailed` on both overloads.
+
+Docs: `mfb man thread transfer` (the position after `readLine`, the FIFO failure),
+`mfb spec threading isolation` (the settle).
+
+Measured: the RED test with the pre-fix compiler (`MFB_TEST_EXE=/tmp/bs54a/mfb-pre1627`,
+the d32f96b0f3 build) failed both cases (`["main read line1"]` then the worker's
+`ErrEndOfFile`; FIFO: `["main read fifo1"]`, transfer succeeded); with the fix both pass
+(`cargo test --release --test rt_thread_transfer_file_read_ahead`, 2 passed).
+
+Two more edits the change needed, both found by the landing tier:
+
+- Windows imports: the first build failed the `thread` byte-identity fixture on
+  `windows-x86_64` (`native code external relocation target 'SetFilePointerEx' is not
+  imported`): a program can transfer a File without calling an fs member that imports
+  the seek there. `win_x86_64/plan.rs`'s thread arm now adds `SetFilePointerEx` for
+  `thread.transferResource`/`thread.emitResource` (the arm already carries `WriteFile`
+  for the bug-1121 drain). On Linux/macOS every fs member that yields a File already
+  imports `lseek`, the same reasoning bug-1121 relied on for `write`.
+- `declared_errors_all.rs`'s `THREAD_DECLARED_EXTRA` gains `("transfer",
+  "ErrReadFailed", …)` beside bug-1121's `ErrWriteFailed` row: the raise is at the call
+  site, outside the transfer helper the sweep lowers. This adds a registration for a new,
+  real raise; it does not weaken an existing assertion.
+
+### Goldens expected to move (the coordinator proves and regenerates)
+
+- Every `.ncode`/`.ncodesum` (all targets) of a program that `thread::transfer`s an
+  `fs::File`: the call site calls `_mfb_rt_fs_file_transfer_settle` and has a second
+  (`ErrReadFailed`) failure block, the program gains that helper, and on Windows the
+  imports gain `SetFilePointerEx`. Localized on `tests/byte-identity/thread`
+  (`scripts/artifact-gate.sh target/release/mfb thread`, 5/7 DIFF): the macOS and
+  Windows `-ncode` against the pre-fix build of this branch (d32f96b0f3) differ in
+  `_mfb_fn_main` and the cover worker `coverWorker` (both transfer a File), the new
+  `_mfb_rt_fs_file_transfer_settle`, and (Windows) `imports`; the golden also moves for
+  bug-1612's `_mfb_rt_io_stdout_drain`.
+- `tests/byte-identity/resource-xfer-slots`: `windows-x86_64` only (1/7 DIFF), its
+  `imports` gaining `SetFilePointerEx` (it transfers resources, not a File); no function
+  changed against d32f96b0f3.
+- `tests/byte-identity/fs` moves only for the bug-1612 drain (against the main tree's
+  compiler, whose `-ncode` reproduces the committed sum).

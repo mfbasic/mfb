@@ -259,6 +259,24 @@ locates the arena through `_mfb_shutdown`'s global read rather than the
 interrupted `x19`. Its frame is produced by `finalize_vreg_helper`, which preserves
 `signo` across the teardown call and maintains target call alignment. App-mode builds skip handler installation but still share `_mfb_shutdown`
 for normal-exit cleanup. [[src/codegen/os/process/process_lifecycle.rs:lower_signal_handler]]
+[[src/codegen/os/syscall/syscall_io.rs:HANDLED_SIGNALS]]
+
+The handler is the program's exit path, never a `process::spawn`/`process::shell`
+fork child's. A process-group signal (a terminal's Ctrl-C, `kill -INT -<pgid>`)
+reaches a child that has not exec'ed yet, and the child shares fd 1 and holds a
+copy of the parent's buffered stdout. So the spawn helper blocks the handled
+signals on the forking thread with `pthread_sigmask(SIG_BLOCK)` just before
+`fork` (the previous mask saved in the spawn frame) and restores the saved mask
+right after it in the parent, a failed fork included. The child, before anything
+else, gives each handled signal its exec-time disposition — `signal(n, SIG_DFL)`,
+put back to `SIG_IGN` when that call reports it was ignored — and only then
+restores the mask. A handled signal that reaches the child before its `exec`
+therefore acts by its default action on the child alone (`process::didSignal`
+reports the death); one sent to the parent in the window is delayed until the
+restore. Every POSIX target emits the same sequence; macOS's
+`POSIX_SPAWN_SETSIGDEF` still resets every signal at the exec itself.
+[[src/codegen/builtins/process/gen_unix/spawn.rs:emit_block_handled_signals]]
+[[src/codegen/builtins/process/gen_unix/spawn.rs:emit_child_signal_reset]]
 
 Every POSIX entry, including app mode, installs `SIG_IGN` for `SIGPIPE`.
 Socket writes can therefore report errors instead of terminating the process.
@@ -372,6 +390,19 @@ preserves `x19` and the link register across the call, so the entry's reloaded
 exit code is valid on return. Because the global gate is idempotent, the
 SIGINT/SIGTERM handler racing the normal exit path cannot double-free.
 [[src/codegen/os/process/process_lifecycle.rs:lower_shutdown]]
+
+The gate does not cover a handler that interrupts a stdout drain the program
+itself was running (`io::flush`, a buffer overflow, a stdin read): the handler's
+drain re-enters `_mfb_rt_io_stdout_drain` on the same arena. The drain is safe
+under that re-entry because it stores `OUT_FILLED = 0` **before** each `write`
+and stores the unwritten count back only after a partial write has slid the
+unwritten tail down to the buffer base (`OUT_PTR` never moves). A re-entered
+drain therefore sees either the whole pending count (nothing of it written yet),
+zero (a `write` is in flight or a slide is running), or exactly the unwritten
+tail — it never re-sends a byte. The cost is that bytes in flight when the
+signal lands are dropped if that `write` did not complete; the exit drain is
+best-effort (`./mfb man io setBuffered`). No signal is masked.
+[[src/codegen/io/stdout/io_stdout.rs:lower_stdout_drain]]
 
 In a `--debug` build the last call `_mfb_shutdown` makes, after its `shutdown_done`
 label and before it restores `x19`, is `_mfb_debug_shutdown`, which writes the debug

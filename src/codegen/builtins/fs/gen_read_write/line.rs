@@ -122,13 +122,14 @@ fn emit_append_to_line_accumulator(
 
 /// Reconcile the transparent read buffer before an operation that observes or
 /// moves the true fd position — whole-file `fs::readAll`/`readAllBytes` and
-/// `fs::writeAll`/`writeAllBytes` (plan-14-C §3). After `fs::readLine` the fd sits
+/// `fs::writeAll`/`writeAllBytes` (plan-14-C §3), and the hand-over of the handle
+/// to another thread (`lower_fs_file_transfer_settle`, bug-1627). After `fs::readLine` the fd sits
 /// ahead of the logical read position by `READ_FILL - READ_POS` unconsumed
 /// read-ahead bytes; rewind the fd by that amount (`lseek(fd, -(fill-pos), CUR)`)
 /// and invalidate the buffer so the following operation sees the true position. A
 /// no-op when the buffer is empty (the common unbuffered path). `file` is the
 /// record vreg; internal scratch uses `%v60`..`%v62`; `tag` disambiguates labels.
-pub(super) fn emit_reconcile_read_buffer(
+pub(crate) fn emit_reconcile_read_buffer(
     ctx: &mut EmitCtx,
     vregs: &mut Vregs,
     file: impl Into<Reg>,

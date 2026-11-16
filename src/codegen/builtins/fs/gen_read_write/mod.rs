@@ -19,7 +19,7 @@ use std::collections::HashMap;
 mod line;
 mod position;
 pub(crate) mod read_to_eof;
-use line::emit_reconcile_read_buffer;
+pub(crate) use line::emit_reconcile_read_buffer;
 pub(crate) use line::lower_fs_read_line_helper;
 pub(crate) use position::{
     lower_fs_eof_helper, lower_fs_read_bytes_at_helper, lower_fs_seek_helper, lower_fs_size_helper,

@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid output rejected and discarded)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/process/receive-long-line-utf8-boundary-rt
+Status: Fixed (bug-staging-54, agent A)
+Regression Test: tests/runtime/rt_process_receive_cap_scalar_boundary.rs `a_capped_receive_line_ends_on_a_scalar_boundary` (2-, 3- and 4-byte scalars straddling the cap, an aligned cap, and ill-formed output)
 Found by: bug hunt 2026-11-11 (G)
 
 `process::receive` caps a line at 1 MiB and returns the first 1 048 576 bytes as a chunk
@@ -117,3 +117,47 @@ keeps the tail bytes for the next call.
 - Regression test: the repro plus 3-byte (`€`) and 4-byte (`😀`) variants positioned to
   straddle the cap.
 - Doc sync: `mfb man process receive` — say the cap backs off to a whole scalar.
+
+## Fix
+
+The Cause note's fix. When `process::receive` reaches its 1 MiB cap, the cut backs off
+to the start of the trailing incomplete UTF-8 sequence and those 1-3 bytes go back into
+the stream's existing carry — the bug-475 spill block on the `Process` record
+(`PROC_STDOUT_BUF`/`PROC_STDERR_BUF`), which `receive`/`receiveBytes`/`poll` already serve
+before the pipe. Two call-free helpers in `src/codegen/builtins/process/gen_shared.rs`,
+shared by the POSIX and Windows arms of `func_receive.rs`
+(`lower_process_receive_helper_posix` with vregs, `lower_process_receive_helper_win`
+with fixed registers over frame slots):
+
+- `emit_utf8_incomplete_tail` — walks back over at most three continuation bytes to the
+  last lead byte and returns how many bytes of an announced-but-incomplete sequence end
+  the chunk (0 for a complete tail or for bytes that are no valid prefix: those stay and
+  validation still raises `ErrEncoding`).
+- `emit_spill_unread` — hands those bytes back: a block with unread bytes left (so the
+  tail came from it) steps its read offset back; an exhausted block gets them as its
+  whole content. With no block yet, the arm allocates one exactly as `waitFor` does
+  (initial capacity, on its growth ladder) and stores it in the record word (each arm
+  now keeps that word's address in a frame slot, `SLOT`).
+
+Docs: `mfb man process receive` (pieces never split a character), `mfb spec memory
+heap-values` (the Process spill words and the receive carry; there is no process topic
+in `mfb spec`, so the record-layout topic carries it).
+
+Measured (`/tmp/bs54a/rcv` probe = the test program plus two `waitFor`-first cases, which
+take the "tail came from the spill block" path): before (`/tmp/bs54a/mfb-pre1629`,
+2404735f69) `two-byte error77020004 total 0` (same for 3/4-byte); after
+`two-byte 1048575 151427 total 1200002`, `three-byte 1048575 151426 total 1200001`,
+`four-byte 1048574 151429 total 1200003`, `aligned 1048576 151425 total 1200001` (unchanged),
+`waited two-byte 1048575 151427 total 1200002`, `waited four-byte 1048574 151429 total
+1200003`, `invalid error77020004 total 0`. Windows: compile-tested (`mfb build --target
+windows-x86_64` of the probe); not run on box 206.
+
+### Goldens expected to move (the coordinator proves and regenerates)
+
+- Every `.ncode`/`.ncodesum` (all five targets) of a program that links
+  `_mfb_rt_process_process_receive` / `_receiveFrom`: the cap branch goes to the new cut
+  block, the stream's record-word address is kept in a new frame slot (POSIX offset 40;
+  Windows `SLOT`/`K`, frame 0x70 -> 0x80). Localized on `tests/byte-identity/process`
+  (`scripts/artifact-gate.sh target/release/mfb process`, 5/7 DIFF): macOS and Windows
+  `-ncode` against the pre-fix build (2404735f69) differ in `_mfb_rt_process_process_receive`
+  and `_receiveFrom` only.

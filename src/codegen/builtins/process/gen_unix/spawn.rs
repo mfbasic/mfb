@@ -16,7 +16,8 @@ use crate::codegen::builtins::os::{emit_env_lock, emit_env_unlock};
 // `posix_spawn` attribute objects: `posix_spawn_file_actions_t` and
 // `posix_spawnattr_t` are each a single opaque pointer on Darwin, and
 // `sigset_t` is a 32-bit word. The three slots are reserved on every Unix so one
-// frame layout serves all four targets; Linux simply never writes them.
+// frame layout serves all four targets; Linux simply never writes them. Then the
+// two `sigset_t`s of the fork's signal block (bug-1613), on every Unix.
 pub(crate) const STDIN_P: usize = 0;
 
 pub(crate) const STDOUT_P: usize = 8;
@@ -33,7 +34,17 @@ pub(crate) const SPAWN_ATTR: usize = 48;
 
 pub(crate) const SPAWN_SIGSET: usize = 56;
 
-pub(crate) const SPAWN_LOCAL: usize = 64;
+/// bug-1613: the `sigset_t` the parent blocks the handled signals with around
+/// `fork`, and the one `pthread_sigmask` saves the previous mask into. Each slot
+/// is [`SPAWN_SIGMASK_BYTES`], the C `sigset_t` size of the largest POSIX target
+/// (glibc and musl: 128 bytes; Darwin: 4).
+pub(crate) const SPAWN_SIGMASK_NEW: usize = 64;
+
+pub(crate) const SPAWN_SIGMASK_OLD: usize = SPAWN_SIGMASK_NEW + SPAWN_SIGMASK_BYTES;
+
+pub(crate) const SPAWN_SIGMASK_BYTES: usize = 128;
+
+pub(crate) const SPAWN_LOCAL: usize = SPAWN_SIGMASK_OLD + SPAWN_SIGMASK_BYTES;
 
 /// Copy `len` bytes from `src` into a freshly arena-allocated NUL-terminated C
 /// string (allocated `len + 1`), returning it in `mfb_return(1)`. Leaves the
@@ -732,13 +743,34 @@ pub(crate) fn emit_spawn_tail(
             relocations,
         )?;
     }
-    // fork()
+    // fork(), with the handled signals blocked across it (bug-1613).
+    emit_block_handled_signals(
+        symbol,
+        &tmp,
+        linux,
+        platform,
+        platform_imports,
+        instructions,
+        relocations,
+    )?;
     platform.emit_external_call("fork", symbol, platform_imports, instructions, relocations)?;
     instructions.extend([
         abi::sign_extend_word(&pid, abi::c_return(0)),
         abi::compare_immediate(&pid, "0"),
         abi::branch_eq(&child),
     ]);
+    // The parent (or a failed fork) unblocks at once; the child unblocks only
+    // after its reset below.
+    emit_restore_signal_mask(
+        symbol,
+        linux,
+        platform,
+        platform_imports,
+        instructions,
+        relocations,
+    )?;
+    // The call clobbered the flags of the `pid` test above.
+    instructions.push(abi::compare_immediate(pid, "0"));
     // The parent (or a failed fork): the child has its own copy of the
     // environment block, so this one is released now.
     if let Some((blk, size)) = envp {
@@ -818,6 +850,16 @@ pub(crate) fn emit_spawn_tail(
     ]);
     // ---- child ----
     instructions.push(abi::label(&child));
+    // bug-1613: before anything else, the handled signals get their exec-time
+    // dispositions back and are unblocked.
+    emit_child_signal_reset(
+        symbol,
+        linux,
+        platform,
+        platform_imports,
+        instructions,
+        relocations,
+    )?;
     // plan-179-C: stop the arena memory cap's accounting first thing in the child.
     // Another parent thread may have held the map lock at `fork()`, and the
     // child's copy of it would stay locked forever; with the limit 0 no arena

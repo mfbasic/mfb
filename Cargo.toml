@@ -1210,6 +1210,10 @@ name = "rt_io_set_buffered_drain_failure"
 path = "tests/runtime/rt_io_set_buffered_drain_failure.rs"
 
 [[test]]
+name = "rt_io_buffered_signal_drain_no_duplicate"
+path = "tests/runtime/rt_io_buffered_signal_drain_no_duplicate.rs"
+
+[[test]]
 name = "rt_closed_std_fds_not_reused"
 path = "tests/runtime/rt_closed_std_fds_not_reused.rs"
 
@@ -1708,6 +1712,22 @@ path = "tests/runtime/rt_process_waitfor_drains_child.rs"
 [[test]]
 name = "rt_process_signal_after_reap_is_noop"
 path = "tests/runtime/rt_process_signal_after_reap_is_noop.rs"
+
+[[test]]
+name = "rt_process_spawn_child_group_signal"
+path = "tests/runtime/rt_process_spawn_child_group_signal.rs"
+
+[[test]]
+name = "rt_process_spawn_embedded_nul"
+path = "tests/runtime/rt_process_spawn_embedded_nul.rs"
+
+[[test]]
+name = "rt_thread_transfer_file_read_ahead"
+path = "tests/runtime/rt_thread_transfer_file_read_ahead.rs"
+
+[[test]]
+name = "rt_process_receive_cap_scalar_boundary"
+path = "tests/runtime/rt_process_receive_cap_scalar_boundary.rs"
 
 [[test]]
 name = "rt_process_spawn_setup_failures"
