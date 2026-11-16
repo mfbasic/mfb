@@ -147,6 +147,9 @@ impl TypeEnv {
             return;
         }
         let union_variants = self.union_variants(&scrutinee);
+        // bug-1940: a union value arm is refused once per arm, whichever of a
+        // one-of list's elements reaches the rule first.
+        let union_arm_reported = std::cell::Cell::new(false);
         let check_pattern = |v: &IrValue| {
             // A pattern that names a declared type is a union-variant arm. A
             // union arm lowers to a bare `Local` spelled as the variant's type
@@ -218,21 +221,53 @@ impl TypeEnv {
             if self.check_literal_range_errored(&scrutinee, v) {
                 return;
             }
-            if let Some(pattern_type) = self.infer_type(v, locals) {
-                if !self.expression_compatible(&scrutinee, &pattern_type, v) {
-                    let hint = byte_literal_hint(&scrutinee, v);
-                    let pattern_type = pattern_type.name();
-                    self.emit(
-                        "TYPE_MATCH_PATTERN_MISMATCH",
-                        format!(
-                            "CASE pattern has type {pattern_type}, expected {scrutinee_name}.{hint}"
-                        ),
-                    );
+            let Some(pattern_type) = self.infer_type(v, locals) else {
+                return;
+            };
+            if !self.expression_compatible(&scrutinee, &pattern_type, v) {
+                let hint = byte_literal_hint(&scrutinee, v);
+                let pattern_type = pattern_type.name();
+                self.emit(
+                    "TYPE_MATCH_PATTERN_MISMATCH",
+                    format!(
+                        "CASE pattern has type {pattern_type}, expected {scrutinee_name}.{hint}"
+                    ),
+                );
+                return;
+            }
+            // A value arm matches when the scrutinee `=` the pattern (spec §9),
+            // so it needs the `=` the operator path checks: a comparable
+            // scrutinee type. A pattern of the wrong type is reported above, as
+            // the more specific defect.
+            //
+            // bug-1940: a union is never comparable (§4.11); its matching form
+            // is the member binding, so say what to write. A constructor or a
+            // member-typed local is assignable to its union, which is why the
+            // compatibility test above accepted it, and without this the arm
+            // lowered to a block-pointer compare that never matches.
+            if union_variants.is_some() {
+                if union_arm_reported.replace(true) {
+                    return;
                 }
+                let union_display = scrutinee.display();
+                let pattern_base = resource_base_type(&pattern_type);
+                let pattern_display = pattern_base.display();
+                let member = if pattern_display == union_display {
+                    "Member".to_string()
+                } else {
+                    pattern_display.clone()
+                };
+                self.emit(
+                    "TYPE_MATCH_PATTERN_MISMATCH",
+                    format!(
+                        "CASE over UNION `{union_display}` must name a member and bind a local (`CASE {member}(x)`, with a guard `CASE {member}(x) WHEN …` to compare the payload); a value pattern of type {pattern_display} cannot be compared with a union."
+                    ),
+                );
             }
         };
         for case in cases {
             self.current_line.set(case.loc.line);
+            union_arm_reported.set(false);
             match &case.pattern {
                 super::super::IrMatchPattern::Else => {}
                 super::super::IrMatchPattern::Value(v) => check_pattern(v),

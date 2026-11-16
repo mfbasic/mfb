@@ -10,6 +10,7 @@ mod literal_inference_gaps;
 mod literals_bindings_and_loops;
 mod loop_jump_moves;
 mod match_coverage_moves_and_annotations;
+mod match_value_arms;
 mod matches_with_updates_and_money;
 mod members_captures_unions_and_operators;
 mod module_init_thread_start;
