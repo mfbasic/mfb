@@ -5,12 +5,12 @@
 > Fix: write a real SDK version (>= 11.0; use the constant the project's other macOS metadata already states, or a named constant with a comment on why 11.0+ is required), in that one field. The Mach-O header bytes change in EVERY macOS executable: record the goldens expected to move (macOS `.nobj`/`.ncode` sums of fixtures that dump the link) and measure `mfb run` of `os::version` on this macOS 15 host (prints 15.x). Check ad-hoc code signing / `codesign --verify` still pass and `mfb dbg` still attaches.
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (wrong host introspection result on every modern macOS)
 
-Status: Open
+Status: Open — STOPPED in bug-staging-54 (agent B): the fix changes the `--app` transcript's appearance; owner question below
 Regression Test: (proposed) tests/rt-behavior/os/os-version-macos-product-version — on a macOS host, `os::version()` must equal `sw_vers -productVersion`
 Found by: bug hunt 2026-11-11 (J)
 
@@ -61,6 +61,45 @@ $ otool -l ./build/p.out | grep -A4 LC_BUILD_VERSION
     minos 11.0
       sdk n/a
 ```
+
+## Stopped (agent B, bug-staging-54): writing an SDK also opts `--app` windows into Dark Mode
+
+Measured on this host (macOS 15.8.1, system appearance Dark: `defaults read -g
+AppleInterfaceStyle` = `Dark`). Probe `/tmp/bs54b/appv` (`io::print("APPEARANCE PROBE
+os=" & os::version())`, then a 6 s `io::readLine`), built `--app`; a copy of the bundle
+had only its `LC_BUILD_VERSION` sdk word patched from 0 to `11 << 16` and was re-signed
+ad hoc (`codesign -f -s -`; `codesign --verify` passes; `otool -l` prints `minos 11.0`,
+`sdk 11.0`). Screenshots (`screencapture -x`, `/tmp/bs54b/shot-sdk0.png`,
+`/tmp/bs54b/shot-sdk11.png`):
+
+| build | transcript | `os::version` |
+| --- | --- | --- |
+| sdk 0 (HEAD) | white background, black text | `10.16` |
+| sdk 11.0 | **dark grey background, black text** — barely readable | `15.8.1` |
+
+The SDK fixes `os::version` exactly as the Cause note says, and it also switches
+AppKit's linked-on-or-after behaviour: from SDK 10.14 an app follows the system's Dark
+appearance. The transcript `NSTextView` takes its background from the appearance but
+its text stays black, so in Dark Mode an `--app` program's output becomes near-black on
+dark grey. That is an observable change beyond this doc (which only settles the header
+field), so the fix was not landed. The RED tests are kept below for whoever lands it.
+
+**Owner question:** with a real SDK in the header, what should an `--app` window look
+like in Dark Mode? Options seen (none measured):
+1. Keep today's light look: `NSRequiresAquaSystemAppearance = YES` in the bundle's
+   `Info.plist` (`src/os/macos/link/mod.rs:app_info_plist`), or set `NSAppearance aqua`
+   on `NSApp` at startup. Console executables have no window, so only `--app` needs it.
+2. Follow the system: give the transcript appearance-aware colours (`textColor` /
+   `textBackgroundColor`) and check the term view and canvas, which paint their own.
+
+Other AppKit linked-on-or-after changes between "SDK 0" and 11.0 were not surveyed.
+
+RED tests (written, both fail at HEAD: `10.16` vs `15.8.1`; `sdk n/a`), kept out of the
+tree until the fix lands — `tests/runtime/rt_os_version_macos_product_version.rs`:
+`os_version_is_the_product_version` (run with `SYSTEM_VERSION_COMPAT` removed, compare
+`sw_vers -productVersion`) and `the_build_version_records_an_sdk_of_at_least_11`
+(`otool -l`: `minos 11.0`, sdk major >= 11). Copy at
+`/tmp/bs54b/rt_os_version_macos_product_version.rs`.
 
 ## Root Cause
 
