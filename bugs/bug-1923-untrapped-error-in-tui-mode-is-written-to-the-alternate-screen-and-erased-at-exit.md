@@ -1,5 +1,10 @@
 # bug-1923: an untrapped error raised while TUI mode is on is reported onto the alternate screen, then erased by the exit's automatic `term::off`, so an interactive user never sees why the program died
 
+> **Cause (coordinator, phase 32).** Rule: an untrapped error's banner must reach the user's terminal, so the terminal is restored out of TUI mode (alternate screen left) BEFORE the banner is written.
+> Place: `src/codegen/engine/function/entry/mod.rs` (program entry): at `error_label` the entry calls `error::report::ERROR_REPORT_SYMBOL` and then falls into `exit_label`, where module teardown and `SHUTDOWN_SYMBOL` run; `os/process/process_lifecycle.rs:lower_shutdown`'s `auto_term_off` calls `_mfb_rt_term_term_off` last, after the report.
+> Fix: when TUI mode is on, leave it (the same `term::off` the shutdown calls, idempotent) before the report; the shutdown's `auto_term_off` then finds it already off. Do not reorder teardown for programs that never turned TUI on; no per-error special case.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1520: `toString` of an Integer or Byte literal written with leading zeros prints the source spelling (`toString(007)` is `007`)
 
+> **Cause (coordinator, phase 32).** Rule: `toString` of an Integer/Byte constant is its canonical decimal rendering (the Float/Fixed arm beside it already is, bug-358); the literal's spelling is not its value.
+> Place: two constant folds return the token text verbatim: `src/target/shared/nir/constfold.rs:native_primitive_text` and `src/codegen/memory/value/builder_value_semantics/static_eval.rs:static_primitive_text` (`Some(value.clone())` for an Integer/Byte `NirValue::Const`), fed by `src/lexer/literals.rs:lex_number`/`scan_base_digits` which keep every decimal digit in the token text.
+> Fix: render the parsed value (`i64::to_string`) in the ONE shared place both folds call (extract it if they each have a copy); do not change the lexer's token text (radix literals already decode). `toString(007)` is `7`, `toString(0_7b)` is `7`.
+> Deletes: the verbatim passthrough in both folds.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1600: `datetime::parse` `h`/`hh` accepts hour 0 and 13..23 on the 12-hour clock, so `"13 PM"`, `"13 AM"` and `"0 PM"` parse silently to 13:00, 13:00 and 12:00
 
+> **Cause (coordinator, phase 32).** Rule: on the 12-hour clock (`h`/`hh` with AM/PM) the hour is 1..12; anything else is `ErrInvalidFormat` (`77050003`) "datetime: hour out of range" (the doc's Goal).
+> Place: `src/codegen/builtins/datetime/helper_parse_fields.rs:__datetime_parseFields` (the `h` arm reads the number into `hour` and sets `is12` with no range check) and `helper_build_from_fields.rs:__datetime_buildFromFields` (folds AM/PM, then `__datetime_checkFields` bounds `0..23`, shared with `parseIso`/constructors and having no 12-hour rule).
+> Fix: refuse `hour < 1 OR hour > 12` when `is12` is set, BEFORE the fold, in `__datetime_buildFromFields` (or the `h` arm: one place); `12 AM` -> 0, `12 PM` -> 12, `1..11 PM` -> 13..23, `1..11 AM` unchanged. Do not touch `__datetime_checkFields`.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

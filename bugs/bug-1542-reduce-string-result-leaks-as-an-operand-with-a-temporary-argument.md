@@ -1,5 +1,10 @@
 # bug-1542: a `String` `collections::reduce`/`reduceRight` result leaks one block per call when the call is an operand and has a temporary argument
 
+> **Cause (coordinator, phase 32; mechanism NOT pinned, the doc lists hypotheses).** Rule: a call whose result is a fresh heap block owns it: a `String` `reduce`/`reduceRight` result that is an operand is freed after its consumer, like any call result, and when it IS the seed (empty list) the seed temporary is freed once, not twice.
+> Place (hypotheses, in the doc's order): `src/codegen/engine/value/builder_values/pending_temps.rs` (the frame that frees argument temporaries treats the reduce result as possibly being its seed), then `lower_collection_reduce_impl`'s String path (`acc_owned = 0` on the empty-list path).
+> Fix: CONFIRM by the `--debug` arena report on the doc's repro (list literal / `toString` temporary argument, operand position, non-empty list: one block per call); then make the ownership of the result an explicit fact of the lowering (owned unless it is the seed) and register it with the pending-temps frame like every other fresh result; no `reduce`-name test in `pending_temps.rs`. Empty-list case must not double free (`double_free_skips 0`), `live_bytes 0` at -O0..-O3.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

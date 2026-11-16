@@ -1,5 +1,8 @@
 # bug-1803: in a spawned thread `app::getMode()` reports `Console` whatever the program's mode is, so every `canvas::` call there raises `ErrWrongMode`
 
+> **Cause (coordinator, phase 32; re-apply).** The fix already exists, reviewed: `git cherry-pick 6958843ed4 db9f604e66` (on branch `bs50-agent-a`; the thread start helper copies the parent's presentation-mode word into the child's arena-state block; test `rt_canvas_graphics_thread`). It was held only because it exposed bug-2142; land bug-2142 first (same agent, this phase), then cherry-pick, then re-run the test and the doc's repro (a worker makes the first `present`: exit 0). The doc's Cause note (below it) is the rule.
+> Deletes: nothing.
+
 > **Held (coordinator, phase 31).** The fix (copy the parent's presentation-mode word in the thread start helper) was written, tested and reviewed on branch `bs50-agent-a` (commits 6958843ed4 and db9f604e66, with its RED->GREEN test `rt_canvas_graphics_thread`) and reverted from the phase: with it, the doc's own repro (a worker makes the program's first `present`) prints the expected lines and then dies with SIGBUS (exit 138), a pre-existing crash (bug-2142, HIGH: the graphics thread's arena-state block is likely allocated in the spawning worker's arena), where before it failed cleanly with `ErrWrongMode`. Land bug-2142 first, then `git cherry-pick 6958843ed4 db9f604e66` and re-run its test.
 
 > **Cause (coordinator, phase 31).** Rule: the program's presentation mode (`app::getMode`) is program-wide; every thread reads the mode the program was started in (`ModeRequirement` gates read the calling thread's word).

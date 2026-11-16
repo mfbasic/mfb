@@ -1,5 +1,10 @@
 # bug-1687: an out-of-range numeric literal used as an operator operand is never range-checked — `1 + 9223372036854775808` builds and prints `-9223372036854775807`, `1F + 4294967296F` / `1m + 99999999999999999m` die in lowering with an unlocated `error: … constant … is out of range`, and `1.0 + 1e999` builds and traps at run time
 
+> **Cause (coordinator, phase 32; ONE fix with bug-1891).** Rule: a numeric literal outside its type's range is a located error wherever it appears (`check_literal_range_errored` already reports it for a binding / assignment / return / user-call argument); the minimum Integer as an operand stays accepted.
+> Place: `src/ir/verify/values.rs:check_literal_range` matches only a top-level `IrValue::Const` (or a negated one) in the slot, so a literal nested in `Binary` falls into `_ => {}`; `check_value_depth` judges `Const{Byte}` by range, Fixed only for exactness and Money only for precision, and Integer/Float get no check; the built-in call-typing path never calls `check_literal_range_errored` (bug-1891).
+> Fix: ONE literal-range check applied by the recursive value walk (`check_value_depth`) to EVERY `Const` it visits, with its negation context (`-9223372036854775808` as an operand stays legal), so operands (1687) and built-in call arguments (1891) are both covered by the same visit; the slot-level `check_literal_range` becomes redundant for what the walk covers: delete that overlap. Fixed/Money out-of-range literals get the same located rule instead of the unlocated `src/numeric.rs` text.
+> Deletes: the duplicate top-level-only check path where the walk now covers it.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

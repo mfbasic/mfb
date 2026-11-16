@@ -1,5 +1,10 @@
 # bug-1974: a map loop's `MapEntry` value cannot be stored in a `List` or as a `Map` value — `[kv]`, `collections::append([kv], kv)`, `Map OF … TO (MapEntry OF …) {…}` die unlocated in native lowering
 
+> **Cause (coordinator, phase 32; hypothesis NOT confirmed).** Rule: any value that a `FOR EACH` over a map hands out (`MapEntry OF K TO V`) is an ordinary value that can be stored in a list or as a map value.
+> Place (hypothesis): `src/codegen/collection/layout/builder_collection_layout/access.rs` (the payload read match), the matching writer in `payload_copy.rs` and comparer in `compare/builder_collection_compare/payload_match.rs`: all three know scalars, enums, `Func`, `String`, pointer payloads, `inline_collection_payload_size` records and nested collections, but not `ParameterType::MapEntryOf(_, _)` (bug-1567 made a MapEntry an owned aggregate in a closure environment: reuse its copy/free helpers).
+> Fix: CONFIRM which of the three sites errors first; then teach each ONE shared payload classification about `MapEntryOf` (as an inline two-word aggregate, or a pointer to the owned entry, whichever bug-1567's representation makes the existing helpers handle), not three separate arms. Tests: `[kv]`, `append([kv], kv)`, `Map OF .. TO (MapEntry OF ..)`, read back, compare, free: `live_bytes 0`.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

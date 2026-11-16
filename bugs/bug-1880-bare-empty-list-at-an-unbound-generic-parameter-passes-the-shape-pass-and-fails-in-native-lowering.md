@@ -1,5 +1,10 @@
 # bug-1880: a bare `[]` at a generic parameter nothing else binds passes the shape pass as `List OF Unknown`, then dies in native lowering (`sort`, `take`, `drop`, `chunks`, `window`, `toSet`, `zip`), cascades to the wrong call (`get`, `filter`, `partition`), or instantiates a user template over `Unknown`
 
+> **Cause (coordinator, phase 32).** Rule: spec type inference binds a type variable to `Unknown` only when no other argument binds it AND that result is then an error for a call, as bug-882 made an unannotated `LET x = []` ambiguous (owner decision 2026-10-05): a call whose resolved type variables are not fully known is a located shape error, never a lowering failure.
+> Place: `src/ir/shape/expressions.rs:check_builtin_call` accepts `List OF Unknown` through `src/codegen/registry/unify.rs:bind_arguments`/`unify_at` (T := Unknown) and no check follows that the instantiation is fully known; `compat.rs:is_comparable_seen` and `shape/mod.rs`'s `Unknown => true` arms then let the `List OF Unknown` result satisfy every later check.
+> Fix: after resolving a builtin call's type variables, a bare `[]` (or any argument whose type `contains_unknown`) that left a variable bound only to `Unknown` is ONE located error (reuse bug-882's unannotated-binding code and wording style; look for the existing code first), at the call. `len([])`, `isEmpty([])`, `typeName([])` stay accepted (doc: out of scope). Valid annotated programs lower byte-identically.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

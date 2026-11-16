@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-50)
+## Phases (bug-staging-51)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -192,6 +192,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   clearing ISIG as its Cause note said. Gate: artifact-gate all 18 diffs proven (io/term/app/.ir, main's compiler reproduces
   every old golden), then 0; test-accept 1885 passed, man 1146 passed, check-generated ok, clippy: no warning on an added
   line. Filed: 2140, 2141, 2142 (HIGH).
+* **Phase 32 (bug-staging-51, list fixed when its first agent starts):** HIGH 2142 first (it holds 1803), then MED in table
+  order. Held for owner rulings: 1524 and 1932 (the Fixed rounding rule is not settled by the spec; 1932 depends on it).
+  A: 2142, 1803 (cherry-pick after 2142), 1923, 1542, 1880. B: 1974, 1520, 1687 + 1891 (one fix), 1600.
+  Agent numbers: A 2160-2169, B 2170-2179.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

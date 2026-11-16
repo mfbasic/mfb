@@ -1,5 +1,8 @@
 # bug-1891: a numeric literal passed straight to an overloaded built-in is never range-checked — `toString(9223372036854775808)` prints the spelling, `toString(-9223372036854775809)` prints `9223372036854775807`, and `toString(1e400)` prints `f64::MAX` instead of `TYPE_FLOAT_LITERAL_OVERFLOW`
 
+> **Cause (coordinator, phase 32; ONE fix with bug-1687).** See bug-1687's Cause note: the built-in call-argument path (`toString(9223372036854775808)`, `toString(-9223372036854775809)`) never reaches the literal range check; the recursive value walk applying it to every `Const` covers it. Commit separately: the second commit adds the call-argument cases and test. The constant folds then never see an out-of-range literal.
+> Place/Fix/Deletes: as bug-1687.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
