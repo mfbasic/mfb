@@ -184,6 +184,14 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 31 (bug-staging-50, list fixed when its first agent starts):** MED in table order after the held rows (1581, 1802,
   2110: owner; 1082: hardware; 1729: perf, run alone; 1865: Windows box): A (resources): 1963, 1964, 2100, 2101, 1803.
   B (canvas, term): 1800, 1805, 1908, 1783, 1784. Agent numbers: A 2140-2149, B 2150-2159.
+  Landed: 1963, 1964, 2100, 2101, 1800, 1908, 1783, 1784. Stopped: 1805 (the CPU reads an arc's sweep from header
+  slots 20/21 but the Metal/Vulkan shaders from the cap points, so no header-only fix empties the band: a shader case or
+  separate sweep words in the item block; owner choice in its doc). Held: 1803 (its fix, commits 6958843ed4 + db9f604e66 on
+  `bs50-agent-a`, exposes bug-2142, a pre-existing graphics-thread SIGBUS; land 2142, then cherry-pick). bug-1783 keeps
+  ISIG (Ctrl+C still stops a busy program, per `mfb man term on`) and disables QUIT/SUSP/DSUSP/IXON/IEXTEN instead of
+  clearing ISIG as its Cause note said. Gate: artifact-gate all 18 diffs proven (io/term/app/.ir, main's compiler reproduces
+  every old golden), then 0; test-accept 1885 passed, man 1146 passed, check-generated ok, clippy: no warning on an added
+  line. Filed: 2140, 2141, 2142 (HIGH).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
