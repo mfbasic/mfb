@@ -5,13 +5,13 @@
 > Fix: use the type the IR already carries for the argument expression (the same typed value the checker validated) in both places, so no handle expression shape dies unlocated; if the doc's "owner wants these refused" branch applies, STOP: the doc says to implement support (read its Goal).
 > Deletes: the name-based re-derivation where the typed value replaces it.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (valid program rejected; internal error, unlocated)
 
-Status: Open
-Regression Test: tests/rt-behavior/threads/thread-handle-from-map-get-and-call-rt (suggested)
+Status: Fixed (bug-staging-53, phase 34)
+Regression Test: tests/runtime/rt_thread_handle_expression_shapes.rs (`a_map_element_or_a_call_result_is_a_thread_handle`: `send`/`receive`/`waitFor` on a `Map` element, `waitFor` on a project `FUNC … AS RES Thread`, on a function returning a `List` element, `isRunning` on a call; `an_imported_function_result_and_a_resource_plane_map_element_are_thread_handles`: `waitFor` on an imported package's `FUNC … AS RES Thread`, `transfer`/`accept`/`waitFor` on a resource-plane `Map` element; each at -O0 and -O2, output identical to the bound spelling)
 Found by: bug hunt 2026-11-11 (f7)
 
 A thread handle does not have to be a named binding: `mfb man thread` shows handles living
@@ -223,3 +223,42 @@ Commit: —
 The risk is only in picking the resolver without disturbing the in-place append fast path
 that shares `static_type_name`; the behavior change is strictly "a program the type
 checker accepts now also lowers".
+
+## Fix
+
+Measured (CONFIRM): with the main-tree compiler both tests fail to BUILD with the doc's
+unlocated errors (`native runtime thread.send handle has unknown type`, `native runtime call
+'thread.waitFor' has no return type`; `MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test
+--release --test rt_thread_handle_expression_shapes`).
+
+Not STOPPED: the Goal asks for support, not a refusal.
+
+The Cause note's "type the IR already carries" has no NIR home: `NirValue::Call` /
+`CallResult` / `RuntimeCall` carry no result type (the IR `Call`'s `type_` is dropped at NIR
+lowering; threading it through is a 400-site change). The checker types a call from three
+tables, and `overload_arg_type` (`static_eval.rs`) is the codegen resolver that reads the same
+three: a user or package function's declared `returns`, a function value's `FUNC` return, and
+any builtin by the registry over its argument types (`resolve_call_return_type_typed`, the
+resolver `ir::shape` validates builtin calls with). So the fix types the handle with it, which
+is the checked type, not a name table: `thread_handle_arg_type` (the `waitFor`/`receive`/
+`accept` result) calls `overload_arg_type` instead of `static_type_name`, and
+`inline_calls.rs:thread_handle_is_worker` (the direction split) now asks
+`thread_handle_arg_type` instead of its own `static_type_name` call. Deleted: both
+`static_type_name` re-derivations. `static_type_name`'s `get` arm is untouched (the doc's
+non-goal: it gates the in-place append fast path).
+
+Measured after: both tests green at -O0 and -O2; the probes (`/tmp/bs53a/p1771`, `/tmp/bs53a/r1771`) print
+`reply=hi!`, `two=2`, `one=1`, `direct=3`, `picked=11`, `running=TRUE`, `package=42`,
+`bounced=line one`, `w=5`.
+
+Spec: `mfb spec threading thread-runtime-helpers` (the direction-split section) states that the
+split and the result type come from the handle's checked type, for every handle shape.
+
+## Goldens expected to move
+
+None (reasoned, not measured): `overload_arg_type` returns `static_type_name`'s answer first
+whenever it has one, so every handle shape that built before resolves to the same type and
+emits the same code; only shapes that failed to build change. One guess at an edge: the
+direction split used to test `is_worker_thread_handle` on the unstripped type, so a
+`RES`-wrapped `ThreadWorker` (a worker handle read from a `RES` field) answered "parent"; it now
+strips `RES` first and answers "worker". No fixture is known to hold one.

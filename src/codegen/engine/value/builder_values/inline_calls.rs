@@ -602,10 +602,15 @@ impl CodeBuilder<'_> {
         member: &str,
         helper_args: &[NirValue],
     ) -> Result<bool, String> {
-        let handle =
-            self.static_type_name(helper_args.first().ok_or_else(|| {
-                format!("native runtime thread.{member} missing handle argument")
-            })?)
+        if helper_args.is_empty() {
+            return Err(format!(
+                "native runtime thread.{member} missing handle argument"
+            ));
+        }
+        // bug-1771: the handle's type as the checker typed it, shared with the result
+        // type (`thread_handle_arg_type`).
+        let handle = self
+            .thread_handle_arg_type(helper_args)
             .ok_or_else(|| format!("native runtime thread.{member} handle has unknown type"))?;
         Ok(crate::types::is_worker_thread_handle(&handle))
     }

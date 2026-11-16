@@ -1830,6 +1830,10 @@ name = "rt_thread_transfer_dead_handle_refused"
 path = "tests/runtime/rt_thread_transfer_dead_handle_refused.rs"
 
 [[test]]
+name = "rt_thread_handle_expression_shapes"
+path = "tests/runtime/rt_thread_handle_expression_shapes.rs"
+
+[[test]]
 name = "rt_resource_review_805"
 path = "tests/runtime/rt_resource_review_805.rs"
 

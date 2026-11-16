@@ -727,8 +727,16 @@ impl CodeBuilder<'_> {
     /// stripped: a view read out of a `RES` record field or collection element is typed
     /// `RES Thread OF …` (plan-156-D), a view may carry its own STATE (plan-156-E), and
     /// every thread op answers by the `ThreadHandle` inside.
-    fn thread_handle_arg_type(&self, args: &[NirValue]) -> Option<ParameterType> {
-        let type_ = match self.static_type_name(args.first()?)? {
+    ///
+    /// bug-1771: the handle is typed as the checker typed it — [`Self::overload_arg_type`]:
+    /// a user or package function's declared return, a function value's return, and any
+    /// builtin call by the registry over its argument types (`collections::get` of a `Map`
+    /// answers its value type). `static_type_name`'s call table alone named only a `List`
+    /// element and `thread::start`, so a `Map` element or a call returning `RES Thread …`
+    /// died here, in lowering, with no location. The parent/worker direction split asks
+    /// the same question (`thread_handle_is_worker`).
+    pub(crate) fn thread_handle_arg_type(&self, args: &[NirValue]) -> Option<ParameterType> {
+        let type_ = match self.overload_arg_type(args.first()?)? {
             ParameterType::Res(inner) => *inner,
             other => other,
         };

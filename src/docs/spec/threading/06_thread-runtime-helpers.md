@@ -70,6 +70,13 @@ applied when the runtime call is lowered: [[src/codegen/engine/value/builder_val
 | `thread::transfer`        | `transferResource` (in)   | `emitResource` (out)       |
 | `thread::accept`          | `readResource` (out)      | `acceptResource` (in)      |
 
+The split, and the result type of `waitFor` (the handle's `Out`), `receive` (`Msg`) and
+`accept` (`Res`), are read off the handle argument's type as the checker typed it, whatever
+the handle expression is: a binding, a record field, a `List` or `Map` element read
+(`collections::get`/`getOr`, typed by the registry over its argument types), a call to a
+project or imported package function returning `RES Thread …` (its declared return), or a
+call through a function value. [[src/codegen/memory/value/builder_value_semantics/static_eval.rs:thread_handle_arg_type]] [[src/codegen/memory/value/builder_value_semantics/static_eval.rs:overload_arg_type]]
+
 `thread::poll` and `thread::isRunning`/`waitFor`/`cancel` are parent-only;
 `thread::isCancelled` is worker-only. Sleeping is **not** a `thread::` op at all:
 `os::sleep(ms)` (see `./mfb spec stdlib os`) blocks whichever thread calls it and
