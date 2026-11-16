@@ -142,7 +142,7 @@ pub(crate) fn lower_fs_read_text_path_helper(
     if to_eof {
         // A zero measure is no length at all (`/proc/self/cmdline`).
         instructions.extend([
-            abi::compare_immediate(&length, "0"),
+            abi::compare_immediate(length, "0"),
             abi::branch_eq(&eof_fresh),
         ]);
     }
@@ -246,7 +246,7 @@ pub(crate) fn lower_fs_read_text_path_helper(
         // positioned at all), then read to the end.
         ctx.instructions.extend([
             abi::label(&unmeasured),
-            abi::move_register(abi::return_register(), &fd),
+            abi::move_register(abi::return_register(), fd),
             abi::move_immediate(abi::c_arg(1), "Integer", "0"),
             abi::move_immediate(abi::c_arg(2), "Integer", "0"),
         ]);
@@ -257,7 +257,7 @@ pub(crate) fn lower_fs_read_text_path_helper(
             abi::branch(&eof_fresh),
             // The sized read ended early: shrunk, or only a hint.
             abi::label(&early_eof),
-            abi::move_immediate(&start, "Integer", "0"),
+            abi::move_immediate(start, "Integer", "0"),
         ]);
         emit_early_eof_check(
             &mut ctx,
@@ -271,9 +271,9 @@ pub(crate) fn lower_fs_read_text_path_helper(
         )?;
         ctx.instructions.extend([
             abi::label(&early_hint),
-            abi::move_register(&block, &string),
-            abi::move_register(&capacity, &length),
-            abi::subtract_registers(&count, &length, &remaining),
+            abi::move_register(block, string),
+            abi::move_register(capacity, length),
+            abi::subtract_registers(count, length, remaining),
             abi::branch(&eof_resume),
         ]);
         emit_read_to_eof(
@@ -298,14 +298,14 @@ pub(crate) fn lower_fs_read_text_path_helper(
         // for the NUL `read_done` stores.
         ctx.instructions.extend([
             abi::label(&eof_done),
-            abi::move_register(&string, &block),
-            abi::move_register(&length, &count),
-            abi::store_u64(&length, &string, 0),
-            abi::add_immediate(&cursor, &string, 8),
-            abi::add_registers(&cursor, &cursor, &length),
+            abi::move_register(string, block),
+            abi::move_register(length, count),
+            abi::store_u64(length, string, 0),
+            abi::add_immediate(cursor, string, 8),
+            abi::add_registers(cursor, cursor, length),
             abi::branch(&read_done),
             abi::label(&close_and_alloc_error),
-            abi::move_register(abi::return_register(), &fd),
+            abi::move_register(abi::return_register(), fd),
         ]);
         platform.emit_close_file(symbol, platform_imports, ctx.instructions, ctx.relocations)?;
         ctx.instructions.push(abi::branch(&alloc_error));

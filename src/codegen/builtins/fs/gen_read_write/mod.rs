@@ -286,7 +286,7 @@ pub(crate) fn lower_fs_read_all_helper(
     if to_eof {
         // A zero measure is no length at all (`/proc/self/cmdline`).
         instructions.extend([
-            abi::compare_immediate(&length, "0"),
+            abi::compare_immediate(length, "0"),
             abi::branch_eq(&eof.fresh),
         ]);
     }
@@ -379,10 +379,10 @@ pub(crate) fn lower_fs_read_all_helper(
         // The exact block is the String: its length, and `cursor` at its end
         // for the NUL `read_done` stores.
         ctx.instructions.extend([
-            abi::move_register(&string, &block),
-            abi::store_u64(&count, &string, 0),
-            abi::add_immediate(&cursor, &string, 8),
-            abi::add_registers(&cursor, &cursor, &count),
+            abi::move_register(string, block),
+            abi::store_u64(count, string, 0),
+            abi::add_immediate(cursor, string, 8),
+            abi::add_registers(cursor, cursor, count),
             abi::branch(&read_done),
         ]);
     }
@@ -653,7 +653,7 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
     if to_eof {
         // A zero measure is no length at all (`/proc/self/cmdline`).
         instructions.extend([
-            abi::compare_immediate(&length, "0"),
+            abi::compare_immediate(length, "0"),
             abi::branch_eq(&eof.fresh),
         ]);
     }
@@ -764,8 +764,7 @@ pub(crate) fn lower_fs_read_all_bytes_helper(
             &read_error,
             &alloc_error,
         )?;
-        ctx.instructions
-            .push(abi::move_register(&collection, &block));
+        ctx.instructions.push(abi::move_register(collection, block));
         emit_byte_list_header(&collection, &count, &scratch, ctx.instructions);
         ctx.instructions.push(abi::branch(&read_done));
     }

@@ -113,9 +113,9 @@ fn emit_free_block(
 ) {
     let size = vregs.next();
     ctx.instructions.extend([
-        abi::add_immediate(&size, capacity, shape.head + shape.tail),
+        abi::add_immediate(size, capacity, shape.head + shape.tail),
         abi::move_register(abi::c_arg(0), block),
-        abi::move_register(abi::c_arg(1), &size),
+        abi::move_register(abi::c_arg(1), size),
     ]);
     emit_arena_free(ctx.symbol, ctx.instructions, ctx.relocations);
 }
@@ -136,8 +136,8 @@ fn emit_copy(
         abi::label(&top),
         abi::compare_immediate(n, "0"),
         abi::branch_eq(&end),
-        abi::load_u8(&b, src, 0),
-        abi::store_u8(&b, dst, 0),
+        abi::load_u8(b, src, 0),
+        abi::store_u8(b, dst, 0),
         abi::add_immediate(src, src, 1),
         abi::add_immediate(dst, dst, 1),
         abi::subtract_immediate(n, n, 1),
@@ -172,14 +172,14 @@ fn emit_move_to(
     let dst = vregs.next();
     let n = vregs.next();
     ctx.instructions.extend([
-        abi::add_immediate(&src, regs.block, shape.head),
-        abi::add_immediate(&dst, &fresh, shape.head),
-        abi::move_register(&n, regs.count),
+        abi::add_immediate(src, regs.block, shape.head),
+        abi::add_immediate(dst, fresh, shape.head),
+        abi::move_register(n, regs.count),
     ]);
     emit_copy(ctx, vregs, &src, &dst, &n);
     emit_free_block(ctx, vregs, shape, regs.block, regs.capacity);
     ctx.instructions.extend([
-        abi::move_register(regs.block, &fresh),
+        abi::move_register(regs.block, fresh),
         abi::move_register(regs.capacity, new_capacity),
     ]);
 }
@@ -222,14 +222,14 @@ pub(crate) fn emit_read_to_eof(
     // Full: double the block.
     let doubled = vregs.next();
     ctx.instructions
-        .push(abi::add_registers(&doubled, regs.capacity, regs.capacity));
+        .push(abi::add_registers(doubled, regs.capacity, regs.capacity));
     let at_least = format!("{symbol}_eof_grow_sized");
     let floor = vregs.next();
     ctx.instructions.extend([
-        abi::move_immediate(&floor, "Integer", &INITIAL_CAPACITY.to_string()),
-        abi::compare_registers(&doubled, &floor),
+        abi::move_immediate(floor, "Integer", &INITIAL_CAPACITY.to_string()),
+        abi::compare_registers(doubled, floor),
         abi::branch_ge(&at_least),
-        abi::move_register(&doubled, &floor),
+        abi::move_register(doubled, floor),
         abi::label(&at_least),
     ]);
     emit_move_to(ctx, vregs, shape, regs, &doubled, labels.alloc_error);
@@ -240,12 +240,12 @@ pub(crate) fn emit_read_to_eof(
     let at = vregs.next();
     ctx.instructions.extend([
         abi::label(&read),
-        abi::add_immediate(&at, regs.block, shape.head),
-        abi::add_registers(&at, &at, regs.count),
-        abi::subtract_registers(&space, regs.capacity, regs.count),
+        abi::add_immediate(at, regs.block, shape.head),
+        abi::add_registers(at, at, regs.count),
+        abi::subtract_registers(space, regs.capacity, regs.count),
         abi::move_register(abi::return_register(), regs.fd),
-        abi::move_register(abi::c_arg(1), &at),
-        abi::move_register(abi::c_arg(2), &space),
+        abi::move_register(abi::c_arg(1), at),
+        abi::move_register(abi::c_arg(2), space),
     ]);
     ctx.platform.emit_read_file(
         symbol,
@@ -255,8 +255,8 @@ pub(crate) fn emit_read_to_eof(
     )?;
     let advance = format!("{symbol}_eof_advance");
     ctx.instructions.extend([
-        abi::move_register(&ret, abi::return_register()),
-        abi::compare_immediate(&ret, "0"),
+        abi::move_register(ret, abi::return_register()),
+        abi::compare_immediate(ret, "0"),
         abi::branch_gt(&advance),
         abi::branch_eq(&eof),
     ]);
@@ -269,21 +269,20 @@ pub(crate) fn emit_read_to_eof(
             instructions: ctx.instructions,
             relocations: ctx.relocations,
         },
-        &ret,
+        ret,
         false,
         &read,
         &failed,
     )?;
     ctx.instructions.extend([
         abi::label(&advance),
-        abi::add_registers(regs.count, regs.count, &ret),
+        abi::add_registers(regs.count, regs.count, ret),
         abi::branch(&top),
         // End of input: the exact block.
         abi::label(&eof),
     ]);
     let exact = vregs.next();
-    ctx.instructions
-        .push(abi::move_register(&exact, regs.count));
+    ctx.instructions.push(abi::move_register(exact, regs.count));
     emit_move_to(ctx, vregs, shape, regs, &exact, labels.alloc_error);
     ctx.instructions
         .extend([abi::branch(labels.done), abi::label(&failed)]);
@@ -322,17 +321,17 @@ pub(crate) fn emit_early_eof_check(
     let end = vregs.next();
     let read_to = vregs.next();
     ctx.instructions.extend([
-        abi::move_register(&end, abi::return_register()),
-        abi::compare_immediate(&end, "0"),
+        abi::move_register(end, abi::return_register()),
+        abi::compare_immediate(end, "0"),
         abi::branch_lt(shrank),
         // read_to = start + (length - remaining)
-        abi::subtract_registers(&read_to, length, remaining),
-        abi::add_registers(&read_to, &read_to, start),
-        abi::compare_registers(&end, &read_to),
+        abi::subtract_registers(read_to, length, remaining),
+        abi::add_registers(read_to, read_to, start),
+        abi::compare_registers(end, read_to),
         abi::branch_le(shrank),
         // A hint: back to where the read stopped, and on to the end of input.
         abi::move_register(abi::return_register(), fd),
-        abi::move_register(abi::c_arg(1), &read_to),
+        abi::move_register(abi::c_arg(1), read_to),
         abi::move_immediate(abi::c_arg(2), "Integer", "0"),
     ]);
     ctx.platform.emit_seek_file(
