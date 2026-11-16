@@ -670,7 +670,18 @@ impl CodeBuilder<'_> {
     ///
     /// bug-781: a value holding a function value is in the class too — the closure it holds
     /// is its own, so an owning store copies the closure and its environment.
+    ///
+    /// bug-2060: so is a `MapEntry` (bug-1567's owned aggregate). Its value is a 16-byte
+    /// `{key, value}` block whose words carry their own types' ownership, and the one a map
+    /// loop binds is the loop's per-iteration frame slot — so every owning store (a `LET`, a
+    /// `RETURN`, a field, a capture) makes its own copy through the entry copy
+    /// (`copy_value_to_current_arena`'s `MapEntryOf` arm) and its owner drops that copy
+    /// (`emit_owned_value_drop`'s `MapEntryOf` arm). A resource word in it is an alias the
+    /// copy carries verbatim, as the loop's entry does, so no resource gate applies.
     pub(crate) fn needs_graph_copy(&self, type_: &ParameterType) -> bool {
+        if matches!(type_, ParameterType::MapEntryOf(..)) {
+            return true;
+        }
         !self.is_freeable_flat_value(type_)
             && (crate::codegen::collection::layout::type_reaches_cycle(&self.type_model, type_)
                 || crate::codegen::collection::layout::type_contains_func(&self.type_model, type_))
@@ -684,8 +695,13 @@ impl CodeBuilder<'_> {
     pub(crate) fn owns_graph(&self, type_: &ParameterType) -> bool {
         // bug-781: a bare function value needs no walker kind — its owner frees it with
         // `_mfb_rt_closure_drop` directly (`emit_graph_value_drop`).
+        // bug-2060: nor does a `MapEntry`: its owner frees it word by word and then its block
+        // (`emit_map_entry_drop`).
         self.needs_graph_copy(type_)
-            && (matches!(type_, ParameterType::Func(..)) || self.graph_drop_kind(type_).is_some())
+            && (matches!(
+                type_,
+                ParameterType::Func(..) | ParameterType::MapEntryOf(..)
+            ) || self.graph_drop_kind(type_).is_some())
     }
 
     /// plan-134-D: whether `value`, stored by the op being lowered, is that place's last
@@ -942,12 +958,9 @@ impl CodeBuilder<'_> {
             return ClosureEnvWord::ResourceUnionBox;
         }
         // bug-1567: a `MapEntry` is a `{key, value}` aggregate whose words carry
-        // their own types' ownership; the environment owns a copy of it
-        // (`copy_map_entry_to_current_arena`) and frees it (`emit_map_entry_drop`).
-        if matches!(type_, ParameterType::MapEntryOf(..))
-            || self.is_freeable_flat_value(type_)
-            || self.owns_graph(type_)
-        {
+        // their own types' ownership; the environment owns the copy the capture's
+        // owning store made (bug-2060: it is in `owns_graph`'s class).
+        if self.is_freeable_flat_value(type_) || self.owns_graph(type_) {
             ClosureEnvWord::Owned(type_.clone())
         } else {
             ClosureEnvWord::Plain

@@ -455,6 +455,15 @@ A function value owns its closure the same way (bug-781): a bare function value 
 by `_mfb_rt_closure_drop`, and a value that holds function values (a record or union with
 a `FUNC` field, a collection or `Result` of them) is a graph-owning value whose walker
 frees each closure it meets (`./mfb spec memory closures`). [[src/codegen/collection/layout/builder_collection_layout/type_predicates.rs:type_contains_func]]
+A `MapEntry OF K TO V` is an owned aggregate in the same class (bug-1567, bug-2060): the
+entry a map `FOR EACH` binds is the loop's 16-byte `{key@0, value@8}` frame slot, rewritten
+every iteration, so every owning store of an entry — a `LET`/`MUT` bind, an assignment, a
+`RETURN`, a record field, a closure capture — makes its own copy: a fresh 16-byte block
+whose key and value words are copied as owning stores of `K` and `V` copy them (a scalar
+or resource word verbatim). Its owner frees the owned words as their own owners would,
+then the block. No store hands on the loop's slot. [[src/codegen/engine/value/builder_values/ownership.rs:needs_graph_copy]]
+[[src/codegen/memory/arena/builder_arena_transfer/transfer.rs:copy_map_entry_to_current_arena]]
+[[src/codegen/cleanup/owned/builder_owned_cleanup/drain.rs:emit_map_entry_drop]]
 Both walkers allocate that stack at their first push, and `_mfb_rt_graph_stack_grow`
 doubles it from there, so walking a value with no cyclic edge to push (a leaf) allocates
 and frees no stack. [[src/codegen/memory/arena/graph_copy.rs:emit_graph_copy_push]]

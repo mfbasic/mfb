@@ -734,6 +734,10 @@ name = "rt_closure_single_owner"
 path = "tests/runtime/rt_closure_single_owner.rs"
 
 [[test]]
+name = "rt_map_entry_escape"
+path = "tests/runtime/rt_map_entry_escape.rs"
+
+[[test]]
 name = "rt_failing_list_update_frees"
 path = "tests/runtime/rt_failing_list_update_frees.rs"
 

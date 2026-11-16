@@ -277,7 +277,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 2060   | HIGH     | a map `FOR EACH` entry returned from a function (`RETURN e`) is the address of the callee's dead loop slot; the caller segfaults reading `f.key` (bug-1567 fixed only the closure capture) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
 | [ ]  | 2200   | MED      | a record with a `MapEntry OF K TO V` field never frees the entry copy it holds (32 B per record for a `String` key, `live_bytes 64` for two): a record holding one is classified flat; decide with 1974 |
