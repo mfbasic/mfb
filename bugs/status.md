@@ -210,6 +210,16 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 33 (bug-staging-52, list fixed when its first agent starts):** HIGH 2160 first, then MED in table order (rows
   held for owners or hardware skipped). A: 2160, 1646, 1760, 1820, 1821. B (http): 1661, 1664, 1666, 1669, 1822.
   Agent numbers: A 2180-2189, B 2190-2199.
+  Landed: all ten (2160, 1646, 1760, 1820, 1821, 1661, 1664, 1666, 1669, 1822). Cause notes corrected by measurement:
+  2160 (a frameless leaf returned before the sentinel rewrite, not a cross-function move), 1821 (the literal is typed in
+  IR lowering, not the layout). bug-1664 departs from its note on `__http_serializeHead` (it applies RFC 9110 section
+  8.6's own rule: HEAD and 304 keep `Content-Length`, 1xx and 204 drop it); a 304's `Content-Length` stays the handler
+  body's length (owner question in its doc). bug-1820 adds a 20 ms grace to a zero-timeout macOS poll that arms a new
+  receive (spec only; `mfb man tls poll` still says "returns immediately": owner). bug-1646 (Option 1) also fixed the
+  ranged `clearAttributes` flanks and left-clipped pieces by the same `origin` field. Gate: artifact-gate all 36 diffs
+  proven (28 `.ir`, 8 sums; main's compiler reproduces every old golden), then 0; test-accept 1891 passed after one
+  `build.log` line was corrected (`attribute-bounds-rt`, `astrings.mfb:187` -> `188`, the line bug-1646's new field shifts),
+  man 1146 passed, check-generated ok, clippy: no warning on an added line. Filed: 2190.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
